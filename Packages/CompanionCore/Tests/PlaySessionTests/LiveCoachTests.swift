@@ -10,11 +10,13 @@ import Testing
 private actor ScriptedAnalyzer: PositionAnalyzer {
     private let script: [String: [EngineLine]]
     private(set) var asked: [String] = []
+    private(set) var limits: Set<SearchLimit> = []
     init(_ script: [String: [EngineLine]]) { self.script = script }
 
     func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
         let key = position.moves.joined(separator: " ")
         asked.append(key)
+        limits.insert(limit)
         guard let lines = script[key] else { return PositionEvaluation(lines: [EngineLine(score: .centipawns(0), pv: [], depth: 1)]) }
         if lines.isEmpty { throw EngineError.failed("kaputt") }
         return PositionEvaluation(lines: lines)
@@ -154,6 +156,15 @@ private let vague: [String: [EngineLine]] = [
         await eventually { session.game.moves.count == 4 }
         #expect(session.talk == nil)
         #expect(await !analyzer.asked.contains(key + " b1c3"))
+    }
+
+    /// Auf langsamen Geräten soll kein guter Zug als schwach gelten, nur weil die Suche flach blieb.
+    @Test func searchesAsDeepAsTheReview() async throws {
+        let analyzer = ScriptedAnalyzer(queenLoss)
+        let session = try session(analyzer)
+        session.play(blunder)
+        await eventually { session.phase == .coachInterrupts }
+        #expect(await analyzer.limits == [GameReviewer.defaultLimit])
     }
 
     @Test func switchedOffMeansNoAnalysis() async throws {

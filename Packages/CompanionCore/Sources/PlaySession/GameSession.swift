@@ -1,3 +1,4 @@
+import Analysis
 import ChessDomain
 import Coach
 import EngineKit
@@ -215,7 +216,7 @@ public final class GameSession: Identifiable {
         guard let analyzer else { return nil }
         let position = EnginePosition(game)
         if let known = evaluations.first(where: { $0.position == position }) { return await known.task.value }
-        let task = Task { try? await analyzer.evaluate(position, limit: SearchLimit(moveTimeMilliseconds: 400), multiPV: 3) }
+        let task = Task { try? await analyzer.evaluate(position, limit: GameReviewer.defaultLimit, multiPV: 3) }
         evaluations.append((position, task))
         if evaluations.count > 4 { evaluations.removeFirst().task.cancel() }
         let result = await task.value
