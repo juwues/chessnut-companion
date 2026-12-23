@@ -22,7 +22,7 @@ struct SettingsView: View {
                     Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
                         .onChange(of: settings.showsLegalTargets) { _, new in model.hub.showsLegalTargets = new }
                 } header: { header("Brett") } footer: {
-                    Text("Hebst du eine Figur an, zeigen die LEDs, wohin sie darf.")
+                    Text("Hebst du eine Figur an, zeigen die LEDs, wohin sie darf.").foregroundStyle(Color.inkMuted)
                 }
 
                 Section { ForEach(MaiaModel.allCases, id: \.self, content: modelRow) } header: { header("Maia-Modelle") }
@@ -38,7 +38,7 @@ struct SettingsView: View {
                     }
                     if let problem = model.lichessProblem { Text(problem).foregroundStyle(Color.inkMuted) }
                 } header: { header("Lichess") } footer: {
-                    Text("Beendete Partien landen als importierte Partien in deinem Konto.")
+                    Text("Beendete Partien landen als importierte Partien in deinem Konto.").foregroundStyle(Color.inkMuted)
                 }
 
                 Section {
@@ -60,7 +60,7 @@ struct SettingsView: View {
                     }
                     if keyFailed { Text("Der Schlüssel ließ sich nicht sichern.").foregroundStyle(Color.inkMuted) }
                 } header: { header("Coach") } footer: {
-                    Text("Claude gibt Tipps während der Partie und bespricht sie danach. Der Schlüssel bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge und Bewertungen.")
+                    Text("Claude gibt Tipps während der Partie und bespricht sie danach. Der Schlüssel bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge und Bewertungen.").foregroundStyle(Color.inkMuted)
                 }
 
                 Section {
@@ -123,7 +123,7 @@ struct LicensesView: View {
                     }
                 }
             } footer: {
-                Text("Diese App ist freie Software unter der GPL-3.0. Quelltext: github.com/juwues/chessnut-companion")
+                Text("Diese App ist freie Software unter der GPL-3.0. Quelltext: github.com/juwues/chessnut-companion").foregroundStyle(Color.inkMuted)
             }
             .listRowBackground(Color.surface)
         }

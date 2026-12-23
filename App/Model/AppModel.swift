@@ -61,7 +61,9 @@ final class AppModel {
     }
 
     func load() async {
-        records = await archive.all()
+        let stored = await archive.all()
+        let known = Set(records.map(\.id))
+        records = (records + stored.filter { !known.contains($0.id) }).sorted { $0.startedAt > $1.startedAt }
         hub.showsLegalTargets = settings.showsLegalTargets
         if settings.remembersBoard { hub.connect() }
         syncUploads()

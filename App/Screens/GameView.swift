@@ -34,8 +34,9 @@ struct GameView: View {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
-                    if !session.game.isOver {
+                    if session.game.isOver {
+                        Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
+                    } else {
                         Button("Aufgeben", systemImage: "flag", role: .destructive) { isConfirmingResign = true }
                     }
                 } label: { Image(systemName: "ellipsis") }
@@ -271,6 +272,7 @@ struct MoveStrip: View {
         }
         .scrollIndicators(.hidden)
         .defaultScrollAnchor(.trailing)
+        .defaultScrollAnchor(.leading, for: .alignment)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(game.lastMove.map { "Letzter Zug \(GermanNotation.display($0.san))" } ?? "")
         .accessibilityHidden(game.moves.isEmpty)

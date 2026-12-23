@@ -72,6 +72,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
         button(app, "Gegen Maia").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+        sleep(1)
         shoot("07-brett-leuchtet")
     }
 
@@ -94,6 +95,8 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '9... b5'")).firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         shoot("10-lernmoment")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Letzte Partien"].waitForExistence(timeout: 5))
     }
 
     func testSettingsAndStockfish() throws {

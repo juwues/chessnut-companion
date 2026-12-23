@@ -61,7 +61,7 @@ struct NewGameView: View {
 
     private var strength: some View {
         VStack(spacing: 8) {
-            Text(isFullStrength ? "Voll" : "\(Int(elo.wrappedValue))")
+            Text(verbatim: isFullStrength ? "Voll" : "\(Int(elo.wrappedValue))")
                 .font(.system(size: 72, weight: .semibold))
                 .monospacedDigit()
                 .contentTransition(.numericText(value: elo.wrappedValue))
@@ -76,7 +76,7 @@ struct NewGameView: View {
                 step(-1)
                 Slider(value: elo, in: engine == .maia ? Self.maiaRange : Self.stockfishRange, step: stepSize)
                     .accessibilityLabel("Stärke")
-                    .accessibilityValue(isFullStrength ? "Volle Stärke" : "\(Int(elo.wrappedValue))")
+                    .accessibilityValue(Text(verbatim: isFullStrength ? "Volle Stärke" : "\(Int(elo.wrappedValue))"))
                     .sensoryFeedback(.selection, trigger: elo.wrappedValue)
                 step(1)
             }
