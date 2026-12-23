@@ -57,7 +57,7 @@ private func query(_ url: URL) -> [String: String] {
         #expect(url.host == "lichess.org" && url.path == "/oauth")
         #expect(query(url) == [
             "response_type": "code", "client_id": "io.github.juwues.chessnutcompanion",
-            "redirect_uri": "chessnutcompanion://lichess", "code_challenge_method": "S256",
+            "redirect_uri": "io.github.juwues.chessnutcompanion://lichess", "code_challenge_method": "S256",
             "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "state": "xyz",
         ])
     }
@@ -72,11 +72,11 @@ private func query(_ url: URL) -> [String: String] {
     @Test func callback() throws {
         let oauth = LichessOAuth(http: FakeHTTP(), verifier: verifier, state: "xyz")
         func code(_ text: String) throws -> String { try oauth.code(from: URL(string: text)!) }
-        #expect(try code("chessnutcompanion://lichess?code=liu_1&state=xyz") == "liu_1")
-        #expect(throws: LichessError.invalidResponse) { try code("chessnutcompanion://lichess?code=liu_1&state=evil") }
-        #expect(throws: LichessError.invalidResponse) { try code("chessnutcompanion://lichess?code=liu_1") }
-        #expect(throws: LichessError.cancelled) { try code("chessnutcompanion://lichess?error=access_denied&state=xyz") }
-        #expect(throws: LichessError.invalidResponse) { try code("chessnutcompanion://lichess?error=server_error&state=xyz") }
+        #expect(try code("io.github.juwues.chessnutcompanion://lichess?code=liu_1&state=xyz") == "liu_1")
+        #expect(throws: LichessError.invalidResponse) { try code("io.github.juwues.chessnutcompanion://lichess?code=liu_1&state=evil") }
+        #expect(throws: LichessError.invalidResponse) { try code("io.github.juwues.chessnutcompanion://lichess?code=liu_1") }
+        #expect(throws: LichessError.cancelled) { try code("io.github.juwues.chessnutcompanion://lichess?error=access_denied&state=xyz") }
+        #expect(throws: LichessError.invalidResponse) { try code("io.github.juwues.chessnutcompanion://lichess?error=server_error&state=xyz") }
     }
 
     @Test func exchangeAndRevoke() async throws {
@@ -88,7 +88,7 @@ private func query(_ url: URL) -> [String: String] {
         let requests = http.requests
         #expect(requests[0].url?.absoluteString == "https://lichess.org/api/token" && requests[0].httpMethod == "POST")
         #expect(body(requests[0]) == "grant_type=authorization_code&code=liu_1&code_verifier=\(verifier)"
-            + "&redirect_uri=chessnutcompanion%3A%2F%2Flichess&client_id=io.github.juwues.chessnutcompanion")
+            + "&redirect_uri=io.github.juwues.chessnutcompanion%3A%2F%2Flichess&client_id=io.github.juwues.chessnutcompanion")
         #expect(requests[1].httpMethod == "DELETE" && requests[1].value(forHTTPHeaderField: "Authorization") == "Bearer lio_t")
     }
 

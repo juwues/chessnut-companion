@@ -12,8 +12,9 @@ import Crypto
 /// Ein Anmeldevorgang mit PKCE. Für jede Anmeldung eine neue Instanz anlegen.
 public struct LichessOAuth: Sendable {
     public static let clientID = "io.github.juwues.chessnutcompanion"
-    public static let callbackScheme = "chessnutcompanion"
-    public static let redirectURI = "chessnutcompanion://lichess"
+    /// Lichess lehnt eigene Schemata ohne Punkt ab, deshalb die umgekehrte Domain.
+    public static let callbackScheme = "io.github.juwues.chessnutcompanion"
+    public static let redirectURI = "io.github.juwues.chessnutcompanion://lichess"
 
     let verifier: String
     let state: String

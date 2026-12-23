@@ -69,7 +69,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 ## 6. Lichess
 
-**L1** Freiwillige Anmeldung mit OAuth2 PKCE, ohne Client-Secret, Rücksprung über `chessnutcompanion://lichess`. Keine Berechtigungen über das Nötige hinaus. `state` wird geprüft.
+**L1** Freiwillige Anmeldung mit OAuth2 PKCE, ohne Client-Secret, Rücksprung über `io.github.juwues.chessnutcompanion://lichess`. Keine Berechtigungen über das Nötige hinaus. `state` wird geprüft.
 **L2** Beendete Partien werden als PGN über `POST /api/import` abgelegt (automatisch, abschaltbar). Fehlgeschlagene Uploads werden vorgemerkt und später nachgeholt; keine Partie wird doppelt importiert. 429: 60 s Pause.
 **L3** Abmelden widerruft das Token.
 

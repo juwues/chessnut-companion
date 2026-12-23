@@ -29,7 +29,7 @@ public enum BoardGuide {
         switch status {
         case .inSync, .lifted: nil
         case .executeOpponentMove(let move): executeText(move, game: game)
-        case .mismatch(let squares): mismatchText(squares, game: game)
+        case .mismatch(let squares): forbiddenCastling(squares, game: game) ?? mismatchText(squares, game: game)
         }
     }
 
@@ -44,6 +44,38 @@ public enum BoardGuide {
         }
         let verb = played.isCapture ? "schlägt auf" : "zieht nach"
         return "\(piece.kind.germanName) \(move.from) \(verb) \(move.to)"
+    }
+
+    /// Steht statt der Ausgangsfelder das Rochadebild auf dem Brett, hat der Nutzer rochiert. Nur bei verbotener Rochade.
+    private static func forbiddenCastling(_ squares: [Square], game: ChessGame) -> String? {
+        let side = game.sideToMove, rank = side == .white ? 0 : 7
+        guard let kingHome = Square(file: 4, rank: rank), let short = castlingSquares(kingTo: 6, rank: rank),
+              let long = castlingSquares(kingTo: 2, rank: rank), !game.isOver else { return nil }
+        let isShort = Set(squares) == short.all
+        guard isShort || Set(squares) == long.all else { return nil }
+        let castling = isShort ? short : long
+        guard game.placement[kingHome] == Piece(side, .king), game.placement[castling.rookHome] == Piece(side, .rook),
+              !game.isLegal(ChessMove(from: kingHome, to: castling.kingTarget)) else { return nil }
+
+        let rights = game.fen.split(separator: " ").dropFirst(2).first ?? "-"
+        let right = Piece(side, isShort ? .king : .queen).fenCharacter
+        let reason = if game.checkedKing != nil {
+            "Im Schach darfst du nicht rochieren."
+        } else if !rights.contains(right) {
+            "Rochade geht nicht mehr, König oder Turm haben schon gezogen."
+        } else if !game.isLegal(ChessMove(from: kingHome, to: castling.crossed)) {
+            "Rochade geht nicht, der König würde über das bedrohte Feld \(castling.crossed) ziehen."
+        } else {
+            "Rochade geht nicht, \(castling.kingTarget) ist bedroht."
+        }
+        return reason + " Stell den König zurück auf \(kingHome) und den Turm auf \(castling.rookHome)."
+    }
+
+    private static func castlingSquares(kingTo file: Int, rank: Int)
+        -> (all: Set<Square>, kingTarget: Square, crossed: Square, rookHome: Square)? {
+        guard let home = Square(file: 4, rank: rank), let target = Square(file: file, rank: rank),
+              let crossed = Square(file: (file + 4) / 2, rank: rank), let rook = Square(file: file == 6 ? 7 : 0, rank: rank) else { return nil }
+        return ([home, target, crossed, rook], target, crossed, rook)
     }
 
     private static func mismatchText(_ squares: [Square], game: ChessGame) -> String {

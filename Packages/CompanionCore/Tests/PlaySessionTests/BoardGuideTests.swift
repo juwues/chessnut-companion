@@ -20,6 +20,20 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
         #expect(BoardGuide.text(for: .executeOpponentMove(ChessMove(uci: "a7a8q")!), game: game) == "Zieh den Bauern nach a8 und tausch ihn gegen eine Dame")
     }
 
+    @Test(arguments: [
+        ("r3k2r/8/8/8/1b6/8/8/R3K2R w KQkq - 0 1", "e1 f1 g1 h1", "Im Schach darfst du nicht rochieren. Stell den König zurück auf e1 und den Turm auf h1."),
+        ("r3k2r/8/8/8/8/8/8/R3K2R w Qkq - 0 1", "e1 f1 g1 h1", "Rochade geht nicht mehr, König oder Turm haben schon gezogen. Stell den König zurück auf e1 und den Turm auf h1."),
+        ("r3k2r/8/8/8/8/8/5q2/R3K2R b KQkq - 0 1", "e8 d8 c8 a8", nil),
+        ("3rk3/8/8/8/8/8/8/R3K2R w KQ - 0 1", "e1 d1 c1 a1", "Rochade geht nicht, der König würde über das bedrohte Feld d1 ziehen. Stell den König zurück auf e1 und den Turm auf a1."),
+        ("r3k2r/8/8/8/8/8/8/2R1K3 b kq - 0 1", "e8 d8 c8 a8", "Rochade geht nicht, c8 ist bedroht. Stell den König zurück auf e8 und den Turm auf a8."),
+        ("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1 h1", nil),
+    ] as [(String, String, String?)])
+    func forbiddenCastling(fen: String, squares: String, expected: String?) throws {
+        let game = try #require(ChessGame(fen: fen))
+        let text = BoardGuide.text(for: .mismatch(squares.split(separator: " ").compactMap { Square(String($0)) }), game: game)
+        if let expected { #expect(text == expected) } else { #expect(text?.contains("ochade") == false) }
+    }
+
     @Test func mismatches() throws {
         let start = ChessGame()
         #expect(BoardGuide.text(for: .mismatch(sq("d1")), game: start) == "Auf d1 gehört die weiße Dame")

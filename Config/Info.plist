@@ -9,7 +9,7 @@
 			<string>lichess</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>chessnutcompanion</string>
+				<string>io.github.juwues.chessnutcompanion</string>
 			</array>
 		</dict>
 	</array>

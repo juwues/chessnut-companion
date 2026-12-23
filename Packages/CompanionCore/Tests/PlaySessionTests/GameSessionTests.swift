@@ -143,6 +143,31 @@ private actor ScriptedOpponent: MoveProvider {
 }
 
 @MainActor @Suite struct BoardHubTests {
+    /// König und Turm gleichzeitig in der Luft, auch länger als die Ruhezeit.
+    @Test(arguments: [true, false], [true, false])
+    func castlingWithBothPiecesLifted(isAllowed: Bool, kingFirst: Bool) async throws {
+        let fen = isAllowed ? "4k3/8/8/8/8/8/8/4K2R w K - 0 1" : "4k3/8/8/8/1b6/8/8/4K2R w K - 0 1"
+        let game = try #require(ChessGame(fen: fen))
+        let board = SimulatedBoard(placement: game.placement)
+        let hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        var played: [ChessMove] = []
+        hub.attach(game, playerSide: .white) { played.append($0) }
+        try await Task.sleep(for: .milliseconds(300))
+        let king = try #require(board.lift(Square("e1")!)), rook = try #require(board.lift(Square("h1")!))
+        try await Task.sleep(for: .seconds(2))
+        if kingFirst { board.place(king, on: Square("g1")!) } else { board.place(rook, on: Square("f1")!) }
+        try await Task.sleep(for: .seconds(2))
+        if kingFirst { board.place(rook, on: Square("f1")!) } else { board.place(king, on: Square("g1")!) }
+        if isAllowed {
+            await eventually("Rochade") { played == [ChessMove(uci: "e1g1")!] }
+        } else {
+            await eventually("Hinweis") { BoardGuide.text(for: hub.status, game: game)?.hasPrefix("Im Schach") == true }
+            #expect(played.isEmpty)
+        }
+    }
+
     @Test func wrongSetupIsNoticedWhenGameStarts() async throws {
         let board = SimulatedBoard(placement: .empty)
         let hub = BoardHub(connection: board)
