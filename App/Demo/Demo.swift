@@ -10,15 +10,16 @@ import PlaySession
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell` und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
+    var isLight = false
 
     static func fromLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> Demo? {
         guard arguments.contains("-demo") else { return nil }
         let list = arguments.firstIndex(of: "-boardMoves").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
-        return Demo(boardMoves: (list ?? "").split(separator: ",").compactMap { ChessMove(uci: String($0)) })
+        return Demo(boardMoves: (list ?? "").split(separator: ",").compactMap { ChessMove(uci: String($0)) }, isLight: arguments.contains("-hell"))
     }
 
     func makeModel() -> AppModel {
@@ -26,6 +27,7 @@ struct Demo {
         defaults.removePersistentDomain(forName: "demo")
         let settings = AppSettings(defaults: defaults)
         settings.remembersBoard = !boardMoves.isEmpty
+        if isLight { settings.appearance = .light }
         let board = SimulatedBoard()
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let model = AppModel(settings: settings, board: board, directory: folder, coach: DemoCoach())

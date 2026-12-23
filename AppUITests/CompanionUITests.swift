@@ -27,6 +27,11 @@ final class CompanionUITests: XCTestCase {
         app.descendants(matching: .any)["feld-\(name)"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    private func waitForPiece(_ app: XCUIApplication, _ square: String, _ piece: String) {
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "feld-\(square)", piece)).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "\(piece) steht nicht auf \(square)")
+    }
+
     private func waitForStatus(_ app: XCUIApplication, _ text: String, timeout: TimeInterval = 60) {
         let status = app.staticTexts.matching(NSPredicate(format: "identifier == 'status' AND label == %@", text)).firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: timeout), "Status „\(text)“ kam nicht")
@@ -45,7 +50,7 @@ final class CompanionUITests: XCTestCase {
         tapSquare(app, "e2")
         shoot("03-figur-gewaehlt")
         tapSquare(app, "e4")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'feld-e4' AND label CONTAINS 'weißer Bauer'")).firstMatch.waitForExistence(timeout: 5))
+        waitForPiece(app, "e4", "weißer Bauer")
         waitForStatus(app, "Dein Zug")
         button(app, "Tipp").tap()
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 5))
@@ -54,8 +59,13 @@ final class CompanionUITests: XCTestCase {
         button(app, "Zug zeigen").tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sf3'")).firstMatch.waitForExistence(timeout: 5))
         shoot("04-tipp")
+        button(app, "Schließen").tap()
         button(app, "Zurücknehmen").tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'feld-e2' AND label CONTAINS 'weißer Bauer'")).firstMatch.waitForExistence(timeout: 5))
+        waitForPiece(app, "e2", "weißer Bauer")
+        tapSquare(app, "d2")
+        tapSquare(app, "d4")
+        waitForPiece(app, "d4", "weißer Bauer")
+        waitForStatus(app, "Dein Zug")
         button(app, "Mehr").tap()
         button(app, "Aufgeben").tap()
         app.alerts.buttons["Aufgeben"].tap()
@@ -99,6 +109,22 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Letzte Partien"].waitForExistence(timeout: 5))
     }
 
+    /// Hell und mit sehr großer Schrift muss alles lesbar und bedienbar bleiben.
+    func testLightWithLargeText() throws {
+        let app = launch("-hell", "-boardMoves", "e2e4", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let start = button(app, "Neue Partie")
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        shoot("15-hell-start")
+        if !start.isHittable { app.swipeUp() }
+        start.tap()
+        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
+        shoot("16-hell-neue-partie")
+        button(app, "Gegen Maia").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+        sleep(1)
+        shoot("17-hell-partie")
+    }
+
     func testSettingsAndStockfish() throws {
         let app = launch()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
@@ -116,7 +142,7 @@ final class CompanionUITests: XCTestCase {
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "d2")
         tapSquare(app, "d4")
-        waitForStatus(app, "Gegner denkt", timeout: 5)
+        waitForPiece(app, "d4", "weißer Bauer")
         waitForStatus(app, "Dein Zug")
         shoot("14-gegen-stockfish")
     }

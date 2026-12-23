@@ -10,7 +10,7 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 16) {
-                    BoardView(placement: placement, bottom: shown?.playerSide ?? .white, lastMove: isLive ? nil : shown?.moves.last,
+                    BoardView(placement: placement, bottom: isLive ? .white : shown?.playerSide ?? .white, lastMove: isLive ? nil : shown?.moves.last,
                               lit: model.hub.litSquares)
                         .padding(10)
                         .background(Color(red: 0.24, green: 0.17, blue: 0.12), in: .rect(cornerRadius: 14))

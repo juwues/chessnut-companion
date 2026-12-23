@@ -250,10 +250,13 @@ struct ReviewView: View {
                     .frame(width: 44, height: 44).background(Color.ink, in: .rect(cornerRadius: 14))
             }
             .buttonStyle(PressStyle())
-            .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || session.isAnswering)
+            .opacity(canAsk ? 1 : 0.35)
+            .disabled(!canAsk)
             .accessibilityLabel("Frage senden")
         }
     }
+
+    private var canAsk: Bool { !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !session.isAnswering }
 
     private func ask() {
         session.ask(question.trimmingCharacters(in: .whitespacesAndNewlines))

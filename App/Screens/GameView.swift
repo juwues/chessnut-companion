@@ -38,6 +38,7 @@ struct GameView: View {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     } else {
                         Button("Aufgeben", systemImage: "flag", role: .destructive) { isConfirmingResign = true }
+                            .disabled(session.game.moves.isEmpty)
                     }
                 } label: { Image(systemName: "ellipsis") }
                     .accessibilityLabel("Mehr")
@@ -187,7 +188,8 @@ struct GameView: View {
 
     private func result(_ outcome: GameOutcome) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(outcome.reason) nach \((session.game.moves.count + 1) / 2) Zügen").foregroundStyle(Color.inkMuted)
+            let count = (session.game.moves.count + 1) / 2
+            Text("\(outcome.reason) nach \(count) \(count == 1 ? "Zug" : "Zügen")").foregroundStyle(Color.inkMuted)
             MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
                 model.path = [.review(session.id)]
             }
