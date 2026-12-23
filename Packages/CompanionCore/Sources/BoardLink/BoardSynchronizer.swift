@@ -241,7 +241,7 @@ public struct BoardSynchronizer: Sendable {
             status = newStatus
             outputs.append(.status(newStatus))
         }
-        let pattern = LEDPattern(isFlipped ? Set(squares.map(Self.rotated)) : squares)
+        let pattern = LEDPattern(isFlipped ? Set(squares.map(\.rotated)) : squares)
         if pattern != leds {
             leds = pattern
             outputs.append(.leds(pattern))
@@ -251,12 +251,12 @@ public struct BoardSynchronizer: Sendable {
     // MARK: - Drehung
 
     private var logicalBoard: Placement? {
-        raw.map { isFlipped ? Self.rotated($0) : $0 }
+        raw.map { isFlipped ? $0.rotated : $0 }
     }
 
     private mutating func detectRotation(_ game: ChessGame) {
         guard let board = logicalBoard else { return }
-        let turned = Self.rotated(board)
+        let turned = board.rotated
         let target = game.placement
         var candidates = [target]
         if pending != nil { candidates.append(Placement(fen: game.fen(atPly: game.moves.count - 1)) ?? target) }
@@ -265,16 +265,6 @@ public struct BoardSynchronizer: Sendable {
         let other = candidates.map { differences(turned, $0, standIns).count }.min() ?? 64
         // Auch beim Aufbauen erkennen, wenn noch einzelne Figuren fehlen.
         if direct > 0, other == 0 || (other <= 4 && direct >= other + 8) { isFlipped.toggle() }
-    }
-
-    private static func rotated(_ square: Square) -> Square {
-        Square.allCases[63 - square.index]
-    }
-
-    private static func rotated(_ placement: Placement) -> Placement {
-        var result = Placement.empty
-        for (square, piece) in placement.pieces { result[rotated(square)] = piece }
-        return result
     }
 
     // MARK: - Hilfen
@@ -378,5 +368,18 @@ public struct BoardSynchronizer: Sendable {
             }
         }
         return nil
+    }
+}
+
+extension Square {
+    /// Dasselbe Feld bei um 180° gedrehtem Brett.
+    public var rotated: Square { Square.allCases[63 - index] }
+}
+
+extension Placement {
+    public var rotated: Placement {
+        var result = Placement.empty
+        for (square, piece) in pieces { result[square.rotated] = piece }
+        return result
     }
 }

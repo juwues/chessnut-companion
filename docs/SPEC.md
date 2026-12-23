@@ -36,7 +36,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 - Nach dem Gegnerzug leuchten Start- und Zielfeld (Rochade: König- und Turmfelder), bis er nachgezogen ist. Danach gehen die LEDs aus.
 - Bei Abweichung leuchten genau die falschen Felder.
 - Optional (Einstellung, Standard aus): Beim Anheben einer eigenen Figur leuchten ihre legalen Zielfelder.
-- Steht das Brett um 180° gedreht, wird das an der Stellung erkannt; Stellung und LEDs werden umgerechnet.
+- Steht das Brett um 180° gedreht, wird das an der Stellung erkannt; Stellung und LEDs werden umgerechnet. Auch die Startseite zeigt es dann richtig herum und weist auf die unpassenden Randkoordinaten hin.
 - Nach Verbindungsabbruch wird die Stellung neu abgeglichen, nie blind ein Zug übernommen, der zwei Halbzüge überspringt.
 
 **B4 Verbindung.** Automatisch neu verbinden mit dem zuletzt genutzten Brett. Zustände: aus, nicht erlaubt, suche, verbinde, verbunden, neu verbinden. Akkustand alle 60 s.

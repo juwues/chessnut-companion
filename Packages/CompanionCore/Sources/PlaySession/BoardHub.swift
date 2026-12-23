@@ -7,7 +7,10 @@ import Observation
 public final class BoardHub {
     public private(set) var state: BoardConnectionState = .disconnected
     public private(set) var battery: (percent: Int, isCharging: Bool)?
+    /// Wie das Brett sie meldet, ohne Rücksicht darauf, wie herum aufgebaut ist.
     public private(set) var placement: Placement?
+    /// Figuren stehen um 180° gedreht zur Beschriftung des Bretts. Bleibt auch nach der Partie bekannt.
+    public private(set) var isRotated = false
     public private(set) var status: BoardSyncStatus = .inSync
     /// Leuchtende Felder in Partiekoordinaten, für die Anzeige auf dem Bildschirm.
     public private(set) var litSquares: Set<Square> = []
@@ -16,6 +19,9 @@ public final class BoardHub {
         get { synchronizer.settings.showLegalTargets }
         set { synchronizer.settings.showLegalTargets = newValue }
     }
+
+    /// Stellung auf dem Brett in Partiekoordinaten, Weiß steht auf Reihe 1 und 2.
+    public var livePlacement: Placement? { isRotated ? placement?.rotated : placement }
 
     private let connection: any BoardConnection
     private var synchronizer = BoardSynchronizer()
@@ -85,7 +91,7 @@ public final class BoardHub {
             }
         case .placement(let new):
             placement = new
-            if attached != nil { apply(synchronizer.board(new, now: .now)) }
+            if attached != nil { apply(synchronizer.board(new, now: .now)) } else { detectRotation(new) }
         case .battery(let percent, let isCharging):
             battery = (percent, isCharging)
         }
@@ -97,17 +103,19 @@ public final class BoardHub {
             switch output {
             case .status(let new): status = new
             case .leds(let pattern):
-                litSquares = synchronizer.isFlipped ? Set(pattern.squares.map(Self.rotated)) : pattern.squares
+                litSquares = synchronizer.isFlipped ? Set(pattern.squares.map(\.rotated)) : pattern.squares
                 ledQueue?.yield(pattern)
             case .playerMove(let move): moves.append(move)
             }
         }
+        // Vor der ersten Brettmeldung weiß der Abgleich noch nichts über die Drehung.
+        if attached != nil, synchronizer.isFlipped || status == .inSync, placement != nil { isRotated = synchronizer.isFlipped }
         scheduleTick()
         for move in moves { onMove?(move) }
     }
 
     private func sendLEDs() {
-        ledQueue?.yield(LEDPattern(synchronizer.isFlipped ? Set(litSquares.map(Self.rotated)) : litSquares))
+        ledQueue?.yield(LEDPattern(synchronizer.isFlipped ? Set(litSquares.map(\.rotated)) : litSquares))
     }
 
     private func scheduleTick() {
@@ -120,5 +128,9 @@ public final class BoardHub {
         }
     }
 
-    private static func rotated(_ square: Square) -> Square { Square.allCases[63 - square.index] }
+    /// Ohne Partie hilft nur die Grundstellung; alles andere lässt die bekannte Drehung stehen.
+    private func detectRotation(_ placement: Placement) {
+        let direct = placement.differences(to: .start).count, turned = placement.rotated.differences(to: .start).count
+        if min(direct, turned) <= 4 { isRotated = turned < direct }
+    }
 }

@@ -168,6 +168,25 @@ private actor ScriptedOpponent: MoveProvider {
         }
     }
 
+    @Test func pieceSetUpTheOtherWayRoundIsShownUpright() async throws {
+        let board = SimulatedBoard(placement: Placement.start.rotated)
+        let hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        #expect(hub.livePlacement == .start)
+
+        var played: [ChessMove] = []
+        hub.attach(ChessGame(), playerSide: .white) { played.append($0) }
+        // e2 der Partie liegt auf dem Feld, das am Brett d7 heißt.
+        board.move(from: Square("d7")!, to: Square("d5")!)
+        await eventually("Zug") { played == [ChessMove(uci: "e2e4")!] }
+        hub.update(try ChessGame(moves: [ChessMove(uci: "e2e4")!, ChessMove(uci: "e7e5")!]), playerSide: .white)
+        await eventually("LEDs") { board.leds.squares == [Square("d2")!, Square("d4")!] }
+        #expect(hub.litSquares == [Square("e7")!, Square("e5")!])
+        hub.detach()
+        #expect(hub.livePlacement == (try ChessGame(moves: [ChessMove(uci: "e2e4")!]).placement))
+    }
+
     @Test func wrongSetupIsNoticedWhenGameStarts() async throws {
         let board = SimulatedBoard(placement: .empty)
         let hub = BoardHub(connection: board)

@@ -47,10 +47,10 @@ struct HomeView: View {
     }
 
     private var shown: GameRecord? { model.currentGame ?? model.finishedGames.first }
-    private var isLive: Bool { model.hub.state.isConnected && model.hub.placement != nil }
+    private var isLive: Bool { model.hub.state.isConnected && model.hub.livePlacement != nil }
 
     private var placement: Placement {
-        if isLive, let live = model.hub.placement { return live }
+        if isLive, let live = model.hub.livePlacement { return live }
         return (try? shown?.game().placement) ?? .start
     }
 
@@ -86,6 +86,11 @@ struct BoardStatusRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.headline)
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                if model.hub.state.isConnected, model.hub.isRotated {
+                    Text("Brett steht gedreht. Die LEDs stimmen, die Koordinaten am Rand nicht.")
+                        .font(.subheadline).foregroundStyle(Color.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .accessibilityElement(children: .combine)
             Spacer()
