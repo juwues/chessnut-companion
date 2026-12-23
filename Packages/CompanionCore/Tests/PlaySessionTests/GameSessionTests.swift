@@ -141,3 +141,16 @@ private actor ScriptedOpponent: MoveProvider {
         #expect(pgn.contains("[Date \"1970.01.01\"]"))
     }
 }
+
+@MainActor @Suite struct BoardHubTests {
+    @Test func wrongSetupIsNoticedWhenGameStarts() async throws {
+        let board = SimulatedBoard(placement: .empty)
+        let hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        hub.attach(ChessGame(), playerSide: .white) { _ in }
+        await eventually("Abweichung") { if case .mismatch(let squares) = hub.status { squares.count == 32 } else { false } }
+        hub.detach()
+        #expect(hub.status == .inSync)
+    }
+}

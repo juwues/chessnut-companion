@@ -12,7 +12,7 @@ for argument in "$@"; do
     *) target="$argument" ;;
   esac
 done
-target="${target:-$(cd "$(dirname "$0")/.." && pwd)/App/Resources/Engines}"
+target="${target:-$(cd "$(dirname "$0")/.." && pwd)/Engines}"
 mkdir -p "$target"
 
 partial=""

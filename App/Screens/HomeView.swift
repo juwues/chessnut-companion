@@ -1,0 +1,155 @@
+import BoardLink
+import ChessDomain
+import PlaySession
+import SwiftUI
+
+struct HomeView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                VStack(spacing: 16) {
+                    BoardView(placement: placement, bottom: shown?.playerSide ?? .white, lastMove: isLive ? nil : shown?.moves.last,
+                              lit: model.hub.litSquares)
+                        .padding(10)
+                        .background(Color(red: 0.24, green: 0.17, blue: 0.12), in: .rect(cornerRadius: 14))
+                        .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : "Letzte Stellung")
+                    BoardStatusRow()
+                }
+                VStack(spacing: 8) {
+                    if let game = model.currentGame {
+                        MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
+                                subtitle: "\(game.opponent.displayName), Zug \(game.moves.count / 2 + 1)") { model.resumeGame() }
+                        Button { model.path.append(.newGame) } label: {
+                            Text("Neue Partie").font(.headline).frame(maxWidth: .infinity, minHeight: 52).panel()
+                        }
+                        .buttonStyle(PressStyle())
+                    } else {
+                        MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
+                                subtitle: "Zuletzt \(model.settings.opponent.displayName)") { model.path.append(.newGame) }
+                    }
+                }
+                if !model.finishedGames.isEmpty { recentGames }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .screen()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: Route.settings) { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Einstellungen")
+            }
+        }
+    }
+
+    private var shown: GameRecord? { model.currentGame ?? model.finishedGames.first }
+    private var isLive: Bool { model.hub.state.isConnected && model.hub.placement != nil }
+
+    private var placement: Placement {
+        if isLive, let live = model.hub.placement { return live }
+        return (try? shown?.game().placement) ?? .start
+    }
+
+    private var recentGames: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Letzte Partien").font(.headline)
+                Spacer()
+                NavigationLink("Alle", value: Route.games)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkMuted)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            }
+            VStack(spacing: 0) {
+                ForEach(model.finishedGames.prefix(3)) { record in
+                    NavigationLink(value: Route.review(record.id)) { GameRow(record: record) }
+                        .buttonStyle(PressStyle())
+                    if record.id != model.finishedGames.prefix(3).last?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                }
+            }
+            .panel()
+        }
+    }
+}
+
+/// Name, Akku und Verbindung des Bretts.
+struct BoardStatusRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer()
+            if model.hub.state.isBusy { ProgressView() }
+            if let button { button.buttonStyle(.bordered).controlSize(.large).font(.subheadline.weight(.semibold)) }
+        }
+    }
+
+    private var name: String {
+        switch model.hub.state {
+        case .connected(let name), .connecting(let name), .reconnecting(let name): name
+        default: "Chessnut Go"
+        }
+    }
+
+    private var detail: String {
+        guard model.hub.state.isConnected, let battery = model.hub.battery else { return model.hub.state.text }
+        return "Verbunden, Akku \(battery.percent) %" + (battery.isCharging ? ", lädt" : "")
+    }
+
+    private var button: Button<Text>? {
+        switch model.hub.state {
+        case .disconnected:
+            Button("Verbinden") {
+                model.settings.remembersBoard = true
+                model.hub.connect()
+            }
+        case .scanning, .connecting:
+            Button("Abbrechen") {
+                model.settings.remembersBoard = false
+                model.hub.disconnect()
+            }
+        case .unauthorized:
+            Button("Erlauben") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+        case .bluetoothOff, .connected, .reconnecting: nil
+        }
+    }
+}
+
+struct GameRow: View {
+    var record: GameRecord
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(record.opponent.displayName).font(.body.weight(.medium))
+                Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+            }
+            Spacer()
+            Text(record.outcome?.title(for: record.playerSide) ?? "Läuft")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(record.outcome?.winner == record.playerSide ? Color.good : Color.inkMuted)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var detail: String {
+        let date = record.startedAt.formatted(.dateTime.day().month(.abbreviated))
+        let count = (record.moves.count + 1) / 2
+        return "\(date), \(count) \(count == 1 ? "Zug" : "Züge")"
+    }
+}

@@ -1,0 +1,88 @@
+name: Prüfung
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Kern (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: Packages/CompanionCore/.build
+          key: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-${{ github.sha }}
+          restore-keys: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-
+      - run: swift test --package-path Packages/CompanionCore
+
+  engines:
+    name: Engines (macOS)
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: Engines
+          key: engines-large-${{ hashFiles('scripts/fetch-engines.sh') }}
+      - run: scripts/fetch-engines.sh --with-large
+      - run: swift test --package-path Packages/EngineAdapters
+        env:
+          ENGINE_ASSETS: ${{ github.workspace }}/Engines
+
+  app:
+    name: App (iOS-Simulator)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: Engines
+          key: engines-small-${{ hashFiles('scripts/fetch-engines.sh') }}
+      - uses: actions/cache@v4
+        with:
+          path: SourcePackages
+          key: packages-${{ hashFiles('Packages/*/Package.swift') }}
+      - name: Bauen
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS-26")) | .value[] | select(.name | test("^iPhone 17$"))] | last | .udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device" || true
+          xcodebuild build-for-testing -project ChessnutCompanion.xcodeproj -scheme Companion \
+            -destination "id=$device" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
+            CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning: .*(App|Packages)/|BUILD|TEST BUILD" || { grep -E "error|fatal" build.log | head -40; exit 1; }
+      - name: UI-Tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
+            -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
+            -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
+      - name: Screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: Screenshots
+      - name: Release für echte Geräte
+        run: |
+          set -o pipefail
+          xcodebuild build -project ChessnutCompanion.xcodeproj -scheme Companion -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath DerivedDevice -clonedSourcePackagesDirPath SourcePackages \
+            CODE_SIGNING_ALLOWED=NO | tee device.log | grep -E "error:|BUILD" || { tail -40 device.log; exit 1; }

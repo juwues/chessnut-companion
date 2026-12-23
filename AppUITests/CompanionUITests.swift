@@ -1,0 +1,119 @@
+import XCTest
+
+/// Läuft gegen echte Engines, aber simuliertes Brett (siehe App/Demo/Demo.swift).
+@MainActor
+final class CompanionUITests: XCTestCase {
+    override func setUp() async throws { continueAfterFailure = false }
+
+    private func launch(_ arguments: String...) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
+        app.launch()
+        return app
+    }
+
+    private func shoot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func button(_ app: XCUIApplication, _ start: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    private func tapSquare(_ app: XCUIApplication, _ name: String) {
+        app.descendants(matching: .any)["feld-\(name)"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    private func waitForStatus(_ app: XCUIApplication, _ text: String, timeout: TimeInterval = 60) {
+        let status = app.staticTexts.matching(NSPredicate(format: "identifier == 'status' AND label == %@", text)).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: timeout), "Status „\(text)“ kam nicht")
+    }
+
+    /// Partie gegen Maia auf dem Bildschirm: Zug, Antwort, Tipp, Zurücknehmen, Aufgeben.
+    func testPlayMaiaOnScreen() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        shoot("01-start")
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
+        shoot("02-neue-partie")
+        button(app, "Gegen Maia").tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "e2")
+        shoot("03-figur-gewaehlt")
+        tapSquare(app, "e4")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'feld-e4' AND label CONTAINS 'weißer Bauer'")).firstMatch.waitForExistence(timeout: 5))
+        waitForStatus(app, "Dein Zug")
+        button(app, "Tipp").tap()
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 5))
+        button(app, "Mehr verraten").tap()
+        XCTAssertTrue(button(app, "Zug zeigen").waitForExistence(timeout: 5))
+        button(app, "Zug zeigen").tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sf3'")).firstMatch.waitForExistence(timeout: 5))
+        shoot("04-tipp")
+        button(app, "Zurück").tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'feld-e2' AND label CONTAINS 'weißer Bauer'")).firstMatch.waitForExistence(timeout: 5))
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        waitForStatus(app, "Verloren", timeout: 5)
+        shoot("05-ergebnis")
+    }
+
+    /// Zug kommt vom Brett, der Gegnerzug leuchtet und wird angesagt.
+    func testPlayOnBoard() throws {
+        let app = launch("-boardMoves", "e2e4")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        shoot("06-start-verbunden")
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
+        button(app, "Gegen Maia").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+        shoot("07-brett-leuchtet")
+    }
+
+    /// Stockfish wertet eine ganze Partie aus, danach Coach und Rückfrage.
+    func testReview() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Maia 1500, 18. Dez").waitForExistence(timeout: 20))
+        button(app, "Maia 1500, 18. Dez").tap()
+        let discuss = button(app, "Partie besprechen")
+        XCTAssertTrue(discuss.waitForExistence(timeout: 180))
+        shoot("08-auswertung")
+        for _ in 0..<4 where !discuss.isHittable { app.swipeUp(velocity: .slow) }
+        discuss.tap()
+        let moment = app.buttons.matching(NSPredicate(format: "label CONTAINS 'b5 öffnet deinen König'")).firstMatch
+        XCTAssertTrue(moment.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !moment.isHittable { app.swipeUp(velocity: .slow) }
+        shoot("09-coach")
+        moment.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '9... b5'")).firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("10-lernmoment")
+    }
+
+    func testSettingsAndStockfish() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
+        shoot("11-einstellungen")
+        app.swipeUp()
+        shoot("12-einstellungen-unten")
+        app.navigationBars.buttons.firstMatch.tap()
+        button(app, "Neue Partie").tap()
+        app.buttons["Stockfish"].tap()
+        XCTAssertTrue(button(app, "Gegen Stockfish").waitForExistence(timeout: 5))
+        shoot("13-stockfish")
+        button(app, "Gegen Stockfish").tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "d2")
+        tapSquare(app, "d4")
+        waitForStatus(app, "Gegner denkt", timeout: 5)
+        waitForStatus(app, "Dein Zug")
+        shoot("14-gegen-stockfish")
+    }
+}

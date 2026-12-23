@@ -46,6 +46,8 @@ public final class BoardHub {
     public func attach(_ game: ChessGame, playerSide: Side?, onMove: @escaping (ChessMove) -> Void) {
         self.onMove = onMove
         update(game, playerSide: playerSide)
+        // Das Brett meldet sich nur bei Änderungen, also die bekannte Stellung gleich mitgeben.
+        if state.isConnected, let placement { apply(synchronizer.board(placement, now: .now)) }
     }
 
     public func update(_ game: ChessGame, playerSide: Side?) {

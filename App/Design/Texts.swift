@@ -1,0 +1,87 @@
+import BoardLink
+import ChessDomain
+import Coach
+import EngineKit
+import PlaySession
+
+extension GameOutcome {
+    func title(for side: Side) -> String {
+        guard let winner else { return "Remis" }
+        return winner == side ? "Gewonnen" : "Verloren"
+    }
+
+    var reason: String {
+        switch self {
+        case .win(_, .checkmate): "Schachmatt"
+        case .win(_, .resignation): "Aufgabe"
+        case .draw(.stalemate): "Patt"
+        case .draw(.repetition): "Dreifache Wiederholung"
+        case .draw(.fiftyMoves): "50-Züge-Regel"
+        case .draw(.insufficientMaterial): "Zu wenig Material"
+        case .draw(.agreement): "Vereinbart"
+        }
+    }
+}
+
+extension CoachError {
+    var text: String {
+        switch self {
+        case .missingKey: "Hinterlege in den Einstellungen einen Claude-Schlüssel."
+        case .invalidKey: "Claude nimmt den Schlüssel nicht an. Prüf ihn in den Einstellungen."
+        case .rateLimited: "Dein Claude-Limit ist erreicht. Versuch es in einer Minute noch einmal."
+        case .overloaded: "Claude ist gerade überlastet. Versuch es gleich noch einmal."
+        case .offline: "Keine Internetverbindung."
+        case .refused, .unusableAnswer: "Claude hat keine brauchbare Antwort gegeben."
+        case .server(let status, _): "Claude meldet einen Fehler (\(status))."
+        }
+    }
+}
+
+extension BoardConnectionState {
+    var text: String {
+        switch self {
+        case .disconnected: "Nicht verbunden"
+        case .bluetoothOff: "Bluetooth ist aus"
+        case .unauthorized: "Bluetooth ist für die App gesperrt"
+        case .scanning: "Suche das Brett"
+        case .connecting: "Verbinde"
+        case .connected: "Verbunden"
+        case .reconnecting: "Verbindung verloren, verbinde neu"
+        }
+    }
+
+    var isBusy: Bool {
+        switch self {
+        case .scanning, .connecting, .reconnecting: true
+        default: false
+        }
+    }
+}
+
+extension MaiaModel {
+    var title: String {
+        switch self {
+        case .small: "Klein"
+        case .medium: "Mittel"
+        case .large: "Groß"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .small: "In der App enthalten, zieht sofort."
+        case .medium: "Trifft menschliche Züge besser als das kleine Modell."
+        case .large: "Am menschlichsten, braucht pro Zug etwas länger."
+        }
+    }
+}
+
+extension ClaudeModel {
+    var title: String {
+        switch self {
+        case .opus: "Opus 5.6"
+        case .sonnet: "Sonnet 5.6"
+        case .haiku: "Haiku 5.5"
+        }
+    }
+}
