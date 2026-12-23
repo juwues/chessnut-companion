@@ -39,7 +39,7 @@ struct NewGameView: View {
             .padding(16)
         }
         .screen()
-        .safeAreaInset(edge: .bottom) { mainBar.padding(16).background(Color.ground) }
+        .safeAreaBar(edge: .bottom) { mainBar.padding(16) }
         .navigationTitle("Neue Partie")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Die laufende Partie wird verworfen.", isPresented: $isConfirmingReplace, titleVisibility: .visible) {
@@ -89,7 +89,7 @@ struct NewGameView: View {
             Image(systemName: direction < 0 ? "minus" : "plus")
                 .font(.body.weight(.semibold))
                 .frame(width: 44, height: 44)
-                .outlined(10)
+                .tinted(in: .circle)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(direction < 0 ? "Schwächer" : "Stärker")
@@ -136,7 +136,7 @@ struct NewGameView: View {
                             .frame(height: 48)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 4)
-                            .background(Color.darkSquare, in: .rect(cornerRadius: 8))
+                            .boardSquare()
                             Text(choice.title).font(.subheadline.weight(.medium))
                         }
                         .frame(maxWidth: .infinity)

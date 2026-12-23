@@ -10,7 +10,7 @@ struct CompanionApp: App {
             root
                 .environment(model)
                 .preferredColorScheme(model.settings.appearance.colorScheme)
-                .tint(Color.ink)
+                .tint(Color.action)
                 .toggleStyle(CompanionToggleStyle())
                 .task { await model.load() }
                 .onChange(of: scenePhase) { _, phase in

@@ -77,8 +77,8 @@ struct CoachBubble<Content: View>: View {
         VStack(alignment: .leading, spacing: 8, content: inner)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background { SpeechBubble(tail: tail).fill(Color.surface).stroke(Color.outline, lineWidth: 1) }
+            .padding(.vertical, 14)
+            .background { SpeechBubble(tail: tail).softSurface() }
     }
 }
 
@@ -94,7 +94,7 @@ struct SpeechBubble: Shape {
     var tail: Tail
 
     func path(in rect: CGRect) -> Path {
-        let body = Path(roundedRect: rect, cornerRadius: 16, style: .continuous)
+        let body = Path(roundedRect: rect, cornerRadius: 22, style: .continuous)
         var tip = Path()
         switch tail {
         case .leading(let y):
