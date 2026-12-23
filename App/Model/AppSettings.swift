@@ -3,6 +3,7 @@ import Coach
 import EngineKit
 import Foundation
 import Observation
+import PlaySession
 import SwiftUI
 
 enum SideChoice: String, CaseIterable, Codable {
@@ -52,11 +53,15 @@ final class AppSettings {
 
     var opponent: OpponentConfig { didSet { store(opponent, "game.opponent") } }
     var side: SideChoice { didSet { store(side, "game.side") } }
+    var opponentPace: OpponentPace { didSet { store(opponentPace, "game.pace") } }
     var showsLegalTargets: Bool { didSet { store(showsLegalTargets, "board.legalTargets") } }
+    var blinksOpponentMove: Bool { didSet { store(blinksOpponentMove, "board.blink") } }
+    var playsBoardTones: Bool { didSet { store(playsBoardTones, "board.tones") } }
     var remembersBoard: Bool { didSet { store(remembersBoard, "board.remember") } }
     var uploadsToLichess: Bool { didSet { store(uploadsToLichess, "lichess.upload") } }
     var lichessName: String? { didSet { store(lichessName, "lichess.name") } }
     var appearance: Appearance { didSet { store(appearance, "app.appearance") } }
+    var hasSeenIntro: Bool { didSet { store(hasSeenIntro, "app.introSeen") } }
     var claudeModel: ClaudeModel { didSet { defaults.set(claudeModel.rawValue, forKey: Self.claudeModelKey) } }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -68,11 +73,15 @@ final class AppSettings {
         }
         opponent = read("game.opponent", .maia(.small, elo: 1500))
         side = read("game.side", .white)
+        opponentPace = read("game.pace", .natural)
         showsLegalTargets = read("board.legalTargets", false)
+        blinksOpponentMove = read("board.blink", false)
+        playsBoardTones = read("board.tones", false)
         remembersBoard = read("board.remember", false)
         uploadsToLichess = read("lichess.upload", true)
         lichessName = read("lichess.name", nil)
         appearance = read("app.appearance", .dark)
+        hasSeenIntro = read("app.introSeen", false)
         claudeModel = Self.claudeModel(in: defaults)
     }
 

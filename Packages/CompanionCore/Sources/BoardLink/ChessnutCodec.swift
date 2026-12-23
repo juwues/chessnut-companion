@@ -55,6 +55,11 @@ public enum ChessnutCodec {
         return [0x0A, 0x08] + rows
     }
 
+    /// Aus dem EasyLinkSDK des Herstellers. Einen Befehl für die LED-Helligkeit gibt es dort nicht.
+    public static func toneCommand(_ tone: BoardTone) -> [UInt8] {
+        [0x0B, 0x04, UInt8(tone.hertz >> 8), UInt8(tone.hertz & 0xFF), UInt8(tone.milliseconds >> 8), UInt8(tone.milliseconds & 0xFF)]
+    }
+
     public static func parseBattery(_ packet: [UInt8]) -> (percent: Int, isCharging: Bool)? {
         guard packet.count >= 3, packet[0] == 0x2A, packet[1] == 0x02 else { return nil }
         return (min(Int(packet[2] & 0x7F), 100), packet[2] & 0x80 != 0)

@@ -58,9 +58,10 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 ## Bildschirme
 
+- **Einführung:** vier kurze Schritte, je eine Überschrift, ein Satz, eine Hauptaktion.
 - **Start:** Brettstatus oben (Name, Akku oder „Brett verbinden“), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
 - **Neue Partie:** Umschalter Maia/Stockfish, Stärke als großer Wert mit Regler, Modellwahl bei Maia, Farbe (Weiß, Zufall, Schwarz), Hauptaktion.
 - **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr).
 - **Auswertung:** Verlauf der Gewinnwahrscheinlichkeit, Brett mit Pfeilen, Zugliste mit Einstufung, Coach-Momente, Rückfrage.
 - **Partien:** Liste, nach Monat.
-- **Einstellungen:** Brett, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.
+- **Einstellungen:** Brett, Partie, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.

@@ -53,5 +53,6 @@ struct RootView: View {
                     }
                 }
         }
+        .fullScreenCover(isPresented: $model.isShowingIntro) { IntroView() }
     }
 }

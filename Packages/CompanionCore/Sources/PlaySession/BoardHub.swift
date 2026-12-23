@@ -20,6 +20,11 @@ public final class BoardHub {
         set { synchronizer.settings.showLegalTargets = newValue }
     }
 
+    /// Der Gegnerzug blinkt, bis er ausgeführt ist. Heller oder dunkler kann das Brett nicht.
+    public var blinksOpponentMove = false { didSet { updateBlinking() } }
+    public var playsTones = false
+    public private(set) var isTesting = false
+
     /// Stellung auf dem Brett in Partiekoordinaten, Weiß steht auf Reihe 1 und 2.
     public var livePlacement: Placement? { isRotated ? placement?.rotated : placement }
 
@@ -29,6 +34,12 @@ public final class BoardHub {
     @ObservationIgnored private var onMove: ((ChessMove) -> Void)?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var listener: Task<Void, Never>?
+    @ObservationIgnored private var blinker: Task<Void, Never>?
+    @ObservationIgnored private var tester: Task<Void, Never>?
+    /// Muster, das gerade blinkt, in Brettkoordinaten.
+    @ObservationIgnored private var blinking: LEDPattern?
+    /// Zugfolge, deren letzter Zug schon zu hören war.
+    @ObservationIgnored private var announced: [String]?
     @ObservationIgnored private var ledQueue: AsyncStream<LEDPattern>.Continuation?
 
     public init(connection: any BoardConnection) {
@@ -50,6 +61,7 @@ public final class BoardHub {
 
     /// Verbindet das Brett mit einer Partie. `onMove` meldet Züge, die auf dem Brett gespielt wurden.
     public func attach(_ game: ChessGame, playerSide: Side?, onMove: @escaping (ChessMove) -> Void) {
+        endSelfTest()
         self.onMove = onMove
         update(game, playerSide: playerSide)
         // Das Brett meldet sich nur bei Änderungen, also die bekannte Stellung gleich mitgeben.
@@ -70,8 +82,42 @@ public final class BoardHub {
         synchronizer = BoardSynchronizer(settings: settings)
         status = .inSync
         litSquares = []
+        announced = nil
+        updateBlinking()
         ledQueue?.yield(.off)
     }
+
+    // MARK: - Selbsttest
+
+    /// Lässt alle Reihen nacheinander leuchten und spielt einen Ton. Nur ohne laufende Partie.
+    public func runSelfTest() {
+        guard state.isConnected, attached == nil, !isTesting else { return }
+        isTesting = true
+        play(.opponentMove)
+        tester = Task { [weak self] in
+            for rank in 0..<8 {
+                self?.showInSelfTest(Set(Square.allCases.filter { $0.rank == rank }))
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+            }
+            self?.endSelfTest()
+        }
+    }
+
+    private func showInSelfTest(_ squares: Set<Square>) {
+        litSquares = squares
+        sendLEDs(rotated: isRotated)
+    }
+
+    private func endSelfTest() {
+        guard isTesting else { return }
+        tester?.cancel()
+        isTesting = false
+        litSquares = []
+        ledQueue?.yield(.off)
+    }
+
+    private func play(_ tone: BoardTone) { Task { [connection] in await connection.play(tone) } }
 
     private func handle(_ event: BoardEvent) {
         switch event {
@@ -79,6 +125,7 @@ public final class BoardHub {
             let wasConnected = state.isConnected
             state = new
             if wasConnected, !new.isConnected {
+                endSelfTest()
                 battery = nil
                 placement = nil
                 timer?.cancel()
@@ -87,7 +134,7 @@ public final class BoardHub {
                 apply(synchronizer.reset())
                 apply(synchronizer.update(game: attached.game, playerSide: attached.side, now: .now))
                 // Nach dem Verbinden kennt das Brett sein letztes LED-Muster nicht mehr.
-                sendLEDs()
+                sendLEDs(rotated: synchronizer.isFlipped)
             }
         case .placement(let new):
             placement = new
@@ -99,6 +146,7 @@ public final class BoardHub {
 
     private func apply(_ outputs: [BoardSyncOutput]) {
         var moves: [ChessMove] = []
+        let before = status
         for output in outputs {
             switch output {
             case .status(let new): status = new
@@ -110,12 +158,52 @@ public final class BoardHub {
         }
         // Vor der ersten Brettmeldung weiß der Abgleich noch nichts über die Drehung.
         if attached != nil, synchronizer.isFlipped || status == .inSync, placement != nil { isRotated = synchronizer.isFlipped }
+        announce(after: before)
+        updateBlinking()
         scheduleTick()
         for move in moves { onMove?(move) }
     }
 
-    private func sendLEDs() {
-        ledQueue?.yield(LEDPattern(synchronizer.isFlipped ? Set(litSquares.map(\.rotated)) : litSquares))
+    private func announce(after before: BoardSyncStatus) {
+        guard playsTones, let attached else { return }
+        switch (before, status) {
+        case (_, .executeOpponentMove) where announced != attached.game.uciMoves:
+            announced = attached.game.uciMoves
+            // Beim Fortsetzen einer Partie steht der Zug oft schon da, der Abgleich weiß es nur noch nicht.
+            let target = attached.game.placement
+            if placement != target, placement?.rotated != target { play(.opponentMove) }
+        case (.mismatch, .mismatch): break
+        case (_, .mismatch): play(.attention)
+        default: break
+        }
+    }
+
+    private func updateBlinking() {
+        var wanted: LEDPattern?
+        if blinksOpponentMove, state.isConnected, case .executeOpponentMove = status {
+            wanted = LEDPattern(synchronizer.isFlipped ? Set(litSquares.map(\.rotated)) : litSquares)
+        }
+        guard wanted != blinking else { return }
+        blinker?.cancel()
+        blinking = wanted
+        guard let wanted else {
+            // Vielleicht war gerade die dunkle Phase.
+            sendLEDs(rotated: synchronizer.isFlipped)
+            return
+        }
+        blinker = Task { [weak self] in
+            var isOn = true
+            while true {
+                try? await Task.sleep(for: .milliseconds(isOn ? 700 : 400))
+                guard !Task.isCancelled, let self else { return }
+                isOn.toggle()
+                self.ledQueue?.yield(isOn ? wanted : .off)
+            }
+        }
+    }
+
+    private func sendLEDs(rotated: Bool) {
+        ledQueue?.yield(LEDPattern(rotated ? Set(litSquares.map(\.rotated)) : litSquares))
     }
 
     private func scheduleTick() {

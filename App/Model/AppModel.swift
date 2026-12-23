@@ -20,6 +20,7 @@ final class AppModel {
     private(set) var hasClaudeKey: Bool
     private(set) var isSigningIn = false
     var lichessProblem: String?
+    var isShowingIntro: Bool
 
     private let archive: GameArchive
     private let uploads: UploadQueue
@@ -41,6 +42,7 @@ final class AppModel {
 
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coach: (any ChessCoach)? = nil) {
         self.settings = settings
+        isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
         let store = EngineAssetStore()
         library = ModelLibrary(store: store)
@@ -64,9 +66,21 @@ final class AppModel {
         let stored = await archive.all()
         let known = Set(records.map(\.id))
         records = (records + stored.filter { !known.contains($0.id) }).sorted { $0.startedAt > $1.startedAt }
-        hub.showsLegalTargets = settings.showsLegalTargets
+        applyBoardOptions()
         if settings.remembersBoard { hub.connect() }
         syncUploads()
+    }
+
+    func applyBoardOptions() {
+        hub.showsLegalTargets = settings.showsLegalTargets
+        hub.blinksOpponentMove = settings.blinksOpponentMove
+        hub.playsTones = settings.playsBoardTones
+    }
+
+    func finishIntro(startingGame: Bool) {
+        settings.hasSeenIntro = true
+        isShowingIntro = false
+        path = startingGame ? [.newGame] : []
     }
 
     // MARK: - Partien
@@ -90,6 +104,7 @@ final class AppModel {
         session?.pause()
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = try? GameSession(record: record, opponent: router, coach: coach, board: hub,
+                                         thinkTime: ThinkTime(pace: settings.opponentPace),
                                          onChange: { [weak self] in self?.save($0) }) else { return }
         session = new
         path = [.game]
