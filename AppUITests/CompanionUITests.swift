@@ -86,27 +86,78 @@ final class CompanionUITests: XCTestCase {
         shoot("07-brett-leuchtet")
     }
 
-    /// Stockfish wertet eine ganze Partie aus, danach Coach und Rückfrage.
-    func testReview() throws {
-        let app = launch()
+    private func openReview(_ app: XCUIApplication) {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maia 1500' AND label CONTAINS 'Verloren'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
+        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
         row.tap()
-        let discuss = button(app, "Partie besprechen")
-        XCTAssertTrue(discuss.waitForExistence(timeout: 180))
-        shoot("08-auswertung")
-        for _ in 0..<4 where !discuss.isHittable { app.swipeUp(velocity: .slow) }
-        discuss.tap()
-        let moment = app.buttons.matching(NSPredicate(format: "label CONTAINS 'b5 öffnet deinen König'")).firstMatch
-        XCTAssertTrue(moment.waitForExistence(timeout: 10))
-        for _ in 0..<4 where !moment.isHittable { app.swipeUp(velocity: .slow) }
-        shoot("09-coach")
-        moment.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '9... b5'")).firstMatch.waitForExistence(timeout: 5))
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)
+        wait(for: [ready], timeout: 180)
         sleep(1)
-        shoot("10-lernmoment")
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Letzte Partien"].waitForExistence(timeout: 5))
+    }
+
+    /// Stockfish wertet eine ganze Partie aus, dann führt der Coach durch die Highlights.
+    func testGuidedReview() throws {
+        let app = launch()
+        openReview(app)
+        shoot("08-auswertung-uebersicht")
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        let next = app.buttons["Nächstes Highlight"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        shoot("09-coach-anfang")
+        next.tap()
+        let better = app.buttons["Besseren Zug zeigen"]
+        XCTAssertTrue(better.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("10-coach-highlight")
+        better.tap()
+        XCTAssertTrue(app.staticTexts["Das wäre besser gewesen"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("10b-coach-besserer-zug")
+        for _ in 0..<6 where next.exists { next.tap() }
+        app.buttons["Zum Abschluss"].tap()
+        XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("10c-coach-ende")
+        app.buttons["Fertig"].tap()
+        XCTAssertTrue(app.buttons["Vollständige Analyse"].waitForExistence(timeout: 5))
+    }
+
+    /// Klassische Analyse: Schrittweite umschalten, Coach dazuholen, Zug aus der Tabelle wählen.
+    func testFullAnalysis() throws {
+        let app = launch()
+        openReview(app)
+        app.buttons["Vollständige Analyse"].tap()
+        XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
+        app.switches["Nur Highlights"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let step = app.buttons["Nächster Schritt"]
+        XCTAssertTrue(step.waitForExistence(timeout: 5))
+        step.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bauer nach e4'")).firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("18-analyse")
+        app.buttons["Coach dazuholen"].tap()
+        sleep(1)
+        shoot("19-analyse-mit-coach")
+        let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade'")).firstMatch
+        for _ in 0..<8 where !castling.isHittable { app.swipeUp(velocity: .slow) }
+        shoot("20-analyse-tabelle")
+        castling.tap()
+        XCTAssertTrue(castling.isSelected)
+    }
+
+    /// Hell und mit sehr großer Schrift bleibt die Auswertung lesbar und bedienbar.
+    func testReviewLightWithLargeText() throws {
+        let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        openReview(app)
+        shoot("21-hell-uebersicht")
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
+        app.buttons["Nächstes Highlight"].tap()
+        sleep(1)
+        shoot("22-hell-highlight")
     }
 
     /// Hell und mit sehr großer Schrift muss alles lesbar und bedienbar bleiben.

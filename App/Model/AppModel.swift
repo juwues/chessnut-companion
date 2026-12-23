@@ -26,6 +26,8 @@ final class AppModel {
     private let stockfish: LazyStockfish
     private let maia: MaiaService
     private let coachOverride: (any ChessCoach)?
+    /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
+    @ObservationIgnored private var openReview: ReviewSession?
     @ObservationIgnored private let login = LichessLogin()
     @ObservationIgnored private let saves: AsyncStream<GameRecord>.Continuation
 
@@ -99,11 +101,21 @@ final class AppModel {
 
     func leaveGame() { session?.pause() }
 
+    /// Dieselbe Auswertung für alle ihre Bildschirme, bis eine andere Partie geöffnet wird.
     func review(for id: UUID) -> ReviewSession? {
+        if let openReview, openReview.record.id == id { return openReview }
         guard let record = records.first(where: { $0.id == id }) else { return nil }
-        return try? ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach) { [weak self] in
+        openReview?.cancel()
+        openReview = try? ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach) { [weak self] in
             self?.save($0)
         }
+        openReview?.tour.highlightsOnly = settings.highlightsOnly
+        return openReview
+    }
+
+    func closeReview() {
+        openReview?.cancel()
+        openReview = nil
     }
 
     func delete(_ id: UUID) {

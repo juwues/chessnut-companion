@@ -4,7 +4,7 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 
 ## Grundsätze
 
-1. **Das Brett zuerst.** Volle Breite, nichts liegt darüber. Alles andere ordnet sich darunter ein.
+1. **Das Brett zuerst.** Volle Breite, nichts liegt darüber. Alles andere ordnet sich darunter ein. In der Auswertung ist es kleiner (70 %), dort zählt die Erklärung.
 2. **Eine Hauptaktion je Bildschirm**, als heller Balken mit Gegner und Startsymbol.
 3. **LED ist die Signalfarbe.** Bernstein markiert ausschließlich, was am echten Brett leuchtet oder den Nutzer zum Handeln auffordert.
 4. **Text wie von einem Menschen.** Kurz, konkret, du-Form. „Dein Zug“, nicht „Du bist jetzt an der Reihe!“.
@@ -60,6 +60,9 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 - **Start:** Brettstatus oben (Name, Akku oder „Brett verbinden“), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
 - **Neue Partie:** Umschalter Maia/Stockfish, Stärke als großer Wert mit Regler, Modellwahl bei Maia, Farbe (Weiß, Zufall, Schwarz), Hauptaktion.
 - **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr).
-- **Auswertung:** Verlauf der Gewinnwahrscheinlichkeit, Brett mit Pfeilen, Zugliste mit Einstufung, Coach-Momente, Rückfrage.
+- **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich Spieler und Gegner, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“.
+- **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Besseren Zug zeigen“. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
+- **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
+- Beide Analysen haben unten dieselbe Leiste: Schalter „Nur Highlights“ (Standard an), „Zurück“ und „Nächstes Highlight“ bzw. „Nächster Schritt“. Keine Pfeiltasten.
 - **Partien:** Liste, nach Monat.
 - **Einstellungen:** Brett, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.
