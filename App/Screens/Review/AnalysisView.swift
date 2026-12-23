@@ -74,7 +74,7 @@ struct AnalysisView: View {
             .buttonStyle(.secondary)
         } else {
             if let moment = session.shownMoment {
-                CoachBubble(mood: session.shownHighlight?.kind.mood ?? .calm, title: moment.title.isEmpty ? nil : moment.title) {
+                CoachBubble(mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment)) {
                     Text(moment.message.text).fixedSize(horizontal: false, vertical: true)
                 }
             } else {

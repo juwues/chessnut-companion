@@ -58,6 +58,14 @@ struct ReviewBoard: View {
     }
 }
 
+extension ReviewSession {
+    /// Nichts, was schon als Überschrift über dem Zug steht.
+    func bubbleTitle(_ moment: CoachMoment?) -> String? {
+        guard let title = moment?.title, !title.isEmpty, title != shownHighlight?.kind.title else { return nil }
+        return title
+    }
+}
+
 /// Wer hat was gezogen, und wie gut war das.
 struct MoveHeading: View {
     var session: ReviewSession

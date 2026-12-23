@@ -87,3 +87,8 @@ enum MoveText {
     /// Felder oder Zugkürzel, unter denen sich ohne Brett niemand etwas vorstellen kann.
     static func hasNotation(_ text: String) -> Bool { !squares(in: text).isEmpty || !tokens(in: text).isEmpty }
 }
+
+extension CoachReport {
+    /// Berichte der ersten App-Fassung nennen im Fazit noch Züge wie „Lxd5“.
+    public var readsWithoutBoard: Bool { !MoveText.hasNotation(summary) && !MoveText.hasNotation(training) }
+}
