@@ -223,7 +223,7 @@ struct GameView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
-                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.6)
+                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
             .outlined()
