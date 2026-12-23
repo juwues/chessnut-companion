@@ -78,6 +78,14 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
         }
     }
 
+    func play(_ tone: BoardTone) async {
+        queue.async {
+            guard self.isReady else { return }
+            self.commands.append(ChessnutCodec.toneCommand(tone))
+            self.flush()
+        }
+    }
+
     // MARK: - Verbindungsaufbau
 
     private func start() {

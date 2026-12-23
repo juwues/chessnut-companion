@@ -15,6 +15,9 @@ struct BoardView: View {
     var legalMoves: (Square) -> [ChessMove] = { _ in [] }
     var onMove: ((Square, Square) -> Void)?
 
+    /// Das Brett sieht hell und dunkel gleich aus, daher keine der anpassbaren Farben.
+    private static let checkRed = Color(red: 0xD9 / 255, green: 0x63 / 255, blue: 0x4F / 255)
+
     @State private var tracker = PieceTracker(.empty)
     @State private var selected: Square?
     @State private var drag: (id: Int, from: Square, location: CGPoint)?
@@ -56,7 +59,7 @@ struct BoardView: View {
                 }
                 if square == selected { context.fill(Path(rect), with: .color(.white.opacity(0.45))) }
                 if square == checkedKing {
-                    context.fill(Path(rect), with: .radialGradient(Gradient(colors: [.blunder, .blunder.opacity(0)]),
+                    context.fill(Path(rect), with: .radialGradient(Gradient(colors: [Self.checkRed, Self.checkRed.opacity(0)]),
                                                                   center: rect.center, startRadius: cell * 0.1, endRadius: cell * 0.68))
                 }
                 if lit.contains(square) { drawLED(context, rect, cell) }

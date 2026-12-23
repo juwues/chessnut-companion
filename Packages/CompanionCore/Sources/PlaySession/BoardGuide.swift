@@ -1,27 +1,6 @@
 import BoardLink
 import ChessDomain
 
-extension PieceKind {
-    public var germanName: String {
-        switch self {
-        case .king: "König"
-        case .queen: "Dame"
-        case .rook: "Turm"
-        case .bishop: "Läufer"
-        case .knight: "Springer"
-        case .pawn: "Bauer"
-        }
-    }
-}
-
-extension Piece {
-    /// „weiße Dame“, „schwarzer Turm“
-    public var germanName: String {
-        let stem = side == .white ? "weiß" : "schwarz"
-        return stem + (kind == .queen ? "e " : "er ") + kind.germanName
-    }
-}
-
 /// Sagt in einem Satz, was am echten Brett zu tun ist.
 public enum BoardGuide {
     /// `nil`, wenn nichts zu tun ist.
@@ -42,7 +21,8 @@ public enum BoardGuide {
         if let promotion = move.promotion {
             return "Zieh den Bauern nach \(move.to) und tausch ihn gegen \(accusative(promotion, article: "ein"))"
         }
-        let verb = played.isCapture ? "schlägt auf" : "zieht nach"
+        // Das Startfeld bleibt drin: Am echten Brett sucht man die Figur, die man bewegen soll.
+        let verb = MoveWording(played).captured.map { "schlägt \($0.germanName) auf" } ?? "zieht nach"
         return "\(piece.kind.germanName) \(move.from) \(verb) \(move.to)"
     }
 

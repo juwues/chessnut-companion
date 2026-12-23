@@ -37,6 +37,10 @@ private func packet(_ payload: [Int: UInt8]) -> [UInt8] {
         #expect(throws: ChessnutCodecError.self) { try ChessnutCodec.decodePlacement(packet([2: 0xF0])) }
     }
 
+    @Test func toneCommands() {
+        #expect(ChessnutCodec.toneCommand(BoardTone(hertz: 1000, milliseconds: 200)) == [0x0B, 0x04, 0x03, 0xE8, 0x00, 0xC8])
+    }
+
     @Test func ledCommands() {
         #expect(ChessnutCodec.ledCommand(LEDPattern(squares("a1"))) == [0x0A, 0x08, 0, 0, 0, 0, 0, 0, 0, 0x80])
         #expect(ChessnutCodec.ledCommand(LEDPattern(squares("h8"))) == [0x0A, 0x08, 0x01, 0, 0, 0, 0, 0, 0, 0])

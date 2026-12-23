@@ -31,6 +31,7 @@ struct NewGameView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
+                SegmentedChoice(options: Engine.allCases, selection: $engine) { $0.rawValue }
                 strength
                 if engine == .maia { modelChoice }
                 sideChoice
@@ -39,15 +40,7 @@ struct NewGameView: View {
         }
         .screen()
         .safeAreaInset(edge: .bottom) { mainBar.padding(16).background(Color.ground) }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Engine", selection: $engine) {
-                    ForEach(Engine.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 220)
-            }
-        }
+        .navigationTitle("Neue Partie")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Die laufende Partie wird verworfen.", isPresented: $isConfirmingReplace, titleVisibility: .visible) {
             Button("Verwerfen und neu beginnen", role: .destructive, action: start)
@@ -75,6 +68,7 @@ struct NewGameView: View {
             HStack(spacing: 12) {
                 step(-1)
                 Slider(value: elo, in: engine == .maia ? Self.maiaRange : Self.stockfishRange, step: stepSize)
+                    .tint(Color.active)
                     .accessibilityLabel("Stärke")
                     .accessibilityValue(Text(verbatim: isFullStrength ? "Volle Stärke" : "\(Int(elo.wrappedValue))"))
                     .sensoryFeedback(.selection, trigger: elo.wrappedValue)
@@ -95,7 +89,7 @@ struct NewGameView: View {
             Image(systemName: direction < 0 ? "minus" : "plus")
                 .font(.body.weight(.semibold))
                 .frame(width: 44, height: 44)
-                .panel(8)
+                .outlined(10)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(direction < 0 ? "Schwächer" : "Stärker")
@@ -197,23 +191,5 @@ struct NewGameView: View {
 extension MaiaModel {
     var sizeText: String {
         EngineAssets.maia(self).byteSize.map { "Einmalig " + Int64($0).formatted(.byteCount(style: .file)) } ?? "Einmaliger Download"
-    }
-}
-
-/// Auswahlkachel; die gewählte trägt einen hellen Rand.
-struct ChoiceTile<Content: View>: View {
-    var isSelected: Bool
-    var action: () -> Void
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        Button(action: action) {
-            content
-                .panel()
-                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(isSelected ? Color.ink : .clear, lineWidth: 2) }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

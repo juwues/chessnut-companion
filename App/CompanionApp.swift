@@ -7,15 +7,26 @@ struct CompanionApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(model)
                 .preferredColorScheme(model.settings.appearance.colorScheme)
                 .tint(Color.ink)
+                .toggleStyle(CompanionToggleStyle())
                 .task { await model.load() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { model.syncUploads() }
                 }
         }
+    }
+}
+
+extension CompanionApp {
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        if Demo.showsGallery { GalleryView() } else { RootView() }
+        #else
+        RootView()
+        #endif
     }
 }
 
@@ -42,5 +53,6 @@ struct RootView: View {
                     }
                 }
         }
+        .fullScreenCover(isPresented: $model.isShowingIntro) { IntroView() }
     }
 }

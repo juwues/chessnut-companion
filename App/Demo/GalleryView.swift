@@ -1,0 +1,67 @@
+#if DEBUG
+import ChessDomain
+import SwiftUI
+
+/// Alle gemeinsamen Komponenten auf einen Blick, für Screenshots und Kontrastprüfung.
+struct GalleryView: View {
+    @State private var isOn = true
+    @State private var isOff = false
+    @State private var choice = "Highlights"
+    @State private var tile = 0
+    @State private var strength = 0.5
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                HStack { ForEach(CoachMood.allCases, id: \.self) { CoachFigure(size: 80, mood: $0) } }
+                CoachBubble(mood: .concerned) {
+                    Text("Dein Springer steht jetzt ungedeckt.")
+                    Button("Mehr dazu") {}.buttonStyle(.compact)
+                }
+                CoachBubble(style: .large, mood: .pleased, title: "Gut gesehen") {
+                    Text("Du hast den Läufer zurückgeholt und stehst wieder gleichauf. Danach lohnt es sich, den König in Sicherheit zu bringen.")
+                }
+                ForEach(Self.moves, id: \.self) { MoveLabel($0, detail: "Zug 14") }
+                VStack(spacing: 8) {
+                    Button("Hauptaktion") {}.buttonStyle(.primary)
+                    Button("Nebenaktion") {}.buttonStyle(.secondary)
+                    Button("Nebenaktion gesperrt") {}.buttonStyle(.secondary).disabled(true)
+                    HStack {
+                        Button("Klein") {}.buttonStyle(.compact)
+                        Button("Leise") {}.buttonStyle(.quiet)
+                    }
+                }
+                VStack(spacing: 12) {
+                    Toggle("Schalter an", isOn: $isOn)
+                    Toggle("Schalter aus", isOn: $isOff)
+                    Slider(value: $strength).tint(Color.active)
+                    SegmentedChoice(options: ["Highlights", "Jeder Zug"], selection: $choice) { $0 }
+                    HStack(spacing: 8) {
+                        ForEach(0..<3) { index in
+                            ChoiceTile(isSelected: tile == index) { tile = index } content: {
+                                Text("Kachel").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 48)
+                            }
+                        }
+                    }
+                }
+                HStack(spacing: 16) {
+                    Text("Gut").foregroundStyle(Color.good)
+                    Text("Fehler").foregroundStyle(Color.mistake)
+                    Text("Patzer").foregroundStyle(Color.blunder)
+                    Text("Brett").foregroundStyle(Color.led)
+                    Text("Leise").foregroundStyle(Color.inkMuted)
+                }
+                .font(.body.weight(.medium))
+            }
+            .padding(16)
+        }
+        .screen()
+    }
+
+    private static let moves: [MoveWording] = [
+        ("c3b5", "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10"),
+        ("e1g1", "4k3/8/8/8/8/8/8/4K2R w K - 0 1"),
+        ("d1d8", "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17"),
+    ].compactMap { uci, fen in ChessMove(uci: uci).flatMap { MoveWording($0, fen: fen) } }
+}
+#endif

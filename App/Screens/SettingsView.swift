@@ -1,5 +1,6 @@
 import Coach
 import EngineKit
+import PlaySession
 import SwiftUI
 
 struct SettingsView: View {
@@ -18,22 +19,37 @@ struct SettingsView: View {
                             settings.remembersBoard = false
                             model.hub.disconnect()
                         }
+                        .buttonStyle(.compact)
                     }
                     Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
-                        .onChange(of: settings.showsLegalTargets) { _, new in model.hub.showsLegalTargets = new }
+                        .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
+                    Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
+                        .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
+                    Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
+                        .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
+                    if model.hub.state.isConnected { BoardTestButton().buttonStyle(.compact) }
                 } header: { header("Brett") } footer: {
-                    Text("Hebst du eine Figur an, zeigen die LEDs, wohin sie darf.").foregroundStyle(Color.inkMuted)
+                    Text("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.").foregroundStyle(Color.inkMuted)
                 }
 
-                Section { ForEach(MaiaModel.allCases, id: \.self, content: modelRow) } header: { header("Maia-Modelle") }
+                Section {
+                    Picker("Bedenkzeit des Gegners", selection: $settings.opponentPace) {
+                        ForEach(OpponentPace.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                } header: { header("Partie") } footer: {
+                    Text("Natürlich heißt: mal schneller, mal langsamer, je nach Stellung.").foregroundStyle(Color.inkMuted)
+                }
+
+                Section { ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0) } } header: { header("Maia-Modelle") }
 
                 Section {
                     if let name = settings.lichessName {
                         LabeledContent("Angemeldet als", value: name)
                         Toggle("Partien dort speichern", isOn: $settings.uploadsToLichess)
-                        Button("Abmelden") { model.signOutOfLichess() }
+                        Button("Abmelden") { model.signOutOfLichess() }.buttonStyle(.compact)
                     } else {
                         Button(model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
+                            .buttonStyle(.compact)
                             .disabled(model.isSigningIn)
                     }
                     if let problem = model.lichessProblem { Text(problem).foregroundStyle(Color.inkMuted) }
@@ -47,8 +63,9 @@ struct SettingsView: View {
                             ForEach(ClaudeModel.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
                         Button("Schlüssel entfernen", role: .destructive) { keyFailed = !model.setClaudeKey("") }
+                            .buttonStyle(.compact)
                     } else {
-                        SecureField("Claude-API-Schlüssel", text: $key)
+                        SecureField("Claude-API-Schlüssel", text: $key, prompt: Text("Claude-API-Schlüssel").foregroundStyle(Color.inkMuted))
                             .textContentType(.password)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
@@ -56,6 +73,7 @@ struct SettingsView: View {
                             keyFailed = !model.setClaudeKey(key)
                             key = ""
                         }
+                        .buttonStyle(.compact)
                         .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     if keyFailed { Text("Der Schlüssel ließ sich nicht sichern.").foregroundStyle(Color.inkMuted) }
@@ -67,6 +85,7 @@ struct SettingsView: View {
                     Picker("Darstellung", selection: $settings.appearance) {
                         ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
+                    Button("Einführung ansehen") { model.isShowingIntro = true }.buttonStyle(.compact)
                     NavigationLink("Lizenzen") { LicensesView() }
                 }
             }
@@ -81,13 +100,33 @@ struct SettingsView: View {
     private func header(_ title: String) -> some View {
         Text(title).font(.headline).foregroundStyle(Color.ink).textCase(nil)
     }
+}
 
-    private func modelRow(_ item: MaiaModel) -> some View {
+/// Lässt das Brett einmal durchleuchten, damit man LEDs und Ton prüfen kann.
+struct BoardTestButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button(model.hub.isTesting ? "Test läuft" : "LEDs und Ton testen") { model.hub.runSelfTest() }
+            .disabled(model.hub.isTesting)
+    }
+}
+
+/// Ein Maia-Modell mit Laden, Fortschritt und Löschen.
+struct ModelRow: View {
+    var item: MaiaModel
+    var showsSize = false
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                 Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                if showsSize { Text(item.sizeText).font(.subheadline).foregroundStyle(Color.inkMuted) }
             }
+            .fixedSize(horizontal: false, vertical: true)
             Spacer()
             switch model.library.state(item) {
             case .ready where item == .small: EmptyView()
@@ -98,7 +137,7 @@ struct SettingsView: View {
             case .failed: Button("Erneut laden") { model.library.download(item) }
             }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.compact)
     }
 }
 
