@@ -124,6 +124,23 @@ private actor CountingCoach: ChessCoach {
         await wait { session.state == .done }
         session.requestReport()
         await wait { session.reportState == .failed(.offline) }
-        #expect(session.report == session.localReport && session.report != nil)
+        await wait { session.localReport != nil }
+        #expect(session.report == session.localReport)
+    }
+
+    /// Fazits der ersten Fassung wie „Lxd5 im 14. Zug“ versteht ohne Brett niemand.
+    @Test func oldReportWithNotationIsReplaced() async throws {
+        let first = try session(nil)
+        first.startReview()
+        await wait { first.state == .done }
+        var record = first.record
+        record.report = CoachReport(summary: "Entscheidend war Lxd5 im 14. Zug.", moments: [], training: "Übung")
+        let coach = CountingCoach()
+        let session = try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach)
+        #expect(session.reportState == .idle)
+        #expect(session.summary == session.verdict?.text)
+        session.requestReport()
+        await wait { session.reportState == .done }
+        #expect(session.summary == "Von Claude")
     }
 }

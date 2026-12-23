@@ -32,7 +32,7 @@ public final class ReviewSession {
     /// Wo der Nutzer in der Partie steht. Beide Analysen benutzen denselben Weg.
     public var tour: ReviewTour
     public private(set) var highlights: [Highlight]
-    /// Texte ohne Claude: sofort da, auch ohne Schlüssel und ohne Netz.
+    /// Texte ohne Claude, auch ohne Schlüssel und ohne Netz. Kurz `nil`, solange sie im Hintergrund entstehen.
     public private(set) var localReport: CoachReport?
 
     /// Gezeigte Stellung: Anzahl gespielter Halbzüge.
@@ -40,14 +40,17 @@ public final class ReviewSession {
 
     /// Rückfragen beantwortet nur Claude.
     public var canAsk: Bool { coach != nil }
-    public var report: CoachReport? { record.report ?? localReport }
-    public var summary: String? { report?.summary }
-    public var verdict: Verdict? { record.review?.verdict(for: record.playerSide, in: game) }
+    public var report: CoachReport? { claudeReport ?? localReport }
+    public private(set) var verdict: Verdict?
+    public var summary: String? { claudeReport?.summary ?? verdict?.text }
+    /// Ein Bericht, der ohne Brett unverständlich wäre, zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
+    public var claudeReport: CoachReport? { record.report.flatMap { $0.readsWithoutBoard ? $0 : nil } }
     public var isAnswering: Bool { answers.last.map { $0.message == nil && $0.error == nil } ?? false }
 
     private let reviewer: GameReviewer
     private let coach: (any ChessCoach)?
     private let onChange: @MainActor (GameRecord) -> Void
+    @ObservationIgnored private var comments: [Int: CoachMessage] = [:]
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
 
     public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
@@ -57,7 +60,7 @@ public final class ReviewSession {
         tour = ReviewTour(moveCount: record.moves.count, highlights: [])
         highlights = []
         state = record.review == nil ? .idle : .done
-        reportState = record.report == nil ? .idle : .done
+        reportState = record.report?.readsWithoutBoard == true ? .done : .idle
         self.reviewer = reviewer
         self.coach = coach
         self.onChange = onChange
@@ -67,8 +70,12 @@ public final class ReviewSession {
     private func prepareTour() {
         guard let review = record.review else { return }
         highlights = review.highlights(for: record.playerSide)
-        localReport = LocalCoach.report(for: game, review: review, player: record.playerSide)
+        verdict = review.verdict(for: record.playerSide, in: game)
         tour = ReviewTour(moveCount: game.moves.count, highlights: highlights.map(\.ply), highlightsOnly: tour.highlightsOnly)
+        // Die Motivsuche spielt viele Varianten durch und würde den Hauptthread spürbar aufhalten.
+        let game = game, side = record.playerSide
+        let work = Task.detached(priority: .userInitiated) { LocalCoach.report(for: game, review: review, player: side) }
+        tasks.append(Task { [weak self] in self?.localReport = await work.value })
     }
 
     /// Zug, der zur gezeigten Stellung geführt hat.
@@ -83,7 +90,14 @@ public final class ReviewSession {
     public var shownMoment: CoachMoment? {
         guard let move = shownMove, let review = record.review else { return nil }
         if let moment = report?.moments.first(where: { $0.ply == move.ply }) { return moment }
-        return CoachMoment(ply: move.ply, title: "", message: LocalCoach.comment(on: move.ply, of: review, in: game, player: record.playerSide))
+        return CoachMoment(ply: move.ply, title: "", message: comment(on: move.ply, review))
+    }
+
+    private func comment(on ply: Int, _ review: GameReview) -> CoachMessage {
+        if let known = comments[ply] { return known }
+        let comment = LocalCoach.comment(on: ply, of: review, in: game, player: record.playerSide)
+        comments[ply] = comment
+        return comment
     }
 
     /// Der bessere Zug zur gezeigten Stellung, wenn es einen nennenswert besseren gab.
@@ -126,7 +140,7 @@ public final class ReviewSession {
 
     /// Lässt Claude die Highlights ausformulieren. Eine schon besprochene Partie kostet keine neue Anfrage.
     public func requestReport() {
-        guard let coach, let review = record.review, record.report == nil, reportState != .loading else { return }
+        guard let coach, let review = record.review, claudeReport == nil, !highlights.isEmpty, reportState != .loading else { return }
         reportState = .loading
         let game = game, side = record.playerSide, elo = record.opponent.referenceElo
         tasks.append(Task { [weak self] in
