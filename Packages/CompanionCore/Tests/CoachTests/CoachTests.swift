@@ -52,14 +52,25 @@ func coach(_ http: FakeHTTP, model: ClaudeModel = .opus, key: String? = "sk-gehe
     ClaudeCoach(apiKey: { key }, model: { model }, http: http, analyzer: FakeAnalyzer())
 }
 
-func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
-    try await coach(http).hint(for: opening(), player: .white, playerElo: 1200, level: level)
+let openingEvaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(35), pv: ["g1f3", "b8c6"], depth: 12)])
+
+func hints(_ http: FakeHTTP, model: ClaudeModel = .opus, key: String? = "sk-geheim") async throws -> HintSet {
+    try await coach(http, model: model, key: key).hints(
+        following: CoachMessage(text: "Was fehlt noch?"), for: opening(), evaluation: openingEvaluation, player: .white, playerElo: 1200)
+}
+
+func hintReply(_ idea: String, _ solution: String = "Springer nach f3 entwickelt eine Figur.") -> HTTPResponse {
+    reply([["type": "text", "text": object(["idee": idea, "loesung": solution])]])
+}
+
+func ask(_ http: FakeHTTP) async throws -> CoachMessage {
+    try await coach(http).answer("Warum?", about: opening(), player: .white, playerElo: 1200, history: [])
 }
 
 @Suite struct RequestTests {
     @Test func headersAndBody() async throws {
-        let http = FakeHTTP([answer("Entwickle eine Figur.")])
-        _ = try await hint(http, .idea)
+        let http = FakeHTTP([hintReply("Entwickle eine Figur.")])
+        _ = try await hints(http)
         let request = await http.requests[0]
         #expect(request.url?.absoluteString == "https://api.anthropic.com/v1/messages")
         #expect(request.value(forHTTPHeaderField: "x-api-key") == "sk-geheim")
@@ -74,13 +85,14 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
         let config = body["output_config"] as? [String: Any]
         #expect(config?["effort"] as? String == "low")
         #expect((config?["format"] as? [String: Any])?["type"] as? String == "json_schema")
-        let system = body["system"] as? [[String: Any]]
-        #expect((system?.first?["cache_control"] as? [String: String]) == ["type": "ephemeral"])
+        #expect((body["system"] as? String)?.contains("Schachtrainer") == true)
+        #expect(body["tools"] == nil)
+        #expect(body["cache_control"] == nil)
     }
 
     @Test func haikuWithoutFallback() async throws {
-        let http = FakeHTTP([answer("Gut.")])
-        _ = try await coach(http, model: .haiku).hint(for: opening(), player: .white, playerElo: 1200, level: .idea)
+        let http = FakeHTTP([hintReply("Gut.")])
+        _ = try await hints(http, model: .haiku)
         #expect(await http.requests[0].value(forHTTPHeaderField: "anthropic-beta") == nil)
         #expect(await http.body(0)["fallbacks"] == nil)
     }
@@ -88,7 +100,7 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
     @Test func missingKey() async {
         let http = FakeHTTP()
         await #expect(throws: CoachError.missingKey) {
-            _ = try await coach(http, key: nil).hint(for: opening(), player: .white, playerElo: 1200, level: .idea)
+            _ = try await hints(http, key: nil)
         }
         #expect(await http.requests.isEmpty)
     }
@@ -98,19 +110,19 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
     func httpErrors(status: Int, expected: CoachError) async {
         let body = Data(object(["error": ["message": "Fehler bei sk-geheim"]]).utf8)
         let http = FakeHTTP([HTTPResponse(status: status, body: body)])
-        await #expect(throws: expected) { _ = try await hint(http, .idea) }
+        await #expect(throws: expected) { _ = try await hints(http) }
     }
 
     @Test func offline() async {
         let http = FakeHTTP(failure: URLError(.notConnectedToInternet))
-        await #expect(throws: CoachError.offline) { _ = try await hint(http, .idea) }
+        await #expect(throws: CoachError.offline) { _ = try await hints(http) }
     }
 
     @Test func stopReasons() async {
         for (stop, expected, count) in [("refusal", CoachError.refused, 1), ("max_tokens", .unusableAnswer, 1),
                                         ("schema_enforcement_failed", .unusableAnswer, 2)] {
             let http = FakeHTTP([reply([], stop: stop), reply([], stop: stop), reply([], stop: stop)])
-            await #expect(throws: expected) { _ = try await hint(http, .idea) }
+            await #expect(throws: expected) { _ = try await hints(http) }
             #expect(await http.requests.count == count)
         }
     }
@@ -127,9 +139,10 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
             reply([thinking, use("a", ["Sf3"]), use("b", ["Ke3"])], stop: "tool_use"),
             answer("Sf3 entwickelt den Springer."),
         ])
-        _ = try await hint(http, .solution)
+        _ = try await ask(http)
         let messages = await http.body(1)["messages"] as! [[String: Any]]
         #expect(messages.count == 3)
+        #expect((await http.body(1)["cache_control"] as? [String: String]) == ["type": "ephemeral"])
         let echoed = messages[1]["content"] as! [[String: Any]]
         #expect(echoed.count == 3)
         #expect(echoed[0]["signature"] as? String == "abc+/=")
@@ -145,7 +158,7 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
             reply((1...5).map { use("t\($0)", ["g1f3"]) }, stop: "tool_use"),
             answer("Entwickle deine Figuren."),
         ])
-        _ = try await hint(http, .solution)
+        _ = try await ask(http)
         let messages = await http.body(1)["messages"] as! [[String: Any]]
         let results = messages[2]["content"] as! [[String: Any]]
         #expect(results.map { ($0["is_error"] as? Bool) ?? false } == [false, false, false, false, true])
@@ -153,34 +166,40 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
 }
 
 @Suite struct HintTests {
-    @Test(arguments: ["Spiel Sf3.", "Nf3 ist stark.", "Zieh g1-f3.", "g1f3!", "Der Springer gehört nach f3."])
-    func detectsRevealedMove(text: String) async throws {
-        let http = FakeHTTP([answer(text, arrows: [arrow("g1", "f3")]), answer(text, arrows: [arrow("g1", "f3")])])
-        let message = try await hint(http, .question)
-        #expect(await http.requests.count == 2)
-        #expect(message.annotation.arrows.isEmpty)
-        #expect(!message.text.contains("f3"))
-        #expect(message.text.hasSuffix("?"))
+    @Test func oneRequestForAllLevels() async throws {
+        let http = FakeHTTP([hintReply("Denk an deine Leichtfiguren.")])
+        let result = try await hints(http)
+        #expect(await http.requests.count == 1)
+        #expect(result.question.text == "Was fehlt noch?")
+        #expect(result.idea.text == "Denk an deine Leichtfiguren.")
+        #expect(result.solution.text == "Springer nach f3 entwickelt eine Figur.")
+        // Die Zeichnung kommt aus der Engine-Variante, nicht von Claude.
+        #expect(result.solution.annotation.arrows.map(\.to) == [Square("f3")!])
+        #expect(await http.bodyText(0).contains("Was fehlt noch?"))
     }
 
-    @Test func retrySucceeds() async throws {
-        let http = FakeHTTP([answer("Spiel Sf3."), answer("Welche Figur steht noch zu Hause?")])
-        let message = try await hint(http, .idea)
-        #expect(message.text == "Welche Figur steht noch zu Hause?")
+    /// C4: Statt neu anzufragen, springt der lokale Text ein.
+    @Test(arguments: ["Spiel Sf3.", "Nf3 ist stark.", "Zieh g1-f3.", "Der Springer gehört nach f3.", ""])
+    func revealingIdeaIsReplacedWithoutSecondRequest(text: String) async throws {
+        let http = FakeHTTP([hintReply(text)])
+        let result = try await hints(http)
+        #expect(await http.requests.count == 1)
+        #expect(!result.idea.text.isEmpty && !result.idea.text.contains("f3"))
     }
 
-    @Test func onlyArrowRevealsKeepsText() async throws {
-        let bad = answer("Denk an die Entwicklung.", arrows: [arrow("g1", "f3")])
-        let http = FakeHTTP([bad, bad])
-        let message = try await hint(http, .idea)
-        #expect(message.text == "Denk an die Entwicklung.")
-        #expect(message.annotation.arrows.isEmpty)
+    @Test(arguments: ["Dxh7 gewinnt.", "Der Turm nach b6 gewinnt."])
+    func inventedSolutionIsReplaced(text: String) async throws {
+        let result = try await hints(FakeHTTP([hintReply("Entwickle dich.", text)]))
+        #expect(result.solution.text.hasPrefix("Springer nach f3."))
     }
 
-    @Test func solutionMayName() async throws {
-        let http = FakeHTTP([answer("Spiel Sf3.", arrows: [arrow("g1", "f3")])])
-        let message = try await hint(http, .solution)
-        #expect(message.annotation.arrows.count == 1)
+    @Test func explainsMistakeOrGivesUp() async throws {
+        let facts = MoveFacts(before: opening(), move: ChessMove(uci: "e1e2")!, scoreBefore: .centipawns(30), scoreAfter: .centipawns(-150),
+                              best: [ChessMove(uci: "g1f3")!], reply: [ChessMove(uci: "d7d5")!])!
+        let good = reply([["type": "text", "text": object(["text": "Dein König steht jetzt deinen eigenen Figuren im Weg."])]])
+        #expect(try await coach(FakeHTTP([good])).explain(facts, playerElo: 900).text.hasPrefix("Dein König"))
+        let bad = reply([["type": "text", "text": object(["text": "Nach Dh4 bist du verloren."])]])
+        await #expect(throws: CoachError.unusableAnswer) { try await coach(FakeHTTP([bad])).explain(facts, playerElo: 900) }
     }
 }
 
@@ -190,7 +209,7 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
             + ["a3", "b3", "c3", "d3"].map { arrow("a1", $0) }
         let marks = ["a1", "a1", "b1", "c1", "d1", "e1", "f1", "g1", "k0"].map { ["square": $0, "tone": "bad"] }
         let http = FakeHTTP([answer("Sieh dir das an.", arrows: arrows, marks: marks)])
-        let message = try await hint(http, .solution)
+        let message = try await ask(http)
         #expect(message.annotation.arrows.count == 4)
         #expect(message.annotation.arrows.first?.to == Square("f3"))
         #expect(message.annotation.marks.count == 6)
@@ -199,7 +218,7 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
     @Test func illegalMoveIsRetriedThenAnnotationDropped() async throws {
         let bad = answer("Spiel Dxh7.", arrows: [arrow("d1", "h5")])
         let http = FakeHTTP([bad, bad])
-        let message = try await hint(http, .solution)
+        let message = try await ask(http)
         #expect(await http.requests.count == 2)
         #expect(message.text == "Spiel Dxh7.")
         #expect(message.annotation == .none)
@@ -207,7 +226,7 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
 
     @Test func legalLinesAreAccepted() async throws {
         let http = FakeHTTP([answer("Nach Sf3 Sc6 Lb5 steht der Läufer aktiv, auch Qh5 und e4 sind kein Problem.")])
-        _ = try await hint(http, .solution)
+        _ = try await ask(http)
         #expect(await http.requests.count == 1)
     }
 
@@ -222,29 +241,47 @@ func hint(_ http: FakeHTTP, _ level: HintLevel) async throws -> CoachMessage {
 }
 
 @Suite struct ReportTests {
+    /// 1. e4 e5 2. Ke2: Der König verliert die Rochade.
+    func game() -> ChessGame { try! ChessGame(moves: ["e2e4", "e7e5", "e1e2"].map { ChessMove(uci: $0)! }) }
+
     func review() -> GameReview {
-        let move = ReviewedMove(ply: 0, side: .white, san: "e4", move: ChessMove(uci: "e2e4")!,
-                                scoreBefore: .centipawns(30), scoreAfter: .centipawns(-200), winBefore: 53, winAfter: 32,
-                                judgement: .blunder, bestMove: ChessMove(uci: "d2d4"), bestLine: ["d4", "d5"])
-        return GameReview(moves: [move], accuracyWhite: 40, accuracyBlack: 100)
-    }
-
-    func report(_ plies: [Int]) -> HTTPResponse {
-        let moments = plies.map { ply -> [String: Any] in
-            ["ply": ply, "title": "Zentrum", "text": "d4 war stärker.", "arrows": [arrow("d2", "d4")], "marks": [Any]()]
+        let quiet = ["e4", "e5"].enumerated().map { ply, san in
+            ReviewedMove(ply: ply, side: ply == 0 ? .white : .black, san: san, move: ChessMove(uci: ply == 0 ? "e2e4" : "e7e5")!,
+                         scoreBefore: .centipawns(30), scoreAfter: .centipawns(30), winBefore: 53, winAfter: 53,
+                         judgement: .best, bestMove: nil, bestLine: [san])
         }
-        return reply([["type": "text", "text": object(["summary": "Kurz.", "moments": moments, "training": "Eröffnung."])]])
+        let king = ReviewedMove(ply: 2, side: .white, san: "Ke2", move: ChessMove(uci: "e1e2")!,
+                                scoreBefore: .centipawns(30), scoreAfter: .centipawns(-200), winBefore: 53, winAfter: 32,
+                                judgement: .blunder, bestMove: ChessMove(uci: "g1f3"), bestLine: ["Nf3", "Nc6"])
+        return GameReview(moves: quiet + [king], accuracyWhite: 40, accuracyBlack: 100)
     }
 
-    @Test func onlyOfferedPlies() async throws {
-        let http = FakeHTTP([report([0, 7]), report([0, 7])])
-        let result = try await coach(http).report(for: opening(), review: review(), player: .white, playerElo: 1200)
-        #expect(await http.requests.count == 2)
-        #expect(result.moments.map(\.ply) == [0])
-        #expect(result.moments[0].message.annotation.arrows.count == 1)
+    func report(summary: String = "Kurz.", title: String = "König im Weg", text: String, plies: [Int] = [2]) -> HTTPResponse {
+        let moments = plies.map { ["ply": $0, "titel": title, "text": text] as [String: Any] }
+        return reply([["type": "text", "text": object(["fazit": summary, "momente": moments, "uebung": "Eröffnung."])]])
+    }
+
+    @Test func oneRequestAndOneMomentPerHighlight() async throws {
+        let http = FakeHTTP([report(text: "Springer nach f3 war besser.", plies: [2, 7])])
+        let result = try await coach(http).report(for: game(), review: review(), player: .white, playerElo: 1200)
+        #expect(await http.requests.count == 1)
+        #expect(result.summary == "Kurz.")
+        #expect(result.moments.map(\.ply) == [2])
+        #expect(result.moments[0].title == "König im Weg")
+        #expect(result.moments[0].message.text == "Springer nach f3 war besser.")
         let config = await http.body(0)["output_config"] as? [String: Any]
-        #expect(config?["effort"] as? String == "medium")
+        #expect(config?["effort"] as? String == "low")
         #expect(await http.body(0)["tools"] == nil)
+    }
+
+    /// Julius' Beispiel: „Lxd5 im 14. Zug“ versteht ohne Brett niemand.
+    @Test(arguments: ["Entscheidend war Lxd5 im 14. Zug.", "Der Läufer auf d5 hat gefehlt.", ""])
+    func summaryWithNotationIsReplaced(summary: String) async throws {
+        let result = try await coach(FakeHTTP([report(summary: summary, title: "Fehler auf e2", text: "Der Turm nach b6 fehlt.")]))
+            .report(for: game(), review: review(), player: .white, playerElo: 1200)
+        let local = LocalCoach.report(for: game(), review: review(), player: .white)
+        #expect(result.summary == local.summary)
+        #expect(result.moments == local.moments)
     }
 }
 

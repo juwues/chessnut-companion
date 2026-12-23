@@ -1,0 +1,329 @@
+import Analysis
+import ChessDomain
+import EngineKit
+
+/// Coach-Texte ohne LLM: aus Engine-Varianten erkannte Motive, in Worte gefasst.
+/// Sagt nur, was die Varianten belegen. `isConcrete` meldet, ob ein LLM noch etwas beitragen könnte.
+public enum LocalCoach {
+    // MARK: - Tipp
+
+    public static func hints(for game: ChessGame, evaluation: PositionEvaluation) -> (set: HintSet, isConcrete: Bool) {
+        let line = evaluation.best?.pv.compactMap(ChessMove.init(uci:)) ?? []
+        guard let position = ChessGame(fen: game.fen), let best = line.first, let piece = position.placement[best.from],
+              let wording = MoveWording(best, in: position) else {
+            let message = CoachMessage(text: "Welche deiner Figuren steht am schlechtesten, und wo wäre sie besser?")
+            return (HintSet(question: message, idea: message, solution: message), false)
+        }
+        let score = evaluation.best?.score ?? .centipawns(0)
+        let board = position.placement, me = position.sideToMove, voice = Voice(isPlayer: true)
+        var purpose = Purpose.find(line, score: score, in: position)
+        if case .mate = purpose {} else if let last = game.lastMove, last.isCapture, last.move.to == best.to { purpose = .recapture }
+
+        let question: String, idea: String
+        var marks: [Square] = []
+        switch purpose {
+        case .mate(let count):
+            question = "Schau dir den gegnerischen König an. Hat er noch ein sicheres Feld?"
+            idea = count == 1 ? "Ein einziger Zug setzt hier matt." : "Hier ist ein Matt in \(count) Zügen möglich. Fang mit den Zügen an, die ihm keine Wahl lassen."
+            marks = king(me.opposite, board)
+        case .tactic(.wins(let victim, let square, true)):
+            let isFree = Attacks.attackers(of: square, by: me.opposite, in: board).isEmpty
+            question = isFree ? "Hat dein Gegner alle Figuren gedeckt?" : "Welcher Tausch lohnt sich hier für dich?"
+            idea = isFree ? "\(German.capitalized(German.the(victim, .nominative))) deines Gegners ist ungedeckt."
+                : "Nimm \(German.the(victim, .accusative)) deines Gegners ins Visier. Du gibst dafür weniger her, als du bekommst."
+            marks = [square]
+        case .tactic(.wins(let victim, _, false)):
+            question = "Kannst du deinen Gegner zu etwas zwingen?"
+            idea = "Mit den richtigen Zügen gewinnst du \(German.own("ein", victim, .accusative)). Der erste Zug schlägt noch nichts Entscheidendes."
+        case .tactic(.fork(let kind, let targets, _)):
+            question = "Kann eine deiner Figuren zwei Ziele auf einmal angreifen?"
+            idea = "\(German.capitalized(German.own("dein", kind, .nominative))) kann \(names(targets, board)) gleichzeitig angreifen."
+            marks = targets
+        case .tactic(.promotes):
+            question = "Wie weit ist dein vorderster Bauer?"
+            idea = "Einer deiner Bauern ist kaum noch aufzuhalten."
+        case .recapture:
+            question = "Dein Gegner hat gerade geschlagen. Was ist deine beste Antwort darauf?"
+            idea = "Schlag zurück. Überleg nur, mit welcher Figur."
+        case .castles:
+            question = "Wie sicher steht dein König?"
+            idea = "Bring deinen König aus der Mitte, bevor es dort eng wird."
+            marks = king(me, board)
+        case .rescues(let kind), .guards(let kind):
+            question = "Eine deiner Figuren ist in Gefahr. Siehst du, welche?"
+            let target = Attacks.endangered(me, in: board).first
+            idea = "Dein Gegner greift \(German.own("dein", kind, .accusative)) an. Kümmere dich zuerst darum."
+            marks = target.map { [$0] } ?? []
+        case .develops:
+            question = "Welche deiner Figuren steht noch auf ihrem Ausgangsfeld?"
+            idea = "Hol eine weitere Figur ins Spiel, statt mit denselben noch einmal zu ziehen."
+        case .escapesCheck:
+            question = "Du stehst im Schach. Ausweichen, dazwischenstellen oder schlagen, was passt am besten?"
+            idea = piece.kind == .king ? "Hier ist es am besten, mit dem König selbst zu ziehen."
+                : "Dein König kann bleiben. Eine andere Figur löst das Problem."
+        case .center:
+            question = "Wer beherrscht gerade die Mitte des Bretts?"
+            idea = "Ein Bauernzug verschafft dir mehr Platz."
+        case .trade:
+            question = "Gibt es einen Abtausch, der dir hilft?"
+            idea = "Tausch eine Figur deines Gegners ab, die ihm nützt."
+        case .freePawn, .pawnTension:
+            question = "Wo stehen sich gerade Bauern und Figuren direkt gegenüber?"
+            idea = "Hier lohnt sich ein Schlagzug gegen einen Bauern."
+        default:
+            question = "Was hat der letzte Zug deines Gegners verändert, und welche deiner Figuren könnte mehr leisten?"
+            idea = piece.kind == .king ? "Dein König steht noch nicht ideal. Such ihm ein besseres Feld."
+                : piece.kind == .pawn ? "Diesmal bringt dich ein Bauernzug weiter."
+                : "\(German.capitalized(German.own("dein", piece.kind, .nominative))) kann mehr. Such \(German.pronoun(piece.kind, .dative)) eine bessere Aufgabe."
+        }
+
+        let reason = purpose.map { " " + Purpose.sentence($0, voice) } ?? " So stehst du am besten."
+        return (HintSet(
+            question: CoachMessage(text: question),
+            idea: CoachMessage(text: idea, annotation: BoardAnnotation(marks: marks.map { .init(square: $0, tone: .neutral) })),
+            solution: CoachMessage(text: "\(wording.text).\(reason)", annotation: arrow(best, .good))
+        ), Purpose.isConcrete(purpose))
+    }
+
+    // MARK: - Schwacher Zug
+
+    public struct MistakeTalk: Sendable, Equatable {
+        /// Ein kurzer Satz, den man auch übergehen kann.
+        public var teaser: String
+        /// Was am Zug schwach war. Die Zeichnung passt zur Stellung nach dem Zug.
+        public var problem: CoachMessage
+        /// Was besser gewesen wäre. Die Zeichnung passt zur Stellung vor dem Zug.
+        public var better: CoachMessage
+        public var isConcrete: Bool
+    }
+
+    /// Für einen Zug des Spielers.
+    public static func mistake(_ facts: MoveFacts) -> MistakeTalk {
+        let voice = Voice(isPlayer: true)
+        let found = problem(facts, voice)
+        return MistakeTalk(teaser: found.teaser, problem: CoachMessage(text: found.text, annotation: found.annotation),
+                           better: better(facts, voice), isConcrete: found.lapse != .unclear)
+    }
+
+    private static func better(_ facts: MoveFacts, _ voice: Voice) -> CoachMessage {
+        guard let best = facts.best.first, best != facts.move, let wording = MoveWording(best, in: facts.before) else {
+            return CoachMessage(text: "Einen besseren Zug gab es hier nicht.")
+        }
+        let reason = Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map { " " + Purpose.sentence($0, voice) } ?? ""
+        return CoachMessage(text: "Besser war \(wording.text).\(reason)", annotation: arrow(best, .good))
+    }
+
+    /// Art des Fehlers, für Überschrift und Übungsempfehlung.
+    enum Lapse: Hashable { case allowsMate, missesMate, losesPiece(PieceKind), allowsFork, missesPiece(PieceKind), allowsPromotion, unclear }
+
+    private struct Problem { var lapse: Lapse; var title: String; var teaser: String; var text: String; var annotation: BoardAnnotation }
+
+    private static func problem(_ facts: MoveFacts, _ voice: Voice) -> Problem {
+        let board = facts.after.placement, before = facts.before.placement
+        let me = facts.side
+        let opponent = voice.isPlayer ? "dein Gegner" : "du"
+        let can = voice.isPlayer ? "kann" : "kannst"
+        let threat = facts.reply.first.map { arrow($0, .bad).arrows } ?? []
+
+        if case .mate(let count) = facts.scoreAfter, (-Motif.longestMate...0).contains(count), !isLost(facts.scoreBefore) {
+            let text = abs(count) <= 1 ? "Jetzt \(can) \(opponent) sofort matt setzen."
+                : "Jetzt \(can) \(opponent) in \(abs(count)) Zügen matt setzen."
+            return Problem(lapse: .allowsMate, title: "Matt zugelassen", teaser: "Achte auf deinen König.", text: text,
+                           annotation: BoardAnnotation(arrows: threat, marks: king(me, board).map { .init(square: $0, tone: .bad) }))
+        }
+        if case .mate(let count) = facts.scoreBefore, (1...Motif.longestMate).contains(count) {
+            let had = voice.isPlayer ? "Du hattest" : "Dein Gegner hatte"
+            return Problem(lapse: .missesMate, title: "Matt verpasst", teaser: "Da war mehr drin.",
+                           text: count == 1 ? "\(had) ein Matt in einem Zug auf dem Brett." : "\(had) ein Matt in \(count) Zügen auf dem Brett.",
+                           annotation: .none)
+        }
+
+        // Verglichen wird mit dem Stand vor dem Zug, sonst sähe jeder Abtausch wie ein Verlust aus.
+        let opponentStart = -Motif.balance(me, before)
+        switch Motif.find(facts.reply, score: facts.scoreAfter.negated, in: facts.after, baseline: opponentStart) {
+        case .wins(let kind, let square, let isImmediate):
+            let marks: [BoardAnnotation.Mark] = isImmediate ? [.init(square: square, tone: .bad)] : []
+            return Problem(lapse: .losesPiece(kind), title: "\(kind.germanName) verloren",
+                           teaser: isImmediate ? "Schau noch einmal auf \(German.own("dein", kind, .accusative))." : "Dein Gegner hat jetzt eine starke Antwort.",
+                           text: isImmediate ? loss(of: kind, on: square, facts, voice)
+                               : "Jetzt \(can) \(opponent) mit den richtigen Zügen \(voice.own(kind, .accusative)) gewinnen.",
+                           annotation: BoardAnnotation(arrows: threat, marks: marks))
+        case .fork(let kind, let targets, _):
+            // Aus Sicht des Angreifers sind es fremde Figuren, hier also die eigenen.
+            return Problem(lapse: .allowsFork, title: "Gabel übersehen", teaser: "Dein Gegner hat jetzt eine starke Antwort.",
+                           text: "Jetzt \(can) \(opponent) mit \(German.the(kind, .dative)) \(names(targets, board)) gleichzeitig angreifen. Nur eins davon lässt sich retten.",
+                           annotation: BoardAnnotation(arrows: threat, marks: targets.prefix(4).map { .init(square: $0, tone: .bad) }))
+        case .promotes:
+            return Problem(lapse: .allowsPromotion, title: "Bauer läuft durch", teaser: "Achte auf den Bauern deines Gegners.",
+                           text: "Jetzt ist ein Bauer nicht mehr aufzuhalten.", annotation: BoardAnnotation(arrows: threat))
+        case .mate, nil: break
+        }
+
+        let could = voice.isPlayer ? "Du konntest" : "Dein Gegner konnte"
+        switch Motif.find(facts.best, score: facts.scoreBefore, in: facts.before) {
+        case .wins(let kind, _, let isImmediate):
+            return Problem(lapse: .missesPiece(kind), title: "\(kind.germanName) nicht gewonnen", teaser: "Da war mehr drin.",
+                           text: "\(could) \(voice.other(kind, .accusative)) \(isImmediate ? "schlagen" : "gewinnen").", annotation: .none)
+        case .fork(let kind, let targets, let victim):
+            return Problem(lapse: .missesPiece(victim), title: "Gabel nicht gesehen", teaser: "Da war mehr drin.",
+                           text: "\(could) mit \(German.the(kind, .dative)) \(names(targets, before)) gleichzeitig angreifen.", annotation: .none)
+        case .promotes:
+            return Problem(lapse: .unclear, title: "Bauer nicht vorgerückt", teaser: "Da war mehr drin.",
+                           text: "\(could) einen Bauern zur Umwandlung bringen.", annotation: .none)
+        case .mate, nil: break
+        }
+
+        let text = switch (facts.winBefore, facts.winAfter, voice.isPlayer) {
+        case (_, 60..., true): "Du stehst weiter gut, aber dein Vorsprung ist kleiner geworden."
+        case (60..., 40..., true): "Damit ist dein Vorteil weg."
+        case (_, 40..., true): "Die Stellung bleibt spielbar, war vorher aber angenehmer für dich."
+        case (..<40, _, true): "Damit wird es für dich noch schwieriger."
+        case (_, _, true): "Damit steht jetzt dein Gegner besser."
+        case (_, 60..., false): "Dein Gegner steht weiter gut, aber sein Vorsprung ist kleiner geworden."
+        case (_, 40..., false): "Damit ist für dich wieder mehr drin."
+        case (_, _, false): "Damit stehst du jetzt besser."
+        }
+        return Problem(lapse: .unclear, title: facts.winBefore >= 60 ? "Vorteil abgegeben" : "Es ging besser",
+                       teaser: "Hier gab es einen stärkeren Zug.", text: text, annotation: BoardAnnotation(arrows: threat.map {
+            .init(from: $0.from, to: $0.to, tone: .neutral)
+        }))
+    }
+
+    /// Warum eine Figur jetzt geschlagen werden kann.
+    private static func loss(of kind: PieceKind, on square: Square, _ facts: MoveFacts, _ voice: Voice) -> String {
+        let before = facts.before.placement, after = facts.after.placement
+        let me = facts.side, taker = facts.reply.first.flatMap { after[$0.from]?.kind } ?? .pawn
+        let opponent = voice.isPlayer ? "dein Gegner" : "du", can = voice.isPlayer ? "kann" : "kannst"
+        let with = "mit \(German.the(taker, .dative))"
+        let it = German.pronoun(kind, .accusative)
+        let isBare = Attacks.attackers(of: square, by: me, in: after).isEmpty
+        if square == facts.move.to {
+            return isBare ? "\(German.capitalized(voice.own(kind, .nominative))) steht dort ungedeckt. \(German.capitalized(opponent)) \(can) \(it) \(with) schlagen."
+                : "Dort \(can) \(opponent) \(voice.own(kind, .accusative)) \(with) schlagen. Der Tausch lohnt sich nicht."
+        }
+        if !Attacks.attackers(of: square, by: me.opposite, in: before).isEmpty {
+            if Attacks.attackers(of: square, by: me, in: before).contains(facts.move.from), isBare, let mover = before[facts.move.from]?.kind {
+                return "\(German.capitalized(voice.own(mover, .nominative))) hat \(voice.own(kind, .accusative)) gedeckt. Jetzt \(can) \(opponent) \(it) \(with) schlagen."
+            }
+            return "\(German.capitalized(voice.own(kind, .nominative))) war schon angegriffen. Jetzt \(can) \(opponent) \(it) \(with) schlagen."
+        }
+        return "Der Zug macht den Weg frei: Jetzt \(can) \(opponent) \(voice.own(kind, .accusative)) \(with) schlagen."
+    }
+
+    // MARK: - Auswertung
+
+    /// Ein bis drei Sätze zu jedem Zug der Partie. Bei Fehlern passt die Zeichnung zur Stellung nach dem Zug.
+    public static func comment(on ply: Int, of review: GameReview, in game: ChessGame, player: Side) -> CoachMessage {
+        moment(ply, review, game, player)?.message ?? CoachMessage(text: "")
+    }
+
+    /// Genau ein Moment je Highlight.
+    public static func report(for game: ChessGame, review: GameReview, player: Side) -> CoachReport {
+        let found = review.highlights(for: player).compactMap { moment($0.ply, review, game, player) }
+        return CoachReport(summary: review.verdict(for: player, in: game).text,
+                           moments: found.map { CoachMoment(ply: $0.ply, title: $0.title, message: $0.message) },
+                           training: training(found.compactMap(\.lapse)))
+    }
+
+    private struct Moment { var ply: Int; var title: String; var message: CoachMessage; var lapse: Lapse? }
+
+    private static func moment(_ ply: Int, _ review: GameReview, _ game: ChessGame, _ player: Side) -> Moment? {
+        guard let facts = facts(ply, review, game), let wording = MoveWording(facts.move, in: facts.before) else { return nil }
+        let voice = Voice(isPlayer: facts.side == player)
+        let actor = voice.isPlayer ? "" : "Dein Gegner: "
+        switch facts.judgement {
+        case .best, .good:
+            let isRecapture = ply > 0 && review.moves[ply - 1].move.to == facts.move.to
+                && Placement(fen: game.fen(atPly: ply - 1))?[facts.move.to] != nil
+            let line = [facts.move] + facts.reply
+            let purpose = facts.after.isOver && facts.after.outcome?.winner == facts.side ? .mate(in: 1)
+                : isRecapture ? .recapture : Purpose.find(line, score: facts.judgement == .best ? facts.scoreBefore : facts.scoreAfter, in: facts.before)
+            var text = "\(actor)\(wording.text)."
+            if facts.before.legalMoves.count == 1 {
+                text += " Etwas anderes war nicht erlaubt."
+            } else {
+                text += purpose.map { " " + Purpose.sentence($0, voice) } ?? ""
+                if voice.isPlayer, (review.moves[ply].alternativeLoss ?? 0) >= 12 { text += " Alles andere wäre deutlich schwächer gewesen." }
+            }
+            let isBest = facts.judgement == .best
+            return Moment(ply: ply, title: isBest ? "Starker Zug" : "Kleine Verbesserung",
+                          message: CoachMessage(text: isBest || !voice.isPlayer ? text : refined(text, facts, review.moves[ply], voice),
+                                                annotation: arrow(facts.move, .good)), lapse: nil)
+        case .inaccuracy, .mistake, .blunder:
+            let found = problem(facts, voice)
+            return Moment(ply: ply, title: found.title,
+                          message: CoachMessage(text: "\(actor)\(wording.text). \(found.text)", annotation: found.annotation), lapse: found.lapse)
+        }
+    }
+
+    /// Ein guter, aber nicht bester Zug: Nur bei spürbarem Abstand lohnt der Hinweis auf die Alternative.
+    private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove, _ voice: Voice) -> String {
+        guard move.winLoss >= 2, let best = facts.best.first, let wording = MoveWording(best, in: facts.before) else { return text }
+        return "\(text) Noch etwas genauer war \(wording.text)."
+    }
+
+    static func facts(_ ply: Int, _ review: GameReview, _ game: ChessGame) -> MoveFacts? {
+        guard review.moves.indices.contains(ply), let before = ChessGame(fen: game.fen(atPly: ply)) else { return nil }
+        let move = review.moves[ply]
+        func own(_ score: Score) -> Score { move.side == .white ? score : score.negated }
+        var next = before
+        guard (try? next.play(move.move)) != nil else { return nil }
+        let reply = review.moves.indices.contains(ply + 1) ? moves(review.moves[ply + 1].bestLine, in: next) : []
+        return MoveFacts(before: before, move: move.move, scoreBefore: own(move.scoreBefore), scoreAfter: own(move.scoreAfter),
+                         best: moves(move.bestLine, in: before), reply: reply, judgement: move.judgement)
+    }
+
+    private static func moves(_ line: [String], in game: ChessGame) -> [ChessMove] {
+        var position = game
+        var result: [ChessMove] = []
+        // Weiter reicht kein Motiv, und jeder Schritt kostet einen Durchgang durch alle legalen Züge.
+        for san in line.prefix(7) {
+            guard let move = position.move(san: san), (try? position.play(move)) != nil else { break }
+            result.append(move)
+        }
+        return result
+    }
+
+    private static func training(_ lapses: [Lapse]) -> String {
+        func count(_ match: (Lapse) -> Bool) -> Int { lapses.count(where: match) }
+        let pieces = count { if case .losesPiece = $0 { true } else { $0 == .allowsFork } }
+        let chances = count { if case .missesPiece = $0 { true } else { $0 == .missesMate } }
+        let mates = count { $0 == .allowsMate }
+        let top = max(pieces, chances, mates)
+        if top == 0 {
+            return lapses.isEmpty ? "Such dir für die nächste Partie einen etwas stärkeren Gegner."
+                : "Frag dich vor jedem Zug, welche deiner Figuren am wenigsten zu tun hat, und verbessere zuerst sie."
+        }
+        if mates == top { return "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann." }
+        if pieces == top { return "Geh vor jedem Zug kurz durch, welche deiner Figuren angegriffen sind und wer sie deckt." }
+        return "Prüf in jeder Stellung zuerst Schachs und Schlagzüge. Zehn Taktikaufgaben am Tag machen das zur Gewohnheit."
+    }
+
+    // MARK: - Bausteine
+
+    private static func isLost(_ score: Score) -> Bool { if case .mate(let count) = score { count <= 0 } else { false } }
+
+    private static func king(_ side: Side, _ board: Placement) -> [Square] {
+        board.pieces.filter { $0.piece == Piece(side, .king) }.map(\.square)
+    }
+
+    private static func names(_ squares: [Square], _ board: Placement) -> String {
+        let kinds = squares.compactMap { board[$0]?.kind }
+        // „Turm und Turm“ klingt nach einem Versehen.
+        if kinds.count == 2, kinds[0] == kinds[1] { return "beide \(plural(kinds[0]))" }
+        return German.list(kinds.reduce(into: [PieceKind]()) { if !$0.contains($1) { $0.append($1) } }.map(\.germanName))
+    }
+
+    private static func plural(_ kind: PieceKind) -> String {
+        switch kind {
+        case .queen: "Damen"
+        case .rook: "Türme"
+        case .pawn: "Bauern"
+        default: kind.germanName
+        }
+    }
+
+    private static func arrow(_ move: ChessMove, _ tone: BoardAnnotation.Tone) -> BoardAnnotation {
+        BoardAnnotation(arrows: [.init(from: move.from, to: move.to, tone: tone)])
+    }
+}

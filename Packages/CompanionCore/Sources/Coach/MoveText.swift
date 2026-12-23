@@ -68,6 +68,22 @@ enum MoveText {
         let mentionsSquare = lowered.range(of: "(?<![a-zäöü])\(square)(?![0-9])", options: .regularExpression) != nil
         guard mentionsSquare else { return false }
         // Beim Bauern ist das Feld selbst schon der Zug.
-        return piece.kind == .pawn || lowered.contains(FactPack.name(piece.kind).lowercased())
+        return piece.kind == .pawn || lowered.contains(piece.kind.germanName.lowercased())
     }
+
+    /// Alle im Text genannten Felder, auch innerhalb von Zügen.
+    static func squares(in text: String) -> Set<Square> {
+        var result: Set<Square> = []
+        let characters = Array(text)
+        for index in characters.indices.dropLast() {
+            // „a1“ in „Aufgabe1“ ist kein Feld; vor einem Feld stehen höchstens x, Figur oder ein anderes Feld.
+            if index > 0, characters[index - 1].isLowercase, characters[index - 1] != "x" { continue }
+            if index + 2 < characters.count, characters[index + 2].isNumber { continue }
+            if let square = Square(String(characters[index...index + 1])) { result.insert(square) }
+        }
+        return result
+    }
+
+    /// Felder oder Zugkürzel, unter denen sich ohne Brett niemand etwas vorstellen kann.
+    static func hasNotation(_ text: String) -> Bool { !squares(in: text).isEmpty || !tokens(in: text).isEmpty }
 }

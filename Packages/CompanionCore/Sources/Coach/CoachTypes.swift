@@ -42,6 +42,66 @@ public struct CoachMessage: Hashable, Sendable, Codable {
     public init(text: String, annotation: BoardAnnotation = .none) { self.text = text; self.annotation = annotation }
 }
 
+/// Alle drei Stufen eines Tipps. Sie entstehen zusammen, damit Weiterblättern nichts kostet.
+public struct HintSet: Hashable, Sendable, Codable {
+    public var question: CoachMessage
+    public var idea: CoachMessage
+    public var solution: CoachMessage
+    public init(question: CoachMessage, idea: CoachMessage, solution: CoachMessage) {
+        self.question = question; self.idea = idea; self.solution = solution
+    }
+
+    public subscript(level: HintLevel) -> CoachMessage {
+        switch level {
+        case .question: question
+        case .idea: idea
+        case .solution: solution
+        }
+    }
+}
+
+/// Ein gespielter Zug mit allem, was die Engine dazu weiß. Bewertungen aus Sicht der ziehenden Seite.
+public struct MoveFacts: Sendable {
+    /// Stellung vor dem Zug.
+    public let before: ChessGame
+    public let after: ChessGame
+    public let move: ChessMove
+    public let scoreBefore: Score
+    public let scoreAfter: Score
+    /// Beste Variante statt des Zugs.
+    public let best: [ChessMove]
+    /// Beste Antwort auf den Zug.
+    public let reply: [ChessMove]
+    public let judgement: MoveJudgement
+
+    /// `nil`, wenn der Zug in der Stellung nicht erlaubt ist.
+    public init?(before: ChessGame, move: ChessMove, scoreBefore: Score, scoreAfter: Score,
+                 best: [ChessMove], reply: [ChessMove], judgement: MoveJudgement? = nil) {
+        // Ohne Vorgeschichte: Aufgabe oder Vereinbarung dürfen die Züge nicht sperren.
+        guard let start = ChessGame(fen: before.fen) else { return nil }
+        var after = start
+        guard (try? after.play(move)) != nil else { return nil }
+        self.before = start
+        self.after = after
+        self.move = move
+        self.scoreBefore = scoreBefore
+        self.scoreAfter = scoreAfter
+        self.best = best
+        self.reply = reply
+        self.judgement = judgement ?? MoveClassifier.judgement(
+            before: scoreBefore, after: scoreAfter, isBest: best.first == move || start.legalMoves.count == 1)
+    }
+
+    public var side: Side { before.sideToMove }
+    public var winBefore: Double { WinProbability.percent(for: scoreBefore) }
+    public var winAfter: Double { WinProbability.percent(for: scoreAfter) }
+
+    /// Schwach genug, um den Spieler zu unterbrechen. In klar gewonnener oder verlorener Stellung stört es nur.
+    public var deservesNudge: Bool {
+        (judgement == .mistake || judgement == .blunder) && winBefore >= 5 && winAfter < 85
+    }
+}
+
 /// Ein Lernmoment der Partie. `ply` verweist auf `GameReview.moves`.
 public struct CoachMoment: Hashable, Sendable, Codable, Identifiable {
     public var ply: Int
@@ -72,8 +132,13 @@ public enum CoachError: Error, Equatable, Sendable {
     case server(Int, String)
 }
 
+/// Der sprachliche Teil über ein LLM. Was `LocalCoach` selbst weiß, wird hier gar nicht erst angefragt.
 public protocol ChessCoach: Sendable {
-    func hint(for game: ChessGame, player: Side, playerElo: Int, level: HintLevel) async throws -> CoachMessage
+    /// Idee und Lösung zu einer Frage, die der Spieler schon liest.
+    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation,
+               player: Side, playerElo: Int) async throws -> HintSet
+    /// Warum ein Zug schwach war, wenn kein klares Motiv erkennbar ist.
+    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport
     /// Rückfrage zu einer Stellung. `history` enthält abwechselnd Frage und Antwort.
     func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage

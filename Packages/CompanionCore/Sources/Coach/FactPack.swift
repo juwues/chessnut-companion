@@ -17,7 +17,7 @@ enum FactPack {
         ]
         for side in [player, player.opposite] {
             let hanging = Attacks.hanging(side, in: board).compactMap { square in
-                board[square].map { "\(name($0.kind)) \(square)" }
+                board[square].map { "\($0.kind.germanName) \(square)" }
             }
             if !hanging.isEmpty {
                 lines.append("Angegriffen und ungedeckt (\(name(side))): \(hanging.joined(separator: ", "))")
@@ -57,17 +57,6 @@ enum FactPack {
 
     static func name(_ side: Side) -> String { side == .white ? "Weiß" : "Schwarz" }
 
-    static func name(_ kind: PieceKind) -> String {
-        switch kind {
-        case .pawn: "Bauer"
-        case .knight: "Springer"
-        case .bishop: "Läufer"
-        case .rook: "Turm"
-        case .queen: "Dame"
-        case .king: "König"
-        }
-    }
-
     private static func recentMoves(_ game: ChessGame) -> String {
         let recent = game.moves.suffix(6)
         guard !recent.isEmpty else { return "keine" }
@@ -77,10 +66,7 @@ enum FactPack {
     }
 
     private static func material(_ board: Placement) -> String {
-        let values: [PieceKind: Int] = [.pawn: 1, .knight: 3, .bishop: 3, .rook: 5, .queen: 9, .king: 0]
-        let balance = board.pieces.reduce(0) {
-            $0 + (values[$1.piece.kind] ?? 0) * ($1.piece.side == .white ? 1 : -1)
-        }
+        let balance = Motif.balance(.white, board)
         if balance == 0 { return "ausgeglichen" }
         return "\(name(balance > 0 ? .white : .black)) hat \(abs(balance)) Bauerneinheiten mehr"
     }
