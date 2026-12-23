@@ -12,7 +12,7 @@ struct PieceTile: View {
             .scaledToFit()
             .padding(size * 0.08)
             .frame(width: size, height: size)
-            .background(Color.darkSquare, in: .rect(cornerRadius: 8))
+            .boardSquare(size * 0.28)
             .accessibilityHidden(true)
     }
 }
@@ -34,7 +34,7 @@ struct MoveLabel: View {
                 PieceTile(piece: wording.piece)
                 if let captured = wording.captured {
                     PieceTile(piece: Piece(wording.piece.side.opposite, captured), size: 28)
-                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.ground, lineWidth: 2) }
+                        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.ground, lineWidth: 2) }
                 }
             }
             VStack(alignment: .leading, spacing: 2) {

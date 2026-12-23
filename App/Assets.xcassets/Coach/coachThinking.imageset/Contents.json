@@ -3,6 +3,16 @@
     {
       "filename": "coachThinking.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "coachThinking-dunkel.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -62,7 +62,7 @@ struct GameView: View {
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
         .screen()
-        .safeAreaInset(edge: .bottom) { if !session.game.isOver { tools } }
+        .safeAreaBar(edge: .bottom) { if !session.game.isOver { tools } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
@@ -243,17 +243,16 @@ struct GameView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color.ground)
     }
 
     private func tool(_ title: String, _ symbol: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
-                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
+                Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
+                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
-            .outlined()
+            .glassEffect(.regular.interactive(), in: .capsule)
             .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(PressStyle())

@@ -50,14 +50,14 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
 
 @Suite struct LocalHintTests {
     private static let cases: [(fen: String, pv: String, score: Score, solution: String, isConcrete: Bool)] = [
-        ("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1", "d1d5", .centipawns(500), "Turm schlägt Springer auf d5. Das gewinnt den Springer.", true),
+        ("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1", "d1d5", .centipawns(500), "Turm schlägt den Springer auf d5. Das gewinnt den Springer.", true),
         ("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7 e8d7 c7a8", .centipawns(500), "Springer nach c7. Das greift zwei Ziele zugleich an und gewinnt den Turm.", true),
         ("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", .mate(1), "Turm nach a8. Das ist matt.", true),
         ("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "g1f3 b8c6", .centipawns(30), "Springer nach f3. Das bringt eine neue Figur ins Spiel.", true),
         ("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", "e1g1", .centipawns(20),
          "Kurze Rochade. Das bringt deinen König in Sicherheit und den Turm ins Spiel.", true),
         ("4k3/8/8/3p4/4N3/8/5P2/4K3 w - - 0 1", "e4c5", .centipawns(200), "Springer nach c5. Das bringt deinen Springer aus der Gefahr.", true),
-        ("4k3/8/2p5/3n4/8/4N3/8/4K3 w - - 0 1", "e3d5 c6d5 e1d2", .centipawns(0), "Springer schlägt Springer auf d5. Das tauscht den Springer ab.", false),
+        ("4k3/8/2p5/3n4/8/4N3/8/4K3 w - - 0 1", "e3d5 c6d5 e1d2", .centipawns(0), "Springer schlägt den Springer auf d5. Das tauscht den Springer ab.", false),
         ("4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1", "a2a3", .centipawns(0), "Bauer nach a3. So stehst du am besten.", false),
     ]
 
@@ -86,7 +86,7 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     @Test func recapture() {
         let game = try! ChessGame(moves: line("e2e4 d7d5 e4d5"))
         let result = LocalCoach.hints(for: game, evaluation: evaluation("d8d5 b1c3", .centipawns(-30)))
-        #expect(result.set.solution.text == "Dame schlägt Bauer auf d5. Das holt die Figur zurück.")
+        #expect(result.set.solution.text == "Dame schlägt den Bauern auf d5. Das holt die Figur zurück.")
         #expect(result.isConcrete)
     }
 

@@ -19,15 +19,15 @@ import Testing
     @Test func captureNamesBothPieces() throws {
         let move = try wording("f3b7", "r3k3/1q6/8/8/8/5B2/8/4K3 w - - 0 1")
         #expect(move.captured == .queen)
-        #expect(move.text == "Läufer schlägt Dame auf b7")
-        #expect(move.short == "Läufer schlägt Dame")
+        #expect(move.text == "Läufer schlägt die Dame auf b7")
+        #expect(move.short == "Läufer schlägt die Dame")
         #expect(move.notation == "Lxb7")
     }
 
     @Test func enPassantCapturesPawn() throws {
         let move = try wording("e5d6", "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1")
         #expect(move.captured == .pawn)
-        #expect(move.text == "Bauer schlägt Bauer auf d6")
+        #expect(move.text == "Bauer schlägt den Bauern auf d6")
     }
 
     @Test func castling() throws {
@@ -41,7 +41,7 @@ import Testing
     @Test func promotion() throws {
         let fen = "3r3k/4P3/8/8/8/8/8/4K3 w - - 0 1"
         #expect(try wording("e7e8q", fen).text == "Bauer nach e8, wird zur Dame")
-        #expect(try wording("e7d8n", fen).text == "Bauer schlägt Turm auf d8, wird zum Springer")
+        #expect(try wording("e7d8n", fen).text == "Bauer schlägt den Turm auf d8, wird zum Springer")
         #expect(try wording("e7d8n", fen).notation == "exd8=S")
     }
 
@@ -50,7 +50,7 @@ import Testing
         let quiet = "4k3/8/8/8/8/5N2/8/1N2K3 w - - 0 1"
         #expect(try wording("b1d2", quiet).text == "Springer von b1 nach d2")
         let capture = "4k3/8/8/8/8/5N2/3r4/1N2K3 w - - 0 1"
-        #expect(try wording("b1d2", capture).text == "Springer von b1 schlägt Turm auf d2")
+        #expect(try wording("b1d2", capture).text == "Springer von b1 schlägt den Turm auf d2")
     }
 
     @Test func checkAndMateAreSeparate() throws {
@@ -66,7 +66,7 @@ import Testing
         let game = try ChessGame(moves: ["e2e4", "d7d5", "e4d5"].compactMap { ChessMove(uci: $0) })
         let played = try #require(game.lastMove)
         #expect(MoveWording(played) == MoveWording(played.move, fen: played.fenBefore))
-        #expect(MoveWording(played).text == "Bauer schlägt Bauer auf d5")
+        #expect(MoveWording(played).text == "Bauer schlägt den Bauern auf d5")
     }
 
     /// Nach einer Aufgabe ist die Partie vorbei, Alternativen zur Stellung muss man trotzdem nennen können.

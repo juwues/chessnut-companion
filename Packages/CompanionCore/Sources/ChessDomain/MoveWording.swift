@@ -2,9 +2,9 @@
 public struct MoveWording: Hashable, Sendable {
     public let piece: Piece
     public let captured: PieceKind?
-    /// „Springer nach f3“, „Dame schlägt Turm auf d8“, „Kurze Rochade“
+    /// „Springer nach f3“, „Dame schlägt den Turm auf d8“, „Kurze Rochade“
     public let text: String
-    /// Ohne Felder, für Sätze ohne Brett daneben: „Dame schlägt Turm“
+    /// Ohne Felder, für Sätze ohne Brett daneben: „Dame schlägt den Turm“
     public let short: String
     /// Deutsches Kürzel: „Dxd8“
     public let notation: String
@@ -31,8 +31,8 @@ public struct MoveWording: Hashable, Sendable {
         let subject = Self.namesOrigin(played.san, piece.kind) ? "\(name) von \(move.from)" : name
         let ending = move.promotion.map { ", wird \($0 == .queen ? "zur" : "zum") \($0.germanName)" } ?? ""
         if let captured {
-            text = "\(subject) schlägt \(captured.germanName) auf \(move.to)\(ending)"
-            short = "\(name) schlägt \(captured.germanName)\(ending)"
+            text = "\(subject) schlägt \(captured.germanAccusative) auf \(move.to)\(ending)"
+            short = "\(name) schlägt \(captured.germanAccusative)\(ending)"
         } else {
             text = "\(subject) nach \(move.to)\(ending)"
             short = "\(name) zieht\(ending)"
