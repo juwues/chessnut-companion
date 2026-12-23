@@ -5,7 +5,7 @@
 | [Stockfish](https://github.com/official-stockfish/Stockfish) über [StockfishEmbedded](https://github.com/Trickfest/StockfishEmbedded) | GPL-3.0 | Gegner und Analyse |
 | [Maia-3](https://github.com/CSSLab/maia3), ONNX-Export [bqrio/maia3-onnx](https://huggingface.co/bqrio/maia3-onnx) | AGPL-3.0 | menschlicher Gegner |
 | [MaiaEmbedded](https://github.com/Trickfest/MaiaEmbedded) | AGPL-3.0 | Vorlage für die Kodierung der Maia-Eingaben |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT | Inferenz |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT | Inferenz; Bibliotheken über [ONNXRuntimeAppleArtifacts](https://github.com/Trickfest/ONNXRuntimeAppleArtifacts), Anbindung in `Packages/EngineAdapters/ThirdParty` |
 | [ChessKit](https://github.com/chesskit-app/chesskit-swift) | MIT | Schachregeln |
 | [swift-crypto](https://github.com/apple/swift-crypto) | Apache-2.0 | nur für Tests unter Linux |
 | [EasyLinkSwiftSDK](https://github.com/NSStudent/EasyLinkSwiftSDK), [rustylink-chess](https://crates.io/crates/rustylink-chess) | MIT | Vorlage für das Brettprotokoll |

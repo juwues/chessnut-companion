@@ -11,18 +11,37 @@ let package = Package(
     dependencies: [
         .package(path: "../CompanionCore"),
         .package(url: "https://github.com/Trickfest/StockfishEmbedded.git", exact: "1.18.0"),
-        .package(url: "https://github.com/microsoft/onnxruntime-swift-package-manager", exact: "1.24.2"),
     ],
     targets: [
+        // Microsofts eigenes Swift-Paket ist nicht mehr abrufbar. Die iOS-Bibliotheken in
+        // diesem Archiv sind bitgleich mit denen aus Microsofts NuGet-Paket 1.24.2.
+        .binaryTarget(
+            name: "onnxruntime",
+            url: "https://github.com/Trickfest/ONNXRuntimeAppleArtifacts/releases/download/v1.24.2/onnxruntime-1.24.2-nuget-apple.zip",
+            checksum: "99d4d32b79e4c951a45e322e3c4c5eb08171d9b0199b68dd5c0d4c11a9e32c1d"
+        ),
+        .target(
+            name: "OnnxRuntimeBindings",
+            dependencies: ["onnxruntime"],
+            path: "ThirdParty/ONNXRuntime/objectivec",
+            cxxSettings: [.define("SPM_BUILD")],
+            linkerSettings: [
+                // Die iOS-Bibliotheken sind statisch und brauchen diese Systemframeworks.
+                .linkedFramework("Foundation", .when(platforms: [.iOS])),
+                .linkedFramework("CoreFoundation", .when(platforms: [.iOS])),
+                .linkedFramework("CoreML", .when(platforms: [.iOS])),
+            ]
+        ),
         .target(name: "EngineAdapters", dependencies: [
             .product(name: "CompanionCore", package: "CompanionCore"),
             .product(name: "SFEngine", package: "StockfishEmbedded"),
-            .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager"),
+            "OnnxRuntimeBindings",
         ]),
         .testTarget(
             name: "EngineAdaptersTests",
             dependencies: ["EngineAdapters", .product(name: "CompanionCore", package: "CompanionCore")],
             resources: [.copy("Fixtures")]
         ),
-    ]
+    ],
+    cxxLanguageStandard: .cxx17
 )

@@ -73,7 +73,7 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
-        if: always()
+        if: always() && hashFiles('Result.xcresult/**') != ''
         run: xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots
       - uses: actions/upload-artifact@v4
         if: always()
