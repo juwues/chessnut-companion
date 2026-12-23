@@ -37,7 +37,13 @@ public enum EngineAssets {
     }
 
     private static func maiaAsset(_ model: MaiaModel) -> EngineAsset {
-        asset("maia3-\(model.rawValue).fp16.onnx", base: "https://huggingface.co/bqrio/maia3-onnx/resolve/main/")
+        let pinned: (byteSize: Int, sha256: String)? = switch model {
+        case .small: (10_755_531, "ca22fc3031975932e693f9758149302efc177749165443ed52de828add8864fa")
+        case .medium: nil
+        case .large: (156_141_484, "f0a383dbca0223dd9101bcc45a4094aaecfa45d535fc89b0064cdbbe30f06243")
+        }
+        return asset("maia3-\(model.rawValue).fp16.onnx", base: "https://huggingface.co/bqrio/maia3-onnx/resolve/main/",
+                     byteSize: pinned?.byteSize, sha256: pinned?.sha256)
     }
 
     private static func asset(_ name: String, base: String, byteSize: Int? = nil, sha256: String? = nil) -> EngineAsset {

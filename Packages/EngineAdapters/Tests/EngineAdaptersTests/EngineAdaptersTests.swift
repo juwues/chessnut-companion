@@ -71,7 +71,7 @@ private func probabilities(
         let top = result.moves.max { $0.value < $1.value }?.key
         #expect(top == move("e2e4") || top == move("d2d4"))
         #expect(result.value.count == 3)
-        #expect(result.value.allSatisfy(\.isFinite))
+        #expect(result.value.allSatisfy { $0.isFinite })
     }
 
     @Test(.enabled(if: asset(EngineAssets.maia5M) != nil))
