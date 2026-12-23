@@ -1,1 +1,439 @@
 import Testing
+import ChessDomain
+@testable import BoardLink
+
+private func sq(_ name: String) -> Square { Square(name)! }
+private func squares(_ names: String...) -> Set<Square> { Set(names.map(sq)) }
+
+private func packet(_ payload: [Int: UInt8]) -> [UInt8] {
+    var bytes: [UInt8] = [0x01, 0x24] + Array(repeating: 0, count: 36)
+    for (index, value) in payload { bytes[index] = value }
+    return bytes
+}
+
+@Suite struct CodecTests {
+    // Von Hand berechnet: Nutzdaten ab Byte 2, h8 = unteres Nibble von Byte 2, a1 = oberes Nibble von Byte 33.
+    let startPayload: [UInt8] = [0x58, 0x23, 0x31, 0x85, 0x44, 0x44, 0x44, 0x44] + Array(repeating: 0, count: 16)
+        + [0x77, 0x77, 0x77, 0x77, 0xA6, 0xC9, 0x9B, 0x6A]
+
+    @Test func startPosition() throws {
+        #expect(try ChessnutCodec.decodePlacement([0x01, 0x24] + startPayload) == .start)
+        #expect(Array(ChessnutCodec.encodePlacement(.start)[2..<34]) == startPayload)
+    }
+
+    @Test func singleCorners() throws {
+        var a1 = Placement.empty; a1[sq("a1")] = Piece(.white, .rook)
+        var h8 = Placement.empty; h8[sq("h8")] = Piece(.black, .rook)
+        var h1 = Placement.empty; h1[sq("h1")] = Piece(.white, .king)
+        #expect(try ChessnutCodec.decodePlacement(packet([33: 0x60])) == a1)
+        #expect(try ChessnutCodec.decodePlacement(packet([2: 0x08])) == h8)
+        #expect(try ChessnutCodec.decodePlacement(packet([30: 0x0C])) == h1)
+        #expect(Array(ChessnutCodec.encodePlacement(a1)[0..<34]) == Array(packet([33: 0x60])[0..<34]))
+    }
+
+    @Test func invalidPacketsThrow() {
+        #expect(throws: ChessnutCodecError.self) { try ChessnutCodec.decodePlacement(Array(repeating: 0, count: 33)) }
+        #expect(throws: ChessnutCodecError.self) { try ChessnutCodec.decodePlacement(packet([2: 0x0D])) }
+        #expect(throws: ChessnutCodecError.self) { try ChessnutCodec.decodePlacement(packet([2: 0xF0])) }
+    }
+
+    @Test func ledCommands() {
+        #expect(ChessnutCodec.ledCommand(LEDPattern(squares("a1"))) == [0x0A, 0x08, 0, 0, 0, 0, 0, 0, 0, 0x80])
+        #expect(ChessnutCodec.ledCommand(LEDPattern(squares("h8"))) == [0x0A, 0x08, 0x01, 0, 0, 0, 0, 0, 0, 0])
+        #expect(ChessnutCodec.ledCommand(LEDPattern(squares("e4"))) == [0x0A, 0x08, 0, 0, 0, 0, 0x08, 0, 0, 0])
+        #expect(ChessnutCodec.ledCommand(.off) == [0x0A, 0x08, 0, 0, 0, 0, 0, 0, 0, 0])
+    }
+
+    @Test func battery() {
+        let charging = ChessnutCodec.parseBattery([0x2A, 0x02, 0xD5, 0x00])
+        #expect(charging?.percent == 85 && charging?.isCharging == true)
+        let idle = ChessnutCodec.parseBattery([0x2A, 0x02, 0x40, 0x00])
+        #expect(idle?.percent == 64 && idle?.isCharging == false)
+        #expect(ChessnutCodec.parseBattery([0x2A, 0x02]) == nil)
+        #expect(ChessnutCodec.parseBattery([0x01, 0x24, 0x10]) == nil)
+    }
+}
+
+/// Spielt Brettereignisse mit künstlicher Zeit ab.
+private struct Rig {
+    var sync: BoardSynchronizer
+    var game: ChessGame
+    var player: Side?
+    var now = ContinuousClock.now
+    var board: Placement
+    var status: BoardSyncStatus = .inSync
+    var leds: Set<Square> = []
+    var moves: [String] = []
+    var statuses: [BoardSyncStatus] = []
+    var flippedBoard = false
+
+    init(fen: String = ChessGame.standardFEN, player: Side? = .white, targets: Bool = false, flipped: Bool = false, start: Bool = true) {
+        sync = BoardSynchronizer(settings: .init(showLegalTargets: targets))
+        game = ChessGame(fen: fen)!
+        self.player = player
+        board = game.placement
+        flippedBoard = flipped
+        apply(sync.update(game: game, playerSide: player, now: now))
+        if start { send(); rest() }
+    }
+
+    mutating func apply(_ outputs: [BoardSyncOutput]) {
+        for output in outputs {
+            switch output {
+            case .status(let value):
+                #expect(value != status, "Status doppelt gemeldet")
+                status = value
+                statuses.append(value)
+            case .leds(let value):
+                #expect(value.squares != leds, "LEDs doppelt gemeldet")
+                leds = value.squares
+            case .playerMove(let move): moves.append(move.uci)
+            }
+        }
+    }
+
+    mutating func send() {
+        var raw = board
+        if flippedBoard {
+            for square in Square.allCases { raw[square] = board[Square(index: 63 - square.index)!] }
+        }
+        apply(sync.board(raw, now: now))
+    }
+
+    mutating func wait(_ duration: Duration) {
+        let end = now + duration
+        while let due = sync.nextDeadline, due <= end {
+            now = max(now, due)
+            apply(sync.tick(now: now))
+        }
+        now = end
+    }
+
+    mutating func rest() { wait(.seconds(3)) }
+
+    mutating func lift(_ name: String, settle: Bool = true) {
+        board[sq(name)] = nil
+        send()
+        wait(settle ? .milliseconds(400) : .milliseconds(50))
+    }
+
+    mutating func place(_ piece: Character, _ name: String, settle: Bool = true) {
+        board[sq(name)] = Piece(fenCharacter: piece)
+        send()
+        wait(settle ? .milliseconds(400) : .milliseconds(50))
+    }
+
+    mutating func move(_ from: String, _ to: String, settle: Bool = true) {
+        let piece = board[sq(from)]!.fenCharacter
+        lift(from, settle: false)
+        place(piece, to, settle: settle)
+    }
+
+    mutating func update() { apply(sync.update(game: game, playerSide: player, now: now)) }
+
+    mutating func play(_ uci: String) {
+        try! game.play(ChessMove(uci: uci)!)
+        update()
+    }
+}
+
+private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
+
+@Suite struct SynchronizerTests {
+    @Test func startsInSync() {
+        let rig = Rig()
+        #expect(rig.status == .inSync && rig.leds.isEmpty && rig.moves.isEmpty)
+        #expect(rig.sync.nextDeadline == nil)
+    }
+
+    @Test func positionNeedsRest() {
+        var rig = Rig()
+        rig.move("e2", "e4", settle: false)
+        rig.wait(.milliseconds(200))
+        #expect(rig.moves.isEmpty)
+        rig.wait(.milliseconds(100))
+        #expect(rig.moves == ["e2e4"])
+        rig.send(); rig.rest()
+        #expect(rig.moves == ["e2e4"])
+    }
+
+    @Test func slidingPassesIntermediateSquares() {
+        var rig = Rig()
+        rig.move("e2", "e3", settle: false)
+        rig.move("e3", "e4")
+        #expect(rig.moves == ["e2e4"])
+    }
+
+    @Test func liftShowsTargetsOnlyWithSetting() {
+        var rig = Rig(targets: true)
+        rig.lift("e2")
+        #expect(rig.status == .lifted(sq("e2"), targets: [sq("e3"), sq("e4")]))
+        #expect(rig.leds == squares("e3", "e4"))
+        rig.wait(.seconds(5))
+        #expect(rig.leds == squares("e3", "e4"))
+        rig.place("P", "e2")
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+
+        var quiet = Rig()
+        quiet.lift("e2"); quiet.rest()
+        #expect(quiet.leds.isEmpty && quiet.status == .lifted(sq("e2"), targets: [sq("e3"), sq("e4")]))
+    }
+
+    @Test func mismatchAfterRestLightsWrongSquares() {
+        var rig = Rig()
+        rig.move("e2", "e5")
+        #expect(rig.status != .mismatch([sq("e2"), sq("e5")]))
+        rig.wait(.milliseconds(1200))
+        #expect(rig.status == .mismatch([sq("e2"), sq("e5")]))
+        #expect(rig.leds == squares("e2", "e5"))
+        rig.move("e5", "e2")
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+    }
+
+    @Test func opponentMoveIsGuided() {
+        var rig = Rig(player: .black)
+        rig.play("e2e4")
+        #expect(rig.status == .executeOpponentMove(ChessMove(uci: "e2e4")!))
+        #expect(rig.leds == squares("e2", "e4"))
+        rig.lift("e2"); rig.rest()
+        #expect(rig.leds == squares("e2", "e4"))
+        rig.place("P", "e4")
+        #expect(rig.status == .inSync && rig.leds.isEmpty && rig.moves.isEmpty)
+    }
+
+    @Test func screenMoveOfPlayerIsGuidedToo() {
+        var rig = Rig(player: .white)
+        rig.play("g1f3")
+        #expect(rig.leds == squares("g1", "f3"))
+        rig.move("g1", "f3")
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+    }
+
+    @Test func wrongExecutionReportsMismatch() {
+        var rig = Rig(player: .black)
+        rig.play("e2e4")
+        rig.move("d2", "d4"); rig.rest()
+        #expect(rig.status == .mismatch([sq("d2"), sq("e2"), sq("d4"), sq("e4")]))
+    }
+
+    @Test func replyAfterObservedExecutionIsAccepted() {
+        var rig = Rig(player: .black)
+        rig.play("e2e4")
+        rig.move("e2", "e4", settle: false)
+        rig.move("e7", "e5")
+        #expect(rig.moves == ["e7e5"])
+        #expect(rig.leds.isEmpty)
+    }
+
+    @Test func skippedPlyIsNotAcceptedBlindly() {
+        var rig = Rig(player: .black)
+        rig.play("e2e4")
+        rig.board[sq("e2")] = nil; rig.board[sq("e4")] = Piece(.white, .pawn)
+        rig.board[sq("e7")] = nil; rig.board[sq("e5")] = Piece(.black, .pawn)
+        rig.send(); rig.rest()
+        #expect(rig.moves.isEmpty)
+        #expect(rig.status == .mismatch([sq("e5"), sq("e7")]))
+    }
+
+    @Test func userCannotMoveForOpponent() {
+        var rig = Rig(player: .black)
+        rig.move("e2", "e4"); rig.rest()
+        #expect(rig.moves.isEmpty)
+        #expect(rig.status == .mismatch([sq("e2"), sq("e4")]))
+    }
+
+    @Test func bothSidesOnBoard() {
+        var rig = Rig(player: nil)
+        rig.move("e2", "e4")
+        rig.play("e2e4")
+        rig.move("e7", "e5")
+        #expect(rig.moves == ["e2e4", "e7e5"])
+    }
+
+    @Test(arguments: [false, true])
+    func captureInEitherOrder(victimFirst: Bool) {
+        var rig = Rig(fen: "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", targets: true)
+        if victimFirst { rig.lift("d5"); rig.rest(); #expect(rig.status == .inSync); rig.lift("e4") } else { rig.lift("e4"); rig.lift("d5") }
+        rig.rest()
+        #expect(rig.status == .lifted(sq("e4"), targets: [sq("e5"), sq("d5")].sorted()))
+        rig.place("P", "d5")
+        #expect(rig.moves == ["e4d5"])
+        #expect(rig.leds.isEmpty)
+    }
+
+    @Test func castlingKingFirstWaitsForRook() {
+        var rig = Rig(fen: castleFEN)
+        rig.move("e1", "g1")
+        #expect(rig.moves.isEmpty)
+        rig.rest()
+        #expect(rig.leds == squares("h1", "f1"))
+        rig.lift("h1")
+        rig.place("R", "f1")
+        #expect(rig.moves == ["e1g1"])
+        #expect(rig.leds.isEmpty)
+    }
+
+    @Test func castlingRookFirst() {
+        var quick = Rig(fen: castleFEN)
+        quick.move("h1", "f1", settle: false)
+        quick.move("e1", "g1")
+        #expect(quick.moves == ["e1g1"])
+
+        // Ein ruhender Turm ist für sich ein legaler Zug und wird so gewertet.
+        var slow = Rig(fen: castleFEN)
+        slow.move("h1", "f1")
+        #expect(slow.moves == ["h1f1"])
+    }
+
+    @Test func opponentCastlingLightsKingAndRook() {
+        var rig = Rig(fen: castleFEN, player: .black)
+        rig.play("e1c1")
+        #expect(rig.leds == squares("e1", "c1", "a1", "d1"))
+        rig.move("e1", "c1"); rig.rest()
+        #expect(rig.leds == squares("e1", "c1", "a1", "d1"))
+        rig.move("a1", "d1")
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+    }
+
+    @Test func enPassantNeedsCapturedPawnRemoved() {
+        let fen = "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"
+        var rig = Rig(fen: fen)
+        rig.move("e5", "d6")
+        #expect(rig.moves.isEmpty)
+        rig.rest()
+        #expect(rig.leds == squares("d5"))
+        rig.lift("d5")
+        #expect(rig.moves == ["e5d6"])
+    }
+
+    @Test func promotionUsesPlacedPiece() {
+        var rig = Rig(fen: "8/P3k3/8/8/8/8/8/4K3 w - - 0 1")
+        rig.lift("a7")
+        rig.place("N", "a8")
+        #expect(rig.moves == ["a7a8n"])
+    }
+
+    @Test func promotionPawnStandInBecomesQueen() {
+        var rig = Rig(fen: "8/P3k3/8/8/8/8/8/4K3 w - - 0 1")
+        rig.move("a7", "a8")
+        rig.wait(.milliseconds(800))
+        #expect(rig.moves.isEmpty)
+        rig.wait(.milliseconds(400))
+        #expect(rig.moves == ["a7a8q"])
+        rig.play("a7a8q")
+        rig.rest()
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+        rig.play("e7f6")
+        rig.move("e7", "f6")
+        // Der Bauer zählt auch auf dem neuen Feld weiter als Dame.
+        rig.move("a8", "d5")
+        #expect(rig.moves == ["a7a8q", "a8d5"])
+        rig.play("a8d5")
+        rig.rest()
+        #expect(rig.status == .inSync)
+        rig.game.undo(3); rig.update()
+        rig.board = rig.game.placement; rig.send(); rig.rest()
+        #expect(rig.status == .inSync)
+    }
+
+    @Test func opponentPromotionAcceptsStandIn() {
+        var rig = Rig(fen: "8/P3k3/8/8/8/8/8/4K3 w - - 0 1", player: .black)
+        rig.play("a7a8q")
+        rig.move("a7", "a8")
+        #expect(rig.status != .inSync)
+        rig.rest()
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+    }
+
+    @Test func takebackShowsSquaresAndDoesNotReplay() {
+        var rig = Rig()
+        rig.move("e2", "e4")
+        rig.play("e2e4")
+        rig.game.undo(); rig.update()
+        rig.rest()
+        #expect(rig.moves == ["e2e4"])
+        #expect(rig.status == .mismatch([sq("e2"), sq("e4")]))
+        rig.move("e4", "e2")
+        #expect(rig.status == .inSync)
+        rig.move("e2", "e4")
+        #expect(rig.moves == ["e2e4", "e2e4"])
+    }
+
+    @Test func newGameRequiresSetup() {
+        var rig = Rig()
+        rig.move("e2", "e4")
+        rig.play("e2e4")
+        rig.game = ChessGame(); rig.update()
+        rig.rest()
+        #expect(rig.moves == ["e2e4"])
+        #expect(rig.leds == squares("e2", "e4"))
+    }
+
+    @Test func rotatedBoardIsDetected() {
+        var rig = Rig(targets: true, flipped: true)
+        #expect(rig.sync.isFlipped && rig.status == .inSync)
+        rig.lift("e2")
+        #expect(rig.leds == squares("d6", "d5"))
+        #expect(rig.status == .lifted(sq("e2"), targets: [sq("e3"), sq("e4")]))
+        rig.place("P", "e4")
+        #expect(rig.moves == ["e2e4"])
+        rig.flippedBoard = false
+        rig.play("e2e4")
+        rig.board = rig.game.placement
+        rig.send(); rig.rest()
+        #expect(!rig.sync.isFlipped && rig.status == .inSync)
+    }
+
+    @Test func rotatedBoardWithMissingPiece() {
+        var rig = Rig(flipped: true, start: false)
+        rig.board[sq("a2")] = nil
+        rig.send(); rig.rest()
+        #expect(rig.sync.isFlipped)
+        #expect(rig.status == .mismatch([sq("a2")]))
+        #expect(rig.leds == squares("h7"))
+    }
+
+    @Test func resetForgetsBoardAndAcceptsSingleMove() {
+        var rig = Rig()
+        rig.apply(rig.sync.reset())
+        #expect(rig.sync.nextDeadline == nil)
+        rig.board[sq("e2")] = nil; rig.board[sq("e4")] = Piece(.white, .pawn)
+        rig.send(); rig.rest()
+        #expect(rig.moves == ["e2e4"])
+    }
+
+    @Test func resetNeverSkipsTwoPlies() {
+        var rig = Rig(player: .black)
+        rig.play("e2e4")
+        rig.apply(rig.sync.reset())
+        #expect(rig.leds.isEmpty)
+        rig.board[sq("e2")] = nil; rig.board[sq("e4")] = Piece(.white, .pawn)
+        rig.board[sq("e7")] = nil; rig.board[sq("e5")] = Piece(.black, .pawn)
+        rig.send(); rig.rest()
+        #expect(rig.moves.isEmpty)
+        #expect(rig.leds == squares("e5", "e7"))
+    }
+}
+
+@Suite struct SimulatedBoardTests {
+    @Test func emitsEventsAndRecordsLEDs() async {
+        let board = SimulatedBoard()
+        await board.connect()
+        board.move(from: sq("e2"), to: sq("e4"))
+        await board.setLEDs(LEDPattern(squares("e4")))
+        await board.disconnect()
+        var events: [BoardEvent] = []
+        for await event in board.events {
+            events.append(event)
+            if event == .state(.disconnected) { break }
+        }
+        var lifted = Placement.start; lifted[sq("e2")] = nil
+        var moved = lifted; moved[sq("e4")] = Piece(.white, .pawn)
+        #expect(events == [
+            .state(.connected(name: "Chessnut Simulator")), .placement(.start),
+            .placement(lifted), .placement(moved), .state(.disconnected),
+        ])
+        #expect(board.ledPatterns == [LEDPattern(squares("e4"))])
+        #expect(board.placement == moved)
+    }
+}
