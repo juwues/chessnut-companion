@@ -157,27 +157,3 @@ final class Collector: @unchecked Sendable {
     var values: [Double] = []
     func add(_ value: Double) { values.append(value) }
 }
-
-@Suite struct CriticalMomentTests {
-    func reviewed(_ ply: Int, _ before: Double, _ after: Double, _ judgement: MoveJudgement) -> ReviewedMove {
-        ReviewedMove(ply: ply, side: ply % 2 == 0 ? .white : .black, san: "a3", move: ChessMove(uci: "a2a3")!,
-                     scoreBefore: .centipawns(0), scoreAfter: .centipawns(0), winBefore: before, winAfter: after,
-                     judgement: judgement, bestMove: nil, bestLine: [])
-    }
-
-    @Test func largestLossesInGameOrder() {
-        let review = GameReview(moves: [
-            reviewed(0, 50, 44, .inaccuracy), reviewed(1, 56, 30, .blunder), reviewed(2, 70, 40, .blunder),
-            reviewed(4, 40, 39, .good), reviewed(6, 39, 10, .blunder), reviewed(8, 4, 0, .inaccuracy),
-        ], accuracyWhite: 0, accuracyBlack: 0)
-        #expect(review.criticalMoments(for: .white, limit: 2).map(\.ply) == [2, 6])
-        #expect(review.criticalMoments(for: .white).map(\.ply) == [0, 2, 6])
-        #expect(review.criticalMoments(for: .black).map(\.ply) == [1])
-    }
-
-    @Test func missedChanceAfterOpponentBlunder() {
-        let review = GameReview(moves: [reviewed(1, 60, 30, .blunder), reviewed(2, 70, 50, .blunder)],
-                                accuracyWhite: 0, accuracyBlack: 0)
-        #expect(review.criticalMoments(for: .white).map(\.ply) == [2])
-    }
-}

@@ -132,7 +132,7 @@ private struct MoveTable: View {
             let isShown = ply == move.ply + 1
             Button { select(move.ply + 1) } label: {
                 HStack(spacing: 6) {
-                    Image(wording.piece.imageName).resizable().frame(width: 22, height: 22)
+                    PieceTile(piece: wording.piece, size: 26)
                     Text(wording.notation).foregroundStyle(Color.ink)
                     Text(move.judgement.glyph).fontWeight(.semibold).foregroundStyle(move.judgement.color ?? .clear)
                     Spacer(minLength: 0)

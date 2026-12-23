@@ -57,7 +57,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 **A2** Einstufung nach Verlust in Prozentpunkten: ab 5 Ungenauigkeit, ab 10 Fehler, ab 15 Patzer. Zug = bester Zug: `best`. Forciertes Matt verloren oder zugelassen: mindestens Fehler, außer die Stellung bleibt klar gewonnen bzw. war schon verloren (Regeln von lila `MateAdvice`).
 **A3** Genauigkeit je Zug `103.1668 * exp(-0.04354 * verlust) - 3.1669 + 1`, begrenzt auf 0–100 (der Zuschlag von 1 stammt aus lila), je Seite wie Lichess gemittelt (gewichtetes und harmonisches Mittel).
 **A4** Fortschritt wird gemeldet, Abbruch jederzeit möglich.
-**A5** Highlights (`GameReview.highlights`): Fehler des Spielers nach Größe des Verlusts, verpasste Chancen (Fehler direkt nach einem Fehler des Gegners) und bis zu zwei starke Züge. Stark heißt: bester Zug, jede Alternative kostet mindestens 12 Prozentpunkte, kein bloßes Zurückschlagen. Zusammen höchstens 6. Gibt es weniger als 3, füllen kleine Verluste ab 2 Prozentpunkten auf; eine fehlerfreie Partie bleibt ohne.
+**A5** Highlights (`GameReview.highlights`): Fehler des Spielers nach Größe des Verlusts, verpasste Chancen (Fehler direkt nach einem Fehler des Gegners) und bis zu zwei starke Züge. Stark heißt: bester Zug, jede Alternative kostet mindestens 12 Prozentpunkte, kein bloßes Zurückschlagen. Zusammen höchstens 6. Ungenauigkeiten füllen bis 4 auf, gute Züge mit mindestens 2 Prozentpunkten Verlust bis 3; eine fehlerfreie Partie bleibt ohne.
 **A6** Fazit (`GameReview.verdict`) und Kennzahlen (`GameReview.stats`) entstehen ohne LLM. Das Fazit ist ohne Brett verständlich: keine Felder, Kürzel oder Zugnummern.
 
 ## 5. Coach

@@ -143,7 +143,9 @@ final class CompanionUITests: XCTestCase {
         shoot("09-coach-anfang")
         next.tap()
         let better = app.buttons["Besseren Zug zeigen"]
-        XCTAssertTrue(better.waitForExistence(timeout: 5))
+        // Zu einem starken Zug gibt es keinen besseren, dann weiter zum nächsten Highlight.
+        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
+        XCTAssertTrue(better.exists)
         sleep(1)
         shoot("10-coach-highlight")
         better.tap()
@@ -189,6 +191,8 @@ final class CompanionUITests: XCTestCase {
         let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openReview(app)
         shoot("21-hell-uebersicht")
+        app.swipeUp()
+        shoot("21b-hell-vergleich")
         app.buttons["Mit dem Coach durchgehen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         app.buttons["Nächstes Highlight"].tap()

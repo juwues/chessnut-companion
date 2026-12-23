@@ -107,6 +107,11 @@ public final class ReviewSession {
         return MoveWording(best, fen: game.fen(atPly: move.ply))
     }
 
+    public var reasonForBetterMove: String? {
+        guard betterMove != nil, let review = record.review else { return nil }
+        return LocalCoach.reasonForBetterMove(on: ply - 1, of: review, in: game, player: record.playerSide)
+    }
+
     public var positionAfterBetterMove: Placement? {
         guard betterMove != nil, let move = shownMove, let best = move.bestMove,
               var position = ChessGame(fen: game.fen(atPly: move.ply)), (try? position.play(best)) != nil else { return nil }

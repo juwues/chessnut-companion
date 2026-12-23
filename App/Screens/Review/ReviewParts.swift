@@ -119,6 +119,8 @@ struct TourControls: View {
             HStack(spacing: 8) {
                 Button("Zurück") { session.tour.goBack() }
                     .buttonStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .containerRelativeFrame(.horizontal) { width, _ in width * 0.3 }
                     .disabled(tour.previous == nil)
                 if tour.next == nil {

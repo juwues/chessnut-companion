@@ -217,6 +217,14 @@ public enum LocalCoach {
         moment(ply, review, game, player)?.message ?? CoachMessage(text: "")
     }
 
+    /// Warum der beste Zug besser gewesen wäre. Der Zug selbst steht daneben und wird nicht wiederholt.
+    public static func reasonForBetterMove(on ply: Int, of review: GameReview, in game: ChessGame, player: Side) -> String {
+        let reason = facts(ply, review, game).flatMap { facts in
+            Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map { Purpose.sentence($0, Voice(isPlayer: facts.side == player)) }
+        }
+        return reason ?? "Das war hier der stärkste Zug."
+    }
+
     /// Genau ein Moment je Highlight.
     public static func report(for game: ChessGame, review: GameReview, player: Side) -> CoachReport {
         let found = review.highlights(for: player).compactMap { moment($0.ply, review, game, player) }

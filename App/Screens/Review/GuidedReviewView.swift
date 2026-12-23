@@ -45,13 +45,14 @@ struct GuidedReviewView: View {
     // MARK: - Anfang und Ende
 
     @ViewBuilder private var opening: some View {
-        CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: session.verdict?.title) {
-            Text(session.summary ?? "")
-                .fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.opacity)
-                .animation(.easeInOut(duration: 0.3), value: session.summary)
+        CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: "Gehen wir deine Partie durch") {
+            // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
+            if let summary = session.claudeReport?.summary {
+                Text(summary).fixedSize(horizontal: false, vertical: true).transition(.opacity)
+            }
             Text(outlook).fixedSize(horizontal: false, vertical: true)
         }
+        .animation(.easeInOut(duration: 0.3), value: session.claudeReport)
         switch session.reportState {
         case .loading:
             Label { Text("Die Erklärungen werden noch ausführlicher. Du kannst schon loslegen.") } icon: { ProgressView().controlSize(.small) }
@@ -71,11 +72,18 @@ struct GuidedReviewView: View {
     }
 
     private var outlook: String {
-        switch session.highlights.count {
-        case 0: "Mir ist kein Zug aufgefallen, über den wir sprechen müssten. Ohne „Nur Highlights“ gehen wir jeden Zug durch."
-        case 1: "Eine Stelle sehen wir uns zusammen an."
-        case let count: "\(count) Stellen sehen wir uns zusammen an."
+        let kinds = session.highlights.map(\.kind)
+        guard !kinds.isEmpty else {
+            return "Mir ist kein Zug aufgefallen, über den wir sprechen müssten. Ohne „Nur Highlights“ gehen wir jeden Zug durch."
         }
+        let groups: [(count: Int, one: String, many: String)] = [
+            (kinds.count { $0 == .strength }, "einen starken Zug", "starke Züge"),
+            (kinds.count { $0 == .mistake }, "einen Fehler", "Fehler"),
+            (kinds.count { $0 == .missedChance }, "eine verpasste Chance", "verpasste Chancen"),
+            (kinds.count { $0 == .refinement }, "eine kleine Verbesserung", "kleine Verbesserungen"),
+        ]
+        let parts = groups.filter { $0.count > 0 }.map { $0.count == 1 ? $0.one : "\($0.count) \($0.many)" }
+        return "Ich zeige dir \(parts.formatted(.list(type: .and).locale(Locale(identifier: "de_DE"))))."
     }
 
     @ViewBuilder private var closing: some View {
@@ -90,9 +98,10 @@ struct GuidedReviewView: View {
     @ViewBuilder private var step: some View {
         if let move = session.shownMove {
             MoveHeading(session: session, move: move, showsBetter: showsBetter)
-            CoachBubble(mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment)) {
-                Text(moment?.message.text ?? "").fixedSize(horizontal: false, vertical: true)
+            CoachBubble(mood: showsBetter ? .pleased : session.shownHighlight?.kind.mood ?? .calm, title: showsBetter ? nil : session.bubbleTitle(moment)) {
+                Text((showsBetter ? session.reasonForBetterMove : moment?.message.text) ?? "").fixedSize(horizontal: false, vertical: true)
             }
+            .animation(.easeInOut(duration: 0.25), value: showsBetter)
             if session.betterMove != nil {
                 Button(showsBetter ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") { showsBetter.toggle() }
                     .buttonStyle(.compact)

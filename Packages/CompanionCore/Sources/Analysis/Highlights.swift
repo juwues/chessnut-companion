@@ -7,7 +7,7 @@ public struct Highlight: Hashable, Sendable, Identifiable {
         /// Der Gegner hatte gerade gepatzt, die Antwort gab den Vorteil wieder her.
         case missedChance
         case strength
-        /// Kleine Verbesserung in einer sonst sauberen Partie.
+        /// Kleine Verbesserung: Ungenauigkeit oder guter Zug, zu dem es einen etwas besseren gab.
         case refinement
     }
 
@@ -28,15 +28,19 @@ extension GameReview {
             .sorted { ($0.alternativeLoss ?? 0) > ($1.alternativeLoss ?? 0) }
             .prefix(min(2, limit))
             .map { Highlight(ply: $0.ply, kind: .strength) }
-        let lessons = criticalMoments(for: side, limit: limit - strengths.count)
+        // Kleinigkeiten füllen nur auf, sonst gehen die wichtigen Stellen zwischen ihnen unter.
+        let errors = lessons([.mistake, .blunder], side, limit - strengths.count)
             .map { Highlight(ply: $0.ply, kind: answersError($0) ? .missedChance : .mistake) }
-        let room = min(3, limit) - strengths.count - lessons.count
-        let refinements = moves
-            .filter { $0.side == side && $0.judgement == .good && $0.winBefore >= 5 && $0.winLoss >= 2 }
+        var refinements = lessons([.inaccuracy], side, min(4, limit) - strengths.count - errors.count)
+        refinements += lessons([.good], side, min(3, limit) - strengths.count - errors.count - refinements.count)
+        return (strengths + errors + refinements.map { Highlight(ply: $0.ply, kind: .refinement) }).sorted { $0.ply < $1.ply }
+    }
+
+    /// Züge mit dem größten Verlust. In bereits verlorener Stellung gibt es nichts mehr zu lernen.
+    private func lessons(_ judgements: Set<MoveJudgement>, _ side: Side, _ count: Int) -> [ReviewedMove] {
+        Array(moves.filter { $0.side == side && judgements.contains($0.judgement) && $0.winBefore >= 5 && $0.winLoss >= 2 }
             .sorted { $0.winLoss > $1.winLoss }
-            .prefix(max(room, 0))
-            .map { Highlight(ply: $0.ply, kind: .refinement) }
-        return (strengths + lessons + refinements).sorted { $0.ply < $1.ply }
+            .prefix(max(count, 0)))
     }
 
     /// Gewinnchance einer Seite von der Ausgangsstellung bis zum Ende, ein Wert mehr als Züge.

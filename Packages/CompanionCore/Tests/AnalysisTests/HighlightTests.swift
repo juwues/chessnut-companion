@@ -50,6 +50,16 @@ private func review(_ moves: [ReviewedMove]) -> GameReview { GameReview(moves: m
         #expect(review(list).highlights(for: .black).isEmpty)
     }
 
+    /// Ungenauigkeiten sind keine Fehler und füllen höchstens auf vier Stellen auf.
+    @Test func inaccuraciesOnlyFillUp() {
+        var list: [(MoveJudgement, Double, Double)] = []
+        for loss in [20.0, 6, 7, 8, 9, 5] { list += [(loss > 10 ? .blunder : .inaccuracy, 60, 60 - loss), (.best, 50, 50)] }
+        #expect(review(moves(list)).highlights(for: .white) == [
+            Highlight(ply: 0, kind: .mistake), Highlight(ply: 4, kind: .refinement),
+            Highlight(ply: 6, kind: .refinement), Highlight(ply: 8, kind: .refinement),
+        ])
+    }
+
     @Test func lostPositionTeachesNothing() {
         #expect(review(moves([(.mistake, 4, 0)])).highlights(for: .white).isEmpty)
     }

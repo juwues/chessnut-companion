@@ -47,7 +47,7 @@ struct ReviewOverviewView: View {
             if let verdict = session.verdict {
                 VStack(alignment: .leading, spacing: 12) {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, title: verdict.title) {
-                        Text(session.summary ?? verdict.text).fixedSize(horizontal: false, vertical: true)
+                        Text(verdict.text).fixedSize(horizontal: false, vertical: true)
                     }
                     Text(result).font(.subheadline).foregroundStyle(Color.inkMuted)
                 }

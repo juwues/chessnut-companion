@@ -103,22 +103,3 @@ public struct GameReviewer: Sendable {
         }
     }
 }
-
-extension GameReview {
-    /// Die lehrreichsten Fehler einer Seite in Partiereihenfolge, ausgewählt nach Größe des Verlusts.
-    /// Eine verpasste Chance (Patzer des Gegners zurückgegeben) zählt bei Gleichstand zuerst.
-    public func criticalMoments(for side: Side, limit: Int = 6) -> [ReviewedMove] {
-        func missedChance(_ move: ReviewedMove) -> Bool {
-            moves.contains { $0.ply == move.ply - 1 && $0.side != side && $0.judgement == .blunder }
-        }
-        let candidates = moves.filter {
-            // In bereits verlorener Stellung gibt es nichts mehr zu lernen.
-            $0.side == side && $0.winBefore >= 5 && [.inaccuracy, .mistake, .blunder].contains($0.judgement)
-        }
-        let chosen = candidates.sorted {
-            if $0.winLoss != $1.winLoss { return $0.winLoss > $1.winLoss }
-            return missedChance($0) && !missedChance($1)
-        }.prefix(max(limit, 0))
-        return chosen.sorted { $0.ply < $1.ply }
-    }
-}

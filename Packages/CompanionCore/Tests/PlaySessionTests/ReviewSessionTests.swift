@@ -93,6 +93,8 @@ private actor CountingCoach: ChessCoach {
         session.tour.advance()
         #expect(session.shownHighlight?.ply == 2)
         #expect(session.shownMoment?.message.text.isEmpty == false)
+        // Ohne besseren Zug gibt es auch keine Begründung dafür.
+        #expect(session.betterMove == nil && session.reasonForBetterMove == nil)
         // Auch Züge ohne Highlight bekommen einen Satz.
         session.tour.show(ply: 1)
         #expect(session.shownHighlight == nil && session.shownMoment?.message.text.isEmpty == false)
