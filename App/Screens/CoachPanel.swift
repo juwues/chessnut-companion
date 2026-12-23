@@ -72,17 +72,24 @@ struct CoachPanel: View {
                 .transition(.opacity)
         }
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { actions(talk) }
-            VStack(alignment: .leading, spacing: 4) { actions(talk) }
+            HStack(spacing: 8) { more(talk); actions(talk) }
+            VStack(alignment: .leading, spacing: 4) {
+                more(talk)
+                HStack(spacing: 8) { actions(talk) }
+            }
+            VStack(alignment: .leading, spacing: 4) { more(talk); actions(talk) }
         }
     }
 
-    @ViewBuilder private func actions(_ talk: CoachTalk) -> some View {
+    @ViewBuilder private func more(_ talk: CoachTalk) -> some View {
         if let next = talk.next {
             Button(title(next)) { session.showNext() }
                 .buttonStyle(.compact)
                 .disabled(talk.kind == .hint && talk.isWaiting)
         }
+    }
+
+    @ViewBuilder private func actions(_ talk: CoachTalk) -> some View {
         switch talk.kind {
         case .hint:
             Button("Schließen") { session.closeTalk() }.buttonStyle(.quiet)

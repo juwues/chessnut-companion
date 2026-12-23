@@ -92,6 +92,9 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["coach-nachricht-1"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("23-live-coach-offen")
+        // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
+        XCTAssertGreaterThanOrEqual(app.staticTexts["Maia 1500"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        XCTAssertLessThanOrEqual(button(app, "Weiterspielen").frame.maxY, app.buttons["Drehen"].frame.minY)
         button(app, "Was war besser?").tap()
         XCTAssertTrue(app.staticTexts["coach-nachricht-2"].waitForExistence(timeout: 5))
         // Gezeigt wird die Stellung vor dem Zug.
@@ -173,7 +176,9 @@ final class CompanionUITests: XCTestCase {
         sleep(1)
         shoot("19-analyse-mit-coach")
         let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade'")).firstMatch
-        for _ in 0..<8 where !castling.isHittable { app.swipeUp(velocity: .slow) }
+        // Unter der festen Leiste gilt die Zeile als antippbar, der Tipp trifft aber die Leiste.
+        let bar = app.switches["Nur Highlights"]
+        for _ in 0..<8 where castling.frame.maxY > bar.frame.minY { app.swipeUp(velocity: .slow) }
         shoot("20-analyse-tabelle")
         castling.tap()
         XCTAssertTrue(castling.isSelected)

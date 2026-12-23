@@ -11,14 +11,34 @@ struct GameView: View {
     @State private var isFlipped = false
     @State private var promotion: (from: Square, to: Square)?
     @State private var isConfirmingResign = false
+    @State private var viewport = CGSize.zero
+    @State private var rowHeight: CGFloat = 32
+    @State private var coachHeight: CGFloat = 0
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { scroll in
-            content.onChange(of: session.talk?.messages.count) {
-                // Nur so weit, dass die neue Nachricht zu sehen ist. Das Brett soll möglichst stehen bleiben.
+            content.onChange(of: coachHeight) {
+                // Reicht der Platz auch mit kleinem Brett nicht, zählt die neue Nachricht.
+                guard session.talk != nil, roomForBoard < smallestBoard else { return }
                 withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("coach") }
             }
         }
+    }
+
+    // MARK: - Platz für den Coach
+
+    private var widestBoard: CGFloat { max(0, viewport.width - 8) }
+    private var smallestBoard: CGFloat { widestBoard * 0.7 }
+    /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach.
+    private var roomForBoard: CGFloat { viewport.height - 2 * rowHeight - 36 - coachHeight }
+
+    /// Spricht der Coach, macht das Brett Platz. Sonst läge gerade die Figur außerhalb des Bildes, um die es geht.
+    private var boardWidth: CGFloat? {
+        guard viewport != .zero else { return nil }
+        guard session.talk != nil else { return widestBoard }
+        return min(widestBoard, max(smallestBoard, roomForBoard))
     }
 
     private var content: some View {
@@ -26,17 +46,21 @@ struct GameView: View {
         return ScrollView {
             VStack(spacing: 8) {
                 playerRow(opponentSide, name: session.record.opponent.displayName, isThinking: session.phase == .opponentThinking)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     .padding(.horizontal, 16)
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves, onMove: move)
+                    .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: boardWidth)
                 playerRow(session.playerSide, name: "Du", isThinking: false).padding(.horizontal, 16)
                 below.padding(.horizontal, 16).padding(.top, 4)
             }
             .padding(.vertical, 4)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
         .screen()
         .safeAreaInset(edge: .bottom) { if !session.game.isOver { tools } }
         .navigationBarTitleDisplayMode(.inline)
@@ -150,7 +174,10 @@ struct GameView: View {
                     Spacer()
                     Button("Noch einmal") { session.retryOpponent() }.buttonStyle(.compact)
                 }
-            default: CoachPanel(session: session).id("coach")
+            default:
+                CoachPanel(session: session)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
+                    .id("coach")
             }
             moves
         }
