@@ -23,10 +23,7 @@ struct HomeView: View {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
                                 subtitle: "\(game.opponent.displayName), Zug \(game.moves.count / 2 + 1)") { model.resumeGame() }
-                        Button { model.path.append(.newGame) } label: {
-                            Text("Neue Partie").font(.headline).frame(maxWidth: .infinity, minHeight: 52).panel()
-                        }
-                        .buttonStyle(PressStyle())
+                        Button("Neue Partie") { model.path.append(.newGame) }.buttonStyle(.secondary)
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
                                 subtitle: "Zuletzt \(model.settings.opponent.displayName)") { model.path.append(.newGame) }
@@ -95,7 +92,7 @@ struct BoardStatusRow: View {
             .accessibilityElement(children: .combine)
             Spacer()
             if model.hub.state.isBusy { ProgressView() }
-            if let button { button.buttonStyle(.bordered).controlSize(.large).font(.subheadline.weight(.semibold)) }
+            if let button { button.buttonStyle(.compact) }
         }
     }
 

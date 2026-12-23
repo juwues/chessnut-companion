@@ -132,20 +132,38 @@ struct GameView: View {
                 HStack {
                     Text(reason).foregroundStyle(Color.inkMuted)
                     Spacer()
-                    Button("Noch einmal") { session.retryOpponent() }.buttonStyle(.bordered)
+                    Button("Noch einmal") { session.retryOpponent() }.buttonStyle(.compact)
                 }
             default: hint
             }
-            MoveStrip(game: session.game)
+            moves
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Der letzte Zug in Worten, darunter leise die ganze Zugfolge.
+    @ViewBuilder private var moves: some View {
+        if let last = session.game.lastMove {
+            VStack(alignment: .leading, spacing: 12) {
+                // Steht der Zug schon als Anweisung fürs echte Brett da, reicht das.
+                if boardInstruction == nil {
+                    MoveLabel(MoveWording(last), detail: last.side == session.playerSide ? "Du" : session.record.opponent.displayName)
+                }
+                MoveStrip(game: session.game)
+            }
+        }
+    }
+
+    private var boardInstruction: String? {
+        guard case .connected = model.hub.state else { return nil }
+        return BoardGuide.text(for: model.hub.status, game: session.game)
     }
 
     /// Einzige Stelle mit LED-Farbe im Text: Hier ist am echten Brett etwas zu tun.
     @ViewBuilder private var boardMessage: some View {
         switch model.hub.state {
         case .connected:
-            if let text = BoardGuide.text(for: model.hub.status, game: session.game) {
+            if let text = boardInstruction {
                 Text(text)
                     .font(.headline)
                     .foregroundStyle(Color.led)
@@ -193,11 +211,8 @@ struct GameView: View {
             MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
                 model.path = [.review(session.id)]
             }
-            Button { model.rematch(of: session.record) } label: {
-                Text("Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 52).panel()
-            }
-            .buttonStyle(PressStyle())
+            Button("Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")") { model.rematch(of: session.record) }
+                .buttonStyle(.secondary)
         }
     }
 
@@ -223,7 +238,7 @@ struct GameView: View {
                 Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.6)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
-            .panel()
+            .outlined()
             .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(PressStyle())
@@ -267,16 +282,18 @@ struct MoveStrip: View {
                     if index == 0 || move.side == .white {
                         Text("\(move.number).").foregroundStyle(Color.inkMuted).padding(.leading, index == 0 ? 0 : 6)
                     }
-                    Text(GermanNotation.display(move.san)).fontWeight(index == game.moves.count - 1 ? .semibold : .regular)
+                    Text(GermanNotation.display(move.san))
+                        .fontWeight(index == game.moves.count - 1 ? .semibold : .regular)
+                        .foregroundStyle(index == game.moves.count - 1 ? Color.ink : Color.inkMuted)
                 }
             }
+            .font(.subheadline)
             .monospacedDigit()
         }
         .scrollIndicators(.hidden)
         .defaultScrollAnchor(.trailing)
         .defaultScrollAnchor(.leading, for: .alignment)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(game.lastMove.map { "Letzter Zug \(GermanNotation.display($0.san))" } ?? "")
-        .accessibilityHidden(game.moves.isEmpty)
+        // Der letzte Zug steht darüber in Worten, die Kürzel vorzulesen hilft niemandem.
+        .accessibilityHidden(true)
     }
 }

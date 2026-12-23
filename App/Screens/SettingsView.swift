@@ -19,6 +19,7 @@ struct SettingsView: View {
                             settings.remembersBoard = false
                             model.hub.disconnect()
                         }
+                        .buttonStyle(.compact)
                     }
                     Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
                         .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
@@ -45,9 +46,10 @@ struct SettingsView: View {
                     if let name = settings.lichessName {
                         LabeledContent("Angemeldet als", value: name)
                         Toggle("Partien dort speichern", isOn: $settings.uploadsToLichess)
-                        Button("Abmelden") { model.signOutOfLichess() }
+                        Button("Abmelden") { model.signOutOfLichess() }.buttonStyle(.compact)
                     } else {
                         Button(model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
+                            .buttonStyle(.compact)
                             .disabled(model.isSigningIn)
                     }
                     if let problem = model.lichessProblem { Text(problem).foregroundStyle(Color.inkMuted) }
@@ -61,8 +63,9 @@ struct SettingsView: View {
                             ForEach(ClaudeModel.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
                         Button("Schlüssel entfernen", role: .destructive) { keyFailed = !model.setClaudeKey("") }
+                            .buttonStyle(.compact)
                     } else {
-                        SecureField("Claude-API-Schlüssel", text: $key)
+                        SecureField("Claude-API-Schlüssel", text: $key, prompt: Text("Claude-API-Schlüssel").foregroundStyle(Color.inkMuted))
                             .textContentType(.password)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
@@ -70,6 +73,7 @@ struct SettingsView: View {
                             keyFailed = !model.setClaudeKey(key)
                             key = ""
                         }
+                        .buttonStyle(.compact)
                         .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     if keyFailed { Text("Der Schlüssel ließ sich nicht sichern.").foregroundStyle(Color.inkMuted) }

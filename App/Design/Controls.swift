@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Bedienelemente der App. Regeln und Kontrastwerte: docs/DESIGN.md, „Komponenten“.
+// Bedienelemente der App. Regeln: docs/DESIGN.md, „Komponenten“.
 
 /// Reagiert nur auf den Druck, ohne eigenes Aussehen: für Listenzeilen und Kacheln.
 struct PressStyle: ButtonStyle {
@@ -55,7 +55,7 @@ struct CompactButtonStyle: ButtonStyle {
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 16)
             .frame(minWidth: 44, minHeight: 44)
-            .foregroundStyle(Color.ink)
+            .foregroundStyle(configuration.role == .destructive ? Color.blunder : Color.ink)
             .outlined(10)
             .pressable(configuration.isPressed, isEnabled)
     }
