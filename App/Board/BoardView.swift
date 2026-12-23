@@ -1,0 +1,190 @@
+import ChessDomain
+import Coach
+import PlaySession
+import SwiftUI
+
+/// Schachbrett: zeigt Stellung, LEDs des echten Bretts und Zeichnungen, nimmt Tippen und Ziehen an.
+struct BoardView: View {
+    var placement: Placement
+    var bottom: Side = .white
+    var lastMove: ChessMove?
+    var checkedKing: Square?
+    var lit: Set<Square> = []
+    var annotation: BoardAnnotation = .none
+    /// Legale Züge ab einem Feld. Leer heißt: hier darf nichts bewegt werden.
+    var legalMoves: (Square) -> [ChessMove] = { _ in [] }
+    var onMove: ((Square, Square) -> Void)?
+
+    @State private var tracker = PieceTracker(.empty)
+    @State private var selected: Square?
+    @State private var drag: (id: Int, from: Square, location: CGPoint)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height), cell = side / 8
+            ZStack(alignment: .topLeading) {
+                ground(cell)
+                pieces(cell)
+                AnnotationLayer(annotation: annotation, bottom: bottom).allowsHitTesting(false)
+                fields(cell)
+            }
+            .frame(width: side, height: side)
+            .contentShape(Rectangle())
+            .gesture(touch(cell), isEnabled: onMove != nil)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .clipShape(.rect(cornerRadius: 6))
+        .onAppear { tracker = PieceTracker(placement) }
+        .onChange(of: placement) { _, new in
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { tracker.update(to: new) }
+            if let selected, legalMoves(selected).isEmpty { self.selected = nil }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: placement)
+    }
+
+    // MARK: - Ebenen
+
+    private func ground(_ cell: CGFloat) -> some View {
+        let targets = selected.map { legalMoves($0).map(\.to) } ?? []
+        return Canvas { context, _ in
+            for square in Square.allCases {
+                let rect = self.rect(square, cell)
+                context.fill(Path(rect), with: .color(square.isLight ? .lightSquare : .darkSquare))
+                if square == lastMove?.from || square == lastMove?.to {
+                    context.fill(Path(rect), with: .color(Color(red: 0.96, green: 0.84, blue: 0.36).opacity(0.42)))
+                }
+                if square == selected { context.fill(Path(rect), with: .color(.white.opacity(0.45))) }
+                if square == checkedKing {
+                    context.fill(Path(rect), with: .radialGradient(Gradient(colors: [.blunder, .blunder.opacity(0)]),
+                                                                  center: rect.center, startRadius: cell * 0.1, endRadius: cell * 0.68))
+                }
+                if lit.contains(square) { drawLED(context, rect, cell) }
+                drawCoordinates(context, square, rect, cell)
+            }
+            for target in targets {
+                let rect = self.rect(target, cell)
+                let shape = placement[target] == nil
+                    ? Path(ellipseIn: rect.insetBy(dx: cell * 0.35, dy: cell * 0.35))
+                    : Path(ellipseIn: rect.insetBy(dx: cell * 0.05, dy: cell * 0.05)).strokedPath(.init(lineWidth: cell * 0.08))
+                context.fill(shape, with: .color(.black.opacity(0.22)))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Wie die LED unter dem Feld: heller Kern, warmer Schein bis an den Rand.
+    private func drawLED(_ context: GraphicsContext, _ rect: CGRect, _ cell: CGFloat) {
+        let amber = Color(red: 1, green: 0.70, blue: 0.24)
+        context.fill(Path(rect), with: .radialGradient(
+            Gradient(stops: [.init(color: Color(red: 1, green: 0.88, blue: 0.62), location: 0), .init(color: amber, location: 0.45), .init(color: amber.opacity(0.35), location: 1)]),
+            center: rect.center, startRadius: 0, endRadius: cell * 0.66))
+        context.stroke(Path(roundedRect: rect.insetBy(dx: 1.25, dy: 1.25), cornerRadius: 3), with: .color(amber), lineWidth: 2.5)
+    }
+
+    private func drawCoordinates(_ context: GraphicsContext, _ square: Square, _ rect: CGRect, _ cell: CGFloat) {
+        let ink = square.isLight ? Color(red: 0.36, green: 0.45, blue: 0.33) : Color(red: 0.95, green: 0.94, blue: 0.88)
+        let font = Font.system(size: max(8, cell * 0.2), weight: .semibold)
+        if square.file == (bottom == .white ? 0 : 7) {
+            context.draw(Text("\(square.rank + 1)").font(font).foregroundStyle(ink), at: CGPoint(x: rect.minX + 3, y: rect.minY + 2), anchor: .topLeading)
+        }
+        if square.rank == (bottom == .white ? 0 : 7) {
+            context.draw(Text(String(square.name.prefix(1))).font(font).foregroundStyle(ink), at: CGPoint(x: rect.maxX - 3, y: rect.maxY - 1), anchor: .bottomTrailing)
+        }
+    }
+
+    private func pieces(_ cell: CGFloat) -> some View {
+        ForEach(tracker.tokens) { token in
+            let isDragged = drag?.id == token.id
+            Image(token.piece.imageName)
+                .resizable()
+                .frame(width: cell, height: cell)
+                .scaleEffect(isDragged ? 1.35 : 1)
+                .position(isDragged ? (drag?.location ?? .zero) : rect(token.square, cell).center)
+                .zIndex(isDragged ? 1 : 0)
+                .transition(.opacity)
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Unsichtbare Felder für VoiceOver.
+    private func fields(_ cell: CGFloat) -> some View {
+        ForEach(Square.allCases, id: \.self) { square in
+            Color.clear
+                .frame(width: cell, height: cell)
+                .position(rect(square, cell).center)
+                .accessibilityElement()
+                .accessibilityLabel(label(square))
+                .accessibilityIdentifier("feld-\(square)")
+                .accessibilityAddTraits(selected == square ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { tap(square) }
+        }
+    }
+
+    private func label(_ square: Square) -> String {
+        var text = "\(square), \(placement[square]?.germanName ?? "leer")"
+        if lit.contains(square) { text += ", leuchtet" }
+        return text
+    }
+
+    // MARK: - Eingabe
+
+    private func touch(_ cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                guard drag == nil else {
+                    drag?.location = value.location
+                    return
+                }
+                guard let from = square(at: value.startLocation, cell), !legalMoves(from).isEmpty,
+                      let token = tracker.tokens.first(where: { $0.square == from }),
+                      hypot(value.translation.width, value.translation.height) > 6 else { return }
+                selected = from
+                drag = (token.id, from, value.location)
+            }
+            .onEnded { value in
+                let target = square(at: value.location, cell)
+                if let drag {
+                    self.drag = nil
+                    if let target, target != drag.from { finish(drag.from, target) }
+                } else if let target {
+                    tap(target)
+                }
+            }
+    }
+
+    private func tap(_ square: Square) {
+        guard onMove != nil else { return }
+        if let from = selected, from != square, legalMoves(from).contains(where: { $0.to == square }) {
+            finish(from, square)
+        } else {
+            selected = selected == square || legalMoves(square).isEmpty ? nil : square
+        }
+    }
+
+    private func finish(_ from: Square, _ to: Square) {
+        guard legalMoves(from).contains(where: { $0.to == to }) else { return }
+        selected = nil
+        onMove?(from, to)
+    }
+
+    private func rect(_ square: Square, _ cell: CGFloat) -> CGRect { square.rect(cell: cell, bottom: bottom) }
+
+    private func square(at point: CGPoint, _ cell: CGFloat) -> Square? {
+        guard point.x >= 0, point.y >= 0 else { return nil }
+        let column = Int(point.x / cell), row = Int(point.y / cell)
+        guard column < 8, row < 8 else { return nil }
+        return bottom == .white ? Square(file: column, rank: 7 - row) : Square(file: 7 - column, rank: row)
+    }
+}
+
+extension Square {
+    func rect(cell: CGFloat, bottom: Side) -> CGRect {
+        let column = bottom == .white ? file : 7 - file, row = bottom == .white ? 7 - rank : rank
+        return CGRect(x: CGFloat(column) * cell, y: CGFloat(row) * cell, width: cell, height: cell)
+    }
+}
+
+extension CGRect {
+    var center: CGPoint { CGPoint(x: midX, y: midY) }
+}

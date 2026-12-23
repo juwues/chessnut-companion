@@ -1,0 +1,75 @@
+import ChessDomain
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+struct APIResponse: Decodable, Sendable {
+    var content: [JSONValue]
+    var stopReason: String?
+    enum CodingKeys: String, CodingKey { case content, stopReason = "stop_reason" }
+}
+
+/// Ein Aufruf der Messages-API. Der Schlüssel taucht in keinem Fehler auf.
+struct ClaudeAPI: Sendable {
+    let apiKey: @Sendable () -> String?
+    let model: @Sendable () -> ClaudeModel
+    let http: any HTTPClient
+
+    func send(messages: [JSONValue], effort: String, schema: JSONValue, tools: [JSONValue]) async throws -> APIResponse {
+        guard let key = apiKey(), !key.isEmpty else { throw CoachError.missingKey }
+        guard let url = URL(string: "https://api.anthropic.com/v1/messages") else { throw CoachError.offline }
+        let model = model()
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+
+        var body: [String: JSONValue] = [
+            "model": .string(model.rawValue),
+            "max_tokens": .int(16000),
+            "system": .array([.object([
+                "type": .string("text"), "text": .string(Prompts.system),
+                "cache_control": .object(["type": .string("ephemeral")]),
+            ])]),
+            "messages": .array(messages),
+            "output_config": .object([
+                "effort": .string(effort),
+                "format": .object(["type": .string("json_schema"), "schema": schema]),
+            ]),
+        ]
+        if !tools.isEmpty { body["tools"] = .array(tools) }
+        if model != .haiku {
+            request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+            body["fallbacks"] = .string("default")
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys  // gleiche Bytes, damit der Prompt-Cache greift
+        request.httpBody = try encoder.encode(JSONValue.object(body))
+
+        let response: HTTPResponse
+        do {
+            response = try await http.send(request)
+        } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw CoachError.offline
+        }
+
+        switch response.status {
+        case 200:
+            guard let decoded = try? JSONDecoder().decode(APIResponse.self, from: response.body) else {
+                throw CoachError.unusableAnswer
+            }
+            return decoded
+        case 401, 403: throw CoachError.invalidKey
+        case 429: throw CoachError.rateLimited
+        case 503, 529: throw CoachError.overloaded
+        default:
+            let error = try? JSONDecoder().decode(JSONValue.self, from: response.body)
+            let message = error?["error"]?["message"]?.string ?? ""
+            throw CoachError.server(response.status, message.replacingOccurrences(of: key, with: "***"))
+        }
+    }
+}

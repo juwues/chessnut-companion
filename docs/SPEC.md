@@ -1,0 +1,85 @@
+# Spezifikation
+
+iOS-App auf Deutsch: gegen Stockfish oder Maia-3 auf dem Chessnut Go spielen, Partien auswerten, optional mit Claude besprechen und bei Lichess ablegen. Mindestversion iOS 26 (Vorgabe der eingebetteten Engines).
+
+Jede Anforderung hat eine Kennung. Tests nennen sie im Namen oder Kommentar nur dort, wo der Bezug sonst unklar wäre.
+
+## 1. Architektur
+
+| Ort | Inhalt | Läuft auf |
+| --- | --- | --- |
+| `Packages/CompanionCore` | Regeln, Brettlogik, UCI, Maia-Kodierung, Analyse, Coach, Lichess, Spielablauf | Linux, macOS, iOS |
+| `Packages/EngineAdapters` | Bindung an SFEngine (Stockfish) und ONNX Runtime (Maia) | macOS, iOS |
+| `App` | SwiftUI, Core Bluetooth, Keychain, Anmeldung | iOS |
+
+Regel: Alles, was ohne Apple-Framework geht, gehört in den Kern und wird dort zuerst als Test geschrieben. Die öffentlichen Typen und Protokolle in `*Types.swift` sind der Vertrag zwischen den Modulen; Änderungen daran nur nach Absprache im zugehörigen Issue.
+
+## 2. Brett (BoardLink)
+
+**B1 Protokoll.** Classic-Profil, GATT:
+
+| Zweck | UUID |
+| --- | --- |
+| FEN-Service / Notify | `1b7e8261-…` / `1b7e8262-2877-41c3-b46e-cf057c562023` |
+| Operation-Service / Write / Notify | `1b7e8271-…` / `1b7e8272-…` / `1b7e8273-2877-41c3-b46e-cf057c562023` |
+
+Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort `2A 02 <Bit 7 = lädt, Bit 0–6 = Prozent> <reserviert>`. Mindestabstand zwischen Schreibvorgängen 200 ms; ausstehende LED-Muster werden durch das neueste ersetzt. Scan ohne Service-Filter, Gerätename beginnt mit `Chessnut`.
+
+**B2 Stellung.** Paket ab 34 Byte, Nutzdaten in Byte 2–33. Für Reihe `r` (0 = Reihe 8) und Protokollspalte `c` = 7…0 (7 = a-Linie): Byte `(r*8+c)/2 + 2`, gerades `c` unteres, ungerades oberes Nibble. Codes: 0 leer, 1 q, 2 k, 3 b, 4 p, 5 n, 6 R, 7 P, 8 r, 9 B, 10 N, 11 Q, 12 K. Unbekannter Code oder zu kurzes Paket: Fehler, kein Absturz. LED-Byte `r` = Reihe 8−r, Bit 7 = a-Linie.
+
+**B3 Synchronisation** (`BoardSynchronizer`, reine Logik, Zeit wird hineingereicht):
+
+- Stellungen gelten erst nach 300 ms Ruhe.
+- Am Zug ist der Nutzer: Entspricht das Brett genau einem legalen Zug, wird er gemeldet. Rochade erst, wenn König und Turm stehen. En passant erst, wenn der geschlagene Bauer weg ist. Umwandlung nach der tatsächlich gesetzten Figur.
+- Bleibt nach einer Umwandlung ein Bauer auf dem Feld (Ersatzdame fehlt), gilt nach 1,5 s Dame, und der Bauer zählt dort weiter als Dame.
+- Fehlende Figuren während eines Zugs sind kein Fehler. Eine Abweichung wird erst nach 1,5 s Ruhe gemeldet.
+- Nach dem Gegnerzug leuchten Start- und Zielfeld (Rochade: König- und Turmfelder), bis er nachgezogen ist. Danach gehen die LEDs aus.
+- Bei Abweichung leuchten genau die falschen Felder.
+- Optional (Einstellung, Standard aus): Beim Anheben einer eigenen Figur leuchten ihre legalen Zielfelder.
+- Steht das Brett um 180° gedreht, wird das an der Stellung erkannt; Stellung und LEDs werden umgerechnet. Auch die Startseite zeigt es dann richtig herum und weist auf die unpassenden Randkoordinaten hin.
+- Nach Verbindungsabbruch wird die Stellung neu abgeglichen, nie blind ein Zug übernommen, der zwei Halbzüge überspringt.
+
+**B4 Verbindung.** Automatisch neu verbinden mit dem zuletzt genutzten Brett. Zustände: aus, nicht erlaubt, suche, verbinde, verbunden, neu verbinden. Akkustand alle 60 s.
+
+## 3. Engines (EngineKit, EngineAdapters)
+
+**E1 Stockfish** läuft im Prozess (`StockfishEmbedded`); es gibt genau eine Instanz, die Gegner und Analyse nacheinander bedient. Gegnerstärke über `UCI_LimitStrength` und `UCI_Elo` 1320–3190, darüber volle Stärke. Vor jeder Analyse werden die Begrenzungen zurückgesetzt.
+
+**E2 Maia-3** über ONNX Runtime, Modelle 5M (mitgeliefert), 23M und 79M (Download in der App, Größe und SHA-256 geprüft). Eingaben `tokens` float32 [1,64,12], `elo_self`, `elo_oppo` float32 [1]; Ausgaben `logits_move` [1,4352], `logits_value` [1,3] als Verlust/Remis/Gewinn. Brett wird bei Schwarz am Zug gespiegelt (Reihen, nicht Linien). Kanäle: eigene P N B R Q K, dann gegnerische. Zugindex: `von*64+nach`, Umwandlungen `4096 + vonLinie*32 + nachLinie*4 + {q,r,b,n}`. Optimierungsstufe `basic`. Elo 600–2600.
+
+**E3** Der Gegner zieht menschlich verteilt: Sampling mit Temperatur 1 in den ersten 10 Halbzügen, danach 0,6; Top-P 0,95. Nur legale Züge.
+
+**E4** Abbruch einer Suche (Zurücknehmen, neue Partie) darf nie einen veralteten Zug liefern.
+
+## 4. Analyse
+
+**A1** Gewinnwahrscheinlichkeit nach Lichess: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, cp auf ±1000 begrenzt, Matt = 100 bzw. 0.
+**A2** Einstufung nach Verlust in Prozentpunkten: ab 5 Ungenauigkeit, ab 10 Fehler, ab 15 Patzer. Zug = bester Zug: `best`. Forciertes Matt verloren oder zugelassen: mindestens Fehler, außer die Stellung bleibt klar gewonnen bzw. war schon verloren (Regeln von lila `MateAdvice`).
+**A3** Genauigkeit je Zug `103.1668 * exp(-0.04354 * verlust) - 3.1669 + 1`, begrenzt auf 0–100 (der Zuschlag von 1 stammt aus lila), je Seite wie Lichess gemittelt (gewichtetes und harmonisches Mittel).
+**A4** Fortschritt wird gemeldet, Abbruch jederzeit möglich.
+
+## 5. Coach
+
+**C1** Eigener API-Key des Nutzers, nur in der Keychain. Ohne Key ist der Coach unsichtbar bis auf den Eintrag in den Einstellungen.
+**C2** Claude erklärt, Stockfish entscheidet. Der Prompt enthält ein Faktenpaket: Stellung, Material, letzte Züge, beste Varianten in SAN mit Bewertung, bedrohte und ungedeckte Figuren, optional Maia-Wahrscheinlichkeit. Claude kann über ein Werkzeug weitere Varianten von Stockfish prüfen lassen (höchstens 4 Aufrufe je Anfrage).
+**C3** Antworten als strukturiertes JSON mit Text und Brettzeichnung (Pfeile, Felder). Die App prüft jede Zeichnung und verwirft ungültige Felder. Nennt der Text einen Zug, der weder in den Fakten noch in Werkzeugergebnissen vorkommt und illegal ist, wird einmal neu angefragt.
+**C4** Tipps in drei Stufen: Frage, Idee, Lösung. Stufe 1 und 2 nennen den Zug nicht, auch nicht als Pfeil.
+**C5** Auswertung nach der Partie: Fazit, 3–6 Lernmomente mit Zeichnung, eine Übungsempfehlung. Rückfragen zu jeder Stellung.
+**C6** Sprache: Deutsch, du-Form, kurz, keine Floskeln, keine Emojis, deutsche Figurenbuchstaben (K D T L S).
+
+## 6. Lichess
+
+**L1** Freiwillige Anmeldung mit OAuth2 PKCE, ohne Client-Secret, Rücksprung über `io.github.juwues.chessnutcompanion://lichess`. Keine Berechtigungen über das Nötige hinaus. `state` wird geprüft.
+**L2** Beendete Partien werden als PGN über `POST /api/import` abgelegt (automatisch, abschaltbar). Fehlgeschlagene Uploads werden vorgemerkt und später nachgeholt; keine Partie wird doppelt importiert. 429: 60 s Pause.
+**L3** Abmelden widerruft das Token.
+
+## 7. Spielablauf (PlaySession)
+
+**P1** Partie läuft auf dem Brett und auf dem Bildschirm gleichberechtigt; ohne Brett ist alles spielbar.
+**P2** Zurücknehmen nimmt den eigenen und den Gegnerzug zurück. Aufgeben mit Rückfrage. Nach dem Ende: Ergebnis, Auswertung, Revanche.
+**P3** Eine laufende Partie übersteht App-Neustart.
+**P4** Gegen lokale Engines ist Hilfe erlaubt; die App bietet keine Partien gegen Menschen an.
+
+## 8. Oberfläche
+
+Siehe [DESIGN.md](DESIGN.md).

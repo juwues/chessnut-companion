@@ -1,0 +1,127 @@
+import Analysis
+import ChessDomain
+import Coach
+import EngineKit
+import Observation
+
+/// Auswertung einer beendeten Partie: erst Stockfish, dann auf Wunsch der Coach.
+@MainActor @Observable
+public final class ReviewSession {
+    public enum State: Equatable, Sendable {
+        case idle
+        case running(Double)
+        case done
+        case failed
+    }
+
+    public enum ReportState: Equatable, Sendable { case idle, loading, done, failed(CoachError) }
+
+    public struct Answer: Identifiable, Equatable, Sendable {
+        public let id: Int
+        public let ply: Int
+        public let question: String
+        public var message: CoachMessage?
+        public var error: CoachError?
+    }
+
+    public private(set) var record: GameRecord
+    public let game: ChessGame
+    public private(set) var state: State
+    public private(set) var reportState: ReportState
+    public private(set) var answers: [Answer] = []
+    /// Gezeigte Stellung: Anzahl gespielter Halbzüge.
+    public var ply: Int
+
+    public var hasCoach: Bool { coach != nil }
+    public var isAnswering: Bool { answers.last.map { $0.message == nil && $0.error == nil } ?? false }
+
+    private let reviewer: GameReviewer
+    private let coach: (any ChessCoach)?
+    private let onChange: @MainActor (GameRecord) -> Void
+    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+
+    public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
+                onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
+        self.record = record
+        game = try record.game()
+        ply = record.moves.count
+        state = record.review == nil ? .idle : .done
+        reportState = record.report == nil ? .idle : .done
+        self.reviewer = reviewer
+        self.coach = coach
+        self.onChange = onChange
+    }
+
+    /// Zug, der zur gezeigten Stellung geführt hat.
+    public var shownMove: ReviewedMove? {
+        guard ply > 0, let moves = record.review?.moves, moves.indices.contains(ply - 1) else { return nil }
+        return moves[ply - 1]
+    }
+
+    public var shownMoment: CoachMoment? { record.report?.moments.first { $0.ply == ply - 1 } }
+
+    public func startReview() {
+        guard state == .idle || state == .failed else { return }
+        state = .running(0)
+        let game = game, reviewer = reviewer, elo = record.opponent.referenceElo
+        let (steps, progress) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
+        tasks.append(Task { [weak self] in
+            for await value in steps {
+                if case .running = self?.state { self?.state = .running(value) }
+            }
+        })
+        tasks.append(Task { [weak self] in
+            defer { progress.finish() }
+            do {
+                let review = try await reviewer.review(game, playerElo: elo) { progress.yield($0) }
+                guard let self, !Task.isCancelled else { return }
+                self.record.review = review
+                self.state = .done
+                self.onChange(self.record)
+            } catch {
+                self?.state = Task.isCancelled ? .idle : .failed
+            }
+        })
+    }
+
+    public func requestReport() {
+        guard let coach, let review = record.review, reportState != .loading else { return }
+        reportState = .loading
+        let game = game, side = record.playerSide, elo = record.opponent.referenceElo
+        tasks.append(Task { [weak self] in
+            do {
+                let report = try await coach.report(for: game, review: review, player: side, playerElo: elo)
+                guard let self, !Task.isCancelled else { return }
+                self.record.report = report
+                self.reportState = .done
+                self.onChange(self.record)
+            } catch {
+                self?.reportState = Task.isCancelled ? .idle : .failed(error as? CoachError ?? .unusableAnswer)
+            }
+        })
+    }
+
+    /// Frage zur gerade gezeigten Stellung.
+    public func ask(_ question: String) {
+        guard let coach, !isAnswering, let position = try? ChessGame(startFEN: game.startFEN, moves: Array(record.moves.prefix(ply))) else { return }
+        let id = answers.count
+        let history = answers.filter { $0.ply == ply }.compactMap { answer in
+            answer.message.map { CoachExchange(question: answer.question, answer: $0.text) }
+        }
+        answers.append(Answer(id: id, ply: ply, question: question))
+        let side = record.playerSide, elo = record.opponent.referenceElo
+        tasks.append(Task { [weak self] in
+            do {
+                let message = try await coach.answer(question, about: position, player: side, playerElo: elo, history: history)
+                self?.answers[id].message = message
+            } catch {
+                self?.answers[id].error = error as? CoachError ?? .unusableAnswer
+            }
+        })
+    }
+
+    public func cancel() {
+        tasks.forEach { $0.cancel() }
+        tasks = []
+    }
+}

@@ -1,0 +1,73 @@
+import ChessDomain
+import Foundation
+
+/// Züge im Fließtext finden und prüfen (C3, C4).
+enum MoveText {
+    private static let pattern = try? NSRegularExpression(pattern:
+        "(?<![\\p{L}\\p{N}])(?:[O0]-[O0](?:-[O0])?"
+        + "|[KDTLSQRBN][a-h]?[1-8]?[x:]?[a-h][1-8](?:=[DTLSQRBN])?"
+        + "|[a-h]x[a-h][1-8](?:=[DTLSQRBN])?"
+        + "|[a-h][1-8]=[DTLSQRBN]"
+        + "|[a-h][1-8][-–]?[a-h][1-8][qrbn]?)[+#]?(?![\\p{L}\\p{N}])")
+
+    static func tokens(in text: String) -> [String] {
+        guard let pattern else { return [] }
+        return pattern.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+    }
+
+    /// Englische SAN ohne Zusätze; deutsche Figurenbuchstaben sind eindeutig übersetzbar.
+    static func normalize(_ token: String) -> String {
+        let letters: [Character: Character] = ["D": "Q", "T": "R", "L": "B", "S": "N", "0": "O", ":": "x"]
+        let plain = token.filter { !"+#!?".contains($0) }
+        if plain.hasPrefix("O") || plain.hasPrefix("0-") { return String(plain.map { letters[$0] ?? $0 }) }
+        return String(plain.map { $0.isNumber ? $0 : letters[$0] ?? $0 })
+    }
+
+    /// Legaler Zug zu einer Angabe in SAN (deutsch oder englisch) oder UCI.
+    static func move(_ token: String, in game: ChessGame) -> ChessMove? {
+        let uci = token.filter { !"-–+#!? ".contains($0) }.lowercased()
+        if let move = ChessMove(uci: uci), game.isLegal(move) { return move }
+        return game.move(san: normalize(token))
+    }
+
+    /// Züge im Text, die weder bekannt noch in der besprochenen Variante legal sind.
+    static func unknownMoves(in text: String, known: Set<String>, positions: [ChessGame]) -> [String] {
+        let bases = positions.flatMap { [$0, FactPack.flipped($0)].compactMap { $0 } }
+        var line: ChessGame?
+        var unknown: [String] = []
+        for token in tokens(in: text) {
+            var next: ChessGame?
+            for start in [line].compactMap({ $0 }) + bases {
+                if let move = move(token, in: start) {
+                    var copy = start
+                    if (try? copy.play(move)) != nil { next = copy }
+                    break
+                }
+            }
+            if let next { line = next } else if !known.contains(normalize(token)) { unknown.append(token) }
+        }
+        return unknown
+    }
+
+    /// Verrät der Text den Zug? Geprüft: SAN deutsch und englisch, UCI, Zielfeld samt Figur.
+    static func reveals(_ text: String, move: ChessMove, in game: ChessGame) -> Bool {
+        guard let piece = game.placement[move.from], let san = game.san(forLine: [move.uci]).first else { return false }
+        let plain = normalize(san)
+        let lowered = text.lowercased()
+        let found = tokens(in: text).map(normalize)
+        func short(_ san: String) -> String {
+            // Ohne Unterscheidungsangabe und Schlagzeichen: Nbxd2 -> Nd2.
+            guard let first = san.first, "KQRBN".contains(first) else { return san }
+            return String(first) + san.suffix(2)
+        }
+        if found.contains(where: { $0 == plain || short($0) == short(plain) }) { return true }
+        if lowered.filter({ !"-– ".contains($0) }).contains(move.uci) { return true }
+        if plain.hasPrefix("O") { return lowered.contains("rochade") || lowered.contains("rochier") }
+        let square = move.to.name
+        let mentionsSquare = lowered.range(of: "(?<![a-zäöü])\(square)(?![0-9])", options: .regularExpression) != nil
+        guard mentionsSquare else { return false }
+        // Beim Bauern ist das Feld selbst schon der Zug.
+        return piece.kind == .pawn || lowered.contains(FactPack.name(piece.kind).lowercased())
+    }
+}
