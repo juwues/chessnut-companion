@@ -150,6 +150,8 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         let result = talk(ChessGame.standardFEN, "f2f3", best: "e2e4", reply: "e7e5", .centipawns(30), .centipawns(-150))
         #expect(!result.isConcrete)
         #expect(result.problem.text == "Damit steht jetzt dein Gegner besser.")
+        // Ein Pfeil, den der Text nicht erklärt, verwirrt nur.
+        #expect(result.problem.annotation == .none)
     }
 
     /// Ein Abtausch, den der Spieler begonnen hat, ist kein Figurenverlust.
