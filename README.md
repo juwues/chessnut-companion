@@ -1,1 +1,33 @@
-# chessnut-companion
+# Chessnut Companion
+
+iOS-Schach-App auf Deutsch für das Chessnut Go. Du spielst am echten Brett gegen Stockfish oder Maia-3, die LEDs zeigen den Gegnerzug, danach geht die App die Partie mit dir durch.
+
+- Gegner: Stockfish (1320 bis volle Stärke) und Maia-3 (600 bis 2600, zieht wie ein Mensch dieser Stärke)
+- Ohne Brett ist alles auch auf dem Bildschirm spielbar
+- Auswertung mit Stockfish, auf Wunsch erklärt von Claude (eigener API-Schlüssel nötig)
+- Auf Wunsch landen beendete Partien in deinem Lichess-Konto
+
+## Auf das iPhone bringen
+
+Nötig sind ein Mac mit Xcode 26 und ein iPhone mit iOS 26.
+
+1. Repo klonen, `ChessnutCompanion.xcodeproj` öffnen.
+2. Unter *Target Companion → Signing & Capabilities* dein Team wählen. Eine kostenlose Apple-ID reicht. Ist die Bundle-ID vergeben, eine eigene eintragen.
+3. Am iPhone *Einstellungen → Datenschutz & Sicherheit → Entwicklermodus* einschalten.
+4. iPhone anschließen, als Ziel wählen, starten. Der erste Build lädt rund 150 MB für Stockfish und Maia.
+5. Beim ersten Start am iPhone unter *Einstellungen → Allgemein → VPN & Geräteverwaltung* dem Entwickler vertrauen.
+
+Mit kostenloser Apple-ID läuft die App sieben Tage, danach einmal neu aus Xcode starten.
+
+Trenne das Brett vorher von der Chessnut-App, es nimmt nur eine Verbindung an.
+
+## Entwickeln
+
+- Anforderungen: [docs/SPEC.md](docs/SPEC.md), Gestaltung: [docs/DESIGN.md](docs/DESIGN.md), Hinweise für Agents: [CLAUDE.md](CLAUDE.md)
+- Kern testen (macOS oder Linux): `swift test --package-path Packages/CompanionCore`
+- Engines testen (macOS): `scripts/fetch-engines.sh`, dann `ENGINE_ASSETS=$PWD/Engines swift test --package-path Packages/EngineAdapters`
+- Simulator ohne Brett: Startargument `-demo` im Scheme einschalten und als Debug bauen
+
+## Lizenz
+
+GPL-3.0. Fremde Bestandteile stehen in [THIRD_PARTY.md](THIRD_PARTY.md).

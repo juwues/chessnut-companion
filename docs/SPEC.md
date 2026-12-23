@@ -55,7 +55,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **A1** Gewinnwahrscheinlichkeit nach Lichess: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, cp auf ±1000 begrenzt, Matt = 100 bzw. 0.
 **A2** Einstufung nach Verlust in Prozentpunkten: ab 5 Ungenauigkeit, ab 10 Fehler, ab 15 Patzer. Zug = bester Zug: `best`. Forciertes Matt verloren oder zugelassen: mindestens Fehler, außer die Stellung bleibt klar gewonnen bzw. war schon verloren (Regeln von lila `MateAdvice`).
-**A3** Genauigkeit je Zug `103.1668 * exp(-0.04354 * verlust) - 3.1669`, je Seite wie Lichess gemittelt (gewichtetes und harmonisches Mittel).
+**A3** Genauigkeit je Zug `103.1668 * exp(-0.04354 * verlust) - 3.1669 + 1`, begrenzt auf 0–100 (der Zuschlag von 1 stammt aus lila), je Seite wie Lichess gemittelt (gewichtetes und harmonisches Mittel).
 **A4** Fortschritt wird gemeldet, Abbruch jederzeit möglich.
 
 ## 5. Coach
