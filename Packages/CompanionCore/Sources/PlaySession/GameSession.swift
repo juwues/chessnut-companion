@@ -33,21 +33,21 @@ public final class GameSession: Identifiable {
     private let opponent: any MoveProvider
     private let coach: (any ChessCoach)?
     private let board: BoardHub?
-    private let minimumThinkTime: Duration
+    private let thinkTime: ThinkTime
     private let onChange: @MainActor (GameRecord) -> Void
     @ObservationIgnored private var thinking: Task<Void, Never>?
     @ObservationIgnored private var hinting: Task<Void, Never>?
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     public init(record: GameRecord, opponent: any MoveProvider, coach: (any ChessCoach)? = nil, board: BoardHub? = nil,
-                minimumThinkTime: Duration = .milliseconds(700), onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
+                thinkTime: ThinkTime = .none, onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
         self.record = record
         id = record.id
         game = try record.game()
         self.opponent = opponent
         self.coach = coach
         self.board = board
-        self.minimumThinkTime = minimumThinkTime
+        self.thinkTime = thinkTime
         self.onChange = onChange
     }
 
@@ -140,7 +140,7 @@ public final class GameSession: Identifiable {
         }
         phase = .opponentThinking
         let position = EnginePosition(game), config = record.opponent
-        let opponent = opponent, pause = minimumThinkTime
+        let opponent = opponent, pause = thinkTime.duration(for: game)
         thinking = Task { [weak self] in
             do {
                 // Sofortige Antworten wirken gehetzt und überholen am Brett die Hand des Nutzers.

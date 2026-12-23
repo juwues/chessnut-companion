@@ -58,6 +58,16 @@ extension BoardConnectionState {
     }
 }
 
+extension OpponentPace {
+    var title: String {
+        switch self {
+        case .instant: "Sofort"
+        case .natural: "Natürlich"
+        case .relaxed: "Gemütlich"
+        }
+    }
+}
+
 extension MaiaModel {
     var title: String {
         switch self {

@@ -34,7 +34,7 @@ private actor ScriptedOpponent: MoveProvider {
 @MainActor private func session(_ opponent: any MoveProvider, side: Side = .white, moves: [String] = [], board: BoardHub? = nil,
                                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: side, moves: moves.map { ChessMove(uci: $0)! })
-    return try GameSession(record: record, opponent: opponent, board: board, minimumThinkTime: .zero, onChange: onChange)
+    return try GameSession(record: record, opponent: opponent, board: board, thinkTime: .none, onChange: onChange)
 }
 
 @MainActor @Suite struct GameSessionTests {
