@@ -27,7 +27,7 @@ struct SettingsView: View {
                         .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
                     Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
                         .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
-                    if model.hub.state.isConnected { BoardTestButton() }
+                    if model.hub.state.isConnected { BoardTestButton().buttonStyle(.compact) }
                 } header: { header("Brett") } footer: {
                     Text("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.").foregroundStyle(Color.inkMuted)
                 }
@@ -85,7 +85,7 @@ struct SettingsView: View {
                     Picker("Darstellung", selection: $settings.appearance) {
                         ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    Button("Einführung ansehen") { model.isShowingIntro = true }
+                    Button("Einführung ansehen") { model.isShowingIntro = true }.buttonStyle(.compact)
                     NavigationLink("Lizenzen") { LicensesView() }
                 }
             }
