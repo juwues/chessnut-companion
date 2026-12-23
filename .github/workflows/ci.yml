@@ -39,7 +39,6 @@ jobs:
           path: Engines
           key: engines-large-${{ hashFiles('scripts/fetch-engines.sh') }}
       - run: scripts/fetch-engines.sh --with-large
-      - run: curl -sI https://huggingface.co/bqrio/maia3-onnx/resolve/main/maia3-23m.fp16.onnx | grep -i x-repo-commit
       - run: swift test --package-path Packages/EngineAdapters
         env:
           ENGINE_ASSETS: ${{ github.workspace }}/Engines

@@ -55,13 +55,14 @@ fetch() {
   fi
 }
 
-maia="https://huggingface.co/bqrio/maia3-onnx/resolve/main/"
+maia="https://huggingface.co/bqrio/maia3-onnx/resolve/923df9a2e9396b54a09b168bb858ebbd5e5b76bc/"
 fetch nn-f12a5c2e781c.nnue "https://tests.stockfishchess.org/api/nn/" 138360528 \
   f12a5c2e781cc2a11751a2773ecf4be9eb5e83b0c6512e03df6b971bda76c982
 fetch maia3-5m.fp16.onnx "$maia" 10755531 \
   ca22fc3031975932e693f9758149302efc177749165443ed52de828add8864fa
 if [ "$with_large" = 1 ]; then
-  fetch maia3-23m.fp16.onnx "$maia" - -
+  fetch maia3-23m.fp16.onnx "$maia" 45790054 \
+    c093e4c54ead1ca51a4a52135c0f21f64b8639a0469d128fea0d0cdeb6fac1c7
   fetch maia3-79m.fp16.onnx "$maia" 156141484 \
     f0a383dbca0223dd9101bcc45a4094aaecfa45d535fc89b0064cdbbe30f06243
 fi
