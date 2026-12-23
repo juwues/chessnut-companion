@@ -1,0 +1,149 @@
+import ChessDomain
+import EngineKit
+import Testing
+@testable import Analysis
+
+/// Kurzform: Einstufung und Gewinnchance der ziehenden Seite vor und nach dem Zug.
+private func moves(_ list: [(MoveJudgement, Double, Double)], gaps: [Int: Double] = [:], uci: [Int: String] = [:]) -> [ReviewedMove] {
+    list.enumerated().map { ply, entry in
+        ReviewedMove(ply: ply, side: ply % 2 == 0 ? .white : .black, san: "", move: ChessMove(uci: uci[ply] ?? (ply % 2 == 0 ? "a2a3" : "h7h6"))!,
+                     scoreBefore: .centipawns(0), scoreAfter: .centipawns(0), winBefore: entry.1, winAfter: entry.2,
+                     judgement: entry.0, bestMove: nil, bestLine: [], alternativeLoss: gaps[ply])
+    }
+}
+
+private func review(_ moves: [ReviewedMove]) -> GameReview { GameReview(moves: moves, accuracyWhite: 80, accuracyBlack: 60) }
+
+@Suite struct HighlightTests {
+    @Test func kindsInGameOrder() {
+        let review = review(moves([
+            (.best, 50, 50), (.blunder, 50, 20),
+            (.mistake, 80, 65), (.good, 35, 35),
+            (.best, 65, 65), (.good, 35, 35),
+            (.blunder, 65, 30),
+        ], gaps: [0: 1, 4: 25]))
+        #expect(review.highlights(for: .white) == [
+            Highlight(ply: 2, kind: .missedChance), Highlight(ply: 4, kind: .strength), Highlight(ply: 6, kind: .mistake),
+        ])
+        #expect(review.highlights(for: .black).map(\.ply) == [1])
+    }
+
+    /// Zurückschlagen ist selbstverständlich, auch wenn alles andere verliert.
+    @Test func recaptureIsNoStrength() {
+        let list = moves([(.good, 50, 50), (.best, 50, 50)], gaps: [1: 40], uci: [0: "d4e5", 1: "d6e5"])
+        #expect(review(list).highlights(for: .black).isEmpty)
+    }
+
+    @Test func limitKeepsBiggestLossesAndRoomForStrengths() {
+        var list: [(MoveJudgement, Double, Double)] = []
+        for loss in [6.0, 30, 12, 25, 18, 40, 20] { list += [(.mistake, 60, 60 - loss), (.best, 50, 50)] }
+        list.append((.best, 50, 50))
+        let found = review(moves(list, gaps: [14: 20])).highlights(for: .white, limit: 4)
+        #expect(found.map(\.ply) == [2, 6, 10, 14])
+        #expect(review(moves(list)).highlights(for: .white, limit: 0).isEmpty)
+    }
+
+    /// Eine saubere Partie soll trotzdem etwas zu zeigen haben, aber nichts Erfundenes.
+    @Test func cleanGameFallsBackToRefinements() {
+        let list = moves([(.good, 60, 56.5), (.best, 50, 50), (.good, 60, 59.5), (.best, 50, 50)])
+        #expect(review(list).highlights(for: .white) == [Highlight(ply: 0, kind: .refinement)])
+        #expect(review(list).highlights(for: .black).isEmpty)
+    }
+
+    @Test func lostPositionTeachesNothing() {
+        #expect(review(moves([(.mistake, 4, 0)])).highlights(for: .white).isEmpty)
+    }
+
+    @Test func winChancesFromBothSides() {
+        let review = review(moves([(.good, 50, 45), (.good, 55, 40)]))
+        #expect(review.winChances(for: .white) == [50, 45, 60])
+        #expect(review.winChances(for: .black) == [50, 55, 40])
+    }
+}
+
+@Suite struct AlternativeLossTests {
+    @Test func gapToSecondLine() async throws {
+        let analyzer = TwoLineAnalyzer()
+        let game = try ChessGame(moves: [ChessMove(uci: "e2e4")!])
+        let result = try await GameReviewer(analyzer: analyzer, predictor: nil).review(game, playerElo: 1000) { _ in }
+        let gap = try #require(result.moves[0].alternativeLoss)
+        #expect(abs(gap - (WinProbability.percent(for: .centipawns(200)) - 50)) < 0.001)
+    }
+}
+
+private struct TwoLineAnalyzer: PositionAnalyzer {
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        PositionEvaluation(lines: [EngineLine(score: .centipawns(200), pv: ["e2e4"], depth: 1), EngineLine(score: .centipawns(0), pv: ["d2d4"], depth: 1)])
+    }
+}
+
+@Suite struct SideStatsTests {
+    @Test func countsAndChances() {
+        let review = review(moves([
+            (.best, 50, 50), (.blunder, 50, 20),
+            (.good, 80, 78), (.mistake, 22, 10),
+            (.mistake, 90, 75), (.best, 25, 25),
+            (.inaccuracy, 75, 69), (.blunder, 31, 5),
+        ]))
+        let white = review.stats(for: .white)
+        #expect(white.accuracy == 80)
+        #expect(white.moves == 4)
+        #expect(white.bestMoves == 1)
+        #expect(white.errors == 1)
+        #expect(white.inaccuracies == 1)
+        // Der letzte Patzer von Schwarz blieb ohne Antwort und zählt deshalb nicht als Chance.
+        #expect(white.chances == 2)
+        #expect(white.chancesUsed == 1)
+        #expect(review.stats(for: .black).errors == 3)
+    }
+}
+
+@Suite struct VerdictTests {
+    /// `wins`: Gewinnchance von Weiß nach jedem Halbzug, ausgehend von 50.
+    private func verdict(_ wins: [Double], _ outcome: GameOutcome, player: Side = .white) throws -> Verdict {
+        var game = ChessGame()
+        let shuffle = ["g1f3", "g8f6", "f3g1", "f6g8", "b1c3", "b8c6", "c3b1", "c6b8"]
+        var list: [ReviewedMove] = []
+        var before = 50.0
+        for (ply, after) in wins.enumerated() {
+            let white = ply % 2 == 0
+            let move = ChessMove(uci: shuffle[ply])!
+            try game.play(move)
+            let (old, new) = white ? (before, after) : (100 - before, 100 - after)
+            let judgement: MoveJudgement = old - new >= 15 ? .blunder : old - new >= 10 ? .mistake : .good
+            list.append(ReviewedMove(ply: ply, side: white ? .white : .black, san: "", move: move, scoreBefore: .centipawns(0),
+                                     scoreAfter: .centipawns(0), winBefore: old, winAfter: new, judgement: judgement, bestMove: nil, bestLine: []))
+            before = after
+        }
+        game.restore(outcome: outcome)
+        return review(list).verdict(for: player, in: game)
+    }
+
+    @Test func storyFollowsTheGame() throws {
+        let win = GameOutcome.win(.white, .resignation), loss = GameOutcome.win(.black, .resignation)
+        #expect(try verdict([55, 60, 62, 75, 80], win).story == .steadyWin)
+        #expect(try verdict([15, 18, 16, 80, 85], win).story == .comeback)
+        #expect(try verdict([52, 85, 30, 20, 15], loss).story == .gaveAwayWin)
+        #expect(try verdict([52, 50, 20, 18, 10], loss).story == .oneMistake)
+        #expect(try verdict([45, 43, 36, 34, 26, 24], loss).story == .outplayed)
+        #expect(try verdict([52, 60, 80, 78], loss).story == .resignedEarly)
+        #expect(try verdict([52, 50, 52, 50], .draw(.agreement)).story == .evenDraw)
+        #expect(try verdict([52, 85, 50], .draw(.agreement)).story == .missedWinDraw)
+        #expect(try verdict([15, 12, 14, 50], .draw(.agreement)).story == .savedDraw)
+        // Dieselbe Partie aus Sicht von Schwarz.
+        #expect(try verdict([52, 85, 30, 20, 15], loss, player: .black).story == .comeback)
+    }
+
+    /// Das Fazit steht ohne Brett da: keine Felder, keine Kürzel, keine Zugnummern.
+    @Test func textNeedsNoBoard() throws {
+        for outcome in [GameOutcome.win(.white, .checkmate), .win(.black, .checkmate), .draw(.stalemate)] {
+            for wins in [[55.0, 60, 62, 75, 80], [15, 18, 16, 80, 85], [52, 85, 30, 20, 15], [52, 50, 20, 18, 10], [45, 43, 36, 34, 26, 24], [50, 50]] {
+                for player in Side.allCases {
+                    let verdict = try verdict(wins, outcome, player: player)
+                    #expect(!verdict.title.isEmpty && !verdict.text.isEmpty)
+                    #expect(verdict.text.firstMatch(of: /[a-h][1-8]|\d/) == nil, "\(verdict.text)")
+                }
+            }
+        }
+    }
+}

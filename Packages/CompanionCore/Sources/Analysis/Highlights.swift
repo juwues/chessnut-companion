@@ -1,0 +1,91 @@
+import ChessDomain
+
+/// Ein Zug, bei dem sich das Hinsehen lohnt. Coach-Texte und „Nächstes Highlight“ benutzen dieselbe Liste.
+public struct Highlight: Hashable, Sendable, Identifiable {
+    public enum Kind: String, Sendable, Hashable, CaseIterable {
+        case mistake
+        /// Der Gegner hatte gerade gepatzt, die Antwort gab den Vorteil wieder her.
+        case missedChance
+        case strength
+        /// Kleine Verbesserung in einer sonst sauberen Partie.
+        case refinement
+    }
+
+    /// Index in `GameReview.moves`.
+    public var ply: Int
+    public var kind: Kind
+    public var id: Int { ply }
+
+    public init(ply: Int, kind: Kind) { self.ply = ply; self.kind = kind }
+}
+
+extension GameReview {
+    /// Höchstens `limit` Highlights einer Seite in Partiereihenfolge.
+    public func highlights(for side: Side, limit: Int = 6) -> [Highlight] {
+        guard limit > 0 else { return [] }
+        // Lob soll neben den Fehlern Platz haben, sie aber nicht verdrängen.
+        let strengths = moves.filter { $0.side == side && isStrength($0) }
+            .sorted { ($0.alternativeLoss ?? 0) > ($1.alternativeLoss ?? 0) }
+            .prefix(min(2, limit))
+            .map { Highlight(ply: $0.ply, kind: .strength) }
+        let lessons = criticalMoments(for: side, limit: limit - strengths.count)
+            .map { Highlight(ply: $0.ply, kind: answersError($0) ? .missedChance : .mistake) }
+        let room = min(3, limit) - strengths.count - lessons.count
+        let refinements = moves
+            .filter { $0.side == side && $0.judgement == .good && $0.winBefore >= 5 && $0.winLoss >= 2 }
+            .sorted { $0.winLoss > $1.winLoss }
+            .prefix(max(room, 0))
+            .map { Highlight(ply: $0.ply, kind: .refinement) }
+        return (strengths + lessons + refinements).sorted { $0.ply < $1.ply }
+    }
+
+    /// Gewinnchance einer Seite von der Ausgangsstellung bis zum Ende, ein Wert mehr als Züge.
+    public func winChances(for side: Side) -> [Double] {
+        guard let first = moves.first else { return [50] }
+        func own(_ value: Double, _ mover: Side) -> Double { mover == side ? value : 100 - value }
+        return [own(first.winBefore, first.side)] + moves.map { own($0.winAfter, $0.side) }
+    }
+
+    /// Stark ist ein Zug, wenn er der beste war und jede Alternative spürbar schlechter gewesen wäre.
+    private func isStrength(_ move: ReviewedMove) -> Bool {
+        guard move.judgement == .best, let gap = move.alternativeLoss, gap >= 12, move.winAfter >= 30 else { return false }
+        let isRecapture = previous(move).map { $0.move.to == move.move.to } ?? false
+        return !isRecapture
+    }
+
+    private func answersError(_ move: ReviewedMove) -> Bool {
+        previous(move).map { [.mistake, .blunder].contains($0.judgement) } ?? false
+    }
+
+    private func previous(_ move: ReviewedMove) -> ReviewedMove? { moves.first { $0.ply == move.ply - 1 } }
+}
+
+/// Kennzahlen einer Seite für die Übersicht.
+public struct SideStats: Hashable, Sendable {
+    /// 0...100
+    public var accuracy: Double
+    public var moves: Int
+    public var bestMoves: Int
+    public var inaccuracies: Int
+    /// Fehler und Patzer zusammen.
+    public var errors: Int
+    /// Fehler der Gegenseite, auf die noch geantwortet werden konnte, und wie viele davon der Vorteil hielt.
+    public var chances: Int
+    public var chancesUsed: Int
+}
+
+extension GameReview {
+    public func stats(for side: Side) -> SideStats {
+        let own = moves.filter { $0.side == side }
+        let answers = own.filter(answersError)
+        return SideStats(
+            accuracy: side == .white ? accuracyWhite : accuracyBlack,
+            moves: own.count,
+            bestMoves: count(.best, for: side),
+            inaccuracies: count(.inaccuracy, for: side),
+            errors: count(.mistake, for: side) + count(.blunder, for: side),
+            chances: answers.count,
+            chancesUsed: answers.count { [.best, .good].contains($0.judgement) }
+        )
+    }
+}
