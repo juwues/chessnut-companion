@@ -184,9 +184,7 @@ public enum LocalCoach {
         case (_, _, false): "Damit stehst du jetzt besser."
         }
         return Problem(lapse: .unclear, title: facts.winBefore >= 60 ? "Vorteil abgegeben" : "Es ging besser",
-                       teaser: "Hier gab es einen stärkeren Zug.", text: text, annotation: BoardAnnotation(arrows: threat.map {
-            .init(from: $0.from, to: $0.to, tone: .neutral)
-        }))
+                       teaser: "Hier gab es einen stärkeren Zug.", text: text, annotation: .none)
     }
 
     /// Warum eine Figur jetzt geschlagen werden kann.
