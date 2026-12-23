@@ -9,7 +9,7 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
 @Suite struct BoardGuideTests {
     @Test func opponentMoves() throws {
         #expect(BoardGuide.text(for: .executeOpponentMove(ChessMove(uci: "g8f6")!), game: try game("e2e4", "g8f6")) == "Springer g8 zieht nach f6")
-        #expect(BoardGuide.text(for: .executeOpponentMove(ChessMove(uci: "e4d5")!), game: try game("e2e4", "d7d5", "e4d5")) == "Bauer e4 schlägt auf d5")
+        #expect(BoardGuide.text(for: .executeOpponentMove(ChessMove(uci: "e4d5")!), game: try game("e2e4", "d7d5", "e4d5")) == "Bauer e4 schlägt Bauer auf d5")
         let castled = try game("e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5", "e1g1")
         #expect(BoardGuide.text(for: .executeOpponentMove(ChessMove(uci: "e1g1")!), game: castled) == "Führe die kurze Rochade aus")
     }
