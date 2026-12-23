@@ -77,6 +77,7 @@ struct GameView: View {
                     }
                 } label: { Image(systemName: "ellipsis") }
                     .accessibilityLabel("Mehr")
+                    .tint(Color.ink)
             }
         }
         .alert("Partie aufgeben?", isPresented: $isConfirmingResign) {
@@ -249,10 +250,10 @@ struct GameView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
-                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10)
+                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
-            .glassEffect(.regular.interactive(), in: .capsule)
+            .glassEffect(.regular.tint(Color.surface.opacity(0.6)).interactive(), in: .capsule)
             .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(PressStyle())

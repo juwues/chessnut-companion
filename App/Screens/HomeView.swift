@@ -39,6 +39,7 @@ struct HomeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: Route.settings) { Image(systemName: "gearshape") }
                     .accessibilityLabel("Einstellungen")
+                    .tint(Color.ink)
             }
         }
     }

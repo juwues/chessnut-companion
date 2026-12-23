@@ -43,7 +43,7 @@ struct IntroView: View {
             HStack(spacing: 6) {
                 ForEach(Step.allCases, id: \.self) { item in
                     Capsule()
-                        .fill(item == step ? Color.ink : Color.inkMuted.opacity(0.4))
+                        .fill(item == step ? Color.active : Color.inkMuted.opacity(0.4))
                         .frame(width: item == step ? 20 : 8, height: 8)
                 }
             }
@@ -92,7 +92,7 @@ private struct IntroPoint: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(systemName: symbol).font(.title3.weight(.medium)).frame(width: 28)
+            Image(systemName: symbol).font(.title2.weight(.medium)).foregroundStyle(Color.action).frame(width: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
