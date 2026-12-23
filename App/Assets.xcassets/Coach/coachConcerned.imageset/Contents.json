@@ -3,6 +3,16 @@
     {
       "filename": "coachConcerned.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "coachConcerned-dunkel.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

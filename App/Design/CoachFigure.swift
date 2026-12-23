@@ -13,13 +13,14 @@ struct CoachFigure: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let tilt = reduceMotion ? 0.0 : 1.0
         Image(mood.imageName)
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
             // Einmaliges Nicken beim Wechsel. Keine Dauerbewegung, die lenkt vom Brett ab.
             .keyframeAnimator(initialValue: 0.0, trigger: mood) { view, angle in
-                view.rotationEffect(.degrees(reduceMotion ? 0 : angle), anchor: .bottom)
+                view.rotationEffect(.degrees(angle * tilt), anchor: .bottom)
             } keyframes: { _ in
                 CubicKeyframe(6, duration: 0.14)
                 CubicKeyframe(-2, duration: 0.14)

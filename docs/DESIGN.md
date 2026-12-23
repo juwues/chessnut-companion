@@ -8,7 +8,7 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 2. **Eine Hauptaktion je Bildschirm**, als gewölbter Balken mit Verlauf, Lichtkante und weichem Schatten.
 3. **LED ist die Signalfarbe.** Bernstein markiert ausschließlich, was am echten Brett leuchtet oder den Nutzer zum Handeln auffordert.
 4. **Text wie von einem Menschen.** Kurz, konkret, du-Form. „Dein Zug“, nicht „Du bist jetzt an der Reihe!“.
-5. **Technik bleibt im Hintergrund.** Erst die Figur und was sie tut („Läufer schlägt Turm auf d5“), das Kürzel („Lxd5“) nur leise daneben. In Texten ohne Brett daneben gar keine Felder und Kürzel.
+5. **Technik bleibt im Hintergrund.** Erst die Figur und was sie tut („Läufer schlägt den Turm auf d5“), das Kürzel („Lxd5“) nur leise daneben. In Texten ohne Brett daneben gar keine Felder und Kürzel.
 
 ## Nicht erlaubt
 

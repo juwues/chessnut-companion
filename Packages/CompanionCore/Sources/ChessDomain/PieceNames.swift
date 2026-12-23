@@ -18,3 +18,14 @@ extension Piece {
         return stem + (kind == .queen ? "e " : "er ") + kind.germanName
     }
 }
+
+extension PieceKind {
+    /// Mit Artikel im Akkusativ: „den Bauern“, „die Dame“
+    public var germanAccusative: String {
+        switch self {
+        case .queen: "die Dame"
+        case .pawn: "den Bauern"
+        default: "den \(germanName)"
+        }
+    }
+}

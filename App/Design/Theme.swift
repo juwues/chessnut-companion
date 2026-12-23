@@ -112,7 +112,7 @@ enum RaisedMaterial {
 
     fileprivate var shadow: (opacity: Double, radius: CGFloat, y: CGFloat) {
         switch self {
-        case .main: (0.24, 9, 5)
+        case .main: (0.22, 5, 3)
         case .active: (0.22, 2, 1)
         }
     }

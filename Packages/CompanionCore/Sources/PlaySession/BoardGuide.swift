@@ -22,7 +22,7 @@ public enum BoardGuide {
             return "Zieh den Bauern nach \(move.to) und tausch ihn gegen \(accusative(promotion, article: "ein"))"
         }
         // Das Startfeld bleibt drin: Am echten Brett sucht man die Figur, die man bewegen soll.
-        let verb = MoveWording(played).captured.map { "schlägt \($0.germanName) auf" } ?? "zieht nach"
+        let verb = MoveWording(played).captured.map { "schlägt \($0.germanAccusative) auf" } ?? "zieht nach"
         return "\(piece.kind.germanName) \(move.from) \(verb) \(move.to)"
     }
 

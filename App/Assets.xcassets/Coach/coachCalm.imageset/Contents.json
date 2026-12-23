@@ -3,6 +3,16 @@
     {
       "filename": "coachCalm.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "coachCalm-dunkel.svg",
+      "idiom": "universal"
     }
   ],
   "info": {
