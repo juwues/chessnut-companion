@@ -81,9 +81,9 @@ public final class ReviewSession {
 
     /// Überschrift und Text des Coachs zum gezeigten Zug. Claude schreibt nur zu den Highlights.
     public var shownMoment: CoachMoment? {
-        guard let move = shownMove else { return nil }
+        guard let move = shownMove, let review = record.review else { return nil }
         if let moment = report?.moments.first(where: { $0.ply == move.ply }) { return moment }
-        return CoachMoment(ply: move.ply, title: "", message: LocalCoach.comment(on: move, in: game, player: record.playerSide))
+        return CoachMoment(ply: move.ply, title: "", message: LocalCoach.comment(on: move.ply, of: review, in: game, player: record.playerSide))
     }
 
     /// Der bessere Zug zur gezeigten Stellung, wenn es einen nennenswert besseren gab.

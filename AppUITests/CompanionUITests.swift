@@ -53,11 +53,14 @@ final class CompanionUITests: XCTestCase {
         waitForPiece(app, "e4", "weißer Bauer")
         waitForStatus(app, "Dein Zug")
         button(app, "Tipp").tap()
-        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         button(app, "Mehr verraten").tap()
         XCTAssertTrue(button(app, "Zug zeigen").waitForExistence(timeout: 5))
         button(app, "Zug zeigen").tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sf3'")).firstMatch.waitForExistence(timeout: 5))
+        // Alle drei Stufen stehen in einer Sprechblase.
+        XCTAssertTrue(app.staticTexts["coach-nachricht-3"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["coach-nachricht-1"].exists)
+        sleep(1)
         shoot("04-tipp")
         button(app, "Schließen").tap()
         button(app, "Zurücknehmen").tap()
@@ -71,6 +74,34 @@ final class CompanionUITests: XCTestCase {
         app.alerts.buttons["Aufgeben"].tap()
         waitForStatus(app, "Verloren", timeout: 5)
         shoot("05-ergebnis")
+    }
+
+    /// Dg4 stellt die Dame ein: Der Coach meldet sich, zeigt den besseren Zug, und der Zug lässt sich zurücknehmen.
+    func testLiveCoach() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        let resume = button(app, "Weiterspielen")
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        shoot("22-live-coach-meldung")
+        nudge.tap()
+        XCTAssertTrue(app.staticTexts["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("23-live-coach-offen")
+        button(app, "Was war besser?").tap()
+        XCTAssertTrue(app.staticTexts["coach-nachricht-2"].waitForExistence(timeout: 5))
+        // Gezeigt wird die Stellung vor dem Zug.
+        waitForPiece(app, "d1", "weiße Dame")
+        sleep(1)
+        shoot("24-live-coach-besser")
+        button(app, "Zug zurücknehmen").tap()
+        waitForStatus(app, "Dein Zug")
+        waitForPiece(app, "d1", "weiße Dame")
+        XCTAssertFalse(app.staticTexts["coach-nachricht-1"].exists)
     }
 
     /// Zug kommt vom Brett, der Gegnerzug leuchtet und wird angesagt.

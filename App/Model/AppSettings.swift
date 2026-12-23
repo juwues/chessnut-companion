@@ -59,6 +59,8 @@ final class AppSettings {
     var uploadsToLichess: Bool { didSet { store(uploadsToLichess, "lichess.upload") } }
     var lichessName: String? { didSet { store(lichessName, "lichess.name") } }
     var appearance: Appearance { didSet { store(appearance, "app.appearance") } }
+    /// Meldet sich nach schwachen Zügen von selbst.
+    var liveCoach: Bool { didSet { store(liveCoach, "coach.live") } }
     var claudeModel: ClaudeModel { didSet { defaults.set(claudeModel.rawValue, forKey: Self.claudeModelKey) } }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -76,6 +78,7 @@ final class AppSettings {
         uploadsToLichess = read("lichess.upload", true)
         lichessName = read("lichess.name", nil)
         appearance = read("app.appearance", .dark)
+        liveCoach = read("coach.live", true)
         claudeModel = Self.claudeModel(in: defaults)
     }
 

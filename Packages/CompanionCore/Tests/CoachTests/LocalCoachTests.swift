@@ -170,6 +170,44 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     }
 }
 
+@Suite struct LocalReportTests {
+    /// 1. e4 d5 2. Dg4 Lxg4
+    private func review() throws -> (GameReview, ChessGame) {
+        let game = try ChessGame(moves: line("e2e4 d7d5 d1g4 c8g4"))
+        func move(_ ply: Int, _ san: String, _ before: Int, _ after: Int, _ judgement: MoveJudgement, _ best: [String]) -> ReviewedMove {
+            let side: Side = ply % 2 == 0 ? .white : .black, sign = side == .white ? 1 : -1
+            let win = { WinProbability.percent(for: .centipawns($0 * sign)) }
+            return ReviewedMove(ply: ply, side: side, san: san, move: game.moves[ply].move, scoreBefore: .centipawns(before), scoreAfter: .centipawns(after),
+                                winBefore: win(before), winAfter: win(after), judgement: judgement, bestMove: nil, bestLine: best)
+        }
+        return (GameReview(moves: [
+            move(0, "e4", 30, 30, .best, ["e4", "e5"]), move(1, "d5", 30, 60, .good, ["e5"]),
+            move(2, "Qg4", 60, -900, .blunder, ["exd5", "Qxd5"]), move(3, "Bxg4", -900, -900, .best, ["Bxg4", "f3"]),
+        ], accuracyWhite: 50, accuracyBlack: 95), game)
+    }
+
+    @Test func commentFitsPlayerAndOpponent() throws {
+        let (review, game) = try review()
+        func text(_ ply: Int, _ player: Side = .white) -> String { LocalCoach.comment(on: ply, of: review, in: game, player: player).text }
+        #expect(text(0) == "Das nimmt Raum im Zentrum.")
+        #expect(text(2) == "Deine Dame steht dort ungedeckt. Dein Gegner kann sie mit dem Läufer schlagen.")
+        #expect(text(2, .black) == "Seine Dame steht dort ungedeckt. Du kannst sie mit dem Läufer schlagen.")
+        #expect(text(3) == "Das gewinnt deine Dame.")
+        #expect(text(3, .black) == "Das gewinnt die Dame.")
+        #expect(text(9).isEmpty)
+    }
+
+    /// Fazit, Überschriften und Übung stehen ohne Brett da.
+    @Test func reportIsReadableWithoutBoard() throws {
+        let (review, game) = try review()
+        let report = LocalCoach.report(for: game, review: review, player: .white)
+        #expect(report.moments.map(\.ply) == review.highlights(for: .white).map(\.ply))
+        #expect(report.moments.contains { $0.title == "Dame verloren" })
+        #expect(!MoveText.hasNotation(([report.summary, report.training] + report.moments.map(\.title)).joined(separator: " ")))
+        #expect(report.training.contains("angegriffen"))
+    }
+}
+
 @Suite struct NotationTests {
     @Test func squaresInText() {
         #expect(MoveText.squares(in: "Springer nach f3, dann Dxd8 und g1f3.") == Set(["f3", "d8", "g1"].compactMap(Square.init)))

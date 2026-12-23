@@ -212,7 +212,7 @@ public enum LocalCoach {
 
     // MARK: - Auswertung
 
-    /// Ein bis drei Sätze zu jedem Zug der Partie. Bei Fehlern passt die Zeichnung zur Stellung nach dem Zug.
+    /// Ein bis zwei Sätze zu jedem Zug der Partie. Der Zug selbst steht schon daneben und wird nicht wiederholt. Bei Fehlern passt die Zeichnung zur Stellung nach dem Zug.
     public static func comment(on ply: Int, of review: GameReview, in game: ChessGame, player: Side) -> CoachMessage {
         moment(ply, review, game, player)?.message ?? CoachMessage(text: "")
     }
@@ -228,36 +228,31 @@ public enum LocalCoach {
     private struct Moment { var ply: Int; var title: String; var message: CoachMessage; var lapse: Lapse? }
 
     private static func moment(_ ply: Int, _ review: GameReview, _ game: ChessGame, _ player: Side) -> Moment? {
-        guard let facts = facts(ply, review, game), let wording = MoveWording(facts.move, in: facts.before) else { return nil }
+        guard let facts = facts(ply, review, game) else { return nil }
         let voice = Voice(isPlayer: facts.side == player)
-        let actor = voice.isPlayer ? "" : "Dein Gegner: "
-        switch facts.judgement {
-        case .best, .good:
+        guard facts.judgement == .best || facts.judgement == .good else {
+            let found = problem(facts, voice)
+            return Moment(ply: ply, title: found.title, message: CoachMessage(text: found.text, annotation: found.annotation), lapse: found.lapse)
+        }
+        let isBest = facts.judgement == .best
+        var text: String
+        if facts.before.legalMoves.count == 1 {
+            text = "Etwas anderes war nicht erlaubt."
+        } else {
             let isRecapture = ply > 0 && review.moves[ply - 1].move.to == facts.move.to
                 && Placement(fen: game.fen(atPly: ply - 1))?[facts.move.to] != nil
-            let line = [facts.move] + facts.reply
-            let purpose = facts.after.isOver && facts.after.outcome?.winner == facts.side ? .mate(in: 1)
-                : isRecapture ? .recapture : Purpose.find(line, score: facts.judgement == .best ? facts.scoreBefore : facts.scoreAfter, in: facts.before)
-            var text = "\(actor)\(wording.text)."
-            if facts.before.legalMoves.count == 1 {
-                text += " Etwas anderes war nicht erlaubt."
-            } else {
-                text += purpose.map { " " + Purpose.sentence($0, voice) } ?? ""
-                if voice.isPlayer, (review.moves[ply].alternativeLoss ?? 0) >= 12 { text += " Alles andere wäre deutlich schwächer gewesen." }
-            }
-            let isBest = facts.judgement == .best
-            return Moment(ply: ply, title: isBest ? "Starker Zug" : "Kleine Verbesserung",
-                          message: CoachMessage(text: isBest || !voice.isPlayer ? text : refined(text, facts, review.moves[ply], voice),
-                                                annotation: arrow(facts.move, .good)), lapse: nil)
-        case .inaccuracy, .mistake, .blunder:
-            let found = problem(facts, voice)
-            return Moment(ply: ply, title: found.title,
-                          message: CoachMessage(text: "\(actor)\(wording.text). \(found.text)", annotation: found.annotation), lapse: found.lapse)
+            let purpose = facts.after.outcome?.winner == facts.side ? .mate(in: 1) : isRecapture ? .recapture
+                : Purpose.find([facts.move] + facts.reply, score: isBest ? facts.scoreBefore : facts.scoreAfter, in: facts.before)
+            text = purpose.map { Purpose.sentence($0, voice) } ?? (isBest ? "Das war hier der beste Zug." : "Ein ordentlicher Zug.")
+            if voice.isPlayer, isBest, (review.moves[ply].alternativeLoss ?? 0) >= 12 { text += " Alles andere wäre deutlich schwächer gewesen." }
+            if voice.isPlayer, !isBest { text = refined(text, facts, review.moves[ply]) }
         }
+        return Moment(ply: ply, title: isBest ? "Starker Zug" : "Kleine Verbesserung",
+                      message: CoachMessage(text: text, annotation: arrow(facts.move, .good)), lapse: nil)
     }
 
     /// Ein guter, aber nicht bester Zug: Nur bei spürbarem Abstand lohnt der Hinweis auf die Alternative.
-    private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove, _ voice: Voice) -> String {
+    private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove) -> String {
         guard move.winLoss >= 2, let best = facts.best.first, let wording = MoveWording(best, in: facts.before) else { return text }
         return "\(text) Noch etwas genauer war \(wording.text)."
     }

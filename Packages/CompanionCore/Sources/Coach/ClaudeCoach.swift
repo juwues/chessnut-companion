@@ -122,7 +122,7 @@ public struct ClaudeCoach: ChessCoach {
             let best = facts.best.map(\.uci), reply = facts.reply.map(\.uci)
             checkers[moment.ply] = Checker(position: facts.before, lines: [best, [facts.move.uci] + reply])
             var block = """
-            ply \(moment.ply) (\(Self.name(facts.judgement))): \(moment.message.text)
+            ply \(moment.ply): \(MoveWording(facts.move, in: facts.before)?.text ?? facts.move.uci) (\(Self.name(facts.judgement))). \(moment.message.text)
             Gewinnchance \(Int(facts.winBefore.rounded())) % -> \(Int(facts.winAfter.rounded())) %. FEN davor: \(facts.before.fen)
             """
             if facts.best.first != facts.move { block += "\nBesser: \(FactPack.german(facts.before.san(forLine: best).prefix(6)))" }

@@ -58,7 +58,11 @@ private actor CountingCoach: ChessCoach {
     private let fails: Bool
     init(fails: Bool = false) { self.fails = fails }
 
-    func hint(for game: ChessGame, player: Side, playerElo: Int, level: HintLevel) async throws -> CoachMessage { throw CoachError.offline }
+    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation, player: Side, playerElo: Int) async throws -> HintSet {
+        throw CoachError.refused
+    }
+
+    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage { throw CoachError.refused }
     func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage { throw CoachError.offline }
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {
         reports += 1

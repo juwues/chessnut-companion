@@ -44,6 +44,7 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Live-Coach", isOn: $settings.liveCoach)
                     if model.hasClaudeKey {
                         Picker("Modell", selection: $settings.claudeModel) {
                             ForEach(ClaudeModel.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -64,7 +65,7 @@ struct SettingsView: View {
                     }
                     if keyFailed { Text("Der Schlüssel ließ sich nicht sichern.").foregroundStyle(Color.inkMuted) }
                 } header: { header("Coach") } footer: {
-                    Text("Claude gibt Tipps während der Partie und bespricht sie danach. Der Schlüssel bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge und Bewertungen.").foregroundStyle(Color.inkMuted)
+                    Text("Der Live-Coach meldet sich, wenn du einen schwachen Zug gespielt hast. Viele Hinweise entstehen direkt auf dem Gerät. Mit einem Claude-Schlüssel erklärt Claude kniffligere Stellungen, bespricht ganze Partien und beantwortet Fragen. Der Schlüssel bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge und Bewertungen.").foregroundStyle(Color.inkMuted)
                 }
 
                 Section {

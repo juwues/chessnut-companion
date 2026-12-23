@@ -91,7 +91,8 @@ final class AppModel {
     private func open(_ record: GameRecord) {
         session?.pause()
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
-        guard let new = try? GameSession(record: record, opponent: router, coach: coach, board: hub,
+        guard let new = try? GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
+                                         isLiveCoachOn: { [settings] in settings.liveCoach }, board: hub,
                                          onChange: { [weak self] in self?.save($0) }) else { return }
         session = new
         path = [.game]
@@ -141,6 +142,7 @@ final class AppModel {
 
     // MARK: - Coach
 
+    /// `nil` ohne Schlüssel. Tipps, Live-Coach und Auswertung gibt es dann trotzdem, mit Texten aus `LocalCoach`.
     private var coach: (any ChessCoach)? {
         if let coachOverride { return coachOverride }
         guard hasClaudeKey else { return nil }

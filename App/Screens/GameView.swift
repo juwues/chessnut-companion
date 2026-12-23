@@ -13,12 +13,22 @@ struct GameView: View {
     @State private var isConfirmingResign = false
 
     var body: some View {
-        ScrollView {
+        ScrollViewReader { scroll in
+            content.onChange(of: session.talk?.messages.count) {
+                // Nur so weit, dass die neue Nachricht zu sehen ist. Das Brett soll möglichst stehen bleiben.
+                withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("coach") }
+            }
+        }
+    }
+
+    private var content: some View {
+        @Bindable var settings = model.settings
+        return ScrollView {
             VStack(spacing: 8) {
                 playerRow(opponentSide, name: session.record.opponent.displayName, isThinking: session.phase == .opponentThinking)
                     .padding(.horizontal, 16)
-                BoardView(placement: session.game.placement, bottom: bottom, lastMove: session.game.lastMove?.move,
-                          checkedKing: session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
+                BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
+                          checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves, onMove: move)
                     .padding(.horizontal, 4)
                 playerRow(session.playerSide, name: "Du", isThinking: false).padding(.horizontal, 16)
@@ -34,6 +44,7 @@ struct GameView: View {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    if !session.game.isOver { Toggle("Live-Coach", isOn: $settings.liveCoach) }
                     if session.game.isOver {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     } else {
@@ -62,8 +73,12 @@ struct GameView: View {
     private var bottom: Side { isFlipped ? session.playerSide.opposite : session.playerSide }
     private var opponentSide: Side { session.playerSide.opposite }
 
+    private var shownPlacement: Placement { session.coachBoard?.placement ?? session.game.placement }
+    /// Der Coach zeigt gerade die Stellung vor dem letzten Zug.
+    private var isEarlier: Bool { shownPlacement != session.game.placement }
+
     private var annotation: BoardAnnotation {
-        if case .shown(let message, _) = session.hint { message.annotation } else { .none }
+        session.coachBoard?.annotation ?? .none
     }
 
     private func legalMoves(_ square: Square) -> [ChessMove] {
@@ -118,6 +133,7 @@ struct GameView: View {
         switch session.phase {
         case .playerToMove: session.game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
         case .opponentThinking: "Gegner denkt"
+        case .coachInterrupts: "Kurze Pause"
         case .opponentFailed: "Gegner antwortet nicht"
         case .over(let outcome): outcome.title(for: session.playerSide)
         }
@@ -134,7 +150,7 @@ struct GameView: View {
                     Spacer()
                     Button("Noch einmal") { session.retryOpponent() }.buttonStyle(.compact)
                 }
-            default: hint
+            default: CoachPanel(session: session).id("coach")
             }
             moves
         }
@@ -176,34 +192,6 @@ struct GameView: View {
         }
     }
 
-    @ViewBuilder private var hint: some View {
-        switch session.hint {
-        case .none: EmptyView()
-        case .loading:
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Coach sieht sich die Stellung an").foregroundStyle(Color.inkMuted)
-            }
-        case .shown(let message, let level):
-            VStack(alignment: .leading, spacing: 12) {
-                Text(message.text).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 16) {
-                    if let next = HintLevel(rawValue: level.rawValue + 1) {
-                        Button(next == .idea ? "Mehr verraten" : "Zug zeigen") { session.requestHint(next) }
-                    }
-                    Button("Schließen") { session.dismissHint() }.foregroundStyle(Color.inkMuted)
-                }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 32)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .panel()
-        case .failed(let error):
-            Text(error.text).foregroundStyle(Color.inkMuted)
-        }
-    }
-
     private func result(_ outcome: GameOutcome) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             let count = (session.game.moves.count + 1) / 2
@@ -222,7 +210,7 @@ struct GameView: View {
         HStack(spacing: 8) {
             tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack) { session.takeBack() }
             if session.hasCoach {
-                tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint(.question) }
+                tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
             }
             tool("Drehen", "arrow.up.arrow.down", isEnabled: true) { isFlipped.toggle() }
         }
