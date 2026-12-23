@@ -182,8 +182,7 @@ struct QuestionSection: View {
                         .padding(.vertical, 12)
                         .outlined()
                     Button(action: ask) {
-                        Image(systemName: "arrow.up").font(.body.weight(.bold)).foregroundStyle(Color.ground)
-                            .frame(width: 44, height: 44).background(Color.ink, in: .rect(cornerRadius: 14))
+                        Image(systemName: "arrow.up").font(.body.weight(.bold)).frame(width: 44, height: 44).tinted(in: .circle)
                     }
                     .buttonStyle(PressStyle())
                     .opacity(canSend ? 1 : 0.4)
