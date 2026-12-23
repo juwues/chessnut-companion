@@ -10,11 +10,14 @@ import PlaySession
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell` und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell`, `-galerie` und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
     var isLight = false
+
+    /// `-galerie` zeigt statt der App alle gemeinsamen Komponenten.
+    static let showsGallery = ProcessInfo.processInfo.arguments.contains("-galerie")
 
     static func fromLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> Demo? {
         guard arguments.contains("-demo") else { return nil }

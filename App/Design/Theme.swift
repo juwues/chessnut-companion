@@ -14,9 +14,15 @@ extension Color {
 
     static let lightSquare = Color(red: 0xE9 / 255, green: 0xE4 / 255, blue: 0xD4 / 255)
     static let darkSquare = Color(red: 0x7A / 255, green: 0x92 / 255, blue: 0x70 / 255)
-    static let good = Color(red: 0x8D / 255, green: 0xB5 / 255, blue: 0x80 / 255)
-    static let mistake = Color(red: 0xE0 / 255, green: 0xA2 / 255, blue: 0x4C / 255)
-    static let blunder = Color(red: 0xD9 / 255, green: 0x63 / 255, blue: 0x4F / 255)
+    /// Einstufungen, hell und dunkel als Text lesbar.
+    static let good = Color("Good")
+    static let mistake = Color("Mistake")
+    static let blunder = Color("Blunder")
+
+    /// Rahmen von Bedienelementen, hebt sie vom Grund ab (mindestens 3:1).
+    static let outline = Color("Outline")
+    /// Eingeschaltet oder ausgewählt. Weiße Schrift darauf ist lesbar.
+    static let active = Color("Active")
 }
 
 extension Piece {
@@ -95,15 +101,8 @@ struct MainBar: View {
     }
 }
 
-struct PressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
 extension View {
+    /// Ruhige Fläche für Inhalte. Zum Tippen gibt es die Stile in Controls.swift.
     func panel(_ radius: CGFloat = 14) -> some View { background(Color.surface, in: .rect(cornerRadius: radius)) }
 
     func screen() -> some View {

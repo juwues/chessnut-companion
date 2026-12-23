@@ -146,4 +146,19 @@ final class CompanionUITests: XCTestCase {
         waitForStatus(app, "Dein Zug")
         shoot("14-gegen-stockfish")
     }
+
+    /// Alle gemeinsamen Komponenten, dunkel und hell. Zum Ansehen, geprüft wird nur, dass sie erscheinen.
+    func testGallery() throws {
+        for (name, arguments) in [("dunkel", []), ("hell", ["-hell"])] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-galerie", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Gut gesehen"].waitForExistence(timeout: 20))
+            shoot("20-galerie-\(name)")
+            app.swipeUp(velocity: .slow)
+            app.swipeUp(velocity: .slow)
+            XCTAssertTrue(app.switches["Schalter an"].exists)
+            shoot("21-galerie-\(name)-unten")
+        }
+    }
 }
