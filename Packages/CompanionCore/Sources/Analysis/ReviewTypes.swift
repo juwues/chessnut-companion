@@ -23,15 +23,19 @@ public struct ReviewedMove: Hashable, Sendable, Codable {
     public var bestLine: [String]
     /// Maia: Wie wahrscheinlich spielt ein Mensch dieser Stärke den Zug (0...1).
     public var humanLikelihood: Double?
+    /// Prozentpunkte, die der zweitbeste Zug gegenüber dem besten gekostet hätte. `nil` ohne zweiten Zug
+    /// und bei Auswertungen, die vor diesem Feld gespeichert wurden.
+    public var alternativeLoss: Double?
 
     public init(ply: Int, side: Side, san: String, move: ChessMove, scoreBefore: Score, scoreAfter: Score,
                 winBefore: Double, winAfter: Double, judgement: MoveJudgement, bestMove: ChessMove?,
-                bestLine: [String], humanLikelihood: Double? = nil) {
+                bestLine: [String], humanLikelihood: Double? = nil, alternativeLoss: Double? = nil) {
         self.ply = ply; self.side = side; self.san = san; self.move = move
         self.scoreBefore = scoreBefore; self.scoreAfter = scoreAfter
         self.winBefore = winBefore; self.winAfter = winAfter
         self.judgement = judgement; self.bestMove = bestMove; self.bestLine = bestLine
         self.humanLikelihood = humanLikelihood
+        self.alternativeLoss = alternativeLoss
     }
 
     public var winLoss: Double { max(0, winBefore - winAfter) }

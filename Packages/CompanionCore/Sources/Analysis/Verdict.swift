@@ -1,0 +1,80 @@
+import ChessDomain
+
+/// Fazit einer Partie in Alltagssprache. Es steht ohne Brett da und nennt deshalb weder Felder noch Zugnummern.
+public struct Verdict: Hashable, Sendable {
+    /// Wie die Partie verlaufen ist, aus Sicht des Spielers.
+    public enum Story: Sendable, Hashable, CaseIterable {
+        case steadyWin, comeback, closeWin
+        case gaveAwayWin, oneMistake, outplayed, resignedEarly
+        case evenDraw, missedWinDraw, savedDraw
+    }
+
+    public var story: Story
+    public var title: String
+    public var text: String
+}
+
+extension GameReview {
+    public func verdict(for player: Side, in game: ChessGame) -> Verdict {
+        let chances = winChances(for: player)
+        let story = story(chances, outcome: game.outcome, player: player)
+        let turning = moves.filter { $0.side == player }.max { $0.winLoss < $1.winLoss }
+        let when = turning.map { Phase(ply: $0.ply, in: game).text } ?? ""
+        let (title, course) = switch story {
+        case .steadyWin: ("Souverän gewonnen", "Du bist nie ernsthaft in Gefahr geraten.")
+        case .comeback: ("Stark zurückgekommen", "Du standest zwischendurch auf Verlust und hast die Partie noch gedreht.")
+        case .closeWin: ("Knapp gewonnen", "Es ging hin und her, am Ende hattest du die besseren Antworten.")
+        case .gaveAwayWin: ("Da war mehr drin", "Du standest zwischendurch klar besser. Der Vorteil ging \(when) verloren.")
+        case .oneMistake: ("Ein Moment hat entschieden", "Die Partie war offen, bis sie \(when) durch einen einzigen Zug gekippt ist.")
+        case .outplayed: ("Schritt für Schritt verloren", "Es lag nicht an einem einzelnen Zug. Dein Gegner kam nach und nach in Vorteil.")
+        case .resignedEarly: ("Zu früh aufgegeben", "In der Schlussstellung war für dich noch etwas drin.")
+        case .evenDraw: ("Ausgeglichene Partie", "Keiner von euch kam entscheidend in Vorteil.")
+        case .missedWinDraw: ("Remis mit Gewinnchancen", "Du standest zwischendurch klar besser. Der Vorteil ging \(when) verloren.")
+        case .savedDraw: ("Remis gerettet", "Du standest zwischendurch auf Verlust und hast dich noch ins Remis gerettet.")
+        }
+        return Verdict(story: story, title: title, text: "\(course) \(takeaway(for: player))")
+    }
+
+    private func story(_ chances: [Double], outcome: GameOutcome?, player: Side) -> Verdict.Story {
+        let best = chances.max() ?? 50
+        // Die Schlussstellung ist bei einer Niederlage immer schlecht und sagt nichts über den Verlauf.
+        let worst = chances.dropLast().min() ?? 50
+        guard let winner = outcome?.winner else { return best >= 75 ? .missedWinDraw : worst <= 25 ? .savedDraw : .evenDraw }
+        if winner == player { return worst <= 25 ? .comeback : worst < 40 ? .closeWin : .steadyWin }
+        if case .win(_, .resignation) = outcome, let last = chances.last, last >= 30 { return .resignedEarly }
+        if best >= 75 { return .gaveAwayWin }
+        let losses = moves.filter { $0.side == player }.sorted { $0.winLoss > $1.winLoss }
+        guard let biggest = losses.first, biggest.winLoss >= 20, biggest.winBefore >= 40 else { return .outplayed }
+        return biggest.winLoss >= 2 * (losses.dropFirst().first?.winLoss ?? 0) ? .oneMistake : .outplayed
+    }
+
+    /// Ein Satz zur eigenen Leistung, nur aus gezählten Werten.
+    private func takeaway(for player: Side) -> String {
+        let own = stats(for: player), other = stats(for: player.opposite)
+        if own.chances >= 2, own.chancesUsed == own.chances { return "Die Fehler deines Gegners hast du alle genutzt." }
+        if own.chances >= 2, own.chancesUsed * 2 < own.chances { return "Dein Gegner hat dir Chancen gelassen, die du öfter nutzen kannst." }
+        if own.errors == 0 { return "Einen echten Fehler hast du dir nicht erlaubt." }
+        if own.accuracy >= other.accuracy + 5 { return "Insgesamt hast du genauer gespielt als dein Gegner." }
+        if own.accuracy <= other.accuracy - 5 { return "Insgesamt hat dein Gegner genauer gespielt." }
+        return "Insgesamt habt ihr ähnlich genau gespielt."
+    }
+}
+
+/// Partiephase, grob nach Zugzahl und verbliebenen Figuren.
+private enum Phase {
+    case opening, middle, ending
+
+    init(ply: Int, in game: ChessGame) {
+        let values: [PieceKind: Int] = [.queen: 9, .rook: 5, .bishop: 3, .knight: 3]
+        let material = Placement(fen: game.fen(atPly: ply))?.pieces.reduce(0) { $0 + (values[$1.piece.kind] ?? 0) } ?? 62
+        self = material <= 26 ? .ending : ply < 20 ? .opening : .middle
+    }
+
+    var text: String {
+        switch self {
+        case .opening: "schon in der Eröffnung"
+        case .middle: "im Mittelspiel"
+        case .ending: "im Endspiel"
+        }
+    }
+}

@@ -82,11 +82,17 @@ public struct GameReviewer: Sendable {
                     isBest: onlyMove || bestMove == played.move),
                 bestMove: bestMove,
                 bestLine: games[ply].san(forLine: best?.pv ?? []),
-                humanLikelihood: likelihood
+                humanLikelihood: likelihood,
+                alternativeLoss: Self.alternativeLoss(evaluations[ply])
             ))
         }
         let accuracy = Accuracy.game(whiteWinPercents: whiteWins, startSide: startSide)
         return GameReview(moves: moves, accuracyWhite: accuracy.white, accuracyBlack: accuracy.black)
+    }
+
+    private static func alternativeLoss(_ evaluation: PositionEvaluation) -> Double? {
+        guard evaluation.lines.count > 1 else { return nil }
+        return max(0, WinProbability.percent(for: evaluation.lines[0].score) - WinProbability.percent(for: evaluation.lines[1].score))
     }
 
     private static func terminalScore(_ game: ChessGame) -> Score? {
