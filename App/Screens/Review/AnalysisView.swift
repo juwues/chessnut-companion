@@ -139,8 +139,8 @@ private struct MoveTable: View {
                 }
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isShown ? Color.surface : .clear, in: .rect(cornerRadius: 8))
-                .overlay { if isShown { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.outline, lineWidth: 1) } }
+                .background(isShown ? Color.action.opacity(0.14) : .clear, in: .rect(cornerRadius: 12, style: .continuous))
+                .overlay { if isShown { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.action, lineWidth: 1.5) } }
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
@@ -188,8 +188,8 @@ private struct WinGraph: View {
             .gesture(DragGesture(minimumDistance: 4).onChanged { pick($0.location.x, size) })
             .onTapGesture { pick($0.x, size) }
         }
-        .panel(8)
-        .clipShape(.rect(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: 22, style: .continuous))
+        .panel()
         .accessibilityElement()
         .accessibilityLabel("Deine Gewinnchance")
         .accessibilityValue(values.indices.contains(ply) ? "\(Int(values[ply].rounded())) Prozent" : "")
