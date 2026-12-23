@@ -41,6 +41,8 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **B4 Verbindung.** Automatisch neu verbinden mit dem zuletzt genutzten Brett. Zustände: aus, nicht erlaubt, suche, verbinde, verbunden, neu verbinden. Akkustand alle 60 s.
 
+**B5 Brettoptionen.** Das Go kennt je LED nur an und aus; einen Befehl für die Helligkeit gibt es nicht. Einstellbar sind: Zielfelder leuchten (B3), Gegnerzug blinkt (700 ms an, 400 ms aus, bis er ausgeführt ist) und Töne, jeweils Standard aus. Tonbefehl: `0B 04`, Frequenz in Hz und Dauer in ms, je 2 Byte, höchstes zuerst. Ein Ton erklingt einmal je Gegnerzug und einmal, wenn eine Abweichung beginnt. Der Brett-Test lässt ohne laufende Partie alle Reihen nacheinander leuchten und spielt einen Ton.
+
 ## 3. Engines (EngineKit, EngineAdapters)
 
 **E1 Stockfish** läuft im Prozess (`StockfishEmbedded`); es gibt genau eine Instanz, die Gegner und Analyse nacheinander bedient. Gegnerstärke über `UCI_LimitStrength` und `UCI_Elo` 1320–3190, darüber volle Stärke. Vor jeder Analyse werden die Begrenzungen zurückgesetzt.
@@ -82,6 +84,8 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 **P2** Zurücknehmen nimmt den eigenen und den Gegnerzug zurück. Aufgeben mit Rückfrage. Nach dem Ende: Ergebnis, Auswertung, Revanche.
 **P3** Eine laufende Partie übersteht App-Neustart.
 **P4** Gegen lokale Engines ist Hilfe erlaubt; die App bietet keine Partien gegen Menschen an.
+**P5** Der Gegner lässt sich eine leicht schwankende Mindestzeit, die neben der Suche herläuft: kürzer beim Zurückschlagen, bei nur einem möglichen Zug und in der Eröffnung, ab und zu länger. Wählbar: Sofort (0,7 s), Natürlich (Standard), Gemütlich (doppelt).
+**P6** Beim ersten Start führen vier Schritte ein: Überblick, Brett verbinden, Gegnerstärke mit freiwilligen Modell-Downloads, Coach. Jederzeit zu überspringen und in den Einstellungen wieder aufrufbar.
 
 ## 8. Oberfläche
 

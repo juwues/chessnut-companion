@@ -36,7 +36,7 @@ public final class GameSession: Identifiable {
     private let nudgePatience: Duration
     private let coachPatience: Duration
     private let board: BoardHub?
-    private let minimumThinkTime: Duration
+    private let thinkTime: ThinkTime
     private let onChange: @MainActor (GameRecord) -> Void
     @ObservationIgnored private var thinking: Task<Void, Never>?
     @ObservationIgnored private var talking: Task<Void, Never>?
@@ -51,7 +51,7 @@ public final class GameSession: Identifiable {
     /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor () -> Bool = { false }, board: BoardHub? = nil,
-                minimumThinkTime: Duration = .milliseconds(700), nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
+                thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
         self.record = record
         id = record.id
@@ -63,7 +63,7 @@ public final class GameSession: Identifiable {
         self.nudgePatience = nudgePatience
         self.coachPatience = coachPatience
         self.board = board
-        self.minimumThinkTime = minimumThinkTime
+        self.thinkTime = thinkTime
         self.onChange = onChange
     }
 
@@ -280,7 +280,7 @@ public final class GameSession: Identifiable {
             return
         }
         phase = .opponentThinking
-        let pause = minimumThinkTime
+        let pause = thinkTime.duration(for: game)
         let earliest = ContinuousClock.now + pause
         guard let before, isLiveCoachOn() else { return letOpponentMove(notBefore: earliest) }
         thinking = Task { [weak self] in

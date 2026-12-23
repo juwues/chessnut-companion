@@ -9,6 +9,7 @@ public final class SimulatedBoard: BoardConnection {
         var placement: Placement
         var isConnected = false
         var ledPatterns: [LEDPattern] = []
+        var tones: [BoardTone] = []
     }
 
     public let events: AsyncStream<BoardEvent>
@@ -22,6 +23,7 @@ public final class SimulatedBoard: BoardConnection {
 
     public var placement: Placement { state.withLock { $0.placement } }
     public var ledPatterns: [LEDPattern] { state.withLock { $0.ledPatterns } }
+    public var tones: [BoardTone] { state.withLock { $0.tones } }
     public var leds: LEDPattern { ledPatterns.last ?? .off }
 
     public func connect() async {
@@ -41,6 +43,10 @@ public final class SimulatedBoard: BoardConnection {
 
     public func setLEDs(_ pattern: LEDPattern) async {
         state.withLock { $0.ledPatterns.append(pattern) }
+    }
+
+    public func play(_ tone: BoardTone) async {
+        state.withLock { $0.tones.append(tone) }
     }
 
     public func setBattery(percent: Int, isCharging: Bool) {

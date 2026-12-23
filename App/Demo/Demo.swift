@@ -10,12 +10,13 @@ import PlaySession
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-galerie` und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung`, `-galerie` und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
     var runningGame: [ChessMove] = []
     var isLight = false
+    var showsIntro = false
 
     /// `-galerie` zeigt statt der App alle gemeinsamen Komponenten.
     static let showsGallery = ProcessInfo.processInfo.arguments.contains("-galerie")
@@ -26,7 +27,8 @@ struct Demo {
             let list = arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
             return (list ?? "").split(separator: ",").compactMap { ChessMove(uci: String($0)) }
         }
-        return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"))
+        return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
+                    showsIntro: arguments.contains("-einfuehrung"))
     }
 
     func makeModel() -> AppModel {
@@ -34,6 +36,7 @@ struct Demo {
         defaults.removePersistentDomain(forName: "demo")
         let settings = AppSettings(defaults: defaults)
         settings.remembersBoard = !boardMoves.isEmpty
+        settings.hasSeenIntro = !showsIntro
         if isLight { settings.appearance = .light }
         let board = SimulatedBoard()
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)

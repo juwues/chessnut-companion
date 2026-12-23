@@ -58,6 +58,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 ## Bildschirme
 
+- **Einführung:** vier kurze Schritte, je eine Überschrift, ein Satz, eine Hauptaktion.
 - **Start:** Brettstatus oben (Name, Akku oder „Brett verbinden“), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
 - **Neue Partie:** Umschalter Maia/Stockfish, Stärke als großer Wert mit Regler, Modellwahl bei Maia, Farbe (Weiß, Zufall, Schwarz), Hauptaktion.
 - **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann.
@@ -66,4 +67,4 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 - **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
 - Beide Analysen haben unten dieselbe Leiste: Schalter „Nur Highlights“ (Standard an), „Zurück“ und „Nächstes Highlight“ bzw. „Nächster Schritt“. Keine Pfeiltasten.
 - **Partien:** Liste, nach Monat.
-- **Einstellungen:** Brett, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.
+- **Einstellungen:** Brett, Partie, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.
