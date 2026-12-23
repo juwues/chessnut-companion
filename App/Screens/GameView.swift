@@ -202,7 +202,7 @@ struct GameView: View {
 
     private var tools: some View {
         HStack(spacing: 8) {
-            tool("Zurück", "arrow.uturn.backward", isEnabled: session.canTakeBack) { session.takeBack() }
+            tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack) { session.takeBack() }
             if session.hasCoach {
                 tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint(.question) }
             }
@@ -217,7 +217,7 @@ struct GameView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
-                Text(title).font(.caption)
+                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: 56)
             .panel()

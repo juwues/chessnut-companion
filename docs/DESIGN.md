@@ -32,7 +32,7 @@ Schrift: SF Pro, Zahlen in Tabellenziffern. Abstände 4/8/12/16/24. Ecken 14 bei
 
 - **Start:** Brettstatus oben (Name, Akku oder „Brett verbinden“), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
 - **Neue Partie:** Umschalter Maia/Stockfish, Stärke als großer Wert mit Regler, Modellwahl bei Maia, Farbe (Weiß, Zufall, Schwarz), Hauptaktion.
-- **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurück, Tipp, Brett drehen, Mehr).
+- **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr).
 - **Auswertung:** Verlauf der Gewinnwahrscheinlichkeit, Brett mit Pfeilen, Zugliste mit Einstufung, Coach-Momente, Rückfrage.
 - **Partien:** Liste, nach Monat.
 - **Einstellungen:** Brett, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.

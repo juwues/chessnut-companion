@@ -54,7 +54,7 @@ final class CompanionUITests: XCTestCase {
         button(app, "Zug zeigen").tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sf3'")).firstMatch.waitForExistence(timeout: 5))
         shoot("04-tipp")
-        button(app, "Zurück").tap()
+        button(app, "Zurücknehmen").tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'feld-e2' AND label CONTAINS 'weißer Bauer'")).firstMatch.waitForExistence(timeout: 5))
         button(app, "Mehr").tap()
         button(app, "Aufgeben").tap()
@@ -78,8 +78,9 @@ final class CompanionUITests: XCTestCase {
     /// Stockfish wertet eine ganze Partie aus, danach Coach und Rückfrage.
     func testReview() throws {
         let app = launch()
-        XCTAssertTrue(button(app, "Maia 1500, 18. Dez").waitForExistence(timeout: 20))
-        button(app, "Maia 1500, 18. Dez").tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maia 1500' AND label CONTAINS 'Verloren'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
+        row.tap()
         let discuss = button(app, "Partie besprechen")
         XCTAssertTrue(discuss.waitForExistence(timeout: 180))
         shoot("08-auswertung")
