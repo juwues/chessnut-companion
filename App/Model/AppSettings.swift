@@ -53,6 +53,8 @@ final class AppSettings {
     var opponent: OpponentConfig { didSet { store(opponent, "game.opponent") } }
     var side: SideChoice { didSet { store(side, "game.side") } }
     var showsLegalTargets: Bool { didSet { store(showsLegalTargets, "board.legalTargets") } }
+    /// Auswertung springt von Highlight zu Highlight statt von Zug zu Zug.
+    var highlightsOnly: Bool { didSet { store(highlightsOnly, "review.highlightsOnly") } }
     var remembersBoard: Bool { didSet { store(remembersBoard, "board.remember") } }
     var uploadsToLichess: Bool { didSet { store(uploadsToLichess, "lichess.upload") } }
     var lichessName: String? { didSet { store(lichessName, "lichess.name") } }
@@ -69,6 +71,7 @@ final class AppSettings {
         opponent = read("game.opponent", .maia(.small, elo: 1500))
         side = read("game.side", .white)
         showsLegalTargets = read("board.legalTargets", false)
+        highlightsOnly = read("review.highlightsOnly", true)
         remembersBoard = read("board.remember", false)
         uploadsToLichess = read("lichess.upload", true)
         lichessName = read("lichess.name", nil)
