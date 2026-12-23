@@ -95,7 +95,7 @@ struct CoachPanel: View {
             Button("Schließen") { session.closeTalk() }.buttonStyle(.quiet)
         case .mistake:
             Button("Zug zurücknehmen") { session.takeBack() }.buttonStyle(.compact)
-            Button("Weiterspielen") { session.closeTalk() }.buttonStyle(.quiet)
+            Button("Weiter") { session.closeTalk() }.buttonStyle(.quiet)
         }
     }
 

@@ -106,7 +106,7 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         let result = talk("4k3/8/2p5/8/8/2N5/3PP3/4K3 w - - 0 1", "c3d5", best: "c3e4", reply: "c6d5")
         #expect(result.problem.text == "Dein Springer steht dort ungedeckt. Dein Gegner kann ihn mit dem Bauern schlagen.")
         #expect(result.teaser == "Schau noch einmal auf deinen Springer.")
-        #expect(result.better.text.hasPrefix("Besser war Springer nach e4."))
+        #expect(result.better.text.hasPrefix("Besser war: Springer nach e4."))
         #expect(result.problem.annotation.arrows.map(\.tone) == [.bad])
         #expect(result.isConcrete)
     }
@@ -131,7 +131,7 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         #expect(allowed.problem.text == "Jetzt kann dein Gegner sofort matt setzen.")
         let missed = talk("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1b1", best: "a1a8", reply: "h7h6", .mate(1), .centipawns(300))
         #expect(missed.problem.text == "Du hattest ein Matt in einem Zug auf dem Brett.")
-        #expect(missed.better.text == "Besser war Turm nach a8. Das ist matt.")
+        #expect(missed.better.text == "Besser war: Turm nach a8. Das ist matt.")
     }
 
     /// Ein Matt in 17 Zügen ist keine Nachricht, der verlorene Springer schon.

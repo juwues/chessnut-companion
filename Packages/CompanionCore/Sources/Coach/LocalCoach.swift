@@ -110,7 +110,7 @@ public enum LocalCoach {
             return CoachMessage(text: "Einen besseren Zug gab es hier nicht.")
         }
         let reason = Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map { " " + Purpose.sentence($0, voice) } ?? ""
-        return CoachMessage(text: "Besser war \(wording.text).\(reason)", annotation: arrow(best, .good))
+        return CoachMessage(text: "Besser war: \(wording.text).\(reason)", annotation: arrow(best, .good))
     }
 
     /// Art des Fehlers, für Überschrift und Übungsempfehlung.

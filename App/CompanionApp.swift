@@ -69,6 +69,9 @@ struct RootView: View {
                     }
                 }
         }
-        .fullScreenCover(isPresented: $model.isShowingIntro) { IntroView() }
+        .fullScreenCover(isPresented: $model.isShowingIntro) {
+            // Der Schalterstil des Hauptfensters kommt hier nicht an.
+            IntroView().toggleStyle(CompanionToggleStyle())
+        }
     }
 }
