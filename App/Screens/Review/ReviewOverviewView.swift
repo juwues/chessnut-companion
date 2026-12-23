@@ -93,23 +93,13 @@ private struct ComparisonTable: View {
     var own: SideStats
     var other: SideStats
     var opponent: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
-                GridRow {
-                    Text("Im Vergleich").font(.headline)
-                    Text("Du").gridColumnAlignment(.trailing)
-                    Text(opponent).multilineTextAlignment(.trailing).gridColumnAlignment(.trailing)
-                }
-                .font(.subheadline.weight(.semibold))
-                .padding(.bottom, 8)
-                row("Genauigkeit", percent(own.accuracy), percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded())
-                row("Bester Zug gefunden", percent(share(own)), percent(share(other)), lead: share(own).rounded() - share(other).rounded())
-                row("Fehler", "\(own.errors)", "\(other.errors)", lead: Double(other.errors - own.errors))
-                if own.chances + other.chances > 0 {
-                    row("Chancen genutzt", chances(own), chances(other), lead: 0)
-                }
+            Group {
+                // Bei sehr großer Schrift bliebe neben zwei Wertspalten kein Platz für die Bezeichnung.
+                if typeSize.isAccessibilitySize { stacked } else { table }
             }
             .padding(16)
             .panel()
@@ -120,19 +110,66 @@ private struct ComparisonTable: View {
         }
     }
 
-    @ViewBuilder private func row(_ title: String, _ own: String, _ other: String, lead: Double) -> some View {
-        Divider().overlay(Color.hairline)
-        GridRow {
-            Text(title)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: 44)
-                // Einmal vollständig vorgelesen statt drei loser Zellen.
-                .accessibilityLabel("\(title): du \(own), \(opponent) \(other)")
-            Text(own).fontWeight(lead > 0 ? .bold : .regular).monospacedDigit().accessibilityHidden(true)
-            Text(other).fontWeight(lead < 0 ? .bold : .regular).monospacedDigit().accessibilityHidden(true)
+    private struct Row { var title: String; var own: String; var other: String; var lead: Double }
+
+    private var rows: [Row] {
+        var rows = [
+            Row(title: "Genauigkeit", own: percent(own.accuracy), other: percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded()),
+            Row(title: "Bester Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded()),
+            Row(title: "Fehler", own: "\(own.errors)", other: "\(other.errors)", lead: Double(other.errors - own.errors)),
+        ]
+        if own.chances + other.chances > 0 { rows.append(Row(title: "Chancen genutzt", own: chances(own), other: chances(other), lead: 0)) }
+        return rows
+    }
+
+    private var table: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
+            GridRow {
+                Text("Im Vergleich").font(.headline)
+                Text("Du").gridColumnAlignment(.trailing)
+                Text(opponent).multilineTextAlignment(.trailing).gridColumnAlignment(.trailing)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.bottom, 8)
+            ForEach(rows, id: \.title) { row in
+                Divider().overlay(Color.hairline)
+                GridRow {
+                    Text(row.title)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
+                        // Einmal vollständig vorgelesen statt drei loser Zellen.
+                        .accessibilityLabel(spoken(row))
+                    Text(row.own).fontWeight(row.lead > 0 ? .bold : .regular).monospacedDigit().accessibilityHidden(true)
+                    Text(row.other).fontWeight(row.lead < 0 ? .bold : .regular).monospacedDigit().accessibilityHidden(true)
+                }
+            }
         }
     }
 
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(rows, id: \.title) { row in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(row.title).font(.headline)
+                    value("Du", row.own, isBold: row.lead > 0)
+                    value(opponent, row.other, isBold: row.lead < 0)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spoken(row))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func value(_ name: String, _ text: String, isBold: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(name).foregroundStyle(Color.inkMuted)
+            Spacer()
+            Text(text).fontWeight(isBold ? .bold : .regular).monospacedDigit()
+        }
+    }
+
+    private func spoken(_ row: Row) -> String { "\(row.title): du \(row.own), \(opponent) \(row.other)" }
     private func percent(_ value: Double) -> String { "\(Int(value.rounded())) %" }
     private func share(_ stats: SideStats) -> Double { stats.moves == 0 ? 0 : 100 * Double(stats.bestMoves) / Double(stats.moves) }
     private func chances(_ stats: SideStats) -> String { stats.chances == 0 ? "keine" : "\(stats.chancesUsed) von \(stats.chances)" }

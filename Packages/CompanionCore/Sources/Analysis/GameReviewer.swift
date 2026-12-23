@@ -8,8 +8,12 @@ public struct GameReviewer: Sendable {
     private let limit: SearchLimit
     private let multiPV: Int
 
+    /// Knoten statt fester Zeit, damit die Einstufung nicht vom Tempo des Geräts abhängt: Bei wenigen tausend
+    /// Knoten galt in der Opernpartie das Läuferopfer vor dem Matt als Patzer. Die Zeit ist nur die Notbremse.
+    public static let defaultLimit = SearchLimit(moveTimeMilliseconds: 1000, nodes: 150_000)
+
     public init(analyzer: any PositionAnalyzer, predictor: (any HumanMovePredictor)?,
-                limit: SearchLimit = SearchLimit(moveTimeMilliseconds: 300), multiPV: Int = 2) {
+                limit: SearchLimit = GameReviewer.defaultLimit, multiPV: Int = 2) {
         self.analyzer = analyzer
         self.predictor = predictor
         self.limit = limit

@@ -47,7 +47,7 @@ struct GuidedReviewView: View {
     @ViewBuilder private var opening: some View {
         CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: "Gehen wir deine Partie durch") {
             // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
-            if let summary = session.claudeReport?.summary {
+            if let summary = session.claudeReport?.summary, summary != session.verdict?.text {
                 Text(summary).fixedSize(horizontal: false, vertical: true).transition(.opacity)
             }
             Text(outlook).fixedSize(horizontal: false, vertical: true)

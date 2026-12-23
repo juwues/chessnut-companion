@@ -81,6 +81,24 @@ private func review(_ moves: [ReviewedMove]) -> GameReview { GameReview(moves: m
     }
 }
 
+/// Eine reine Zeitgrenze macht die Einstufung vom Gerät abhängig.
+@Suite struct ReviewLimitTests {
+    @Test func searchesByNodesWithTimeAsBrake() async throws {
+        let analyzer = LimitRecorder()
+        _ = try await GameReviewer(analyzer: analyzer, predictor: nil).review(ChessGame(moves: [ChessMove(uci: "e2e4")!]), playerElo: 1000) { _ in }
+        let limit = try #require(await analyzer.limit)
+        #expect((limit.nodes ?? 0) >= 100_000 && limit.moveTimeMilliseconds != nil)
+    }
+}
+
+private actor LimitRecorder: PositionAnalyzer {
+    private(set) var limit: SearchLimit?
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        self.limit = limit
+        return PositionEvaluation(lines: [EngineLine(score: .centipawns(0), pv: [], depth: 1)])
+    }
+}
+
 private struct TwoLineAnalyzer: PositionAnalyzer {
     func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
         PositionEvaluation(lines: [EngineLine(score: .centipawns(200), pv: ["e2e4"], depth: 1), EngineLine(score: .centipawns(0), pv: ["d2d4"], depth: 1)])
