@@ -133,7 +133,7 @@ struct ModelRow: View {
             case .failed: Button("Erneut laden") { model.library.download(item) }
             }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.compact)
     }
 }
 

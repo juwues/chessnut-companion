@@ -51,10 +51,7 @@ struct IntroView: View {
             .accessibilityLabel("Schritt \(step.rawValue + 1) von \(Step.allCases.count)")
             Spacer()
             if step != .coach {
-                Button("Überspringen") { model.finishIntro(startingGame: false) }
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color.inkMuted)
-                    .frame(minHeight: 44)
+                Button("Überspringen") { model.finishIntro(startingGame: false) }.buttonStyle(.quiet)
             }
         }
         .frame(minHeight: 44)
@@ -69,9 +66,7 @@ struct IntroView: View {
                 MainBar(piece: Piece(.white, .knight), title: "Erste Partie spielen", subtitle: "Gegen \(model.settings.opponent.displayName)") {
                     model.finishIntro(startingGame: true)
                 }
-                Button("Erst einmal umsehen") { model.finishIntro(startingGame: false) }
-                    .font(.subheadline.weight(.medium))
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                Button("Erst einmal umsehen") { model.finishIntro(startingGame: false) }.buttonStyle(.quiet)
             }
         }
     }
@@ -141,7 +136,7 @@ private struct BoardPage: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Stellung auf deinem Brett")
-            BoardTestButton().buttonStyle(.bordered).controlSize(.large).frame(maxWidth: .infinity)
+            BoardTestButton().buttonStyle(.secondary)
         } else {
             Text("Kein Brett zur Hand? Du kannst jede Partie auch auf dem Bildschirm spielen.")
                 .font(.subheadline).foregroundStyle(Color.inkMuted)
@@ -192,7 +187,9 @@ private struct CoachPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        IntroTitle(title: "Dein Coach", text: "Er erklärt in normalen Sätzen, worauf es in deiner Stellung ankommt.")
+        CoachBubble(style: .large, mood: .pleased, title: "Ich bin dein Coach") {
+            Text("Ich erkläre dir in normalen Sätzen, worauf es in deiner Stellung ankommt.").fixedSize(horizontal: false, vertical: true)
+        }
         VStack(alignment: .leading, spacing: 16) {
             IntroPoint(symbol: "lightbulb", title: "Tipps in Stufen", text: "Erst eine Frage, dann eine Idee, und nur wenn du willst der Zug.")
             IntroPoint(symbol: "chart.xyaxis.line", title: "Auswertung nach der Partie", text: "Die wichtigsten Momente, am Brett gezeigt und erklärt.")

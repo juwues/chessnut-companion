@@ -146,4 +146,49 @@ final class CompanionUITests: XCTestCase {
         waitForStatus(app, "Dein Zug")
         shoot("14-gegen-stockfish")
     }
+
+    /// Erster Start: durch die Einführung bis zur Partiewahl, danach erscheint sie nur noch auf Wunsch.
+    func testIntroduction() throws {
+        let app = launch("-einfuehrung")
+        XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
+        shoot("30-einfuehrung-start")
+        button(app, "Weiter").tap()
+        let connect = button(app, "Verbinden")
+        XCTAssertTrue(connect.waitForExistence(timeout: 5))
+        connect.tap()
+        XCTAssertTrue(button(app, "LEDs und Ton testen").waitForExistence(timeout: 5))
+        shoot("31-einfuehrung-brett")
+        button(app, "LEDs und Ton testen").tap()
+        XCTAssertTrue(button(app, "Test läuft").waitForExistence(timeout: 2))
+        XCTAssertTrue(button(app, "LEDs und Ton testen").waitForExistence(timeout: 10))
+        button(app, "Weiter").tap()
+        let level = button(app, "Ab und zu")
+        XCTAssertTrue(level.waitForExistence(timeout: 5))
+        level.tap()
+        shoot("32-einfuehrung-gegner")
+        button(app, "Weiter").tap()
+        XCTAssertTrue(app.staticTexts["Ich bin dein Coach"].waitForExistence(timeout: 5))
+        shoot("33-einfuehrung-coach")
+        button(app, "Erste Partie spielen").tap()
+        XCTAssertTrue(button(app, "Gegen Maia 1200").waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.staticTexts["Brett"].waitForExistence(timeout: 5))
+        shoot("34-brettoptionen")
+    }
+
+    /// Alle gemeinsamen Komponenten, dunkel und hell. Zum Ansehen, geprüft wird nur, dass sie erscheinen.
+    func testGallery() throws {
+        for (name, arguments) in [("dunkel", []), ("hell", ["-hell"])] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-galerie", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Gut gesehen"].waitForExistence(timeout: 20))
+            shoot("20-galerie-\(name)")
+            app.swipeUp(velocity: .slow)
+            app.swipeUp(velocity: .slow)
+            XCTAssertTrue(app.switches["Schalter an"].exists)
+            shoot("21-galerie-\(name)-unten")
+        }
+    }
 }

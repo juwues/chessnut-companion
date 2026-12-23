@@ -199,21 +199,3 @@ extension MaiaModel {
         EngineAssets.maia(self).byteSize.map { "Einmalig " + Int64($0).formatted(.byteCount(style: .file)) } ?? "Einmaliger Download"
     }
 }
-
-/// Auswahlkachel; die gewählte trägt einen hellen Rand.
-struct ChoiceTile<Content: View>: View {
-    var isSelected: Bool
-    var action: () -> Void
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        Button(action: action) {
-            content
-                .panel()
-                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(isSelected ? Color.ink : .clear, lineWidth: 2) }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
