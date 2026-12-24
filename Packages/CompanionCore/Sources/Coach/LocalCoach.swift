@@ -109,8 +109,8 @@ public enum LocalCoach {
         guard let best = facts.best.first, best != facts.move, let wording = MoveWording(best, in: facts.before) else {
             return CoachMessage(text: "Einen besseren Zug gab es hier nicht.")
         }
-        let reason = Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map { " " + Purpose.sentence($0, voice) } ?? ""
-        return CoachMessage(text: "Besser war: \(wording.text).\(reason)", annotation: arrow(best, .good))
+        let reason = Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map { " " + Purpose.sentence($0, voice, isHypothetical: true) } ?? ""
+        return CoachMessage(text: "Besser wäre: \(wording.text).\(reason)", annotation: arrow(best, .good))
     }
 
     /// Art des Fehlers, für Überschrift und Übungsempfehlung.
@@ -133,7 +133,7 @@ public enum LocalCoach {
         }
         if case .mate(let count) = facts.scoreBefore, (1...Motif.longestMate).contains(count) {
             let had = voice.isPlayer ? "Du hattest" : "Dein Gegner hatte"
-            return Problem(lapse: .missesMate, title: "Matt verpasst", teaser: "Da war mehr drin.",
+            return Problem(lapse: .missesMate, title: "Matt verpasst", teaser: "Da wäre mehr drin gewesen.",
                            text: count == 1 ? "\(had) ein Matt in einem Zug auf dem Brett." : "\(had) ein Matt in \(count) Zügen auf dem Brett.",
                            annotation: .none)
         }
@@ -159,17 +159,17 @@ public enum LocalCoach {
         case .mate, nil: break
         }
 
-        let could = voice.isPlayer ? "Du konntest" : "Dein Gegner konnte"
+        let could = voice.isPlayer ? "Du hättest" : "Dein Gegner hätte"
         switch Motif.find(facts.best, score: facts.scoreBefore, in: facts.before) {
         case .wins(let kind, _, let isImmediate):
-            return Problem(lapse: .missesPiece(kind), title: "\(kind.germanName) nicht gewonnen", teaser: "Da war mehr drin.",
-                           text: "\(could) \(voice.other(kind, .accusative)) \(isImmediate ? "schlagen" : "gewinnen").", annotation: .none)
+            return Problem(lapse: .missesPiece(kind), title: "\(kind.germanName) nicht gewonnen", teaser: "Da wäre mehr drin gewesen.",
+                           text: "\(could) \(voice.other(kind, .accusative)) \(isImmediate ? "schlagen" : "gewinnen") können.", annotation: .none)
         case .fork(let kind, let targets, let victim):
-            return Problem(lapse: .missesPiece(victim), title: "Gabel nicht gesehen", teaser: "Da war mehr drin.",
-                           text: "\(could) mit \(German.the(kind, .dative)) \(names(targets, before)) gleichzeitig angreifen.", annotation: .none)
+            return Problem(lapse: .missesPiece(victim), title: "Gabel nicht gesehen", teaser: "Da wäre mehr drin gewesen.",
+                           text: "\(could) mit \(German.the(kind, .dative)) \(names(targets, before)) gleichzeitig angreifen können.", annotation: .none)
         case .promotes:
-            return Problem(lapse: .unclear, title: "Bauer nicht vorgerückt", teaser: "Da war mehr drin.",
-                           text: "\(could) einen Bauern zur Umwandlung bringen.", annotation: .none)
+            return Problem(lapse: .unclear, title: "Bauer nicht vorgerückt", teaser: "Da wäre mehr drin gewesen.",
+                           text: "\(could) einen Bauern zur Umwandlung bringen können.", annotation: .none)
         case .mate, nil: break
         }
 
@@ -183,8 +183,8 @@ public enum LocalCoach {
         case (_, 40..., false): "Damit ist für dich wieder mehr drin."
         case (_, _, false): "Damit stehst du jetzt besser."
         }
-        return Problem(lapse: .unclear, title: facts.winBefore >= 60 ? "Vorteil abgegeben" : "Es ging besser",
-                       teaser: "Hier gab es einen stärkeren Zug.", text: text, annotation: .none)
+        return Problem(lapse: .unclear, title: facts.winBefore >= 60 ? "Vorteil abgegeben" : "Es wäre besser gegangen",
+                       teaser: "Hier gäbe es einen stärkeren Zug.", text: text, annotation: .none)
     }
 
     /// Warum eine Figur jetzt geschlagen werden kann.
@@ -218,9 +218,11 @@ public enum LocalCoach {
     /// Warum der beste Zug besser gewesen wäre. Der Zug selbst steht daneben und wird nicht wiederholt.
     public static func reasonForBetterMove(on ply: Int, of review: GameReview, in game: ChessGame, player: Side) -> String {
         let reason = facts(ply, review, game).flatMap { facts in
-            Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map { Purpose.sentence($0, Voice(isPlayer: facts.side == player)) }
+            Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map {
+                Purpose.sentence($0, Voice(isPlayer: facts.side == player), isHypothetical: true)
+            }
         }
-        return reason ?? "Das war hier der stärkste Zug."
+        return reason ?? "Das wäre hier der stärkste Zug gewesen."
     }
 
     /// Genau ein Moment je Highlight.
@@ -260,7 +262,7 @@ public enum LocalCoach {
     /// Ein guter, aber nicht bester Zug: Nur bei spürbarem Abstand lohnt der Hinweis auf die Alternative.
     private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove) -> String {
         guard move.winLoss >= 2, let best = facts.best.first, let wording = MoveWording(best, in: facts.before) else { return text }
-        return "\(text) Noch etwas genauer war \(wording.text)."
+        return "\(text) Noch etwas genauer wäre: \(wording.text)."
     }
 
     static func facts(_ ply: Int, _ review: GameReview, _ game: ChessGame) -> MoveFacts? {

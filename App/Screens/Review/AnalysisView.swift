@@ -52,7 +52,7 @@ struct AnalysisView: View {
     private func detail(_ move: ReviewedMove) -> String? {
         var parts: [String] = []
         if move.judgement.color != nil {
-            if let better = session.betterMove { parts.append("Besser war: \(better.text).") }
+            if let better = session.betterMove { parts.append("Besser wäre: \(better.text).") }
             parts.append("Gewinnchance vorher \(Int(move.winBefore.rounded())) %, danach \(Int(move.winAfter.rounded())) %.")
         }
         if let likelihood = move.humanLikelihood, move.side == side {

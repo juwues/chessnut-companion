@@ -62,8 +62,10 @@ enum Purpose {
     }
 
     /// Ganzer Satz mit „Das …“, bezogen auf den Zug davor.
-    static func sentence(_ kind: Kind, _ voice: Voice) -> String {
-        switch kind {
+    /// `isHypothetical`: Der Zug wurde nicht gespielt, also Konjunktiv.
+    static func sentence(_ kind: Kind, _ voice: Voice, isHypothetical: Bool = false) -> String {
+        if isHypothetical { return hypothetical(kind, voice) }
+        return switch kind {
         case .mate(1): "Das ist matt."
         case .mate(let count): "Das führt in \(count) Zügen zum Matt."
         case .tactic(.wins(let victim, _, _)): "Das gewinnt \(voice.other(victim, .accusative))."
@@ -83,6 +85,30 @@ enum Purpose {
         case .freePawn: "Das holt einen Bauern."
         case .pawnTension: "Das löst die Spannung zwischen den Bauern auf."
         case .center: "Das nimmt Raum im Zentrum."
+        }
+    }
+
+    private static func hypothetical(_ kind: Kind, _ voice: Voice) -> String {
+        switch kind {
+        case .mate(1): "Das wäre matt."
+        case .mate(let count): "Das würde in \(count) Zügen zum Matt führen."
+        case .tactic(.wins(let victim, _, _)): "Das würde \(voice.other(victim, .accusative)) gewinnen."
+        case .tactic(.fork(_, _, let victim)): "Das würde zwei Ziele zugleich angreifen und \(voice.other(victim, .accusative)) gewinnen."
+        case .tactic(.promotes): "Damit käme \(voice.own(.pawn, .nominative)) zur Umwandlung."
+        case .tactic(.mate): "Das würde zum Matt führen."
+        case .recapture: "Das würde die Figur zurückholen."
+        case .escapesCheck: "Das würde das Schach am besten abwehren."
+        case .castles: "Das würde \(voice.own(.king, .accusative)) in Sicherheit und den Turm ins Spiel bringen."
+        case .rescues(let kind): "Das würde \(voice.own(kind, .accusative)) aus der Gefahr bringen."
+        case .guards(let kind): "Das würde \(voice.own(kind, .accusative)) schützen."
+        case .check: "Das gäbe Schach."
+        case .develops: "Das würde eine neue Figur ins Spiel bringen."
+        case .attacks(let kind): "Das würde \(voice.other(kind, .accusative)) angreifen."
+        case .openFile: "Der Turm bekäme dort eine offene Linie."
+        case .trade(let kind): "Das würde \(voice.other(kind, .accusative)) abtauschen."
+        case .freePawn: "Das würde einen Bauern gewinnen."
+        case .pawnTension: "Das würde die Spannung zwischen den Bauern auflösen."
+        case .center: "Das würde Raum im Zentrum gewinnen."
         }
     }
 

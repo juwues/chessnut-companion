@@ -95,7 +95,7 @@ final class CompanionUITests: XCTestCase {
         // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
         XCTAssertGreaterThanOrEqual(app.staticTexts["Maia 1500"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, app.buttons["Drehen"].frame.minY)
-        button(app, "Was war besser?").tap()
+        button(app, "Was wäre besser?").tap()
         XCTAssertTrue(app.staticTexts["coach-nachricht-2"].waitForExistence(timeout: 5))
         // Gezeigt wird die Stellung vor dem Zug.
         waitForPiece(app, "d1", "weiße Dame")

@@ -103,7 +103,7 @@ struct CoachPanel: View {
         switch step {
         case .idea: "Mehr verraten"
         case .solution: "Zug zeigen"
-        case .better: "Was war besser?"
+        case .better: "Was wäre besser?"
         }
     }
 }

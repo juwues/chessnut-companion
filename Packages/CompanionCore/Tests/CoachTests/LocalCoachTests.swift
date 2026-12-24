@@ -106,7 +106,7 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         let result = talk("4k3/8/2p5/8/8/2N5/3PP3/4K3 w - - 0 1", "c3d5", best: "c3e4", reply: "c6d5")
         #expect(result.problem.text == "Dein Springer steht dort ungedeckt. Dein Gegner kann ihn mit dem Bauern schlagen.")
         #expect(result.teaser == "Schau noch einmal auf deinen Springer.")
-        #expect(result.better.text.hasPrefix("Besser war: Springer nach e4."))
+        #expect(result.better.text.hasPrefix("Besser wäre: Springer nach e4."))
         #expect(result.problem.annotation.arrows.map(\.tone) == [.bad])
         #expect(result.isConcrete)
     }
@@ -131,7 +131,22 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         #expect(allowed.problem.text == "Jetzt kann dein Gegner sofort matt setzen.")
         let missed = talk("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1b1", best: "a1a8", reply: "h7h6", .mate(1), .centipawns(300))
         #expect(missed.problem.text == "Du hattest ein Matt in einem Zug auf dem Brett.")
-        #expect(missed.better.text == "Besser war: Turm nach a8. Das ist matt.")
+        #expect(missed.better.text == "Besser wäre: Turm nach a8. Das wäre matt.")
+    }
+
+    /// Der bessere Zug steht im Konjunktiv, denn gespielt wurde er nicht.
+    @Test func alternativesAreHypothetical() {
+        let voice = Voice(isPlayer: true)
+        let kinds: [Purpose.Kind] = [
+            .mate(in: 1), .mate(in: 3), .tactic(.wins(.queen, on: Square("d5")!, isImmediate: true)),
+            .tactic(.fork(by: .knight, targets: [], wins: .rook)), .tactic(.promotes), .tactic(.mate(in: 2)), .recapture, .escapesCheck, .castles,
+            .rescues(.knight), .guards(.knight), .check, .develops(.knight), .attacks(.rook), .openFile, .trade(.bishop), .freePawn, .pawnTension, .center,
+        ]
+        for kind in kinds {
+            let text = Purpose.sentence(kind, voice, isHypothetical: true)
+            #expect(["wäre", "würde", "gäbe", "käme", "bekäme"].contains { text.contains($0) }, "\(text)")
+            #expect(text != Purpose.sentence(kind, voice))
+        }
     }
 
     /// Ein Matt in 17 Zügen ist keine Nachricht, der verlorene Springer schon.
@@ -143,7 +158,7 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     @Test func missedCapture() {
         let result = talk("4k3/7p/8/3q4/8/8/7P/3RK3 w - - 0 1", "h2h3", best: "d1d5", reply: "d5e6", .centipawns(500), .centipawns(-500))
         // Der eigene Turm hängt danach nicht, also bleibt die verpasste Chance.
-        #expect(result.problem.text == "Du konntest die Dame schlagen.")
+        #expect(result.problem.text == "Du hättest die Dame schlagen können.")
     }
 
     @Test func unclearMistakeStaysHonest() {
