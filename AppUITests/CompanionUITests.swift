@@ -260,6 +260,7 @@ final class CompanionUITests: XCTestCase {
         burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")
+        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Vollständige Analyse"].tap()
         XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))

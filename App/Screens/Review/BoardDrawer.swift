@@ -21,8 +21,10 @@ struct BoardDrawer<Board: View, Content: View>: View {
 
     @State private var offset: CGFloat = 0
     @State private var position = ScrollPosition(edge: .top)
-    /// Ziel der Fahrt zu einer neuen Antwort. Beim Start ist der Inhalt noch nicht gewachsen, dann endet sie zu früh.
+    /// Ziel der Fahrt zu einer neuen Antwort. Sie beginnt erst, wenn der Inhalt so weit gewachsen ist, sonst endet sie zu früh.
     @State private var pending: CGFloat?
+    /// Weiter lässt sich gerade nicht rollen.
+    @State private var limit: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -66,14 +68,17 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 .scrollTargetBehavior(DrawerSnap(travel: travel))
                 .scrollDismissesKeyboard(.interactively)
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { offset = $1 }
-                .onScrollPhaseChange { _, phase in
-                    // Fängt auf, was ohne Schwung zwischen beiden Lagen stehen bleibt.
-                    if phase == .idle, offset > 1, offset < travel - 1 { scroll(to: offset > travel / 2 ? travel : 0) }
-                    if phase == .idle, let pending, offset < pending - 1 { scroll(to: pending) }
-                    if phase == .idle || phase == .interacting { pending = nil }
+                .onScrollPhaseChange { last, phase in
+                    // Fängt auf, was ohne Schwung zwischen beiden Lagen stehen bleibt. Eigene Fahrten bleiben ungestört.
+                    if phase == .idle, last != .animating, offset > 1, offset < travel - 1 { scroll(to: offset > travel / 2 ? travel : 0) }
+                    // Wer selbst wischt, bestimmt die Lage.
+                    if phase == .interacting { pending = nil }
                 }
-                .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, _ in
-                    if let pending { scroll(to: pending) }
+                .onScrollGeometryChange(for: CGFloat.self) {
+                    $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height
+                } action: {
+                    limit = $1
+                    startPending()
                 }
                 VStack(spacing: 0) {
                     window(side: side, height: height - 2 * Self.gap)
@@ -93,9 +98,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 } else if let answer = new.answer, answer.height != old.answer?.height {
                     // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
-                    let target = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
-                    pending = target
-                    scroll(to: target)
+                    pending = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
+                    startPending()
                 } else if new.travel != old.travel, isRaised {
                     // Der Ausschnitt wurde höher oder niedriger, der Text bleibt an der Kante stehen.
                     scroll(to: max(0, offset + new.travel - old.travel))
@@ -104,6 +108,12 @@ struct BoardDrawer<Board: View, Content: View>: View {
         }
         // Unter der Leiste am unteren Rand geht die Karte weiter.
         .background(Color.ground.ignoresSafeArea())
+    }
+
+    private func startPending() {
+        guard let target = pending, limit >= target - 1 else { return }
+        pending = nil
+        scroll(to: target)
     }
 
     private func scroll(to y: CGFloat) {
