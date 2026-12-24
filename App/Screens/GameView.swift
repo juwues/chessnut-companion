@@ -244,6 +244,7 @@ struct GameView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .bottomBar()
     }
 
     private func tool(_ title: String, _ symbol: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {

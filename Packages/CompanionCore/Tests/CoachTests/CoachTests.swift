@@ -190,7 +190,7 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
     @Test(arguments: ["Dxh7 gewinnt.", "Der Turm nach b6 gewinnt."])
     func inventedSolutionIsReplaced(text: String) async throws {
         let result = try await hints(FakeHTTP([hintReply("Entwickle dich.", text)]))
-        #expect(result.solution.text.hasPrefix("Springer nach f3."))
+        #expect(result.solution.text.hasPrefix("Zieh den Springer nach f3."))
     }
 
     @Test func explainsMistakeOrGivesUp() async throws {

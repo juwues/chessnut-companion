@@ -20,6 +20,12 @@ struct IntroView: View {
                 page(.coach) { CoachPage() }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            // Längere Seiten laufen über den Knöpfen aus, statt mitten in der Zeile abzureißen.
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 24)
+                    .allowsHitTesting(false)
+            }
             footer.padding(16)
         }
         .background(Color.ground.ignoresSafeArea())
@@ -33,6 +39,7 @@ struct IntroView: View {
                 .frame(maxWidth: 560, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .padding(16)
+                .padding(.bottom, 8)
         }
         .scrollBounceBehavior(.basedOnSize)
         .tag(step)
@@ -115,7 +122,7 @@ private struct WelcomePage: View {
             .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 320) }
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
-        IntroTitle(title: "Spiel am echten Brett", text: "Dein Chessnut Go bekommt einen Gegner, der zu dir passt, und einen Coach, der mitdenkt.")
+        IntroTitle(title: "Spiel am echten Brett", text: "Dein elektronisches Schachbrett bekommt einen Gegner, der zu dir passt, und einen Coach, der mitdenkt.")
         VStack(alignment: .leading, spacing: 16) {
             IntroPoint(symbol: "lightbulb.led", title: "Das Brett zeigt den Zug", text: "Zwei Felder leuchten, und du ziehst für deinen Gegner.")
             IntroPoint(symbol: "person", title: "Gegner in deiner Stärke", text: "Sie spielen wie Menschen und machen auch Fehler.")
@@ -129,7 +136,11 @@ private struct BoardPage: View {
 
     var body: some View {
         IntroTitle(title: "Verbinde dein Brett", text: "Schalte es ein und leg es neben dein iPhone. Beim ersten Mal fragt iOS nach Bluetooth.")
-        BoardStatusRow().padding(16).panel()
+        if case .disconnected = model.hub.state {
+            ConnectBoardButton().buttonStyle(.secondary)
+        } else {
+            BoardStatusRow().padding(16).panel()
+        }
         if model.hub.state.isConnected {
             BoardView(placement: model.hub.livePlacement ?? .start, lit: model.hub.litSquares)
                 .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 320) }
@@ -204,7 +215,7 @@ private struct CoachPage: View {
         .padding(16)
         .panel()
         if !model.hasClaudeKey {
-            Text("Das alles geht ohne Anmeldung. Mit deinem eigenen Claude-Schlüssel erklärt der Coach ausführlicher und beantwortet Fragen. Den Schlüssel trägst du ein, wann du magst: unter Einstellungen, Coach.")
+            Text("Das alles geht ohne Anmeldung. Mit einem eigenen Claude-Schlüssel beantwortet der Coach später auch deine Fragen.")
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(16)

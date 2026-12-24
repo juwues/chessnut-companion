@@ -22,7 +22,7 @@ struct GamesView: View {
         .scrollContentBackground(.hidden)
         .screen()
         .navigationTitle("Partien")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .overlay {
             if model.finishedGames.isEmpty { Text("Noch keine beendete Partie").foregroundStyle(Color.inkMuted) }
         }

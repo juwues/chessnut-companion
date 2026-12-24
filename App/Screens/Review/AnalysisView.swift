@@ -7,13 +7,18 @@ import SwiftUI
 /// Klassische Analyse: Verlauf, Einstufungen und Zugtabelle. Der Coach lässt sich dazuholen.
 struct AnalysisView: View {
     var session: ReviewSession
+    @Environment(AppModel.self) private var model
     @State private var hasCoach = false
+    @State private var isAsking = false
+    /// Zählt nur die Knöpfe mit: Wer in der Zugtabelle tippt, soll seine Stelle dort behalten.
+    @State private var page = 0
 
     private var side: Side { session.record.playerSide }
 
     var body: some View {
-        ReviewStage {
-            ReviewBoard(session: session, moment: hasCoach ? session.shownMoment : nil, showsBetter: false)
+        let moment = hasCoach ? session.shownMoment : nil
+        BoardDrawer(focus: session.focus(on: moment, showsBetter: false), bottom: side, page: AnyHashable(page)) {
+            ReviewBoard(session: session, moment: moment, showsBetter: false)
         } content: {
             shownMove
             coach
@@ -25,13 +30,16 @@ struct AnalysisView: View {
                 MoveTable(review: review, game: session.game, ply: session.ply) { session.tour.show(ply: $0) }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TourControls(session: session, finishTitle: "Von vorn") { session.tour.restart() }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if !isAsking { TourControls(session: session, offersEveryMove: true, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: { page += 1 }) }
         }
         .screen()
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if session.record.report != nil { hasCoach = true } }
+        .onAppear {
+            session.tour.highlightsOnly = model.settings.highlightsOnly
+            if session.record.report != nil { hasCoach = true }
+        }
         // Beide Wege teilen sich den Rundgang, der nächste soll wieder vorn beginnen.
         .onDisappear { session.tour.restart() }
     }
@@ -39,7 +47,9 @@ struct AnalysisView: View {
     @ViewBuilder private var shownMove: some View {
         if let move = session.shownMove {
             VStack(alignment: .leading, spacing: 8) {
-                MoveHeading(session: session, move: move, showsBetter: false)
+                MoveHeading(session: session, move: move)
+                // Ist der Coach da, sagt er es selbst.
+                if !hasCoach, let advice = betterAdvice(for: move) { CoachParagraphs(advice) }
                 if let text = detail(move) {
                     Text(text).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
@@ -49,11 +59,16 @@ struct AnalysisView: View {
         }
     }
 
+    private func betterAdvice(for move: ReviewedMove) -> String? { move.judgement.color == nil ? nil : session.betterAdvice }
+
     private func detail(_ move: ReviewedMove) -> String? {
         var parts: [String] = []
         if move.judgement.color != nil {
-            if let better = session.betterMove { parts.append("Besser wäre: \(better.text).") }
-            parts.append("Gewinnchance vorher \(Int(move.winBefore.rounded())) %, danach \(Int(move.winAfter.rounded())) %.")
+            // Findet sich kein anderer Grund, nennt schon die Begründung die Gewinnchance.
+            if session.betterAdvice?.contains("Gewinnchance") != true {
+                let whose = move.side == side ? "Deine Gewinnchance" : "Die Gewinnchance deines Gegners"
+                parts.append("\(whose) fiel von \(Int(move.winBefore.rounded())) auf \(Int(move.winAfter.rounded())) %.")
+            }
         }
         if let likelihood = move.humanLikelihood, move.side == side {
             let percent = Int((likelihood * 100).rounded()), elo = session.record.opponent.referenceElo
@@ -77,10 +92,11 @@ struct AnalysisView: View {
         } else {
             if let moment = session.shownMoment {
                 CoachBubble(mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment)) {
-                    Text(moment.message.text).fixedSize(horizontal: false, vertical: true)
+                    CoachParagraphs(moment.message.text)
+                    if let move = session.shownMove, let advice = betterAdvice(for: move) { CoachParagraphs(advice) }
                 }
             } else {
-                CoachBubble { Text(session.summary ?? "").fixedSize(horizontal: false, vertical: true) }
+                CoachBubble { CoachParagraphs(session.summary ?? "") }
             }
             switch session.reportState {
             case .loading:
@@ -94,7 +110,7 @@ struct AnalysisView: View {
                 }
             case .idle, .done: EmptyView()
             }
-            QuestionSection(session: session)
+            QuestionSection(session: session, isAsking: $isAsking)
         }
     }
 }

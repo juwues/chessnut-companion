@@ -26,7 +26,7 @@ extension GameReview {
         case .closeWin: ("Knapp gewonnen", "Es ging hin und her, am Ende hattest du die besseren Antworten.")
         case .gaveAwayWin: ("Da war mehr drin", "Du standest zwischendurch klar besser. Der Vorteil ging \(when) verloren.")
         case .oneMistake: ("Ein Moment hat entschieden", "Die Partie war offen, bis sie \(when) durch einen einzigen Zug gekippt ist.")
-        case .outplayed: ("Schritt für Schritt verloren", "Es lag nicht an einem einzelnen Zug. Dein Gegner kam nach und nach in Vorteil.")
+        case .outplayed: ("Zug um Zug verloren", "Es lag nicht an einem einzelnen Zug. Dein Gegner kam nach und nach in Vorteil.")
         case .resignedEarly: ("Zu früh aufgegeben", "In der Schlussstellung war für dich noch etwas drin.")
         case .evenDraw: ("Ausgeglichene Partie", "Keiner von euch kam entscheidend in Vorteil.")
         case .missedWinDraw: ("Remis mit Gewinnchancen", "Du standest zwischendurch klar besser. Der Vorteil ging \(when) verloren.")

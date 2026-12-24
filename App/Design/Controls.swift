@@ -19,7 +19,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.headline)
             .wideLabel()
             .foregroundStyle(Color.ground)
-            .raised(.main, in: .rect(cornerRadius: 26, style: .continuous))
+            .raised(.main, in: .rect(cornerRadius: 20, style: .continuous))
             .pressable(configuration.isPressed, isEnabled)
     }
 }
@@ -32,7 +32,7 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .wideLabel()
-            .tinted(configuration.role, in: .rect(cornerRadius: 26, style: .continuous))
+            .tinted(configuration.role, in: .rect(cornerRadius: 20, style: .continuous))
             .pressable(configuration.isPressed, isEnabled)
     }
 }
@@ -76,7 +76,11 @@ extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietBu
 
 extension View {
     /// Tippbare Fläche für eigene Kacheln und Eingabefelder.
-    func outlined(_ radius: CGFloat = 22) -> some View { panel(radius).contentShape(Rectangle()) }
+    func outlined(_ radius: CGFloat = 22) -> some View {
+        panel(radius)
+            .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.hairline, lineWidth: 1) }
+            .contentShape(Rectangle())
+    }
 
     /// Farbige Schrift auf zarter Tönung: das Zeichen für „hier kannst du tippen“.
     func tinted(_ role: ButtonRole? = nil, in shape: some Shape) -> some View {
@@ -90,7 +94,7 @@ extension View {
         multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: 56)
     }
 
     fileprivate func pressable(_ isPressed: Bool, _ isEnabled: Bool) -> some View {

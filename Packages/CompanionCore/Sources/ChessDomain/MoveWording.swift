@@ -8,6 +8,8 @@ public struct MoveWording: Hashable, Sendable {
     public let short: String
     /// Deutsches Kürzel: „Dxd8“
     public let notation: String
+    /// Mehrere gleiche Figuren können auf das Ziel, deshalb gehört das Startfeld dazu.
+    public let namesOrigin: Bool
 
     public var isCheck: Bool { notation.hasSuffix("+") }
     public var isCheckmate: Bool { notation.hasSuffix("#") }
@@ -25,10 +27,12 @@ public struct MoveWording: Hashable, Sendable {
         if piece.kind == .king, abs(move.from.file - move.to.file) == 2 {
             text = move.to.file == 6 ? "Kurze Rochade" : "Lange Rochade"
             short = text
+            namesOrigin = false
             return
         }
         let name = piece.kind.germanName
-        let subject = Self.namesOrigin(played.san, piece.kind) ? "\(name) von \(move.from)" : name
+        namesOrigin = Self.namesOrigin(played.san, piece.kind)
+        let subject = namesOrigin ? "\(name) von \(move.from)" : name
         let ending = move.promotion.map { ", wird \($0 == .queen ? "zur" : "zum") \($0.germanName)" } ?? ""
         if let captured {
             text = "\(subject) schlägt \(captured.germanAccusative) auf \(move.to)\(ending)"

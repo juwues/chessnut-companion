@@ -50,15 +50,15 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
 
 @Suite struct LocalHintTests {
     private static let cases: [(fen: String, pv: String, score: Score, solution: String, isConcrete: Bool)] = [
-        ("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1", "d1d5", .centipawns(500), "Turm schlägt den Springer auf d5. Das gewinnt den Springer.", true),
-        ("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7 e8d7 c7a8", .centipawns(500), "Springer nach c7. Das greift zwei Ziele zugleich an und gewinnt den Turm.", true),
-        ("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", .mate(1), "Turm nach a8. Das ist matt.", true),
-        ("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "g1f3 b8c6", .centipawns(30), "Springer nach f3. Das bringt eine neue Figur ins Spiel.", true),
+        ("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1", "d1d5", .centipawns(500), "Schlag mit dem Turm den Springer auf d5. Das gewinnt den Springer.", true),
+        ("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7 e8d7 c7a8", .centipawns(500), "Zieh den Springer nach c7. Das greift zwei Ziele zugleich an und gewinnt den Turm.", true),
+        ("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", .mate(1), "Zieh den Turm nach a8. Das ist matt.", true),
+        ("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "g1f3 b8c6", .centipawns(30), "Zieh den Springer nach f3. Das bringt eine neue Figur ins Spiel.", true),
         ("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", "e1g1", .centipawns(20),
-         "Kurze Rochade. Das bringt deinen König in Sicherheit und den Turm ins Spiel.", true),
-        ("4k3/8/8/3p4/4N3/8/5P2/4K3 w - - 0 1", "e4c5", .centipawns(200), "Springer nach c5. Das bringt deinen Springer aus der Gefahr.", true),
-        ("4k3/8/2p5/3n4/8/4N3/8/4K3 w - - 0 1", "e3d5 c6d5 e1d2", .centipawns(0), "Springer schlägt den Springer auf d5. Das tauscht den Springer ab.", false),
-        ("4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1", "a2a3", .centipawns(0), "Bauer nach a3. So stehst du am besten.", false),
+         "Rochiere kurz. Das bringt deinen König in Sicherheit und den Turm ins Spiel.", true),
+        ("4k3/8/8/3p4/4N3/8/5P2/4K3 w - - 0 1", "e4c5", .centipawns(200), "Zieh den Springer nach c5. Das bringt deinen Springer aus der Gefahr.", true),
+        ("4k3/8/2p5/3n4/8/4N3/8/4K3 w - - 0 1", "e3d5 c6d5 e1d2", .centipawns(0), "Schlag mit deinem Springer den Springer auf d5. Das tauscht den Springer ab.", false),
+        ("4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1", "a2a3", .centipawns(0), "Zieh den Bauern nach a3. So stehst du am besten.", false),
     ]
 
     @Test(arguments: cases.indices) func solutionNamesMoveInWords(index: Int) {
@@ -86,7 +86,7 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     @Test func recapture() {
         let game = try! ChessGame(moves: line("e2e4 d7d5 e4d5"))
         let result = LocalCoach.hints(for: game, evaluation: evaluation("d8d5 b1c3", .centipawns(-30)))
-        #expect(result.set.solution.text == "Dame schlägt den Bauern auf d5. Das holt die Figur zurück.")
+        #expect(result.set.solution.text == "Schlag mit der Dame den Bauern auf d5. Das holt die Figur zurück.")
         #expect(result.isConcrete)
     }
 
@@ -106,7 +106,7 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         let result = talk("4k3/8/2p5/8/8/2N5/3PP3/4K3 w - - 0 1", "c3d5", best: "c3e4", reply: "c6d5")
         #expect(result.problem.text == "Dein Springer steht dort ungedeckt. Dein Gegner kann ihn mit dem Bauern schlagen.")
         #expect(result.teaser == "Schau noch einmal auf deinen Springer.")
-        #expect(result.better.text.hasPrefix("Besser wäre: Springer nach e4."))
+        #expect(result.better.text.contains("den Springer nach e4"))
         #expect(result.problem.annotation.arrows.map(\.tone) == [.bad])
         #expect(result.isConcrete)
     }
@@ -131,7 +131,8 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         #expect(allowed.problem.text == "Jetzt kann dein Gegner sofort matt setzen.")
         let missed = talk("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1b1", best: "a1a8", reply: "h7h6", .mate(1), .centipawns(300))
         #expect(missed.problem.text == "Du hattest ein Matt in einem Zug auf dem Brett.")
-        #expect(missed.better.text == "Besser wäre: Turm nach a8. Das wäre matt.")
+        #expect(missed.better.text.contains("den Turm nach a8"))
+        #expect(missed.better.text.hasSuffix("hättest du sofort matt gesetzt."))
     }
 
     /// Der bessere Zug steht im Konjunktiv, denn gespielt wurde er nicht.
@@ -140,12 +141,16 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         let kinds: [Purpose.Kind] = [
             .mate(in: 1), .mate(in: 3), .tactic(.wins(.queen, on: Square("d5")!, isImmediate: true)),
             .tactic(.fork(by: .knight, targets: [], wins: .rook)), .tactic(.promotes), .tactic(.mate(in: 2)), .recapture, .escapesCheck, .castles,
-            .rescues(.knight), .guards(.knight), .check, .develops(.knight), .attacks(.rook), .openFile, .trade(.bishop), .freePawn, .pawnTension, .center,
+            .rescues(.knight), .guards(.knight), .check, .develops(.knight), .attacks(.rook, on: Square("a8")!, by: .pawn), .openFile, .trade(.bishop), .freePawn, .pawnTension, .center,
+            .freesPassedPawn, .activatesKing, .activates(.bishop), .preventsMate, .keeps(.queen), .keepsCastling,
+            .next(.init(move: line("d5b7")[0], text: "kurz rochieren")),
         ]
         for kind in kinds {
-            let text = Purpose.sentence(kind, voice, isHypothetical: true)
-            #expect(["wäre", "würde", "gäbe", "käme", "bekäme"].contains { text.contains($0) }, "\(text)")
-            #expect(text != Purpose.sentence(kind, voice))
+            for variant in 0..<2 {
+                #expect(Purpose.missed(kind, voice, variant: variant).contains("hättest du"))
+                #expect(Purpose.missed(kind, Voice(isPlayer: false), variant: variant).contains("hätte er"))
+                #expect(!Purpose.achieved(kind, voice, variant: variant).contains("hätte"))
+            }
         }
     }
 
@@ -206,11 +211,11 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     @Test func commentFitsPlayerAndOpponent() throws {
         let (review, game) = try review()
         func text(_ ply: Int, _ player: Side = .white) -> String { LocalCoach.comment(on: ply, of: review, in: game, player: player).text }
-        #expect(text(0) == "Das nimmt Raum im Zentrum.")
+        #expect(text(0).hasSuffix("hast du mehr Raum im Zentrum gewonnen."))
         #expect(text(2) == "Deine Dame steht dort ungedeckt. Dein Gegner kann sie mit dem Läufer schlagen.")
         #expect(text(2, .black) == "Seine Dame steht dort ungedeckt. Du kannst sie mit dem Läufer schlagen.")
-        #expect(text(3) == "Das gewinnt deine Dame.")
-        #expect(text(3, .black) == "Das gewinnt die Dame.")
+        #expect(text(3).hasSuffix("hat dein Gegner deine Dame gewonnen."))
+        #expect(text(3, .black).hasSuffix("hast du die Dame gewonnen."))
         #expect(text(9).isEmpty)
     }
 

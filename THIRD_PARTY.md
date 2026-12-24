@@ -9,6 +9,7 @@
 | [ChessKit](https://github.com/chesskit-app/chesskit-swift) | MIT | Schachregeln |
 | [swift-crypto](https://github.com/apple/swift-crypto) | Apache-2.0 | nur für Tests unter Linux |
 | [EasyLinkSwiftSDK](https://github.com/NSStudent/EasyLinkSwiftSDK), [rustylink-chess](https://crates.io/crates/rustylink-chess) | MIT | Vorlage für das Brettprotokoll |
+| [Impeccable](https://github.com/pbakaus/impeccable) 4.13.20 | Apache-2.0 | Werkzeug für Agents in `.claude/`, nicht Teil der App; ohne die Teile, die nur für Webseiten gedacht sind |
 | Figuren „cburnett“ von Colin M. L. Burnett | GPL-2.0+ | Darstellung |
 
 Der eigene Code steht unter GPL-3.0. In Verbindung mit Maia-3 gelten für die App als Ganzes zusätzlich die Bedingungen der AGPL-3.0 (Abschnitt 13 beider Lizenzen).

@@ -43,14 +43,15 @@ public final class ReviewSession {
     public var report: CoachReport? { claudeReport ?? localReport }
     public private(set) var verdict: Verdict?
     public var summary: String? { claudeReport?.summary ?? verdict?.text }
-    /// Ein Bericht, der ohne Brett unverständlich wäre, zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
-    public var claudeReport: CoachReport? { record.report.flatMap { $0.readsWithoutBoard ? $0 : nil } }
+    /// Ein Bericht in überholter Sprache zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
+    public var claudeReport: CoachReport? { record.report.flatMap { $0.isUpToDate ? $0 : nil } }
     public var isAnswering: Bool { answers.last.map { $0.message == nil && $0.error == nil } ?? false }
 
     private let reviewer: GameReviewer
     private let coach: (any ChessCoach)?
     private let onChange: @MainActor (GameRecord) -> Void
     @ObservationIgnored private var comments: [Int: CoachMessage] = [:]
+    @ObservationIgnored private var advice: [Int: String] = [:]
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
 
     public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
@@ -60,7 +61,7 @@ public final class ReviewSession {
         tour = ReviewTour(moveCount: record.moves.count, highlights: [])
         highlights = []
         state = record.review == nil ? .idle : .done
-        reportState = record.report?.readsWithoutBoard == true ? .done : .idle
+        reportState = record.report?.isUpToDate == true ? .done : .idle
         self.reviewer = reviewer
         self.coach = coach
         self.onChange = onChange
@@ -107,9 +108,13 @@ public final class ReviewSession {
         return MoveWording(best, fen: game.fen(atPly: move.ply))
     }
 
-    public var reasonForBetterMove: String? {
+    /// Was besser gewesen wäre und warum, in ganzen Sätzen.
+    public var betterAdvice: String? {
         guard betterMove != nil, let review = record.review else { return nil }
-        return LocalCoach.reasonForBetterMove(on: ply - 1, of: review, in: game, player: record.playerSide)
+        if let known = advice[ply] { return known }
+        let text = LocalCoach.betterAdvice(on: ply - 1, of: review, in: game, player: record.playerSide)
+        advice[ply] = text
+        return text
     }
 
     public var positionAfterBetterMove: Placement? {

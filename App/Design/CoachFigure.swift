@@ -8,7 +8,8 @@ enum CoachMood: String, CaseIterable {
 
 /// Der Coach: ein Springer mit Gesicht. Reine Zierde, die Aussage steht immer im Text daneben.
 struct CoachFigure: View {
-    var size: CGFloat = 44
+    /// `nil` füllt den angebotenen Platz.
+    var size: CGFloat? = 44
     var mood: CoachMood = .calm
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -30,6 +31,24 @@ struct CoachFigure: View {
     }
 }
 
+/// Eine einzige Figur, die von Sprechblase zu Sprechblase wandert. Zwei überblendete wären unterwegs durchsichtig.
+/// Die Blasen mit gesetztem `coachStage` halten ihr nur den Platz frei.
+struct TravellingCoach: View {
+    var stage: Namespace.ID
+    var mood: CoachMood
+
+    var body: some View {
+        CoachFigure(size: nil, mood: mood)
+            .matchedGeometryEffect(id: "coach", in: stage, isSource: false)
+            .allowsHitTesting(false)
+    }
+}
+
+extension EnvironmentValues {
+    /// Gesetzt für die Sprechblase, an der gerade die wandernde Figur steht.
+    @Entry var coachStage: Namespace.ID?
+}
+
 enum CoachBubbleStyle {
     /// Kleine Figur links, für Hinweise neben anderem Inhalt.
     case compact
@@ -47,6 +66,7 @@ struct CoachBubble<Content: View>: View {
     var title: String?
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.coachStage) private var stage
 
     var body: some View {
         Group {
@@ -55,7 +75,7 @@ struct CoachBubble<Content: View>: View {
                 // Bei sehr großer Schrift braucht der Text die Breite nötiger als die Figur.
                 let size: CGFloat = style == .guide && !typeSize.isAccessibilitySize ? 76 : 48
                 HStack(alignment: .top, spacing: 12) {
-                    CoachFigure(size: size, mood: mood)
+                    figure(size)
                     bubble(.leading(size / 2), minHeight: size) {
                         if let title { heading(title).font(.headline) }
                         content
@@ -64,7 +84,7 @@ struct CoachBubble<Content: View>: View {
             case .large:
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 16) {
-                        CoachFigure(size: 104, mood: mood)
+                        figure(104)
                         if let title { heading(title).font(.title2.weight(.semibold)) }
                     }
                     bubble(.top(72)) { content }
@@ -73,6 +93,14 @@ struct CoachBubble<Content: View>: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Coach")
+    }
+
+    @ViewBuilder private func figure(_ size: CGFloat) -> some View {
+        if let stage {
+            Color.clear.frame(width: size, height: size).matchedGeometryEffect(id: "coach", in: stage)
+        } else {
+            CoachFigure(size: size, mood: mood)
+        }
     }
 
     private func heading(_ text: String) -> some View {

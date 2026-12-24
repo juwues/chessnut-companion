@@ -21,6 +21,13 @@ struct GalleryView: View {
                 CoachBubble(style: .large, mood: .pleased, title: "Gut gesehen") {
                     Text("Du hast den Läufer zurückgeholt und stehst wieder gleichauf. Danach lohnt es sich, den König in Sicherheit zu bringen.")
                 }
+                VStack(spacing: 12) {
+                    UserBubble(text: "Was wäre besser gewesen?")
+                    CoachBubble(mood: .pleased) {
+                        CoachParagraphs("Besser wäre es gewesen, mit dem Läufer den Bauern auf b7 zu schlagen.\n\nDamit hättest du den Turm auf a8 angegriffen. Kurz darauf hättest du ihn gewonnen.")
+                    }
+                    Button("Gespielten Zug zeigen") {}.buttonStyle(.compact).onUserSide()
+                }
                 ForEach(Self.moves, id: \.self) { MoveLabel($0, detail: "Zug 14") }
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)

@@ -6,55 +6,68 @@ import SwiftUI
 
 // Bausteine, die sich vollständige und geführte Analyse teilen.
 
-/// Kleines Brett, das stehen bleibt, darunter der rollende Inhalt.
-struct ReviewStage<Board: View, Content: View>: View {
-    @ViewBuilder var board: Board
-    @ViewBuilder var content: Content
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        // Bei sehr großer Schrift bliebe unter einem festen Brett kein Platz zum Lesen.
-        let isPinned = !typeSize.isAccessibilitySize
-        VStack(spacing: 0) {
-            if isPinned { framedBoard.padding(.bottom, 12) }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if !isPinned { framedBoard }
-                    content
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
-            }
-            .scrollDismissesKeyboard(.interactively)
-        }
-    }
-
-    private var framedBoard: some View {
-        board
-            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.7, 360) }
-            .frame(maxWidth: .infinity)
-    }
-}
-
 /// Stellung nach dem gezeigten Zug oder nach dem besseren.
+/// Bei einem Sprung steht erst die Lage davor auf dem Brett, dann wird der Zug gespielt: So sieht man ihn, statt ihn zu suchen.
 struct ReviewBoard: View {
     var session: ReviewSession
     var moment: CoachMoment?
     var showsBetter: Bool
 
+    private struct Shown: Hashable { var ply: Int; var isBetter: Bool }
+
+    @State private var shown: Shown?
+    /// Pfeile erscheinen erst, wenn der Zug steht.
+    @State private var isSettled = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var target: Shown { Shown(ply: session.ply, isBetter: showsBetter) }
+
     var body: some View {
-        if showsBetter, let move = session.shownMove?.bestMove, let better = session.positionAfterBetterMove {
-            BoardView(placement: better, bottom: session.record.playerSide, lastMove: move,
-                      annotation: BoardAnnotation(arrows: [.init(from: move.from, to: move.to, tone: .good)]))
-        } else {
-            BoardView(placement: Placement(fen: session.game.fen(atPly: session.ply)) ?? .start, bottom: session.record.playerSide,
-                      lastMove: session.ply > 0 ? session.game.moves[session.ply - 1].move : nil, annotation: annotation)
+        let now = shown ?? target
+        // Ein einziges Brett für alle Lagen, sonst glitten die Figuren nicht von einer zur nächsten.
+        let better = now.isBetter && now.ply == session.ply ? session.positionAfterBetterMove : nil
+        let move = better != nil ? session.shownMove?.bestMove : now.ply > 0 ? session.game.moves[now.ply - 1].move : nil
+        BoardView(placement: better ?? Placement(fen: session.game.fen(atPly: now.ply)) ?? .start,
+                  bottom: session.record.playerSide, lastMove: move,
+                  annotation: !isSettled ? .none : better == nil ? annotation : arrow(move))
+            .task(id: target) { await play(to: target) }
+    }
+
+    private func arrow(_ move: ChessMove?) -> BoardAnnotation {
+        BoardAnnotation(arrows: move.map { [.init(from: $0.from, to: $0.to, tone: .good)] } ?? [])
+    }
+
+    private func play(to target: Shown) async {
+        guard let from = shown, from != target, !reduceMotion else {
+            shown = target
+            isSettled = true
+            return
         }
+        isSettled = false
+        let isStep = !target.isBetter && !from.isBetter && abs(target.ply - from.ply) == 1
+        if target.ply > 0, !isStep {
+            shown = Shown(ply: target.ply - 1, isBetter: false)
+            // Kommt das Brett gerade erst ins Bild, braucht das Auge länger für die Lage davor.
+            try? await Task.sleep(for: .milliseconds(from.ply == 0 ? 900 : 600))
+            guard !Task.isCancelled else { return }
+        }
+        shown = target
+        try? await Task.sleep(for: .milliseconds(300))
+        if !Task.isCancelled { isSettled = true }
     }
 
     private var annotation: BoardAnnotation {
         if let answer = session.answers.last, answer.ply == session.ply, let message = answer.message { return message.annotation }
         return moment?.message.annotation ?? .none
+    }
+}
+
+extension ReviewSession {
+    /// Felder, die im Blick bleiben, wenn das Brett nur noch als Ausschnitt zu sehen ist: Zielfeld zuerst, dann der Rest.
+    func focus(on moment: CoachMoment?, showsBetter: Bool) -> [Square] {
+        guard let move = showsBetter ? shownMove?.bestMove : shownMove?.move else { return [] }
+        let drawing = showsBetter ? .none : moment?.message.annotation ?? .none
+        return [move.to, move.from] + drawing.arrows.flatMap { [$0.to, $0.from] } + drawing.marks.map(\.square)
     }
 }
 
@@ -70,54 +83,59 @@ extension ReviewSession {
 struct MoveHeading: View {
     var session: ReviewSession
     var move: ReviewedMove
-    var showsBetter: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(caption).font(.subheadline.weight(.semibold)).foregroundStyle(color)
-            if showsBetter, let better = session.betterMove {
-                MoveLabel(better, detail: detail)
-            } else {
-                MoveLabel(MoveWording(session.game.moves[move.ply]), detail: detail)
-            }
+            MoveLabel(MoveWording(session.game.moves[move.ply]), detail: "Zug \(session.game.moves[move.ply].number)")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var detail: String { "Zug \(session.game.moves[move.ply].number)" }
     private var isPlayer: Bool { move.side == session.record.playerSide }
 
     private var caption: String {
-        if showsBetter { return "Das wäre besser gewesen" }
         if let highlight = session.shownHighlight { return highlight.kind.title }
         return "\(isPlayer ? "Du" : session.record.opponent.displayName): \(move.judgement.title)"
     }
 
     private var color: Color {
-        if showsBetter { return .good }
-        return session.shownHighlight?.kind.color ?? move.judgement.color ?? .inkMuted
+        session.shownHighlight?.kind.color ?? move.judgement.color ?? .inkMuted
     }
 }
 
-/// Untere Leiste beider Analysen: weiter, zurück und der Schalter für die Schrittweite.
+/// Untere Leiste beider Analysen: weiter und zurück, in der vollständigen dazu der Schalter für die Schrittweite.
 struct TourControls: View {
     @Bindable var session: ReviewSession
+    /// Der Coach bespricht nur Highlights, dort gibt es nichts umzuschalten.
+    var offersEveryMove = false
     /// Hauptknopf am Ende des Wegs.
     var finishTitle: String
     var finish: () -> Void
+    /// Nach jedem Tipp auf einen der beiden Knöpfe.
+    var onStep: () -> Void = {}
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let tour = session.tour
         VStack(spacing: 8) {
-            HStack {
-                Text(progress).font(.subheadline).foregroundStyle(Color.inkMuted).monospacedDigit()
-                Spacer()
-                Toggle("Nur Highlights", isOn: $session.tour.highlightsOnly).font(.subheadline).fixedSize()
+            if offersEveryMove {
+                HStack {
+                    Text(progress)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkMuted)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .contentTransition(.numericText())
+                        .animation(.snappy(duration: 0.25), value: progress)
+                    Spacer()
+                    Toggle("Nur Highlights", isOn: $session.tour.highlightsOnly).font(.subheadline).fixedSize()
+                }
+                .frame(minHeight: 44)
             }
-            .frame(minHeight: 44)
             HStack(spacing: 8) {
-                Button("Zurück") { session.tour.goBack() }
+                Button("Zurück") { session.tour.goBack(); onStep() }
                     .buttonStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -126,28 +144,31 @@ struct TourControls: View {
                 if tour.next == nil {
                     Button(finishTitle, action: finish).buttonStyle(.primary)
                 } else {
-                    Button(nextTitle) { session.tour.advance() }.buttonStyle(.primary)
+                    Button { session.tour.advance(); onStep() } label: {
+                        // Zwei überblendete Beschriftungen wären kurz unleserlich.
+                        Text(nextTitle).contentTransition(.identity).transaction { $0.animation = nil }
+                    }
+                    .buttonStyle(.primary)
                 }
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color.ground)
-        .overlay(alignment: .top) { Divider().overlay(Color.hairline) }
-        .onChange(of: tour.highlightsOnly) { _, value in model.settings.highlightsOnly = value }
+        .bottomBar()
+        .onChange(of: tour.highlightsOnly) { _, value in if offersEveryMove { model.settings.highlightsOnly = value } }
         .sensoryFeedback(.selection, trigger: tour.stop)
     }
 
     private var nextTitle: String {
-        if session.tour.next == .end { return "Zum Abschluss" }
-        return session.tour.highlightsOnly ? "Nächstes Highlight" : "Nächster Schritt"
+        let tour = session.tour
+        if tour.next == .end { return "Zum Abschluss" }
+        let isFirst = tour.stop == .start
+        return tour.highlightsOnly ? (isFirst ? "Erstes Highlight" : "Nächstes Highlight") : (isFirst ? "Erster Zug" : "Nächster Zug")
     }
 
     private var progress: String {
         let tour = session.tour
-        if tour.highlightsOnly {
-            return tour.highlightNumber.map { "\($0) von \(tour.highlights.count)" } ?? ""
-        }
+        if tour.highlightsOnly { return tour.highlightProgress ?? "" }
         guard case .move(let index) = tour.stop else { return "" }
         return "Zug \(session.game.moves[index].number)"
     }
@@ -156,27 +177,31 @@ struct TourControls: View {
 /// Rückfragen zur gezeigten Stellung, nur mit Claude.
 struct QuestionSection: View {
     var session: ReviewSession
+    /// Solange getippt wird, macht die untere Leiste Platz.
+    @Binding var isAsking: Bool
     @State private var question = ""
-    @FocusState private var isAsking: Bool
+    @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if session.canAsk {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(session.answers.filter { $0.ply == session.ply }) { answer in
-                    Text(answer.question).fontWeight(.medium)
+                    UserBubble(text: answer.question).transition(.fromUser(isReduced: reduceMotion))
                     CoachBubble(mood: answer.message == nil && answer.error == nil ? .thinking : .calm) {
                         if let message = answer.message {
-                            Text(message.text).fixedSize(horizontal: false, vertical: true)
+                            CoachParagraphs(message.text)
                         } else if let error = answer.error {
                             Text(error.text).foregroundStyle(Color.inkMuted)
                         } else {
                             ProgressView().controlSize(.small).accessibilityLabel("Coach denkt nach")
                         }
                     }
+                    .transition(.fromCoach(isReduced: reduceMotion))
                 }
                 HStack(spacing: 8) {
-                    TextField("Frag den Coach", text: $question, axis: .vertical)
-                        .focused($isAsking)
+                    TextField("Frag den Coach", text: $question, prompt: Text("Frag den Coach").foregroundStyle(Color.inkMuted), axis: .vertical)
+                        .focused($isFocused)
                         .lineLimit(1...4)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
@@ -190,6 +215,8 @@ struct QuestionSection: View {
                     .accessibilityLabel("Frage senden")
                 }
             }
+            .animation(.smooth(duration: 0.35), value: session.answers)
+            .onChange(of: isFocused) { isAsking = isFocused }
         }
     }
 
@@ -198,6 +225,11 @@ struct QuestionSection: View {
     private func ask() {
         session.ask(question.trimmingCharacters(in: .whitespacesAndNewlines))
         question = ""
-        isAsking = false
+        isFocused = false
     }
+}
+
+extension ReviewTour {
+    /// „2 von 5“
+    var highlightProgress: String? { highlightNumber.map { "\($0) von \(highlights.count)" } }
 }

@@ -13,13 +13,14 @@ struct SettingsView: View {
         Form {
             Group {
                 Section {
-                    BoardStatusRow()
+                    BoardStatusRow().fullSeparator()
                     if model.hub.state.isConnected {
                         Button("Trennen") {
                             settings.remembersBoard = false
                             model.hub.disconnect()
                         }
                         .buttonStyle(.compact)
+                        .fullSeparator()
                     }
                     Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
                         .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
@@ -27,7 +28,7 @@ struct SettingsView: View {
                         .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
                     Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
                         .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
-                    if model.hub.state.isConnected { BoardTestButton().buttonStyle(.compact) }
+                    if model.hub.state.isConnected { BoardTestButton().buttonStyle(.compact).fullSeparator() }
                 } header: { header("Brett") } footer: {
                     Text("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.").foregroundStyle(Color.inkMuted)
                 }
@@ -95,7 +96,7 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .screen()
         .navigationTitle("Einstellungen")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
     }
 
     private func header(_ title: String) -> some View {
@@ -172,4 +173,9 @@ struct LicensesView: View {
         .navigationTitle("Lizenzen")
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+private extension View {
+    /// Knöpfe haben Innenabstand, ohne das begänne die Trennlinie erst an ihrer Beschriftung.
+    func fullSeparator() -> some View { alignmentGuide(.listRowSeparatorLeading) { _ in 0 } }
 }

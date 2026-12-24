@@ -17,7 +17,7 @@ struct HomeView: View {
                         .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : "Letzte Stellung")
-                    BoardStatusRow()
+                    BoardStatusRow(alignment: .center)
                 }
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
@@ -81,33 +81,49 @@ struct HomeView: View {
     }
 }
 
-/// Name, Akku und Verbindung des Bretts.
+/// Verbindung zum Brett. Ohne Brett nur der Knopf, ein Name steht hier erst, wenn die App weiß, welches es ist.
 struct BoardStatusRow: View {
+    /// Mittig unter dem Brett, linksbündig in einer Liste.
+    var alignment = Alignment.leading
+
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        Group {
+            if case .disconnected = model.hub.state {
+                ConnectBoardButton().buttonStyle(.compact).frame(maxWidth: .infinity, alignment: alignment)
+            } else {
+                status
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: model.hub.state)
+    }
+
+    private var status: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.headline)
-                Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+            VStack(alignment: alignment.horizontal, spacing: 2) {
+                Text(name ?? model.hub.state.text).font(.headline)
+                if name != nil { Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted) }
                 if model.hub.state.isConnected, model.hub.isRotated {
                     Text("Brett steht gedreht. Die LEDs stimmen, die Koordinaten am Rand nicht.")
                         .font(.subheadline).foregroundStyle(Color.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .multilineTextAlignment(alignment == .center ? .center : .leading)
             .accessibilityElement(children: .combine)
-            Spacer()
+            if alignment != .center { Spacer() }
             if model.hub.state.isBusy { ProgressView() }
             if let button { button.buttonStyle(.compact) }
         }
+        .frame(maxWidth: .infinity, alignment: alignment)
     }
 
-    private var name: String {
+    private var name: String? {
         switch model.hub.state {
         case .connected(let name), .connecting(let name), .reconnecting(let name): name
-        default: "Chessnut Go"
+        case .disconnected, .scanning, .bluetoothOff, .unauthorized: nil
         }
     }
 
@@ -118,11 +134,6 @@ struct BoardStatusRow: View {
 
     private var button: Button<Text>? {
         switch model.hub.state {
-        case .disconnected:
-            Button("Verbinden") {
-                model.settings.remembersBoard = true
-                model.hub.connect()
-            }
         case .scanning, .connecting:
             Button("Abbrechen") {
                 model.settings.remembersBoard = false
@@ -132,7 +143,19 @@ struct BoardStatusRow: View {
             Button("Erlauben") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
-        case .bluetoothOff, .connected, .reconnecting: nil
+        case .disconnected, .bluetoothOff, .connected, .reconnecting: nil
+        }
+    }
+}
+
+/// Nennt bewusst kein Modell: Welches Brett es ist, zeigt sich erst beim Verbinden.
+struct ConnectBoardButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("Brett verbinden") {
+            model.settings.remembersBoard = true
+            model.hub.connect()
         }
     }
 }

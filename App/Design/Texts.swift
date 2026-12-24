@@ -43,7 +43,7 @@ extension BoardConnectionState {
         case .disconnected: "Nicht verbunden"
         case .bluetoothOff: "Bluetooth ist aus"
         case .unauthorized: "Bluetooth ist für die App gesperrt"
-        case .scanning: "Suche das Brett"
+        case .scanning: "Suche dein Brett"
         case .connecting: "Verbinde"
         case .connected: "Verbunden"
         case .reconnecting: "Verbindung verloren, verbinde neu"

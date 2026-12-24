@@ -4,7 +4,7 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 
 ## Grundsätze
 
-1. **Das Brett zuerst.** Volle Breite, nichts liegt darüber. Alles andere ordnet sich darunter ein. In der Auswertung ist es kleiner (70 %), dort zählt die Erklärung.
+1. **Das Brett zuerst.** In der Partie volle Breite, nichts liegt darüber. In der Auswertung zählt die Erklärung: Dort liegt der Text auf einer Karte, die sich über das Brett ziehen lässt. Der Zug, um den es geht, bleibt im Ausschnitt.
 2. **Eine Hauptaktion je Bildschirm**, als gewölbter Balken mit Verlauf, Lichtkante und weichem Schatten.
 3. **LED ist die Signalfarbe.** Bernstein markiert ausschließlich, was am echten Brett leuchtet oder den Nutzer zum Handeln auffordert.
 4. **Text wie von einem Menschen.** Kurz, konkret, du-Form. „Dein Zug“, nicht „Du bist jetzt an der Reihe!“.
@@ -19,6 +19,7 @@ Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, 
 | Rolle | Dunkel | Hell |
 | --- | --- | --- |
 | Grund | `#17171A` | `#F6F4EF` |
+| Bühne, hinter dem Brett in der Auswertung | `#0D0D0F` | `#E8E4DA` |
 | Fläche | `#222226` | `#FFFFFF` |
 | Text | `#F4F2EC` | `#1C1B19` |
 | Text leise | `#A8A5AC` | `#65625B` |
@@ -34,7 +35,7 @@ Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, 
 
 Kontrast: Text mindestens 4,5:1 auf Grund und Fläche, Zustände mindestens 3:1. Was man antippen kann, erkennt man an grüner Schrift auf zarter Tönung, nicht nur an der Form. Farbe trägt nie allein eine Bedeutung.
 
-Schrift: SF Pro, Zahlen in Tabellenziffern. Abstände 4/8/12/16/24. Ecken 22 bei Flächen, 26 bei großen Knöpfen, kleine Knöpfe als Pill, das Brett 6. Tiefe nur an drei Stellen: Hauptaktion, Auswahl, Flächen auf dem Grund. Glas (`glassEffect`) nur für schwebende Leisten, nie auf Inhalten. Dynamic Type bis AX2, VoiceOver-Beschriftung für jedes Feld, Mindestziel 44 pt.
+Schrift: SF Pro, Zahlen in Tabellenziffern. Abstände 4/8/12/16/24. Ecken 22 bei Flächen, 26 beim Startbalken, 20 bei Haupt- und Nebenaktion (ein Rechteck mit runden Ecken, keine Pill), kleine Knöpfe als Pill, das Brett 6. Tiefe nur an drei Stellen: Hauptaktion, Auswahl, Sprechblase des Coachs. Dazu kommt das Holzbrett auf der Startseite als Gegenstand. Inhaltsflächen sind flach und ohne Rand, wie die Abschnitte in den Einstellungen. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Glas (`glassEffect`) nur für schwebende Leisten, nie auf Inhalten. Dynamic Type bis AX2, VoiceOver-Beschriftung für jedes Feld, Mindestziel 44 pt.
 
 ## Komponenten
 
@@ -50,21 +51,42 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, mit Bild `ChoiceTile` |
 | Inhalt gruppieren | `.panel()`, eigene tippbare Flächen `.outlined()` |
 | Zug | `MoveLabel`, im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
-| Coach | `CoachBubble`, Figur allein `CoachFigure` |
+| Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
+| Nutzer im Gespräch | `UserBubble`, vorgeschlagene Frage `SuggestedQuestion`, Antwortknöpfe `.compact` mit `.onUserSide()` |
+| Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
+| Brett mit Text zum Hochziehen | `BoardDrawer` |
 
 `.bordered` und `.tint(Color.ink)` an Schaltern und Reglern nicht verwenden, sie verlieren hell oder dunkel den Kontrast.
 
 **Coach-Figur:** ein Springer mit Gesicht, als eigene Zeichnung in vier Stimmungen (ruhig, denkt, freut sich, besorgt). Klein neben Hinweisen, mittelgroß, wenn der Coach durch die Partie führt, groß nur, wenn der Coach im Mittelpunkt steht. Sie erscheint nur, wo der Coach etwas sagt, und nimmt nie dem Brett oder der Bedienung den Platz.
 
+**Gespräch:** wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Tippt man auf eine Frage, wird sie an Ort und Stelle zur eigenen Nachricht. Ausnahme ist die laufende Partie: Dort bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
+
+**Sprache:** ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund.
+
+**Kopfleisten** sind durchsichtig, der Inhalt läuft darunter weich aus (`scrollEdgeEffectStyle(.soft)`). An Leisten am unteren Rand läuft er schon darüber aus (`.bottomBar()`), sonst schiene er durch die Knöpfe. Titel von Listen und Übersichten rollen mit dem Inhalt weg.
+
+## Bewegung
+
+Jede Bewegung erklärt einen Wechsel, sonst entfällt sie. Mit „Bewegung reduzieren“ wird überblendet.
+
+| Moment | Bewegung |
+| --- | --- |
+| Anfang zum ersten Zug | Die Karte gibt das Brett frei, die Coach-Figur wandert an ihren Platz |
+| Zug zum nächsten | Erst steht die Lage davor auf dem Brett, dann wird der Zug gespielt, dann erscheinen Pfeile. Der Text kommt aus der Richtung, in die man blättert |
+| Frage angetippt | Der Knopf färbt sich zur Nachricht, die Karte fährt hoch, bis die ganze Antwort zu lesen ist |
+| Neue Nachricht | gleitet von der Seite dessen herein, der spricht |
+| Fortschritt | Die Zahl zählt weiter |
+
 ## Bildschirme
 
 - **Einführung:** vier kurze Schritte, je eine Überschrift, ein Satz, eine Hauptaktion.
-- **Start:** Brettstatus oben (Name, Akku oder „Brett verbinden“), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
+- **Start:** Brettstatus (ohne Brett nur „Brett verbinden“, verbunden Name und Akku), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
 - **Neue Partie:** Umschalter Maia/Stockfish, Stärke als großer Wert mit Regler, Modellwahl bei Maia, Farbe (Weiß, Zufall, Schwarz), Hauptaktion.
 - **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann.
 - **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich Spieler und Gegner, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“.
-- **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Besseren Zug zeigen“. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
-- **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
-- Beide Analysen haben unten dieselbe Leiste: Schalter „Nur Highlights“ (Standard an), „Zurück“ und „Nächstes Highlight“ bzw. „Nächster Schritt“. Keine Pfeiltasten.
+- **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
+- **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
+- Beide Analysen haben unten dieselbe Leiste: „Zurück“ und „Nächstes Highlight“, am Anfang „Erstes Highlight“. Keine Pfeiltasten. Nur die vollständige Analyse hat dazu den Schalter „Nur Highlights“ (Standard an), ohne ihn heißt es „Nächster Zug“ bzw. „Erster Zug“. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
 - **Partien:** Liste, nach Monat.
 - **Einstellungen:** Brett, Partie, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.
