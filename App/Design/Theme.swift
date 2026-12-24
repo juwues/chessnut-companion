@@ -140,10 +140,10 @@ extension View {
     func bottomBar() -> some View {
         background {
             VStack(spacing: 0) {
-                LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom).frame(height: 24)
+                LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom).frame(height: 16)
                 Color.ground
             }
-            .padding(.top, -24)
+            .padding(.top, -16)
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
         }

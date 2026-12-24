@@ -122,6 +122,8 @@ struct TourControls: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.inkMuted)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .contentTransition(.numericText())
                     .animation(.snappy(duration: 0.25), value: progress)
                 Spacer()
