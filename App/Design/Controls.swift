@@ -6,8 +6,7 @@ import SwiftUI
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.75 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .pressable(configuration.isPressed, true)
     }
 }
 
@@ -18,13 +17,9 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .wideLabel()
             .foregroundStyle(Color.ground)
-            .background(Color.ink, in: .rect(cornerRadius: 14))
-            .contentShape(Rectangle())
+            .raised(.main, in: .rect(cornerRadius: 26, style: .continuous))
             .pressable(configuration.isPressed, isEnabled)
     }
 }
@@ -36,27 +31,26 @@ struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .foregroundStyle(Color.ink)
-            .outlined(14)
+            .wideLabel()
+            .tinted(configuration.role, in: .rect(cornerRadius: 26, style: .continuous))
             .pressable(configuration.isPressed, isEnabled)
     }
 }
 
-/// Kleine Aktion in einer Zeile, so breit wie ihr Text.
+/// Kleine Aktion in einer Zeile als Pill, wie „Laden“ im App Store.
 struct CompactButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 16)
-            .frame(minWidth: 44, minHeight: 44)
-            .foregroundStyle(configuration.role == .destructive ? Color.blunder : Color.ink)
-            .outlined(10)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 6)
+            .frame(minWidth: 44, minHeight: 36)
+            .tinted(configuration.role, in: .capsule)
+            // Sichtbar 36 pt hoch, tippbar 44.
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
             .pressable(configuration.isPressed, isEnabled)
     }
 }
@@ -68,7 +62,7 @@ struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(configuration.role == .destructive ? Color.blunder : Color.action)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
             .pressable(configuration.isPressed, isEnabled)
@@ -81,16 +75,28 @@ extension ButtonStyle where Self == CompactButtonStyle { static var compact: Com
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { .init() } }
 
 extension View {
-    /// Tippbare Fläche: der Rahmen trennt sie auch auf hellem Grund klar ab.
-    func outlined(_ radius: CGFloat = 14) -> some View {
-        background(Color.surface, in: .rect(cornerRadius: radius))
-            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Color.outline, lineWidth: 1) }
-            .contentShape(Rectangle())
+    /// Tippbare Fläche für eigene Kacheln und Eingabefelder.
+    func outlined(_ radius: CGFloat = 22) -> some View { panel(radius).contentShape(Rectangle()) }
+
+    /// Farbige Schrift auf zarter Tönung: das Zeichen für „hier kannst du tippen“.
+    func tinted(_ role: ButtonRole? = nil, in shape: some Shape) -> some View {
+        let color = role == .destructive ? Color.blunder : Color.action
+        return foregroundStyle(color)
+            .background(color.opacity(0.14), in: shape)
+            .contentShape(shape)
+    }
+
+    fileprivate func wideLabel() -> some View {
+        multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 52)
     }
 
     fileprivate func pressable(_ isPressed: Bool, _ isEnabled: Bool) -> some View {
         opacity(isEnabled ? (isPressed ? 0.75 : 1) : 0.4)
-            .animation(.easeOut(duration: 0.12), value: isPressed)
+            .scaleEffect(isPressed ? 0.98 : 1)
+            .animation(.spring(duration: 0.2), value: isPressed)
     }
 }
 
@@ -119,15 +125,15 @@ struct SegmentedChoice<Value: Hashable>: View {
                         .padding(.horizontal, 8)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(isSelected ? .white : Color.ink)
-                        .background(isSelected ? Color.active : .clear, in: .rect(cornerRadius: 10))
-                        .contentShape(Rectangle())
+                        .background { if isSelected { Color.clear.raised(.active, in: .capsule) } }
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(4)
-        .outlined()
+        .padding(3)
+        .background(Color.ink.opacity(0.09), in: .capsule)
         .animation(.easeOut(duration: 0.15), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }
@@ -144,16 +150,16 @@ struct ChoiceTile<Content: View>: View {
             content
                 .outlined()
                 .overlay {
-                    if isSelected { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.active, lineWidth: 3) }
+                    if isSelected { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.active, lineWidth: 3) }
                 }
                 .overlay(alignment: .topTrailing) {
                     if isSelected {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 10, weight: .heavy))
+                            .font(.system(size: 11, weight: .heavy))
                             .foregroundStyle(.white)
-                            .frame(width: 20, height: 20)
-                            .background(Color.active, in: .circle)
-                            .offset(x: 5, y: -5)
+                            .frame(width: 22, height: 22)
+                            .raised(.active, in: .circle)
+                            .offset(x: 4, y: -4)
                     }
                 }
         }

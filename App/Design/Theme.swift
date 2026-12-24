@@ -19,7 +19,9 @@ extension Color {
     static let mistake = Color("Mistake")
     static let blunder = Color("Blunder")
 
-    /// Rahmen von Bedienelementen, hebt sie vom Grund ab (mindestens 3:1).
+    /// Beschriftung von allem Tippbaren.
+    static let action = Color("Action")
+    /// Kräftige Linie, wo eine Markierung mindestens 3:1 braucht.
     static let outline = Color("Outline")
     /// Eingeschaltet oder ausgewählt. Weiße Schrift darauf ist lesbar.
     static let active = Color("Active")
@@ -60,7 +62,7 @@ extension MoveJudgement {
     }
 }
 
-/// Die eine Hauptaktion eines Bildschirms: heller Balken, links die Figur, rechts das Startfeld.
+/// Die eine Hauptaktion eines Bildschirms: gewölbter Balken, links die Figur, rechts das Startzeichen.
 struct MainBar: View {
     var piece: Piece?
     var title: String
@@ -71,29 +73,22 @@ struct MainBar: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                if let piece {
-                    Image(piece.imageName)
-                        .resizable().scaledToFit()
-                        .padding(4)
-                        .frame(width: 44, height: 44)
-                        .background(Color.darkSquare, in: .rect(cornerRadius: 8))
-                }
+                if let piece { PieceTile(piece: piece, size: 46) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
-                    if let subtitle { Text(subtitle).font(.subheadline).opacity(0.65) }
+                    if let subtitle { Text(subtitle).font(.subheadline).opacity(0.75) }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(Color.ink)
+                    .font(.system(size: 17, weight: .bold))
                     .frame(width: 44, height: 44)
-                    .background(Color.ground, in: .rect(cornerRadius: 8))
+                    .background(Color.ground.opacity(0.14), in: .circle)
             }
-            .padding(8)
-            .padding(.leading, piece == nil ? 8 : 0)
+            .padding(9)
+            .padding(.leading, piece == nil ? 12 : 0)
             .foregroundStyle(Color.ground)
-            .background(Color.ink, in: .rect(cornerRadius: 14))
+            .raised(.main, in: .rect(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
@@ -101,13 +96,66 @@ struct MainBar: View {
     }
 }
 
+/// Gewölbte Oberfläche: Verlauf von oben nach unten, Lichtkante, weicher Schatten.
+enum RaisedMaterial {
+    /// Hauptaktion: dunkel auf hellem, cremefarben auf dunklem Grund.
+    case main
+    /// Eingeschaltet oder ausgewählt.
+    case active
+
+    fileprivate var colors: [Color] {
+        switch self {
+        case .main: [Color("MainTop"), Color("MainBottom")]
+        case .active: [Color(red: 0x4F / 255, green: 0x84 / 255, blue: 0x47 / 255), Color(red: 0x3F / 255, green: 0x70 / 255, blue: 0x37 / 255)]
+        }
+    }
+
+    fileprivate var shadow: (opacity: Double, radius: CGFloat, y: CGFloat) {
+        switch self {
+        case .main: (0.22, 5, 3)
+        case .active: (0.22, 2, 1)
+        }
+    }
+}
+
 extension View {
-    /// Ruhige Fläche für Inhalte. Zum Tippen gibt es die Stile in Controls.swift.
-    func panel(_ radius: CGFloat = 14) -> some View { background(Color.surface, in: .rect(cornerRadius: radius)) }
+    func raised(_ material: RaisedMaterial, in shape: some InsettableShape) -> some View {
+        background {
+            shape
+                .fill(LinearGradient(colors: material.colors, startPoint: .top, endPoint: .bottom))
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0.04), .black.opacity(0.16)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                .shadow(color: .black.opacity(material.shadow.opacity), radius: material.shadow.radius, y: material.shadow.y)
+        }
+        .contentShape(shape)
+    }
+
+    /// Ruhige Fläche für Inhalte: hebt sich mit feiner Kante und weichem Schatten vom Grund ab.
+    /// Knöpfe haben eigene Stile in Controls.swift.
+    func panel(_ radius: CGFloat = 22) -> some View {
+        background { RoundedRectangle(cornerRadius: radius, style: .continuous).softSurface() }
+    }
+
+    /// Feld eines Schachbretts als Unterlage für Figuren.
+    func boardSquare(_ radius: CGFloat = 12) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0x8B / 255, green: 0xA4 / 255, blue: 0x80 / 255), Color(red: 0x6F / 255, green: 0x87 / 255, blue: 0x65 / 255)],
+                                     startPoint: .top, endPoint: .bottom))
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+        }
+    }
 
     func screen() -> some View {
         background(Color.ground.ignoresSafeArea())
             .foregroundStyle(Color.ink)
             .toolbarBackground(Color.ground, for: .navigationBar)
+    }
+}
+
+extension Shape {
+    func softSurface() -> some View {
+        fill(Color.surface)
+            .stroke(Color.hairline, lineWidth: 1)
+            .shadow(color: .black.opacity(0.07), radius: 8, y: 4)
     }
 }

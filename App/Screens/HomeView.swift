@@ -13,7 +13,7 @@ struct HomeView: View {
                     BoardView(placement: placement, bottom: isLive ? .white : shown?.playerSide ?? .white, lastMove: isLive ? nil : shown?.moves.last,
                               lit: model.hub.litSquares)
                         .padding(10)
-                        .background(Color(red: 0.24, green: 0.17, blue: 0.12), in: .rect(cornerRadius: 14))
+                        .background { woodenFrame }
                         .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : "Letzte Stellung")
@@ -39,6 +39,7 @@ struct HomeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: Route.settings) { Image(systemName: "gearshape") }
                     .accessibilityLabel("Einstellungen")
+                    .tint(Color.ink)
             }
         }
     }
@@ -51,14 +52,21 @@ struct HomeView: View {
         return (try? shown?.game().placement) ?? .start
     }
 
+    private var woodenFrame: some View {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: .top, endPoint: .bottom))
+            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+            .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
+    }
+
     private var recentGames: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Letzte Partien").font(.headline)
                 Spacer()
                 NavigationLink("Alle", value: Route.games)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkMuted)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.action)
                     .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             }
             VStack(spacing: 0) {
