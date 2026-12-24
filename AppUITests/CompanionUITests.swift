@@ -19,6 +19,11 @@ final class CompanionUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Bilder dicht hintereinander, um Übergänge zu beurteilen.
+    private func burst(_ name: String) {
+        for step in 1...8 { shoot("\(name)-\(step)") }
+    }
+
     private func button(_ app: XCUIApplication, _ start: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
@@ -161,10 +166,13 @@ final class CompanionUITests: XCTestCase {
         sleep(1)
         XCTAssertEqual(card.frame.minY, resting, accuracy: 2)
         better.tap()
-        XCTAssertTrue(app.staticTexts["Das wäre besser gewesen"].waitForExistence(timeout: 5))
+        let toggle = app.buttons["Gespielten Zug zeigen"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         sleep(2)
         shoot("10b-coach-besserer-zug")
-        app.buttons["Gespielten Zug zeigen"].tap()
+        // Die Karte fährt so weit hoch, dass die ganze Antwort über der Leiste steht.
+        XCTAssertLessThan(toggle.frame.maxY, next.frame.minY)
+        toggle.tap()
         XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
         for _ in 0..<6 where next.exists { next.tap() }
         app.buttons["Zum Abschluss"].tap()
@@ -243,11 +251,13 @@ final class CompanionUITests: XCTestCase {
         sleep(1)
         shoot("42-hell-coach-anfang")
         app.buttons["Erstes Highlight"].tap()
+        burst("42-uebergang")
         sleep(2)
         shoot("43-hell-coach-highlight")
         let better = app.buttons["Was wäre besser gewesen?"], next = app.buttons["Nächstes Highlight"]
         for _ in 0..<5 where !better.exists && next.exists { next.tap(); sleep(1) }
         better.tap()
+        burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")
         app.navigationBars.buttons.firstMatch.tap()

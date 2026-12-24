@@ -9,12 +9,14 @@ struct AnalysisView: View {
     var session: ReviewSession
     @State private var hasCoach = false
     @State private var isAsking = false
+    /// Zählt nur die Knöpfe mit: Wer in der Zugtabelle tippt, soll seine Stelle dort behalten.
+    @State private var page = 0
 
     private var side: Side { session.record.playerSide }
 
     var body: some View {
         let moment = hasCoach ? session.shownMoment : nil
-        BoardDrawer(focus: session.focus(on: moment, showsBetter: false), bottom: side) {
+        BoardDrawer(focus: session.focus(on: moment, showsBetter: false), bottom: side, page: AnyHashable(page)) {
             ReviewBoard(session: session, moment: moment, showsBetter: false)
         } content: {
             shownMove
@@ -28,7 +30,7 @@ struct AnalysisView: View {
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if !isAsking { TourControls(session: session, finishTitle: "Von vorn") { session.tour.restart() } }
+            if !isAsking { TourControls(session: session, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: { page += 1 }) }
         }
         .screen()
         .navigationTitle("Analyse")
@@ -41,8 +43,9 @@ struct AnalysisView: View {
     @ViewBuilder private var shownMove: some View {
         if let move = session.shownMove {
             VStack(alignment: .leading, spacing: 8) {
-                MoveHeading(session: session, move: move, showsBetter: false)
-                if let advice = session.betterAdvice, move.judgement.color != nil { CoachParagraphs(advice) }
+                MoveHeading(session: session, move: move)
+                // Ist der Coach da, sagt er es selbst.
+                if !hasCoach, let advice = betterAdvice(for: move) { CoachParagraphs(advice) }
                 if let text = detail(move) {
                     Text(text).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
@@ -51,6 +54,8 @@ struct AnalysisView: View {
             Text("Grundstellung").font(.body.weight(.semibold))
         }
     }
+
+    private func betterAdvice(for move: ReviewedMove) -> String? { move.judgement.color == nil ? nil : session.betterAdvice }
 
     private func detail(_ move: ReviewedMove) -> String? {
         var parts: [String] = []
@@ -84,6 +89,7 @@ struct AnalysisView: View {
             if let moment = session.shownMoment {
                 CoachBubble(mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment)) {
                     CoachParagraphs(moment.message.text)
+                    if let move = session.shownMove, let advice = betterAdvice(for: move) { CoachParagraphs(advice) }
                 }
             } else {
                 CoachBubble { CoachParagraphs(session.summary ?? "") }

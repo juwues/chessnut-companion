@@ -15,8 +15,8 @@ struct CoachPanel: View {
                 CoachBubble(mood: mood(talk)) {
                     if talk.isOpen { conversation(talk) } else { nudge(talk) }
                 }
-                .transition(.fromCoach)
-                if talk.isOpen { answers(talk).padding(.top, 8).transition(.fromUser) }
+                .transition(.fromCoach(isReduced: reduceMotion))
+                if talk.isOpen { answers(talk).padding(.top, 8).transition(.fromUser(isReduced: reduceMotion)) }
             } else if session.hintFailed {
                 Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted)
             }

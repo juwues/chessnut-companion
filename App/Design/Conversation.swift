@@ -36,6 +36,31 @@ struct UserBubble: View {
     }
 }
 
+/// Vorgeschlagene Frage. Antippen macht daraus die Nachricht des Nutzers, an derselben Stelle und in derselben Form.
+struct SuggestedQuestion: View {
+    var text: String
+    var isAsked: Bool
+    var ask: () -> Void
+
+    var body: some View {
+        Button(action: ask) {
+            Text(text)
+                .foregroundStyle(isAsked ? .white : Color.action)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .background(isAsked ? Color.active : Color.action.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+        .disabled(isAsked)
+        .accessibilityLabel(isAsked ? "Du: \(text)" : text)
+        .padding(.leading, 48)
+        .onUserSide()
+    }
+}
+
 extension View {
     /// Antwortmöglichkeiten des Nutzers stehen auf seiner Seite.
     func onUserSide() -> some View { frame(maxWidth: .infinity, alignment: .trailing) }
@@ -43,6 +68,10 @@ extension View {
 
 extension AnyTransition {
     /// Jede Nachricht kommt von der Seite dessen, der spricht.
-    static var fromCoach: AnyTransition { .asymmetric(insertion: .opacity.combined(with: .offset(x: -24)), removal: .opacity) }
-    static var fromUser: AnyTransition { .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity) }
+    static func fromCoach(isReduced: Bool) -> AnyTransition { sliding(isReduced ? 0 : -24) }
+    static func fromUser(isReduced: Bool) -> AnyTransition { sliding(isReduced ? 0 : 24) }
+
+    private static func sliding(_ x: CGFloat) -> AnyTransition {
+        .asymmetric(insertion: .opacity.combined(with: .offset(x: x)), removal: .opacity)
+    }
 }

@@ -40,6 +40,16 @@ import Testing
         #expect(shows(window, 140, "d8"))
     }
 
+    /// Bis fünfeinhalb Reihen bleibt das Brett in voller Größe, der Text rückt dafür nach unten.
+    @Test(arguments: [(["g8", "f6"], 3.5), (["c8", "g4"], 5.5), (["e2", "e3"], 3.5), (["d1", "d8"], 5.5), ([], 3.5)])
+    func asksForEnoughRows(squares: [String], rows: Double) {
+        let squares = squares.compactMap { Square($0) }
+        #expect(BoardWindow.rows(for: squares) == rows)
+        if rows < 5.5 || squares == [Square("c8")!, Square("g4")!] {
+            #expect(BoardWindow(side: 320, height: rows * 40, around: squares, bottom: .black).scale == 1)
+        }
+    }
+
     /// Beim Ziehen darf nichts springen.
     @Test func changesSteadily() {
         var last = window(320, "b7", "d5")

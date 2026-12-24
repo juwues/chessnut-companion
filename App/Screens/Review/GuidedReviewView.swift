@@ -20,24 +20,34 @@ struct GuidedReviewView: View {
     /// Was gerade zu sehen ist. Folgt dem Rundgang mit einer Bewegung.
     @State private var stop = ReviewTour.Stop.start
     @State private var isGoingBack = false
+    /// Der letzte Wechsel begann am Anfang oder Ende, wo kein Brett zu sehen ist.
+    @State private var comesFromEdge = true
+    /// Lage von Frage und Antwort auf der Karte.
+    @State private var answerFrame: CGRect?
     @Namespace private var coachStage
 
     var body: some View {
         BoardDrawer(showsBoard: showsBoard, focus: session.focus(on: moment, showsBetter: showsBetter), bottom: session.record.playerSide,
-                    page: AnyHashable(stop), answer: hasAskedForBetter ? AnyHashable(stop) : nil) {
+                    page: AnyHashable(stop), answer: answerFrame) {
             ReviewBoard(session: session, moment: moment, showsBetter: showsBetter)
         } content: {
-            VStack(alignment: .leading, spacing: 16) {
-                switch stop {
-                case .start: opening
-                case .end: closing
-                case .move: step
+            // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
+            ZStack(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 16) {
+                    switch stop {
+                    case .start: opening
+                    case .end: closing
+                    case .move: step
+                    }
                 }
+                .id(stop)
+                .transition(turn)
             }
-            .id(stop)
-            .transition(turn)
+            .overlay(alignment: .topLeading) { if !reduceMotion { TravellingCoach(stage: coachStage, mood: mood) } }
         }
-        .environment(\.coachStage, reduceMotion ? nil : coachStage)
+        // Bei reduzierter Bewegung blendet die Karte über, statt zu gleiten.
+        .id(reduceMotion && showsBoard)
+        .transition(.opacity)
         .safeAreaBar(edge: .bottom, spacing: 0) {
             if !isAsking { TourControls(session: session, finishTitle: "Fertig") { dismiss() } }
         }
@@ -48,10 +58,12 @@ struct GuidedReviewView: View {
         .onDisappear { session.tour.restart() }
         .onChange(of: session.tour.stop, initial: true) { old, new in
             isGoingBack = order(new) < order(old)
+            comesFromEdge = old == .start || old == .end
             withAnimation(.smooth(duration: reduceMotion ? 0.2 : 0.5)) {
                 stop = new
                 showsBetter = false
                 hasAskedForBetter = false
+                answerFrame = nil
                 moment = session.shownMoment
             }
         }
@@ -59,11 +71,27 @@ struct GuidedReviewView: View {
 
     private var showsBoard: Bool { if case .move = stop { true } else { false } }
 
-    /// Der Text zum nächsten Zug kommt von rechts, zurück geht es von links. Am Anfang und Ende trägt die Karte die Bewegung.
+    /// Der Text zum nächsten Zug kommt von rechts, zurück geht es von links.
+    /// Bewegt sich die ganze Karte, wartet er, bis die Figur an ihrem Platz ist.
     private var turn: AnyTransition {
-        guard !reduceMotion, showsBoard else { return .opacity }
-        return .asymmetric(insertion: .opacity.combined(with: .offset(x: isGoingBack ? -32 : 32)), removal: .opacity)
+        if reduceMotion { return .opacity }
+        let removal = AnyTransition.opacity.animation(.easeOut(duration: 0.15))
+        guard showsBoard, !comesFromEdge else {
+            return .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25).delay(0.2)), removal: removal)
+        }
+        return .asymmetric(insertion: .opacity.combined(with: .offset(x: isGoingBack ? -32 : 32)), removal: removal)
     }
+
+    private var mood: CoachMood {
+        switch stop {
+        case .start: session.reportState == .loading ? .thinking : .calm
+        case .move: session.shownHighlight?.kind.mood ?? .calm
+        case .end: .pleased
+        }
+    }
+
+    /// Platz für die wandernde Figur, oder die Figur selbst, wenn sie nicht wandern soll.
+    private var figureStage: Namespace.ID? { reduceMotion ? nil : coachStage }
 
     private func order(_ stop: ReviewTour.Stop) -> Int {
         switch stop {
@@ -76,13 +104,14 @@ struct GuidedReviewView: View {
     // MARK: - Anfang und Ende
 
     @ViewBuilder private var opening: some View {
-        CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: "Gehen wir deine Partie durch") {
+        CoachBubble(style: .large, mood: mood, title: "Gehen wir deine Partie durch") {
             // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
             if let summary = session.claudeReport?.summary, summary != session.verdict?.text {
                 CoachParagraphs(summary).transition(.opacity)
             }
             Text(outlook).fixedSize(horizontal: false, vertical: true)
         }
+        .environment(\.coachStage, figureStage)
         .animation(.easeInOut(duration: 0.3), value: session.claudeReport)
         switch session.reportState {
         case .loading:
@@ -113,14 +142,21 @@ struct GuidedReviewView: View {
             (kinds.count { $0 == .missedChance }, "eine verpasste Chance", "verpasste Chancen"),
             (kinds.count { $0 == .refinement }, "eine kleine Verbesserung", "kleine Verbesserungen"),
         ]
-        let parts = groups.filter { $0.count > 0 }.map { $0.count == 1 ? $0.one : "\($0.count) \($0.many)" }
+        let parts = groups.filter { $0.count > 0 }.map { $0.count == 1 ? $0.one : "\(Self.word($0.count)) \($0.many)" }
         return "Ich zeige dir \(parts.formatted(.list(type: .and).locale(Locale(identifier: "de_DE"))))."
     }
 
+    /// Bis zwölf schreibt man Zahlen im Fließtext aus.
+    private static func word(_ count: Int) -> String {
+        let words = ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
+        return words.indices.contains(count) ? words[count] : "\(count)"
+    }
+
     @ViewBuilder private var closing: some View {
-        CoachBubble(style: .large, mood: .pleased, title: "Das nimmst du mit") {
+        CoachBubble(style: .large, mood: mood, title: "Das nimmst du mit") {
             CoachParagraphs(session.report?.training ?? "")
         }
+        .environment(\.coachStage, figureStage)
         QuestionSection(session: session, isAsking: $isAsking)
     }
 
@@ -128,38 +164,41 @@ struct GuidedReviewView: View {
 
     @ViewBuilder private var step: some View {
         if let move = session.shownMove {
-            MoveHeading(session: session, move: move, showsBetter: showsBetter)
-            CoachBubble(style: .guide, mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment)) {
+            MoveHeading(session: session, move: move)
+            CoachBubble(style: .guide, mood: mood, title: session.bubbleTitle(moment)) {
                 CoachParagraphs(moment?.message.text ?? "")
             }
+            .environment(\.coachStage, figureStage)
             if let advice = session.betterAdvice { better(advice) }
             QuestionSection(session: session, isAsking: $isAsking)
         }
     }
 
     /// Die Frage nach dem besseren Zug ist eine Nachricht des Nutzers, der Coach antwortet darunter.
-    @ViewBuilder private func better(_ advice: String) -> some View {
-        if hasAskedForBetter {
-            UserBubble(text: Self.betterQuestion).transition(.fromUser)
-            CoachBubble(mood: .pleased) { CoachParagraphs(advice) }
-                .transition(.fromCoach)
-                // Nur die führende Figur wandert von Zug zu Zug.
-                .environment(\.coachStage, nil)
-            Button(showsBetter ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") {
-                withAnimation(.smooth(duration: 0.3)) { showsBetter.toggle() }
-            }
-            .buttonStyle(.compact)
-            .onUserSide()
-        } else {
-            Button(Self.betterQuestion) {
+    /// Die Überschrift bleibt beim gespielten Zug, sonst bezöge sich die erste Nachricht plötzlich auf den besseren.
+    private func better(_ advice: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SuggestedQuestion(text: Self.betterQuestion, isAsked: hasAskedForBetter) {
                 withAnimation(.smooth(duration: 0.4)) {
                     hasAskedForBetter = true
                     showsBetter = true
                 }
             }
-            .buttonStyle(.compact)
-            .onUserSide()
+            if hasAskedForBetter {
+                CoachBubble(mood: .pleased) { CoachParagraphs(advice) }
+                    // Erst wenn das Eingabefeld Platz gemacht hat, sonst liegen beide übereinander.
+                    .transition(.fromCoach(isReduced: reduceMotion).animation(.smooth(duration: 0.25).delay(0.2)))
+                Button(showsBetter ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") {
+                    withAnimation(.smooth(duration: 0.3)) { showsBetter.toggle() }
+                }
+                .buttonStyle(.compact)
+                .onUserSide()
+                .transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.3)))
+            }
         }
+        .onGeometryChange(for: CGRect?.self) { [hasAskedForBetter] in
+            hasAskedForBetter ? $0.frame(in: .drawerText) : nil
+        } action: { answerFrame = $0 }
     }
 
     private static let betterQuestion = "Was wäre besser gewesen?"

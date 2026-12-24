@@ -70,6 +70,7 @@ struct ReviewOverviewView: View {
         .disabled(session.state != .done)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .bottomBar()
     }
 
     @ViewBuilder private var share: some View {

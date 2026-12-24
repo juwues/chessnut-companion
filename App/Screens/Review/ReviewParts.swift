@@ -47,7 +47,8 @@ struct ReviewBoard: View {
         let isStep = !target.isBetter && !from.isBetter && abs(target.ply - from.ply) == 1
         if target.ply > 0, !isStep {
             shown = Shown(ply: target.ply - 1, isBetter: false)
-            try? await Task.sleep(for: .milliseconds(600))
+            // Kommt das Brett gerade erst ins Bild, braucht das Auge länger für die Lage davor.
+            try? await Task.sleep(for: .milliseconds(from.ply == 0 ? 900 : 600))
             guard !Task.isCancelled else { return }
         }
         shown = target
@@ -82,32 +83,24 @@ extension ReviewSession {
 struct MoveHeading: View {
     var session: ReviewSession
     var move: ReviewedMove
-    var showsBetter: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(caption).font(.subheadline.weight(.semibold)).foregroundStyle(color)
-            if showsBetter, let better = session.betterMove {
-                MoveLabel(better, detail: detail)
-            } else {
-                MoveLabel(MoveWording(session.game.moves[move.ply]), detail: detail)
-            }
+            MoveLabel(MoveWording(session.game.moves[move.ply]), detail: "Zug \(session.game.moves[move.ply].number)")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var detail: String { "Zug \(session.game.moves[move.ply].number)" }
     private var isPlayer: Bool { move.side == session.record.playerSide }
 
     private var caption: String {
-        if showsBetter { return "Das wäre besser gewesen" }
         if let highlight = session.shownHighlight { return highlight.kind.title }
         return "\(isPlayer ? "Du" : session.record.opponent.displayName): \(move.judgement.title)"
     }
 
     private var color: Color {
-        if showsBetter { return .good }
-        return session.shownHighlight?.kind.color ?? move.judgement.color ?? .inkMuted
+        session.shownHighlight?.kind.color ?? move.judgement.color ?? .inkMuted
     }
 }
 
@@ -117,6 +110,8 @@ struct TourControls: View {
     /// Hauptknopf am Ende des Wegs.
     var finishTitle: String
     var finish: () -> Void
+    /// Nach jedem Tipp auf einen der beiden Knöpfe.
+    var onStep: () -> Void = {}
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -134,7 +129,7 @@ struct TourControls: View {
             }
             .frame(minHeight: 44)
             HStack(spacing: 8) {
-                Button("Zurück") { session.tour.goBack() }
+                Button("Zurück") { session.tour.goBack(); onStep() }
                     .buttonStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -143,12 +138,17 @@ struct TourControls: View {
                 if tour.next == nil {
                     Button(finishTitle, action: finish).buttonStyle(.primary)
                 } else {
-                    Button(nextTitle) { session.tour.advance() }.buttonStyle(.primary)
+                    Button { session.tour.advance(); onStep() } label: {
+                        // Zwei überblendete Beschriftungen wären kurz unleserlich.
+                        Text(nextTitle).contentTransition(.identity).transaction { $0.animation = nil }
+                    }
+                    .buttonStyle(.primary)
                 }
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .bottomBar()
         .onChange(of: tour.highlightsOnly) { _, value in model.settings.highlightsOnly = value }
         .sensoryFeedback(.selection, trigger: tour.stop)
     }
@@ -177,12 +177,13 @@ struct QuestionSection: View {
     @Binding var isAsking: Bool
     @State private var question = ""
     @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if session.canAsk {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(session.answers.filter { $0.ply == session.ply }) { answer in
-                    UserBubble(text: answer.question).transition(.fromUser)
+                    UserBubble(text: answer.question).transition(.fromUser(isReduced: reduceMotion))
                     CoachBubble(mood: answer.message == nil && answer.error == nil ? .thinking : .calm) {
                         if let message = answer.message {
                             CoachParagraphs(message.text)
@@ -192,10 +193,10 @@ struct QuestionSection: View {
                             ProgressView().controlSize(.small).accessibilityLabel("Coach denkt nach")
                         }
                     }
-                    .transition(.fromCoach)
+                    .transition(.fromCoach(isReduced: reduceMotion))
                 }
                 HStack(spacing: 8) {
-                    TextField("Frag den Coach", text: $question, axis: .vertical)
+                    TextField("Frag den Coach", text: $question, prompt: Text("Frag den Coach").foregroundStyle(Color.inkMuted), axis: .vertical)
                         .focused($isFocused)
                         .lineLimit(1...4)
                         .padding(.horizontal, 16)

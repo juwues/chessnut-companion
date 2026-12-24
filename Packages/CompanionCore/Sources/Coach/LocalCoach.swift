@@ -194,7 +194,8 @@ public enum LocalCoach {
         case (_, 40..., false): "Damit ist für dich wieder mehr drin."
         case (_, _, false): "Damit stehst du jetzt besser."
         }
-        return Problem(lapse: .unclear, title: facts.winBefore >= 60 ? "Vorteil abgegeben" : "Es wäre besser gegangen",
+        // Ohne Überschrift: Mehr als dieser Satz ließe sich nicht belegen.
+        return Problem(lapse: .unclear, title: "",
                        teaser: "Hier gäbe es einen stärkeren Zug.", text: text, annotation: .none)
     }
 

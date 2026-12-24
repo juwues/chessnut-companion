@@ -14,8 +14,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
     var bottom: Side
     /// Wechselt er, beginnt der Text wieder oben. Die Karte bleibt, wo der Nutzer sie hingezogen hat.
     var page: AnyHashable?
-    /// Wechselt er auf einen Wert, fährt die Karte hoch, damit die neue Antwort lesbar ist.
-    var answer: AnyHashable?
+    /// Lage einer neuen Antwort in `.drawerText`. Erscheint sie, fährt die Karte hoch, bis sie ganz zu lesen ist.
+    var answer: CGRect?
     @ViewBuilder var board: Board
     @ViewBuilder var content: Content
 
@@ -26,13 +26,24 @@ struct BoardDrawer<Board: View, Content: View>: View {
 
     private static var gap: CGFloat { 8 }
     private static var lip: CGFloat { 28 }
+    /// So weit läuft der Text unter der Kante aus. In Ruhe muss er darunter beginnen.
+    private static var fade: CGFloat { 10 }
+
+    /// Alles, worauf die Karte mit einer Fahrt reagiert. Zusammen, damit nicht zwei Fahrten zugleich starten.
+    private struct Cue: Equatable {
+        var page: AnyHashable?
+        var answer: CGRect?
+        var travel: CGFloat
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            let side = min(proxy.size.width * 0.76, proxy.size.height * 0.56, 420)
+            // Auf kleinen iPhones muss unter dem Brett die erste Nachricht samt Antwortknopf Platz haben.
+            let share = typeSize.isAccessibilitySize ? 0.34 : 0.48
+            let side = min(proxy.size.width * 0.76, proxy.size.height * share, 420)
             let stage = showsBoard ? side + 2 * Self.gap : 0
             // Bei sehr großer Schrift zählt jede Zeile, dann darf das Brett ganz weichen.
-            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * 3.5 / 8 + 2 * Self.gap
+            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * BoardWindow.rows(for: focus) / 8 + 2 * Self.gap
             let travel = stage - strip
             let height = max(strip, stage - offset)
             ZStack(alignment: .top) {
@@ -41,8 +52,9 @@ struct BoardDrawer<Board: View, Content: View>: View {
                         Color.clear.frame(height: stage)
                         VStack(alignment: .leading, spacing: 16) { content }
                             .padding(.horizontal, 16)
-                            .padding(.top, Self.lip)
+                            .padding(.top, Self.lip + Self.fade)
                             .padding(.bottom, 16)
+                            .coordinateSpace(.drawerText)
                             .frame(maxWidth: .infinity, minHeight: proxy.size.height - strip, alignment: .topLeading)
                             .background(Color.ground)
                             .overlay(alignment: .top) { if showsBoard { grip(isRaised: offset > travel / 2, travel: travel) } }
@@ -66,8 +78,19 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 // Wischen auf dem Brett bewegt die Karte.
                 .allowsHitTesting(false)
             }
-            .onChange(of: page) { scroll(to: offset > travel / 2 ? travel : 0) }
-            .onChange(of: answer) { _, new in if new != nil, offset < travel { scroll(to: travel) } }
+            .onChange(of: Cue(page: page, answer: answer, travel: travel)) { old, new in
+                let isRaised = old.travel > 0 && offset > old.travel / 2
+                if new.page != old.page {
+                    scroll(to: isRaised ? new.travel : 0)
+                } else if old.answer == nil, let answer = new.answer {
+                    // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
+                    let end = answer.maxY + 12 - (proxy.size.height - strip)
+                    scroll(to: new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end)))
+                } else if new.travel != old.travel, isRaised {
+                    // Der Ausschnitt wurde höher oder niedriger, der Text bleibt an der Kante stehen.
+                    scroll(to: max(0, offset + new.travel - old.travel))
+                }
+            }
         }
         // Unter der Leiste am unteren Rand geht die Karte weiter.
         .background(Color.ground.ignoresSafeArea())
@@ -86,6 +109,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
             .offset(y: -window.top)
             .frame(width: side * window.scale, height: min(side * window.scale, height), alignment: .top)
             .clipShape(.rect(cornerRadius: 6))
+            // Helle Felder haben fast die Farbe des Hintergrunds.
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.outline.opacity(0.45), lineWidth: 1) }
             .opacity(showsBoard ? 1 : 0)
             .accessibilityHidden(!showsBoard || height < side / 8)
     }
@@ -102,16 +127,21 @@ struct BoardDrawer<Board: View, Content: View>: View {
             .background(alignment: .top) { Color.stage.frame(height: 22) }
             // Der Text soll unter der Kante auslaufen, nicht abgeschnitten wirken.
             .overlay(alignment: .bottom) {
-                LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 10).offset(y: 10)
+                LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Self.fade).offset(y: Self.fade)
             }
     }
 
     private func grip(isRaised: Bool, travel: CGFloat) -> some View {
-        Button { scroll(to: isRaised ? 0 : travel) } label: { Color.clear.frame(maxWidth: .infinity).frame(height: 36).contentShape(Rectangle()) }
+        Button { scroll(to: isRaised ? 0 : travel) } label: { Color.clear.frame(maxWidth: .infinity).frame(height: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(isRaised ? "Ganzes Brett zeigen" : "Mehr Platz zum Lesen")
             .accessibilityIdentifier("karte")
     }
+}
+
+extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
+    /// Text auf der Karte, von ihrer Oberkante an.
+    static var drawerText: NamedCoordinateSpace { .named("drawerText") }
 }
 
 /// Lässt die Karte nur ganz unten oder ganz oben zur Ruhe kommen. Weiter unten rollt der Text frei.

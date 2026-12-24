@@ -20,6 +20,12 @@ struct IntroView: View {
                 page(.coach) { CoachPage() }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            // Längere Seiten laufen über den Knöpfen aus, statt mitten in der Zeile abzureißen.
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 24)
+                    .allowsHitTesting(false)
+            }
             footer.padding(16)
         }
         .background(Color.ground.ignoresSafeArea())
@@ -33,6 +39,7 @@ struct IntroView: View {
                 .frame(maxWidth: 560, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .padding(16)
+                .padding(.bottom, 8)
         }
         .scrollBounceBehavior(.basedOnSize)
         .tag(step)
@@ -208,7 +215,7 @@ private struct CoachPage: View {
         .padding(16)
         .panel()
         if !model.hasClaudeKey {
-            Text("Das alles geht ohne Anmeldung. Mit deinem eigenen Claude-Schlüssel erklärt der Coach ausführlicher und beantwortet Fragen. Den Schlüssel trägst du ein, wann du magst: unter Einstellungen, Coach.")
+            Text("Das alles geht ohne Anmeldung. Mit einem eigenen Claude-Schlüssel beantwortet der Coach später auch deine Fragen.")
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(16)

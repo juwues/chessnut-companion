@@ -83,7 +83,7 @@ struct HomeView: View {
 
 /// Verbindung zum Brett. Ohne Brett nur der Knopf, ein Name steht hier erst, wenn die App weiß, welches es ist.
 struct BoardStatusRow: View {
-    /// Wo der Knopf steht, solange kein Brett verbunden ist.
+    /// Mittig unter dem Brett, linksbündig in einer Liste.
     var alignment = Alignment.leading
 
     @Environment(AppModel.self) private var model
@@ -102,7 +102,7 @@ struct BoardStatusRow: View {
 
     private var status: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: alignment.horizontal, spacing: 2) {
                 Text(name ?? model.hub.state.text).font(.headline)
                 if name != nil { Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted) }
                 if model.hub.state.isConnected, model.hub.isRotated {
@@ -111,11 +111,13 @@ struct BoardStatusRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .multilineTextAlignment(alignment == .center ? .center : .leading)
             .accessibilityElement(children: .combine)
-            Spacer()
+            if alignment != .center { Spacer() }
             if model.hub.state.isBusy { ProgressView() }
             if let button { button.buttonStyle(.compact) }
         }
+        .frame(maxWidth: .infinity, alignment: alignment)
     }
 
     private var name: String? {
