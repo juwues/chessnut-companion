@@ -32,6 +32,8 @@ struct AnalysisView: View {
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if session.record.report != nil { hasCoach = true } }
+        // Beide Wege teilen sich den Rundgang, der nächste soll wieder vorn beginnen.
+        .onDisappear { session.tour.restart() }
     }
 
     @ViewBuilder private var shownMove: some View {

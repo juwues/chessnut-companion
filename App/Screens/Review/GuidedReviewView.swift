@@ -29,6 +29,7 @@ struct GuidedReviewView: View {
         .navigationTitle("Mit dem Coach")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.requestReport() }
+        .onDisappear { session.tour.restart() }
         .onChange(of: session.tour.stop, initial: true) {
             showsBetter = false
             moment = session.shownMoment

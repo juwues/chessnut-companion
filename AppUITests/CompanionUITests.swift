@@ -158,7 +158,13 @@ final class CompanionUITests: XCTestCase {
         sleep(1)
         shoot("10c-coach-ende")
         app.buttons["Fertig"].tap()
-        XCTAssertTrue(app.buttons["Vollständige Analyse"].waitForExistence(timeout: 5))
+        // Beide Wege öffnen sich zuverlässig und beginnen jedes Mal wieder vorn.
+        for way in ["Vollständige Analyse", "Mit dem Coach durchgehen", "Vollständige Analyse", "Mit dem Coach durchgehen"] {
+            XCTAssertTrue(app.buttons[way].waitForExistence(timeout: 5))
+            app.buttons[way].tap()
+            XCTAssertTrue(next.waitForExistence(timeout: 5), way)
+            app.navigationBars.buttons.firstMatch.tap()
+        }
     }
 
     /// Klassische Analyse: Schrittweite umschalten, Coach dazuholen, Zug aus der Tabelle wählen.

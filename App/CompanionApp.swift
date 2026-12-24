@@ -17,9 +17,6 @@ struct CompanionApp: App {
                     if phase == .active { model.syncUploads() }
                 }
         }
-        .onChange(of: model.path) { _, path in
-            if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
-        }
     }
 }
 
@@ -68,6 +65,9 @@ struct RootView: View {
                         if let review = model.review(for: id) { GuidedReviewView(session: review) }
                     }
                 }
+        }
+        .onChange(of: model.path) { _, path in
+            if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
         }
         .fullScreenCover(isPresented: $model.isShowingIntro) {
             // Der Schalterstil des Hauptfensters kommt hier nicht an.

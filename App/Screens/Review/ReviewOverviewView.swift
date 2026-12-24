@@ -62,16 +62,8 @@ struct ReviewOverviewView: View {
 
     private var ways: some View {
         VStack(spacing: 8) {
-            Button("Mit dem Coach durchgehen") {
-                session.tour.restart()
-                model.path.append(.guidedReview(record.id))
-            }
-            .buttonStyle(.primary)
-            Button("Vollständige Analyse") {
-                session.tour.restart()
-                model.path.append(.analysis(record.id))
-            }
-            .buttonStyle(.secondary)
+            NavigationLink("Mit dem Coach durchgehen", value: Route.guidedReview(record.id)).buttonStyle(.primary)
+            NavigationLink("Vollständige Analyse", value: Route.analysis(record.id)).buttonStyle(.secondary)
         }
         .disabled(session.state != .done)
         .padding(.horizontal, 16)
