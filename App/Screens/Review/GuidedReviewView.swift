@@ -99,7 +99,7 @@ struct GuidedReviewView: View {
     @ViewBuilder private var step: some View {
         if let move = session.shownMove {
             MoveHeading(session: session, move: move, showsBetter: showsBetter)
-            CoachBubble(mood: showsBetter ? .pleased : session.shownHighlight?.kind.mood ?? .calm, title: showsBetter ? nil : session.bubbleTitle(moment)) {
+            CoachBubble(style: .guide, mood: showsBetter ? .pleased : session.shownHighlight?.kind.mood ?? .calm, title: showsBetter ? nil : session.bubbleTitle(moment)) {
                 Text((showsBetter ? session.reasonForBetterMove : moment?.message.text) ?? "").fixedSize(horizontal: false, vertical: true)
             }
             .animation(.easeInOut(duration: 0.25), value: showsBetter)

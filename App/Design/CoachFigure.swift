@@ -33,6 +33,8 @@ struct CoachFigure: View {
 enum CoachBubbleStyle {
     /// Kleine Figur links, für Hinweise neben anderem Inhalt.
     case compact
+    /// Wie `compact`, aber mit größerer Figur: Der Coach führt, das Brett bleibt daneben im Blick.
+    case guide
     /// Große Figur über der Blase, wenn der Coach im Mittelpunkt steht.
     case large
 }
@@ -41,17 +43,20 @@ enum CoachBubbleStyle {
 struct CoachBubble<Content: View>: View {
     var style: CoachBubbleStyle = .compact
     var mood: CoachMood = .calm
-    /// Bei `.large` neben der Figur, bei `.compact` als erste Zeile in der Blase.
+    /// Bei `.large` neben der Figur, sonst als erste Zeile in der Blase.
     var title: String?
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
             switch style {
-            case .compact:
+            case .compact, .guide:
+                // Bei sehr großer Schrift braucht der Text die Breite nötiger als die Figur.
+                let size: CGFloat = style == .guide && !typeSize.isAccessibilitySize ? 76 : 48
                 HStack(alignment: .top, spacing: 12) {
-                    CoachFigure(size: 48, mood: mood)
-                    bubble(.leading(24)) {
+                    CoachFigure(size: size, mood: mood)
+                    bubble(.leading(size / 2), minHeight: size) {
                         if let title { heading(title).font(.headline) }
                         content
                     }
@@ -74,11 +79,13 @@ struct CoachBubble<Content: View>: View {
         Text(text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
     }
 
-    private func bubble(_ tail: SpeechBubble.Tail, @ViewBuilder _ inner: () -> some View) -> some View {
+    private func bubble(_ tail: SpeechBubble.Tail, minHeight: CGFloat? = nil, @ViewBuilder _ inner: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8, content: inner)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
+            // Mindestens so hoch wie die Figur, sonst säße der Zipfel bei einer Zeile in der Rundung.
+            .frame(minHeight: minHeight)
             .background { SpeechBubble(tail: tail).softSurface() }
     }
 }
