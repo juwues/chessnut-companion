@@ -21,6 +21,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
 
     @State private var offset: CGFloat = 0
     @State private var position = ScrollPosition(edge: .top)
+    /// Ziel der Fahrt zu einer neuen Antwort. Beim Start ist der Inhalt noch nicht gewachsen, dann endet sie zu früh.
+    @State private var pending: CGFloat?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -67,6 +69,11 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 .onScrollPhaseChange { _, phase in
                     // Fängt auf, was ohne Schwung zwischen beiden Lagen stehen bleibt.
                     if phase == .idle, offset > 1, offset < travel - 1 { scroll(to: offset > travel / 2 ? travel : 0) }
+                    if phase == .idle, let pending, offset < pending - 1 { scroll(to: pending) }
+                    if phase == .idle || phase == .interacting { pending = nil }
+                }
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, _ in
+                    if let pending { scroll(to: pending) }
                 }
                 VStack(spacing: 0) {
                     window(side: side, height: height - 2 * Self.gap)
@@ -81,11 +88,14 @@ struct BoardDrawer<Board: View, Content: View>: View {
             .onChange(of: Cue(page: page, answer: answer, travel: travel)) { old, new in
                 let isRaised = old.travel > 0 && offset > old.travel / 2
                 if new.page != old.page {
+                    pending = nil
                     scroll(to: isRaised ? new.travel : 0)
-                } else if old.answer == nil, let answer = new.answer {
+                } else if let answer = new.answer, answer.height != old.answer?.height {
                     // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
-                    scroll(to: new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end)))
+                    let target = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
+                    pending = target
+                    scroll(to: target)
                 } else if new.travel != old.travel, isRaised {
                     // Der Ausschnitt wurde höher oder niedriger, der Text bleibt an der Kante stehen.
                     scroll(to: max(0, offset + new.travel - old.travel))
