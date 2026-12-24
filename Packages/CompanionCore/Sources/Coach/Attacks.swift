@@ -35,6 +35,12 @@ enum Attacks {
         .map(\.square)
     }
 
+    /// Felder, auf die eine Figur ziehen oder schlagen könnte: ein Maß für ihre Beweglichkeit.
+    static func reach(from square: Square, in board: Placement) -> Int {
+        guard let piece = board[square] else { return 0 }
+        return Square.allCases.count { board[$0]?.side != piece.side && attacks(piece, from: square, to: $0, in: board) }
+    }
+
     private static func attacks(_ piece: Piece, from: Square, to: Square, in board: Placement) -> Bool {
         let file = to.file - from.file, rank = to.rank - from.rank
         guard file != 0 || rank != 0 else { return false }

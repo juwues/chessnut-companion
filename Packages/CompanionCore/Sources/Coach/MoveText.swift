@@ -89,6 +89,8 @@ enum MoveText {
 }
 
 extension CoachReport {
-    /// Berichte der ersten App-Fassung nennen im Fazit noch Züge wie „Lxd5“.
-    public var readsWithoutBoard: Bool { !MoveText.hasNotation(summary) && !MoveText.hasNotation(training) }
+    /// Berichte früherer Fassungen nennen im Fazit noch Züge wie „Lxd5“ oder kleben Züge als Etikett in den Satz.
+    public var isUpToDate: Bool {
+        !MoveText.hasNotation(summary) && !MoveText.hasNotation(training) && !moments.contains { CoachText.gluesMoves($0.message.text) }
+    }
 }

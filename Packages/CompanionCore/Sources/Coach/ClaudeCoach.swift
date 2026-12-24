@@ -125,7 +125,9 @@ public struct ClaudeCoach: ChessCoach {
             ply \(moment.ply): \(MoveWording(facts.move, in: facts.before)?.text ?? facts.move.uci) (\(Self.name(facts.judgement))). \(moment.message.text)
             Gewinnchance \(Int(facts.winBefore.rounded())) % -> \(Int(facts.winAfter.rounded())) %. FEN davor: \(facts.before.fen)
             """
-            if facts.best.first != facts.move { block += "\nBesser: \(FactPack.german(facts.before.san(forLine: best).prefix(6)))" }
+            if facts.best.first != facts.move {
+                block += "\nBesser: \(FactPack.german(facts.before.san(forLine: best).prefix(6))). Grund: \(LocalCoach.reason(facts, Voice(isPlayer: true)))"
+            }
             if !reply.isEmpty { block += "\nAntwort: \(FactPack.german(facts.after.san(forLine: reply).prefix(6)))" }
             if let likelihood = review.moves[moment.ply].humanLikelihood, facts.judgement != .best {
                 block += "\nSpieler dieser Stärke wählen den Zug zu \(Int((likelihood * 100).rounded())) %."

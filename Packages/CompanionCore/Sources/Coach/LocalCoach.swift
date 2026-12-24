@@ -10,7 +10,7 @@ public enum LocalCoach {
     public static func hints(for game: ChessGame, evaluation: PositionEvaluation) -> (set: HintSet, isConcrete: Bool) {
         let line = evaluation.best?.pv.compactMap(ChessMove.init(uci:)) ?? []
         guard let position = ChessGame(fen: game.fen), let best = line.first, let piece = position.placement[best.from],
-              let wording = MoveWording(best, in: position) else {
+              let phrase = MovePhrase(best, in: position) else {
             let message = CoachMessage(text: "Welche deiner Figuren steht am schlechtesten, und wo wäre sie besser?")
             return (HintSet(question: message, idea: message, solution: message), false)
         }
@@ -81,7 +81,7 @@ public enum LocalCoach {
         return (HintSet(
             question: CoachMessage(text: question),
             idea: CoachMessage(text: idea, annotation: BoardAnnotation(marks: marks.map { .init(square: $0, tone: .neutral) })),
-            solution: CoachMessage(text: "\(wording.text).\(reason)", annotation: arrow(best, .good))
+            solution: CoachMessage(text: "\(phrase.imperative).\(reason)", annotation: arrow(best, .good))
         ), Purpose.isConcrete(purpose))
     }
 
@@ -106,11 +106,24 @@ public enum LocalCoach {
     }
 
     private static func better(_ facts: MoveFacts, _ voice: Voice) -> CoachMessage {
-        guard let best = facts.best.first, best != facts.move, let wording = MoveWording(best, in: facts.before) else {
+        guard let best = facts.best.first, best != facts.move, let phrase = MovePhrase(best, in: facts.before, voice) else {
             return CoachMessage(text: "Einen besseren Zug gab es hier nicht.")
         }
-        let reason = Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map { " " + Purpose.sentence($0, voice, isHypothetical: true) } ?? ""
-        return CoachMessage(text: "Besser wäre: \(wording.text).\(reason)", annotation: arrow(best, .good))
+        let statement = phrase.better(voice, variant: MovePhrase.variant(best, of: MovePhrase.betterVariants))
+        return CoachMessage(text: CoachText.join([statement, reason(facts, voice)]), annotation: arrow(best, .good))
+    }
+
+    /// Warum der beste Zug mehr gebracht hätte. Ohne belegbaren Grund steht hier die Folge, nichts Erfundenes.
+    static func reason(_ facts: MoveFacts, _ voice: Voice) -> String {
+        let reasons = Purpose.advantages(facts, voice)
+        guard let best = facts.best.first, !reasons.isEmpty else {
+            let before = Int(facts.winBefore.rounded()), after = Int(facts.winAfter.rounded())
+            guard before - after >= 3 else { return "Der Unterschied ist klein und zeigt sich erst einige Züge später." }
+            let whose = voice.isPlayer ? "Deine Gewinnchance" : "Seine Gewinnchance"
+            return "Der Vorteil zeigt sich erst einige Züge später. \(whose) wäre bei \(before) % geblieben, jetzt sind es \(after) %."
+        }
+        let variant = MovePhrase.variant(best, of: 2)
+        return reasons.enumerated().map { Purpose.missed($1, voice, variant: variant, isSecond: $0 > 0) }.joined(separator: " ")
     }
 
     /// Art des Fehlers, für Überschrift und Übungsempfehlung.
@@ -138,9 +151,7 @@ public enum LocalCoach {
                            annotation: .none)
         }
 
-        // Verglichen wird mit dem Stand vor dem Zug, sonst sähe jeder Abtausch wie ein Verlust aus.
-        let opponentStart = -Motif.balance(me, before)
-        switch Motif.find(facts.reply, score: facts.scoreAfter.negated, in: facts.after, baseline: opponentStart) {
+        switch facts.loss {
         case .wins(let kind, let square, let isImmediate):
             let marks: [BoardAnnotation.Mark] = isImmediate ? [.init(square: square, tone: .bad)] : []
             return Problem(lapse: .losesPiece(kind), title: "\(kind.germanName) verloren",
@@ -215,19 +226,14 @@ public enum LocalCoach {
         moment(ply, review, game, player)?.message ?? CoachMessage(text: "")
     }
 
-    /// Warum der beste Zug besser gewesen wäre. Der Zug selbst steht daneben und wird nicht wiederholt.
-    public static func reasonForBetterMove(on ply: Int, of review: GameReview, in game: ChessGame, player: Side) -> String {
-        let reason = facts(ply, review, game).flatMap { facts in
-            Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before).map {
-                Purpose.sentence($0, Voice(isPlayer: facts.side == player), isHypothetical: true)
-            }
-        }
-        return reason ?? "Das wäre hier der stärkste Zug gewesen."
+    /// Was besser gewesen wäre und warum, je ein Absatz.
+    public static func betterAdvice(on ply: Int, of review: GameReview, in game: ChessGame, player: Side) -> String {
+        facts(ply, review, game).map { better($0, Voice(isPlayer: $0.side == player)).text } ?? ""
     }
 
     /// Genau ein Moment je Highlight.
     public static func report(for game: ChessGame, review: GameReview, player: Side) -> CoachReport {
-        let found = review.highlights(for: player).compactMap { moment($0.ply, review, game, player) }
+        let found = review.highlights(for: player).compactMap { moment($0.ply, review, game, player, isHighlight: true) }
         return CoachReport(summary: review.verdict(for: player, in: game).text,
                            moments: found.map { CoachMoment(ply: $0.ply, title: $0.title, message: $0.message) },
                            training: training(found.compactMap(\.lapse)))
@@ -235,7 +241,7 @@ public enum LocalCoach {
 
     private struct Moment { var ply: Int; var title: String; var message: CoachMessage; var lapse: Lapse? }
 
-    private static func moment(_ ply: Int, _ review: GameReview, _ game: ChessGame, _ player: Side) -> Moment? {
+    private static func moment(_ ply: Int, _ review: GameReview, _ game: ChessGame, _ player: Side, isHighlight: Bool = false) -> Moment? {
         guard let facts = facts(ply, review, game) else { return nil }
         let voice = Voice(isPlayer: facts.side == player)
         guard facts.judgement == .best || facts.judgement == .good else {
@@ -251,18 +257,20 @@ public enum LocalCoach {
                 && Placement(fen: game.fen(atPly: ply - 1))?[facts.move.to] != nil
             let purpose = facts.after.outcome?.winner == facts.side ? .mate(in: 1) : isRecapture ? .recapture
                 : Purpose.find([facts.move] + facts.reply, score: isBest ? facts.scoreBefore : facts.scoreAfter, in: facts.before)
-            text = purpose.map { Purpose.sentence($0, voice) } ?? (isBest ? "Das war hier der beste Zug." : "Ein ordentlicher Zug.")
-            if voice.isPlayer, isBest, (review.moves[ply].alternativeLoss ?? 0) >= 12 { text += " Alles andere wäre deutlich schwächer gewesen." }
-            if voice.isPlayer, !isBest { text = refined(text, facts, review.moves[ply]) }
+            text = purpose.map { Purpose.achieved($0, voice, variant: MovePhrase.variant(facts.move, of: 2)) } ?? (isBest ? "Das war hier der beste Zug." : "Ein ordentlicher Zug.")
+            if voice.isPlayer, isBest, (review.moves[ply].alternativeLoss ?? 0) >= 12 { text = CoachText.join([text, "Alles andere wäre deutlich schwächer gewesen."]) }
+            if voice.isPlayer, !isBest { text = refined(text, facts, review.moves[ply], isHighlight: isHighlight) }
         }
         return Moment(ply: ply, title: isBest ? "Starker Zug" : "Kleine Verbesserung",
                       message: CoachMessage(text: text, annotation: arrow(facts.move, .good)), lapse: nil)
     }
 
     /// Ein guter, aber nicht bester Zug: Nur bei spürbarem Abstand lohnt der Hinweis auf die Alternative.
-    private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove) -> String {
-        guard move.winLoss >= 2, let best = facts.best.first, let wording = MoveWording(best, in: facts.before) else { return text }
-        return "\(text) Noch etwas genauer wäre: \(wording.text)."
+    private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove, isHighlight: Bool) -> String {
+        // Bei Highlights steht der bessere Zug samt Grund schon daneben.
+        if isHighlight { return CoachText.join([text, "Es ging aber noch etwas genauer."]) }
+        guard move.winLoss >= 2, let best = facts.best.first, let phrase = MovePhrase(best, in: facts.before) else { return text }
+        return CoachText.join([text, "Noch etwas genauer wäre es gewesen, \(phrase.toInfinitive).", reason(facts, Voice(isPlayer: true))])
     }
 
     static func facts(_ ply: Int, _ review: GameReview, _ game: ChessGame) -> MoveFacts? {
@@ -328,5 +336,13 @@ public enum LocalCoach {
 
     private static func arrow(_ move: ChessMove, _ tone: BoardAnnotation.Tone) -> BoardAnnotation {
         BoardAnnotation(arrows: [.init(from: move.from, to: move.to, tone: tone)])
+    }
+}
+
+extension MoveFacts {
+    /// Was die Antwort auf den Zug die ziehende Seite kostet, aus Sicht der Gegenseite.
+    var loss: Motif? {
+        // Verglichen wird mit dem Stand vor dem Zug, sonst sähe jeder Abtausch wie ein Verlust aus.
+        Motif.find(reply, score: scoreAfter.negated, in: after, baseline: -Motif.balance(side, before.placement))
     }
 }
