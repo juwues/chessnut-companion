@@ -58,16 +58,19 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 **A1** Gewinnwahrscheinlichkeit nach Lichess: `50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`, cp auf ±1000 begrenzt, Matt = 100 bzw. 0.
 **A2** Einstufung nach Verlust in Prozentpunkten: ab 5 Ungenauigkeit, ab 10 Fehler, ab 15 Patzer. Zug = bester Zug: `best`. Forciertes Matt verloren oder zugelassen: mindestens Fehler, außer die Stellung bleibt klar gewonnen bzw. war schon verloren (Regeln von lila `MateAdvice`).
 **A3** Genauigkeit je Zug `103.1668 * exp(-0.04354 * verlust) - 3.1669 + 1`, begrenzt auf 0–100 (der Zuschlag von 1 stammt aus lila), je Seite wie Lichess gemittelt (gewichtetes und harmonisches Mittel).
-**A4** Fortschritt wird gemeldet, Abbruch jederzeit möglich.
+**A4** Gesucht wird mit fester Knotenzahl (150 000 je Stellung, höchstens 1 s), damit die Einstufung nicht vom Tempo des Geräts abhängt. Fortschritt wird gemeldet, Abbruch jederzeit möglich.
+**A5** Highlights (`GameReview.highlights`): Fehler des Spielers nach Größe des Verlusts, verpasste Chancen (Fehler direkt nach einem Fehler des Gegners) und bis zu zwei starke Züge. Stark heißt: bester Zug, jede Alternative kostet mindestens 12 Prozentpunkte, kein bloßes Zurückschlagen. Zusammen höchstens 6. Ungenauigkeiten füllen bis 4 auf, gute Züge mit mindestens 2 Prozentpunkten Verlust bis 3; eine fehlerfreie Partie bleibt ohne.
+**A6** Fazit (`GameReview.verdict`) und Kennzahlen (`GameReview.stats`) entstehen ohne LLM. Das Fazit ist ohne Brett verständlich: keine Felder, Kürzel oder Zugnummern.
 
 ## 5. Coach
 
-**C1** Eigener API-Key des Nutzers, nur in der Keychain. Ohne Key ist der Coach unsichtbar bis auf den Eintrag in den Einstellungen.
-**C2** Claude erklärt, Stockfish entscheidet. Der Prompt enthält ein Faktenpaket: Stellung, Material, letzte Züge, beste Varianten in SAN mit Bewertung, bedrohte und ungedeckte Figuren, optional Maia-Wahrscheinlichkeit. Claude kann über ein Werkzeug weitere Varianten von Stockfish prüfen lassen (höchstens 4 Aufrufe je Anfrage).
-**C3** Antworten als strukturiertes JSON mit Text und Brettzeichnung (Pfeile, Felder). Die App prüft jede Zeichnung und verwirft ungültige Felder. Nennt der Text einen Zug, der weder in den Fakten noch in Werkzeugergebnissen vorkommt und illegal ist, wird einmal neu angefragt.
-**C4** Tipps in drei Stufen: Frage, Idee, Lösung. Stufe 1 und 2 nennen den Zug nicht, auch nicht als Pfeil.
-**C5** Auswertung nach der Partie: Fazit, 3–6 Lernmomente mit Zeichnung, eine Übungsempfehlung. Rückfragen zu jeder Stellung.
-**C6** Sprache: Deutsch, du-Form, kurz, keine Floskeln, keine Emojis, deutsche Figurenbuchstaben (K D T L S).
+**C1** Tipps, Live-Coach und Auswertung funktionieren ohne Schlüssel, mit Texten aus `LocalCoach`. Claude kommt mit dem eigenen API-Key des Nutzers dazu, der nur in der Keychain liegt.
+**C2** Stockfish entscheidet, Regeln benennen, Claude formuliert. `LocalCoach` erkennt in den Engine-Varianten Motive (Matt bis 5 Züge, Figurenverlust, Gabel, verpasster Gewinn, Umwandlung) und sagt nur, was die Varianten belegen. Claude wird gefragt, wenn kein klares Motiv vorliegt, für die Auswertung einer Partie und für Rückfragen. Je Aufgabe genau eine Anfrage ohne Werkzeuge; nur Rückfragen dürfen bis zu 4 Varianten prüfen lassen.
+**C3** Antworten kommen als strukturiertes JSON. Nennt ein Text Zugkürzel oder Felder, die weder in der Stellung noch in den Varianten vorkommen, ersetzt ihn der lokale Text; neu angefragt wird nicht. Zeichnungen stammen aus den Engine-Varianten, nur bei Rückfragen von Claude (geprüft, ungültige Felder werden verworfen).
+**C4** Tipps in drei Stufen: Frage, Idee, Lösung. Stufe 1 und 2 nennen den Zug nicht, auch nicht als Pfeil. Alle Stufen entstehen beim ersten Tippen: die Frage sofort, Idee und Lösung lokal oder aus einer einzigen Claude-Anfrage, während der Nutzer nachdenkt. Dauert sie nach dem Aufklappen länger als 5 s, gilt der lokale Text.
+**C5** Auswertung nach der Partie: Fazit, ein Moment mit Zeichnung je Highlight (A5), eine Übungsempfehlung. Claude wird erst gefragt, wenn der Nutzer den Coach öffnet, und je Partie nur einmal. Bis dahin und ohne Schlüssel gelten die lokalen Texte. Rückfragen zu jeder Stellung beantwortet Claude.
+**C6** Sprache: Deutsch, du-Form, kurz, keine Floskeln, keine Emojis. Züge in Worten statt Kürzeln. Fazit, Überschriften und Übung ohne Felder und Zugnummern, weil dort kein Brett daneben steht.
+**C7 Live-Coach** (abschaltbar, Standard an): Während der Nutzer überlegt, prüft Stockfish die Stellung (3 Varianten, Suchgrenze wie bei der Auswertung). Nach dem Zug folgt nur dann eine zweite Suche, wenn er nicht unter diesen Varianten war. Bei Fehler oder Patzer (A2), außer in klar gewonnener (ab 85 % danach) oder verlorener Stellung (unter 5 % davor), erscheint ein kurzer Hinweis, bevor der Gegner zieht. Ohne Reaktion zieht er nach 7 s; der Hinweis verschwindet mit dem nächsten eigenen Zug. Aufgeklappt wartet der Gegner. Zurücknehmen ist freiwillig, und zum selben Zug in derselben Stellung meldet sich der Coach nur einmal. Claude wird erst beim Aufklappen gefragt.
 
 ## 6. Lichess
 

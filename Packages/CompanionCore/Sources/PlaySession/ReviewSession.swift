@@ -29,27 +29,53 @@ public final class ReviewSession {
     public private(set) var state: State
     public private(set) var reportState: ReportState
     public private(set) var answers: [Answer] = []
-    /// Gezeigte Stellung: Anzahl gespielter Halbzüge.
-    public var ply: Int
+    /// Wo der Nutzer in der Partie steht. Beide Analysen benutzen denselben Weg.
+    public var tour: ReviewTour
+    public private(set) var highlights: [Highlight]
+    /// Texte ohne Claude, auch ohne Schlüssel und ohne Netz. Kurz `nil`, solange sie im Hintergrund entstehen.
+    public private(set) var localReport: CoachReport?
 
-    public var hasCoach: Bool { coach != nil }
+    /// Gezeigte Stellung: Anzahl gespielter Halbzüge.
+    public var ply: Int { tour.ply }
+
+    /// Rückfragen beantwortet nur Claude.
+    public var canAsk: Bool { coach != nil }
+    public var report: CoachReport? { claudeReport ?? localReport }
+    public private(set) var verdict: Verdict?
+    public var summary: String? { claudeReport?.summary ?? verdict?.text }
+    /// Ein Bericht, der ohne Brett unverständlich wäre, zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
+    public var claudeReport: CoachReport? { record.report.flatMap { $0.readsWithoutBoard ? $0 : nil } }
     public var isAnswering: Bool { answers.last.map { $0.message == nil && $0.error == nil } ?? false }
 
     private let reviewer: GameReviewer
     private let coach: (any ChessCoach)?
     private let onChange: @MainActor (GameRecord) -> Void
+    @ObservationIgnored private var comments: [Int: CoachMessage] = [:]
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
 
     public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
         self.record = record
         game = try record.game()
-        ply = record.moves.count
+        tour = ReviewTour(moveCount: record.moves.count, highlights: [])
+        highlights = []
         state = record.review == nil ? .idle : .done
-        reportState = record.report == nil ? .idle : .done
+        reportState = record.report?.readsWithoutBoard == true ? .done : .idle
         self.reviewer = reviewer
         self.coach = coach
         self.onChange = onChange
+        prepareTour()
+    }
+
+    private func prepareTour() {
+        guard let review = record.review else { return }
+        highlights = review.highlights(for: record.playerSide)
+        verdict = review.verdict(for: record.playerSide, in: game)
+        tour = ReviewTour(moveCount: game.moves.count, highlights: highlights.map(\.ply), highlightsOnly: tour.highlightsOnly)
+        // Die Motivsuche spielt viele Varianten durch und würde den Hauptthread spürbar aufhalten.
+        let game = game, side = record.playerSide
+        let work = Task.detached(priority: .userInitiated) { LocalCoach.report(for: game, review: review, player: side) }
+        tasks.append(Task { [weak self] in self?.localReport = await work.value })
     }
 
     /// Zug, der zur gezeigten Stellung geführt hat.
@@ -58,7 +84,39 @@ public final class ReviewSession {
         return moves[ply - 1]
     }
 
-    public var shownMoment: CoachMoment? { record.report?.moments.first { $0.ply == ply - 1 } }
+    public var shownHighlight: Highlight? { highlights.first { $0.ply == ply - 1 } }
+
+    /// Überschrift und Text des Coachs zum gezeigten Zug. Claude schreibt nur zu den Highlights.
+    public var shownMoment: CoachMoment? {
+        guard let move = shownMove, let review = record.review else { return nil }
+        if let moment = report?.moments.first(where: { $0.ply == move.ply }) { return moment }
+        return CoachMoment(ply: move.ply, title: "", message: comment(on: move.ply, review))
+    }
+
+    private func comment(on ply: Int, _ review: GameReview) -> CoachMessage {
+        if let known = comments[ply] { return known }
+        let comment = LocalCoach.comment(on: ply, of: review, in: game, player: record.playerSide)
+        comments[ply] = comment
+        return comment
+    }
+
+    /// Der bessere Zug zur gezeigten Stellung, wenn es einen nennenswert besseren gab.
+    public var betterMove: MoveWording? {
+        guard let move = shownMove, let best = move.bestMove, best != move.move,
+              move.winLoss >= 5 || shownHighlight != nil else { return nil }
+        return MoveWording(best, fen: game.fen(atPly: move.ply))
+    }
+
+    public var reasonForBetterMove: String? {
+        guard betterMove != nil, let review = record.review else { return nil }
+        return LocalCoach.reasonForBetterMove(on: ply - 1, of: review, in: game, player: record.playerSide)
+    }
+
+    public var positionAfterBetterMove: Placement? {
+        guard betterMove != nil, let move = shownMove, let best = move.bestMove,
+              var position = ChessGame(fen: game.fen(atPly: move.ply)), (try? position.play(best)) != nil else { return nil }
+        return position.placement
+    }
 
     public func startReview() {
         guard state == .idle || state == .failed else { return }
@@ -76,6 +134,7 @@ public final class ReviewSession {
                 let review = try await reviewer.review(game, playerElo: elo) { progress.yield($0) }
                 guard let self, !Task.isCancelled else { return }
                 self.record.review = review
+                self.prepareTour()
                 self.state = .done
                 self.onChange(self.record)
             } catch {
@@ -84,8 +143,9 @@ public final class ReviewSession {
         })
     }
 
+    /// Lässt Claude die Highlights ausformulieren. Eine schon besprochene Partie kostet keine neue Anfrage.
     public func requestReport() {
-        guard let coach, let review = record.review, reportState != .loading else { return }
+        guard let coach, let review = record.review, claudeReport == nil, !highlights.isEmpty, reportState != .loading else { return }
         reportState = .loading
         let game = game, side = record.playerSide, elo = record.opponent.referenceElo
         tasks.append(Task { [weak self] in

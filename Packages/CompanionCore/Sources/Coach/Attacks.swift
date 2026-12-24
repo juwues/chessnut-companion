@@ -16,6 +16,25 @@ enum Attacks {
         }.map(\.square)
     }
 
+    /// Gegnerische Figuren, die die Figur auf `square` angreift.
+    static func targets(from square: Square, in board: Placement) -> [Square] {
+        guard let piece = board[square] else { return [] }
+        return board.pieces.filter { $0.piece.side != piece.side && attacks(piece, from: square, to: $0.square, in: board) }.map(\.square)
+    }
+
+    /// Figuren (ohne Bauern und König), die ungedeckt oder von einer billigeren Figur angegriffen sind, wertvollste zuerst.
+    static func endangered(_ side: Side, in board: Placement) -> [Square] {
+        board.pieces.filter { item in
+            guard item.piece.side == side, item.piece.kind != .king, item.piece.kind != .pawn else { return false }
+            let attackers = attackers(of: item.square, by: side.opposite, in: board)
+            guard !attackers.isEmpty else { return false }
+            let cheapest = attackers.compactMap { board[$0] }.filter { $0.kind != .king }.map { Motif.value($0.kind) }.min()
+            return Self.attackers(of: item.square, by: side, in: board).isEmpty || (cheapest ?? 99) < Motif.value(item.piece.kind)
+        }
+        .sorted { Motif.value($0.piece.kind) > Motif.value($1.piece.kind) }
+        .map(\.square)
+    }
+
     private static func attacks(_ piece: Piece, from: Square, to: Square, in board: Placement) -> Bool {
         let file = to.file - from.file, rank = to.rank - from.rank
         guard file != 0 || rank != 0 else { return false }

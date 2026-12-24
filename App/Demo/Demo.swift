@@ -14,6 +14,7 @@ import PlaySession
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
+    var runningGame: [ChessMove] = []
     var isLight = false
     var showsIntro = false
 
@@ -22,8 +23,11 @@ struct Demo {
 
     static func fromLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> Demo? {
         guard arguments.contains("-demo") else { return nil }
-        let list = arguments.firstIndex(of: "-boardMoves").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
-        return Demo(boardMoves: (list ?? "").split(separator: ",").compactMap { ChessMove(uci: String($0)) }, isLight: arguments.contains("-hell"),
+        func moves(_ name: String) -> [ChessMove] {
+            let list = arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            return (list ?? "").split(separator: ",").compactMap { ChessMove(uci: String($0)) }
+        }
+        return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
                     showsIntro: arguments.contains("-einfuehrung"))
     }
 
@@ -37,7 +41,8 @@ struct Demo {
         let board = SimulatedBoard()
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let model = AppModel(settings: settings, board: board, directory: folder, coach: DemoCoach())
-        model.seed(Self.records)
+        let running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
+        model.seed(running + Self.records)
         model.onGameStart = { [boardMoves] in
             Task {
                 for move in boardMoves {
@@ -70,32 +75,18 @@ struct Demo {
 }
 
 private struct DemoCoach: ChessCoach {
-    private func arrow(_ uci: String, _ tone: BoardAnnotation.Tone) -> [BoardAnnotation.Arrow] {
-        ChessMove(uci: uci).map { [.init(from: $0.from, to: $0.to, tone: tone)] } ?? []
+    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation, player: Side, playerElo: Int) async throws -> HintSet {
+        try await Task.sleep(for: .seconds(1))
+        return LocalCoach.hints(for: game, evaluation: evaluation).set
     }
 
-    func hint(for game: ChessGame, player: Side, playerElo: Int, level: HintLevel) async throws -> CoachMessage {
-        switch level {
-        case .question: CoachMessage(text: "Welche deiner Leichtfiguren steht noch auf ihrem Ausgangsfeld und könnte das Zentrum mit angreifen?")
-        case .idea: CoachMessage(text: "Entwickle am Königsflügel. Dann kannst du bald rochieren.",
-                                 annotation: BoardAnnotation(marks: ["e4", "d4"].compactMap(Square.init).map { .init(square: $0, tone: .neutral) }))
-        case .solution: CoachMessage(text: "Sf3 greift das Zentrum an und macht den Weg zur kurzen Rochade frei.",
-                                     annotation: BoardAnnotation(arrows: arrow("g1f3", .good)))
-        }
+    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage {
+        try await Task.sleep(for: .seconds(1))
+        return CoachMessage(text: "Deine Figuren stehen sich jetzt gegenseitig im Weg.")
     }
 
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {
-        CoachReport(
-            summary: "Du hast in der Eröffnung Zeit mit Läufer und Dame verloren, während Weiß jede Figur ins Spiel brachte. Entschieden wurde die Partie, als du b5 gespielt hast und dein König in der Mitte stand.",
-            moments: [
-                CoachMoment(ply: 5, title: "Läufer zu früh gefesselt", message: CoachMessage(
-                    text: "Nach Lg4 schlägt Weiß auf e5, und du musst den Läufer für den Springer geben. Damit hilfst du Weiß bei der Entwicklung.",
-                    annotation: BoardAnnotation(arrows: arrow("d4e5", .bad)))),
-                CoachMoment(ply: 17, title: "b5 öffnet deinen König", message: CoachMessage(
-                    text: "Der Bauer sollte den Läufer vertreiben. Weiß opfert den Springer auf b5, und alle Linien zu deinem König gehen auf.",
-                    annotation: BoardAnnotation(arrows: arrow("c3b5", .bad) + arrow("c4b5", .bad), marks: Square("e8").map { [.init(square: $0, tone: .bad)] } ?? []))),
-            ],
-            training: "Spiel fünf Partien, in denen du bis Zug 8 rochierst und keine Figur zweimal ziehst.")
+        LocalCoach.report(for: game, review: review, player: player)
     }
 
     func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage {

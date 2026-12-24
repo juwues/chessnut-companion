@@ -32,7 +32,15 @@ extension CompanionApp {
 
 enum Route: Hashable {
     case newGame, game, games, settings
-    case review(UUID)
+    case review(UUID), analysis(UUID), guidedReview(UUID)
+
+    /// Übersicht und beide Analysen teilen sich eine Auswertung.
+    var reviewedGame: UUID? {
+        switch self {
+        case .review(let id), .analysis(let id), .guidedReview(let id): id
+        case .newGame, .game, .games, .settings: nil
+        }
+    }
 }
 
 struct RootView: View {
@@ -49,10 +57,21 @@ struct RootView: View {
                         if let session = model.session { GameView(session: session).id(session.id) }
                     case .games: GamesView()
                     case .settings: SettingsView()
-                    case .review(let id): ReviewContainer(id: id)
+                    case .review(let id):
+                        if let review = model.review(for: id) { ReviewOverviewView(session: review) }
+                    case .analysis(let id):
+                        if let review = model.review(for: id) { AnalysisView(session: review) }
+                    case .guidedReview(let id):
+                        if let review = model.review(for: id) { GuidedReviewView(session: review) }
                     }
                 }
         }
-        .fullScreenCover(isPresented: $model.isShowingIntro) { IntroView() }
+        .onChange(of: model.path) { _, path in
+            if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
+        }
+        .fullScreenCover(isPresented: $model.isShowingIntro) {
+            // Der Schalterstil des Hauptfensters kommt hier nicht an.
+            IntroView().toggleStyle(CompanionToggleStyle())
+        }
     }
 }

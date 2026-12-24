@@ -1,0 +1,241 @@
+import Analysis
+import ChessDomain
+import EngineKit
+import Testing
+@testable import Coach
+
+private func line(_ uci: String) -> [ChessMove] { uci.split(separator: " ").map { ChessMove(uci: String($0))! } }
+private func position(_ fen: String) -> ChessGame { ChessGame(fen: fen)! }
+private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> PositionEvaluation {
+    PositionEvaluation(lines: [EngineLine(score: score, pv: pv.split(separator: " ").map(String.init), depth: 12)])
+}
+
+@Suite struct MotifTests {
+    @Test func freePiece() {
+        let game = position("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1")
+        #expect(Motif.find(line("d1d5"), score: .centipawns(500), in: game) == .wins(.knight, on: Square("d5")!, isImmediate: true))
+    }
+
+    /// Bricht die Variante mitten im Abtausch ab, wird nichts behauptet.
+    @Test func protectedPieceAtEndOfLineIsNoGain() {
+        let game = position("4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1")
+        #expect(Motif.find(line("d1d5"), score: .centipawns(0), in: game) == nil)
+        #expect(Motif.find(line("d1d5 e6d5"), score: .centipawns(0), in: game) == nil)
+    }
+
+    @Test func evenTradeIsNoGain() {
+        let game = position("4k3/8/2p5/3n4/8/4N3/8/4K3 w - - 0 1")
+        #expect(Motif.find(line("e3d5 c6d5 e1d2"), score: .centipawns(0), in: game) == nil)
+    }
+
+    @Test func gainThatIsLostAgainDoesNotCount() {
+        // Der Turm nimmt den Springer, danach fällt der eigene Läufer.
+        let game = position("3rk3/8/8/n7/8/8/3B4/R3K3 w - - 0 1")
+        #expect(Motif.find(line("a1a5 d8d2 e1d2"), score: .centipawns(100), in: game) == .wins(.knight, on: Square("a5")!, isImmediate: true)
+            || Motif.find(line("a1a5 d8d2 e1d2"), score: .centipawns(100), in: game) == .wins(.rook, on: Square("d2")!, isImmediate: false))
+        #expect(Motif.find(line("a1a5 d8d2 a5a8"), score: .centipawns(0), in: game) == nil)
+    }
+
+    @Test func fork() {
+        let game = position("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1")
+        let targets = [Square("e8")!, Square("a8")!]
+        #expect(Motif.find(line("d5c7 e8d7 c7a8"), score: .centipawns(500), in: game) == .fork(by: .knight, targets: targets, wins: .rook))
+    }
+
+    @Test func mateWinsOverMaterial() {
+        let game = position("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")
+        #expect(Motif.find(line("a1a8"), score: .mate(1), in: game) == .mate(in: 1))
+    }
+}
+
+@Suite struct LocalHintTests {
+    private static let cases: [(fen: String, pv: String, score: Score, solution: String, isConcrete: Bool)] = [
+        ("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1", "d1d5", .centipawns(500), "Turm schlägt den Springer auf d5. Das gewinnt den Springer.", true),
+        ("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7 e8d7 c7a8", .centipawns(500), "Springer nach c7. Das greift zwei Ziele zugleich an und gewinnt den Turm.", true),
+        ("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", .mate(1), "Turm nach a8. Das ist matt.", true),
+        ("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "g1f3 b8c6", .centipawns(30), "Springer nach f3. Das bringt eine neue Figur ins Spiel.", true),
+        ("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", "e1g1", .centipawns(20),
+         "Kurze Rochade. Das bringt deinen König in Sicherheit und den Turm ins Spiel.", true),
+        ("4k3/8/8/3p4/4N3/8/5P2/4K3 w - - 0 1", "e4c5", .centipawns(200), "Springer nach c5. Das bringt deinen Springer aus der Gefahr.", true),
+        ("4k3/8/2p5/3n4/8/4N3/8/4K3 w - - 0 1", "e3d5 c6d5 e1d2", .centipawns(0), "Springer schlägt den Springer auf d5. Das tauscht den Springer ab.", false),
+        ("4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1", "a2a3", .centipawns(0), "Bauer nach a3. So stehst du am besten.", false),
+    ]
+
+    @Test(arguments: cases.indices) func solutionNamesMoveInWords(index: Int) {
+        let item = Self.cases[index]
+        let result = LocalCoach.hints(for: position(item.fen), evaluation: evaluation(item.pv, item.score))
+        #expect(result.set.solution.text == item.solution)
+        #expect(result.isConcrete == item.isConcrete)
+        #expect(result.set.solution.annotation.arrows.count == 1)
+    }
+
+    /// C4 gilt auch ohne LLM.
+    @Test(arguments: cases.indices) func earlyLevelsKeepTheSecret(index: Int) {
+        let item = Self.cases[index]
+        let game = position(item.fen)
+        let result = LocalCoach.hints(for: game, evaluation: evaluation(item.pv, item.score)).set
+        let best = line(item.pv)[0]
+        for message in [result.question, result.idea] {
+            #expect(!MoveText.reveals(message.text, move: best, in: game))
+            #expect(!MoveText.hasNotation(message.text))
+            #expect(message.annotation.arrows.isEmpty)
+        }
+        #expect(result.question.text.hasSuffix("?"))
+    }
+
+    @Test func recapture() {
+        let game = try! ChessGame(moves: line("e2e4 d7d5 e4d5"))
+        let result = LocalCoach.hints(for: game, evaluation: evaluation("d8d5 b1c3", .centipawns(-30)))
+        #expect(result.set.solution.text == "Dame schlägt den Bauern auf d5. Das holt die Figur zurück.")
+        #expect(result.isConcrete)
+    }
+
+    @Test func withoutEngineLine() {
+        #expect(!LocalCoach.hints(for: ChessGame(), evaluation: PositionEvaluation(lines: [])).isConcrete)
+    }
+}
+
+@Suite struct LocalMistakeTests {
+    private func talk(_ fen: String, _ move: String, best: String, reply: String,
+                      _ before: Score = .centipawns(20), _ after: Score = .centipawns(-400)) -> LocalCoach.MistakeTalk {
+        LocalCoach.mistake(MoveFacts(before: position(fen), move: line(move)[0], scoreBefore: before, scoreAfter: after,
+                                     best: line(best), reply: line(reply))!)
+    }
+
+    @Test func pieceMovedIntoAttack() {
+        let result = talk("4k3/8/2p5/8/8/2N5/3PP3/4K3 w - - 0 1", "c3d5", best: "c3e4", reply: "c6d5")
+        #expect(result.problem.text == "Dein Springer steht dort ungedeckt. Dein Gegner kann ihn mit dem Bauern schlagen.")
+        #expect(result.teaser == "Schau noch einmal auf deinen Springer.")
+        #expect(result.better.text.hasPrefix("Besser wäre: Springer nach e4."))
+        #expect(result.problem.annotation.arrows.map(\.tone) == [.bad])
+        #expect(result.isConcrete)
+    }
+
+    @Test func attackedPieceLeftAlone() {
+        let result = talk("4k3/7p/8/3p4/4N3/8/7P/4K3 w - - 0 1", "h2h3", best: "e4c5", reply: "d5e4")
+        #expect(result.problem.text == "Dein Springer war schon angegriffen. Jetzt kann dein Gegner ihn mit dem Bauern schlagen.")
+    }
+
+    @Test func defenderLeft() {
+        let result = talk("3rk3/8/8/8/3Q4/5N2/8/4K3 w - - 0 1", "f3h4", best: "d4d8", reply: "d8d4", .centipawns(900), .centipawns(-300))
+        #expect(result.problem.text == "Dein Springer hat deine Dame gedeckt. Jetzt kann dein Gegner sie mit dem Turm schlagen.")
+    }
+
+    @Test func allowsFork() {
+        let result = talk("4k3/7p/8/8/3n4/8/7P/R3K3 w - - 0 1", "h2h3", best: "e1d1", reply: "d4c2 e1d1 c2a1")
+        #expect(result.problem.text == "Jetzt kann dein Gegner mit dem Springer König und Turm gleichzeitig angreifen. Nur eins davon lässt sich retten.")
+    }
+
+    @Test func mateAllowedAndMissed() {
+        let allowed = talk("rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2", "g2g4", best: "e2e4", reply: "d8h4", .centipawns(-60), .mate(-1))
+        #expect(allowed.problem.text == "Jetzt kann dein Gegner sofort matt setzen.")
+        let missed = talk("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1b1", best: "a1a8", reply: "h7h6", .mate(1), .centipawns(300))
+        #expect(missed.problem.text == "Du hattest ein Matt in einem Zug auf dem Brett.")
+        #expect(missed.better.text == "Besser wäre: Turm nach a8. Das wäre matt.")
+    }
+
+    /// Der bessere Zug steht im Konjunktiv, denn gespielt wurde er nicht.
+    @Test func alternativesAreHypothetical() {
+        let voice = Voice(isPlayer: true)
+        let kinds: [Purpose.Kind] = [
+            .mate(in: 1), .mate(in: 3), .tactic(.wins(.queen, on: Square("d5")!, isImmediate: true)),
+            .tactic(.fork(by: .knight, targets: [], wins: .rook)), .tactic(.promotes), .tactic(.mate(in: 2)), .recapture, .escapesCheck, .castles,
+            .rescues(.knight), .guards(.knight), .check, .develops(.knight), .attacks(.rook), .openFile, .trade(.bishop), .freePawn, .pawnTension, .center,
+        ]
+        for kind in kinds {
+            let text = Purpose.sentence(kind, voice, isHypothetical: true)
+            #expect(["wäre", "würde", "gäbe", "käme", "bekäme"].contains { text.contains($0) }, "\(text)")
+            #expect(text != Purpose.sentence(kind, voice))
+        }
+    }
+
+    /// Ein Matt in 17 Zügen ist keine Nachricht, der verlorene Springer schon.
+    @Test func distantMateIsNotMentioned() {
+        let result = talk("4k3/8/2p5/8/8/2N5/3PP3/4K3 w - - 0 1", "c3d5", best: "c3e4", reply: "c6d5", .centipawns(20), .mate(-17))
+        #expect(result.problem.text.hasPrefix("Dein Springer steht dort ungedeckt."))
+    }
+
+    @Test func missedCapture() {
+        let result = talk("4k3/7p/8/3q4/8/8/7P/3RK3 w - - 0 1", "h2h3", best: "d1d5", reply: "d5e6", .centipawns(500), .centipawns(-500))
+        // Der eigene Turm hängt danach nicht, also bleibt die verpasste Chance.
+        #expect(result.problem.text == "Du hättest die Dame schlagen können.")
+    }
+
+    @Test func unclearMistakeStaysHonest() {
+        let result = talk(ChessGame.standardFEN, "f2f3", best: "e2e4", reply: "e7e5", .centipawns(30), .centipawns(-150))
+        #expect(!result.isConcrete)
+        #expect(result.problem.text == "Damit steht jetzt dein Gegner besser.")
+        // Ein Pfeil, den der Text nicht erklärt, verwirrt nur.
+        #expect(result.problem.annotation == .none)
+    }
+
+    /// Ein Abtausch, den der Spieler begonnen hat, ist kein Figurenverlust.
+    @Test func ownCaptureCountsAgainstTheLoss() {
+        let result = talk("4k3/8/2p5/3n4/8/4N3/8/4K3 w - - 0 1", "e3d5", best: "e3f5", reply: "c6d5 e1d2", .centipawns(0), .centipawns(-160))
+        #expect(!result.isConcrete)
+    }
+
+    @Test func nudgeOnlyWhenItMatters() {
+        func deserves(_ before: Int, _ after: Int) -> Bool {
+            MoveFacts(before: ChessGame(), move: line("f2f3")[0], scoreBefore: .centipawns(before), scoreAfter: .centipawns(after),
+                      best: line("e2e4"), reply: [])!.deservesNudge
+        }
+        #expect(deserves(30, -150))
+        #expect(!deserves(30, 0))
+        #expect(!deserves(1000, 600))
+        #expect(!deserves(-900, -1000))
+    }
+}
+
+@Suite struct LocalReportTests {
+    /// 1. e4 d5 2. Dg4 Lxg4
+    private func review() throws -> (GameReview, ChessGame) {
+        let game = try ChessGame(moves: line("e2e4 d7d5 d1g4 c8g4"))
+        func move(_ ply: Int, _ san: String, _ before: Int, _ after: Int, _ judgement: MoveJudgement, _ best: [String]) -> ReviewedMove {
+            let side: Side = ply % 2 == 0 ? .white : .black, sign = side == .white ? 1 : -1
+            let win = { WinProbability.percent(for: .centipawns($0 * sign)) }
+            return ReviewedMove(ply: ply, side: side, san: san, move: game.moves[ply].move, scoreBefore: .centipawns(before), scoreAfter: .centipawns(after),
+                                winBefore: win(before), winAfter: win(after), judgement: judgement, bestMove: nil, bestLine: best)
+        }
+        return (GameReview(moves: [
+            move(0, "e4", 30, 30, .best, ["e4", "e5"]), move(1, "d5", 30, 60, .good, ["e5"]),
+            move(2, "Qg4", 60, -900, .blunder, ["exd5", "Qxd5"]), move(3, "Bxg4", -900, -900, .best, ["Bxg4", "f3"]),
+        ], accuracyWhite: 50, accuracyBlack: 95), game)
+    }
+
+    @Test func commentFitsPlayerAndOpponent() throws {
+        let (review, game) = try review()
+        func text(_ ply: Int, _ player: Side = .white) -> String { LocalCoach.comment(on: ply, of: review, in: game, player: player).text }
+        #expect(text(0) == "Das nimmt Raum im Zentrum.")
+        #expect(text(2) == "Deine Dame steht dort ungedeckt. Dein Gegner kann sie mit dem Läufer schlagen.")
+        #expect(text(2, .black) == "Seine Dame steht dort ungedeckt. Du kannst sie mit dem Läufer schlagen.")
+        #expect(text(3) == "Das gewinnt deine Dame.")
+        #expect(text(3, .black) == "Das gewinnt die Dame.")
+        #expect(text(9).isEmpty)
+    }
+
+    /// Fazit, Überschriften und Übung stehen ohne Brett da.
+    @Test func reportIsReadableWithoutBoard() throws {
+        let (review, game) = try review()
+        let report = LocalCoach.report(for: game, review: review, player: .white)
+        #expect(report.moments.map(\.ply) == review.highlights(for: .white).map(\.ply))
+        #expect(report.moments.contains { $0.title == "Dame verloren" })
+        #expect(!MoveText.hasNotation(([report.summary, report.training] + report.moments.map(\.title)).joined(separator: " ")))
+        #expect(report.training.contains("angegriffen"))
+    }
+}
+
+@Suite struct NotationTests {
+    @Test func squaresInText() {
+        #expect(MoveText.squares(in: "Springer nach f3, dann Dxd8 und g1f3.") == Set(["f3", "d8", "g1"].compactMap(Square.init)))
+        #expect(MoveText.squares(in: "Lob1 und a12 sind keine Felder").isEmpty)
+        #expect(!MoveText.hasNotation("Du hast 60 Prozent genau gespielt."))
+    }
+
+    @Test func declension() {
+        #expect(German.own("dein", .pawn, .accusative) == "deinen Bauern")
+        #expect(German.own("sein", .queen, .dative) == "seiner Dame")
+        #expect(German.the(.bishop, .dative) == "dem Läufer")
+        #expect(German.list(["König", "Dame", "Turm"]) == "König, Dame und Turm")
+    }
+}

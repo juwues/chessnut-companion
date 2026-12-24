@@ -11,22 +11,56 @@ struct GameView: View {
     @State private var isFlipped = false
     @State private var promotion: (from: Square, to: Square)?
     @State private var isConfirmingResign = false
+    @State private var viewport = CGSize.zero
+    @State private var rowHeight: CGFloat = 32
+    @State private var coachHeight: CGFloat = 0
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView {
+        ScrollViewReader { scroll in
+            content.onChange(of: coachHeight) {
+                // Reicht der Platz auch mit kleinem Brett nicht, zählt die neue Nachricht.
+                guard session.talk != nil, roomForBoard < smallestBoard else { return }
+                withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("coach") }
+            }
+        }
+    }
+
+    // MARK: - Platz für den Coach
+
+    private var widestBoard: CGFloat { max(0, viewport.width - 8) }
+    private var smallestBoard: CGFloat { widestBoard * 0.7 }
+    /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach.
+    private var roomForBoard: CGFloat { viewport.height - 2 * rowHeight - 36 - coachHeight }
+
+    /// Spricht der Coach, macht das Brett Platz. Sonst läge gerade die Figur außerhalb des Bildes, um die es geht.
+    private var boardWidth: CGFloat? {
+        guard viewport != .zero else { return nil }
+        guard session.talk != nil else { return widestBoard }
+        return min(widestBoard, max(smallestBoard, roomForBoard))
+    }
+
+    private var content: some View {
+        @Bindable var settings = model.settings
+        return ScrollView {
             VStack(spacing: 8) {
                 playerRow(opponentSide, name: session.record.opponent.displayName, isThinking: session.phase == .opponentThinking)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     .padding(.horizontal, 16)
-                BoardView(placement: session.game.placement, bottom: bottom, lastMove: session.game.lastMove?.move,
-                          checkedKing: session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
+                BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
+                          checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves, onMove: move)
+                    .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: boardWidth)
                 playerRow(session.playerSide, name: "Du", isThinking: false).padding(.horizontal, 16)
                 below.padding(.horizontal, 16).padding(.top, 4)
             }
             .padding(.vertical, 4)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
         .screen()
         .safeAreaBar(edge: .bottom) { if !session.game.isOver { tools } }
         .navigationBarTitleDisplayMode(.inline)
@@ -34,6 +68,7 @@ struct GameView: View {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    if !session.game.isOver { Toggle("Live-Coach", isOn: $settings.liveCoach) }
                     if session.game.isOver {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     } else {
@@ -63,8 +98,12 @@ struct GameView: View {
     private var bottom: Side { isFlipped ? session.playerSide.opposite : session.playerSide }
     private var opponentSide: Side { session.playerSide.opposite }
 
+    private var shownPlacement: Placement { session.coachBoard?.placement ?? session.game.placement }
+    /// Der Coach zeigt gerade die Stellung vor dem letzten Zug.
+    private var isEarlier: Bool { shownPlacement != session.game.placement }
+
     private var annotation: BoardAnnotation {
-        if case .shown(let message, _) = session.hint { message.annotation } else { .none }
+        session.coachBoard?.annotation ?? .none
     }
 
     private func legalMoves(_ square: Square) -> [ChessMove] {
@@ -119,6 +158,7 @@ struct GameView: View {
         switch session.phase {
         case .playerToMove: session.game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
         case .opponentThinking: "Gegner denkt"
+        case .coachInterrupts: "Kurze Pause"
         case .opponentFailed: "Gegner antwortet nicht"
         case .over(let outcome): outcome.title(for: session.playerSide)
         }
@@ -135,7 +175,10 @@ struct GameView: View {
                     Spacer()
                     Button("Noch einmal") { session.retryOpponent() }.buttonStyle(.compact)
                 }
-            default: hint
+            default:
+                CoachPanel(session: session)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
+                    .id("coach")
             }
             moves
         }
@@ -177,34 +220,6 @@ struct GameView: View {
         }
     }
 
-    @ViewBuilder private var hint: some View {
-        switch session.hint {
-        case .none: EmptyView()
-        case .loading:
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Coach sieht sich die Stellung an").foregroundStyle(Color.inkMuted)
-            }
-        case .shown(let message, let level):
-            VStack(alignment: .leading, spacing: 12) {
-                Text(message.text).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 16) {
-                    if let next = HintLevel(rawValue: level.rawValue + 1) {
-                        Button(next == .idea ? "Mehr verraten" : "Zug zeigen") { session.requestHint(next) }
-                    }
-                    Button("Schließen") { session.dismissHint() }.foregroundStyle(Color.inkMuted)
-                }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 32)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .panel()
-        case .failed(let error):
-            Text(error.text).foregroundStyle(Color.inkMuted)
-        }
-    }
-
     private func result(_ outcome: GameOutcome) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             let count = (session.game.moves.count + 1) / 2
@@ -223,7 +238,7 @@ struct GameView: View {
         HStack(spacing: 8) {
             tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack) { session.takeBack() }
             if session.hasCoach {
-                tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint(.question) }
+                tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
             }
             tool("Drehen", "arrow.up.arrow.down", isEnabled: true) { isFlipped.toggle() }
         }

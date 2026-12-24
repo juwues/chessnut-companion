@@ -16,7 +16,7 @@ struct ClaudeAPI: Sendable {
     let model: @Sendable () -> ClaudeModel
     let http: any HTTPClient
 
-    func send(messages: [JSONValue], effort: String, schema: JSONValue, tools: [JSONValue]) async throws -> APIResponse {
+    func send(system: String, messages: [JSONValue], schema: JSONValue, tools: [JSONValue]) async throws -> APIResponse {
         guard let key = apiKey(), !key.isEmpty else { throw CoachError.missingKey }
         guard let url = URL(string: "https://api.anthropic.com/v1/messages") else { throw CoachError.offline }
         let model = model()
@@ -30,17 +30,18 @@ struct ClaudeAPI: Sendable {
         var body: [String: JSONValue] = [
             "model": .string(model.rawValue),
             "max_tokens": .int(16000),
-            "system": .array([.object([
-                "type": .string("text"), "text": .string(Prompts.system),
-                "cache_control": .object(["type": .string("ephemeral")]),
-            ])]),
+            "system": .string(system),
             "messages": .array(messages),
             "output_config": .object([
-                "effort": .string(effort),
+                "effort": .string("low"),
                 "format": .object(["type": .string("json_schema"), "schema": schema]),
             ]),
         ]
-        if !tools.isEmpty { body["tools"] = .array(tools) }
+        if !tools.isEmpty {
+            body["tools"] = .array(tools)
+            // Nur die Werkzeugschleife schickt denselben Anfang mehrmals. Einzelanfragen würden den Aufschlag umsonst zahlen.
+            body["cache_control"] = .object(["type": .string("ephemeral")])
+        }
         if model != .haiku {
             request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
             body["fallbacks"] = .string("default")

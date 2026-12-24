@@ -1,0 +1,148 @@
+import Analysis
+import ChessDomain
+import Coach
+import EngineKit
+import Testing
+@testable import PlaySession
+
+@Suite struct ReviewTourTests {
+    @Test func highlightsFromStartToEnd() {
+        var tour = ReviewTour(moveCount: 10, highlights: [7, 3])
+        #expect(tour.highlightsOnly)
+        #expect(tour.ply == 0 && tour.previous == nil && tour.highlightNumber == nil)
+        tour.advance()
+        #expect(tour.stop == .move(3) && tour.ply == 4 && tour.highlightNumber == 1)
+        tour.advance()
+        #expect(tour.stop == .move(7) && tour.highlightNumber == 2)
+        tour.advance()
+        #expect(tour.stop == .end && tour.ply == 10 && tour.next == nil)
+        tour.advance()
+        #expect(tour.stop == .end)
+        tour.goBack()
+        #expect(tour.stop == .move(7))
+    }
+
+    @Test func togglingKeepsThePosition() {
+        var tour = ReviewTour(moveCount: 10, highlights: [3, 7])
+        tour.advance()
+        tour.highlightsOnly = false
+        #expect(tour.stop == .move(3) && tour.next == .move(4))
+        tour.advance()
+        tour.highlightsOnly = true
+        #expect(tour.next == .move(7) && tour.previous == .move(3))
+    }
+
+    @Test func jumpsAndEdges() {
+        var tour = ReviewTour(moveCount: 4, highlights: [], highlightsOnly: true)
+        #expect(tour.next == .end)
+        tour.show(ply: 99)
+        #expect(tour.stop == .move(3) && tour.next == .end)
+        tour.show(ply: -1)
+        #expect(tour.stop == .start)
+        // Highlights außerhalb der Partie dürfen nicht ins Leere führen.
+        #expect(ReviewTour(moveCount: 2, highlights: [5]).next == .end)
+        #expect(ReviewTour(moveCount: 0, highlights: []).next == .end)
+    }
+}
+
+private struct FixedAnalyzer: PositionAnalyzer {
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        // Nach 1. f3 e5 2. g4 steht Weiß vor dem Matt, davor ist alles offen.
+        let score: Score = position.moves.count >= 3 ? .mate(1) : .centipawns(0)
+        return PositionEvaluation(lines: [EngineLine(score: score, pv: position.moves.count >= 3 ? ["d8h4"] : [], depth: 1)])
+    }
+}
+
+private actor CountingCoach: ChessCoach {
+    private(set) var reports = 0
+    private let fails: Bool
+    init(fails: Bool = false) { self.fails = fails }
+
+    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation, player: Side, playerElo: Int) async throws -> HintSet {
+        throw CoachError.refused
+    }
+
+    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage { throw CoachError.refused }
+    func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage { throw CoachError.offline }
+    func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {
+        reports += 1
+        if fails { throw CoachError.offline }
+        return CoachReport(summary: "Von Claude", moments: [CoachMoment(ply: 2, title: "Titel", message: CoachMessage(text: "Moment"))], training: "Übung")
+    }
+}
+
+@MainActor @Suite struct ReviewSessionTests {
+    private func session(_ coach: (any ChessCoach)?, onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws -> ReviewSession {
+        let record = GameRecord(opponent: .maia(.small, elo: 1200), playerSide: .white,
+                                moves: ["f2f3", "e7e5", "g2g4", "d8h4"].map { ChessMove(uci: $0)! }, outcome: .win(.black, .checkmate))
+        return try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach, onChange: onChange)
+    }
+
+    private func wait(_ condition: () -> Bool) async {
+        for _ in 0..<400 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(condition())
+    }
+
+    @Test func worksWithoutClaude() async throws {
+        let session = try session(nil)
+        #expect(session.verdict == nil)
+        session.startReview()
+        await wait { session.state == .done }
+        #expect(session.highlights.map(\.ply) == [2])
+        #expect(session.verdict != nil && !session.canAsk)
+        session.tour.advance()
+        #expect(session.shownHighlight?.ply == 2)
+        #expect(session.shownMoment?.message.text.isEmpty == false)
+        // Ohne besseren Zug gibt es auch keine Begründung dafür.
+        #expect(session.betterMove == nil && session.reasonForBetterMove == nil)
+        // Auch Züge ohne Highlight bekommen einen Satz.
+        session.tour.show(ply: 1)
+        #expect(session.shownHighlight == nil && session.shownMoment?.message.text.isEmpty == false)
+        session.requestReport()
+        #expect(session.reportState == .idle)
+        #expect(session.record.report == nil)
+    }
+
+    @Test func claudeIsAskedOncePerGame() async throws {
+        let coach = CountingCoach()
+        var saved: GameRecord?
+        let session = try session(coach) { saved = $0 }
+        session.startReview()
+        await wait { session.state == .done }
+        #expect(await coach.reports == 0)
+        session.requestReport()
+        session.requestReport()
+        await wait { session.reportState == .done }
+        session.requestReport()
+        #expect(await coach.reports == 1)
+        #expect(saved?.report?.summary == "Von Claude")
+        session.tour.advance()
+        #expect(session.shownMoment?.message.text == "Moment")
+    }
+
+    @Test func failureKeepsLocalTexts() async throws {
+        let session = try session(CountingCoach(fails: true))
+        session.startReview()
+        await wait { session.state == .done }
+        session.requestReport()
+        await wait { session.reportState == .failed(.offline) }
+        await wait { session.localReport != nil }
+        #expect(session.report == session.localReport)
+    }
+
+    /// Fazits der ersten Fassung wie „Lxd5 im 14. Zug“ versteht ohne Brett niemand.
+    @Test func oldReportWithNotationIsReplaced() async throws {
+        let first = try session(nil)
+        first.startReview()
+        await wait { first.state == .done }
+        var record = first.record
+        record.report = CoachReport(summary: "Entscheidend war Lxd5 im 14. Zug.", moments: [], training: "Übung")
+        let coach = CountingCoach()
+        let session = try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach)
+        #expect(session.reportState == .idle)
+        #expect(session.summary == session.verdict?.text)
+        session.requestReport()
+        await wait { session.reportState == .done }
+        #expect(session.summary == "Von Claude")
+    }
+}

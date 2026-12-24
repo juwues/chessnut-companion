@@ -4,7 +4,7 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 
 ## Grundsätze
 
-1. **Das Brett zuerst.** Volle Breite, nichts liegt darüber. Alles andere ordnet sich darunter ein.
+1. **Das Brett zuerst.** Volle Breite, nichts liegt darüber. Alles andere ordnet sich darunter ein. In der Auswertung ist es kleiner (70 %), dort zählt die Erklärung.
 2. **Eine Hauptaktion je Bildschirm**, als gewölbter Balken mit Verlauf, Lichtkante und weichem Schatten.
 3. **LED ist die Signalfarbe.** Bernstein markiert ausschließlich, was am echten Brett leuchtet oder den Nutzer zum Handeln auffordert.
 4. **Text wie von einem Menschen.** Kurz, konkret, du-Form. „Dein Zug“, nicht „Du bist jetzt an der Reihe!“.
@@ -54,14 +54,17 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 `.bordered` und `.tint(Color.ink)` an Schaltern und Reglern nicht verwenden, sie verlieren hell oder dunkel den Kontrast.
 
-**Coach-Figur:** ein Springer mit Gesicht, als eigene Zeichnung in vier Stimmungen (ruhig, denkt, freut sich, besorgt). Klein neben Hinweisen, groß nur, wenn der Coach im Mittelpunkt steht. Sie erscheint nur, wo der Coach etwas sagt, und nimmt nie dem Brett oder der Bedienung den Platz.
+**Coach-Figur:** ein Springer mit Gesicht, als eigene Zeichnung in vier Stimmungen (ruhig, denkt, freut sich, besorgt). Klein neben Hinweisen, mittelgroß, wenn der Coach durch die Partie führt, groß nur, wenn der Coach im Mittelpunkt steht. Sie erscheint nur, wo der Coach etwas sagt, und nimmt nie dem Brett oder der Bedienung den Platz.
 
 ## Bildschirme
 
 - **Einführung:** vier kurze Schritte, je eine Überschrift, ein Satz, eine Hauptaktion.
 - **Start:** Brettstatus oben (Name, Akku oder „Brett verbinden“), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
 - **Neue Partie:** Umschalter Maia/Stockfish, Stärke als großer Wert mit Regler, Modellwahl bei Maia, Farbe (Weiß, Zufall, Schwarz), Hauptaktion.
-- **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr).
-- **Auswertung:** Verlauf der Gewinnwahrscheinlichkeit, Brett mit Pfeilen, Zugliste mit Einstufung, Coach-Momente, Rückfrage.
+- **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann.
+- **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich Spieler und Gegner, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“.
+- **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Besseren Zug zeigen“. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
+- **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
+- Beide Analysen haben unten dieselbe Leiste: Schalter „Nur Highlights“ (Standard an), „Zurück“ und „Nächstes Highlight“ bzw. „Nächster Schritt“. Keine Pfeiltasten.
 - **Partien:** Liste, nach Monat.
 - **Einstellungen:** Brett, Partie, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.

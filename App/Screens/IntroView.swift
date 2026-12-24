@@ -187,6 +187,7 @@ private struct CoachPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var settings = model.settings
         CoachBubble(style: .large, mood: .pleased, title: "Ich bin dein Coach") {
             Text("Ich erkläre dir in normalen Sätzen, worauf es in deiner Stellung ankommt.").fixedSize(horizontal: false, vertical: true)
         }
@@ -194,8 +195,16 @@ private struct CoachPage: View {
             IntroPoint(symbol: "lightbulb", title: "Tipps in Stufen", text: "Erst eine Frage, dann eine Idee, und nur wenn du willst der Zug.")
             IntroPoint(symbol: "chart.xyaxis.line", title: "Auswertung nach der Partie", text: "Die wichtigsten Momente, am Brett gezeigt und erklärt.")
         }
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Live-Coach", isOn: $settings.liveCoach).font(.headline)
+            Text("Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen oder einfach weiterspielen.")
+                .font(.subheadline).foregroundStyle(Color.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .panel()
         if !model.hasClaudeKey {
-            Text("Der Coach braucht deinen eigenen Claude-Schlüssel. Den trägst du ein, wann du magst: unter Einstellungen, Coach.")
+            Text("Das alles geht ohne Anmeldung. Mit deinem eigenen Claude-Schlüssel erklärt der Coach ausführlicher und beantwortet Fragen. Den Schlüssel trägst du ein, wann du magst: unter Einstellungen, Coach.")
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(16)

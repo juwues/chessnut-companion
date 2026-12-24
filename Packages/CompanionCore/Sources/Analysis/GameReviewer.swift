@@ -8,8 +8,12 @@ public struct GameReviewer: Sendable {
     private let limit: SearchLimit
     private let multiPV: Int
 
+    /// Knoten statt fester Zeit, damit die Einstufung nicht vom Tempo des Geräts abhängt: Bei wenigen tausend
+    /// Knoten galt in der Opernpartie das Läuferopfer vor dem Matt als Patzer. Die Zeit ist nur die Notbremse.
+    public static let defaultLimit = SearchLimit(moveTimeMilliseconds: 1000, nodes: 150_000)
+
     public init(analyzer: any PositionAnalyzer, predictor: (any HumanMovePredictor)?,
-                limit: SearchLimit = SearchLimit(moveTimeMilliseconds: 300), multiPV: Int = 2) {
+                limit: SearchLimit = GameReviewer.defaultLimit, multiPV: Int = 2) {
         self.analyzer = analyzer
         self.predictor = predictor
         self.limit = limit
@@ -82,11 +86,17 @@ public struct GameReviewer: Sendable {
                     isBest: onlyMove || bestMove == played.move),
                 bestMove: bestMove,
                 bestLine: games[ply].san(forLine: best?.pv ?? []),
-                humanLikelihood: likelihood
+                humanLikelihood: likelihood,
+                alternativeLoss: Self.alternativeLoss(evaluations[ply])
             ))
         }
         let accuracy = Accuracy.game(whiteWinPercents: whiteWins, startSide: startSide)
         return GameReview(moves: moves, accuracyWhite: accuracy.white, accuracyBlack: accuracy.black)
+    }
+
+    private static func alternativeLoss(_ evaluation: PositionEvaluation) -> Double? {
+        guard evaluation.lines.count > 1 else { return nil }
+        return max(0, WinProbability.percent(for: evaluation.lines[0].score) - WinProbability.percent(for: evaluation.lines[1].score))
     }
 
     private static func terminalScore(_ game: ChessGame) -> Score? {
@@ -95,24 +105,5 @@ public struct GameReviewer: Sendable {
         case .draw(let reason) where reason != .agreement: .centipawns(0)
         default: nil
         }
-    }
-}
-
-extension GameReview {
-    /// Die lehrreichsten Fehler einer Seite in Partiereihenfolge, ausgewählt nach Größe des Verlusts.
-    /// Eine verpasste Chance (Patzer des Gegners zurückgegeben) zählt bei Gleichstand zuerst.
-    public func criticalMoments(for side: Side, limit: Int = 6) -> [ReviewedMove] {
-        func missedChance(_ move: ReviewedMove) -> Bool {
-            moves.contains { $0.ply == move.ply - 1 && $0.side != side && $0.judgement == .blunder }
-        }
-        let candidates = moves.filter {
-            // In bereits verlorener Stellung gibt es nichts mehr zu lernen.
-            $0.side == side && $0.winBefore >= 5 && [.inaccuracy, .mistake, .blunder].contains($0.judgement)
-        }
-        let chosen = candidates.sorted {
-            if $0.winLoss != $1.winLoss { return $0.winLoss > $1.winLoss }
-            return missedChance($0) && !missedChance($1)
-        }.prefix(max(limit, 0))
-        return chosen.sorted { $0.ply < $1.ply }
     }
 }

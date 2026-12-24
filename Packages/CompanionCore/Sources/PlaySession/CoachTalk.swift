@@ -1,0 +1,37 @@
+import ChessDomain
+import Coach
+
+/// Eine Wortmeldung des Coachs während der Partie. Sie wächst um weitere Nachrichten, statt ersetzt zu werden.
+public struct CoachTalk: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case hint
+        /// Live-Coach nach einem schwachen Zug.
+        case mistake
+    }
+
+    /// Was der Spieler als Nächstes aufklappen kann.
+    public enum NextStep: Equatable, Sendable { case idea, solution, better }
+
+    public let kind: Kind
+    /// Halbzüge der Partie, als der Coach sich gemeldet hat.
+    public let ply: Int
+    /// Kurzfassung, solange die Meldung zugeklappt ist.
+    public let teaser: String?
+    public internal(set) var isOpen: Bool
+    public internal(set) var messages: [CoachMessage]
+    /// Eine weitere Nachricht ist unterwegs.
+    public internal(set) var isWaiting: Bool
+    /// Vorgeladen, aber noch nicht aufgeklappt.
+    var upcoming: [CoachMessage]
+
+    public var next: NextStep? {
+        guard !upcoming.isEmpty, isOpen, !messages.isEmpty else { return nil }
+        if kind == .mistake { return .better }
+        return upcoming.count > 1 ? .idea : .solution
+    }
+
+    mutating func reveal() {
+        isWaiting = false
+        if !upcoming.isEmpty { messages.append(upcoming.removeFirst()) }
+    }
+}

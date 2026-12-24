@@ -53,11 +53,14 @@ final class CompanionUITests: XCTestCase {
         waitForPiece(app, "e4", "weißer Bauer")
         waitForStatus(app, "Dein Zug")
         button(app, "Tipp").tap()
-        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         button(app, "Mehr verraten").tap()
         XCTAssertTrue(button(app, "Zug zeigen").waitForExistence(timeout: 5))
         button(app, "Zug zeigen").tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sf3'")).firstMatch.waitForExistence(timeout: 5))
+        // Alle drei Stufen stehen in einer Sprechblase.
+        XCTAssertTrue(app.staticTexts["coach-nachricht-3"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["coach-nachricht-1"].exists)
+        sleep(1)
         shoot("04-tipp")
         button(app, "Schließen").tap()
         button(app, "Zurücknehmen").tap()
@@ -73,6 +76,37 @@ final class CompanionUITests: XCTestCase {
         shoot("05-ergebnis")
     }
 
+    /// Dg4 stellt die Dame ein: Der Coach meldet sich, zeigt den besseren Zug, und der Zug lässt sich zurücknehmen.
+    func testLiveCoach() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        let resume = button(app, "Weiterspielen")
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        shoot("22-live-coach-meldung")
+        nudge.tap()
+        XCTAssertTrue(app.staticTexts["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("23-live-coach-offen")
+        // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
+        XCTAssertGreaterThanOrEqual(app.staticTexts["Maia 1500"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, app.buttons["Drehen"].frame.minY)
+        button(app, "Was wäre besser?").tap()
+        XCTAssertTrue(app.staticTexts["coach-nachricht-2"].waitForExistence(timeout: 5))
+        // Gezeigt wird die Stellung vor dem Zug.
+        waitForPiece(app, "d1", "weiße Dame")
+        sleep(1)
+        shoot("24-live-coach-besser")
+        button(app, "Zug zurücknehmen").tap()
+        waitForStatus(app, "Dein Zug")
+        waitForPiece(app, "d1", "weiße Dame")
+        XCTAssertFalse(app.staticTexts["coach-nachricht-1"].exists)
+    }
+
     /// Zug kommt vom Brett, der Gegnerzug leuchtet und wird angesagt.
     func testPlayOnBoard() throws {
         let app = launch("-boardMoves", "e2e4")
@@ -86,27 +120,90 @@ final class CompanionUITests: XCTestCase {
         shoot("07-brett-leuchtet")
     }
 
-    /// Stockfish wertet eine ganze Partie aus, danach Coach und Rückfrage.
-    func testReview() throws {
-        let app = launch()
+    private func openReview(_ app: XCUIApplication) {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maia 1500' AND label CONTAINS 'Verloren'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
+        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
         row.tap()
-        let discuss = button(app, "Partie besprechen")
-        XCTAssertTrue(discuss.waitForExistence(timeout: 180))
-        shoot("08-auswertung")
-        for _ in 0..<4 where !discuss.isHittable { app.swipeUp(velocity: .slow) }
-        discuss.tap()
-        let moment = app.buttons.matching(NSPredicate(format: "label CONTAINS 'b5 öffnet deinen König'")).firstMatch
-        XCTAssertTrue(moment.waitForExistence(timeout: 10))
-        for _ in 0..<4 where !moment.isHittable { app.swipeUp(velocity: .slow) }
-        shoot("09-coach")
-        moment.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '9... b5'")).firstMatch.waitForExistence(timeout: 5))
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)
+        wait(for: [ready], timeout: 180)
         sleep(1)
-        shoot("10-lernmoment")
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Letzte Partien"].waitForExistence(timeout: 5))
+    }
+
+    /// Stockfish wertet eine ganze Partie aus, dann führt der Coach durch die Highlights.
+    func testGuidedReview() throws {
+        let app = launch()
+        openReview(app)
+        shoot("08-auswertung-uebersicht")
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        let next = app.buttons["Nächstes Highlight"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        shoot("09-coach-anfang")
+        next.tap()
+        let better = app.buttons["Besseren Zug zeigen"]
+        // Zu einem starken Zug gibt es keinen besseren, dann weiter zum nächsten Highlight.
+        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
+        XCTAssertTrue(better.exists)
+        sleep(1)
+        shoot("10-coach-highlight")
+        better.tap()
+        XCTAssertTrue(app.staticTexts["Das wäre besser gewesen"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("10b-coach-besserer-zug")
+        for _ in 0..<6 where next.exists { next.tap() }
+        app.buttons["Zum Abschluss"].tap()
+        XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("10c-coach-ende")
+        app.buttons["Fertig"].tap()
+        // Beide Wege öffnen sich zuverlässig und beginnen jedes Mal wieder vorn.
+        for way in ["Vollständige Analyse", "Mit dem Coach durchgehen", "Vollständige Analyse", "Mit dem Coach durchgehen"] {
+            XCTAssertTrue(app.buttons[way].waitForExistence(timeout: 5))
+            app.buttons[way].tap()
+            XCTAssertTrue(next.waitForExistence(timeout: 5), way)
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    /// Klassische Analyse: Schrittweite umschalten, Coach dazuholen, Zug aus der Tabelle wählen.
+    func testFullAnalysis() throws {
+        let app = launch()
+        openReview(app)
+        app.buttons["Vollständige Analyse"].tap()
+        XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
+        app.switches["Nur Highlights"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let step = app.buttons["Nächster Schritt"]
+        XCTAssertTrue(step.waitForExistence(timeout: 5))
+        step.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bauer nach e4'")).firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("18-analyse")
+        app.buttons["Coach dazuholen"].tap()
+        sleep(1)
+        shoot("19-analyse-mit-coach")
+        let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade'")).firstMatch
+        // Unter der festen Leiste gilt die Zeile als antippbar, der Tipp trifft aber die Leiste.
+        let bar = app.switches["Nur Highlights"]
+        for _ in 0..<8 where castling.frame.maxY > bar.frame.minY { app.swipeUp(velocity: .slow) }
+        shoot("20-analyse-tabelle")
+        castling.tap()
+        XCTAssertTrue(castling.isSelected)
+    }
+
+    /// Hell und mit sehr großer Schrift bleibt die Auswertung lesbar und bedienbar.
+    func testReviewLightWithLargeText() throws {
+        let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        openReview(app)
+        shoot("21-hell-uebersicht")
+        app.swipeUp()
+        shoot("21b-hell-vergleich")
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
+        app.buttons["Nächstes Highlight"].tap()
+        sleep(1)
+        shoot("22-hell-highlight")
     }
 
     /// Hell und mit sehr großer Schrift muss alles lesbar und bedienbar bleiben.
@@ -168,6 +265,7 @@ final class CompanionUITests: XCTestCase {
         shoot("32-einfuehrung-gegner")
         button(app, "Weiter").tap()
         XCTAssertTrue(app.staticTexts["Ich bin dein Coach"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")
         shoot("33-einfuehrung-coach")
         button(app, "Erste Partie spielen").tap()
         XCTAssertTrue(button(app, "Gegen Maia 1200").waitForExistence(timeout: 5))

@@ -66,6 +66,8 @@ import Testing
         #expect(hub.litSquares == answer, "Der Bildschirm blinkt nicht mit")
         board.move(from: Square("e7")!, to: Square("e5")!)
         await eventually("ausgeführt") { hub.status == .inSync && board.leds == .off }
+        // War gerade die dunkle Phase, ist das abschließende Aus noch unterwegs.
+        try await Task.sleep(for: .milliseconds(100))
         let count = board.ledPatterns.count
         try await Task.sleep(for: .milliseconds(1500))
         #expect(board.ledPatterns.count == count)
