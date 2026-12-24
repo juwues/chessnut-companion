@@ -104,9 +104,11 @@ struct MoveHeading: View {
     }
 }
 
-/// Untere Leiste beider Analysen: weiter, zurück und der Schalter für die Schrittweite.
+/// Untere Leiste beider Analysen: weiter und zurück, in der vollständigen dazu der Schalter für die Schrittweite.
 struct TourControls: View {
     @Bindable var session: ReviewSession
+    /// Der Coach bespricht nur Highlights, dort gibt es nichts umzuschalten.
+    var offersEveryMove = false
     /// Hauptknopf am Ende des Wegs.
     var finishTitle: String
     var finish: () -> Void
@@ -117,19 +119,21 @@ struct TourControls: View {
     var body: some View {
         let tour = session.tour
         VStack(spacing: 8) {
-            HStack {
-                Text(progress)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkMuted)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .contentTransition(.numericText())
-                    .animation(.snappy(duration: 0.25), value: progress)
-                Spacer()
-                Toggle("Nur Highlights", isOn: $session.tour.highlightsOnly).font(.subheadline).fixedSize()
+            if offersEveryMove {
+                HStack {
+                    Text(progress)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkMuted)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .contentTransition(.numericText())
+                        .animation(.snappy(duration: 0.25), value: progress)
+                    Spacer()
+                    Toggle("Nur Highlights", isOn: $session.tour.highlightsOnly).font(.subheadline).fixedSize()
+                }
+                .frame(minHeight: 44)
             }
-            .frame(minHeight: 44)
             HStack(spacing: 8) {
                 Button("Zurück") { session.tour.goBack(); onStep() }
                     .buttonStyle(.secondary)
@@ -151,7 +155,7 @@ struct TourControls: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .bottomBar()
-        .onChange(of: tour.highlightsOnly) { _, value in model.settings.highlightsOnly = value }
+        .onChange(of: tour.highlightsOnly) { _, value in if offersEveryMove { model.settings.highlightsOnly = value } }
         .sensoryFeedback(.selection, trigger: tour.stop)
     }
 
@@ -164,9 +168,7 @@ struct TourControls: View {
 
     private var progress: String {
         let tour = session.tour
-        if tour.highlightsOnly {
-            return tour.highlightNumber.map { "\($0) von \(tour.highlights.count)" } ?? ""
-        }
+        if tour.highlightsOnly { return tour.highlightProgress ?? "" }
         guard case .move(let index) = tour.stop else { return "" }
         return "Zug \(session.game.moves[index].number)"
     }
@@ -225,4 +227,9 @@ struct QuestionSection: View {
         question = ""
         isFocused = false
     }
+}
+
+extension ReviewTour {
+    /// „2 von 5“
+    var highlightProgress: String? { highlightNumber.map { "\($0) von \(highlights.count)" } }
 }

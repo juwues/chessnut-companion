@@ -87,6 +87,6 @@ Jede Bewegung erklärt einen Wechsel, sonst entfällt sie. Mit „Bewegung reduz
 - **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich Spieler und Gegner, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“.
 - **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
 - **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
-- Beide Analysen haben unten dieselbe Leiste: Schalter „Nur Highlights“ (Standard an), „Zurück“ und „Nächstes Highlight“ bzw. „Nächster Zug“, am Anfang „Erstes Highlight“ bzw. „Erster Zug“. Keine Pfeiltasten.
+- Beide Analysen haben unten dieselbe Leiste: „Zurück“ und „Nächstes Highlight“, am Anfang „Erstes Highlight“. Keine Pfeiltasten. Nur die vollständige Analyse hat dazu den Schalter „Nur Highlights“ (Standard an), ohne ihn heißt es „Nächster Zug“ bzw. „Erster Zug“. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
 - **Partien:** Liste, nach Monat.
 - **Einstellungen:** Brett, Partie, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.

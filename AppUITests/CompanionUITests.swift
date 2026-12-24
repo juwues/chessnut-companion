@@ -147,6 +147,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         sleep(1)
         shoot("09-coach-anfang")
+        XCTAssertFalse(app.switches["Nur Highlights"].exists)
         first.tap()
         let better = app.buttons["Was wäre besser gewesen?"]
         // Zu einem starken Zug gibt es keinen besseren, dann weiter zum nächsten Highlight.

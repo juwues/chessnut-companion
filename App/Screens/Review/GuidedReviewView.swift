@@ -4,7 +4,7 @@ import Coach
 import PlaySession
 import SwiftUI
 
-/// Der Coach führt durch die Partie: ein Gedanke je Zug, ohne Zugtabelle.
+/// Der Coach führt durch die Highlights der Partie: ein Gedanke je Zug, ohne Zugtabelle.
 ///
 /// Anfang, Züge und Ende sind dieselbe Karte. Beim ersten Zug gleitet sie nach unten und gibt das Brett frei.
 struct GuidedReviewView: View {
@@ -53,8 +53,13 @@ struct GuidedReviewView: View {
         }
         .screen()
         .navigationTitle("Mit dem Coach")
+        .navigationSubtitle(session.tour.highlightProgress ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { session.requestReport() }
+        .onAppear {
+            // Hier geht es immer nur um erwähnenswerte Züge, gute wie schlechte. Alle zeigt die vollständige Analyse.
+            session.tour.highlightsOnly = true
+            session.requestReport()
+        }
         .onDisappear { session.tour.restart() }
         .onChange(of: session.tour.stop, initial: true) { old, new in
             isGoingBack = order(new) < order(old)
@@ -134,7 +139,7 @@ struct GuidedReviewView: View {
     private var outlook: String {
         let kinds = session.highlights.map(\.kind)
         guard !kinds.isEmpty else {
-            return "Mir ist kein Zug aufgefallen, über den wir sprechen müssten. Ohne „Nur Highlights“ gehen wir jeden Zug durch."
+            return "Mir ist kein Zug aufgefallen, über den wir sprechen müssten. In der vollständigen Analyse kannst du dir jeden Zug ansehen."
         }
         let groups: [(count: Int, one: String, many: String)] = [
             (kinds.count { $0 == .strength }, "einen starken Zug", "starke Züge"),

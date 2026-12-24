@@ -7,6 +7,7 @@ import SwiftUI
 /// Klassische Analyse: Verlauf, Einstufungen und Zugtabelle. Der Coach lässt sich dazuholen.
 struct AnalysisView: View {
     var session: ReviewSession
+    @Environment(AppModel.self) private var model
     @State private var hasCoach = false
     @State private var isAsking = false
     /// Zählt nur die Knöpfe mit: Wer in der Zugtabelle tippt, soll seine Stelle dort behalten.
@@ -30,12 +31,15 @@ struct AnalysisView: View {
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if !isAsking { TourControls(session: session, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: { page += 1 }) }
+            if !isAsking { TourControls(session: session, offersEveryMove: true, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: { page += 1 }) }
         }
         .screen()
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if session.record.report != nil { hasCoach = true } }
+        .onAppear {
+            session.tour.highlightsOnly = model.settings.highlightsOnly
+            if session.record.report != nil { hasCoach = true }
+        }
         // Beide Wege teilen sich den Rundgang, der nächste soll wieder vorn beginnen.
         .onDisappear { session.tour.restart() }
     }
