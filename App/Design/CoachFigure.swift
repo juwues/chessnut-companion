@@ -11,12 +11,14 @@ struct CoachFigure: View {
     var size: CGFloat = 44
     var mood: CoachMood = .calm
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.coachStage) private var stage
 
     var body: some View {
         let tilt = reduceMotion ? 0.0 : 1.0
         Image(mood.imageName)
             .resizable()
             .scaledToFit()
+            .modifier(SharedFigure(stage: stage))
             .frame(width: size, height: size)
             // Einmaliges Nicken beim Wechsel. Keine Dauerbewegung, die lenkt vom Brett ab.
             .keyframeAnimator(initialValue: 0.0, trigger: mood) { view, angle in
@@ -28,6 +30,19 @@ struct CoachFigure: View {
             }
             .accessibilityHidden(true)
     }
+}
+
+/// Innerhalb eines Bereichs wandert dieselbe Figur an ihren neuen Platz, statt neu zu erscheinen.
+private struct SharedFigure: ViewModifier {
+    var stage: Namespace.ID?
+
+    func body(content: Content) -> some View {
+        if let stage { content.matchedGeometryEffect(id: "coach", in: stage) } else { content }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var coachStage: Namespace.ID?
 }
 
 enum CoachBubbleStyle {

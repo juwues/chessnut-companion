@@ -15,7 +15,8 @@ struct CoachPanel: View {
                 CoachBubble(mood: mood(talk)) {
                     if talk.isOpen { conversation(talk) } else { nudge(talk) }
                 }
-                .transition(.opacity)
+                .transition(.fromCoach)
+                if talk.isOpen { answers(talk).padding(.top, 8).transition(.fromUser) }
             } else if session.hintFailed {
                 Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted)
             }
@@ -56,9 +57,8 @@ struct CoachPanel: View {
 
     @ViewBuilder private func conversation(_ talk: CoachTalk) -> some View {
         ForEach(Array(talk.messages.enumerated()), id: \.offset) { index, message in
-            Text(message.text)
+            CoachParagraphs(message.text)
                 .foregroundStyle(index == talk.messages.count - 1 ? Color.ink : Color.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("coach-nachricht-\(index + 1)")
                 .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 8)))
         }
@@ -71,14 +71,19 @@ struct CoachPanel: View {
                 .accessibilityLabel("Coach überlegt")
                 .transition(.opacity)
         }
+    }
+
+    /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs.
+    private func answers(_ talk: CoachTalk) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { more(talk); actions(talk) }
-            VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) { actions(talk); more(talk) }
+            VStack(alignment: .trailing, spacing: 4) {
                 more(talk)
                 HStack(spacing: 8) { actions(talk) }
             }
-            VStack(alignment: .leading, spacing: 4) { more(talk); actions(talk) }
+            VStack(alignment: .trailing, spacing: 4) { more(talk); actions(talk) }
         }
+        .onUserSide()
     }
 
     @ViewBuilder private func more(_ talk: CoachTalk) -> some View {

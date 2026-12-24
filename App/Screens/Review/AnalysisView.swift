@@ -8,12 +8,14 @@ import SwiftUI
 struct AnalysisView: View {
     var session: ReviewSession
     @State private var hasCoach = false
+    @State private var isAsking = false
 
     private var side: Side { session.record.playerSide }
 
     var body: some View {
-        ReviewStage {
-            ReviewBoard(session: session, moment: hasCoach ? session.shownMoment : nil, showsBetter: false)
+        let moment = hasCoach ? session.shownMoment : nil
+        BoardDrawer(focus: session.focus(on: moment, showsBetter: false), bottom: side) {
+            ReviewBoard(session: session, moment: moment, showsBetter: false)
         } content: {
             shownMove
             coach
@@ -25,8 +27,8 @@ struct AnalysisView: View {
                 MoveTable(review: review, game: session.game, ply: session.ply) { session.tour.show(ply: $0) }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TourControls(session: session, finishTitle: "Von vorn") { session.tour.restart() }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if !isAsking { TourControls(session: session, finishTitle: "Von vorn") { session.tour.restart() } }
         }
         .screen()
         .navigationTitle("Analyse")
@@ -40,6 +42,7 @@ struct AnalysisView: View {
         if let move = session.shownMove {
             VStack(alignment: .leading, spacing: 8) {
                 MoveHeading(session: session, move: move, showsBetter: false)
+                if let advice = session.betterAdvice, move.judgement.color != nil { CoachParagraphs(advice) }
                 if let text = detail(move) {
                     Text(text).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
@@ -52,8 +55,11 @@ struct AnalysisView: View {
     private func detail(_ move: ReviewedMove) -> String? {
         var parts: [String] = []
         if move.judgement.color != nil {
-            if let better = session.betterMove { parts.append("Besser wäre: \(better.text).") }
-            parts.append("Gewinnchance vorher \(Int(move.winBefore.rounded())) %, danach \(Int(move.winAfter.rounded())) %.")
+            // Findet sich kein anderer Grund, nennt schon die Begründung die Gewinnchance.
+            if session.betterAdvice?.contains("Gewinnchance") != true {
+                let whose = move.side == side ? "Deine Gewinnchance" : "Die Gewinnchance deines Gegners"
+                parts.append("\(whose) fiel von \(Int(move.winBefore.rounded())) auf \(Int(move.winAfter.rounded())) %.")
+            }
         }
         if let likelihood = move.humanLikelihood, move.side == side {
             let percent = Int((likelihood * 100).rounded()), elo = session.record.opponent.referenceElo
@@ -77,10 +83,10 @@ struct AnalysisView: View {
         } else {
             if let moment = session.shownMoment {
                 CoachBubble(mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment)) {
-                    Text(moment.message.text).fixedSize(horizontal: false, vertical: true)
+                    CoachParagraphs(moment.message.text)
                 }
             } else {
-                CoachBubble { Text(session.summary ?? "").fixedSize(horizontal: false, vertical: true) }
+                CoachBubble { CoachParagraphs(session.summary ?? "") }
             }
             switch session.reportState {
             case .loading:
@@ -94,7 +100,7 @@ struct AnalysisView: View {
                 }
             case .idle, .done: EmptyView()
             }
-            QuestionSection(session: session)
+            QuestionSection(session: session, isAsking: $isAsking)
         }
     }
 }

@@ -115,7 +115,7 @@ private struct WelcomePage: View {
             .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 320) }
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
-        IntroTitle(title: "Spiel am echten Brett", text: "Dein Chessnut Go bekommt einen Gegner, der zu dir passt, und einen Coach, der mitdenkt.")
+        IntroTitle(title: "Spiel am echten Brett", text: "Dein elektronisches Schachbrett bekommt einen Gegner, der zu dir passt, und einen Coach, der mitdenkt.")
         VStack(alignment: .leading, spacing: 16) {
             IntroPoint(symbol: "lightbulb.led", title: "Das Brett zeigt den Zug", text: "Zwei Felder leuchten, und du ziehst für deinen Gegner.")
             IntroPoint(symbol: "person", title: "Gegner in deiner Stärke", text: "Sie spielen wie Menschen und machen auch Fehler.")
@@ -129,7 +129,11 @@ private struct BoardPage: View {
 
     var body: some View {
         IntroTitle(title: "Verbinde dein Brett", text: "Schalte es ein und leg es neben dein iPhone. Beim ersten Mal fragt iOS nach Bluetooth.")
-        BoardStatusRow().padding(16).panel()
+        if case .disconnected = model.hub.state {
+            ConnectBoardButton().buttonStyle(.secondary)
+        } else {
+            BoardStatusRow().padding(16).panel()
+        }
         if model.hub.state.isConnected {
             BoardView(placement: model.hub.livePlacement ?? .start, lit: model.hub.litSquares)
                 .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 320) }

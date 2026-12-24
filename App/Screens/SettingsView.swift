@@ -95,7 +95,7 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .screen()
         .navigationTitle("Einstellungen")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
     }
 
     private func header(_ title: String) -> some View {

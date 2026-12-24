@@ -58,8 +58,8 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(button(app, "Zug zeigen").waitForExistence(timeout: 5))
         button(app, "Zug zeigen").tap()
         // Alle drei Stufen stehen in einer Sprechblase.
-        XCTAssertTrue(app.staticTexts["coach-nachricht-3"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["coach-nachricht-1"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-3"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].exists)
         sleep(1)
         shoot("04-tipp")
         button(app, "Schließen").tap()
@@ -89,14 +89,14 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(nudge.waitForExistence(timeout: 30))
         shoot("22-live-coach-meldung")
         nudge.tap()
-        XCTAssertTrue(app.staticTexts["coach-nachricht-1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("23-live-coach-offen")
         // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
         XCTAssertGreaterThanOrEqual(app.staticTexts["Maia 1500"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, app.buttons["Drehen"].frame.minY)
         button(app, "Was wäre besser?").tap()
-        XCTAssertTrue(app.staticTexts["coach-nachricht-2"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-2"].waitForExistence(timeout: 5))
         // Gezeigt wird die Stellung vor dem Zug.
         waitForPiece(app, "d1", "weiße Dame")
         sleep(1)
@@ -104,7 +104,7 @@ final class CompanionUITests: XCTestCase {
         button(app, "Zug zurücknehmen").tap()
         waitForStatus(app, "Dein Zug")
         waitForPiece(app, "d1", "weiße Dame")
-        XCTAssertFalse(app.staticTexts["coach-nachricht-1"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["coach-nachricht-1"].exists)
     }
 
     /// Zug kommt vom Brett, der Gegnerzug leuchtet und wird angesagt.
@@ -138,20 +138,34 @@ final class CompanionUITests: XCTestCase {
         openReview(app)
         shoot("08-auswertung-uebersicht")
         app.buttons["Mit dem Coach durchgehen"].tap()
-        let next = app.buttons["Nächstes Highlight"]
-        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        let first = app.buttons["Erstes Highlight"], next = app.buttons["Nächstes Highlight"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        sleep(1)
         shoot("09-coach-anfang")
-        next.tap()
-        let better = app.buttons["Besseren Zug zeigen"]
+        first.tap()
+        let better = app.buttons["Was wäre besser gewesen?"]
         // Zu einem starken Zug gibt es keinen besseren, dann weiter zum nächsten Highlight.
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
         XCTAssertTrue(better.exists)
         sleep(1)
         shoot("10-coach-highlight")
+        // Karte hochziehen und wieder ablegen: Das Brett wird zum Ausschnitt, der Text bekommt den Platz.
+        let card = app.buttons["karte"]
+        let resting = card.frame.minY
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        shoot("10a-coach-karte-oben")
+        XCTAssertLessThan(card.frame.minY, resting - 60)
+        XCTAssertEqual(card.label, "Ganzes Brett zeigen")
+        card.tap()
+        sleep(1)
+        XCTAssertEqual(card.frame.minY, resting, accuracy: 2)
         better.tap()
         XCTAssertTrue(app.staticTexts["Das wäre besser gewesen"].waitForExistence(timeout: 5))
-        sleep(1)
+        sleep(2)
         shoot("10b-coach-besserer-zug")
+        app.buttons["Gespielten Zug zeigen"].tap()
+        XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
         for _ in 0..<6 where next.exists { next.tap() }
         app.buttons["Zum Abschluss"].tap()
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
@@ -162,7 +176,7 @@ final class CompanionUITests: XCTestCase {
         for way in ["Vollständige Analyse", "Mit dem Coach durchgehen", "Vollständige Analyse", "Mit dem Coach durchgehen"] {
             XCTAssertTrue(app.buttons[way].waitForExistence(timeout: 5))
             app.buttons[way].tap()
-            XCTAssertTrue(next.waitForExistence(timeout: 5), way)
+            XCTAssertTrue(first.waitForExistence(timeout: 5), way)
             app.navigationBars.buttons.firstMatch.tap()
         }
     }
@@ -172,11 +186,16 @@ final class CompanionUITests: XCTestCase {
         let app = launch()
         openReview(app)
         app.buttons["Vollständige Analyse"].tap()
-        XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+        app.buttons["Erstes Highlight"].tap()
+        sleep(1)
+        shoot("17-analyse-highlight")
+        app.buttons["Zurück"].tap()
         app.switches["Nur Highlights"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let step = app.buttons["Nächster Schritt"]
+        let step = app.buttons["Erster Zug"]
         XCTAssertTrue(step.waitForExistence(timeout: 5))
         step.tap()
+        XCTAssertTrue(app.buttons["Nächster Zug"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bauer nach e4'")).firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         shoot("18-analyse")
@@ -200,10 +219,43 @@ final class CompanionUITests: XCTestCase {
         app.swipeUp()
         shoot("21b-hell-vergleich")
         app.buttons["Mit dem Coach durchgehen"].tap()
-        XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
-        app.buttons["Nächstes Highlight"].tap()
-        sleep(1)
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+        app.buttons["Erstes Highlight"].tap()
+        sleep(2)
         shoot("22-hell-highlight")
+        app.swipeUp()
+        sleep(1)
+        shoot("22b-hell-highlight-text")
+    }
+
+    /// Hell bei normaler Schrift, der häufigste Fall.
+    func testReviewLight() throws {
+        let app = launch("-hell")
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        shoot("40-hell-start")
+        openReview(app)
+        shoot("41-hell-uebersicht")
+        app.swipeUp()
+        sleep(1)
+        shoot("41b-hell-uebersicht-gescrollt")
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("42-hell-coach-anfang")
+        app.buttons["Erstes Highlight"].tap()
+        sleep(2)
+        shoot("43-hell-coach-highlight")
+        let better = app.buttons["Was wäre besser gewesen?"], next = app.buttons["Nächstes Highlight"]
+        for _ in 0..<5 where !better.exists && next.exists { next.tap(); sleep(1) }
+        better.tap()
+        sleep(2)
+        shoot("44-hell-coach-besser")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Vollständige Analyse"].tap()
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+        app.buttons["Erstes Highlight"].tap()
+        sleep(2)
+        shoot("45-hell-analyse")
     }
 
     /// Hell und mit sehr großer Schrift muss alles lesbar und bedienbar bleiben.
@@ -250,7 +302,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
         shoot("30-einfuehrung-start")
         button(app, "Weiter").tap()
-        let connect = button(app, "Verbinden")
+        let connect = button(app, "Brett verbinden")
         XCTAssertTrue(connect.waitForExistence(timeout: 5))
         connect.tap()
         XCTAssertTrue(button(app, "LEDs und Ton testen").waitForExistence(timeout: 5))

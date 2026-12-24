@@ -4,43 +4,73 @@ import Coach
 import PlaySession
 import SwiftUI
 
-/// Der Coach führt durch die Partie: ein Gedanke je Schritt, ohne Zugtabelle.
+/// Der Coach führt durch die Partie: ein Gedanke je Zug, ohne Zugtabelle.
+///
+/// Anfang, Züge und Ende sind dieselbe Karte. Beim ersten Zug gleitet sie nach unten und gibt das Brett frei.
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
+    @State private var hasAskedForBetter = false
     @State private var showsBetter = false
-    /// Eingefroren beim Betreten eines Schritts, damit Claudes Fassung nicht beim Lesen den Text austauscht.
+    @State private var isAsking = false
+    /// Eingefroren beim Betreten eines Zugs, damit Claudes Fassung nicht beim Lesen den Text austauscht.
     @State private var moment: CoachMoment?
+    /// Was gerade zu sehen ist. Folgt dem Rundgang mit einer Bewegung.
+    @State private var stop = ReviewTour.Stop.start
+    @State private var isGoingBack = false
+    @Namespace private var coachStage
 
     var body: some View {
-        Group {
-            switch session.tour.stop {
-            case .start: page { opening }
-            case .end: page { closing }
-            case .move:
-                ReviewStage { ReviewBoard(session: session, moment: moment, showsBetter: showsBetter) } content: { step }
+        BoardDrawer(showsBoard: showsBoard, focus: session.focus(on: moment, showsBetter: showsBetter), bottom: session.record.playerSide,
+                    page: AnyHashable(stop), answer: hasAskedForBetter ? AnyHashable(stop) : nil) {
+            ReviewBoard(session: session, moment: moment, showsBetter: showsBetter)
+        } content: {
+            VStack(alignment: .leading, spacing: 16) {
+                switch stop {
+                case .start: opening
+                case .end: closing
+                case .move: step
+                }
             }
+            .id(stop)
+            .transition(turn)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TourControls(session: session, finishTitle: "Fertig") { dismiss() }
+        .environment(\.coachStage, reduceMotion ? nil : coachStage)
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if !isAsking { TourControls(session: session, finishTitle: "Fertig") { dismiss() } }
         }
-        .animation(.easeInOut(duration: 0.25), value: session.tour.stop)
         .screen()
         .navigationTitle("Mit dem Coach")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.requestReport() }
         .onDisappear { session.tour.restart() }
-        .onChange(of: session.tour.stop, initial: true) {
-            showsBetter = false
-            moment = session.shownMoment
+        .onChange(of: session.tour.stop, initial: true) { old, new in
+            isGoingBack = order(new) < order(old)
+            withAnimation(.smooth(duration: reduceMotion ? 0.2 : 0.5)) {
+                stop = new
+                showsBetter = false
+                hasAskedForBetter = false
+                moment = session.shownMoment
+            }
         }
     }
 
-    private func page(@ViewBuilder _ content: () -> some View) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16, content: content).padding(16)
+    private var showsBoard: Bool { if case .move = stop { true } else { false } }
+
+    /// Der Text zum nächsten Zug kommt von rechts, zurück geht es von links. Am Anfang und Ende trägt die Karte die Bewegung.
+    private var turn: AnyTransition {
+        guard !reduceMotion, showsBoard else { return .opacity }
+        return .asymmetric(insertion: .opacity.combined(with: .offset(x: isGoingBack ? -32 : 32)), removal: .opacity)
+    }
+
+    private func order(_ stop: ReviewTour.Stop) -> Int {
+        switch stop {
+        case .start: -1
+        case .move(let index): index
+        case .end: .max
         }
-        .scrollDismissesKeyboard(.interactively)
     }
 
     // MARK: - Anfang und Ende
@@ -49,7 +79,7 @@ struct GuidedReviewView: View {
         CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: "Gehen wir deine Partie durch") {
             // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
             if let summary = session.claudeReport?.summary, summary != session.verdict?.text {
-                Text(summary).fixedSize(horizontal: false, vertical: true).transition(.opacity)
+                CoachParagraphs(summary).transition(.opacity)
             }
             Text(outlook).fixedSize(horizontal: false, vertical: true)
         }
@@ -89,27 +119,50 @@ struct GuidedReviewView: View {
 
     @ViewBuilder private var closing: some View {
         CoachBubble(style: .large, mood: .pleased, title: "Das nimmst du mit") {
-            Text(session.report?.training ?? "").fixedSize(horizontal: false, vertical: true)
+            CoachParagraphs(session.report?.training ?? "")
         }
-        QuestionSection(session: session)
+        QuestionSection(session: session, isAsking: $isAsking)
     }
 
-    // MARK: - Ein Schritt
+    // MARK: - Ein Zug
 
     @ViewBuilder private var step: some View {
         if let move = session.shownMove {
             MoveHeading(session: session, move: move, showsBetter: showsBetter)
-            CoachBubble(style: .guide, mood: showsBetter ? .pleased : session.shownHighlight?.kind.mood ?? .calm, title: showsBetter ? nil : session.bubbleTitle(moment)) {
-                Text((showsBetter ? session.reasonForBetterMove : moment?.message.text) ?? "").fixedSize(horizontal: false, vertical: true)
+            CoachBubble(style: .guide, mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment)) {
+                CoachParagraphs(moment?.message.text ?? "")
             }
-            .animation(.easeInOut(duration: 0.25), value: showsBetter)
-            if session.betterMove != nil {
-                Button(showsBetter ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") { showsBetter.toggle() }
-                    .buttonStyle(.compact)
-            }
-            QuestionSection(session: session)
+            if let advice = session.betterAdvice { better(advice) }
+            QuestionSection(session: session, isAsking: $isAsking)
         }
     }
+
+    /// Die Frage nach dem besseren Zug ist eine Nachricht des Nutzers, der Coach antwortet darunter.
+    @ViewBuilder private func better(_ advice: String) -> some View {
+        if hasAskedForBetter {
+            UserBubble(text: Self.betterQuestion).transition(.fromUser)
+            CoachBubble(mood: .pleased) { CoachParagraphs(advice) }
+                .transition(.fromCoach)
+                // Nur die führende Figur wandert von Zug zu Zug.
+                .environment(\.coachStage, nil)
+            Button(showsBetter ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") {
+                withAnimation(.smooth(duration: 0.3)) { showsBetter.toggle() }
+            }
+            .buttonStyle(.compact)
+            .onUserSide()
+        } else {
+            Button(Self.betterQuestion) {
+                withAnimation(.smooth(duration: 0.4)) {
+                    hasAskedForBetter = true
+                    showsBetter = true
+                }
+            }
+            .buttonStyle(.compact)
+            .onUserSide()
+        }
+    }
+
+    private static let betterQuestion = "Was wäre besser gewesen?"
 }
 
 extension Highlight.Kind {

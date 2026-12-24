@@ -29,7 +29,11 @@ struct BoardView: View {
             ZStack(alignment: .topLeading) {
                 ground(cell)
                 pieces(cell)
-                AnnotationLayer(annotation: annotation, bottom: bottom).allowsHitTesting(false)
+                AnnotationLayer(annotation: annotation, bottom: bottom)
+                    .id(annotation)
+                    .transition(.opacity)
+                    .animation(.easeOut(duration: 0.2), value: annotation)
+                    .allowsHitTesting(false)
                 fields(cell)
             }
             .frame(width: side, height: side)

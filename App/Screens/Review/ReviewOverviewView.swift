@@ -21,11 +21,13 @@ struct ReviewOverviewView: View {
                 }
             }
             .padding(16)
+            .animation(.smooth(duration: 0.4), value: session.state == .done)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { ways }
+        .safeAreaBar(edge: .bottom, spacing: 0) { ways }
         .screen()
         .navigationTitle("Auswertung")
-        .navigationBarTitleDisplayMode(.inline)
+        // Der Titel rollt mit dem Inhalt weg.
+        .navigationBarTitleDisplayMode(.large)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { share } }
         .onAppear { session.startReview() }
     }
@@ -47,7 +49,7 @@ struct ReviewOverviewView: View {
             if let verdict = session.verdict {
                 VStack(alignment: .leading, spacing: 12) {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, title: verdict.title) {
-                        Text(verdict.text).fixedSize(horizontal: false, vertical: true)
+                        CoachParagraphs(verdict.text)
                     }
                     Text(result).font(.subheadline).foregroundStyle(Color.inkMuted)
                 }
@@ -68,7 +70,6 @@ struct ReviewOverviewView: View {
         .disabled(session.state != .done)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(Color.ground)
     }
 
     @ViewBuilder private var share: some View {

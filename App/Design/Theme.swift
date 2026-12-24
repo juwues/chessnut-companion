@@ -7,6 +7,8 @@ import SwiftUI
 extension Color {
     static let ground = Color("Ground")
     static let surface = Color("Surface")
+    /// Hinter dem Brett, wenn der Text auf einer Karte darunter liegt.
+    static let stage = Color("Stage")
     static let ink = Color("Ink")
     static let inkMuted = Color("InkMuted")
     static let led = Color("Led")
@@ -129,10 +131,9 @@ extension View {
         .contentShape(shape)
     }
 
-    /// Ruhige Fläche für Inhalte: hebt sich mit feiner Kante und weichem Schatten vom Grund ab.
-    /// Knöpfe haben eigene Stile in Controls.swift.
+    /// Fläche für Inhalte: flach, wie die Abschnitte in den Einstellungen. Tiefe bleibt der Hauptaktion und dem Coach.
     func panel(_ radius: CGFloat = 22) -> some View {
-        background { RoundedRectangle(cornerRadius: radius, style: .continuous).softSurface() }
+        background(Color.surface, in: .rect(cornerRadius: radius, style: .continuous))
     }
 
     /// Feld eines Schachbretts als Unterlage für Figuren.
@@ -148,11 +149,13 @@ extension View {
     func screen() -> some View {
         background(Color.ground.ignoresSafeArea())
             .foregroundStyle(Color.ink)
-            .toolbarBackground(Color.ground, for: .navigationBar)
+            // Kopf- und Fußleiste bleiben durchsichtig, der Inhalt läuft darunter weich aus.
+            .scrollEdgeEffectStyle(.soft, for: .vertical)
     }
 }
 
 extension Shape {
+    /// Fläche mit feiner Kante und weichem Schatten, nur für die Sprechblase.
     func softSurface() -> some View {
         fill(Color.surface)
             .stroke(Color.hairline, lineWidth: 1)
