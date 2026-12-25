@@ -80,7 +80,9 @@ struct ClockView: View {
             ToolButton(title: "Tauschen", symbol: "arrow.left.arrow.right") { left = left.opposite }
                 .accessibilityLabel("Seiten tauschen")
         }
-        .frame(maxWidth: 300)
+        // Wie die Werkzeuge unter dem Brett: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .frame(maxWidth: 320)
     }
 }
 
@@ -95,7 +97,8 @@ private struct ClockFace: View {
 
     var body: some View {
         TickingClock(clock: clock, side: side) { reading, isLow in
-            let isUrgent = isLow && isRunning
+            // Ist die Partie so zu Ende gegangen, sieht man auch von Weitem, wessen Zeit um ist.
+            let isUrgent = isLow && (isRunning || reading == .zero)
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     SideDot(side: side)
@@ -126,13 +129,14 @@ private struct ClockFace: View {
         }
     }
 
-    /// So groß wie möglich, aber auf beiden Seiten gleich und ohne Sprung zwischen „10:00“ und „9:59“.
+    /// So groß wie möglich, aber auf beiden Seiten gleich und mit Bedenkzeit die ganze Partie über: Platz bekommt die volle Zeit.
     /// Die Schrift folgt deshalb dem Platz statt der eingestellten Textgröße.
     private func digitSize(in size: CGSize) -> CGFloat {
-        let widest: CGFloat = Side.allCases.map { side in
-            clock.text(for: clock.reading(side, now: .now)).reduce(CGFloat.zero) { $0 + ($1.isNumber ? 0.66 : 0.32) }
-        }.max() ?? 0
-        return min(size.height * 0.9, size.width / max(widest, 4 * 0.66 + 0.32))
+        let full = Duration.seconds((clock.control?.minutes ?? 0) * 60)
+        let widest: CGFloat = ([full] + Side.allCases.map { clock.reading($0, now: .now) }).map { reading in
+            clock.text(for: reading).reduce(CGFloat.zero) { $0 + ($1.isNumber ? 0.66 : 0.32) }
+        }.max() ?? 1
+        return min(size.height * 0.9, size.width / widest)
     }
 }
 
@@ -155,15 +159,15 @@ struct ClockLabel: View {
     }
 }
 
-/// Zeichnet nur neu, solange die Uhr dieser Seite läuft.
+/// Zeichnet nur neu, solange eine Uhr läuft. Beide Seiten zusammen, damit ihre Ziffern gleich groß bleiben.
 private struct TickingClock<Content: View>: View {
     var clock: GameClock
     var side: Side
     @ViewBuilder var content: (Duration, _ isLow: Bool) -> Content
 
     var body: some View {
-        let isTight = clock.isLow(side, now: .now)
-        TimelineView(.animation(minimumInterval: isTight ? 0.05 : 0.2, paused: clock.running != side)) { _ in
+        let isTight = clock.isLow(side, now: .now) && clock.running == side
+        TimelineView(.animation(minimumInterval: isTight ? 0.05 : 0.2, paused: clock.running == nil)) { _ in
             let now = ContinuousClock.now
             content(clock.reading(side, now: now), clock.isLow(side, now: now))
         }

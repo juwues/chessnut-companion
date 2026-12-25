@@ -81,12 +81,12 @@ public struct GameClock: Hashable, Sendable {
 
     // MARK: - Texte
 
-    /// „9:58“, „1:02:05“, in den letzten zehn Sekunden mit Zehnteln.
+    /// „9:58“, „1:02:05“, in den letzten zehn Sekunden „7,1“: kürzer, damit die Ziffern dabei nicht kleiner werden.
     public func text(for reading: Duration) -> String {
         let milliseconds = Self.milliseconds(reading)
         if control != nil, (100..<10_000).contains(milliseconds) {
             let tenths = milliseconds / 100
-            return "0:0\(tenths / 10),\(tenths % 10)"
+            return "\(tenths / 10),\(tenths % 10)"
         }
         // Aufgerundet, damit 0:00 erst dasteht, wenn die Zeit wirklich um ist.
         let whole = (control == nil ? milliseconds : milliseconds + 999) / 1000

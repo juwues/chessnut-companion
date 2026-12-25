@@ -74,7 +74,7 @@ import Testing
         // Herunter wird aufgerundet, damit 0:00 erst bei Ablauf dasteht.
         #expect(down.text(for: .seconds(300)) == "5:00")
         #expect(down.text(for: .milliseconds(59_200)) == "1:00")
-        #expect(down.text(for: .milliseconds(9_840)) == "0:09,8")
+        #expect(down.text(for: .milliseconds(9_840)) == "9,8")
         #expect(down.text(for: .milliseconds(10_000)) == "0:10")
         #expect(down.text(for: .zero) == "0:00")
         #expect(down.text(for: .milliseconds(40)) == "0:01")
