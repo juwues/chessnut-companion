@@ -15,9 +15,11 @@ public struct ThinkTime: Sendable, Equatable {
     public init(pace: OpponentPace) { self.pace = pace }
     private init(pace: OpponentPace?) { self.pace = pace }
 
-    public func duration(for game: ChessGame) -> Duration {
+    /// `remaining`: Restzeit des Gegners, wenn die Partie eine Bedenkzeit hat. Davon verwendet er höchstens ein Zwanzigstel aufs Warten.
+    public func duration(for game: ChessGame, remaining: Duration? = nil) -> Duration {
         var random = SystemRandomNumberGenerator()
-        return duration(for: game, using: &random)
+        let wanted = duration(for: game, using: &random)
+        return remaining.map { min(wanted, $0 / 20) } ?? wanted
     }
 
     func duration(for game: ChessGame, using random: inout some RandomNumberGenerator) -> Duration {

@@ -5,7 +5,7 @@ public struct Verdict: Hashable, Sendable {
     /// Wie die Partie verlaufen ist, aus Sicht des Spielers.
     public enum Story: Sendable, Hashable, CaseIterable {
         case steadyWin, comeback, closeWin
-        case gaveAwayWin, oneMistake, outplayed, resignedEarly
+        case gaveAwayWin, oneMistake, outplayed, resignedEarly, lostOnTime
         case evenDraw, missedWinDraw, savedDraw
     }
 
@@ -28,6 +28,7 @@ extension GameReview {
         case .oneMistake: ("Ein Moment hat entschieden", "Die Partie war offen, bis sie \(when) durch einen einzigen Zug gekippt ist.")
         case .outplayed: ("Zug um Zug verloren", "Es lag nicht an einem einzelnen Zug. Dein Gegner kam nach und nach in Vorteil.")
         case .resignedEarly: ("Zu früh aufgegeben", "In der Schlussstellung war für dich noch etwas drin.")
+        case .lostOnTime: ("Die Zeit hat entschieden", "In der Schlussstellung war für dich noch etwas drin.")
         case .evenDraw: ("Ausgeglichene Partie", "Keiner von euch kam entscheidend in Vorteil.")
         case .missedWinDraw: ("Remis mit Gewinnchancen", "Du standest zwischendurch klar besser. Der Vorteil ging \(when) verloren.")
         case .savedDraw: ("Remis gerettet", "Du standest zwischendurch auf Verlust und hast dich noch ins Remis gerettet.")
@@ -41,7 +42,10 @@ extension GameReview {
         let worst = chances.dropLast().min() ?? 50
         guard let winner = outcome?.winner else { return best >= 75 ? .missedWinDraw : worst <= 25 ? .savedDraw : .evenDraw }
         if winner == player { return worst <= 25 ? .comeback : worst < 40 ? .closeWin : .steadyWin }
-        if case .win(_, .resignation) = outcome, let last = chances.last, last >= 30 { return .resignedEarly }
+        if let last = chances.last, last >= 30 {
+            if case .win(_, .resignation) = outcome { return .resignedEarly }
+            if case .win(_, .timeout) = outcome { return .lostOnTime }
+        }
         if best >= 75 { return .gaveAwayWin }
         let losses = moves.filter { $0.side == player }.sorted { $0.winLoss > $1.winLoss }
         guard let biggest = losses.first, biggest.winLoss >= 20, biggest.winBefore >= 40 else { return .outplayed }

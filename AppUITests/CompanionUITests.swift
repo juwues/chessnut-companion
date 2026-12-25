@@ -5,6 +5,8 @@ import XCTest
 final class CompanionUITests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
+    override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
+
     private func launch(_ arguments: String...) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
@@ -489,6 +491,106 @@ final class CompanionUITests: XCTestCase {
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.staticTexts["Brett"].waitForExistence(timeout: 5))
         shoot("34-brettoptionen")
+    }
+
+    private func clock(_ app: XCUIApplication, _ side: String) -> XCUIElement { app.descendants(matching: .any)["uhr-\(side)"] }
+
+    /// Quer zeigt die Partie die große Uhr, hochkant das Brett. Alle anderen Bildschirme bleiben hochkant.
+    func testBigClock() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: 5))
+        XCTAssertLessThan(clock(app, "white").frame.minX, clock(app, "black").frame.minX)
+        sleep(2)
+        shoot("50-uhr")
+        app.buttons["Anhalten"].tap()
+        XCTAssertTrue(app.staticTexts["Uhr angehalten"].waitForExistence(timeout: 5))
+        let held = clock(app, "white").value as? String
+        sleep(2)
+        XCTAssertEqual(clock(app, "white").value as? String, held)
+        shoot("51-uhr-angehalten")
+        app.buttons["Weiter"].tap()
+        XCTAssertTrue(app.buttons["Anhalten"].waitForExistence(timeout: 5))
+        app.buttons["Seiten tauschen"].tap()
+        XCTAssertGreaterThan(clock(app, "white").frame.minX, clock(app, "black").frame.minX)
+        // Der Knopf dreht zurück, obwohl das Telefon noch quer liegt.
+        app.buttons["Zum Brett"].tap()
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        sleep(2)
+        XCTAssertLessThan(app.frame.width, app.frame.height)
+        XCUIDevice.shared.orientation = .portrait
+        // Weg für die Ausrichtungssperre.
+        button(app, "Mehr").tap()
+        app.buttons["Große Uhr"].tap()
+        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = .portrait
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        XCTAssertLessThan(app.frame.width, app.frame.height)
+    }
+
+    /// Der Hinweis des Live-Coachs steht auch neben der Uhr und führt zum Brett.
+    func testCoachBesideTheClock() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-restzeit", "200")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        shoot("52-restzeit-hochkant")
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        XCTAssertTrue(app.buttons["coach-meldung"].waitForExistence(timeout: 30))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.buttons["Ansehen"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("53-uhr-coach")
+        app.buttons["Ansehen"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+    }
+
+    /// Wer die Bedenkzeit überschreitet, verliert.
+    func testClockRunsOut() throws {
+        let app = launch("-hell", "-partie", "e2e4,d7d5", "-restzeit", "28")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        XCUIDevice.shared.orientation = .landscapeRight
+        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("54-hell-uhr-knapp")
+        XCTAssertTrue(app.staticTexts["Verloren, Zeit abgelaufen"].waitForExistence(timeout: 40))
+        shoot("55-hell-uhr-abgelaufen")
+        app.buttons["Zum Brett"].tap()
+        waitForStatus(app, "Verloren", timeout: 5)
+        XCTAssertTrue(button(app, "Partie auswerten").exists)
+    }
+
+    /// Bedenkzeit wählen, am Brett spielen, der Gegnerzug steht als Anweisung neben der Uhr.
+    func testClockWithBoard() throws {
+        let app = launch("-boardMoves", "e2e4")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        let limit = button(app, "Bedenkzeit")
+        XCTAssertTrue(limit.waitForExistence(timeout: 5))
+        app.swipeUp()
+        shoot("56-bedenkzeit")
+        limit.tap()
+        app.buttons["10 Min. + 5 Sek. je Zug"].tap()
+        XCTAssertTrue(button(app, "Bedenkzeit, 10 Min. + 5 Sek. je Zug").waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.staticTexts["uhr-status"].waitForExistence(timeout: 5))
+        let instruction = app.staticTexts.matching(NSPredicate(format: "identifier == 'uhr-status' AND label CONTAINS ' zieht nach '")).firstMatch
+        XCTAssertTrue(instruction.waitForExistence(timeout: 60))
+        sleep(1)
+        shoot("57-uhr-brettanweisung")
     }
 
     /// Alle gemeinsamen Komponenten, dunkel und hell. Zum Ansehen, geprüft wird nur, dass sie erscheinen.

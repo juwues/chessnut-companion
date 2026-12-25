@@ -34,12 +34,15 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var startFEN: String
     public var moves: [ChessMove]
     public var outcome: GameOutcome?
+    /// Fehlt bei Partien aus älteren Fassungen.
+    public var clock: GameClock?
     public var review: GameReview?
     public var report: CoachReport?
     public var lichessURL: URL?
 
     public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig, playerSide: Side,
-                startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil) {
+                startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil,
+                timeControl: TimeControl? = nil) {
         self.id = id
         self.startedAt = startedAt
         self.opponent = opponent
@@ -47,6 +50,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         self.startFEN = startFEN
         self.moves = moves
         self.outcome = outcome
+        clock = GameClock(control: timeControl)
     }
 
     public var isFinished: Bool { outcome != nil }
@@ -63,10 +67,13 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public func pgn(playerName: String) throws -> String {
         let names = playerSide == .white ? (playerName, opponent.displayName) : (opponent.displayName, playerName)
         let date = startedAt.formatted(.iso8601.year().month().day().dateSeparator(.dash)).replacingOccurrences(of: "-", with: ".")
-        return try PGN.write(game(), tags: [
+        var tags = [
             ("Event", "Übungspartie"), ("Site", "Chessnut Go"), ("Date", date), ("Round", "-"),
             ("White", names.0), ("Black", names.1),
-        ])
+        ]
+        if let control = clock?.control { tags.append(("TimeControl", control.pgn)) }
+        if [.win(.white, .timeout), .win(.black, .timeout), .draw(.timeout)].contains(outcome) { tags.append(("Termination", "time forfeit")) }
+        return try PGN.write(game(), tags: tags)
     }
 }
 

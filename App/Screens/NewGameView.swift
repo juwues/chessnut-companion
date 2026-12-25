@@ -30,6 +30,7 @@ struct NewGameView: View {
     }
 
     var body: some View {
+        @Bindable var settings = model.settings
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 12) {
@@ -42,6 +43,7 @@ struct NewGameView: View {
                 }
                 strength
                 sideChoice
+                TimeControlRow(selection: $settings.timeControl)
                 details
             }
             .padding(16)
@@ -231,7 +233,7 @@ struct NewGameView: View {
 
     private func start() {
         model.settings.opponent = opponent
-        model.startGame(opponent, side: model.settings.side.resolve())
+        model.startGame(opponent, side: model.settings.side.resolve(), timeControl: model.settings.timeControl)
     }
 }
 

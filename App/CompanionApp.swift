@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct CompanionApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel.make()
     @Environment(\.scenePhase) private var scenePhase
 

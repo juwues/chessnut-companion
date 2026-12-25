@@ -54,6 +54,8 @@ final class AppSettings {
     var opponent: OpponentConfig { didSet { store(opponent, "game.opponent") } }
     var side: SideChoice { didSet { store(side, "game.side") } }
     var opponentPace: OpponentPace { didSet { store(opponentPace, "game.pace") } }
+    /// Schachuhr für neue Partien, `nil` ohne Limit.
+    var timeControl: TimeControl? { didSet { store(timeControl, "game.timeControl") } }
     var showsLegalTargets: Bool { didSet { store(showsLegalTargets, "board.legalTargets") } }
     /// Auswertung springt von Highlight zu Highlight statt von Zug zu Zug.
     var highlightsOnly: Bool { didSet { store(highlightsOnly, "review.highlightsOnly") } }
@@ -78,6 +80,7 @@ final class AppSettings {
         opponent = read("game.opponent", .maia(.small, elo: 1500))
         side = read("game.side", .white)
         opponentPace = read("game.pace", .natural)
+        timeControl = read("game.timeControl", nil)
         showsLegalTargets = read("board.legalTargets", false)
         highlightsOnly = read("review.highlightsOnly", true)
         blinksOpponentMove = read("board.blink", false)

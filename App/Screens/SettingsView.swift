@@ -34,7 +34,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Picker("Bedenkzeit des Gegners", selection: $settings.opponentPace) {
+                    Picker("Tempo des Gegners", selection: $settings.opponentPace) {
                         ForEach(OpponentPace.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                 } header: { header("Partie") } footer: {

@@ -112,6 +112,28 @@ struct CompanionToggleStyle: ToggleStyle {
     }
 }
 
+/// Werkzeug während der Partie: Symbol mit Beschriftung in einer schwebenden Leiste.
+struct ToolButton: View {
+    var title: String
+    var symbol: String
+    var isEnabled = true
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
+                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .glassEffect(.regular.tint(Color.surface.opacity(0.6)).interactive(), in: .capsule)
+            .opacity(isEnabled ? 1 : 0.4)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(!isEnabled)
+    }
+}
+
 /// Umschalter zwischen wenigen gleichrangigen Möglichkeiten.
 struct SegmentedChoice<Value: Hashable>: View {
     var options: [Value]

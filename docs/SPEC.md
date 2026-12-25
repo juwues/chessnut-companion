@@ -87,6 +87,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 **P4** Gegen lokale Engines ist Hilfe erlaubt; die App bietet keine Partien gegen Menschen an.
 **P5** Der Gegner lässt sich eine leicht schwankende Mindestzeit, die neben der Suche herläuft: kürzer beim Zurückschlagen, bei nur einem möglichen Zug und in der Eröffnung, ab und zu länger. Wählbar: Sofort (0,7 s), Natürlich (Standard), Gemütlich (doppelt).
 **P6** Beim ersten Start führen vier Schritte ein: Überblick, Brett verbinden, Gegnerstärke mit freiwilligen Modell-Downloads, Coach. Jederzeit zu überspringen und in den Einstellungen wieder aufrufbar.
+**P7 Schachuhr:** Jede Partie misst die Zeit beider Seiten (`GameClock`), ohne Limit hochzählend, mit Bedenkzeit herunter und wahlweise mit Aufschlag je Zug. Sie läuft ab dem ersten Zug und nur, während jemand ziehen kann; beim Aufbauen, beim Hinweis des Live-Coachs, bei einem Ausfall der Engine und im Hintergrund steht sie. Von Hand angehalten läuft sie mit dem nächsten Zug weiter. Zurücknehmen gibt keine Zeit zurück. Wer die Bedenkzeit überschreitet, verliert, gegen einen einzelnen König ist es remis. Im Querformat zeigt die Partie nur die Uhr, alle anderen Bildschirme bleiben hochkant.
 
 ## 8. Oberfläche
 
