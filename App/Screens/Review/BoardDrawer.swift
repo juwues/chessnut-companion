@@ -58,7 +58,10 @@ struct BoardDrawer<Board: View, Content: View>: View {
             // Bei sehr großer Schrift zählt jede Zeile, dann darf das Brett ganz weichen.
             let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * rows / 8
             let travel = stage - strip
-            let height = max(strip, stage - offset)
+            // Rückt die Karte mit der Seite nach unten, führt das Rollen Kante und Text gemeinsam. Eine eigene Fahrt der Kante liefe dem Text nach.
+            let settled = min(strip, settledStrip)
+            // Bleibt der Text beim Stöbern stehen, rollt nichts. Dann fährt die Kante allein.
+            let height = max(steady == nil ? settled : strip, stage - offset)
             ZStack(alignment: .top) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -68,7 +71,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                             .padding(.top, Self.lip + Self.fade)
                             .padding(.bottom, 16)
                             .coordinateSpace(.drawerText)
-                            .frame(maxWidth: .infinity, minHeight: proxy.size.height - min(strip, settledStrip), alignment: .topLeading)
+                            .frame(maxWidth: .infinity, minHeight: proxy.size.height - settled, alignment: .topLeading)
                             .background(Color.ground)
                             .overlay(alignment: .top) { if showsBoard { grip(isRaised: offset > travel / 2, travel: travel) } }
                     }
@@ -90,7 +93,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     startPending()
                 }
                 ZStack(alignment: .top) {
-                    stand(side: side, height: height)
+                    stand(side: side, height: height, room: max(height, strip))
                     lip.offset(y: height)
                 }
                 // Verdeckt die Karte einen Teil, rückt das Brett mit der Seite zum nächsten Zug.
@@ -101,9 +104,9 @@ struct BoardDrawer<Board: View, Content: View>: View {
             .onChange(of: Cue(page: page, answer: answer, travel: travel)) { old, new in
                 let isRaised = old.travel > 0 && offset > old.travel / 2
                 if new.page != old.page {
-                    // Liegt die Karte auf der neuen Seite höher, muss der Inhalt erst wachsen, sonst bliebe sie auf halbem Weg stehen.
-                    pending = isRaised && new.travel > old.travel ? new.travel : nil
-                    if pending == nil { scroll(to: isRaised ? new.travel : 0) } else { startPending() }
+                    // Erst wenn die neue Seite steht: Vorher fehlt dem Inhalt vielleicht noch Höhe, und die Fahrt begänne mit einem Satz.
+                    pending = isRaised ? new.travel : nil
+                    if pending == nil { scroll(to: 0) } else { startPending() }
                 } else if let answer = new.answer, answer.height != old.answer?.height {
                     // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
@@ -116,7 +119,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
             }
             .task(id: strip) {
                 // Liegt die Karte auf der neuen Seite tiefer, wird der Inhalt erst kürzer, wenn sie dort ist. Sonst spränge der Text voraus.
-                if strip > settledStrip { try? await Task.sleep(for: .milliseconds(400)) }
+                if strip > settledStrip { try? await Task.sleep(for: .milliseconds(500)) }
                 if !Task.isCancelled { settledStrip = strip }
             }
             .onChange(of: steady) { old, new in
@@ -145,8 +148,9 @@ struct BoardDrawer<Board: View, Content: View>: View {
     }
 
     /// Brett auf seinem Grund, bis unter die runden Ecken der Karte.
-    private func stand(side: CGFloat, height: CGFloat) -> some View {
-        let window = BoardWindow(side: side, inset: BoardFrame.rim + Self.gap, height: height, around: focus, bottom: bottom)
+    /// `room`: Höhe, die das Brett am Ende der Fahrt hat. Danach richtet sich der Ausschnitt, sonst schrumpfte das Brett unterwegs.
+    private func stand(side: CGFloat, height: CGFloat, room: CGFloat) -> some View {
+        let window = BoardWindow(side: side, inset: BoardFrame.rim + Self.gap, height: room, around: focus, bottom: bottom)
         return board
             .frame(width: side, height: side)
             .boardFrame()
