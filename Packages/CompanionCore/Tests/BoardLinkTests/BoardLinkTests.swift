@@ -349,6 +349,18 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         #expect(rig.status == .inSync && rig.leds.isEmpty)
     }
 
+    /// Beim Fortsetzen weiß der Abgleich nichts mehr von der Ersatzfigur, nur noch die Zugfolge.
+    @Test func resumedGameStillAcceptsStandIn() {
+        var rig = Rig(fen: "8/P3k3/8/8/8/8/8/4K3 w - - 0 1", start: false)
+        for move in ["a7a8q", "e7f6", "a8d5", "f6g6"] { try! rig.game.play(ChessMove(uci: move)!) }
+        rig.sync = BoardSynchronizer()
+        rig.update()
+        rig.board = rig.game.placement
+        rig.board[sq("d5")] = Piece(.white, .pawn)
+        rig.send(); rig.rest()
+        #expect(rig.status == .inSync && rig.sync.hasMatched)
+    }
+
     @Test func takebackShowsSquaresAndDoesNotReplay() {
         var rig = Rig()
         rig.move("e2", "e4")

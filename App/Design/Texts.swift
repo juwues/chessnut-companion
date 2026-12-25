@@ -68,6 +68,59 @@ extension OpponentPace {
     }
 }
 
+extension OpponentConfig {
+    /// So heißt der Gegner in Listen: Spielweise und Stärke, wie man ihn gewählt hat.
+    var title: String { "\(style), \(strength)" }
+
+    var style: String {
+        switch self {
+        case .maia: "Menschlich"
+        case .stockfish: "Exakt"
+        }
+    }
+
+    var strength: String {
+        switch self {
+        case .maia(_, let elo), .stockfish(let elo?): "Elo \(elo)"
+        case .stockfish(nil): "volle Stärke"
+        }
+    }
+
+    var engine: String {
+        switch self {
+        case .maia(let model, _): "Maia 3, Modell „\(model.title)“"
+        case .stockfish: "Stockfish"
+        }
+    }
+}
+
+extension StrengthLevel {
+    var title: String {
+        switch self {
+        case .beginner: "Anfänger"
+        case .casual: "Gelegenheitsspieler"
+        case .hobby: "Hobbyspieler"
+        case .club: "Vereinsspieler"
+        case .tournament: "Turnierspieler"
+        case .grandmaster: "Großmeister"
+        case .unlimited: "Volle Stärke"
+        }
+    }
+
+    /// Was dich in der Partie erwartet.
+    var effect: String {
+        switch self {
+        case .beginner: "Lässt oft Figuren stehen und übersieht einfache Drohungen."
+        case .casual: "Kennt die Grundideen, übersieht aber noch einiges."
+        case .hobby: "Spielt solide und bestraft grobe Fehler."
+        case .club: "Plant voraus und nutzt auch kleine Fehler aus."
+        case .tournament: "Macht selten Fehler und setzt dich dauerhaft unter Druck."
+        case .grandmaster: "Spielt fast fehlerfrei. Hier halten nur sehr starke Spieler mit."
+        case .unlimited: "Gewinnt gegen jeden Menschen."
+        }
+    }
+}
+
 extension MaiaModel {
     var title: String {
         switch self {
@@ -87,11 +140,18 @@ extension MaiaModel {
 }
 
 extension ClaudeModel {
+    /// Wozu man es wählt. Der Modellname steht als `detail` darunter.
     var title: String {
         switch self {
-        case .opus: "Opus 5.6"
+        case .sonnet: "Gründliche Erklärungen"
+        case .haiku: "Besonders günstig"
+        }
+    }
+
+    var detail: String {
+        switch self {
         case .sonnet: "Sonnet 5.6"
-        case .haiku: "Haiku 5.5"
+        case .haiku: "Haiku 5.5, einfachere Texte zu einem Bruchteil der Kosten"
         }
     }
 }

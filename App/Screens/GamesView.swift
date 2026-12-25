@@ -9,10 +9,13 @@ struct GamesView: View {
             ForEach(months, id: \.title) { month in
                 Section {
                     ForEach(month.records) { record in
-                        NavigationLink(value: Route.review(record.id)) { GameRow(record: record) }
-                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 16))
+                        GameLink(record: record, showsChevron: true)
+                            .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.surface)
-                            .swipeActions { Button("Löschen", role: .destructive) { model.delete(record.id) } }
+                            .swipeActions {
+                                // Ohne eigene Farbe nähme der Knopf das Grün der App an.
+                                Button("Löschen", systemImage: "trash", role: .destructive) { model.delete(record.id) }.tint(.red)
+                            }
                     }
                 } header: {
                     Text(month.title).font(.headline).foregroundStyle(Color.ink).textCase(nil)
@@ -24,16 +27,44 @@ struct GamesView: View {
         .navigationTitle("Partien")
         .navigationBarTitleDisplayMode(.large)
         .overlay {
-            if model.finishedGames.isEmpty { Text("Noch keine beendete Partie").foregroundStyle(Color.inkMuted) }
+            if model.games.isEmpty { Text("Noch keine Partie").foregroundStyle(Color.inkMuted) }
         }
     }
 
     private var months: [(title: String, records: [GameRecord])] {
         var result: [(title: String, records: [GameRecord])] = []
-        for record in model.finishedGames.sorted(by: { $0.startedAt > $1.startedAt }) {
-            let title = record.startedAt.formatted(.dateTime.month(.wide).year())
+        for record in model.games {
+            let title = record.lastPlayedAt.formatted(.dateTime.month(.wide).year())
             if result.last?.title == title { result[result.count - 1].records.append(record) } else { result.append((title, [record])) }
         }
         return result
+    }
+}
+
+/// Zeile einer Partie. Eine beendete öffnet die Auswertung, eine unterbrochene geht am Brett weiter.
+struct GameLink: View {
+    var record: GameRecord
+    var showsChevron = false
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            if record.isInterrupted { model.resume(record) } else { model.path.append(.review(record.id)) }
+        } label: {
+            HStack(spacing: 0) {
+                GameRow(record: record)
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.inkMuted)
+                        .padding(.trailing, 16)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityHint(record.isInterrupted ? "Partie fortsetzen" : "Auswertung öffnen")
     }
 }

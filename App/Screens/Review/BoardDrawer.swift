@@ -26,6 +26,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
 
     @State private var offset: CGFloat = 0
     @State private var position = ScrollPosition(edge: .top)
+    @State private var standPosition = ScrollPosition(y: Self.lead)
     /// Ziel der Fahrt zu einer neuen Antwort. Sie beginnt erst, wenn der Inhalt so weit gewachsen ist, sonst endet sie zu früh.
     @State private var pending: CGFloat?
     /// Weiter lässt sich gerade nicht rollen.
@@ -34,12 +35,15 @@ struct BoardDrawer<Board: View, Content: View>: View {
     @State private var settledStrip: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     private static var gap: CGFloat { 8 }
     private static var lip: CGFloat { 28 }
     private static var corner: CGFloat { 22 }
     /// So weit läuft der Text unter der Kante aus. In Ruhe muss er darunter beginnen.
     private static var fade: CGFloat { 10 }
+    /// So weit reicht die Unschärfe der Kopfleiste sichtbar unter sie. Die oberste Reihe, die zu sehen sein muss, beginnt darunter.
+    private static var haze: CGFloat { 16 }
 
     /// Alles, worauf die Karte mit einer Fahrt reagiert. Zusammen, damit nicht zwei Fahrten zugleich starten.
     private struct Cue: Equatable {
@@ -56,7 +60,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
             let around = 2 * (BoardFrame.rim + Self.gap)
             let stage = showsBoard ? side + around : 0
             // Bei sehr großer Schrift zählt jede Zeile, dann darf das Brett ganz weichen.
-            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * rows / 8
+            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * rows / 8 + Self.haze
             let travel = stage - strip
             // Rückt die Karte mit der Seite nach unten, führt das Rollen Kante und Text gemeinsam. Eine eigene Fahrt der Kante liefe dem Text nach.
             let settled = min(strip, settledStrip)
@@ -93,8 +97,11 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     startPending()
                 }
                 ZStack(alignment: .top) {
-                    stand(side: side, height: height, room: max(height, strip))
-                    lip.offset(y: height)
+                    // Ohne Brett rollt der Text selbst unter die Kopfleiste.
+                    if showsBoard {
+                        stand(side: side, height: height, room: max(height, strip))
+                        lip.offset(y: height)
+                    }
                 }
                 // Verdeckt die Karte einen Teil, rückt das Brett mit der Seite zum nächsten Zug.
                 .animation(reduceMotion ? nil : .page, value: focus)
@@ -150,37 +157,45 @@ struct BoardDrawer<Board: View, Content: View>: View {
     /// Brett auf seinem Grund, bis unter die runden Ecken der Karte.
     /// `room`: Höhe, die das Brett am Ende der Fahrt hat. Danach richtet sich der Ausschnitt, sonst schrumpfte das Brett unterwegs.
     private func stand(side: CGFloat, height: CGFloat, room: CGFloat) -> some View {
-        let window = BoardWindow(side: side, inset: BoardFrame.rim + Self.gap, height: room, around: focus, bottom: bottom)
-        return board
-            .frame(width: side, height: side)
-            .boardFrame()
-            .padding(.top, Self.gap)
-            .scaleEffect(window.scale, anchor: .top)
-            .offset(y: -window.shift)
-            // Bei sehr großer Schrift weicht das Brett ganz, dann soll hinter den Ecken nichts hervorschauen.
-            .opacity(showsBoard ? min(1, height / 24) : 0)
-            .accessibilityHidden(!showsBoard || height < side / 8)
-            .frame(maxWidth: .infinity)
-            .frame(height: height + Self.corner, alignment: .top)
-            .background(showsBoard ? Color.stage : .ground)
-            .overlay(alignment: .top) { header }
-            // Unten endet es unter der Karte, sonst läge es auf dem Text. Nach oben läuft es unter die Kopfleiste.
-            .mask { Rectangle().padding(.top, -Self.headroom) }
-    }
-
-    /// Mehr als jede Statuszeile samt Kopfleiste.
-    private static var headroom: CGFloat { 200 }
-
-    /// Rückt das Brett nach oben, läuft es unter der Kopfleiste weich aus. Der Titel bleibt lesbar.
-    private var header: some View {
-        VStack(spacing: 0) {
-            showsBoard ? Color.stage : .ground
-            LinearGradient(colors: showsBoard ? [.stage, .stage.opacity(0)] : [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 12)
+        let window = BoardWindow(side: side, inset: BoardFrame.rim + Self.gap, height: room - Self.haze, around: focus, bottom: bottom)
+        let shift = max(0, window.shift - Self.haze)
+        // Nur über gerolltem Inhalt macht iOS den Rand unter der Kopfleiste unscharf. Deshalb steht der Bereich fest um den Vorlauf gerollt.
+        return ScrollView {
+            board
+                .frame(width: side, height: side)
+                .boardFrame()
+                .padding(.top, Self.gap)
+                .scaleEffect(window.scale, anchor: .top)
+                .offset(y: -shift)
+                // Bei sehr großer Schrift weicht das Brett ganz, dann soll hinter den Ecken nichts hervorschauen.
+                .opacity(min(1, height / 24))
+                .accessibilityHidden(height < side / 8)
+                .frame(maxWidth: .infinity)
+                .padding(.top, Self.lead)
+                // Länger als jeder Bildschirm, sonst rollte er zurück, wenn man die Karte nach unten zieht.
+                .frame(height: 3000, alignment: .top)
         }
-        .frame(height: Self.headroom)
-        // Endet in der Luft über der obersten Reihe, die zu sehen sein muss.
-        .offset(y: 4 - Self.headroom)
+        .scrollPosition($standPosition)
+        .scrollDisabled(true)
+        .scrollIndicators(.hidden)
+        .modifier(BarBlur(shift: shift, gap: Self.gap))
+        .overlay(alignment: .top) { tint }
+        // Unten endet es unter der Karte, sonst läge es auf dem Text. Nach oben läuft es unter die Kopfleiste.
+        .frame(height: height + Self.corner)
+        .background(Color.stage)
     }
+
+    /// Im Dunkeln schimmern helle Felder auch unscharf noch so stark durch, dass weiße Schrift darauf zu schwach wäre.
+    private var tint: some View {
+        LinearGradient(stops: [.init(color: .stage.opacity(0.4), location: 0.8), .init(color: .stage.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+            .frame(height: 200)
+            // Endet in der Luft über dem ruhenden Brett.
+            .offset(y: Self.gap - 200)
+            .opacity(colorScheme == .dark ? 1 : 0)
+    }
+
+    /// Mehr, als das Brett je nach oben rückt.
+    private static var lead: CGFloat { 500 }
 
     /// Obere Kante der Karte. Sie liegt über dem Text, der darunter verschwindet.
     private var lip: some View {
@@ -189,7 +204,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
             .fill(Color.ground)
             .frame(height: Self.lip)
             .overlay {
-                Capsule().fill(Color.outline).frame(width: 36, height: 5).opacity(showsBoard ? 0.7 : 0)
+                Capsule().fill(Color.outline).frame(width: 36, height: 5).opacity(0.7)
             }
             // Der Text soll unter der Kante auslaufen, nicht abgeschnitten wirken.
             .overlay(alignment: .bottom) {
@@ -208,6 +223,18 @@ struct BoardDrawer<Board: View, Content: View>: View {
 extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
     /// Text auf der Karte, von ihrer Oberkante an.
     static var drawerText: NamedCoordinateSpace { .named("drawerText") }
+}
+
+/// Unschärfe unter der Kopfleiste, sobald das Brett sie erreicht. Vorher bleibt es ganz scharf.
+/// Animierbar, damit die Lage zählt, die gerade zu sehen ist. Nach dem Ziel der Fahrt stünde das Brett unterwegs scharf hinter dem Titel.
+@Animatable
+private struct BarBlur: ViewModifier {
+    var shift: CGFloat
+    @AnimatableIgnored var gap: CGFloat
+
+    func body(content: Content) -> some View {
+        content.scrollEdgeEffectHidden(shift <= gap, for: .top)
+    }
 }
 
 /// Lässt die Karte nur ganz unten oder ganz oben zur Ruhe kommen. Weiter unten rollt der Text frei.

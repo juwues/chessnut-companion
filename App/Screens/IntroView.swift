@@ -70,7 +70,7 @@ struct IntroView: View {
             MainBar(title: "Weiter", symbol: "arrow.right") { withAnimation(.page) { step = next } }
         } else {
             VStack(spacing: 4) {
-                MainBar(piece: Piece(.white, .knight), title: "Erste Partie spielen", subtitle: "Gegen \(model.settings.opponent.displayName)") {
+                MainBar(piece: Piece(.white, .knight), title: "Erste Partie spielen", subtitle: "Gegen \(model.settings.opponent.strength)") {
                     model.finishIntro(startingGame: true)
                 }
                 Button("Erst einmal umsehen") { model.finishIntro(startingGame: false) }.buttonStyle(.quiet)
@@ -170,7 +170,7 @@ private struct OpponentPage: View {
                 ChoiceTile(isSelected: elo == level.elo) { model.settings.opponent = .maia(maiaModel, elo: level.elo) } content: {
                     VStack(spacing: 2) {
                         Text(level.title).font(.headline)
-                        Text(verbatim: "Stärke \(level.elo)").font(.subheadline).monospacedDigit().foregroundStyle(Color.inkMuted)
+                        Text(verbatim: "Elo \(level.elo)").font(.subheadline).monospacedDigit().foregroundStyle(Color.inkMuted)
                     }
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, minHeight: 76)

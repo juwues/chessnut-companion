@@ -48,13 +48,13 @@ func opening() -> ChessGame {
     try! ChessGame(moves: ["e2e4", "e7e5"].map { ChessMove(uci: $0)! })
 }
 
-func coach(_ http: FakeHTTP, model: ClaudeModel = .opus, key: String? = "sk-geheim") -> ClaudeCoach {
+func coach(_ http: FakeHTTP, model: ClaudeModel = .standard, key: String? = "sk-geheim") -> ClaudeCoach {
     ClaudeCoach(apiKey: { key }, model: { model }, http: http, analyzer: FakeAnalyzer())
 }
 
 let openingEvaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(35), pv: ["g1f3", "b8c6"], depth: 12)])
 
-func hints(_ http: FakeHTTP, model: ClaudeModel = .opus, key: String? = "sk-geheim") async throws -> HintSet {
+func hints(_ http: FakeHTTP, model: ClaudeModel = .standard, key: String? = "sk-geheim") async throws -> HintSet {
     try await coach(http, model: model, key: key).hints(
         following: CoachMessage(text: "Was fehlt noch?"), for: opening(), evaluation: openingEvaluation, player: .white, playerElo: 1200)
 }
@@ -78,7 +78,7 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect(request.value(forHTTPHeaderField: "anthropic-beta") == "server-side-fallback-2026-07-01")
         #expect(request.timeoutInterval == 120)
         let body = await http.body(0)
-        #expect(body["model"] as? String == "claude-opus-5-6")
+        #expect(body["model"] as? String == "claude-sonnet-5-6")
         #expect(body["fallbacks"] as? String == "default")
         #expect(body["max_tokens"] as? Int == 16000)
         for key in ["temperature", "top_p", "thinking", "tool_choice", "stream"] { #expect(body[key] == nil) }
@@ -88,6 +88,12 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect((body["system"] as? String)?.contains("Schachtrainer") == true)
         #expect(body["tools"] == nil)
         #expect(body["cache_control"] == nil)
+    }
+
+    @Test func storedModel() {
+        #expect(ClaudeModel(stored: nil) == .sonnet)
+        #expect(ClaudeModel(stored: "claude-opus-5-6") == .sonnet)
+        #expect(ClaudeModel(stored: "claude-haiku-5-5") == .haiku)
     }
 
     @Test func haikuWithoutFallback() async throws {
@@ -262,19 +268,49 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
     }
 
     @Test func oneRequestAndOneMomentPerHighlight() async throws {
-        let http = FakeHTTP([report(text: "Springer nach f3 war besser.", plies: [2, 7])])
+        let http = FakeHTTP([report(text: "Dein König steht jetzt im Weg.", plies: [2, 7])])
         let result = try await coach(http).report(for: game(), review: review(), player: .white, playerElo: 1200)
         #expect(await http.requests.count == 1)
         #expect(result.summary == "Kurz.")
         #expect(result.moments.map(\.ply) == [2])
         #expect(result.moments[0].title == "König im Weg")
-        #expect(result.moments[0].message.text == "Springer nach f3 war besser.")
+        #expect(result.moments[0].message.text == "Dein König steht jetzt im Weg.")
         let config = await http.body(0)["output_config"] as? [String: Any]
         #expect(config?["effort"] as? String == "low")
         #expect(await http.body(0)["tools"] == nil)
     }
 
-    /// Julius' Beispiel: „Lxd5 im 14. Zug“ versteht ohne Brett niemand.
+    /// Aus einem Praxistest: Der erste Text nahm die Antwort auf „Was wäre besser gewesen?“ vorweg.
+    @Test(arguments: [
+        ("Dein Königszug blockiert den Läufer.\n\nBesser wäre es gewesen, den Springer nach f3 zu ziehen. Damit hättest du den Bauern angegriffen.",
+         "Dein Königszug blockiert den Läufer."),
+        ("Dein König steht im Weg. Du hättest den Springer nach f3 ziehen können.", "Dein König steht im Weg."),
+        ("Vorher war deine Stellung besser. Achte darauf, dass der König sicher steht.",
+         "Vorher war deine Stellung besser. Achte darauf, dass der König sicher steht."),
+    ])
+    func betterMoveStaysSecret(text: String, expected: String) async throws {
+        let http = FakeHTTP([report(text: text)])
+        let result = try await coach(http).report(for: game(), review: review(), player: .white, playerElo: 1200)
+        let local = LocalCoach.report(for: game(), review: review(), player: .white)
+        #expect(result.moments[0].message.text == expected)
+        #expect(result.moments[0].title == (text == expected ? "König im Weg" : local.moments[0].title))
+
+        // Dasselbe gilt für Berichte, die schon gespeichert sind.
+        var stored = local
+        stored.moments[0].message.text = text
+        #expect(stored.withoutBetterMoves(review(), in: game()).moments[0].message.text == expected)
+    }
+
+    @Test func textThatOnlyNamesTheBetterMoveIsReplaced() async throws {
+        let text = "Springer nach f3 war besser."
+        let result = try await coach(FakeHTTP([report(text: text)])).report(for: game(), review: review(), player: .white, playerElo: 1200)
+        var stored = LocalCoach.report(for: game(), review: review(), player: .white)
+        #expect(result.moments == stored.moments)
+        stored.moments[0].message.text = text
+        #expect(stored.withoutBetterMoves(review(), in: game()).moments.isEmpty)
+    }
+
+    /// Aus einem Praxistest: „Lxd5 im 14. Zug“ versteht ohne Brett niemand.
     @Test(arguments: ["Entscheidend war Lxd5 im 14. Zug.", "Der Läufer auf d5 hat gefehlt.", ""])
     func summaryWithNotationIsReplaced(summary: String) async throws {
         let result = try await coach(FakeHTTP([report(summary: summary, title: "Fehler auf e2", text: "Der Turm nach b6 fehlt.")]))

@@ -118,8 +118,12 @@ struct SegmentedChoice<Value: Hashable>: View {
     @Binding var selection: Value
     var title: (Value) -> String
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 4) {
+        // Bei sehr großer Schrift untereinander, sonst brächen die Wörter mittendrin um.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        layout {
             ForEach(options, id: \.self) { option in
                 let isSelected = option == selection
                 Button { selection = option } label: {
@@ -129,15 +133,15 @@ struct SegmentedChoice<Value: Hashable>: View {
                         .padding(.horizontal, 8)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(isSelected ? .white : Color.ink)
-                        .background { if isSelected { Color.clear.raised(.active, in: .capsule) } }
-                        .contentShape(Capsule())
+                        .background { if isSelected { Color.clear.raised(.active, in: .rect(cornerRadius: 22)) } }
+                        .contentShape(.rect(cornerRadius: 22))
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(3)
-        .background(Color.ink.opacity(0.09), in: .capsule)
+        .background(Color.ink.opacity(0.09), in: .rect(cornerRadius: 25))
         .animation(.easeOut(duration: 0.15), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }

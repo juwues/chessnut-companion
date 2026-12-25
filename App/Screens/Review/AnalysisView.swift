@@ -82,7 +82,7 @@ struct AnalysisView: View {
         }
         if let likelihood = move.humanLikelihood, move.side == side {
             let percent = Int((likelihood * 100).rounded()), elo = session.record.opponent.referenceElo
-            parts.append(percent < 1 ? "Kaum jemand mit Stärke \(elo) zieht so." : "So ziehen etwa \(percent) % der Spieler mit Stärke \(elo).")
+            parts.append(percent < 1 ? "Kaum jemand mit Elo \(elo) zieht so." : "So ziehen etwa \(percent) % der Spieler mit Elo \(elo).")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }

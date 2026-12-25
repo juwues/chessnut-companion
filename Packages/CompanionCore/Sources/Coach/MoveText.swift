@@ -1,3 +1,4 @@
+import Analysis
 import ChessDomain
 import Foundation
 
@@ -92,5 +93,21 @@ extension CoachReport {
     /// Berichte früherer Fassungen nennen im Fazit noch Züge wie „Lxd5“ oder kleben Züge als Etikett in den Satz.
     public var isUpToDate: Bool {
         !MoveText.hasNotation(summary) && !MoveText.hasNotation(training) && !moments.contains { CoachText.gluesMoves($0.message.text) }
+    }
+
+    /// Gespeicherte Berichte früherer Fassungen verraten manchmal den besseren Zug. Gekürzt statt neu angefragt, das kostet nichts.
+    public func withoutBetterMoves(_ review: GameReview, in game: ChessGame) -> CoachReport {
+        var result = self
+        result.moments = moments.compactMap { moment in
+            guard review.moves.indices.contains(moment.ply) else { return moment }
+            let (text, isCut) = CoachText.withoutBetterMove(moment.message.text, review.moves[moment.ply], in: game)
+            guard isCut else { return moment }
+            // Bleibt nichts übrig, übernimmt der Text aus `LocalCoach`. Die Überschrift hat den Zug oft mit angedeutet.
+            var kept = moment
+            kept.title = ""
+            kept.message.text = text
+            return text.isEmpty ? nil : kept
+        }
+        return result
     }
 }
