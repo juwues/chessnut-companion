@@ -128,7 +128,7 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
 
 @Suite struct VerdictTests {
     /// `wins`: Gewinnchance von Weiß nach jedem Halbzug, ausgehend von 50.
-    private func verdict(_ wins: [Double], _ outcome: GameOutcome, player: Side = .white) throws -> Verdict {
+    private func verdict(_ wins: [Double], _ outcome: GameOutcome?, player: Side = .white) throws -> Verdict {
         var game = ChessGame()
         let shuffle = ["g1f3", "g8f6", "f3g1", "f6g8", "b1c3", "b8c6", "c3b1", "c6b8"]
         var list: [ReviewedMove] = []
@@ -167,9 +167,16 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
         #expect(try verdict([52, 85, 30, 20, 15], loss, player: .black).story == .comeback)
     }
 
+    /// Aus dem Brettspeicher kommt kein Ergebnis mit. Dann zählt die Schlussstellung, und niemand hat „remis“ gespielt.
+    @Test func openResult() throws {
+        #expect(try verdict([52, 85, 80, 78], nil).story == .openBetter)
+        #expect(try verdict([52, 85, 80, 78], nil, player: .black).story == .openWorse)
+        #expect(try verdict([52, 85, 45, 50], nil).story == .openEven)
+    }
+
     /// Das Fazit steht ohne Brett da: keine Felder, keine Kürzel, keine Zugnummern.
     @Test func textNeedsNoBoard() throws {
-        for outcome in [GameOutcome.win(.white, .checkmate), .win(.black, .checkmate), .win(.white, .resignation), .win(.black, .resignation), .draw(.stalemate)] {
+        for outcome in [GameOutcome.win(.white, .checkmate), .win(.black, .checkmate), .win(.white, .resignation), .win(.black, .resignation), .draw(.stalemate), nil] {
             for wins in [[55.0, 60, 62, 75, 80], [15, 18, 16, 80, 85], [52, 85, 30, 20, 15], [52, 50, 20, 18, 10], [45, 43, 36, 34, 26, 24], [50, 50]] {
                 for player in Side.allCases {
                     let verdict = try verdict(wins, outcome, player: player)

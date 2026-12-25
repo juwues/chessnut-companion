@@ -25,7 +25,7 @@ public final class ReviewSession {
     }
 
     public private(set) var record: GameRecord
-    public let game: ChessGame
+    public private(set) var game: ChessGame
     /// Aus wessen Sicht Fazit, Highlights und Coach sprechen. Zu zweit umschaltbar.
     public private(set) var side: Side
     public private(set) var state: State
@@ -49,6 +49,7 @@ public final class ReviewSession {
     public var claudeReport: CoachReport? { record[reportFor: side].flatMap { $0.isUpToDate ? $0 : nil } }
     public var isAnswering: Bool { answers.last.map { $0.message == nil && $0.error == nil } ?? false }
 
+    private let isDecidedOnBoard: Bool
     private let reviewer: GameReviewer
     private let coach: (any ChessCoach)?
     private let onChange: @MainActor (GameRecord) -> Void
@@ -67,6 +68,7 @@ public final class ReviewSession {
         }
         self.record = record
         self.game = game
+        isDecidedOnBoard = (try? ChessGame(startFEN: record.startFEN, moves: record.moves).isOver) ?? false
         side = record.playerSide
         tour = ReviewTour(moveCount: record.moves.count, highlights: [])
         highlights = []
@@ -91,6 +93,18 @@ public final class ReviewSession {
         reportTasks = []
         reportState = claudeReport == nil ? .idle : .done
         prepareTour()
+    }
+
+    /// Aus dem Brettspeicher kommt eine Partie oft ohne Ergebnis. Wer es nachträgt, bekommt das passende Fazit.
+    /// Ein Matt auf dem Brett lässt sich nicht überschreiben.
+    public var canEnterOutcome: Bool { record.isImported && !isDecidedOnBoard }
+
+    public func enter(_ outcome: GameOutcome) {
+        guard canEnterOutcome else { return }
+        record.outcome = outcome
+        game.restore(outcome: outcome)
+        prepareTour()
+        onChange(record)
     }
 
     private func prepareTour() {

@@ -7,6 +7,8 @@ import Observation
 public final class BoardHub {
     public private(set) var state: BoardConnectionState = .disconnected
     public private(set) var battery: (percent: Int, isCharging: Bool)?
+    /// Partien, die ohne App gespielt wurden und noch auf dem Brett liegen.
+    public private(set) var storedGames = 0
     /// Wie das Brett sie meldet, ohne Rücksicht darauf, wie herum aufgebaut ist.
     public private(set) var placement: Placement?
     /// Figuren stehen um 180° gedreht zur Beschriftung des Bretts. Bleibt auch nach der Partie bekannt.
@@ -59,6 +61,9 @@ public final class BoardHub {
     public func disconnect() {
         Task { await connection.disconnect() }
     }
+
+    func readNewestGame() async throws(BoardStorageError) -> BoardRecording? { try await connection.readNewestGame() }
+    func deleteNewestGame() async throws(BoardStorageError) { try await connection.deleteNewestGame() }
 
     /// Steht genau diese Stellung auf dem Brett, egal wie herum?
     public func shows(_ game: ChessGame) -> Bool {
@@ -136,6 +141,7 @@ public final class BoardHub {
             if wasConnected, !new.isConnected {
                 endSelfTest()
                 battery = nil
+                storedGames = 0
                 placement = nil
                 timer?.cancel()
                 apply(synchronizer.reset())
@@ -150,6 +156,8 @@ public final class BoardHub {
             if attached != nil { apply(synchronizer.board(new, now: .now)) } else { detectRotation(new) }
         case .battery(let percent, let isCharging):
             battery = (percent, isCharging)
+        case .storedGames(let count):
+            storedGames = count
         }
     }
 

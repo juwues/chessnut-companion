@@ -22,7 +22,11 @@ final class AppModel {
     var lichessProblem: String?
     var isShowingIntro: Bool
 
+    /// Gesetzt, solange das Fenster „Partien vom Brett“ offen ist.
+    var boardImport: BoardImport?
+
     private let archive: GameArchive
+    private let recordings: RecordingArchive
     private let uploads: UploadQueue
     private let stockfish: LazyStockfish
     private let maia: MaiaService
@@ -57,6 +61,8 @@ final class AppModel {
         }
         let archive = GameArchive(directory: directory.appending(path: "Games"))
         self.archive = archive
+        let recordings = RecordingArchive(directory: directory.appending(path: "Recordings"))
+        self.recordings = recordings
         uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
         coachOverride = coach
         self.hasClaudeKey = hasClaudeKey ?? (Keychain.string(for: .claudeAPIKey) != nil)
@@ -67,7 +73,9 @@ final class AppModel {
             for await change in stream {
                 switch change {
                 case .save(let record): try? await archive.save(record)
-                case .delete(let id): try? await archive.delete(id)
+                case .delete(let id):
+                    try? await archive.delete(id)
+                    await recordings.forget(game: id)
                 }
             }
         }
@@ -169,7 +177,25 @@ final class AppModel {
             records.insert(merged, at: 0)
         }
         changes.yield(.save(merged))
-        if merged.isFinished, merged.lichessURL == nil, settings.lichessName != nil, settings.uploadsToLichess { upload(merged) }
+        if merged.outcome != nil, merged.lichessURL == nil, settings.lichessName != nil, settings.uploadsToLichess { upload(merged) }
+    }
+
+    // MARK: - Partien vom Brett
+
+    func showImport() {
+        boardImport = BoardImport(hub: hub) { [weak self, archive, recordings] recording, games in
+            if await recordings.contains(recording) { return false }
+            for game in games { try await archive.save(game) }
+            // Zuletzt, damit ein Abbruch eher eine Partie doppelt lädt als eine verliert.
+            try await recordings.save(recording, games: games.map(\.id), importedAt: Date())
+            games.forEach { self?.save($0) }
+            return true
+        }
+    }
+
+    func importGames() {
+        guard let boardImport else { return }
+        Task { await boardImport.run() }
     }
 
     // MARK: - Coach

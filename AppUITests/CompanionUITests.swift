@@ -193,6 +193,65 @@ final class CompanionUITests: XCTestCase {
         shoot("62-zu-zweit-am-brett")
     }
 
+    /// Zwei ohne App gespielte Partien laden, auswerten und das Ergebnis nachtragen.
+    func testLoadGamesFromBoard() throws {
+        let app = launch("-speicher")
+        let offer = app.buttons["2 Partien vom Brett laden"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 20))
+        shoot("70-start-partien-auf-dem-brett")
+        offer.tap()
+        let load = app.buttons["2 Partien laden"]
+        XCTAssertTrue(load.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("71-partien-vom-brett")
+        load.tap()
+        XCTAssertTrue(app.staticTexts["2 Partien geladen"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("72-partien-geladen")
+        button(app, "Zu zweit").tap()
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        let enter = app.buttons["Ergebnis eintragen"]
+        XCTAssertTrue(enter.exists)
+        sleep(1)
+        shoot("73-ergebnis-offen")
+        enter.tap()
+        app.buttons["Weiß gewinnt"].tap()
+        XCTAssertTrue(app.staticTexts["Gewonnen, ohne Matt"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("74-ergebnis-eingetragen")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
+        XCTAssertFalse(offer.exists)
+        sleep(1)
+        shoot("75-start-nach-dem-laden")
+        app.swipeUp()
+        app.buttons["Alle"].tap()
+        XCTAssertTrue(app.buttons["Vom Brett laden"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("76-partieliste")
+        app.buttons["Vom Brett laden"].tap()
+        XCTAssertTrue(app.staticTexts["Keine Partie auf dem Brett"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("77-keine-partie-auf-dem-brett")
+    }
+
+    /// Ohne verbundenes Brett, hell und mit sehr großer Schrift.
+    func testLoadGamesWithoutBoard() throws {
+        let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        let all = app.buttons["Alle"]
+        for _ in 0..<4 where !all.exists || all.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        all.tap()
+        app.buttons["Vom Brett laden"].tap()
+        XCTAssertTrue(app.staticTexts["Verbinde zuerst dein Brett"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("78-hell-ohne-brett")
+        app.buttons["Brett verbinden"].tap()
+        XCTAssertTrue(app.staticTexts["Keine Partie auf dem Brett"].waitForExistence(timeout: 5))
+    }
+
     private func play(_ app: XCUIApplication, _ from: String, _ to: String, _ piece: String) {
         tapSquare(app, from)
         tapSquare(app, to)

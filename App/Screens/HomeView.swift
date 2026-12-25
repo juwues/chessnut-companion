@@ -16,7 +16,10 @@ struct HomeView: View {
                         .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : "Letzte Stellung")
-                    BoardStatusRow(alignment: .center)
+                    VStack(spacing: 8) {
+                        BoardStatusRow(alignment: .center)
+                        StoredGamesButton()
+                    }
                 }
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
@@ -180,8 +183,14 @@ struct GameRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Group {
                 if let outcome = record.outcome {
-                    Text(outcome.title(for: record.playerSide))
-                        .foregroundStyle(outcome.winner == record.playerSide ? Color.good : Color.inkMuted)
+                    if record.isTwoPlayer {
+                        Text(outcome.neutralTitle).foregroundStyle(Color.inkMuted)
+                    } else {
+                        Text(outcome.title(for: record.playerSide))
+                            .foregroundStyle(outcome.winner == record.playerSide ? Color.good : Color.inkMuted)
+                    }
+                } else if record.isImported {
+                    Text("Ergebnis offen").foregroundStyle(Color.inkMuted)
                 } else {
                     Text("Unterbrochen")
                 }
@@ -197,6 +206,7 @@ struct GameRow: View {
     private var detail: String {
         let date = record.lastPlayedAt.formatted(.dateTime.day().month(.abbreviated))
         let count = (record.moves.count + 1) / 2
-        return "\(date), \(count) \(count == 1 ? "Zug" : "Züge")"
+        // Wann ohne App gespielt wurde, weiß niemand.
+        return "\(record.isImported ? "Vom Brett, " : "")\(date), \(count) \(count == 1 ? "Zug" : "Züge")"
     }
 }

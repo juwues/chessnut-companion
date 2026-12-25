@@ -1,4 +1,5 @@
 import Analysis
+import BoardLink
 import ChessDomain
 import Coach
 import EngineKit
@@ -34,6 +35,14 @@ public struct Handover: Codable, Hashable, Sendable {
     public var playerSide: Side
 }
 
+/// Die Partie wurde ohne App gespielt und aus dem Speicher des Bretts geholt.
+public struct BoardOrigin: Codable, Hashable, Sendable {
+    /// Wann gespielt wurde, weiß das Brett nicht.
+    public var importedAt: Date
+    /// Die Partie ging weiter, aber ab hier passt kein legaler Zug mehr zu den Stellungen.
+    public var isCutShort: Bool
+}
+
 /// Gespeicherte Partie, laufend oder beendet.
 public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
@@ -54,6 +63,8 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     /// Claudes Besprechung aus Sicht der anderen Seite. Gibt es nur, wenn dort auch ein Mensch saß.
     public var opponentReport: CoachReport?
     public var lichessURL: URL?
+    /// Fehlt bei Partien, die mit der App gespielt wurden.
+    public private(set) var origin: BoardOrigin?
 
     public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig?, playerSide: Side,
                 startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil) {
@@ -66,7 +77,16 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         self.outcome = outcome
     }
 
-    public var isFinished: Bool { outcome != nil }
+    /// Zwei Menschen haben ohne App gespielt. Steht am Ende kein Matt oder Patt, bleibt das Ergebnis offen.
+    public init(_ recorded: RecordedGame, importedAt: Date) {
+        self.init(startedAt: importedAt, opponent: nil, playerSide: .white, startFEN: recorded.startFEN, moves: recorded.moves)
+        origin = BoardOrigin(importedAt: importedAt, isCutShort: recorded.isCutShort)
+        outcome = (try? game())?.outcome
+    }
+
+    public var isImported: Bool { origin != nil }
+    /// Aus dem Brettspeicher kommt nur, was zu Ende gespielt ist, auch wenn das Ergebnis fehlt.
+    public var isFinished: Bool { outcome != nil || isImported }
     /// Angefangen, aber nicht zu Ende gespielt.
     public var isInterrupted: Bool { !isFinished && !moves.isEmpty }
     public var lastPlayedAt: Date { lastMoveAt ?? startedAt }
@@ -98,6 +118,12 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
 
     public func pgn(playerName: String) throws -> String {
         let date = startedAt.formatted(.iso8601.year().month().day().dateSeparator(.dash)).replacingOccurrences(of: "-", with: ".")
+        if isImported {
+            // Weder Tag noch Spieler sind bekannt.
+            return try PGN.write(game(), tags: [
+                ("Event", "Partie am Brett"), ("Site", "Chessnut Go"), ("Date", "????.??.??"), ("Round", "-"), ("White", "Weiß"), ("Black", "Schwarz"),
+            ])
+        }
         return try PGN.write(game(), tags: [
             ("Event", "Übungspartie"), ("Site", "Chessnut Go"), ("Date", date), ("Round", "-"),
             ("White", players(of: .white, playerName)), ("Black", players(of: .black, playerName)),

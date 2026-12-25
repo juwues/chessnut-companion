@@ -9,6 +9,7 @@
 | [ChessKit](https://github.com/chesskit-app/chesskit-swift) | MIT | Schachregeln |
 | [swift-crypto](https://github.com/apple/swift-crypto) | Apache-2.0 | nur für Tests unter Linux |
 | [EasyLinkSwiftSDK](https://github.com/NSStudent/EasyLinkSwiftSDK), [rustylink-chess](https://crates.io/crates/rustylink-chess) | MIT | Vorlage für das Brettprotokoll |
+| [EasyLinkSDK](https://github.com/chessnutech/EasyLinkSDK) (MIT), [chessnut-rust](https://crates.io/crates/chessnut-rust) (GPL-3.0) | siehe links | Vorlage für das Auslesen des Partiespeichers |
 | [Impeccable](https://github.com/pbakaus/impeccable) 4.13.20 | Apache-2.0 | Werkzeug für Agents in `.claude/`, nicht Teil der App; ohne die Teile, die nur für Webseiten gedacht sind |
 | Figuren „cburnett“ von Colin M. L. Burnett | GPL-2.0+ | Darstellung |
 

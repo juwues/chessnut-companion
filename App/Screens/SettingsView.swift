@@ -163,6 +163,7 @@ struct LicensesView: View {
         ("ONNX Runtime", "MIT", "https://github.com/microsoft/onnxruntime"),
         ("ChessKit", "MIT", "https://github.com/chesskit-app/chesskit-swift"),
         ("EasyLinkSwiftSDK", "MIT", "https://github.com/NSStudent/EasyLinkSwiftSDK"),
+        ("chessnut-rust", "GPL-3.0", "https://crates.io/crates/chessnut-rust"),
         ("Figuren von Colin M. L. Burnett", "GPL-2.0+", "https://github.com/lichess-org/lila"),
     ]
 

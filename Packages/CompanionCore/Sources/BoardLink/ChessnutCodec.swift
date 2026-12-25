@@ -15,8 +15,18 @@ public enum ChessnutCodec {
     public static let operationWriteUUID = "1b7e8272-2877-41c3-b46e-cf057c562023"
     public static let operationNotifyUUID = "1b7e8273-2877-41c3-b46e-cf057c562023"
 
+    /// Hier kommen die gespeicherten Partien an.
+    public static let fileServiceUUID = "1b7e8281-2877-41c3-b46e-cf057c562023"
+    public static let fileNotifyUUID = "1b7e8283-2877-41c3-b46e-cf057c562023"
+
     public static let realtimeCommand: [UInt8] = [0x21, 0x01, 0x00]
     public static let batteryCommand: [UInt8] = [0x29, 0x01, 0x00]
+    /// Im Speichermodus meldet das Brett keine Stellungen. Nur dort nimmt es das Löschen an.
+    public static let storageCommand: [UInt8] = [0x21, 0x01, 0x01]
+    public static let storedGamesCommand: [UInt8] = [0x31, 0x01, 0x00]
+    public static let prepareReadingCommand: [UInt8] = [0x33, 0x01, 0x00]
+    public static let readGameCommand: [UInt8] = [0x34, 0x01, 0x01]
+    public static let deleteGameCommand: [UInt8] = [0x39, 0x01, 0x00]
 
     private static let pieceByCode: [Piece?] = [nil] + "qkbpnRPrBNQK".map { Piece(fenCharacter: $0) }
 
@@ -58,6 +68,26 @@ public enum ChessnutCodec {
     /// Aus dem EasyLinkSDK des Herstellers. Einen Befehl für die LED-Helligkeit gibt es dort nicht.
     public static func toneCommand(_ tone: BoardTone) -> [UInt8] {
         [0x0B, 0x04, UInt8(tone.hertz >> 8), UInt8(tone.hertz & 0xFF), UInt8(tone.milliseconds >> 8), UInt8(tone.milliseconds & 0xFF)]
+    }
+
+    public static func parseStoredGames(_ packet: [UInt8]) -> Int? {
+        guard packet.count >= 3, packet[0] == 0x32 else { return nil }
+        return Int(packet[2])
+    }
+
+    public static func opensFile(_ packet: [UInt8]) -> Bool { packet.starts(with: [0x37, 0x01, 0xBE]) }
+    public static func closesFile(_ packet: [UInt8]) -> Bool { packet.starts(with: [0x37, 0x01, 0xED]) }
+
+    /// Angekündigte Zahl der Stellungen. Manche Firmware schickt sie vor der Datei, in Byte zu je 38 pro Stellung.
+    static func parseFileSize(_ packet: [UInt8]) -> Int? {
+        guard packet.count >= 4, packet[0] == 0x36 else { return nil }
+        let bytes = Int(packet[2]) | Int(packet[3]) << 8
+        return bytes > 0 && bytes % 38 == 0 ? bytes / 38 : nil
+    }
+
+    /// In der Datei darf der Kopf der Stellungspakete fehlen.
+    static func decodeStoredPlacement(_ packet: [UInt8]) throws -> Placement {
+        try decodePlacement(Array(repeating: 0, count: max(0, 34 - max(packet.count, 32))) + packet)
     }
 
     public static func parseBattery(_ packet: [UInt8]) -> (percent: Int, isCharging: Bool)? {

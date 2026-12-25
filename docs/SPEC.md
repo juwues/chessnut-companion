@@ -44,6 +44,11 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **B5 Brettoptionen.** Das Go kennt je LED nur an und aus; einen Befehl für die Helligkeit gibt es nicht. Einstellbar sind: Zielfelder leuchten (B3), Gegnerzug blinkt (700 ms an, 400 ms aus, bis er ausgeführt ist) und Töne, jeweils Standard aus. Tonbefehl: `0B 04`, Frequenz in Hz und Dauer in ms, je 2 Byte, höchstes zuerst. Ein Ton erklingt einmal je Gegnerzug und einmal, wenn eine Abweichung beginnt. Der Brett-Test lässt ohne laufende Partie alle Reihen nacheinander leuchten und spielt einen Ton.
 
+**B6 Partiespeicher.** Das Go zeichnet Partien ohne App auf. Befehle: Anzahl `31 01 00` (Antwort `32 01 <n>`), Speichermodus `21 01 01`, Lesen `33 01 00` und `34 01 01`, Löschen `39 01 00`. Die Antworten kommen auf dem Operation-Notify: Anfang `37 01 BE`, Ende `37 01 ED`, davor je nach Firmware die Größe `36 02 <Byte, niedrigstes zuerst>` zu 38 Byte je Stellung. Die Stellungspakete dazwischen kommen auf `1b7e8283-…` (Dienst `1b7e8281-…`) oder auf dem Operation-Notify. Danach immer zurück in Echtzeit.
+
+- Lesbar ist nur die neueste Partie, die davor erst nach dem Löschen. Gelöscht wird erst, wenn die Endmarke da war, keine Stellung fehlt und die Partie auf dem iPhone gespeichert ist. Ob es geklappt hat, zeigt die Anzahl.
+- `BoardRecording.games()` sucht die legale Zugfolge hinter den Stellungen (eine je Anheben und Absetzen). Zwischenhalte, Korrekturen, Zurücknehmen, sich überschneidende Hände, gedrehtes Brett, stehen gebliebene Umwandlungsbauern und Aufräumen stören nicht. Neu aufgestellt ohne zu speichern ergibt mehrere Partien. Passt kein legaler Zug mehr, endet die Partie dort und ist als unvollständig markiert.
+
 ## 3. Engines (EngineKit, EngineAdapters)
 
 **E1 Stockfish** läuft im Prozess (`StockfishEmbedded`); es gibt genau eine Instanz, die Gegner und Analyse nacheinander bedient. Gegnerstärke über `UCI_LimitStrength` und `UCI_Elo` 1320–3190, darüber volle Stärke. Vor jeder Analyse werden die Begrenzungen zurückgesetzt.
@@ -92,6 +97,8 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **P7 Zu zweit:** Zwei Menschen spielen am selben Brett oder auf dem Bildschirm (`GameRecord.opponent` ist `nil`). Aufzeichnung, Fortsetzen, Ablage und Auswertung wie gegen den Computer. Die Auswertung lässt sich aus beiden Sichten lesen (`ReviewSession.look(from:)`), gerechnet wird nur einmal.
 **P8 Übergabe:** Während der Partie kann ein Mensch für den Computer weiterspielen und der Computer für einen von zwei Menschen, auch während die Engine rechnet. `playerSide` ist immer mit einem Menschen besetzt; übernimmt der Computer diese Seite, wechselt die Sicht zum anderen. Übergaben mit Zügen dazwischen stehen in der Partie (`handovers`), in den Details der Auswertung und im PGN.
+
+**P9 Partien vom Brett:** Liegen Partien im Speicher, bietet die Startseite das Laden an. Sie werden zu Partien zu zweit (`GameRecord.origin`) und gelten als beendet. Tag, Spieler und oft das Ergebnis sind unbekannt, das Ergebnis lässt sich in der Auswertung nachtragen. Zu Lichess kommen sie erst mit Ergebnis. Die Rohdaten bleiben in `RecordingArchive`, bis die Partie gelöscht wird. Dieselbe Aufzeichnung wird nie doppelt angelegt.
 
 ## 8. Oberfläche
 

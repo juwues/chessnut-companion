@@ -10,8 +10,12 @@ extension GameOutcome {
         return winner == side ? "Gewonnen" : "Verloren"
     }
 
+    /// Zu zweit schauen beide auf denselben Bildschirm.
+    var neutralTitle: String { winner.map { $0 == .white ? "Weiß gewinnt" : "Schwarz gewinnt" } ?? "Remis" }
+
     var reason: String {
         switch self {
+        case .win(_, .unknown): "ohne Matt"
         case .win(_, .checkmate): "Schachmatt"
         case .win(_, .resignation): "Aufgabe"
         case .draw(.stalemate): "Patt"
