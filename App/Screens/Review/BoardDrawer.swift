@@ -164,10 +164,11 @@ struct BoardDrawer<Board: View, Content: View>: View {
     private var header: some View {
         VStack(spacing: 0) {
             showsBoard ? Color.stage : .ground
-            LinearGradient(colors: showsBoard ? [.stage, .stage.opacity(0)] : [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16)
+            LinearGradient(colors: showsBoard ? [.stage, .stage.opacity(0)] : [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 12)
         }
         .frame(height: Self.headroom)
-        .offset(y: -Self.headroom)
+        // Endet in der Luft über der obersten Reihe, die zu sehen sein muss.
+        .offset(y: 4 - Self.headroom)
     }
 
     /// Obere Kante der Karte. Sie liegt über dem Text, der darunter verschwindet.

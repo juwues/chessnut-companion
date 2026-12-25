@@ -41,6 +41,7 @@ struct ReviewOverviewView: View {
                 Text("Ich sehe mir jeden Zug an. Das dauert nur einen Moment.").fixedSize(horizontal: false, vertical: true)
                 ProgressView(value: progress).tint(Color.active).accessibilityLabel("Fortschritt")
             }
+            .transition(.page)
         case .failed:
             CoachBubble(style: .large, mood: .concerned, title: result) {
                 Text("Die Auswertung ist abgebrochen.")
@@ -54,6 +55,10 @@ struct ReviewOverviewView: View {
                     }
                     Text(result).font(.subheadline).foregroundStyle(Color.inkMuted)
                 }
+                .background(Color.ground)
+                .compositingGroup()
+                .zIndex(1)
+                .transition(.page)
             }
         }
     }

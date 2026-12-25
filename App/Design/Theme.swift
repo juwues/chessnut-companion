@@ -34,6 +34,12 @@ extension Animation {
     static let page = Animation.smooth(duration: 0.35)
 }
 
+extension AnyTransition {
+    /// Die neue Seite blendet deckend über der alten ein, die erst danach verschwindet. Sonst wäre auf halbem Weg alles
+    /// durchsichtig, auch was auf beiden Seiten gleich ist. Braucht einen Grund, `compositingGroup()` und die höhere Ebene.
+    @MainActor static let page = AnyTransition.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeIn(duration: 0.15).delay(0.2)))
+}
+
 extension Piece {
     var imageName: String { (side == .white ? "w" : "b") + kind.rawValue.uppercased() }
 }
