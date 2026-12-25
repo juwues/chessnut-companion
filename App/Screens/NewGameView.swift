@@ -4,7 +4,7 @@ import PlaySession
 import SwiftUI
 
 struct NewGameView: View {
-    private enum Engine: String, CaseIterable { case maia = "Maia", stockfish = "Stockfish" }
+    private enum Engine: String, CaseIterable { case maia = "Spielt menschlich", stockfish = "Spielt exakt" }
 
     @Environment(AppModel.self) private var model
     @State private var engine: Engine
@@ -31,10 +31,17 @@ struct NewGameView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                SegmentedChoice(options: Engine.allCases, selection: $engine) { $0.rawValue }
+                VStack(spacing: 12) {
+                    SegmentedChoice(options: Engine.allCases, selection: $engine) { $0.rawValue }
+                    Text(explanation)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkMuted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 strength
-                if engine == .maia { modelChoice }
                 sideChoice
+                details
             }
             .padding(16)
         }
@@ -54,15 +61,11 @@ struct NewGameView: View {
 
     private var strength: some View {
         VStack(spacing: 8) {
+            Text("Stärke").font(.headline)
             Text(verbatim: isFullStrength ? "Voll" : "\(Int(elo.wrappedValue))")
                 .font(.system(size: 72, weight: .semibold))
                 .monospacedDigit()
                 .minimumScaleFactor(0.6)
-            Text(explanation)
-                .font(.subheadline)
-                .foregroundStyle(Color.inkMuted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 step(-1)
                 Slider(value: elo, in: engine == .maia ? Self.maiaRange : Self.stockfishRange, step: stepSize)
@@ -95,17 +98,24 @@ struct NewGameView: View {
 
     private var explanation: String {
         switch engine {
-        case .maia: "Zieht wie ein Mensch mit dieser Wertung auf Lichess, samt typischer Fehler."
-        case .stockfish where isFullStrength: "Ohne Bremse. Gewinnt gegen jeden Menschen."
-        case .stockfish: "Rechnet genau und greift ab und zu absichtlich daneben."
+        case .maia: "Macht Fehler, wie sie Menschen dieser Stärke machen."
+        case .stockfish where isFullStrength: "Rechnet genau und ohne Bremse. Gewinnt gegen jeden Menschen."
+        case .stockfish: "Rechnet genau und streut je nach Stärke absichtlich Fehler ein."
         }
     }
 
-    // MARK: - Modell
+    // MARK: - Details
+
+    @ViewBuilder private var details: some View {
+        switch engine {
+        case .maia: DetailSection(rows: [("Engine", "Maia 3"), ("Stärke", "wie die Wertung auf Lichess")]) { modelChoice }
+        case .stockfish: DetailSection(rows: [("Engine", "Stockfish")])
+        }
+    }
 
     private var modelChoice: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Modell").font(.headline)
+            Text("Modell").font(.subheadline.weight(.medium)).padding(.top, 8)
             HStack(spacing: 8) {
                 ForEach(MaiaModel.allCases, id: \.self) { item in
                     ChoiceTile(isSelected: maiaModel == item) { maiaModel = item } content: {
@@ -158,7 +168,7 @@ struct NewGameView: View {
         let state = engine == .maia ? model.library.state(maiaModel) : .ready
         switch state {
         case .ready:
-            MainBar(piece: Piece(.black, .knight), title: "Gegen \(opponent.displayName)", subtitle: startHint) {
+            MainBar(piece: Piece(.black, .knight), title: "Partie starten", subtitle: startHint) {
                 if model.currentGame == nil { start() } else { isConfirmingReplace = true }
             }
         case .loading(let progress):

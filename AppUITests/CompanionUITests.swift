@@ -48,9 +48,9 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
         shoot("01-start")
         button(app, "Neue Partie").tap()
-        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         shoot("02-neue-partie")
-        button(app, "Gegen Maia").tap()
+        button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "e2")
         shoot("03-figur-gewaehlt")
@@ -98,7 +98,7 @@ final class CompanionUITests: XCTestCase {
         sleep(1)
         shoot("23-live-coach-offen")
         // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
-        XCTAssertGreaterThanOrEqual(app.staticTexts["Maia 1500"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        XCTAssertGreaterThanOrEqual(app.staticTexts["Gegner"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, app.buttons["Drehen"].frame.minY)
         button(app, "Was wäre besser?").tap()
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-2"].waitForExistence(timeout: 5))
@@ -118,15 +118,15 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
         shoot("06-start-verbunden")
         button(app, "Neue Partie").tap()
-        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
-        button(app, "Gegen Maia").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
         sleep(1)
         shoot("07-brett-leuchtet")
     }
 
     private func openReview(_ app: XCUIApplication) {
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maia 1500' AND label CONTAINS 'Verloren'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Menschlich, Stärke 1500' AND label CONTAINS 'Verloren'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
         for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
         row.tap()
@@ -321,9 +321,9 @@ final class CompanionUITests: XCTestCase {
         shoot("15-hell-start")
         if !start.isHittable { app.swipeUp() }
         start.tap()
-        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         shoot("16-hell-neue-partie")
-        button(app, "Gegen Maia").tap()
+        button(app, "Partie starten").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
         sleep(1)
         shoot("17-hell-partie")
@@ -339,10 +339,10 @@ final class CompanionUITests: XCTestCase {
         shoot("12-einstellungen-unten")
         app.navigationBars.buttons.firstMatch.tap()
         button(app, "Neue Partie").tap()
-        app.buttons["Stockfish"].tap()
-        XCTAssertTrue(button(app, "Gegen Stockfish").waitForExistence(timeout: 5))
+        app.buttons["Spielt exakt"].tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         shoot("13-stockfish")
-        button(app, "Gegen Stockfish").tap()
+        button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "d2")
         tapSquare(app, "d4")
@@ -375,7 +375,9 @@ final class CompanionUITests: XCTestCase {
         XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")
         shoot("33-einfuehrung-coach")
         button(app, "Erste Partie spielen").tap()
-        XCTAssertTrue(button(app, "Gegen Maia 1200").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        // Die Stärke aus der Einführung ist übernommen.
+        XCTAssertTrue(app.staticTexts["1200"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.staticTexts["Brett"].waitForExistence(timeout: 5))

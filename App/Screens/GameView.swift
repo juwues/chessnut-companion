@@ -45,7 +45,7 @@ struct GameView: View {
         @Bindable var settings = model.settings
         return ScrollView {
             VStack(spacing: 8) {
-                playerRow(opponentSide, name: session.record.opponent.displayName, isThinking: session.phase == .opponentThinking)
+                playerRow(opponentSide, name: "Gegner", isThinking: session.phase == .opponentThinking)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     .padding(.horizontal, 16)
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,

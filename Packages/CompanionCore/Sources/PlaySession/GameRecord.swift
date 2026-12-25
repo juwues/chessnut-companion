@@ -5,19 +5,12 @@ import EngineKit
 import Foundation
 
 extension OpponentConfig {
+    /// Name für PGN und Lichess. In der App steht `title`, die Engine nur in den Details.
     public var displayName: String {
         switch self {
         case .stockfish(let elo?): "Stockfish \(elo)"
         case .stockfish(nil): "Stockfish"
         case .maia(_, let elo): "Maia \(elo)"
-        }
-    }
-
-    /// Ohne Stärke, für ganze Sätze.
-    public var engineName: String {
-        switch self {
-        case .stockfish: "Stockfish"
-        case .maia: "Maia"
         }
     }
 

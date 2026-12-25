@@ -68,6 +68,32 @@ extension OpponentPace {
     }
 }
 
+extension OpponentConfig {
+    /// So heißt der Gegner in Listen: Spielweise und Stärke, wie man ihn gewählt hat.
+    var title: String { "\(style), \(strength)" }
+
+    var style: String {
+        switch self {
+        case .maia: "Menschlich"
+        case .stockfish: "Exakt"
+        }
+    }
+
+    var strength: String {
+        switch self {
+        case .maia(_, let elo), .stockfish(let elo?): "Stärke \(elo)"
+        case .stockfish(nil): "volle Stärke"
+        }
+    }
+
+    var engine: String {
+        switch self {
+        case .maia(let model, _): "Maia 3, Modell „\(model.title)“"
+        case .stockfish: "Stockfish"
+        }
+    }
+}
+
 extension MaiaModel {
     var title: String {
         switch self {

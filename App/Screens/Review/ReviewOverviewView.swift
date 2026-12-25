@@ -1,7 +1,6 @@
 import Analysis
 import ChessDomain
 import Coach
-import EngineKit
 import PlaySession
 import SwiftUI
 
@@ -20,7 +19,7 @@ struct ReviewOverviewView: View {
                 if let review = record.review {
                     ComparisonTable(own: review.stats(for: side), other: review.stats(for: side.opposite))
                 }
-                GameDetails(record: record)
+                DetailSection(rows: details)
             }
             .padding(16)
             .animation(.page, value: session.state == .done)
@@ -60,8 +59,16 @@ struct ReviewOverviewView: View {
     }
 
     private var result: String {
-        let title = record.outcome?.title(for: side) ?? "Partie"
-        return "\(title) gegen \(record.opponent.engineName)"
+        guard let outcome = record.outcome else { return "Partie" }
+        return "\(outcome.title(for: side)), \(outcome.reason)"
+    }
+
+    private var details: [(title: String, value: String)] {
+        [
+            ("Gegner", record.opponent.title), ("Engine", record.opponent.engine),
+            ("Deine Farbe", side == .white ? "Weiß" : "Schwarz"),
+            ("Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())),
+        ]
     }
 
     private var ways: some View {
@@ -81,42 +88,6 @@ struct ReviewOverviewView: View {
         } else if let pgn = try? record.pgn(playerName: model.settings.lichessName ?? "Ich") {
             ShareLink(item: pgn).accessibilityLabel("Partie teilen")
         }
-    }
-}
-
-/// Womit und wann gespielt wurde. Steht am Ende, weil es für die Auswertung selbst keine Rolle spielt.
-private struct GameDetails: View {
-    var record: GameRecord
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Details").font(.headline).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                ForEach(rows, id: \.title) { row in
-                    if row.title != rows.first?.title { Divider().overlay(Color.hairline) }
-                    LabeledContent(row.title) { Text(row.value).foregroundStyle(Color.ink).multilineTextAlignment(.trailing) }
-                        .foregroundStyle(Color.inkMuted)
-                        .padding(.vertical, 8)
-                        .frame(minHeight: 44)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-            .panel()
-        }
-    }
-
-    private var rows: [(title: String, value: String)] {
-        let engine: (String, String) = switch record.opponent {
-        case .maia(let model, let elo): ("Maia 3, Modell „\(model.title)“", "\(elo) Elo")
-        case .stockfish(let elo?): ("Stockfish", "\(elo) Elo")
-        case .stockfish(nil): ("Stockfish", "Volle Stärke")
-        }
-        return [
-            ("Engine", engine.0), ("Spielstärke", engine.1),
-            ("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz"),
-            ("Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())),
-        ]
     }
 }
 
