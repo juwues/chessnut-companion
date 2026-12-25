@@ -208,7 +208,9 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["2 Partien geladen"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("72-partien-geladen")
-        button(app, "Zu zweit").tap()
+        // Dieselbe Zeile steht verdeckt auch auf der Startseite.
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Partie vom Brett' AND label CONTAINS 'Ergebnis offen'"))
+        try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable }).tap()
         let guided = app.buttons["Mit dem Coach durchgehen"]
         XCTAssertTrue(guided.waitForExistence(timeout: 10))
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)

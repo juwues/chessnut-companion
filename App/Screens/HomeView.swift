@@ -177,7 +177,7 @@ struct GameRow: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.opponent?.title ?? "Zu zweit").font(.body.weight(.medium))
+                Text(record.opponent?.title ?? (record.isImported ? "Partie vom Brett" : "Zu zweit")).font(.body.weight(.medium))
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -206,7 +206,6 @@ struct GameRow: View {
     private var detail: String {
         let date = record.lastPlayedAt.formatted(.dateTime.day().month(.abbreviated))
         let count = (record.moves.count + 1) / 2
-        // Wann ohne App gespielt wurde, weiß niemand.
-        return "\(record.isImported ? "Vom Brett, " : "")\(date), \(count) \(count == 1 ? "Zug" : "Züge")"
+        return "\(date), \(count) \(count == 1 ? "Zug" : "Züge")"
     }
 }
