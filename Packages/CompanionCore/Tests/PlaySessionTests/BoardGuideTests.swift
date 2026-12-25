@@ -61,12 +61,14 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
         #expect(tracker.tokens.first { $0.square == Square("d5")! }?.id == pawn)
     }
 
-    /// Rochade und zwei einfache Halbzüge gleiten. Weiter entfernte Stellungen werden überblendet.
+    /// Ein Zug gleitet, auch Rochade und Zurücknehmen. Alles andere wird überblendet.
     @Test func distantPositionReplacesMovedPieces() throws {
         let moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1", "f6e4"]
         func placement(_ count: Int) throws -> Placement { try ChessGame(moves: moves.prefix(count).map { ChessMove(uci: $0)! }).placement }
         #expect(!PieceTracker(try placement(6)).isJump(to: try placement(7)))
-        #expect(!PieceTracker(try placement(4)).isJump(to: try placement(2)))
+        #expect(!PieceTracker(try placement(7)).isJump(to: try placement(6)))
+        #expect(!PieceTracker(try placement(8)).isJump(to: try placement(7)))
+        #expect(PieceTracker(try placement(4)).isJump(to: try placement(2)))
         #expect(PieceTracker(try placement(3)).isJump(to: try placement(6)))
 
         var tracker = PieceTracker(.start)

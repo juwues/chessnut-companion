@@ -28,8 +28,8 @@ struct ReviewBoard: View {
     var body: some View {
         let now = shown ?? (reduceMotion ? target : before)
         // Ein einziges Brett für alle Lagen, sonst glitten die Figuren nicht von einer zur nächsten.
-        let better = now.isBetter && now.ply == session.ply ? session.positionAfterBetterMove : nil
-        let move = better != nil ? session.shownMove?.bestMove : now.ply > 0 ? session.game.moves[now.ply - 1].move : nil
+        let better = now.isBetter ? session.positionAfterBetterMove(at: now.ply) : nil
+        let move = better != nil ? session.betterMove(at: now.ply) : now.ply > 0 ? session.game.moves[now.ply - 1].move : nil
         BoardView(placement: better ?? Placement(fen: session.game.fen(atPly: now.ply)) ?? .start,
                   bottom: session.record.playerSide, lastMove: move,
                   annotation: !isSettled || now != target ? .none : better == nil ? annotation : arrow(move))
@@ -61,15 +61,15 @@ struct ReviewBoard: View {
     }
 
     private var annotation: BoardAnnotation {
-        if let answer = session.answers.last, answer.ply == session.ply, let message = answer.message { return message.annotation }
+        if let answer = session.answers.last, answer.ply == ply, let message = answer.message { return message.annotation }
         return moment?.message.annotation ?? .none
     }
 }
 
 extension ReviewSession {
     /// Felder, die im Blick bleiben, wenn das Brett nur noch als Ausschnitt zu sehen ist: Zielfeld zuerst, dann der Rest.
-    func focus(on moment: CoachMoment?, showsBetter: Bool) -> [Square] {
-        guard let move = showsBetter ? shownMove?.bestMove : shownMove?.move else { return [] }
+    func focus(ply: Int, moment: CoachMoment?, showsBetter: Bool) -> [Square] {
+        guard ply > 0, let move = showsBetter ? betterMove(at: ply) : game.moves[ply - 1].move else { return [] }
         let drawing = showsBetter ? .none : moment?.message.annotation ?? .none
         return [move.to, move.from] + drawing.arrows.flatMap { [$0.to, $0.from] } + drawing.marks.map(\.square)
     }

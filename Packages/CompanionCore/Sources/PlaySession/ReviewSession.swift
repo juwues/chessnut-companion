@@ -80,7 +80,9 @@ public final class ReviewSession {
     }
 
     /// Zug, der zur gezeigten Stellung geführt hat.
-    public var shownMove: ReviewedMove? {
+    public var shownMove: ReviewedMove? { move(at: ply) }
+
+    private func move(at ply: Int) -> ReviewedMove? {
         guard ply > 0, let moves = record.review?.moves, moves.indices.contains(ply - 1) else { return nil }
         return moves[ply - 1]
     }
@@ -103,9 +105,14 @@ public final class ReviewSession {
 
     /// Der bessere Zug zur gezeigten Stellung, wenn es einen nennenswert besseren gab.
     public var betterMove: MoveWording? {
-        guard let move = shownMove, let best = move.bestMove, best != move.move,
-              move.winLoss >= 5 || shownHighlight != nil else { return nil }
-        return MoveWording(best, fen: game.fen(atPly: move.ply))
+        betterMove(at: ply).flatMap { MoveWording($0, fen: game.fen(atPly: ply - 1)) }
+    }
+
+    /// Mit eigener Stellung statt der gezeigten: Was gerade ausblendet, gehört noch zur vorigen.
+    public func betterMove(at ply: Int) -> ChessMove? {
+        guard let move = move(at: ply), let best = move.bestMove, best != move.move,
+              move.winLoss >= 5 || highlights.contains(where: { $0.ply == move.ply }) else { return nil }
+        return best
     }
 
     /// Was besser gewesen wäre und warum, in ganzen Sätzen.
@@ -117,9 +124,9 @@ public final class ReviewSession {
         return text
     }
 
-    public var positionAfterBetterMove: Placement? {
-        guard betterMove != nil, let move = shownMove, let best = move.bestMove,
-              var position = ChessGame(fen: game.fen(atPly: move.ply)), (try? position.play(best)) != nil else { return nil }
+    public func positionAfterBetterMove(at ply: Int) -> Placement? {
+        guard let best = betterMove(at: ply), var position = ChessGame(fen: game.fen(atPly: ply - 1)),
+              (try? position.play(best)) != nil else { return nil }
         return position.placement
     }
 

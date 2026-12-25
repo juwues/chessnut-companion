@@ -13,10 +13,14 @@ public struct PieceTracker: Equatable, Sendable {
 
     public init(_ placement: Placement) { update(to: placement) }
 
-    /// Mehr Felder anders als bei einem Zug oder zwei einfachen. Glitten dabei alle Figuren, sähe man nur Gewimmel.
+    /// Mehr anders als nach einem Zug. Glitten dabei mehrere Figuren zugleich, sähe man nur Gewimmel.
     public func isJump(to placement: Placement) -> Bool {
-        let gone = tokens.map(\.square).filter { placement[$0] == nil }
-        return gone.count + placement.pieces.count { square, piece in !tokens.contains { $0.square == square && $0.piece == piece } } > 4
+        let left = tokens.count { placement[$0.square] == nil }
+        let arrived = placement.pieces.filter { square, piece in !tokens.contains { $0.square == square && $0.piece == piece } }.map(\.piece)
+        // Ein Zug ändert höchstens drei Felder, nur die Rochade vier.
+        guard left + arrived.count > 3 else { return false }
+        let isCastling = left == 2 && Set(arrived.map(\.kind)) == [.king, .rook] && Set(arrived.map(\.side)).count == 1
+        return !isCastling
     }
 
     public mutating func update(to placement: Placement) {
