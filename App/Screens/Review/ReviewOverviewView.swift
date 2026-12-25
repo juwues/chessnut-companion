@@ -79,7 +79,7 @@ struct ReviewOverviewView: View {
     }
 
     private var details: [(title: String, value: String)] {
-        var rows = [("Gegner", record.opponent?.title ?? "Mensch")]
+        var rows = [record.opponent.map { ("Gegner", $0.title) } ?? ("Gespielt", "zu zweit")]
         if let engine = record.opponent?.engine { rows.append(("Engine", engine)) }
         if let handovers = record.handovers {
             let lines = handovers.enumerated().map { index, handover in
@@ -88,7 +88,7 @@ struct ReviewOverviewView: View {
             }
             rows.append(("Übergabe", lines.joined(separator: "\n")))
         }
-        rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz"))
+        if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz")) }
         rows.append(("Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
         return rows
     }
@@ -129,7 +129,7 @@ private struct ComparisonTable: View {
             }
             .padding(16)
             .panel()
-            Text("Genauigkeit zeigt, wie nah die Züge an den besten Zügen lagen. Chancen sind Fehler der anderen Seite.")
+            Text("Genauigkeit zeigt, wie nah die Züge an den besten Zügen lagen." + (hasChances ? " Chancen sind Fehler der anderen Seite." : ""))
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -138,13 +138,15 @@ private struct ComparisonTable: View {
 
     private struct Row { var title: String; var own: String; var other: String; var lead: Double }
 
+    private var hasChances: Bool { own.chances + other.chances > 0 }
+
     private var rows: [Row] {
         var rows = [
             Row(title: "Genauigkeit", own: percent(own.accuracy), other: percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded()),
             Row(title: "Bester Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded()),
             Row(title: "Fehler", own: "\(own.errors)", other: "\(other.errors)", lead: Double(other.errors - own.errors)),
         ]
-        if own.chances + other.chances > 0 { rows.append(Row(title: "Chancen genutzt", own: chances(own), other: chances(other), lead: 0)) }
+        if hasChances { rows.append(Row(title: "Chancen genutzt", own: chances(own), other: chances(other), lead: 0)) }
         return rows
     }
 

@@ -15,21 +15,28 @@ struct GameView: View {
     @State private var viewport = CGSize.zero
     @State private var rowHeight: CGFloat = 32
     @State private var coachHeight: CGFloat = 0
+    @State private var isRowUnderTitle = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { scroll in
             content.onChange(of: coachHeight) {
-                // Reicht der Platz auch mit kleinem Brett nicht, zählt die neue Nachricht.
-                guard session.talk != nil, roomForBoard < smallestBoard else { return }
+                // Reicht der Platz auch mit kleinem Brett nicht, zählt die Nachricht, die der Spieler lesen will.
+                guard isTalkOpen, roomForBoard < smallestBoard else { return }
                 withAnimation(.page) { scroll.scrollTo("coach") }
+            }
+            .onChange(of: isTalkOpen) {
+                // Zugeklappt oder geschlossen geht es am Brett weiter.
+                guard !isTalkOpen else { return }
+                withAnimation(.page) { scroll.scrollTo("top", anchor: .top) }
             }
         }
     }
 
     // MARK: - Platz für den Coach
 
+    private var isTalkOpen: Bool { session.talk?.isOpen == true }
     private var widestBoard: CGFloat { max(0, viewport.width - 8) }
     private var smallestBoard: CGFloat { widestBoard * 0.7 }
     /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach.
@@ -49,6 +56,10 @@ struct GameView: View {
                 playerRow(opponentSide, isThinking: session.phase == .opponentThinking)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     .padding(.horizontal, 16)
+                    // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
+                    .opacity(isRowUnderTitle ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: isRowUnderTitle)
+                    .id("top")
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves, onMove: move)
@@ -63,6 +74,7 @@ struct GameView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 12 } action: { _, value in isRowUnderTitle = value }
         .screen()
         .safeAreaBar(edge: .bottom) { if session.phase == .settingUp { skipSetup } else if !session.game.isOver { tools } }
         .navigationBarTitleDisplayMode(.inline)
@@ -297,6 +309,8 @@ struct GameView: View {
             }
             tool("Drehen", "arrow.up.arrow.down", isEnabled: true) { isFlipped.toggle() }
         }
+        // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .bottomBar()
@@ -314,6 +328,7 @@ struct GameView: View {
         }
         .buttonStyle(PressStyle())
         .disabled(!isEnabled)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 }
 

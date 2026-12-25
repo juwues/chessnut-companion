@@ -212,7 +212,8 @@ struct SideTile: View {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
                 .boardSquare()
-                Text(title).font(.subheadline.weight(.medium))
+                // Ein Wort je Kachel: lieber etwas kleiner als mittendrin umbrochen.
+                Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)

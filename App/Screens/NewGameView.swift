@@ -37,6 +37,8 @@ struct NewGameView: View {
             kindTile("Gegen Computer", "desktopcomputer", isTwo: false)
             kindTile("Zu zweit", "person.2", isTwo: true)
         }
+        // Beide gleich hoch, auch wenn eine Beschriftung umbricht.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func kindTile(_ title: String, _ symbol: String, isTwo: Bool) -> some View {
@@ -48,7 +50,7 @@ struct NewGameView: View {
             .foregroundStyle(Color.ink)
             .padding(.horizontal, 8)
             .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
