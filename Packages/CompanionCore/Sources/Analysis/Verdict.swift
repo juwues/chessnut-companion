@@ -7,6 +7,8 @@ public struct Verdict: Hashable, Sendable {
         case steadyWin, comeback, closeWin, winByEarlyResignation, winOnTime
         case gaveAwayWin, oneMistake, outplayed, resignedEarly, lostOnTime
         case evenDraw, missedWinDraw, savedDraw
+        /// Ohne bekanntes Ergebnis, etwa aus dem Speicher des Bretts.
+        case openBetter, openWorse, openEven
     }
 
     public var story: Story
@@ -34,15 +36,22 @@ extension GameReview {
         case .evenDraw: ("Ausgeglichene Partie", "Keiner von euch kam entscheidend in Vorteil.")
         case .missedWinDraw: ("Remis mit Gewinnchancen", "Du standest zwischendurch klar besser. Der Vorteil ging \(when) verloren.")
         case .savedDraw: ("Remis gerettet", "Du standest zwischendurch auf Verlust und hast dich noch ins Remis gerettet.")
+        case .openBetter: ("Du standest am Ende besser", "Wie die Partie ausging, ist nicht bekannt. In der letzten Stellung lagst du vorn.")
+        case .openWorse: ("Dein Gegner stand am Ende besser", "Wie die Partie ausging, ist nicht bekannt. In der letzten Stellung lag dein Gegner vorn.")
+        case .openEven: ("Am Ende war alles offen", "Wie die Partie ausging, ist nicht bekannt. Die letzte Stellung war ausgeglichen.")
         }
         return Verdict(story: story, title: title, text: "\(course) \(takeaway(for: player))")
     }
 
     private func story(_ chances: [Double], outcome: GameOutcome?, player: Side) -> Verdict.Story {
+        guard let outcome else {
+            let last = chances.last ?? 50
+            return last >= 70 ? .openBetter : last <= 30 ? .openWorse : .openEven
+        }
         let best = chances.max() ?? 50
         // Die Schlussstellung ist bei einer Niederlage immer schlecht und sagt nichts über den Verlauf.
         let worst = chances.dropLast().min() ?? 50
-        guard let winner = outcome?.winner else { return best >= 75 ? .missedWinDraw : worst <= 25 ? .savedDraw : .evenDraw }
+        guard let winner = outcome.winner else { return best >= 75 ? .missedWinDraw : worst <= 25 ? .savedDraw : .evenDraw }
         // Wer noch etwas in der Hand hatte und aufgibt oder keine Zeit mehr hat, schenkt den Sieg her. Der Verlauf erklärt ihn dann nicht.
         if winner == player, let last = chances.last, last <= 70 {
             if case .win(_, .resignation) = outcome { return .winByEarlyResignation }

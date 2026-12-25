@@ -10,15 +10,18 @@ public final class SimulatedBoard: BoardConnection {
         var isConnected = false
         var ledPatterns: [LEDPattern] = []
         var tones: [BoardTone] = []
+        var recordings: [BoardRecording]
+        var keepsRecordings = false
     }
 
     public let events: AsyncStream<BoardEvent>
     private let continuation: AsyncStream<BoardEvent>.Continuation
     private let state: Mutex<State>
 
-    public init(placement: Placement = .start) {
+    /// `recordings`: Speicher des Bretts, die neueste Partie zuletzt.
+    public init(placement: Placement = .start, recordings: [BoardRecording] = []) {
         (events, continuation) = AsyncStream.makeStream(of: BoardEvent.self)
-        state = Mutex(State(placement: placement))
+        state = Mutex(State(placement: placement, recordings: recordings))
     }
 
     public var placement: Placement { state.withLock { $0.placement } }
@@ -31,6 +34,7 @@ public final class SimulatedBoard: BoardConnection {
             $0.isConnected = true
             continuation.yield(.state(.connected(name: Self.name)))
             continuation.yield(.placement($0.placement))
+            if !$0.recordings.isEmpty { continuation.yield(.storedGames($0.recordings.count)) }
         }
     }
 
@@ -47,6 +51,27 @@ public final class SimulatedBoard: BoardConnection {
 
     public func play(_ tone: BoardTone) async {
         state.withLock { $0.tones.append(tone) }
+    }
+
+    public var recordings: [BoardRecording] { state.withLock { $0.recordings } }
+
+    /// Als nähme das Brett das Löschen nicht an.
+    public func keepRecordings(_ keeps: Bool = true) { state.withLock { $0.keepsRecordings = keeps } }
+
+    public func readNewestGame() async throws(BoardStorageError) -> BoardRecording? {
+        let (isConnected, newest) = state.withLock { ($0.isConnected, $0.recordings.last) }
+        guard isConnected else { throw .notConnected }
+        return newest
+    }
+
+    public func deleteNewestGame() async throws(BoardStorageError) {
+        let problem: BoardStorageError? = state.withLock {
+            guard $0.isConnected else { return .notConnected }
+            guard !$0.keepsRecordings, $0.recordings.popLast() != nil else { return .notDeleted }
+            continuation.yield(.storedGames($0.recordings.count))
+            return nil
+        }
+        if let problem { throw problem }
     }
 
     public func setBattery(percent: Int, isCharging: Bool) {

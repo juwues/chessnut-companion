@@ -26,6 +26,11 @@ struct GamesView: View {
         .screen()
         .navigationTitle("Partien")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Vom Brett laden", systemImage: "square.and.arrow.down") { model.showImport() }
+            }
+        }
         .overlay {
             if model.games.isEmpty { Text("Noch keine Partie").foregroundStyle(Color.inkMuted) }
         }
@@ -45,11 +50,14 @@ struct GamesView: View {
 struct GameLink: View {
     var record: GameRecord
     var showsChevron = false
+    /// Läuft vor dem Seitenwechsel, etwa um ein Fenster zu schließen.
+    var onOpen: () -> Void = {}
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
         Button {
+            onOpen()
             if record.isInterrupted { model.resume(record) } else { model.path.append(.review(record.id)) }
         } label: {
             HStack(spacing: 0) {

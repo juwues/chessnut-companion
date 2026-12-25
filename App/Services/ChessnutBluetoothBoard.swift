@@ -36,6 +36,12 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
     private var batteryTimer: (any DispatchSourceTimer)?
     private var fallbackScan: DispatchWorkItem?
 
+    private let storage: ChessnutStorage
+    /// Zwischen Anfang und Ende einer Datei gehören auch Stellungen auf dem Echtzeit-Kanal zu ihr.
+    private var isFileOpen = false
+
+    private let fileService = CBUUID(string: ChessnutCodec.fileServiceUUID)
+    private let fileNotify = CBUUID(string: ChessnutCodec.fileNotifyUUID)
     private let fenService = CBUUID(string: ChessnutCodec.fenServiceUUID)
     private let fenNotify = CBUUID(string: ChessnutCodec.fenNotifyUUID)
     private let operationService = CBUUID(string: ChessnutCodec.operationServiceUUID)
@@ -44,7 +50,12 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
 
     override init() {
         (events, continuation) = AsyncStream.makeStream(of: BoardEvent.self)
+        let (storageCommands, outbox) = AsyncStream.makeStream(of: [UInt8].self)
+        storage = ChessnutStorage { outbox.yield($0) }
         super.init()
+        Task { [weak self] in
+            for await command in storageCommands { self?.sendForStorage(command) }
+        }
     }
 
     func connect() async {
@@ -86,6 +97,23 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
         }
     }
 
+    // MARK: - Partiespeicher
+
+    func readNewestGame() async throws(BoardStorageError) -> BoardRecording? {
+        defer { queue.async { self.isFileOpen = false } }
+        return try await storage.readNewestGame()
+    }
+
+    func deleteNewestGame() async throws(BoardStorageError) { try await storage.deleteNewestGame() }
+
+    private func sendForStorage(_ command: [UInt8]) {
+        queue.async {
+            guard self.isReady else { return self.storage.interrupt() }
+            self.commands.append(command)
+            self.flush()
+        }
+    }
+
     // MARK: - Verbindungsaufbau
 
     private func start() {
@@ -122,6 +150,8 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
         pendingLEDs = nil
         batteryTimer?.cancel()
         batteryTimer = nil
+        isFileOpen = false
+        storage.interrupt()
     }
 
     private func teardown(cancel: Bool) {
@@ -141,14 +171,14 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
         isReady = true
         UserDefaults.standard.set(target.identifier.uuidString, forKey: Self.lastPeripheralKey)
         publish(.connected(name: target.name ?? ChessnutCodec.namePrefix))
-        commands = [ChessnutCodec.realtimeCommand, ChessnutCodec.batteryCommand]
+        commands = [ChessnutCodec.realtimeCommand, ChessnutCodec.batteryCommand, ChessnutCodec.storedGamesCommand]
         pendingLEDs = ChessnutCodec.ledCommand(desiredLEDs)
         flush()
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + Self.batteryInterval, repeating: Self.batteryInterval)
         timer.setEventHandler { [weak self] in
-            guard let self, self.isReady else { return }
+            guard let self, self.isReady, !self.isFileOpen else { return }
             self.commands.append(ChessnutCodec.batteryCommand)
             self.flush()
         }
@@ -242,7 +272,7 @@ extension ChessnutBluetoothBoard: CBCentralManagerDelegate {
         }
         fallbackScan?.cancel()
         central.stopScan()
-        connected.discoverServices([fenService, operationService])
+        connected.discoverServices([fenService, operationService, fileService])
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect failed: CBPeripheral, error: (any Error)?) {
@@ -256,23 +286,25 @@ extension ChessnutBluetoothBoard: CBCentralManagerDelegate {
 
 extension ChessnutBluetoothBoard: CBPeripheralDelegate {
     func peripheral(_ target: CBPeripheral, didDiscoverServices error: (any Error)?) {
-        guard error == nil, let services = target.services, services.count >= 2 else {
+        guard error == nil, let services = target.services, services.count(where: { $0.uuid != fileService }) >= 2 else {
             central?.cancelPeripheralConnection(target)
             return
         }
         for service in services {
-            target.discoverCharacteristics([fenNotify, operationWrite, operationNotify], for: service)
+            target.discoverCharacteristics([fenNotify, operationWrite, operationNotify, fileNotify], for: service)
         }
     }
 
     func peripheral(_ target: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: (any Error)?) {
         guard error == nil else {
+            // Spielen geht auch ohne den Partiespeicher.
+            guard service.uuid != fileService else { return }
             central?.cancelPeripheralConnection(target)
             return
         }
         for characteristic in service.characteristics ?? [] {
             if characteristic.uuid == operationWrite { writeCharacteristic = characteristic }
-            if characteristic.uuid == fenNotify || characteristic.uuid == operationNotify {
+            if [fenNotify, operationNotify, fileNotify].contains(characteristic.uuid) {
                 target.setNotifyValue(true, for: characteristic)
             }
         }
@@ -281,6 +313,7 @@ extension ChessnutBluetoothBoard: CBPeripheralDelegate {
 
     func peripheral(_ target: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: (any Error)?) {
         guard error == nil else {
+            guard characteristic.uuid != fileNotify else { return }
             central?.cancelPeripheralConnection(target)
             return
         }
@@ -291,10 +324,20 @@ extension ChessnutBluetoothBoard: CBPeripheralDelegate {
     func peripheral(_ target: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: (any Error)?) {
         guard error == nil, target === peripheral, let data = characteristic.value else { return }
         let bytes = [UInt8](data)
-        if characteristic.uuid == fenNotify {
+        switch characteristic.uuid {
+        case fileNotify: storage.receive(bytes, on: .file)
+        case fenNotify where isFileOpen: storage.receive(bytes, on: .placement)
+        case fenNotify:
             if let placement = try? ChessnutCodec.decodePlacement(bytes) { continuation.yield(.placement(placement)) }
-        } else if characteristic.uuid == operationNotify, let battery = ChessnutCodec.parseBattery(bytes) {
-            continuation.yield(.battery(percent: battery.percent, isCharging: battery.isCharging))
+        case operationNotify:
+            if ChessnutCodec.opensFile(bytes) { isFileOpen = true }
+            if ChessnutCodec.closesFile(bytes) { isFileOpen = false }
+            storage.receive(bytes, on: .response)
+            if let battery = ChessnutCodec.parseBattery(bytes) {
+                continuation.yield(.battery(percent: battery.percent, isCharging: battery.isCharging))
+            }
+            if let count = ChessnutCodec.parseStoredGames(bytes) { continuation.yield(.storedGames(count)) }
+        default: break
         }
     }
 }

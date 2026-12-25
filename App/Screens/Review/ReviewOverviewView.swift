@@ -17,6 +17,7 @@ struct ReviewOverviewView: View {
             VStack(alignment: .leading, spacing: 24) {
                 if record.isTwoPlayer { viewpoint }
                 statement
+                if record.isImported { boardNote }
                 if let review = record.review {
                     // Zu zweit bleibt Weiß links, sonst tauschten beim Umschalten die Spalten.
                     let first = record.isTwoPlayer ? .white : side
@@ -76,8 +77,35 @@ struct ReviewOverviewView: View {
     }
 
     private var result: String {
-        guard let outcome = record.outcome else { return "Partie" }
+        guard let outcome = record.outcome else { return record.isImported ? "Ergebnis offen" : "Partie" }
         return "\(outcome.title(for: side)), \(outcome.reason)"
+    }
+
+    private var lichessURL: URL? { record.lichessURL ?? model.records.first { $0.id == record.id }?.lichessURL }
+
+    /// Was die Aufzeichnung des Bretts offenlässt.
+    @ViewBuilder private var boardNote: some View {
+        // Bei Lichess lässt sich das Ergebnis nicht mehr ändern.
+        let asksForOutcome = session.canEnterOutcome && lichessURL == nil
+        if asksForOutcome || record.origin?.isCutShort == true {
+            VStack(alignment: .leading, spacing: 12) {
+                if record.origin?.isCutShort == true {
+                    let last = (record.moves.count + 1) / 2
+                    Text("Nach Zug \(last) passt die Aufzeichnung zu keinem erlaubten Zug mehr. Die Auswertung reicht bis dahin.")
+                        .foregroundStyle(Color.inkMuted)
+                }
+                if asksForOutcome {
+                    Menu(record.outcome == nil ? "Ergebnis eintragen" : "Ergebnis ändern") {
+                        ForEach([GameOutcome.win(.white, .unknown), .draw(.agreement), .win(.black, .unknown)], id: \.self) { outcome in
+                            Button(outcome.neutralTitle) { session.enter(outcome) }
+                        }
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.compact)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var details: [(title: String, value: String)] {
@@ -91,7 +119,7 @@ struct ReviewOverviewView: View {
             rows.append(("Übergabe", lines.joined(separator: "\n")))
         }
         if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz")) }
-        rows.append(("Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
+        rows.append((record.isImported ? "Vom Brett geladen" : "Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
         return rows
     }
 
@@ -107,7 +135,7 @@ struct ReviewOverviewView: View {
     }
 
     @ViewBuilder private var share: some View {
-        if let url = record.lichessURL ?? model.records.first(where: { $0.id == record.id })?.lichessURL {
+        if let url = lichessURL {
             Link("Lichess", destination: url)
         } else if let pgn = try? record.pgn(playerName: model.settings.lichessName ?? "Ich") {
             ShareLink(item: pgn).accessibilityLabel("Partie teilen")

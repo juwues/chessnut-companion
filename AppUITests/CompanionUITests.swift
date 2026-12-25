@@ -195,6 +195,77 @@ final class CompanionUITests: XCTestCase {
         shoot("62-zu-zweit-am-brett")
     }
 
+    /// Zwei ohne App gespielte Partien laden, auswerten und das Ergebnis nachtragen.
+    func testLoadGamesFromBoard() throws {
+        let app = launch("-speicher")
+        let offer = app.buttons["2 Partien vom Brett laden"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 20))
+        shoot("80-start-partien-auf-dem-brett")
+        offer.tap()
+        // Zuerst nur die neueste, auf dem Brett bleibt alles liegen.
+        let newest = app.buttons["Neueste Partie laden"]
+        XCTAssertTrue(newest.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("81-partien-vom-brett")
+        newest.tap()
+        XCTAssertTrue(app.staticTexts["Eine Partie geladen"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("81-neueste-geladen")
+        app.switches["Ältere Partien laden"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let older = app.buttons["Ältere Partien laden"]
+        XCTAssertTrue(older.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("81-aeltere-laden")
+        older.tap()
+        XCTAssertTrue(app.staticTexts["2 Partien geladen"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("82-partien-geladen")
+        // Dieselbe Zeile steht verdeckt auch auf der Startseite.
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Partie vom Brett' AND label CONTAINS 'Ergebnis offen'"))
+        try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable }).tap()
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        let enter = app.buttons["Ergebnis eintragen"]
+        XCTAssertTrue(enter.exists)
+        sleep(1)
+        shoot("83-ergebnis-offen")
+        enter.tap()
+        app.buttons["Weiß gewinnt"].tap()
+        XCTAssertTrue(app.staticTexts["Gewonnen, ohne Matt"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("84-ergebnis-eingetragen")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
+        XCTAssertFalse(offer.exists)
+        sleep(1)
+        shoot("85-start-nach-dem-laden")
+        app.swipeUp()
+        app.buttons["Alle"].tap()
+        XCTAssertTrue(app.buttons["Vom Brett laden"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("86-partieliste")
+        app.buttons["Vom Brett laden"].tap()
+        XCTAssertTrue(app.staticTexts["Keine neue Partie auf dem Brett"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("87-keine-neue-partie")
+    }
+
+    /// Ohne verbundenes Brett, hell und mit sehr großer Schrift.
+    func testLoadGamesWithoutBoard() throws {
+        let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        let all = app.buttons["Alle"]
+        for _ in 0..<4 where !all.exists || all.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        all.tap()
+        app.buttons["Vom Brett laden"].tap()
+        XCTAssertTrue(app.staticTexts["Verbinde zuerst dein Brett"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("88-hell-ohne-brett")
+        app.buttons["Brett verbinden"].tap()
+        XCTAssertTrue(app.staticTexts["Keine Partie auf dem Brett"].waitForExistence(timeout: 5))
+    }
+
     private func play(_ app: XCUIApplication, _ from: String, _ to: String, _ piece: String) {
         tapSquare(app, from)
         tapSquare(app, to)

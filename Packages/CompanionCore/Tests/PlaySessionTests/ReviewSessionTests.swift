@@ -1,4 +1,5 @@
 import Analysis
+import BoardLink
 import ChessDomain
 import Coach
 import EngineKit
@@ -78,8 +79,9 @@ private actor CountingCoach: ChessCoach {
         return try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach, onChange: onChange)
     }
 
+    /// Großzügig, weil alle Tests gleichzeitig laufen und sich den Hauptthread teilen.
     private func wait(_ condition: () -> Bool) async {
-        for _ in 0..<400 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2000 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(condition())
     }
 
@@ -101,6 +103,31 @@ private actor CountingCoach: ChessCoach {
         session.requestReport()
         #expect(session.reportState == .idle)
         #expect(session.record.report == nil)
+    }
+
+    /// Partien aus dem Brettspeicher haben oft kein Ergebnis. Wer es nachträgt, bekommt ein anderes Fazit.
+    @Test func outcomeCanBeEnteredLater() async throws {
+        func recorded(_ moves: String) throws -> GameRecord {
+            var game = ChessGame(), placements = [Placement.start]
+            for move in moves.split(separator: " ") { try game.play(ChessMove(uci: String(move))!); placements.append(game.placement) }
+            return GameRecord(try #require(BoardRecording(placements).games().first), importedAt: .now)
+        }
+        var saved: GameRecord?
+        let open = try ReviewSession(record: recorded("f2f3 e7e5 g2g4"), reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: nil) { saved = $0 }
+        open.startReview()
+        await wait { open.state == .done }
+        #expect(open.canEnterOutcome && open.verdict?.story == .openWorse)
+        open.enter(.win(.black, .unknown))
+        #expect(open.verdict?.story == .oneMistake && saved?.outcome == .win(.black, .unknown) && saved?.review != nil)
+        // Vertippt: Ändern geht auch noch.
+        open.enter(.draw(.agreement))
+        #expect(open.game.outcome == .draw(.agreement) && open.canEnterOutcome)
+        await wait { open.localReport?.summary == open.verdict?.text }
+
+        let mate = try ReviewSession(record: recorded("f2f3 e7e5 g2g4 d8h4"), reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: nil)
+        mate.enter(.draw(.agreement))
+        #expect(!mate.canEnterOutcome && mate.game.outcome == .win(.black, .checkmate))
+        #expect(try !session(nil).canEnterOutcome, "Was die App selbst aufgezeichnet hat, steht fest")
     }
 
     @Test func claudeIsAskedOncePerGame() async throws {

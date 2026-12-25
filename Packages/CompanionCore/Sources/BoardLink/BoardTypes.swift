@@ -17,6 +17,26 @@ public enum BoardEvent: Hashable, Sendable {
     case state(BoardConnectionState)
     case placement(Placement)
     case battery(percent: Int, isCharging: Bool)
+    /// So viele ohne App gespielte Partien liegen auf dem Brett.
+    case storedGames(Int)
+}
+
+/// Was das Brett ohne App aufgezeichnet hat: jede Stellung nach jedem Anheben und Absetzen, in Brettkoordinaten.
+/// Uhrzeit, Seite am Zug und Ergebnis kennt das Brett nicht.
+public struct BoardRecording: Hashable, Sendable {
+    public var placements: [Placement]
+    public init(_ placements: [Placement]) { self.placements = placements }
+}
+
+public enum BoardStorageError: Error, Hashable, Sendable {
+    case notConnected
+    /// Es läuft schon ein Zugriff auf den Speicher.
+    case busy
+    case noAnswer
+    /// Die Übertragung brach ab. Auf dem Brett ist noch alles da.
+    case incomplete
+    /// Das Brett hat die Aufzeichnung behalten, an die davor kommt man so nicht heran.
+    case notDeleted
 }
 
 /// Verbindung zu einem Brett. Implementierungen: CoreBluetooth in der App, `SimulatedBoard` in Tests und Demo.
@@ -26,6 +46,10 @@ public protocol BoardConnection: AnyObject, Sendable {
     func disconnect() async
     func setLEDs(_ pattern: LEDPattern) async
     func play(_ tone: BoardTone) async
+    /// Die zuletzt aufgezeichnete Partie, `nil` bei leerem Speicher. Sie bleibt auf dem Brett.
+    func readNewestGame() async throws(BoardStorageError) -> BoardRecording?
+    /// Löscht endgültig, was `readNewestGame` liefert. Erst danach ist die Partie davor lesbar.
+    func deleteNewestGame() async throws(BoardStorageError)
 }
 
 /// Menge leuchtender Felder. Die LEDs des Go sind einfarbig und kennen nur an und aus.

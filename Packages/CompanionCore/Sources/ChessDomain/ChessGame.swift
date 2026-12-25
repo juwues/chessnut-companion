@@ -1,7 +1,8 @@
 import ChessKit
 
 public enum GameOutcome: Hashable, Sendable, Codable {
-    public enum WinReason: String, Codable, Sendable { case checkmate, resignation, timeout }
+    /// `unknown`: nachgetragenes Ergebnis einer Partie, die ohne App gespielt wurde.
+    public enum WinReason: String, Codable, Sendable { case checkmate, resignation, timeout, unknown }
     public enum DrawReason: String, Codable, Sendable {
         case stalemate, repetition, fiftyMoves, insufficientMaterial, agreement, timeout
     }
