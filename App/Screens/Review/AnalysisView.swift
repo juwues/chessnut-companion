@@ -17,7 +17,7 @@ struct AnalysisView: View {
 
     var body: some View {
         let moment = hasCoach ? session.shownMoment : nil
-        BoardDrawer(focus: session.focus(on: moment, showsBetter: false), bottom: side, page: AnyHashable(page)) {
+        BoardDrawer(focus: session.focus(ply: session.ply, moment: moment, showsBetter: false), bottom: side, page: AnyHashable(page)) {
             ReviewBoard(session: session, ply: session.ply, moment: moment, showsBetter: false)
         } content: {
             shownMove

@@ -10,7 +10,7 @@ import SwiftUI
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
-    /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes.
+    /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Ausschnitt und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
     /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
     @State private var hasAskedForBetter = false
@@ -33,7 +33,7 @@ struct GuidedReviewView: View {
     }
 
     var body: some View {
-        BoardDrawer(showsBoard: showsBoard, focus: session.focus(on: page.moment, showsBetter: showsBetter), bottom: session.record.playerSide,
+        BoardDrawer(showsBoard: showsBoard, focus: session.focus(ply: page.ply, moment: page.moment, showsBetter: showsBetter), bottom: session.record.playerSide,
                     page: AnyHashable(page.stop), answer: answerFrame) {
             if showsBoard { ReviewBoard(session: session, ply: page.ply, moment: page.moment, showsBetter: showsBetter) }
         } content: {
@@ -49,7 +49,9 @@ struct GuidedReviewView: View {
                 // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln, auch der Coach nicht.
                 // Die neue liegt deckend auf der alten, die erst danach verschwindet: Sonst wäre auf halbem Weg alles durchsichtig,
                 // auch die Coach-Figur, die ja stehen bleibt.
-                .background(Color.ground)
+                // Der Grund reicht über den ganzen Schirm, auch wenn die neue Seite kürzer ist.
+                .background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }
+                .compositingGroup()
                 .id(page.stop)
                 .zIndex(Double(page.turn))
                 .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeIn(duration: 0.15).delay(0.2))))
