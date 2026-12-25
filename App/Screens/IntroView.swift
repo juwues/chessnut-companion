@@ -119,7 +119,8 @@ private struct WelcomePage: View {
 
     var body: some View {
         BoardView(placement: Self.game?.placement ?? .start, lit: Set(["e7", "e5"].compactMap { Square($0) }))
-            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 320) }
+            .boardFrame()
+            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.68, 340) }
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
         IntroTitle(title: "Spiel am echten Brett", text: "Dein elektronisches Schachbrett bekommt einen Gegner, der zu dir passt, und einen Coach, der mitdenkt.")
@@ -143,7 +144,8 @@ private struct BoardPage: View {
         }
         if model.hub.state.isConnected {
             BoardView(placement: model.hub.livePlacement ?? .start, lit: model.hub.litSquares)
-                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 320) }
+                .boardFrame()
+                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.68, 340) }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Stellung auf deinem Brett")

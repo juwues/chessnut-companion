@@ -22,7 +22,7 @@ struct GameView: View {
             content.onChange(of: coachHeight) {
                 // Reicht der Platz auch mit kleinem Brett nicht, zählt die neue Nachricht.
                 guard session.talk != nil, roomForBoard < smallestBoard else { return }
-                withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("coach") }
+                withAnimation(.page) { scroll.scrollTo("coach") }
             }
         }
     }
@@ -51,9 +51,10 @@ struct GameView: View {
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves, onMove: move)
+                    .boardFrame()
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
-                    .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: boardWidth)
+                    .animation(reduceMotion ? nil : .page, value: boardWidth)
                 playerRow(session.playerSide, name: "Du", isThinking: false).padding(.horizontal, 16)
                 below.padding(.horizontal, 16).padding(.top, 4)
             }

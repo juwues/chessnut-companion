@@ -15,13 +15,12 @@ struct CoachPanel: View {
                 CoachBubble(mood: mood(talk)) {
                     if talk.isOpen { conversation(talk) } else { nudge(talk) }
                 }
-                .transition(.fromCoach(isReduced: reduceMotion))
-                if talk.isOpen { answers(talk).padding(.top, 8).transition(.fromUser(isReduced: reduceMotion)) }
+                if talk.isOpen { answers(talk).padding(.top, 8) }
             } else if session.hintFailed {
                 Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted)
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.4), value: session.talk)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: session.talk)
         .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil }
         .onChange(of: session.talk?.teaser) { _, teaser in
             if let teaser { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }
@@ -52,7 +51,6 @@ struct CoachPanel: View {
                 .buttonStyle(.quiet)
                 .accessibilityLabel("Hinweis schließen")
         }
-        .transition(.opacity)
     }
 
     @ViewBuilder private func conversation(_ talk: CoachTalk) -> some View {
@@ -60,7 +58,6 @@ struct CoachPanel: View {
             CoachParagraphs(message.text)
                 .foregroundStyle(index == talk.messages.count - 1 ? Color.ink : Color.inkMuted)
                 .accessibilityIdentifier("coach-nachricht-\(index + 1)")
-                .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 8)))
         }
         if talk.isWaiting {
             Image(systemName: "ellipsis")
@@ -69,7 +66,6 @@ struct CoachPanel: View {
                 .foregroundStyle(Color.inkMuted)
                 .frame(minHeight: 24)
                 .accessibilityLabel("Coach überlegt")
-                .transition(.opacity)
         }
     }
 

@@ -190,6 +190,45 @@ final class CompanionUITests: XCTestCase {
         }
     }
 
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Seitenwechsel mit Knöpfen in der Kopfleiste, dann der Rundgang mit dem Coach.
+    func testMotion() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        openReview(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        openReview(app)
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        let next = app.buttons["Nächstes Highlight"], back = app.buttons["Zurück"], card = app.buttons["karte"]
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+        sleep(1)
+        app.buttons["Erstes Highlight"].tap()
+        for button in [next, next, back, card, next, back] {
+            sleep(2)
+            button.tap()
+        }
+        let better = app.buttons["Was wäre besser gewesen?"]
+        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
+        better.tap()
+        sleep(2)
+        while next.exists { next.tap(); sleep(2) }
+        app.buttons["Zum Abschluss"].tap()
+        sleep(1)
+        app.buttons["Fertig"].tap()
+        sleep(1)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        sleep(1)
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        XCTAssertTrue(button(app, "Partie auswerten").waitForExistence(timeout: 5))
+        sleep(1)
+        button(app, "Partie auswerten").tap()
+        sleep(2)
+    }
+
     /// Klassische Analyse: Schrittweite umschalten, Coach dazuholen, Zug aus der Tabelle wählen.
     func testFullAnalysis() throws {
         let app = launch()

@@ -44,10 +44,11 @@ struct BoardDrawer<Board: View, Content: View>: View {
         GeometryReader { proxy in
             // Auf kleinen iPhones muss unter dem Brett die erste Nachricht samt Antwortknopf Platz haben.
             let share = typeSize.isAccessibilitySize ? 0.34 : 0.48
-            let side = min(proxy.size.width * 0.76, proxy.size.height * share, 420)
-            let stage = showsBoard ? side + 2 * Self.gap : 0
+            let side = min(proxy.size.width * 0.76, proxy.size.height * share, 420) - 2 * BoardFrame.rim
+            let around = 2 * (BoardFrame.rim + Self.gap)
+            let stage = showsBoard ? side + around : 0
             // Bei sehr großer Schrift zählt jede Zeile, dann darf das Brett ganz weichen.
-            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * BoardWindow.rows(for: focus) / 8 + 2 * Self.gap
+            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * BoardWindow.rows(for: focus) / 8 + around
             let travel = stage - strip
             let height = max(strip, stage - offset)
             ZStack(alignment: .top) {
@@ -81,12 +82,14 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     startPending()
                 }
                 VStack(spacing: 0) {
-                    window(side: side, height: height - 2 * Self.gap)
+                    window(side: side, height: height - around)
                         .frame(maxWidth: .infinity)
                         .frame(height: max(0, height))
                         .background(Color.stage.ignoresSafeArea(edges: .top))
                     lip
                 }
+                // Ist das Brett nur als Ausschnitt zu sehen, wandert er mit der Seite zum nächsten Zug.
+                .animation(reduceMotion ? nil : .page, value: focus)
                 // Wischen auf dem Brett bewegt die Karte.
                 .allowsHitTesting(false)
             }
@@ -117,7 +120,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
     }
 
     private func scroll(to y: CGFloat) {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.45)) { position.scrollTo(y: y) }
+        withAnimation(reduceMotion ? nil : .page) { position.scrollTo(y: y) }
     }
 
     @ViewBuilder private func window(side: CGFloat, height: CGFloat) -> some View {
@@ -129,9 +132,9 @@ struct BoardDrawer<Board: View, Content: View>: View {
             .offset(y: -window.top)
             .frame(width: side * window.scale, height: min(side * window.scale, height), alignment: .top)
             .clipShape(.rect(cornerRadius: 6))
-            // Helle Felder haben fast die Farbe des Hintergrunds.
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.outline.opacity(0.45), lineWidth: 1) }
-            .opacity(showsBoard ? 1 : 0)
+            .boardFrame()
+            // Bei sehr großer Schrift weicht das Brett ganz, dann soll kein leerer Rahmen stehen bleiben.
+            .opacity(showsBoard ? min(1, height / 24) : 0)
             .accessibilityHidden(!showsBoard || height < side / 8)
     }
 

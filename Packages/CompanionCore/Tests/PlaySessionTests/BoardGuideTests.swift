@@ -61,6 +61,21 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
         #expect(tracker.tokens.first { $0.square == Square("d5")! }?.id == pawn)
     }
 
+    /// Bis zu zwei Halbzüge gleiten, auch mit Rochade. Weiter entfernte Stellungen werden überblendet.
+    @Test func distantPositionReplacesMovedPieces() throws {
+        let moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "e1g1", "f6e4"]
+        func placement(_ count: Int) throws -> Placement { try ChessGame(moves: moves.prefix(count).map { ChessMove(uci: $0)! }).placement }
+        #expect(!PieceTracker(try placement(6)).isJump(to: try placement(8)))
+        #expect(!PieceTracker(try placement(8)).isJump(to: try placement(6)))
+
+        var tracker = PieceTracker(.start)
+        #expect(tracker.isJump(to: try placement(8)))
+        let before = Dictionary(uniqueKeysWithValues: tracker.tokens.map { ($0.square, $0.id) })
+        tracker.update(to: try placement(8))
+        #expect(tracker.tokens.first { $0.square == Square("f3")! }?.id != before[Square("g1")!])
+        #expect(tracker.tokens.first { $0.square == Square("a1")! }?.id == before[Square("a1")!])
+    }
+
     @Test func promotionKeepsIdentity() {
         var tracker = PieceTracker(Placement(fen: "8/P6k/8/8/8/8/7K/8")!)
         let pawn = tracker.tokens.first { $0.piece.kind == .pawn }!.id

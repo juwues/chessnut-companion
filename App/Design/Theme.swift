@@ -29,6 +29,11 @@ extension Color {
     static let active = Color("Active")
 }
 
+extension Animation {
+    /// Alles, was zu einem Seitenwechsel gehört, bewegt sich mit dieser einen Kurve und wirkt so als eine Einheit.
+    static let page = Animation.smooth(duration: 0.35)
+}
+
 extension Piece {
     var imageName: String { (side == .white ? "w" : "b") + kind.rawValue.uppercased() }
 }

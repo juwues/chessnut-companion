@@ -18,7 +18,7 @@ struct AnalysisView: View {
     var body: some View {
         let moment = hasCoach ? session.shownMoment : nil
         BoardDrawer(focus: session.focus(on: moment, showsBetter: false), bottom: side, page: AnyHashable(page)) {
-            ReviewBoard(session: session, moment: moment, showsBetter: false)
+            ReviewBoard(session: session, ply: session.ply, moment: moment, showsBetter: false)
         } content: {
             shownMove
             coach
@@ -47,7 +47,7 @@ struct AnalysisView: View {
     @ViewBuilder private var shownMove: some View {
         if let move = session.shownMove {
             VStack(alignment: .leading, spacing: 8) {
-                MoveHeading(session: session, move: move)
+                MoveHeading(session: session, move: move, highlight: session.shownHighlight)
                 // Ist der Coach da, sagt er es selbst.
                 if !hasCoach, let advice = betterAdvice(for: move) { CoachParagraphs(advice) }
                 if let text = detail(move) {
@@ -80,7 +80,7 @@ struct AnalysisView: View {
     @ViewBuilder private var coach: some View {
         if !hasCoach {
             Button {
-                withAnimation(.easeInOut(duration: 0.25)) { hasCoach = true }
+                withAnimation(.page) { hasCoach = true }
                 session.requestReport()
             } label: {
                 HStack(spacing: 8) {
@@ -91,7 +91,7 @@ struct AnalysisView: View {
             .buttonStyle(.secondary)
         } else {
             if let moment = session.shownMoment {
-                CoachBubble(mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment)) {
+                CoachBubble(mood: session.shownHighlight?.kind.mood ?? .calm, title: session.bubbleTitle(moment, highlight: session.shownHighlight)) {
                     CoachParagraphs(moment.message.text)
                     if let move = session.shownMove, let advice = betterAdvice(for: move) { CoachParagraphs(advice) }
                 }
@@ -110,7 +110,7 @@ struct AnalysisView: View {
                 }
             case .idle, .done: EmptyView()
             }
-            QuestionSection(session: session, isAsking: $isAsking)
+            QuestionSection(session: session, ply: session.ply, isAsking: $isAsking)
         }
     }
 }

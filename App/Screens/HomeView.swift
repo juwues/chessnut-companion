@@ -12,8 +12,7 @@ struct HomeView: View {
                 VStack(spacing: 16) {
                     BoardView(placement: placement, bottom: isLive ? .white : shown?.playerSide ?? .white, lastMove: isLive ? nil : shown?.moves.last,
                               lit: model.hub.litSquares)
-                        .padding(10)
-                        .background { woodenFrame }
+                        .boardFrame()
                         .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : "Letzte Stellung")
@@ -34,14 +33,26 @@ struct HomeView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
+        .safeAreaBar(edge: .top, spacing: 0) { header }
         .screen()
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.settings) { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Einstellungen")
-                    .tint(Color.ink)
-            }
+        .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+
+    /// Gehört zur Seite statt zur Kopfleiste: Die Leiste formt ihre Knöpfe beim Seitenwechsel ineinander um,
+    /// und aus den Einstellungen der App würde „Lichess“ für eine einzelne Partie.
+    private var header: some View {
+        NavigationLink(value: Route.settings) {
+            Image(systemName: "gearshape")
+                .font(.system(size: 19, weight: .medium))
+                .frame(width: 44, height: 44)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(Circle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Einstellungen")
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
     }
 
     private var shown: GameRecord? { model.currentGame ?? model.finishedGames.first }
@@ -50,13 +61,6 @@ struct HomeView: View {
     private var placement: Placement {
         if isLive, let live = model.hub.livePlacement { return live }
         return (try? shown?.game().placement) ?? .start
-    }
-
-    private var woodenFrame: some View {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: .top, endPoint: .bottom))
-            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
-            .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
     }
 
     private var recentGames: some View {

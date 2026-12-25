@@ -10,26 +10,29 @@ import SwiftUI
 /// Bei einem Sprung steht erst die Lage davor auf dem Brett, dann wird der Zug gespielt: So sieht man ihn, statt ihn zu suchen.
 struct ReviewBoard: View {
     var session: ReviewSession
+    /// Gezeigte Stellung, `nil`, solange die Karte das Brett ganz verdeckt.
+    var ply: Int?
     var moment: CoachMoment?
     var showsBetter: Bool
 
     private struct Shown: Hashable { var ply: Int; var isBetter: Bool }
 
     @State private var shown: Shown?
+    @State private var wasCovered = false
     /// Pfeile erscheinen erst, wenn der Zug steht.
     @State private var isSettled = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var target: Shown { Shown(ply: session.ply, isBetter: showsBetter) }
+    private var target: Shown? { ply.map { Shown(ply: $0, isBetter: showsBetter) } }
 
     var body: some View {
-        let now = shown ?? target
+        let now = shown ?? target ?? Shown(ply: 0, isBetter: false)
         // Ein einziges Brett für alle Lagen, sonst glitten die Figuren nicht von einer zur nächsten.
         let better = now.isBetter && now.ply == session.ply ? session.positionAfterBetterMove : nil
         let move = better != nil ? session.shownMove?.bestMove : now.ply > 0 ? session.game.moves[now.ply - 1].move : nil
         BoardView(placement: better ?? Placement(fen: session.game.fen(atPly: now.ply)) ?? .start,
                   bottom: session.record.playerSide, lastMove: move,
-                  annotation: !isSettled ? .none : better == nil ? annotation : arrow(move))
+                  annotation: !isSettled || now != target ? .none : better == nil ? annotation : arrow(move))
             .task(id: target) { await play(to: target) }
     }
 
@@ -37,18 +40,29 @@ struct ReviewBoard: View {
         BoardAnnotation(arrows: move.map { [.init(from: $0.from, to: $0.to, tone: .good)] } ?? [])
     }
 
-    private func play(to target: Shown) async {
+    private func play(to target: Shown?) async {
+        guard let target else {
+            // Die Lage vor dem ersten Zug steht schon bereit, wenn die Karte das Brett freigibt.
+            if session.tour.stop == .start, case .move(let first)? = session.tour.next {
+                if shown != nil { try? await Task.sleep(for: .milliseconds(400)) }
+                guard !Task.isCancelled else { return }
+                shown = Shown(ply: first, isBetter: false)
+            }
+            wasCovered = true
+            return
+        }
+        defer { wasCovered = false }
         guard let from = shown, from != target, !reduceMotion else {
             shown = target
             isSettled = true
             return
         }
         isSettled = false
-        let isStep = !target.isBetter && !from.isBetter && abs(target.ply - from.ply) == 1
+        let isStep = !wasCovered && !target.isBetter && !from.isBetter && abs(target.ply - from.ply) == 1
         if target.ply > 0, !isStep {
             shown = Shown(ply: target.ply - 1, isBetter: false)
             // Kommt das Brett gerade erst ins Bild, braucht das Auge länger für die Lage davor.
-            try? await Task.sleep(for: .milliseconds(from.ply == 0 ? 900 : 600))
+            try? await Task.sleep(for: .milliseconds(wasCovered ? 900 : 600))
             guard !Task.isCancelled else { return }
         }
         shown = target
@@ -73,8 +87,8 @@ extension ReviewSession {
 
 extension ReviewSession {
     /// Nichts, was schon als Überschrift über dem Zug steht.
-    func bubbleTitle(_ moment: CoachMoment?) -> String? {
-        guard let title = moment?.title, !title.isEmpty, title != shownHighlight?.kind.title else { return nil }
+    func bubbleTitle(_ moment: CoachMoment?, highlight: Highlight?) -> String? {
+        guard let title = moment?.title, !title.isEmpty, title != highlight?.kind.title else { return nil }
         return title
     }
 }
@@ -83,6 +97,8 @@ extension ReviewSession {
 struct MoveHeading: View {
     var session: ReviewSession
     var move: ReviewedMove
+    /// Eigens übergeben: Beim Wechsel ist die alte Seite noch kurz zu sehen und darf nicht schon den neuen Zug beschreiben.
+    var highlight: Highlight?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -95,12 +111,12 @@ struct MoveHeading: View {
     private var isPlayer: Bool { move.side == session.record.playerSide }
 
     private var caption: String {
-        if let highlight = session.shownHighlight { return highlight.kind.title }
+        if let highlight { return highlight.kind.title }
         return "\(isPlayer ? "Du" : session.record.opponent.displayName): \(move.judgement.title)"
     }
 
     private var color: Color {
-        session.shownHighlight?.kind.color ?? move.judgement.color ?? .inkMuted
+        highlight?.kind.color ?? move.judgement.color ?? .inkMuted
     }
 }
 
@@ -127,8 +143,6 @@ struct TourControls: View {
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                        .contentTransition(.numericText())
-                        .animation(.snappy(duration: 0.25), value: progress)
                     Spacer()
                     Toggle("Nur Highlights", isOn: $session.tour.highlightsOnly).font(.subheadline).fixedSize()
                 }
@@ -177,17 +191,18 @@ struct TourControls: View {
 /// Rückfragen zur gezeigten Stellung, nur mit Claude.
 struct QuestionSection: View {
     var session: ReviewSession
+    /// Stellung, zu der die Rückfragen gehören.
+    var ply: Int
     /// Solange getippt wird, macht die untere Leiste Platz.
     @Binding var isAsking: Bool
     @State private var question = ""
     @FocusState private var isFocused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if session.canAsk {
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(session.answers.filter { $0.ply == session.ply }) { answer in
-                    UserBubble(text: answer.question).transition(.fromUser(isReduced: reduceMotion))
+                ForEach(session.answers.filter { $0.ply == ply }) { answer in
+                    UserBubble(text: answer.question)
                     CoachBubble(mood: answer.message == nil && answer.error == nil ? .thinking : .calm) {
                         if let message = answer.message {
                             CoachParagraphs(message.text)
@@ -197,7 +212,6 @@ struct QuestionSection: View {
                             ProgressView().controlSize(.small).accessibilityLabel("Coach denkt nach")
                         }
                     }
-                    .transition(.fromCoach(isReduced: reduceMotion))
                 }
                 HStack(spacing: 8) {
                     TextField("Frag den Coach", text: $question, prompt: Text("Frag den Coach").foregroundStyle(Color.inkMuted), axis: .vertical)
@@ -215,7 +229,7 @@ struct QuestionSection: View {
                     .accessibilityLabel("Frage senden")
                 }
             }
-            .animation(.smooth(duration: 0.35), value: session.answers)
+            .animation(.page, value: session.answers)
             .onChange(of: isFocused) { isAsking = isFocused }
         }
     }

@@ -3,6 +3,24 @@ import Coach
 import PlaySession
 import SwiftUI
 
+extension View {
+    /// Holzrahmen, das Aussehen jedes Bretts in der App. Getrennt vom Brett, weil er in der Auswertung um einen Ausschnitt liegt.
+    func boardFrame() -> some View {
+        padding(BoardFrame.rim).background { BoardFrame() }
+    }
+}
+
+struct BoardFrame: View {
+    static let rim: CGFloat = 10
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: .top, endPoint: .bottom))
+            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+            .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
+    }
+}
+
 /// Schachbrett: zeigt Stellung, LEDs des echten Bretts und Zeichnungen, nimmt Tippen und Ziehen an.
 struct BoardView: View {
     var placement: Placement
@@ -44,7 +62,9 @@ struct BoardView: View {
         .clipShape(.rect(cornerRadius: 6))
         .onAppear { tracker = PieceTracker(placement) }
         .onChange(of: placement) { _, new in
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { tracker.update(to: new) }
+            // Ein Zug gleitet, eine ganz andere Stellung blendet über.
+            let isJump = tracker.isJump(to: new)
+            withAnimation(isJump ? .page : reduceMotion ? nil : .snappy(duration: 0.22)) { tracker.update(to: new) }
             if let selected, legalMoves(selected).isEmpty { self.selected = nil }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: placement)

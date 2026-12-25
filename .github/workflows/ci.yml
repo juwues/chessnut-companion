@@ -58,6 +58,7 @@ jobs:
           path: SourcePackages
           key: packages-${{ hashFiles('Packages/*/Package.swift') }}
       - name: Bauen
+        id: build
         run: |
           set -o pipefail
           # Kleinstes unterstütztes iPhone: Was hier Platz hat, passt überall.
@@ -73,10 +74,23 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
+            -skip-testing:CompanionUITests/CompanionUITests/testMotion \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
         if: always() && hashFiles('Result.xcresult/**') != ''
         run: xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots
+      - name: Bewegungen aufnehmen
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          set -o pipefail
+          mkdir -p Screenshots
+          xcrun simctl io "$DEVICE" recordVideo --codec h264 --force Screenshots/bewegungen.mp4 & recorder=$!
+          status=0
+          xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
+            -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
+            -only-testing:CompanionUITests/CompanionUITests/testMotion | grep -E "error:|Test Case|EXECUTE" || status=$?
+          kill -INT $recorder; wait $recorder || true
+          exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:

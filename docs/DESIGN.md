@@ -35,7 +35,7 @@ Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, 
 
 Kontrast: Text mindestens 4,5:1 auf Grund und Fläche, Zustände mindestens 3:1. Was man antippen kann, erkennt man an grüner Schrift auf zarter Tönung, nicht nur an der Form. Farbe trägt nie allein eine Bedeutung.
 
-Schrift: SF Pro, Zahlen in Tabellenziffern. Abstände 4/8/12/16/24. Ecken 22 bei Flächen, 26 beim Startbalken, 20 bei Haupt- und Nebenaktion (ein Rechteck mit runden Ecken, keine Pill), kleine Knöpfe als Pill, das Brett 6. Tiefe nur an drei Stellen: Hauptaktion, Auswahl, Sprechblase des Coachs. Dazu kommt das Holzbrett auf der Startseite als Gegenstand. Inhaltsflächen sind flach und ohne Rand, wie die Abschnitte in den Einstellungen. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Glas (`glassEffect`) nur für schwebende Leisten, nie auf Inhalten. Dynamic Type bis AX2, VoiceOver-Beschriftung für jedes Feld, Mindestziel 44 pt.
+Schrift: SF Pro, Zahlen in Tabellenziffern. Abstände 4/8/12/16/24. Ecken 22 bei Flächen, 26 beim Startbalken, 20 bei Haupt- und Nebenaktion (ein Rechteck mit runden Ecken, keine Pill), kleine Knöpfe als Pill, das Brett 6, sein Rahmen 18. Tiefe nur an drei Stellen: Hauptaktion, Auswahl, Sprechblase des Coachs. Dazu kommt das Brett mit seinem Holzrahmen als Gegenstand. Inhaltsflächen sind flach und ohne Rand, wie die Abschnitte in den Einstellungen. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Glas (`glassEffect`) nur für schwebende Leisten, nie auf Inhalten. Dynamic Type bis AX2, VoiceOver-Beschriftung für jedes Feld, Mindestziel 44 pt.
 
 ## Komponenten
 
@@ -51,6 +51,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, mit Bild `ChoiceTile` |
 | Inhalt gruppieren | `.panel()`, eigene tippbare Flächen `.outlined()` |
 | Zug | `MoveLabel`, im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
+| Schachbrett, immer im Holzrahmen | `BoardView` mit `.boardFrame()` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Frage `SuggestedQuestion`, Antwortknöpfe `.compact` mit `.onUserSide()` |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
@@ -70,13 +71,16 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 Jede Bewegung erklärt einen Wechsel, sonst entfällt sie. Mit „Bewegung reduzieren“ wird überblendet.
 
+**Grob schneiden.** Bei einem Wechsel bewegt sich eine Einheit: die Seite, die Karte oder ein Zug auf dem Brett. Texte, Symbole und Zahlen darin bekommen keine eigene Bewegung, alles läuft mit derselben Kurve (`Animation.page`). Die Coach-Figur steht still.
+
+**Verwandeln nur, was dasselbe bleibt.** Ein Element geht nur dann in ein anderes über, wenn es auf beiden Seiten dieselbe Sache ist. Zwei verschiedene Knöpfe an derselben Stelle wechseln mit ihrer Seite. Die Kopfleiste von iOS formt ihre Knöpfe von selbst um, deshalb gehört der Knopf für die Einstellungen auf der Startseite zur Seite.
+
 | Moment | Bewegung |
 | --- | --- |
-| Anfang zum ersten Zug | Die Karte gibt das Brett frei, die Coach-Figur wandert an ihren Platz |
-| Zug zum nächsten | Erst steht die Lage davor auf dem Brett, dann wird der Zug gespielt, dann erscheinen Pfeile. Der Text kommt aus der Richtung, in die man blättert |
+| Anfang zum ersten Zug | Die Karte gibt das Brett frei, ihr Text blendet über |
+| Zug zum nächsten | Die Seite blendet als Ganzes über. Auf dem Brett steht erst die Lage davor, dann wird der Zug gespielt, dann erscheinen Pfeile |
 | Frage angetippt | Der Knopf färbt sich zur Nachricht, die Karte fährt hoch, bis die ganze Antwort zu lesen ist |
-| Neue Nachricht | gleitet von der Seite dessen herein, der spricht |
-| Fortschritt | Die Zahl zählt weiter |
+| Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |
 
 ## Bildschirme
 
