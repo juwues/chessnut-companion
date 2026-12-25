@@ -126,7 +126,7 @@ public struct ClaudeCoach: ChessCoach {
             Gewinnchance \(Int(facts.winBefore.rounded())) % -> \(Int(facts.winAfter.rounded())) %. FEN davor: \(facts.before.fen)
             """
             if facts.best.first != facts.move {
-                block += "\nBesser: \(FactPack.german(facts.before.san(forLine: best).prefix(6))). Grund: \(LocalCoach.reason(facts, Voice(isPlayer: true)))"
+                block += "\nNur für dich, nicht verraten: Besser war \(FactPack.german(facts.before.san(forLine: best).prefix(6))). Grund: \(LocalCoach.reason(facts, Voice(isPlayer: true)))"
             }
             if !reply.isEmpty { block += "\nAntwort: \(FactPack.german(facts.after.san(forLine: reply).prefix(6)))" }
             if let likelihood = review.moves[moment.ply].humanLikelihood, facts.judgement != .best {
@@ -150,8 +150,10 @@ public struct ClaudeCoach: ChessCoach {
         for index in report.moments.indices {
             let ply = report.moments[index].ply
             guard let item = draft.momente.first(where: { $0.ply == ply }), checkers[ply]?.accepts(item.text) == true else { continue }
-            report.moments[index].message.text = item.text
-            if !item.titel.isEmpty, !MoveText.hasNotation(item.titel) { report.moments[index].title = item.titel }
+            let (text, isCut) = CoachText.withoutBetterMove(item.text, review.moves[ply], in: game)
+            guard !text.isEmpty else { continue }
+            report.moments[index].message.text = text
+            if !isCut, !item.titel.isEmpty, !MoveText.hasNotation(item.titel) { report.moments[index].title = item.titel }
         }
         return report
     }

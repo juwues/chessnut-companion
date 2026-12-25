@@ -92,7 +92,7 @@ final class AppSettings {
     }
 
     nonisolated static func claudeModel(in defaults: UserDefaults) -> ClaudeModel {
-        defaults.string(forKey: claudeModelKey).flatMap(ClaudeModel.init) ?? .opus
+        ClaudeModel(stored: defaults.string(forKey: claudeModelKey))
     }
 
     private func store<T: Encodable>(_ value: T, _ key: String) {

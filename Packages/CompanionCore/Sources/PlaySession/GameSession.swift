@@ -9,6 +9,8 @@ import Observation
 @MainActor @Observable
 public final class GameSession: Identifiable {
     public enum Phase: Equatable, Sendable {
+        /// Eine unterbrochene Partie geht erst weiter, wenn ihre Stellung auf dem Brett steht.
+        case settingUp
         case playerToMove
         case opponentThinking
         /// Der Live-Coach hat etwas zum letzten Zug gesagt, der Gegner wartet kurz.
@@ -26,7 +28,7 @@ public final class GameSession: Identifiable {
 
     public nonisolated let id: UUID
     public var playerSide: Side { record.playerSide }
-    public var canTakeBack: Bool { game.moves.contains { $0.side == playerSide } }
+    public var canTakeBack: Bool { phase != .settingUp && game.moves.contains { $0.side == playerSide } }
 
     private let opponent: any MoveProvider
     private let analyzer: (any PositionAnalyzer)?
@@ -71,7 +73,15 @@ public final class GameSession: Identifiable {
 
     /// Beginnt oder setzt fort. Zieht die Engine zuerst, denkt sie sofort los.
     public func start() {
-        board?.attach(game, playerSide: playerSide) { [weak self] move in self?.play(move) }
+        // Vor dem Verbinden festlegen: Die Meldung, dass alles passt, kann sofort kommen.
+        if let board, board.state.isConnected, !game.moves.isEmpty, !game.isOver, !board.shows(game) { phase = .settingUp }
+        board?.attach(game, playerSide: playerSide, onMatch: { [weak self] in self?.finishSetup() }) { [weak self] move in self?.play(move) }
+        if phase != .settingUp { advance() }
+    }
+
+    /// Weiter, sobald das Brett stimmt, oder auf Wunsch ohne Brett auf dem Bildschirm.
+    public func finishSetup() {
+        guard phase == .settingUp else { return }
         advance()
     }
 
@@ -261,6 +271,7 @@ public final class GameSession: Identifiable {
     /// `before`: Stellung vor einem Zug des Spielers, den der Live-Coach prüfen soll.
     private func changed(since before: ChessGame? = nil) {
         record.moves = game.moves.map(\.move)
+        record.lastMoveAt = Date()
         record.outcome = game.outcome
         onChange(record)
         board?.update(game, playerSide: playerSide)

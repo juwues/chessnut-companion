@@ -48,9 +48,9 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
         shoot("01-start")
         button(app, "Neue Partie").tap()
-        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         shoot("02-neue-partie")
-        button(app, "Gegen Maia").tap()
+        button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "e2")
         shoot("03-figur-gewaehlt")
@@ -98,7 +98,7 @@ final class CompanionUITests: XCTestCase {
         sleep(1)
         shoot("23-live-coach-offen")
         // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
-        XCTAssertGreaterThanOrEqual(app.staticTexts["Maia 1500"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        XCTAssertGreaterThanOrEqual(app.staticTexts["Gegner"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, app.buttons["Drehen"].frame.minY)
         button(app, "Was wäre besser?").tap()
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-2"].waitForExistence(timeout: 5))
@@ -118,15 +118,15 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
         shoot("06-start-verbunden")
         button(app, "Neue Partie").tap()
-        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
-        button(app, "Gegen Maia").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
         sleep(1)
         shoot("07-brett-leuchtet")
     }
 
     private func openReview(_ app: XCUIApplication) {
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maia 1500' AND label CONTAINS 'Verloren'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Menschlich, Stärke 1500' AND label CONTAINS 'Verloren'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
         // Ganz unten gehört der Rand dem System, ein Tipp auf eine halb sichtbare Zeile ginge ins Leere.
         for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
@@ -334,9 +334,9 @@ final class CompanionUITests: XCTestCase {
         shoot("15-hell-start")
         if !start.isHittable { app.swipeUp() }
         start.tap()
-        XCTAssertTrue(button(app, "Gegen Maia").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         shoot("16-hell-neue-partie")
-        button(app, "Gegen Maia").tap()
+        button(app, "Partie starten").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
         sleep(1)
         shoot("17-hell-partie")
@@ -352,16 +352,97 @@ final class CompanionUITests: XCTestCase {
         shoot("12-einstellungen-unten")
         app.navigationBars.buttons.firstMatch.tap()
         button(app, "Neue Partie").tap()
-        app.buttons["Stockfish"].tap()
-        XCTAssertTrue(button(app, "Gegen Stockfish").waitForExistence(timeout: 5))
+        app.buttons["Spielt exakter"].tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         shoot("13-stockfish")
-        button(app, "Gegen Stockfish").tap()
+        button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "d2")
         tapSquare(app, "d4")
         waitForPiece(app, "d4", "weißer Bauer")
         waitForStatus(app, "Dein Zug")
         shoot("14-gegen-stockfish")
+    }
+
+    /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.
+    func testStrength() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.staticTexts["Hobbyspieler"].waitForExistence(timeout: 5))
+        app.sliders["Stärke"].adjust(toNormalizedSliderPosition: 1)
+        XCTAssertTrue(button(app, "Elo 2600").waitForExistence(timeout: 5))
+        shoot("35-staerke-oben")
+        typeElo(app, "837")
+        XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
+        // „Spielt exakter“ beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
+        app.buttons["Spielt exakter"].tap()
+        XCTAssertTrue(button(app, "Elo 1320").waitForExistence(timeout: 5))
+        app.buttons["Spielt menschlicher"].tap()
+        XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
+        app.buttons["Spielt exakter"].tap()
+        typeElo(app, "900", screenshot: "36-elo-eingeben")
+        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit „Spielt menschlicher“."].waitForExistence(timeout: 5))
+        shoot("37-elo-angepasst")
+    }
+
+    /// Eine neue Partie verdrängt die unterbrochene nicht: Sie steht in der Liste, lässt sich fortsetzen und löschen.
+    func testInterruptedGames() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "d2")
+        tapSquare(app, "d4")
+        waitForPiece(app, "d4", "weißer Bauer")
+        waitForStatus(app, "Dein Zug")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
+        shoot("38-start-unterbrochen")
+        button(app, "Alle").tap()
+        let interrupted = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Unterbrochen'"))
+        XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(interrupted.count, 2)
+        shoot("39-partien-unterbrochen")
+        // Die ältere der beiden: Auf d5 steht der schwarze Bauer.
+        interrupted.element(boundBy: 1).tap()
+        waitForStatus(app, "Dein Zug")
+        waitForPiece(app, "d5", "schwarzer Bauer")
+        waitForPiece(app, "e4", "weißer Bauer")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
+        interrupted.element(boundBy: 1).swipeLeft()
+        XCTAssertTrue(app.buttons["Löschen"].waitForExistence(timeout: 5))
+        shoot("40-partie-loeschen")
+        app.buttons["Löschen"].tap()
+        let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: interrupted)
+        XCTAssertEqual(XCTWaiter.wait(for: [one], timeout: 5), .completed)
+    }
+
+    /// Mit Brett geht es erst weiter, wenn die Figuren wieder stehen. Das simulierte Brett holt die Züge nach.
+    func testResumeRestoresTheBoard() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "b1c3,c3b1,e2e4,d7d5")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Brett aufstellen", timeout: 5)
+        XCTAssertTrue(button(app, "Auf dem Bildschirm weiterspielen").exists)
+        shoot("41-brett-aufstellen")
+        waitForStatus(app, "Dein Zug")
+        XCTAssertFalse(app.staticTexts["brettanweisung"].exists)
+        shoot("42-brett-steht")
+    }
+
+    private func typeElo(_ app: XCUIApplication, _ number: String, screenshot: String? = nil) {
+        button(app, "Elo").tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        let old = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + number)
+        if let screenshot { shoot(screenshot) }
+        app.alerts.buttons["Übernehmen"].tap()
     }
 
     /// Erster Start: durch die Einführung bis zur Partiewahl, danach erscheint sie nur noch auf Wunsch.
@@ -388,7 +469,9 @@ final class CompanionUITests: XCTestCase {
         XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")
         shoot("33-einfuehrung-coach")
         button(app, "Erste Partie spielen").tap()
-        XCTAssertTrue(button(app, "Gegen Maia 1200").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        // Die Stärke aus der Einführung ist übernommen.
+        XCTAssertTrue(button(app, "Elo 1200").exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.staticTexts["Brett"].waitForExistence(timeout: 5))

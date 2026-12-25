@@ -117,6 +117,110 @@ private actor ScriptedOpponent: MoveProvider {
     }
 }
 
+@MainActor @Suite struct ResumeTests {
+    private static let moves = ["e2e4", "e7e5", "g1f3"]
+
+    private func connected(_ placement: Placement) async -> (board: SimulatedBoard, hub: BoardHub) {
+        let board = SimulatedBoard(placement: placement), hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.state.isConnected && hub.placement != nil }
+        return (board, hub)
+    }
+
+    /// Schwarz ist am Zug, aber der Gegner wartet, bis die Figuren wieder stehen.
+    @Test func waitsForThePositionOnTheBoard() async throws {
+        let (board, hub) = await connected(.start)
+        let session = try session(ScriptedOpponent(["b8c6"]), moves: Self.moves, board: hub)
+        session.start()
+        #expect(session.phase == .settingUp)
+        #expect(!session.canTakeBack)
+        await eventually("falsche Felder leuchten") { hub.litSquares.count == 6 }
+        #expect(session.game.moves.count == 3)
+        board.move(from: Square("e2")!, to: Square("e4")!)
+        board.move(from: Square("e7")!, to: Square("e5")!)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(session.phase == .settingUp)
+        board.move(from: Square("g1")!, to: Square("f3")!)
+        await eventually("Gegner antwortet") { session.game.uciMoves.count == 4 }
+        #expect(session.phase == .playerToMove)
+        session.pause()
+    }
+
+    @Test func startsAtOnceWhenTheBoardIsRight() async throws {
+        let placement = try ChessGame(moves: Self.moves.map { ChessMove(uci: $0)! }).placement
+        for shown in [placement, placement.rotated] {
+            let (_, hub) = await connected(shown)
+            let session = try session(ScriptedOpponent(["b8c6"]), moves: Self.moves, board: hub)
+            session.start()
+            #expect(session.phase == .opponentThinking)
+            session.pause()
+        }
+    }
+
+    @Test func setupCanBeSkipped() async throws {
+        let (_, hub) = await connected(.empty)
+        let session = try session(ScriptedOpponent([]), moves: Self.moves + ["b8c6"], board: hub)
+        session.start()
+        #expect(!session.play(ChessMove(uci: "f1c4")!))
+        session.finishSetup()
+        #expect(session.phase == .playerToMove)
+        #expect(session.play(ChessMove(uci: "f1c4")!))
+        session.pause()
+    }
+
+    @Test func withoutBoardOrMovesThereIsNothingToSetUp() async throws {
+        let resumed = try session(ScriptedOpponent([]), moves: Self.moves + ["b8c6"])
+        resumed.start()
+        #expect(resumed.phase == .playerToMove)
+        let (_, hub) = await connected(.empty)
+        let new = try session(ScriptedOpponent([]), board: hub)
+        new.start()
+        #expect(new.phase == .playerToMove)
+        new.pause()
+    }
+
+    @Test func instructions() throws {
+        let game = try ChessGame(moves: Self.moves.map { ChessMove(uci: $0)! })
+        #expect(BoardGuide.setupText(for: .inSync, on: .empty, game: game) == "Stell die gezeigte Stellung auf, noch 32 Felder")
+        #expect(BoardGuide.setupText(for: .inSync, on: .start, game: game) == "Stell die gezeigte Stellung auf")
+        #expect(BoardGuide.setupText(for: .mismatch([Square("e4")!, Square("e2")!]), on: .start, game: game)
+            == "Auf e4 gehört der weiße Bauer, dazu 1 weiteres Feld")
+    }
+}
+
+@Suite struct GameListTests {
+    private func record(_ day: Double, moves: Int = 1, finished: Bool = false, lastMove: Double? = nil) -> GameRecord {
+        var record = GameRecord(startedAt: Date(timeIntervalSince1970: day * 86_400), opponent: .stockfish(elo: nil), playerSide: .white,
+                                moves: Array(repeating: ChessMove(uci: "e2e4")!, count: moves), outcome: finished ? .draw(.agreement) : nil)
+        record.lastMoveAt = lastMove.map { Date(timeIntervalSince1970: $0 * 86_400) }
+        return record
+    }
+
+    @Test func interruptedGamesStayInTheList() {
+        let old = record(1), finished = record(2, finished: true), latest = record(3), untouched = record(4, moves: 0)
+        #expect([old, untouched, latest, finished].played == [latest, finished, old])
+        #expect([old, untouched, latest, finished].current == latest)
+    }
+
+    /// Nach einer beendeten Partie drängt sich eine ältere unterbrochene nicht mehr auf.
+    @Test func onlyTheLatestGameIsCurrent() {
+        #expect([record(1), record(2, finished: true)].current == nil)
+        #expect([GameRecord]().current == nil)
+    }
+
+    @Test func resumedGameMovesToTheTop() {
+        let resumed = record(1, lastMove: 5), other = record(3)
+        #expect([other, resumed].played == [resumed, other])
+        #expect([other, resumed].current == resumed)
+    }
+
+    @Test func readsGamesFromOlderVersions() throws {
+        let json = try JSONEncoder().encode(record(1))
+        #expect(!String(decoding: json, as: UTF8.self).contains("lastMoveAt"))
+        #expect(try JSONDecoder().decode(GameRecord.self, from: json).lastPlayedAt == record(1).startedAt)
+    }
+}
+
 @Suite struct GameArchiveTests {
     @Test func storesAndRestores() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

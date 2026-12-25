@@ -70,7 +70,7 @@ struct IntroView: View {
             MainBar(title: "Weiter", symbol: "arrow.right") { withAnimation(.page) { step = next } }
         } else {
             VStack(spacing: 4) {
-                MainBar(piece: Piece(.white, .knight), title: "Erste Partie spielen", subtitle: "Gegen \(model.settings.opponent.displayName)") {
+                MainBar(piece: Piece(.white, .knight), title: "Erste Partie spielen", subtitle: "Gegen \(model.settings.opponent.strength)") {
                     model.finishIntro(startingGame: true)
                 }
                 Button("Erst einmal umsehen") { model.finishIntro(startingGame: false) }.buttonStyle(.quiet)

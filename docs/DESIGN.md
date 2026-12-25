@@ -49,6 +49,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Regler | `Slider` mit `.tint(Color.active)` |
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, mit Bild `ChoiceTile` |
 | Inhalt gruppieren | `.panel()`, eigene tippbare Flächen `.outlined()` |
+| Technische Angaben am Ende | `DetailSection` |
 | Zug | `MoveLabel`, im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
 | Schachbrett, immer im Holzrahmen | `BoardView` mit `.boardFrame()` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
@@ -62,7 +63,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 **Gespräch:** wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Tippt man auf eine Frage, wird sie an Ort und Stelle zur eigenen Nachricht. Ausnahme ist die laufende Partie: Dort bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
 
-**Sprache:** ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund.
+**Sprache:** ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund. Was ein Knopf erst beantwortet, steht nicht schon im Text darüber.
 
 **Kopfleisten** sind durchsichtig, der Inhalt läuft darunter weich aus (`scrollEdgeEffectStyle(.soft)`). An Leisten am unteren Rand läuft er schon darüber aus (`.bottomBar()`), sonst schiene er durch die Knöpfe. Titel von Listen und Übersichten rollen mit dem Inhalt weg.
 
@@ -82,12 +83,12 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 ## Bildschirme
 
 - **Einführung:** vier kurze Schritte, je eine Überschrift, ein Satz, eine Hauptaktion.
-- **Start:** Brettstatus (ohne Brett nur „Brett verbinden“, verbunden Name und Akku), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
-- **Neue Partie:** Umschalter Maia/Stockfish, Stärke als großer Wert mit Regler, Modellwahl bei Maia, Farbe (Weiß, Zufall, Schwarz), Hauptaktion.
+- **Start:** Brettstatus (ohne Brett nur „Brett verbinden“, verbunden Name und Akku), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Neue Partie“, darunter letzte Partien.
+- **Neue Partie:** Umschalter „Spielt menschlicher“ (Maia) und „Spielt exakter“ (Stockfish) mit einem Satz zur Spielweise, Stärke in Worten mit einem Satz zur Wirkung, darunter die Elo-Zahl (antippen und genau eingeben) und der Regler, Farbe (Weiß, Zufall, Schwarz), Details mit Engine und Modell, Hauptaktion.
 - **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann.
 - **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich „Du“ und „Gegner“, darunter Details mit Engine und Spielstärke, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“.
 - **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
 - **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
 - Beide Analysen haben unten dieselbe Leiste: „Zurück“ und „Nächstes Highlight“, am Anfang „Erstes Highlight“. Keine Pfeiltasten. Nur die vollständige Analyse hat dazu den Schalter „Nur Highlights“ (Standard an), ohne ihn heißt es „Nächster Zug“ bzw. „Erster Zug“. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
-- **Partien:** Liste, nach Monat.
+- **Partien:** Liste nach Monat, zuletzt gespielte zuerst. Unterbrochene sind gekennzeichnet und öffnen das Brett, beendete die Auswertung. Löschen durch Wischen nach links, auf der Startseite durch langes Drücken.
 - **Einstellungen:** Brett, Partie, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.

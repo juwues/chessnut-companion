@@ -30,7 +30,9 @@ final class AppModel {
     /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
     @ObservationIgnored private var openReview: ReviewSession?
     @ObservationIgnored private let login = LichessLogin()
-    @ObservationIgnored private let saves: AsyncStream<GameRecord>.Continuation
+    @ObservationIgnored private let changes: AsyncStream<Change>.Continuation
+
+    private enum Change: Sendable { case save(GameRecord), delete(UUID) }
 
     var onGameStart: (@MainActor () -> Void)?
 
@@ -58,16 +60,23 @@ final class AppModel {
         uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
         coachOverride = coach
         hasClaudeKey = Keychain.string(for: .claudeAPIKey) != nil
-        // Ein Strom statt einzelner Tasks, damit ältere Stände nie neuere überschreiben.
-        let (stream, continuation) = AsyncStream.makeStream(of: GameRecord.self)
-        saves = continuation
-        Task { for await record in stream { try? await archive.save(record) } }
+        // Ein Strom statt einzelner Tasks, damit ältere Stände nie neuere überschreiben und Gelöschtes gelöscht bleibt.
+        let (stream, continuation) = AsyncStream.makeStream(of: Change.self)
+        changes = continuation
+        Task {
+            for await change in stream {
+                switch change {
+                case .save(let record): try? await archive.save(record)
+                case .delete(let id): try? await archive.delete(id)
+                }
+            }
+        }
     }
 
     func load() async {
         let stored = await archive.all()
         let known = Set(records.map(\.id))
-        records = (records + stored.filter { !known.contains($0.id) }).sorted { $0.startedAt > $1.startedAt }
+        records += stored.filter { !known.contains($0.id) }
         applyBoardOptions()
         if settings.remembersBoard { hub.connect() }
         syncUploads()
@@ -87,18 +96,17 @@ final class AppModel {
 
     // MARK: - Partien
 
-    var currentGame: GameRecord? { records.first { !$0.isFinished && !$0.moves.isEmpty } }
-    var finishedGames: [GameRecord] { records.filter(\.isFinished) }
+    var currentGame: GameRecord? { records.current }
+    /// Beendete und unterbrochene Partien.
+    var games: [GameRecord] { records.played }
 
     func startGame(_ opponent: OpponentConfig, side: Side) {
-        // Es gibt immer nur eine laufende Partie; eine angefangene wird durch die neue ersetzt.
-        for record in records where !record.isFinished { delete(record.id) }
+        // Wer alle Züge zurückgenommen hat, hat nichts, was man fortsetzen könnte.
+        for record in records where !record.isFinished && !record.isInterrupted { delete(record.id) }
         open(GameRecord(opponent: opponent, playerSide: side))
     }
 
-    func resumeGame() {
-        if let currentGame { open(currentGame) }
-    }
+    func resume(_ record: GameRecord) { open(record) }
 
     func rematch(of record: GameRecord) { startGame(record.opponent, side: record.playerSide.opposite) }
 
@@ -110,7 +118,8 @@ final class AppModel {
                                          thinkTime: ThinkTime(pace: settings.opponentPace),
                                          onChange: { [weak self] in self?.save($0) }) else { return }
         session = new
-        path = [.game]
+        // Wer aus der Liste einsteigt, kommt auch dorthin zurück.
+        path = path.contains(.games) ? [.games, .game] : [.game]
         new.start()
         onGameStart?()
     }
@@ -135,8 +144,14 @@ final class AppModel {
     }
 
     func delete(_ id: UUID) {
+        // Sonst legte eine noch laufende Auswertung die Partie wieder an.
+        if openReview?.record.id == id { closeReview() }
+        if session?.id == id {
+            session?.pause()
+            session = nil
+        }
         records.removeAll { $0.id == id }
-        Task { try? await archive.delete(id) }
+        changes.yield(.delete(id))
     }
 
     private func save(_ record: GameRecord) {
@@ -151,7 +166,7 @@ final class AppModel {
         } else {
             records.insert(merged, at: 0)
         }
-        saves.yield(merged)
+        changes.yield(.save(merged))
         if merged.isFinished, merged.lichessURL == nil, settings.lichessName != nil, settings.uploadsToLichess { upload(merged) }
     }
 
@@ -226,7 +241,7 @@ final class AppModel {
             case .success(let imported):
                 if let index = records.firstIndex(where: { $0.id == upload.gameID }) {
                     records[index].lichessURL = imported.url
-                    saves.yield(records[index])
+                    changes.yield(.save(records[index]))
                 }
             case .failure(.unauthorized):
                 signOutOfLichess()

@@ -4,37 +4,45 @@ import PlaySession
 import SwiftUI
 
 struct NewGameView: View {
-    private enum Engine: String, CaseIterable { case maia = "Maia", stockfish = "Stockfish" }
+    private enum Engine: String, CaseIterable { case maia = "Spielt menschlicher", stockfish = "Spielt exakter" }
 
     @Environment(AppModel.self) private var model
     @State private var engine: Engine
-    @State private var maiaElo: Double
+    /// Gilt für beide Spielweisen; `nil` heißt volle Stärke. Was ein Gegner nicht kann, begrenzt erst `elo`.
+    @State private var wish: Int?
     @State private var maiaModel: MaiaModel
-    @State private var stockfishElo: Double
-    @State private var isConfirmingReplace = false
-
-    private static let maiaRange = 600.0...2600.0
-    /// Ein Schritt über dem Höchstwert steht für volle Stärke.
-    private static let stockfishRange = 1320.0...3200.0
+    @State private var isTyping = false
+    @State private var typed = ""
+    /// Erklärt, warum eine eingegebene Zahl angepasst wurde.
+    @State private var correction: String?
 
     init(settings: AppSettings) {
-        var maia = (MaiaModel.small, 1500), stockfish = 1600
         switch settings.opponent {
-        case .maia(let model, let elo): maia = (model, elo); _engine = State(initialValue: .maia)
-        case .stockfish(let elo): stockfish = elo ?? 3200; _engine = State(initialValue: .stockfish)
+        case .maia(let model, let elo):
+            _engine = State(initialValue: .maia)
+            _maiaModel = State(initialValue: model)
+            _wish = State(initialValue: elo)
+        case .stockfish(let elo):
+            _engine = State(initialValue: .stockfish)
+            _maiaModel = State(initialValue: .small)
+            _wish = State(initialValue: elo)
         }
-        _maiaModel = State(initialValue: maia.0)
-        _maiaElo = State(initialValue: Double(maia.1))
-        _stockfishElo = State(initialValue: Double(stockfish))
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                SegmentedChoice(options: Engine.allCases, selection: $engine) { $0.rawValue }
+                VStack(spacing: 12) {
+                    SegmentedChoice(options: Engine.allCases, selection: $engine) { $0.rawValue }
+                    Text(explanation)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkMuted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 strength
-                if engine == .maia { modelChoice }
                 sideChoice
+                details
             }
             .padding(16)
         }
@@ -42,70 +50,109 @@ struct NewGameView: View {
         .safeAreaBar(edge: .bottom) { mainBar.padding(16) }
         .navigationTitle("Neue Partie")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Die laufende Partie wird verworfen.", isPresented: $isConfirmingReplace, titleVisibility: .visible) {
-            Button("Verwerfen und neu beginnen", role: .destructive, action: start)
-        }
     }
 
     // MARK: - Stärke
 
-    private var elo: Binding<Double> { engine == .maia ? $maiaElo : $stockfishElo }
-    private var isFullStrength: Bool { engine == .stockfish && stockfishElo > 3190 }
+    private var scale: StrengthScale { engine == .maia ? .maia : .stockfish }
+    private var elo: Int? { scale.clamped(wish) }
+    private var level: StrengthLevel { StrengthLevel(elo: elo) }
 
     private var strength: some View {
         VStack(spacing: 8) {
-            Text(verbatim: isFullStrength ? "Voll" : "\(Int(elo.wrappedValue))")
-                .font(.system(size: 72, weight: .semibold))
-                .monospacedDigit()
+            Text(level.title)
+                .font(.largeTitle.weight(.semibold))
+                .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            Text(explanation)
+                .accessibilityAddTraits(.isHeader)
+            Text(correction ?? level.effect)
                 .font(.subheadline)
                 .foregroundStyle(Color.inkMuted)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                step(-1)
-                Slider(value: elo, in: engine == .maia ? Self.maiaRange : Self.stockfishRange, step: stepSize)
-                    .tint(Color.active)
-                    .accessibilityLabel("Stärke")
-                    .accessibilityValue(Text(verbatim: isFullStrength ? "Volle Stärke" : "\(Int(elo.wrappedValue))"))
-                    .sensoryFeedback(.selection, trigger: elo.wrappedValue)
-                step(1)
+                // Platz für zwei Zeilen, damit der Regler beim Ziehen nicht springt.
+                .lineLimit(2, reservesSpace: true)
+            Button(eloText) {
+                typed = elo.map(String.init) ?? ""
+                isTyping = true
             }
-            .padding(.top, 8)
+            .buttonStyle(.compact)
+            .monospacedDigit()
+            .accessibilityHint("Zahl genau eingeben")
+            slider.padding(.top, 8)
         }
-        .padding(.top, 8)
+        .onChange(of: engine) { correction = nil }
+        .alert("Elo eingeben", isPresented: $isTyping) {
+            TextField("Elo", text: $typed).keyboardType(.numberPad)
+            Button("Abbrechen", role: .cancel) {}
+            Button("Übernehmen", action: applyTyped)
+        } message: {
+            Text(verbatim: "Möglich sind \(scale.elo.lowerBound) bis \(scale.elo.upperBound).")
+        }
     }
 
-    private var stepSize: Double { engine == .maia ? 50 : 40 }
+    private var eloText: String { elo.map { "Elo \($0)" } ?? "Elo über \(scale.elo.upperBound)" }
 
-    private func step(_ direction: Double) -> some View {
-        Button {
-            let range = engine == .maia ? Self.maiaRange : Self.stockfishRange
-            elo.wrappedValue = min(max(elo.wrappedValue + direction * stepSize, range.lowerBound), range.upperBound)
-        } label: {
-            Image(systemName: direction < 0 ? "minus" : "plus")
-                .font(.body.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .tinted(in: .circle)
+    private var slider: some View {
+        VStack(spacing: 4) {
+            Slider(value: Binding { scale.position(of: elo) } set: { choose(scale.value(at: $0)) }, in: scale.positions)
+                .tint(Color.active)
+                .accessibilityLabel("Stärke")
+                .accessibilityValue("\(level.title), \(eloText)")
+                .accessibilityAdjustableAction { direction in
+                    choose(direction == .increment ? scale.stronger(than: elo) : scale.weaker(than: elo))
+                }
+                .sensoryFeedback(.selection, trigger: elo)
+            HStack {
+                Text(StrengthLevel(elo: scale.value(at: scale.positions.lowerBound)).title)
+                Spacer()
+                Text(StrengthLevel(elo: scale.value(at: scale.positions.upperBound)).title)
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.inkMuted)
+            .accessibilityHidden(true)
         }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel(direction < 0 ? "Schwächer" : "Stärker")
+    }
+
+    private func choose(_ value: Int?) {
+        guard value != elo else { return }
+        wish = value
+        correction = nil
+    }
+
+    private func applyTyped() {
+        guard let number = Int(typed.trimmingCharacters(in: .whitespaces)) else { return }
+        wish = scale.clamped(number)
+        correction = if number < scale.elo.lowerBound {
+            engine == .maia ? "Schwächer als \(scale.elo.lowerBound) geht es nicht."
+                : "Unter \(scale.elo.lowerBound) geht es nur mit „\(Engine.maia.rawValue)“."
+        } else if number > scale.elo.upperBound {
+            engine == .maia ? "Über \(scale.elo.upperBound) geht es nur mit „\(Engine.stockfish.rawValue)“."
+                : "Mehr als \(scale.elo.upperBound) gibt es nur als volle Stärke, ganz rechts am Regler."
+        } else {
+            nil
+        }
     }
 
     private var explanation: String {
         switch engine {
-        case .maia: "Zieht wie ein Mensch mit dieser Wertung auf Lichess, samt typischer Fehler."
-        case .stockfish where isFullStrength: "Ohne Bremse. Gewinnt gegen jeden Menschen."
-        case .stockfish: "Rechnet genau und greift ab und zu absichtlich daneben."
+        case .maia: "Macht Fehler, wie sie Menschen dieser Stärke machen."
+        case .stockfish where elo == nil: "Rechnet genau und ohne Bremse."
+        case .stockfish: "Rechnet genau und streut je nach Stärke absichtlich Fehler ein."
         }
     }
 
-    // MARK: - Modell
+    // MARK: - Details
+
+    @ViewBuilder private var details: some View {
+        switch engine {
+        case .maia: DetailSection(rows: [("Engine", "Maia 3"), ("Elo", "wie die Wertung auf Lichess")]) { modelChoice }
+        case .stockfish: DetailSection(rows: [("Engine", "Stockfish")])
+        }
+    }
 
     private var modelChoice: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Modell").font(.headline)
+            Text("Modell").font(.subheadline.weight(.medium)).padding(.top, 8)
             HStack(spacing: 8) {
                 ForEach(MaiaModel.allCases, id: \.self) { item in
                     ChoiceTile(isSelected: maiaModel == item) { maiaModel = item } content: {
@@ -149,8 +196,8 @@ struct NewGameView: View {
 
     private var opponent: OpponentConfig {
         switch engine {
-        case .maia: .maia(maiaModel, elo: Int(maiaElo))
-        case .stockfish: .stockfish(elo: isFullStrength ? nil : Int(stockfishElo))
+        case .maia: .maia(maiaModel, elo: elo ?? scale.elo.upperBound)
+        case .stockfish: .stockfish(elo: elo)
         }
     }
 
@@ -158,8 +205,8 @@ struct NewGameView: View {
         let state = engine == .maia ? model.library.state(maiaModel) : .ready
         switch state {
         case .ready:
-            MainBar(piece: Piece(.black, .knight), title: "Gegen \(opponent.displayName)", subtitle: startHint) {
-                if model.currentGame == nil { start() } else { isConfirmingReplace = true }
+            MainBar(piece: Piece(.black, .knight), title: "Partie starten", subtitle: startHint) {
+                start()
             }
         case .loading(let progress):
             MainBar(title: "Modell lädt, \(Int(progress * 100)) %", subtitle: "Zum Abbrechen tippen", symbol: "xmark") { model.library.cancel(maiaModel) }

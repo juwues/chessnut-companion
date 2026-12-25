@@ -45,7 +45,7 @@ struct GameView: View {
         @Bindable var settings = model.settings
         return ScrollView {
             VStack(spacing: 8) {
-                playerRow(opponentSide, name: session.record.opponent.displayName, isThinking: session.phase == .opponentThinking)
+                playerRow(opponentSide, name: "Gegner", isThinking: session.phase == .opponentThinking)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     .padding(.horizontal, 16)
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
@@ -158,6 +158,7 @@ struct GameView: View {
 
     private var turnText: String {
         switch session.phase {
+        case .settingUp: "Brett aufstellen"
         case .playerToMove: session.game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
         case .opponentThinking: "Gegner denkt"
         case .coachInterrupts: "Kurze Pause"
@@ -170,6 +171,7 @@ struct GameView: View {
         VStack(alignment: .leading, spacing: 12) {
             boardMessage
             switch session.phase {
+            case .settingUp: setup
             case .over(let outcome): result(outcome)
             case .opponentFailed(let reason):
                 HStack {
@@ -187,6 +189,16 @@ struct GameView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Beim Fortsetzen: Erst wenn die Figuren stehen, geht es weiter.
+    private var setup: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Die Partie geht weiter, sobald alles richtig steht. Leuchtende Felder stimmen noch nicht.")
+                .foregroundStyle(Color.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Auf dem Bildschirm weiterspielen") { session.finishSetup() }.buttonStyle(.secondary)
+        }
+    }
+
     /// Der letzte Zug in Worten, darunter leise die ganze Zugfolge.
     @ViewBuilder private var moves: some View {
         if let last = session.game.lastMove {
@@ -202,6 +214,9 @@ struct GameView: View {
 
     private var boardInstruction: String? {
         guard case .connected = model.hub.state else { return nil }
+        if session.phase == .settingUp {
+            return BoardGuide.setupText(for: model.hub.status, on: model.hub.livePlacement, game: session.game)
+        }
         return BoardGuide.text(for: model.hub.status, game: session.game)
     }
 

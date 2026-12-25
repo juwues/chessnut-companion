@@ -56,8 +56,11 @@ public final class ReviewSession {
 
     public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
+        let game = try record.game()
+        var record = record
+        if let review = record.review { record.report = record.report?.withoutBetterMoves(review, in: game) }
         self.record = record
-        game = try record.game()
+        self.game = game
         tour = ReviewTour(moveCount: record.moves.count, highlights: [])
         highlights = []
         state = record.review == nil ? .idle : .done
