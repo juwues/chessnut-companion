@@ -10,25 +10,33 @@ struct GameView: View {
     @Environment(AppModel.self) private var model
     @State private var isFlipped = false
     @State private var promotion: (from: Square, to: Square)?
-    @State private var isConfirmingResign = false
+    @State private var isEnding = false
+    @State private var isHandingOver = false
     @State private var viewport = CGSize.zero
     @State private var rowHeight: CGFloat = 32
     @State private var coachHeight: CGFloat = 0
+    @State private var isRowUnderTitle = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { scroll in
             content.onChange(of: coachHeight) {
-                // Reicht der Platz auch mit kleinem Brett nicht, zählt die neue Nachricht.
-                guard session.talk != nil, roomForBoard < smallestBoard else { return }
+                // Reicht der Platz auch mit kleinem Brett nicht, zählt die Nachricht, die der Spieler lesen will.
+                guard isTalkOpen, roomForBoard < smallestBoard else { return }
                 withAnimation(.page) { scroll.scrollTo("coach") }
+            }
+            .onChange(of: isTalkOpen) {
+                // Zugeklappt oder geschlossen geht es am Brett weiter.
+                guard !isTalkOpen else { return }
+                withAnimation(.page) { scroll.scrollTo("top", anchor: .top) }
             }
         }
     }
 
     // MARK: - Platz für den Coach
 
+    private var isTalkOpen: Bool { session.talk?.isOpen == true }
     private var widestBoard: CGFloat { max(0, viewport.width - 8) }
     private var smallestBoard: CGFloat { widestBoard * 0.7 }
     /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach.
@@ -45,9 +53,13 @@ struct GameView: View {
         @Bindable var settings = model.settings
         return ScrollView {
             VStack(spacing: 8) {
-                playerRow(opponentSide, name: "Gegner", isThinking: session.phase == .opponentThinking)
+                playerRow(opponentSide, isThinking: session.phase == .opponentThinking)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     .padding(.horizontal, 16)
+                    // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
+                    .opacity(isRowUnderTitle ? 0 : 1)
+                    .animation(.easeOut(duration: 0.15), value: isRowUnderTitle)
+                    .id("top")
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves, onMove: move)
@@ -55,13 +67,14 @@ struct GameView: View {
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
                     .animation(reduceMotion ? nil : .page, value: boardWidth)
-                playerRow(session.playerSide, name: "Du", isThinking: false).padding(.horizontal, 16)
+                playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16)
                 below.padding(.horizontal, 16).padding(.top, 4)
             }
             .padding(.vertical, 4)
         }
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 12 } action: { _, value in isRowUnderTitle = value }
         .screen()
         .safeAreaBar(edge: .bottom) { if session.phase == .settingUp { skipSetup } else if !session.game.isOver { tools } }
         .navigationBarTitleDisplayMode(.inline)
@@ -70,12 +83,15 @@ struct GameView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
-                    if !session.game.isOver { Toggle("Live-Coach", isOn: $settings.liveCoach).toggleStyle(.automatic) }
+                    if !session.game.isOver {
+                        Toggle("Live-Coach", isOn: session.isTwoPlayer ? $settings.liveCoachForTwo : $settings.liveCoach).toggleStyle(.automatic)
+                    }
+                    if session.canHandOver { handover }
                     if session.game.isOver || session.phase == .settingUp {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     }
                     if !session.game.isOver {
-                        Button("Aufgeben", systemImage: "flag", role: .destructive) { isConfirmingResign = true }
+                        Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
                             .disabled(session.game.moves.isEmpty)
                     }
                 } label: { Image(systemName: "ellipsis") }
@@ -83,10 +99,18 @@ struct GameView: View {
                     .tint(Color.ink)
             }
         }
-        .alert("Partie aufgeben?", isPresented: $isConfirmingResign) {
-            Button("Aufgeben", role: .destructive) { session.resign() }
+        .alert(session.isTwoPlayer ? "Wie endet die Partie?" : "Partie aufgeben?", isPresented: $isEnding) {
+            if session.isTwoPlayer {
+                ForEach(Side.allCases, id: \.self) { side in
+                    Button("\(session.name(of: side)) gibt auf", role: .destructive) { session.resign(side) }
+                }
+                Button("Remis vereinbaren") { session.agreeDraw() }
+            } else {
+                Button("Aufgeben", role: .destructive) { session.resign() }
+            }
             Button("Weiterspielen", role: .cancel) {}
         }
+        .sheet(isPresented: $isHandingOver) { HandoverView(session: session, settings: model.settings) }
         .sheet(isPresented: Binding(get: { promotion != nil }, set: { if !$0 { promotion = nil } })) { promotionSheet }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear {
@@ -126,7 +150,7 @@ struct GameView: View {
                     if let promotion { session.play(ChessMove(from: promotion.from, to: promotion.to, promotion: kind)) }
                     promotion = nil
                 } label: {
-                    Image(Piece(session.playerSide, kind).imageName)
+                    Image(Piece(session.game.sideToMove, kind).imageName)
                         .resizable().scaledToFit().padding(8)
                         .background(Color.darkSquare, in: .rect(cornerRadius: 8))
                 }
@@ -141,13 +165,29 @@ struct GameView: View {
 
     // MARK: - Spieler
 
-    private func playerRow(_ side: Side, name: String, isThinking: Bool) -> some View {
+    @ViewBuilder private var handover: some View {
+        if session.isTwoPlayer {
+            Button { isHandingOver = true } label: {
+                Text("Computer spielt weiter")
+                Text("für Weiß oder Schwarz")
+                Image(systemName: "desktopcomputer")
+            }
+        } else {
+            Button { session.letHumanTakeOver() } label: {
+                Text("Mensch spielt weiter")
+                Text("anstelle des Computers")
+                Image(systemName: "person.2")
+            }
+        }
+    }
+
+    private func playerRow(_ side: Side, isThinking: Bool) -> some View {
         HStack(spacing: 8) {
             Circle()
                 .fill(side == .white ? Color.white : .black)
                 .strokeBorder(Color.inkMuted, lineWidth: 1)
                 .frame(width: 14, height: 14)
-            Text(name).font(.body.weight(.medium))
+            Text(session.name(of: side)).font(.body.weight(.medium))
             if isThinking { ProgressView().controlSize(.small).accessibilityLabel("denkt nach") }
             Spacer(minLength: 8)
             CapturedPieces(placement: session.game.placement, by: side)
@@ -160,10 +200,13 @@ struct GameView: View {
     private var turnText: String {
         switch session.phase {
         case .settingUp: "Brett aufstellen"
+        case .playerToMove where session.isTwoPlayer:
+            (session.game.checkedKing == nil ? "" : "Schach, ") + "\(session.name(of: session.game.sideToMove)) ist am Zug"
         case .playerToMove: session.game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
         case .opponentThinking: "Gegner denkt"
         case .coachInterrupts: "Kurze Pause"
         case .opponentFailed: "Gegner antwortet nicht"
+        case .over(let outcome) where session.isTwoPlayer: outcome.winner.map { "\(session.name(of: $0)) gewinnt" } ?? "Remis"
         case .over(let outcome): outcome.title(for: session.playerSide)
         }
     }
@@ -212,7 +255,7 @@ struct GameView: View {
             VStack(alignment: .leading, spacing: 12) {
                 // Steht der Zug schon als Anweisung fürs echte Brett da, reicht das.
                 if boardInstruction == nil {
-                    MoveLabel(MoveWording(last), detail: last.side == session.playerSide ? "Du" : "Gegner")
+                    MoveLabel(MoveWording(last), detail: session.name(of: last.side))
                 }
                 MoveStrip(game: session.game)
             }
@@ -251,7 +294,7 @@ struct GameView: View {
             MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
                 model.path = [.review(session.id)]
             }
-            Button("Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")") { model.rematch(of: session.record) }
+            Button(session.isTwoPlayer ? "Revanche mit getauschten Farben" : "Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")") { model.rematch(of: session.record) }
                 .buttonStyle(.secondary)
         }
     }
@@ -266,6 +309,8 @@ struct GameView: View {
             }
             tool("Drehen", "arrow.up.arrow.down", isEnabled: true) { isFlipped.toggle() }
         }
+        // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .bottomBar()
@@ -283,6 +328,7 @@ struct GameView: View {
         }
         .buttonStyle(PressStyle())
         .disabled(!isEnabled)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 }
 

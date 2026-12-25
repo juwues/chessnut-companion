@@ -23,22 +23,39 @@ extension OpponentConfig {
     }
 }
 
+/// Mitten in der Partie hat jemand anderes eine Seite übernommen.
+public struct Handover: Codable, Hashable, Sendable {
+    /// Gespielte Halbzüge zu diesem Zeitpunkt.
+    public var ply: Int
+    public var side: Side
+    /// Wer die Seite bis dahin gespielt hat, `nil` für einen Menschen.
+    public var previous: OpponentConfig?
+    /// `GameRecord.playerSide` vor der Übergabe.
+    public var playerSide: Side
+}
+
 /// Gespeicherte Partie, laufend oder beendet.
 public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var startedAt: Date
     /// Zeitpunkt des letzten Zugs. Fehlt bei Partien aus älteren Fassungen.
     public var lastMoveAt: Date?
-    public var opponent: OpponentConfig
-    public var playerSide: Side
+    /// Wer gegen `playerSide` spielt. `nil`: ebenfalls ein Mensch, am selben Brett.
+    public private(set) var opponent: OpponentConfig?
+    /// Aus dieser Sicht erzählt die App die Partie. Hier sitzt immer ein Mensch.
+    public private(set) var playerSide: Side
+    /// Fehlt bei Partien ohne Übergabe.
+    public private(set) var handovers: [Handover]?
     public var startFEN: String
     public var moves: [ChessMove]
     public var outcome: GameOutcome?
     public var review: GameReview?
     public var report: CoachReport?
+    /// Claudes Besprechung aus Sicht der anderen Seite. Gibt es nur, wenn dort auch ein Mensch saß.
+    public var opponentReport: CoachReport?
     public var lichessURL: URL?
 
-    public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig, playerSide: Side,
+    public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig?, playerSide: Side,
                 startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil) {
         self.id = id
         self.startedAt = startedAt
@@ -54,6 +71,25 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var isInterrupted: Bool { !isFinished && !moves.isEmpty }
     public var lastPlayedAt: Date { lastMoveAt ?? startedAt }
 
+    /// Zwei Menschen am selben Brett.
+    public var isTwoPlayer: Bool { opponent == nil }
+    public func isHuman(_ side: Side) -> Bool { side == playerSide || isTwoPlayer }
+
+    /// Zu zweit schauen beide auf denselben Bildschirm, „Du“ wäre dort nicht eindeutig.
+    public func name(of side: Side) -> String {
+        if isTwoPlayer { return side == .white ? "Weiß" : "Schwarz" }
+        return side == playerSide ? "Du" : "Gegner"
+    }
+
+    /// Richtwert für Erklärungen. Wie stark ein Mensch spielt, weiß die App nicht.
+    public var referenceElo: Int { (opponent ?? handovers?.last { $0.previous != nil }?.previous)?.referenceElo ?? 1500 }
+
+    /// Claudes Besprechung aus Sicht einer Seite.
+    subscript(reportFor side: Side) -> CoachReport? {
+        get { side == playerSide ? report : opponentReport }
+        set { if side == playerSide { report = newValue } else { opponentReport = newValue } }
+    }
+
     public func game() throws -> ChessGame {
         var game = try ChessGame(startFEN: startFEN, moves: moves)
         game.restore(outcome: outcome)
@@ -61,12 +97,58 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     }
 
     public func pgn(playerName: String) throws -> String {
-        let names = playerSide == .white ? (playerName, opponent.displayName) : (opponent.displayName, playerName)
         let date = startedAt.formatted(.iso8601.year().month().day().dateSeparator(.dash)).replacingOccurrences(of: "-", with: ".")
         return try PGN.write(game(), tags: [
             ("Event", "Übungspartie"), ("Site", "Chessnut Go"), ("Date", date), ("Round", "-"),
-            ("White", names.0), ("Black", names.1),
+            ("White", players(of: .white, playerName)), ("Black", players(of: .black, playerName)),
         ])
+    }
+
+    // MARK: - Übergabe
+
+    /// Ein Mensch spielt für den Computer weiter.
+    mutating func letHumanTakeOver() {
+        guard opponent != nil else { return }
+        note(playerSide.opposite)
+        opponent = nil
+        tidyHandovers()
+    }
+
+    /// Der Computer spielt für einen von zwei Menschen weiter. Erzählt wird danach aus Sicht dessen, der bleibt.
+    mutating func letComputerTakeOver(_ side: Side, as computer: OpponentConfig) {
+        guard isTwoPlayer else { return }
+        note(side)
+        opponent = computer
+        playerSide = side.opposite
+        tidyHandovers()
+    }
+
+    private mutating func note(_ side: Side) {
+        handovers = (handovers ?? []) + [Handover(ply: moves.count, side: side, previous: isHuman(side) ? nil : opponent, playerSide: playerSide)]
+    }
+
+    /// Lässt nur Übergaben stehen, zwischen denen auch gezogen wurde. Nach dem Zurücknehmen kann eine hinter dem letzten Zug liegen.
+    mutating func tidyHandovers() {
+        var kept: [Handover] = []
+        for var handover in handovers ?? [] {
+            handover.ply = min(handover.ply, moves.count)
+            // Wer keinen Zug gemacht hat, taucht nicht auf.
+            let isBrief = kept.contains { $0.side == handover.side && $0.ply == handover.ply }
+            if handover.ply > 0, !isBrief { kept.append(handover) }
+        }
+        for index in kept.indices.reversed() {
+            let side = kept[index].side
+            let next = kept[(index + 1)...].first { $0.side == side }.map(\.previous) ?? (isHuman(side) ? nil : opponent)
+            if next == kept[index].previous { kept.remove(at: index) }
+        }
+        handovers = kept.isEmpty ? nil : kept
+    }
+
+    /// Alle, die eine Seite gespielt haben, in ihrer Reihenfolge.
+    private func players(of side: Side, _ playerName: String) -> String {
+        let owner = handovers?.first?.playerSide ?? playerSide
+        let holders = (handovers ?? []).filter { $0.side == side }.map(\.previous) + [isHuman(side) ? nil : opponent]
+        return holders.map { $0?.displayName ?? (side == owner ? playerName : "Mitspieler") }.joined(separator: ", ")
     }
 }
 

@@ -5,12 +5,13 @@ import EngineKit
 import Foundation
 import Observation
 
-/// Steuert eine Partie gegen eine Engine. Bildschirm und Brett sind gleichberechtigte Eingaben.
+/// Steuert eine Partie gegen eine Engine oder zwischen zwei Menschen. Bildschirm und Brett sind gleichberechtigte Eingaben.
 @MainActor @Observable
 public final class GameSession: Identifiable {
     public enum Phase: Equatable, Sendable {
         /// Eine unterbrochene Partie geht erst weiter, wenn ihre Stellung auf dem Brett steht.
         case settingUp
+        /// Ein Mensch ist am Zug. Welcher, sagt `game.sideToMove`.
         case playerToMove
         case opponentThinking
         /// Der Live-Coach hat etwas zum letzten Zug gesagt, der Gegner wartet kurz.
@@ -28,13 +29,18 @@ public final class GameSession: Identifiable {
 
     public nonisolated let id: UUID
     public var playerSide: Side { record.playerSide }
-    public var canTakeBack: Bool { phase != .settingUp && game.moves.contains { $0.side == playerSide } }
+    /// Zwei Menschen am selben Brett. Kann sich durch eine Übergabe mitten in der Partie ändern.
+    public var isTwoPlayer: Bool { record.isTwoPlayer }
+    public var canTakeBack: Bool { phase != .settingUp && game.moves.contains { record.isHuman($0.side) } }
+    public var canHandOver: Bool { phase != .settingUp && !game.isOver }
+
+    public func name(of side: Side) -> String { record.name(of: side) }
 
     private let opponent: any MoveProvider
     private let analyzer: (any PositionAnalyzer)?
     /// Hilft nur dort nach, wo `LocalCoach` nichts Konkretes weiß.
     private let coach: (any ChessCoach)?
-    private let isLiveCoachOn: @MainActor () -> Bool
+    private let isLiveCoachOn: @MainActor (_ isTwoPlayer: Bool) -> Bool
     private let nudgePatience: Duration
     private let coachPatience: Duration
     private let board: BoardHub?
@@ -52,7 +58,7 @@ public final class GameSession: Identifiable {
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
     /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
-                coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor () -> Bool = { false }, board: BoardHub? = nil,
+                coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (_ isTwoPlayer: Bool) -> Bool = { _ in false }, board: BoardHub? = nil,
                 thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
         self.record = record
@@ -75,7 +81,7 @@ public final class GameSession: Identifiable {
     public func start() {
         // Vor dem Verbinden festlegen: Die Meldung, dass alles passt, kann sofort kommen.
         if let board, board.state.isConnected, !game.moves.isEmpty, !game.isOver, !board.shows(game) { phase = .settingUp }
-        board?.attach(game, playerSide: playerSide, onMatch: { [weak self] in self?.finishSetup() }) { [weak self] move in self?.play(move) }
+        board?.attach(game, playerSide: boardSide, onMatch: { [weak self] in self?.finishSetup() }) { [weak self] move in self?.play(move) }
         if phase != .settingUp { advance() }
     }
 
@@ -97,7 +103,7 @@ public final class GameSession: Identifiable {
     @discardableResult
     public func play(_ move: ChessMove) -> Bool {
         let before = game
-        guard phase == .playerToMove, game.sideToMove == playerSide, (try? game.play(move)) != nil else { return false }
+        guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
         endTalk()
         changed(since: before)
         return true
@@ -106,19 +112,55 @@ public final class GameSession: Identifiable {
     public func takeBack() {
         guard canTakeBack else { return }
         thinking?.cancel()
-        // Bis der Nutzer wieder an derselben Stelle am Zug ist.
-        repeat { game.undo() } while game.sideToMove != playerSide
+        // Bis wieder ein Mensch am Zug ist: zu zweit ein Halbzug, gegen den Computer auch dessen Antwort.
+        repeat { game.undo() } while !record.isHuman(game.sideToMove)
         endTalk()
         changed()
     }
 
-    public func resign() {
-        guard !game.isOver else { return }
+    /// Ohne Angabe gibt `playerSide` auf.
+    public func resign(_ side: Side? = nil) {
+        let side = side ?? playerSide
+        guard !game.isOver, record.isHuman(side) else { return }
         thinking?.cancel()
-        game.resign(playerSide)
+        game.resign(side)
         endTalk()
         changed()
     }
+
+    /// Remis können nur zwei Menschen vereinbaren.
+    public func agreeDraw() {
+        guard !game.isOver, isTwoPlayer else { return }
+        game.agreeDraw()
+        endTalk()
+        changed()
+    }
+
+    // MARK: - Übergabe
+
+    /// Ein Mensch spielt für den Computer weiter.
+    public func letHumanTakeOver() {
+        guard canHandOver, !isTwoPlayer else { return }
+        record.letHumanTakeOver()
+        handedOver()
+    }
+
+    /// Der Computer spielt für einen von zwei Menschen weiter.
+    public func letComputerTakeOver(_ side: Side, as computer: OpponentConfig) {
+        guard canHandOver, isTwoPlayer else { return }
+        record.letComputerTakeOver(side, as: computer)
+        handedOver()
+    }
+
+    private func handedOver() {
+        endTalk()
+        onChange(record)
+        advance()
+        board?.update(game, playerSide: boardSide)
+    }
+
+    /// Wessen Züge das Brett meldet, `nil` für beide Seiten.
+    private var boardSide: Side? { isTwoPlayer ? nil : playerSide }
 
     public func retryOpponent() {
         guard case .opponentFailed = phase else { return }
@@ -130,8 +172,8 @@ public final class GameSession: Identifiable {
     public func requestHint() {
         guard analyzer != nil, phase == .playerToMove else { return }
         endTalk()
-        let game = game, side = playerSide, elo = record.opponent.referenceElo
-        talk = CoachTalk(kind: .hint, ply: game.moves.count, teaser: nil, isOpen: true, messages: [], isWaiting: true, upcoming: [])
+        let game = game, side = game.sideToMove, elo = record.referenceElo
+        talk = CoachTalk(kind: .hint, side: side, ply: game.moves.count, teaser: nil, isOpen: true, messages: [], isWaiting: true, upcoming: [])
         talking = Task { [weak self] in
             guard let evaluation = await self?.evaluation(of: game), !Task.isCancelled else {
                 if !Task.isCancelled { self?.failHint() }
@@ -180,7 +222,7 @@ public final class GameSession: Identifiable {
         self.talk?.reveal()
         guard let mistake, !mistake.isConcrete, let coach else { return }
         self.talk?.isWaiting = true
-        let facts = mistake.facts, elo = record.opponent.referenceElo
+        let facts = mistake.facts, elo = record.referenceElo
         talking = Task { [weak self] in
             let message = try? await coach.explain(facts, playerElo: elo)
             guard !Task.isCancelled, let self else { return }
@@ -234,9 +276,8 @@ public final class GameSession: Identifiable {
         return result
     }
 
-    /// Prüft den letzten Zug. `nil`, wenn es nichts zu sagen gibt.
-    private func findMistake(since before: ChessGame) async -> (facts: MoveFacts, talk: LocalCoach.MistakeTalk)? {
-        let after = game
+    /// Prüft den Zug zwischen beiden Stellungen. `nil`, wenn es nichts zu sagen gibt.
+    private func findMistake(from before: ChessGame, to after: ChessGame) async -> (facts: MoveFacts, talk: LocalCoach.MistakeTalk)? {
         guard let move = after.lastMove?.move, !excused.contains(EnginePosition(after)),
               let prior = await evaluation(of: before), let best = prior.best, best.pv.first != move.uci else { return nil }
         let score: Score, reply: [String]
@@ -253,12 +294,24 @@ public final class GameSession: Identifiable {
         return (facts, LocalCoach.mistake(facts))
     }
 
-    private func interrupt(_ facts: MoveFacts, _ found: LocalCoach.MistakeTalk) {
+    private func announce(_ facts: MoveFacts, _ found: LocalCoach.MistakeTalk) {
         excused.insert(EnginePosition(game))
         mistake = (facts, found.isConcrete)
+        talk = CoachTalk(kind: .mistake, side: facts.side, ply: game.moves.count, teaser: found.teaser, isOpen: false, messages: [],
+                         isWaiting: false, upcoming: [found.problem, found.better])
+    }
+
+    /// Zu zweit hält der Coach niemanden auf. Zieht der andere schneller, fällt die Meldung weg.
+    private func comment(since before: ChessGame) {
+        talking = Task { [weak self, game] in
+            guard let mistake = await self?.findMistake(from: before, to: game), !Task.isCancelled else { return }
+            self?.announce(mistake.facts, mistake.talk)
+        }
+    }
+
+    private func interrupt(_ facts: MoveFacts, _ found: LocalCoach.MistakeTalk) {
         phase = .coachInterrupts
-        talk = CoachTalk(kind: .mistake, ply: game.moves.count, teaser: found.teaser, isOpen: false, messages: [], isWaiting: false,
-                         upcoming: [found.problem, found.better])
+        announce(facts, found)
         // Wer nicht reagiert, spielt einfach weiter.
         thinking = Task { [weak self, nudgePatience] in
             try? await Task.sleep(for: nudgePatience)
@@ -268,14 +321,16 @@ public final class GameSession: Identifiable {
 
     // MARK: - Ablauf
 
-    /// `before`: Stellung vor einem Zug des Spielers, den der Live-Coach prüfen soll.
+    /// `before`: Stellung vor dem Zug eines Menschen, den der Live-Coach prüfen soll.
     private func changed(since before: ChessGame? = nil) {
         record.moves = game.moves.map(\.move)
         record.lastMoveAt = Date()
         record.outcome = game.outcome
+        record.tidyHandovers()
         onChange(record)
-        board?.update(game, playerSide: playerSide)
         advance(since: before)
+        // Zuletzt, denn zu zweit kann das Brett hier schon den nächsten Zug melden.
+        board?.update(game, playerSide: boardSide)
     }
 
     private func advance(since before: ChessGame? = nil) {
@@ -284,26 +339,29 @@ public final class GameSession: Identifiable {
             phase = .over(outcome)
             return
         }
-        guard game.sideToMove != playerSide else {
+        guard !record.isHuman(game.sideToMove) else {
             phase = .playerToMove
+            guard isLiveCoachOn(isTwoPlayer) else { return }
             // Während der Spieler überlegt, entsteht die Grundlage für Live-Coach und Tipp.
-            if isLiveCoachOn() { Task { [game] in _ = await evaluation(of: game) } }
+            Task { [game] in _ = await evaluation(of: game) }
+            if let before { comment(since: before) }
             return
         }
         phase = .opponentThinking
         let pause = thinkTime.duration(for: game)
         let earliest = ContinuousClock.now + pause
-        guard let before, isLiveCoachOn() else { return letOpponentMove(notBefore: earliest) }
-        thinking = Task { [weak self] in
-            let mistake = await self?.findMistake(since: before)
+        guard let before, isLiveCoachOn(isTwoPlayer) else { return letOpponentMove(notBefore: earliest) }
+        thinking = Task { [weak self, game] in
+            let mistake = await self?.findMistake(from: before, to: game)
             guard !Task.isCancelled, let self else { return }
             if let mistake { self.interrupt(mistake.facts, mistake.talk) } else { self.letOpponentMove(notBefore: earliest) }
         }
     }
 
     private func letOpponentMove(notBefore earliest: ContinuousClock.Instant = .now) {
+        guard let config = record.opponent else { return }
         phase = .opponentThinking
-        let position = EnginePosition(game), config = record.opponent, opponent = opponent
+        let position = EnginePosition(game), opponent = opponent
         thinking = Task { [weak self] in
             do {
                 // Sofortige Antworten wirken gehetzt und überholen am Brett die Hand des Nutzers.

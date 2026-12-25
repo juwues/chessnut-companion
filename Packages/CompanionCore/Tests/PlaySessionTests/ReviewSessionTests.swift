@@ -145,4 +145,37 @@ private actor CountingCoach: ChessCoach {
         await wait { session.reportState == .done }
         #expect(session.summary == "Von Claude")
     }
+
+    /// Zu zweit gehört die Auswertung beiden: dieselbe Rechnung, eigene Highlights, eigenes Fazit, eigene Besprechung.
+    @Test func twoPlayersSeeTheirOwnSide() async throws {
+        var saved: GameRecord?
+        let coach = CountingCoach()
+        let moves = ["f2f3", "e7e5", "g2g4", "d8h4"].compactMap(ChessMove.init(uci:))
+        let record = GameRecord(opponent: nil, playerSide: .white, moves: moves, outcome: .win(.black, .checkmate))
+        let session = try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach) { saved = $0 }
+        session.startReview()
+        while session.state != .done { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(session.side == .white)
+        #expect(session.highlights.map(\.ply) == [2])
+        let title = session.verdict?.title
+        session.requestReport()
+        while session.reportState != .done { try await Task.sleep(for: .milliseconds(5)) }
+
+        session.look(from: .black)
+        #expect(session.highlights.allSatisfy { moves.indices.contains($0.ply) && $0.ply % 2 == 1 })
+        #expect(session.verdict?.title != title)
+        #expect(session.claudeReport == nil && session.reportState == .idle)
+        while session.localReport == nil { try await Task.sleep(for: .milliseconds(5)) }
+        session.look(from: .white)
+        #expect(session.verdict?.title == title)
+        #expect(session.claudeReport != nil && session.reportState == .done)
+        #expect(await coach.reports == 1)
+        #expect(saved?.report != nil && saved?.opponentReport == nil)
+    }
+
+    @Test func theComputerHasNoViewOfItsOwn() throws {
+        let session = try session(nil)
+        session.look(from: .black)
+        #expect(session.side == .white)
+    }
 }

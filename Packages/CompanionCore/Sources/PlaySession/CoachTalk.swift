@@ -13,6 +13,8 @@ public struct CoachTalk: Equatable, Sendable {
     public enum NextStep: Equatable, Sendable { case idea, solution, better }
 
     public let kind: Kind
+    /// Wen der Coach mit „du“ meint. Zu zweit ist das nicht immer `playerSide`.
+    public let side: Side
     /// Halbzüge der Partie, als der Coach sich gemeldet hat.
     public let ply: Int
     /// Kurzfassung, solange die Meldung zugeklappt ist.

@@ -32,9 +32,9 @@ final class CompanionUITests: XCTestCase {
         app.descendants(matching: .any)["feld-\(name)"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    private func waitForPiece(_ app: XCUIApplication, _ square: String, _ piece: String) {
+    private func waitForPiece(_ app: XCUIApplication, _ square: String, _ piece: String, timeout: TimeInterval = 5) {
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "feld-\(square)", piece)).firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "\(piece) steht nicht auf \(square)")
+        XCTAssertTrue(field.waitForExistence(timeout: timeout), "\(piece) steht nicht auf \(square)")
     }
 
     private func waitForStatus(_ app: XCUIApplication, _ text: String, timeout: TimeInterval = 60) {
@@ -79,6 +79,124 @@ final class CompanionUITests: XCTestCase {
         app.alerts.buttons["Aufgeben"].tap()
         waitForStatus(app, "Verloren", timeout: 5)
         shoot("05-ergebnis")
+    }
+
+    /// Zu zweit auf einem Bildschirm, dann übernimmt der Computer, dann wieder ein Mensch, am Ende die Auswertung für beide.
+    func testTwoPlayersAndHandover() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        button(app, "Zu zweit").tap()
+        XCTAssertTrue(app.switches["Live-Coach"].waitForExistence(timeout: 5))
+        shoot("50-zu-zweit-neue-partie")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Weiß ist am Zug")
+        play(app, "e2", "e4", "weißer Bauer")
+        waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
+        play(app, "d7", "d5", "schwarzer Bauer")
+        waitForStatus(app, "Weiß ist am Zug", timeout: 5)
+        button(app, "Tipp").tap()
+        XCTAssertTrue(app.staticTexts["Für Weiß"].waitForExistence(timeout: 30))
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
+        sleep(1)
+        shoot("51-zu-zweit-tipp")
+        button(app, "Schließen").tap()
+
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Computer spielt weiter").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("52-zu-zweit-menue")
+        button(app, "Computer spielt weiter").tap()
+        XCTAssertTrue(button(app, "Computer übernimmt").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("53-computer-uebernimmt")
+        button(app, "Computer übernimmt").tap()
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        play(app, "b1", "c3", "weißer Springer")
+        waitForStatus(app, "Dein Zug")
+
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Mensch spielt weiter").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("54-mensch-uebernimmt")
+        button(app, "Mensch spielt weiter").tap()
+        waitForStatus(app, "Weiß ist am Zug", timeout: 5)
+        play(app, "a2", "a3", "weißer Bauer")
+        waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
+
+        button(app, "Mehr").tap()
+        button(app, "Partie beenden").tap()
+        XCTAssertTrue(app.alerts.buttons["Remis vereinbaren"].waitForExistence(timeout: 5))
+        shoot("55-partie-beenden")
+        app.alerts.buttons["Schwarz gibt auf"].tap()
+        waitForStatus(app, "Weiß gewinnt", timeout: 5)
+        sleep(1)
+        shoot("56-zu-zweit-ergebnis")
+
+        button(app, "Partie auswerten").tap()
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        XCTAssertTrue(app.staticTexts["Gewonnen, Aufgabe"].exists)
+        sleep(1)
+        shoot("57-auswertung-weiss")
+        app.buttons["Schwarz"].tap()
+        XCTAssertTrue(app.staticTexts["Verloren, Aufgabe"].waitForExistence(timeout: 5))
+        shoot("58-auswertung-schwarz")
+        app.swipeUp()
+        sleep(1)
+        // Bezeichnung und Wert einer Zeile sind für den Test ein gemeinsames Element.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Computer ab Zug 2", "Computer ab Zug 2")).firstMatch.exists)
+        shoot("59-auswertung-details")
+    }
+
+    /// Zu zweit meldet sich der Live-Coach nur auf Wunsch und hält niemanden auf. Hell und mit großer Schrift.
+    func testLiveCoachForTwo() throws {
+        let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let start = button(app, "Neue Partie")
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        if !start.isHittable { app.swipeUp() }
+        start.tap()
+        button(app, "Zu zweit").tap()
+        shoot("60-hell-zu-zweit")
+        let coach = app.switches["Live-Coach"]
+        XCTAssertTrue(coach.waitForExistence(timeout: 5))
+        for _ in 0..<3 where coach.frame.maxY > button(app, "Partie starten").frame.minY { app.swipeUp(velocity: .slow) }
+        coach.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(coach.value as? String, "1")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Weiß ist am Zug")
+        play(app, "e2", "e4", "weißer Bauer")
+        play(app, "d7", "d5", "schwarzer Bauer")
+        play(app, "d1", "g4", "weiße Dame")
+        XCTAssertTrue(app.buttons["coach-meldung"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["Für Weiß"].exists)
+        sleep(1)
+        shoot("61-hell-zu-zweit-live-coach")
+        // Schwarz darf trotzdem sofort ziehen.
+        waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
+        play(app, "c8", "g4", "schwarzer Läufer")
+        XCTAssertFalse(app.buttons["coach-meldung"].exists)
+    }
+
+    /// Beide ziehen am Brett.
+    func testTwoPlayersOnBoard() throws {
+        let app = launch("-boardMoves", "e2e4,e7e5,g1f3")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        button(app, "Zu zweit").tap()
+        button(app, "Partie starten").tap()
+        waitForPiece(app, "f3", "weißer Springer", timeout: 20)
+        waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
+        XCTAssertFalse(app.staticTexts["brettanweisung"].exists)
+        sleep(1)
+        shoot("62-zu-zweit-am-brett")
+    }
+
+    private func play(_ app: XCUIApplication, _ from: String, _ to: String, _ piece: String) {
+        tapSquare(app, from)
+        tapSquare(app, to)
+        waitForPiece(app, to, piece)
     }
 
     /// Dg4 stellt die Dame ein: Der Coach meldet sich, zeigt den besseren Zug, und der Zug lässt sich zurücknehmen.

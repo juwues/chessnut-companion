@@ -8,11 +8,13 @@ struct CoachPanel: View {
     let session: GameSession
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let talk = session.talk {
-                CoachBubble(mood: mood(talk)) {
+                // Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
+                CoachBubble(mood: mood(talk), title: session.isTwoPlayer ? "Für \(session.name(of: talk.side))" : nil) {
                     if talk.isOpen { conversation(talk) } else { nudge(talk) }
                 }
                 if talk.isOpen { answers(talk).padding(.top, 8) }
@@ -34,12 +36,17 @@ struct CoachPanel: View {
 
     /// Zugeklappt: eine Zeile, die man auch übergehen kann.
     private func nudge(_ talk: CoachTalk) -> some View {
-        HStack(spacing: 4) {
+        // Bei sehr großer Schrift bekommt der Text die ganze Breite, sonst bliebe je Zeile ein Wort.
+        let isLarge = typeSize.isAccessibilitySize
+        // Pfeil und Kreuz teilen sich dann die Zeile darunter.
+        let layout = isLarge ? AnyLayout(ZStackLayout(alignment: .bottomTrailing)) : AnyLayout(HStackLayout(spacing: 4))
+        let label = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Button { session.openTalk() } label: {
-                HStack(spacing: 8) {
+                label {
                     Text(talk.teaser ?? "").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(minHeight: isLarge ? 44 : nil)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

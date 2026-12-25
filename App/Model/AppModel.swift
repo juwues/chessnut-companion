@@ -100,7 +100,8 @@ final class AppModel {
     /// Beendete und unterbrochene Partien.
     var games: [GameRecord] { records.played }
 
-    func startGame(_ opponent: OpponentConfig, side: Side) {
+    /// `opponent`: `nil` für eine Partie zu zweit.
+    func startGame(_ opponent: OpponentConfig?, side: Side) {
         // Wer alle Züge zurückgenommen hat, hat nichts, was man fortsetzen könnte.
         for record in records where !record.isFinished && !record.isInterrupted { delete(record.id) }
         open(GameRecord(opponent: opponent, playerSide: side))
@@ -114,7 +115,7 @@ final class AppModel {
         session?.pause()
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = try? GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
-                                         isLiveCoachOn: { [settings] in settings.liveCoach }, board: hub,
+                                         isLiveCoachOn: { [settings] in $0 ? settings.liveCoachForTwo : settings.liveCoach }, board: hub,
                                          thinkTime: ThinkTime(pace: settings.opponentPace),
                                          onChange: { [weak self] in self?.save($0) }) else { return }
         session = new
@@ -162,6 +163,7 @@ final class AppModel {
             merged.lichessURL = record.lichessURL ?? records[index].lichessURL
             merged.review = record.review ?? records[index].review
             merged.report = record.report ?? records[index].report
+            merged.opponentReport = record.opponentReport ?? records[index].opponentReport
             records[index] = merged
         } else {
             records.insert(merged, at: 0)

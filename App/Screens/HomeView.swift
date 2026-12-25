@@ -21,11 +21,11 @@ struct HomeView: View {
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
-                                subtitle: "Zug \(game.moves.count / 2 + 1) gegen \(game.opponent.strength)") { model.resume(game) }
+                                subtitle: "Zug \(game.moves.count / 2 + 1) \(game.opponent.against)") { model.resume(game) }
                         Button("Neue Partie") { model.path.append(.newGame) }.buttonStyle(.secondary)
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: "Zuletzt gegen \(model.settings.opponent.strength)") { model.path.append(.newGame) }
+                                subtitle: "Zuletzt \((model.settings.playsTwoPlayer ? nil : model.settings.opponent).against)") { model.path.append(.newGame) }
                     }
                 }
                 if !model.games.isEmpty { recentGames }
@@ -174,7 +174,7 @@ struct GameRow: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.opponent.title).font(.body.weight(.medium))
+                Text(record.opponent?.title ?? "Zu zweit").font(.body.weight(.medium))
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

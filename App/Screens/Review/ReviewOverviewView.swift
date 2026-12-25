@@ -10,14 +10,18 @@ struct ReviewOverviewView: View {
     @Environment(AppModel.self) private var model
 
     private var record: GameRecord { session.record }
-    private var side: Side { record.playerSide }
+    private var side: Side { session.side }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                if record.isTwoPlayer { viewpoint }
                 statement
                 if let review = record.review {
-                    ComparisonTable(own: review.stats(for: side), other: review.stats(for: side.opposite))
+                    // Zu zweit bleibt Weiß links, sonst tauschten beim Umschalten die Spalten.
+                    let first = record.isTwoPlayer ? .white : side
+                    ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
+                                    ownName: record.name(of: first), otherName: record.name(of: first.opposite))
                     DetailSection(rows: details)
                 }
             }
@@ -31,6 +35,14 @@ struct ReviewOverviewView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { share } }
         .onAppear { session.startReview() }
+    }
+
+    /// Zu zweit gehört die Auswertung beiden. „Du“ meint in allen Texten, wer hier gewählt ist.
+    private var viewpoint: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Der Coach spricht mit").font(.headline)
+            SegmentedChoice(options: Side.allCases, selection: Binding { session.side } set: { session.look(from: $0) }) { record.name(of: $0) }
+        }
     }
 
     @ViewBuilder private var statement: some View {
@@ -69,11 +81,18 @@ struct ReviewOverviewView: View {
     }
 
     private var details: [(title: String, value: String)] {
-        [
-            ("Gegner", record.opponent.title), ("Engine", record.opponent.engine),
-            ("Deine Farbe", side == .white ? "Weiß" : "Schwarz"),
-            ("Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())),
-        ]
+        var rows = [record.opponent.map { ("Gegner", $0.title) } ?? ("Partie", "zu zweit")]
+        if let engine = record.opponent?.engine { rows.append(("Engine", engine)) }
+        if let handovers = record.handovers {
+            let lines = handovers.enumerated().map { index, handover in
+                let later = handovers[(index + 1)...].first { $0.side == handover.side }
+                return handover.text(next: later.map(\.previous) ?? (record.isHuman(handover.side) ? nil : record.opponent))
+            }
+            rows.append(("Übergabe", lines.joined(separator: "\n")))
+        }
+        if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz")) }
+        rows.append(("Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
+        return rows
     }
 
     private var ways: some View {
@@ -100,6 +119,8 @@ struct ReviewOverviewView: View {
 private struct ComparisonTable: View {
     var own: SideStats
     var other: SideStats
+    var ownName: String
+    var otherName: String
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -110,7 +131,7 @@ private struct ComparisonTable: View {
             }
             .padding(16)
             .panel()
-            Text("Genauigkeit zeigt, wie nah die Züge an den besten Zügen lagen. Chancen sind Fehler der anderen Seite.")
+            Text("Genauigkeit zeigt, wie nah die Züge an den besten Zügen lagen." + (hasChances ? " Chancen sind Fehler der anderen Seite." : ""))
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -119,13 +140,15 @@ private struct ComparisonTable: View {
 
     private struct Row { var title: String; var own: String; var other: String; var lead: Double }
 
+    private var hasChances: Bool { own.chances + other.chances > 0 }
+
     private var rows: [Row] {
         var rows = [
             Row(title: "Genauigkeit", own: percent(own.accuracy), other: percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded()),
             Row(title: "Bester Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded()),
             Row(title: "Fehler", own: "\(own.errors)", other: "\(other.errors)", lead: Double(other.errors - own.errors)),
         ]
-        if own.chances + other.chances > 0 { rows.append(Row(title: "Chancen genutzt", own: chances(own), other: chances(other), lead: 0)) }
+        if hasChances { rows.append(Row(title: "Chancen genutzt", own: chances(own), other: chances(other), lead: 0)) }
         return rows
     }
 
@@ -133,8 +156,8 @@ private struct ComparisonTable: View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
             GridRow {
                 Text("Im Vergleich").font(.headline)
-                Text("Du").gridColumnAlignment(.trailing)
-                Text("Gegner").gridColumnAlignment(.trailing)
+                Text(ownName).gridColumnAlignment(.trailing)
+                Text(otherName).gridColumnAlignment(.trailing)
             }
             .font(.subheadline.weight(.semibold))
             .padding(.bottom, 8)
@@ -158,8 +181,8 @@ private struct ComparisonTable: View {
             ForEach(rows, id: \.title) { row in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(row.title).font(.headline)
-                    value("Du", row.own, isBold: row.lead > 0)
-                    value("Gegner", row.other, isBold: row.lead < 0)
+                    value(ownName, row.own, isBold: row.lead > 0)
+                    value(otherName, row.other, isBold: row.lead < 0)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken(row))
@@ -176,7 +199,7 @@ private struct ComparisonTable: View {
         }
     }
 
-    private func spoken(_ row: Row) -> String { "\(row.title): du \(row.own), Gegner \(row.other)" }
+    private func spoken(_ row: Row) -> String { "\(row.title): \(ownName) \(row.own), \(otherName) \(row.other)" }
     private func percent(_ value: Double) -> String { "\(Int(value.rounded())) %" }
     private func share(_ stats: SideStats) -> Double { stats.moves == 0 ? 0 : 100 * Double(stats.bestMoves) / Double(stats.moves) }
     private func chances(_ stats: SideStats) -> String { stats.chances == 0 ? "keine" : "\(stats.chancesUsed) von \(stats.chances)" }
