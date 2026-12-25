@@ -4,7 +4,7 @@ import PlaySession
 import SwiftUI
 
 struct NewGameView: View {
-    private enum Engine: String, CaseIterable { case maia = "Spielt menschlich", stockfish = "Spielt exakt" }
+    private enum Engine: String, CaseIterable { case maia = "Spielt menschlicher", stockfish = "Spielt exakter" }
 
     @Environment(AppModel.self) private var model
     @State private var engine: Engine

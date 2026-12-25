@@ -339,7 +339,7 @@ final class CompanionUITests: XCTestCase {
         shoot("12-einstellungen-unten")
         app.navigationBars.buttons.firstMatch.tap()
         button(app, "Neue Partie").tap()
-        app.buttons["Spielt exakt"].tap()
+        app.buttons["Spielt exakter"].tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         shoot("13-stockfish")
         button(app, "Partie starten").tap()
