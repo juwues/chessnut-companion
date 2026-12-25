@@ -13,10 +13,10 @@ public struct PieceTracker: Equatable, Sendable {
 
     public init(_ placement: Placement) { update(to: placement) }
 
-    /// Die Stellungen liegen weiter auseinander als ein, zwei Züge. Glitten dabei alle Figuren, sähe man nur Gewimmel.
+    /// Mehr Felder anders als bei einem Zug oder zwei einfachen. Glitten dabei alle Figuren, sähe man nur Gewimmel.
     public func isJump(to placement: Placement) -> Bool {
         let gone = tokens.map(\.square).filter { placement[$0] == nil }
-        return gone.count + placement.pieces.count { square, piece in !tokens.contains { $0.square == square && $0.piece == piece } } > 6
+        return gone.count + placement.pieces.count { square, piece in !tokens.contains { $0.square == square && $0.piece == piece } } > 4
     }
 
     public mutating func update(to placement: Placement) {

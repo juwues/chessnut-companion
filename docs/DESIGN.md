@@ -75,7 +75,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 
 | Moment | Bewegung |
 | --- | --- |
-| Anfang zum ersten Zug | Die Karte gibt das Brett frei, ihr Text blendet über |
+| Anfang, Züge, Ende | Drei Bildschirme, sie blenden ineinander über |
 | Zug zum nächsten | Die Seite blendet als Ganzes über. Auf dem Brett steht erst die Lage davor, dann wird der Zug gespielt, dann erscheinen Pfeile |
 | Frage angetippt | Der Knopf färbt sich zur Nachricht, die Karte fährt hoch, bis die ganze Antwort zu lesen ist |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |

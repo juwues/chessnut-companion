@@ -18,8 +18,8 @@ struct ReviewOverviewView: View {
                 statement
                 if let review = record.review {
                     ComparisonTable(own: review.stats(for: side), other: review.stats(for: side.opposite))
+                    DetailSection(rows: details)
                 }
-                DetailSection(rows: details)
             }
             .padding(16)
             .animation(.page, value: session.state == .done)

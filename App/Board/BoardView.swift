@@ -52,7 +52,8 @@ struct BoardView: View {
                     .transition(.opacity)
                     .animation(.easeOut(duration: 0.2), value: annotation)
                     .allowsHitTesting(false)
-                fields(cell)
+                    .zIndex(3)
+                fields(cell).zIndex(4)
             }
             .frame(width: side, height: side)
             .contentShape(Rectangle())
@@ -128,7 +129,8 @@ struct BoardView: View {
                 .frame(width: cell, height: cell)
                 .scaleEffect(isDragged ? 1.35 : 1)
                 .position(isDragged ? (drag?.location ?? .zero) : rect(token.square, cell).center)
-                .zIndex(isDragged ? 1 : 0)
+                // Über dem Grund: Verschwindende Figuren rutschen sonst darunter und sind sofort weg, statt auszublenden.
+                .zIndex(isDragged ? 2 : 1)
                 .transition(.opacity)
         }
         .accessibilityHidden(true)

@@ -10,23 +10,23 @@ import SwiftUI
 /// Bei einem Sprung steht erst die Lage davor auf dem Brett, dann wird der Zug gespielt: So sieht man ihn, statt ihn zu suchen.
 struct ReviewBoard: View {
     var session: ReviewSession
-    /// Gezeigte Stellung, `nil`, solange die Karte das Brett ganz verdeckt.
-    var ply: Int?
+    /// Gezeigte Stellung. Eigens übergeben, damit ein Brett beim Ausblenden nicht schon zur nächsten springt.
+    var ply: Int
     var moment: CoachMoment?
     var showsBetter: Bool
 
     private struct Shown: Hashable { var ply: Int; var isBetter: Bool }
 
     @State private var shown: Shown?
-    @State private var wasCovered = false
     /// Pfeile erscheinen erst, wenn der Zug steht.
     @State private var isSettled = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var target: Shown? { ply.map { Shown(ply: $0, isBetter: showsBetter) } }
+    private var target: Shown { Shown(ply: ply, isBetter: showsBetter) }
+    private var before: Shown { Shown(ply: max(0, ply - 1), isBetter: false) }
 
     var body: some View {
-        let now = shown ?? target ?? Shown(ply: 0, isBetter: false)
+        let now = shown ?? (reduceMotion ? target : before)
         // Ein einziges Brett für alle Lagen, sonst glitten die Figuren nicht von einer zur nächsten.
         let better = now.isBetter && now.ply == session.ply ? session.positionAfterBetterMove : nil
         let move = better != nil ? session.shownMove?.bestMove : now.ply > 0 ? session.game.moves[now.ply - 1].move : nil
@@ -40,29 +40,19 @@ struct ReviewBoard: View {
         BoardAnnotation(arrows: move.map { [.init(from: $0.from, to: $0.to, tone: .good)] } ?? [])
     }
 
-    private func play(to target: Shown?) async {
-        guard let target else {
-            // Die Lage vor dem ersten Zug steht schon bereit, wenn die Karte das Brett freigibt.
-            if session.tour.stop == .start, case .move(let first)? = session.tour.next {
-                if shown != nil { try? await Task.sleep(for: .milliseconds(400)) }
-                guard !Task.isCancelled else { return }
-                shown = Shown(ply: first, isBetter: false)
-            }
-            wasCovered = true
-            return
-        }
-        defer { wasCovered = false }
-        guard let from = shown, from != target, !reduceMotion else {
+    private func play(to target: Shown) async {
+        guard shown != target, !reduceMotion else {
             shown = target
             isSettled = true
             return
         }
         isSettled = false
-        let isStep = !wasCovered && !target.isBetter && !from.isBetter && abs(target.ply - from.ply) == 1
+        let isStep = shown.map { !target.isBetter && !$0.isBetter && abs(target.ply - $0.ply) == 1 } ?? false
         if target.ply > 0, !isStep {
-            shown = Shown(ply: target.ply - 1, isBetter: false)
             // Kommt das Brett gerade erst ins Bild, braucht das Auge länger für die Lage davor.
-            try? await Task.sleep(for: .milliseconds(wasCovered ? 900 : 600))
+            let pause = shown == nil ? 900 : 600
+            shown = before
+            try? await Task.sleep(for: .milliseconds(pause))
             guard !Task.isCancelled else { return }
         }
         shown = target
