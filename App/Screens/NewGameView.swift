@@ -57,8 +57,6 @@ struct NewGameView: View {
             Text(verbatim: isFullStrength ? "Voll" : "\(Int(elo.wrappedValue))")
                 .font(.system(size: 72, weight: .semibold))
                 .monospacedDigit()
-                .contentTransition(.numericText(value: elo.wrappedValue))
-                .animation(.snappy(duration: 0.15), value: elo.wrappedValue)
                 .minimumScaleFactor(0.6)
             Text(explanation)
                 .font(.subheadline)

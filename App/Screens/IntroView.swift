@@ -62,12 +62,12 @@ struct IntroView: View {
             }
         }
         .frame(minHeight: 44)
-        .animation(.snappy(duration: 0.25), value: step)
+        .animation(.page, value: step)
     }
 
     @ViewBuilder private var footer: some View {
         if let next = Step(rawValue: step.rawValue + 1) {
-            MainBar(title: "Weiter", symbol: "arrow.right") { withAnimation { step = next } }
+            MainBar(title: "Weiter", symbol: "arrow.right") { withAnimation(.page) { step = next } }
         } else {
             VStack(spacing: 4) {
                 MainBar(piece: Piece(.white, .knight), title: "Erste Partie spielen", subtitle: "Gegen \(model.settings.opponent.displayName)") {

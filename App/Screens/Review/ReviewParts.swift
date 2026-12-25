@@ -112,7 +112,7 @@ struct MoveHeading: View {
 
     private var caption: String {
         if let highlight { return highlight.kind.title }
-        return "\(isPlayer ? "Du" : session.record.opponent.displayName): \(move.judgement.title)"
+        return "\(isPlayer ? "Du" : "Gegner"): \(move.judgement.title)"
     }
 
     private var color: Color {

@@ -23,7 +23,7 @@ struct ReviewOverviewView: View {
                 GameDetails(record: record)
             }
             .padding(16)
-            .animation(.smooth(duration: 0.4), value: session.state == .done)
+            .animation(.page, value: session.state == .done)
         }
         .safeAreaBar(edge: .bottom, spacing: 0) { ways }
         .screen()
@@ -61,7 +61,7 @@ struct ReviewOverviewView: View {
 
     private var result: String {
         let title = record.outcome?.title(for: side) ?? "Partie"
-        return "\(title) gegen \(record.opponent.displayName)"
+        return "\(title) gegen \(record.opponent.engineName)"
     }
 
     private var ways: some View {
@@ -89,18 +89,21 @@ private struct GameDetails: View {
     var record: GameRecord
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Details").font(.headline).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
-            ForEach(rows, id: \.title) { row in
-                Divider().overlay(Color.hairline)
-                LabeledContent(row.title) { Text(row.value).foregroundStyle(Color.ink).multilineTextAlignment(.trailing) }
-                    .foregroundStyle(Color.inkMuted)
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 44)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Details").font(.headline).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(rows, id: \.title) { row in
+                    if row.title != rows.first?.title { Divider().overlay(Color.hairline) }
+                    LabeledContent(row.title) { Text(row.value).foregroundStyle(Color.ink).multilineTextAlignment(.trailing) }
+                        .foregroundStyle(Color.inkMuted)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 44)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .panel()
         }
-        .padding(16)
-        .panel()
     }
 
     private var rows: [(title: String, value: String)] {

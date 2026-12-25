@@ -13,6 +13,14 @@ extension OpponentConfig {
         }
     }
 
+    /// Ohne Stärke, für ganze Sätze.
+    public var engineName: String {
+        switch self {
+        case .stockfish: "Stockfish"
+        case .maia: "Maia"
+        }
+    }
+
     /// Richtwert, um Erklärungen auf das Niveau des Nutzers zuzuschneiden.
     public var referenceElo: Int {
         switch self {

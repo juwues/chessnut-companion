@@ -192,7 +192,7 @@ struct GameView: View {
             VStack(alignment: .leading, spacing: 12) {
                 // Steht der Zug schon als Anweisung fürs echte Brett da, reicht das.
                 if boardInstruction == nil {
-                    MoveLabel(MoveWording(last), detail: last.side == session.playerSide ? "Du" : session.record.opponent.displayName)
+                    MoveLabel(MoveWording(last), detail: last.side == session.playerSide ? "Du" : "Gegner")
                 }
                 MoveStrip(game: session.game)
             }

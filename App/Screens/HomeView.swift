@@ -101,7 +101,7 @@ struct BoardStatusRow: View {
                 status
             }
         }
-        .animation(.smooth(duration: 0.3), value: model.hub.state)
+        .animation(.page, value: model.hub.state)
     }
 
     private var status: some View {
