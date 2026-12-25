@@ -70,8 +70,13 @@ struct GuidedReviewView: View {
         }
         .screen()
         .navigationTitle("Mit dem Coach")
-        .navigationSubtitle(session.tour.highlightProgress ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let progress = session.tour.highlightProgress {
+                // Statt `navigationSubtitle`: Dessen Grau ist über dem unscharfen Brett zu schwach und lässt sich nicht ändern.
+                ToolbarItem(placement: .subtitle) { Text(progress).font(.caption).foregroundStyle(Color.ink) }
+            }
+        }
         .onAppear {
             // Hier geht es immer nur um erwähnenswerte Züge, gute wie schlechte. Alle zeigt die vollständige Analyse.
             session.tour.highlightsOnly = true
