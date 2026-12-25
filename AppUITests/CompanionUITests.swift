@@ -145,7 +145,8 @@ final class CompanionUITests: XCTestCase {
         shoot("58-auswertung-schwarz")
         app.swipeUp()
         sleep(1)
-        XCTAssertTrue(app.staticTexts["Übergabe"].exists)
+        // Bezeichnung und Wert einer Zeile sind für den Test ein gemeinsames Element.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Computer ab Zug 2", "Computer ab Zug 2")).firstMatch.exists)
         shoot("59-auswertung-details")
     }
 
