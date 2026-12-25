@@ -8,6 +8,8 @@ struct BoardImportView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// Löscht auf dem Brett und wird deshalb nicht gemerkt.
+    @State private var includesOlder = false
 
     var body: some View {
         NavigationStack {
@@ -24,7 +26,7 @@ struct BoardImportView: View {
             .navigationTitle("Partien vom Brett")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if run.state != .done {
+                if run.state != .done || goesOn {
                     ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() }.disabled(run.isRunning) }
                 }
             }
@@ -51,8 +53,10 @@ struct BoardImportView: View {
                 recordingHelp
             }
         case .idle:
-            message(stored == 1 ? "Eine Partie wartet auf dem Brett" : "\(stored) Partien warten auf dem Brett",
-                    "Sie kommen auf dein iPhone und lassen sich dort auswerten. Danach werden sie vom Brett gelöscht, damit dort wieder Platz ist.")
+            VStack(alignment: .leading, spacing: 24) {
+                message(storedTitle, storedText)
+                if stored > 1 { olderChoice }
+            }
         case .running(let game, let total):
             VStack(alignment: .leading, spacing: 16) {
                 message(total == 1 ? "Die Partie wird geladen" : "Partie \(game) von \(total) wird geladen", "Lass das Brett so lange eingeschaltet.")
@@ -62,6 +66,7 @@ struct BoardImportView: View {
             VStack(alignment: .leading, spacing: 16) {
                 message(doneTitle, doneText)
                 loadedGames
+                if run.older > 0 { olderChoice.padding(.top, 8) }
             }
         case .failed(let problem):
             VStack(alignment: .leading, spacing: 16) {
@@ -78,6 +83,33 @@ struct BoardImportView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             if let text { Text(text).foregroundStyle(Color.inkMuted) }
+        }
+    }
+
+    /// Seit dem letzten Laden ist auf dem Brett nichts dazugekommen.
+    private var isKnown: Bool { model.hub.newGames == 0 }
+
+    private var storedTitle: String {
+        if isKnown { return "Keine neue Partie auf dem Brett" }
+        return stored == 1 ? "Eine Partie auf dem Brett" : "\(stored) Partien auf dem Brett"
+    }
+
+    private var storedText: String {
+        if stored > 1, includesOlder { return "Sie kommen auf dein iPhone und lassen sich dort auswerten." }
+        if isKnown { return "Seit dem letzten Laden ist keine dazugekommen." }
+        return "\(stored == 1 ? "Sie" : "Die neueste") kommt auf dein iPhone und lässt sich dort auswerten. Auf dem Brett bleibt sie liegen."
+    }
+
+    private var olderChoice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Ältere Partien laden", isOn: $includesOlder)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(minHeight: 52)
+                .panel()
+            Text("Dafür werden die jüngeren vom Brett gelöscht, denn es gibt immer nur die neueste her. Gelöscht wird erst, was auf deinem iPhone gespeichert ist.")
+                .font(.subheadline)
+                .foregroundStyle(Color.inkMuted)
         }
     }
 
@@ -98,10 +130,16 @@ struct BoardImportView: View {
     }
 
     private var doneText: String? {
-        switch run.unreadable {
-        case 0: run.games.isEmpty ? "Alles vom Brett ist schon auf deinem iPhone." : "Tipp eine an, um sie auszuwerten."
+        let result = switch run.unreadable {
+        case 0 where run.games.isEmpty: "Die neueste ist schon auf deinem iPhone."
+        case 0: run.games.count == 1 ? "Tipp sie an, um sie auszuwerten." : "Tipp eine an, um sie auszuwerten."
         case 1: "In einer Aufzeichnung war keine Partie zu erkennen."
         default: "In \(run.unreadable) Aufzeichnungen war keine Partie zu erkennen."
+        }
+        return switch run.older {
+        case 0: result
+        case 1: "\(result) Auf dem Brett liegt noch eine ältere."
+        default: "\(result) Auf dem Brett liegen noch \(run.older) ältere."
         }
     }
 
@@ -119,12 +157,23 @@ struct BoardImportView: View {
 
     @ViewBuilder private var action: some View {
         switch run.state {
-        case .idle where isConnected && stored > 0: bar(stored == 1 ? "Partie laden" : "\(stored) Partien laden") { model.importGames() }
+        case .idle where isConnected && stored > 0: bar(loadTitle) { load() }
         case .idle, .running: EmptyView()
-        case .failed: bar("Noch einmal versuchen") { model.importGames() }
+        case .failed: bar("Noch einmal versuchen") { load() }
+        case .done where goesOn: bar("Ältere Partien laden") { load() }
         case .done: bar("Fertig") { dismiss() }
         }
     }
+
+    /// Nach der neuesten sind auch die älteren gewünscht.
+    private var goesOn: Bool { run.older > 0 && includesOlder }
+
+    private var loadTitle: String {
+        if stored > 1 { return includesOlder ? "\(stored) Partien laden" : "Neueste Partie laden" }
+        return isKnown ? "Noch einmal laden" : "Partie laden"
+    }
+
+    private func load() { model.importGames(includingOlder: includesOlder) }
 
     private func bar(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
@@ -147,12 +196,12 @@ private extension BoardImport.Problem {
     }
 }
 
-/// Führt zum Laden und erscheint nur, wenn auf dem Brett etwas liegt.
+/// Führt zum Laden und erscheint nur, wenn auf dem Brett etwas Neues liegt.
 struct StoredGamesButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let count = model.hub.storedGames
+        let count = model.hub.newGames
         if count > 0 {
             Button(count == 1 ? "Eine Partie vom Brett laden" : "\(count) Partien vom Brett laden") { model.showImport() }.buttonStyle(.compact)
         }

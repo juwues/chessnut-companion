@@ -202,11 +202,21 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(offer.waitForExistence(timeout: 20))
         shoot("80-start-partien-auf-dem-brett")
         offer.tap()
-        let load = app.buttons["2 Partien laden"]
-        XCTAssertTrue(load.waitForExistence(timeout: 5))
+        // Zuerst nur die neueste, auf dem Brett bleibt alles liegen.
+        let newest = app.buttons["Neueste Partie laden"]
+        XCTAssertTrue(newest.waitForExistence(timeout: 5))
         sleep(1)
         shoot("81-partien-vom-brett")
-        load.tap()
+        newest.tap()
+        XCTAssertTrue(app.staticTexts["Eine Partie geladen"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("81-neueste-geladen")
+        app.switches["Ältere Partien laden"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let older = app.buttons["Ältere Partien laden"]
+        XCTAssertTrue(older.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("81-aeltere-laden")
+        older.tap()
         XCTAssertTrue(app.staticTexts["2 Partien geladen"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("82-partien-geladen")
@@ -236,9 +246,9 @@ final class CompanionUITests: XCTestCase {
         sleep(1)
         shoot("86-partieliste")
         app.buttons["Vom Brett laden"].tap()
-        XCTAssertTrue(app.staticTexts["Keine Partie auf dem Brett"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Keine neue Partie auf dem Brett"].waitForExistence(timeout: 5))
         sleep(1)
-        shoot("87-keine-partie-auf-dem-brett")
+        shoot("87-keine-neue-partie")
     }
 
     /// Ohne verbundenes Brett, hell und mit sehr großer Schrift.

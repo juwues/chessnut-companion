@@ -79,8 +79,9 @@ private actor CountingCoach: ChessCoach {
         return try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach, onChange: onChange)
     }
 
+    /// Großzügig, weil alle Tests gleichzeitig laufen und sich den Hauptthread teilen.
     private func wait(_ condition: () -> Bool) async {
-        for _ in 0..<400 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2000 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
         #expect(condition())
     }
 

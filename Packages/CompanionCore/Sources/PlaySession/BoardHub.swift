@@ -9,6 +9,12 @@ public final class BoardHub {
     public private(set) var battery: (percent: Int, isCharging: Bool)?
     /// Partien, die ohne App gespielt wurden und noch auf dem Brett liegen.
     public private(set) var storedGames = 0
+    /// So viele davon hat der Nutzer schon gesehen und auf dem Brett gelassen. Das Brett nennt nur die Anzahl.
+    public var keptGames = 0 { didSet { if keptGames != oldValue { onKeptGames?(keptGames) } } }
+    /// Damit sich die App den Stand über den Neustart hinaus merken kann.
+    @ObservationIgnored public var onKeptGames: ((Int) -> Void)?
+    /// Seit dem letzten Laden dazugekommen.
+    public var newGames: Int { max(0, storedGames - keptGames) }
     /// Wie das Brett sie meldet, ohne Rücksicht darauf, wie herum aufgebaut ist.
     public private(set) var placement: Placement?
     /// Figuren stehen um 180° gedreht zur Beschriftung des Bretts. Bleibt auch nach der Partie bekannt.
@@ -158,6 +164,8 @@ public final class BoardHub {
             battery = (percent, isCharging)
         case .storedGames(let count):
             storedGames = count
+            // Am Brett gelöscht: Was danach kommt, ist wieder neu.
+            keptGames = min(keptGames, count)
         }
     }
 

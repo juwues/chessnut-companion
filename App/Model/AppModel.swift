@@ -52,6 +52,8 @@ final class AppModel {
         self.settings = settings
         isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
+        hub.keptGames = settings.keptOnBoard
+        hub.onKeptGames = { settings.keptOnBoard = $0 }
         let store = EngineAssetStore()
         library = ModelLibrary(store: store)
         stockfish = LazyStockfish(store: store)
@@ -193,9 +195,9 @@ final class AppModel {
         }
     }
 
-    func importGames() {
+    func importGames(includingOlder: Bool) {
         guard let boardImport else { return }
-        Task { await boardImport.run() }
+        Task { await boardImport.run(includingOlder: includingOlder) }
     }
 
     // MARK: - Coach

@@ -71,6 +71,8 @@ final class AppSettings {
     var highlightsOnly: Bool { didSet { store(highlightsOnly, "review.highlightsOnly") } }
     var blinksOpponentMove: Bool { didSet { store(blinksOpponentMove, "board.blink") } }
     var playsBoardTones: Bool { didSet { store(playsBoardTones, "board.tones") } }
+    /// Partien, die nach dem Laden auf dem Brett geblieben sind.
+    var keptOnBoard: Int { didSet { store(keptOnBoard, "board.keptGames") } }
     var remembersBoard: Bool { didSet { store(remembersBoard, "board.remember") } }
     var uploadsToLichess: Bool { didSet { store(uploadsToLichess, "lichess.upload") } }
     var lichessName: String? { didSet { store(lichessName, "lichess.name") } }
@@ -98,6 +100,7 @@ final class AppSettings {
         highlightsOnly = read("review.highlightsOnly", true)
         blinksOpponentMove = read("board.blink", false)
         playsBoardTones = read("board.tones", false)
+        keptOnBoard = read("board.keptGames", 0)
         remembersBoard = read("board.remember", false)
         uploadsToLichess = read("lichess.upload", true)
         lichessName = read("lichess.name", nil)
