@@ -18,6 +18,7 @@ extension GameOutcome {
         case .win(_, .unknown): "ohne Matt"
         case .win(_, .checkmate): "Schachmatt"
         case .win(_, .resignation): "Aufgabe"
+        case .win(_, .timeout), .draw(.timeout): "Zeit abgelaufen"
         case .draw(.stalemate): "Patt"
         case .draw(.repetition): "Dreifache Wiederholung"
         case .draw(.fiftyMoves): "50-Züge-Regel"

@@ -155,6 +155,8 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
         #expect(try verdict([52, 50, 20, 18, 10], loss).story == .oneMistake)
         #expect(try verdict([45, 43, 36, 34, 26, 24], loss).story == .outplayed)
         #expect(try verdict([52, 60, 80, 78], loss).story == .resignedEarly)
+        #expect(try verdict([52, 60, 80, 78], .win(.black, .timeout)).story == .lostOnTime)
+        #expect(try verdict([52, 60, 80, 78], .win(.black, .timeout), player: .black).story == .winOnTime)
         #expect(try verdict([52, 50, 52, 50], .draw(.agreement)).story == .evenDraw)
         #expect(try verdict([52, 85, 50], .draw(.agreement)).story == .missedWinDraw)
         #expect(try verdict([15, 12, 14, 50], .draw(.agreement)).story == .savedDraw)

@@ -10,7 +10,7 @@ import PlaySession
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung`, `-galerie`, `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung`, `-galerie`, `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -19,9 +19,13 @@ struct Demo {
     var showsIntro = false
     var hasClaudeKey = false
     var hasStoredGames = false
+    var secondsLeft: Double?
 
     /// `-galerie` zeigt statt der App alle gemeinsamen Komponenten.
     static let showsGallery = ProcessInfo.processInfo.arguments.contains("-galerie")
+
+    /// Für Bilder der Uhr ohne Tippen und Drehen, etwa über `simctl`.
+    static let showsClock = ProcessInfo.processInfo.arguments.contains("-uhr")
 
     static func fromLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> Demo? {
         guard arguments.contains("-demo") else { return nil }
@@ -29,9 +33,10 @@ struct Demo {
             let list = arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
             return (list ?? "").split(separator: ",").compactMap { ChessMove(uci: String($0)) }
         }
+        let secondsLeft = arguments.firstIndex(of: "-restzeit").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil }
         return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
-                    hasStoredGames: arguments.contains("-speicher"))
+                    hasStoredGames: arguments.contains("-speicher"), secondsLeft: secondsLeft)
     }
 
     func makeModel() -> AppModel {
@@ -44,7 +49,10 @@ struct Demo {
         let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [])
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let model = AppModel(settings: settings, board: board, directory: folder, coach: DemoCoach(), hasClaudeKey: hasClaudeKey)
-        let running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
+        var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
+        if let secondsLeft, !running.isEmpty {
+            running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
+        }
         model.seed(running + Self.records)
         model.onGameStart = { [boardMoves] in
             Task {
@@ -54,6 +62,7 @@ struct Demo {
                 }
             }
         }
+        if Self.showsClock, let game = model.currentGame { model.resume(game) }
         return model
     }
 

@@ -15,11 +15,60 @@ struct GameView: View {
     @State private var viewport = CGSize.zero
     @State private var rowHeight: CGFloat = 32
     @State private var coachHeight: CGFloat = 0
+    /// Wer auf der großen Uhr links steht. Ohne Tausch der Nutzer.
+    @State private var clockLeft: Side?
     @State private var isRowUnderTitle = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// Auf jedem iPhone genau im Querformat.
+    private var isLandscape: Bool { verticalSizeClass == .compact }
 
     var body: some View {
+        // Der feste Stapel trägt alles, was beim Drehen bestehen bleibt.
+        ZStack { if isLandscape { bigClock } else { board } }
+            .toolbarVisibility(isLandscape ? .hidden : .visible, for: .navigationBar)
+            .alert(session.isTwoPlayer ? "Wie endet die Partie?" : "Partie aufgeben?", isPresented: $isEnding) {
+                if session.isTwoPlayer {
+                    ForEach(Side.allCases, id: \.self) { side in
+                        Button("\(session.name(of: side)) gibt auf", role: .destructive) { session.resign(side) }
+                    }
+                    Button("Remis vereinbaren") { session.agreeDraw() }
+                } else {
+                    Button("Aufgeben", role: .destructive) { session.resign() }
+                }
+                Button("Weiterspielen", role: .cancel) {}
+            }
+            .sheet(isPresented: $isHandingOver) { HandoverView(session: session, settings: model.settings) }
+            .sheet(isPresented: Binding(get: { promotion != nil }, set: { if !$0 { promotion = nil } })) { promotionSheet }
+            .onAppear {
+                UIApplication.shared.isIdleTimerDisabled = true
+                ScreenOrientation.allowLandscape(true)
+                #if DEBUG
+                if Demo.showsClock { ScreenOrientation.turn(to: .landscapeRight) }
+                #endif
+            }
+            .onDisappear {
+                // Bei einer Revanche ist schon die nächste Partie an der Reihe.
+                guard model.session === session else { return }
+                UIApplication.shared.isIdleTimerDisabled = false
+                ScreenOrientation.allowLandscape(false)
+                model.leaveGame()
+            }
+            .onChange(of: scenePhase) { _, phase in session.setInBackground(phase == .background) }
+    }
+
+    private var bigClock: some View {
+        ClockView(session: session,
+                  left: Binding { clockLeft ?? session.playerSide } set: { clockLeft = $0 },
+                  status: turnText, instruction: boardInstruction) {
+            ScreenOrientation.turn(to: .portrait)
+        }
+    }
+
+    private var board: some View {
         ScrollViewReader { scroll in
             content.onChange(of: coachHeight) {
                 // Reicht der Platz auch mit kleinem Brett nicht, zählt die Nachricht, die der Spieler lesen will.
@@ -87,6 +136,8 @@ struct GameView: View {
                         Toggle("Live-Coach", isOn: session.isTwoPlayer ? $settings.liveCoachForTwo : $settings.liveCoach).toggleStyle(.automatic)
                     }
                     if session.canHandOver { handover }
+                    // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
+                    if !session.game.isOver { Button("Große Uhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
                     if session.game.isOver || session.phase == .settingUp {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     }
@@ -98,25 +149,6 @@ struct GameView: View {
                     .accessibilityLabel("Mehr")
                     .tint(Color.ink)
             }
-        }
-        .alert(session.isTwoPlayer ? "Wie endet die Partie?" : "Partie aufgeben?", isPresented: $isEnding) {
-            if session.isTwoPlayer {
-                ForEach(Side.allCases, id: \.self) { side in
-                    Button("\(session.name(of: side)) gibt auf", role: .destructive) { session.resign(side) }
-                }
-                Button("Remis vereinbaren") { session.agreeDraw() }
-            } else {
-                Button("Aufgeben", role: .destructive) { session.resign() }
-            }
-            Button("Weiterspielen", role: .cancel) {}
-        }
-        .sheet(isPresented: $isHandingOver) { HandoverView(session: session, settings: model.settings) }
-        .sheet(isPresented: Binding(get: { promotion != nil }, set: { if !$0 { promotion = nil } })) { promotionSheet }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
-            // Beim Weg zur Auswertung ist schon die nächste Ansicht an der Reihe.
-            if model.session === session { model.leaveGame() }
         }
     }
 
@@ -183,14 +215,12 @@ struct GameView: View {
 
     private func playerRow(_ side: Side, isThinking: Bool) -> some View {
         HStack(spacing: 8) {
-            Circle()
-                .fill(side == .white ? Color.white : .black)
-                .strokeBorder(Color.inkMuted, lineWidth: 1)
-                .frame(width: 14, height: 14)
+            SideDot(side: side)
             Text(session.name(of: side)).font(.body.weight(.medium))
             if isThinking { ProgressView().controlSize(.small).accessibilityLabel("denkt nach") }
             Spacer(minLength: 8)
             CapturedPieces(placement: session.game.placement, by: side)
+            ClockLabel(clock: session.clock, side: side)
         }
         .frame(minHeight: 32)
     }
@@ -317,18 +347,19 @@ struct GameView: View {
     }
 
     private func tool(_ title: String, _ symbol: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
-                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
-            }
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .glassEffect(.regular.tint(Color.surface.opacity(0.6)).interactive(), in: .capsule)
-            .opacity(isEnabled ? 1 : 0.4)
-        }
-        .buttonStyle(PressStyle())
-        .disabled(!isEnabled)
-        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+        ToolButton(title: title, symbol: symbol, isEnabled: isEnabled, action: action)
+    }
+}
+
+/// Farbe einer Seite neben ihrem Namen.
+struct SideDot: View {
+    var side: Side
+
+    var body: some View {
+        Circle()
+            .fill(side == .white ? Color.white : .black)
+            .strokeBorder(Color.inkMuted, lineWidth: 1)
+            .frame(width: 14, height: 14)
     }
 }
 

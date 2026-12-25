@@ -2,9 +2,9 @@ import ChessKit
 
 public enum GameOutcome: Hashable, Sendable, Codable {
     /// `unknown`: nachgetragenes Ergebnis einer Partie, die ohne App gespielt wurde.
-    public enum WinReason: String, Codable, Sendable { case checkmate, resignation, unknown }
+    public enum WinReason: String, Codable, Sendable { case checkmate, resignation, timeout, unknown }
     public enum DrawReason: String, Codable, Sendable {
-        case stalemate, repetition, fiftyMoves, insufficientMaterial, agreement
+        case stalemate, repetition, fiftyMoves, insufficientMaterial, agreement, timeout
     }
 
     case win(Side, WinReason)
@@ -150,6 +150,14 @@ public struct ChessGame: Sendable {
     public mutating func resign(_ side: Side) {
         guard !isOver else { return }
         declaredOutcome = .win(side.opposite, .resignation)
+    }
+
+    /// Zeit abgelaufen. Hat die andere Seite nur noch den König, kann sie nicht gewinnen: remis.
+    /// Seltenere Stellungen ohne mögliches Matt zählen als Niederlage.
+    public mutating func loseOnTime(_ side: Side) {
+        guard !isOver else { return }
+        let canWin = placement.pieces.contains { $0.piece.side == side.opposite && $0.piece.kind != .king }
+        declaredOutcome = canWin ? .win(side.opposite, .timeout) : .draw(.timeout)
     }
 
     public mutating func agreeDraw() {

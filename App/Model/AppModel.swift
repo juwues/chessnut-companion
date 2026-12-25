@@ -109,15 +109,15 @@ final class AppModel {
     var games: [GameRecord] { records.played }
 
     /// `opponent`: `nil` für eine Partie zu zweit.
-    func startGame(_ opponent: OpponentConfig?, side: Side) {
+    func startGame(_ opponent: OpponentConfig?, side: Side, timeControl: TimeControl? = nil) {
         // Wer alle Züge zurückgenommen hat, hat nichts, was man fortsetzen könnte.
         for record in records where !record.isFinished && !record.isInterrupted { delete(record.id) }
-        open(GameRecord(opponent: opponent, playerSide: side))
+        open(GameRecord(opponent: opponent, playerSide: side, timeControl: timeControl))
     }
 
     func resume(_ record: GameRecord) { open(record) }
 
-    func rematch(of record: GameRecord) { startGame(record.opponent, side: record.playerSide.opposite) }
+    func rematch(of record: GameRecord) { startGame(record.opponent, side: record.playerSide.opposite, timeControl: record.clock?.control) }
 
     private func open(_ record: GameRecord) {
         session?.pause()
