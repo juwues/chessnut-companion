@@ -34,7 +34,7 @@ struct GuidedReviewView: View {
 
     var body: some View {
         BoardDrawer(showsBoard: showsBoard, focus: session.focus(ply: page.ply, moment: page.moment, showsBetter: showsBetter), bottom: session.record.playerSide,
-                    page: AnyHashable(page.stop), answer: answerFrame) {
+                    page: AnyHashable(page.stop), answer: answerFrame, expectsAnswer: hasAskedForBetter && answerFrame == nil) {
             if showsBoard { ReviewBoard(session: session, ply: page.ply, moment: page.moment, showsBetter: showsBetter) }
         } content: {
             // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.

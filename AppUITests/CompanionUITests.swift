@@ -180,7 +180,19 @@ final class CompanionUITests: XCTestCase {
         XCTAssertLessThan(toggle.frame.maxY, next.frame.minY)
         toggle.tap()
         XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
-        for _ in 0..<6 where next.exists { next.tap() }
+        // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
+        var asked = 0
+        for _ in 0..<6 where next.exists {
+            next.tap()
+            guard better.waitForExistence(timeout: 2) else { continue }
+            XCTAssertEqual(card.label, "Ganzes Brett zeigen")
+            better.tap()
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            sleep(1)
+            XCTAssertLessThan(toggle.frame.maxY, app.buttons["Zurück"].frame.minY)
+            asked += 1
+        }
+        XCTAssertGreaterThan(asked, 0)
         app.buttons["Zum Abschluss"].tap()
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
         sleep(1)

@@ -16,6 +16,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
     var page: AnyHashable?
     /// Lage einer neuen Antwort in `.drawerText`. Erscheint sie, fährt die Karte hoch, bis sie ganz zu lesen ist.
     var answer: CGRect?
+    /// Die Antwort ist unterwegs, ihre Lage noch nicht bekannt.
+    var expectsAnswer = false
     @ViewBuilder var board: Board
     @ViewBuilder var content: Content
 
@@ -103,7 +105,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
                     pending = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
                     startPending()
-                } else if new.travel != old.travel, isRaised {
+                } else if new.travel != old.travel, isRaised, !expectsAnswer {
+                    // Kommt gleich eine Antwort, gilt nur deren Fahrt. Zwei kurz nacheinander behindern sich.
                     // Der Ausschnitt wurde höher oder niedriger, der Text bleibt an der Kante stehen.
                     scroll(to: max(0, offset + new.travel - old.travel))
                 }
