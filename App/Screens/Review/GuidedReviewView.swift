@@ -6,11 +6,10 @@ import SwiftUI
 
 /// Der Coach führt durch die Highlights der Partie: ein Gedanke je Zug, ohne Zugtabelle.
 ///
-/// Anfang, Züge und Ende sind dieselbe Karte. Beim ersten Zug gleitet sie nach unten und gibt das Brett frei.
+/// Anfang und Ende füllen den Bildschirm. Dazwischen bleiben Brett und Karte stehen, nur ihr Inhalt wechselt.
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes.
     @State private var page = Page()
     /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
@@ -24,6 +23,8 @@ struct GuidedReviewView: View {
     /// eigenen Zug, und Claudes Fassung tauscht nicht beim Lesen den Text aus.
     private struct Page {
         var stop = ReviewTour.Stop.start
+        /// Zählt die Wechsel, damit die neuere Seite oben liegt.
+        var turn = 0
         var ply = 0
         var move: ReviewedMove?
         var highlight: Highlight?
@@ -34,7 +35,7 @@ struct GuidedReviewView: View {
     var body: some View {
         BoardDrawer(showsBoard: showsBoard, focus: session.focus(on: page.moment, showsBetter: showsBetter), bottom: session.record.playerSide,
                     page: AnyHashable(page.stop), answer: answerFrame) {
-            ReviewBoard(session: session, ply: showsBoard ? page.ply : nil, moment: page.moment, showsBetter: showsBetter)
+            if showsBoard { ReviewBoard(session: session, ply: page.ply, moment: page.moment, showsBetter: showsBetter) }
         } content: {
             // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
             ZStack(alignment: .topLeading) {
@@ -46,12 +47,15 @@ struct GuidedReviewView: View {
                     }
                 }
                 // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln, auch der Coach nicht.
+                // Die neue liegt deckend auf der alten, die erst danach verschwindet: Sonst wäre auf halbem Weg alles durchsichtig,
+                // auch die Coach-Figur, die ja stehen bleibt.
+                .background(Color.ground)
                 .id(page.stop)
-                .transition(.opacity)
+                .zIndex(Double(page.turn))
+                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeIn(duration: 0.15).delay(0.2))))
             }
         }
-        // Bei reduzierter Bewegung blendet die Karte über, statt zu gleiten.
-        .id(reduceMotion && showsBoard)
+        .id(showsBoard)
         .transition(.opacity)
         .safeAreaBar(edge: .bottom, spacing: 0) {
             if !isAsking { TourControls(session: session, finishTitle: "Fertig") { dismiss() } }
@@ -68,7 +72,7 @@ struct GuidedReviewView: View {
         .onDisappear { session.tour.restart() }
         .onChange(of: session.tour.stop, initial: true) { _, stop in
             withAnimation(.page) {
-                page = Page(stop: stop, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
+                page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
                             moment: session.shownMoment, advice: session.betterAdvice)
                 showsBetter = false
                 hasAskedForBetter = false

@@ -128,7 +128,8 @@ final class CompanionUITests: XCTestCase {
     private func openReview(_ app: XCUIApplication) {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maia 1500' AND label CONTAINS 'Verloren'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
-        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        // Ganz unten gehört der Rand dem System, ein Tipp auf eine halb sichtbare Zeile ginge ins Leere.
+        for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         row.tap()
         let guided = app.buttons["Mit dem Coach durchgehen"]
         XCTAssertTrue(guided.waitForExistence(timeout: 10))
