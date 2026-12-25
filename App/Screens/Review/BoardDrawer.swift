@@ -11,13 +11,13 @@ struct BoardDrawer<Board: View, Content: View>: View {
     var showsBoard = true
     /// Bleiben im Ausschnitt, wenn die Karte oben ist. Das wichtigste Feld zuerst.
     var focus: [Square]
+    /// Höhe des Ausschnitts in Reihen. Bleibt sie auf einer Seite gleich, rührt sich der Text nicht, wenn das Brett einen anderen Zug zeigt.
+    var rows: Double
     var bottom: Side
     /// Wechselt er, beginnt der Text wieder oben. Die Karte bleibt, wo der Nutzer sie hingezogen hat.
     var page: AnyHashable?
     /// Lage einer neuen Antwort in `.drawerText`. Erscheint sie, fährt die Karte hoch, bis sie ganz zu lesen ist.
     var answer: CGRect?
-    /// Die Antwort ist unterwegs, ihre Lage noch nicht bekannt.
-    var expectsAnswer = false
     @ViewBuilder var board: Board
     @ViewBuilder var content: Content
 
@@ -50,7 +50,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
             let around = 2 * (BoardFrame.rim + Self.gap)
             let stage = showsBoard ? side + around : 0
             // Bei sehr großer Schrift zählt jede Zeile, dann darf das Brett ganz weichen.
-            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * BoardWindow.rows(for: focus) / 8 + around
+            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * rows / 8 + around
             let travel = stage - strip
             let height = max(strip, stage - offset)
             ZStack(alignment: .top) {
@@ -87,7 +87,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     window(side: side, height: height - around)
                         .frame(maxWidth: .infinity)
                         .frame(height: max(0, height))
-                        .background(Color.stage.ignoresSafeArea(edges: .top))
+                        .background((showsBoard ? Color.stage : .ground).ignoresSafeArea(edges: .top))
                     lip
                 }
                 // Ist das Brett nur als Ausschnitt zu sehen, wandert er mit der Seite zum nächsten Zug.
@@ -105,8 +105,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
                     pending = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
                     startPending()
-                } else if new.travel != old.travel, isRaised, !expectsAnswer {
-                    // Kommt gleich eine Antwort, gilt nur deren Fahrt. Zwei kurz nacheinander behindern sich.
+                } else if new.travel != old.travel, isRaised {
                     // Der Ausschnitt wurde höher oder niedriger, der Text bleibt an der Kante stehen.
                     scroll(to: max(0, offset + new.travel - old.travel))
                 }
@@ -119,7 +118,12 @@ struct BoardDrawer<Board: View, Content: View>: View {
     private func startPending() {
         guard let target = pending, limit >= target - 1 else { return }
         pending = nil
-        scroll(to: target)
+        // Der Scrollbereich darunter erfährt die neue Höhe erst nach diesem Durchlauf. Steht er schon am alten Ende,
+        // endete die Fahrt sonst, bevor sie beginnt.
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            scroll(to: target)
+        }
     }
 
     private func scroll(to y: CGFloat) {
@@ -150,7 +154,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
             .overlay {
                 Capsule().fill(Color.outline).frame(width: 36, height: 5).opacity(showsBoard ? 0.7 : 0)
             }
-            .background(alignment: .top) { Color.stage.frame(height: 22) }
+            .background(alignment: .top) { if showsBoard { Color.stage.frame(height: 22) } }
             // Der Text soll unter der Kante auslaufen, nicht abgeschnitten wirken.
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Self.fade).offset(y: Self.fade)

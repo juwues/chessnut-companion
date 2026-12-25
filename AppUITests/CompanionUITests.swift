@@ -177,7 +177,7 @@ final class CompanionUITests: XCTestCase {
         sleep(2)
         shoot("10b-coach-besserer-zug")
         // Die Karte fährt so weit hoch, dass die ganze Antwort über der Leiste steht.
-        XCTAssertLessThan(toggle.frame.maxY, next.frame.minY)
+        XCTAssertLessThan(toggle.frame.maxY, next.frame.minY - 16)
         toggle.tap()
         XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
         // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
@@ -189,7 +189,7 @@ final class CompanionUITests: XCTestCase {
             better.tap()
             XCTAssertTrue(toggle.waitForExistence(timeout: 5))
             sleep(1)
-            XCTAssertLessThan(toggle.frame.maxY, app.buttons["Zurück"].frame.minY)
+            XCTAssertLessThan(toggle.frame.maxY, app.buttons["Zurück"].frame.minY - 16)
             asked += 1
         }
         XCTAssertGreaterThan(asked, 0)
@@ -317,7 +317,7 @@ final class CompanionUITests: XCTestCase {
         burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")
-        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY)
+        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY - 16)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Vollständige Analyse"].tap()
         XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
