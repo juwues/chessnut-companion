@@ -156,16 +156,22 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
         #expect(try verdict([45, 43, 36, 34, 26, 24], loss).story == .outplayed)
         #expect(try verdict([52, 60, 80, 78], loss).story == .resignedEarly)
         #expect(try verdict([52, 60, 80, 78], .win(.black, .timeout)).story == .lostOnTime)
+        #expect(try verdict([52, 60, 80, 78], .win(.black, .timeout), player: .black).story == .winOnTime)
         #expect(try verdict([52, 50, 52, 50], .draw(.agreement)).story == .evenDraw)
         #expect(try verdict([52, 85, 50], .draw(.agreement)).story == .missedWinDraw)
         #expect(try verdict([15, 12, 14, 50], .draw(.agreement)).story == .savedDraw)
+        // Die andere Seite gibt auf, obwohl sie noch gut steht: weder souverän noch knapp gewonnen.
+        #expect(try verdict([52, 50, 52, 30], win).story == .winByEarlyResignation)
+        #expect(try verdict([52, 20, 22, 60], win).story == .winByEarlyResignation)
+        #expect(try verdict([52, 60, 80, 78], loss, player: .black).story == .winByEarlyResignation)
+        #expect(try verdict([52, 50, 52, 30], .win(.white, .checkmate)).story != .winByEarlyResignation)
         // Dieselbe Partie aus Sicht von Schwarz.
         #expect(try verdict([52, 85, 30, 20, 15], loss, player: .black).story == .comeback)
     }
 
     /// Das Fazit steht ohne Brett da: keine Felder, keine Kürzel, keine Zugnummern.
     @Test func textNeedsNoBoard() throws {
-        for outcome in [GameOutcome.win(.white, .checkmate), .win(.black, .checkmate), .draw(.stalemate)] {
+        for outcome in [GameOutcome.win(.white, .checkmate), .win(.black, .checkmate), .win(.white, .resignation), .win(.black, .resignation), .draw(.stalemate)] {
             for wins in [[55.0, 60, 62, 75, 80], [15, 18, 16, 80, 85], [52, 85, 30, 20, 15], [52, 50, 20, 18, 10], [45, 43, 36, 34, 26, 24], [50, 50]] {
                 for player in Side.allCases {
                     let verdict = try verdict(wins, outcome, player: player)

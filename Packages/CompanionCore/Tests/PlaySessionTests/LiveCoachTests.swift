@@ -81,7 +81,7 @@ private let vague: [String: [EngineLine]] = [
                                 coachPatience: Duration = .seconds(60)) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, coach: coach,
-                                  isLiveCoachOn: { isOn }, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
+                                  isLiveCoachOn: { _ in isOn }, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
     session.start()
     return session
 }

@@ -7,7 +7,6 @@ struct ClockView: View {
     let session: GameSession
     /// Steht links, normalerweise du selbst.
     @Binding var left: Side
-    var name: (Side) -> String
     var status: String
     /// Was am echten Brett zu tun ist.
     var instruction: String?
@@ -17,7 +16,7 @@ struct ClockView: View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 ForEach([left, left.opposite], id: \.self) { side in
-                    ClockFace(clock: session.clock, side: side, name: name(side), lastMove: lastMove(of: side))
+                    ClockFace(clock: session.clock, side: side, name: session.name(of: side), lastMove: lastMove(of: side))
                 }
             }
             HStack(spacing: 16) {
@@ -43,10 +42,11 @@ struct ClockView: View {
             line("\(status), \(outcome.reason)")
         } else if let instruction {
             line(instruction).foregroundStyle(Color.led)
-        } else if let teaser = session.talk?.teaser {
+        } else if let talk = session.talk, let teaser = talk.teaser {
             HStack(spacing: 8) {
                 CoachFigure(size: 44, mood: .concerned)
-                Text(teaser).font(.subheadline).lineLimit(3).minimumScaleFactor(0.8)
+                // Zu zweit muss klar sein, wer gemeint ist.
+                Text(session.isTwoPlayer ? "Für \(session.name(of: talk.side)): \(teaser)" : teaser).font(.subheadline).lineLimit(3).minimumScaleFactor(0.8)
                 Button("Ansehen") {
                     session.openTalk()
                     showBoard()

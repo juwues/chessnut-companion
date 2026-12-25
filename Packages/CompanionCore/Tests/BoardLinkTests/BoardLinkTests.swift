@@ -254,6 +254,77 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         #expect(rig.moves == ["e2e4", "e7e5"])
     }
 
+    /// Zu zweit greift der andere oft schon zur Figur, bevor das Brett zur Ruhe kommt.
+    @Test func quickReplyWithThePieceStillInHand() {
+        var rig = Rig(player: nil)
+        rig.move("e2", "e4", settle: false)
+        rig.lift("e7")
+        #expect(rig.moves == ["e2e4"])
+        rig.play("e2e4")
+        #expect(rig.statuses.allSatisfy { if case .executeOpponentMove = $0 { false } else { true } })
+        #expect(rig.leds.isEmpty)
+        rig.place("p", "e5")
+        #expect(rig.moves == ["e2e4", "e7e5"])
+    }
+
+    @Test func twoQuickPliesArriveOneAfterTheOther() {
+        var rig = Rig(player: nil)
+        rig.move("e2", "e4", settle: false)
+        rig.move("e7", "e5")
+        #expect(rig.moves == ["e2e4"])
+        rig.play("e2e4")
+        #expect(rig.moves == ["e2e4", "e7e5"])
+        rig.play("e7e5")
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+    }
+
+    @Test func quickRecapture() {
+        var rig = Rig(fen: "4k3/8/2p5/3p4/4P3/8/8/4K3 w - - 0 1", player: nil)
+        rig.lift("d5", settle: false)
+        rig.move("e4", "d5", settle: false)
+        rig.lift("d5", settle: false)
+        rig.move("c6", "d5")
+        #expect(rig.moves == ["e4d5"])
+        rig.play("e4d5")
+        #expect(rig.moves == ["e4d5", "c6d5"])
+    }
+
+    @Test func threeQuickPliesAreNotGuessed() {
+        var rig = Rig(player: nil)
+        rig.move("e2", "e4", settle: false)
+        rig.move("e7", "e5", settle: false)
+        rig.move("g1", "f3")
+        rig.rest()
+        #expect(rig.moves.isEmpty)
+        #expect(rig.leds.count == 6)
+    }
+
+    @Test func twoPliesAfterReconnectAreNotGuessed() {
+        var rig = Rig(player: nil)
+        rig.apply(rig.sync.reset())
+        rig.move("e2", "e4", settle: false)
+        rig.move("e7", "e5")
+        rig.rest()
+        #expect(rig.moves.isEmpty)
+    }
+
+    /// Übergibt jemand mitten in der Partie, gilt sofort die neue Aufteilung.
+    @Test func handoverChangesWhoMayMove() {
+        var rig = Rig(player: .white)
+        rig.move("e2", "e4")
+        rig.play("e2e4")
+        rig.player = nil
+        rig.update()
+        rig.move("e7", "e5")
+        #expect(rig.moves == ["e2e4", "e7e5"])
+        rig.play("e7e5")
+        rig.player = .black
+        rig.update()
+        rig.move("g1", "f3"); rig.rest()
+        #expect(rig.moves.count == 2)
+        #expect(rig.status == .mismatch([sq("g1"), sq("f3")]))
+    }
+
     @Test(arguments: [false, true])
     func captureInEitherOrder(victimFirst: Bool) {
         var rig = Rig(fen: "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", targets: true)

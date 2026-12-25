@@ -31,7 +31,8 @@ public struct BoardSynchronizer: Sendable {
     /// Nach Rücknahme oder neuer Partie zählt ein Zug erst, wenn das Brett einmal gepasst hat.
     private var mustSync = false
     private var seenInSync = false
-    private var moveReported = false
+    /// Zug, den das Brett gerade gemeldet hat und der noch nicht in der Partie steht.
+    private var reported: ChessMove?
     /// Felder, auf denen ein Bauer als Umwandlungsfigur gilt.
     private var standIns: Set<Square> = []
 
@@ -57,11 +58,13 @@ public struct BoardSynchronizer: Sendable {
         }
 
         var outputs: [BoardSyncOutput] = []
+        let cameFromBoard = pending != nil && pendingSeen
         if let pending, let board = logicalBoard, matches(board, new.placement, standIns) {
             pendingSeen = true
             if pending.move.promotion == nil { self.pending = nil }
         }
-        if let pending {
+        // Kam der Zug gerade vom Brett, ist nichts nachzuziehen, auch wenn die Antwort schon in der Hand liegt.
+        if let pending, !cameFromBoard {
             show(.executeOpponentMove(pending.move), guide(pending), into: &outputs)
         } else if case .executeOpponentMove = status {
             show(.inSync, [], into: &outputs)
@@ -99,9 +102,9 @@ public struct BoardSynchronizer: Sendable {
 
         mustSync = old != nil && !isExtension
         pending = isTakeback ? nil : new.lastMove
-        pendingSeen = false
+        pendingSeen = isExtension && newMoves.count == oldMoves.count + 1 && reported == newMoves.last
         seenInSync = false
-        moveReported = false
+        reported = nil
     }
 
     public mutating func board(_ placement: Placement, now: ContinuousClock.Instant) -> [BoardSyncOutput] {
@@ -131,7 +134,7 @@ public struct BoardSynchronizer: Sendable {
         restDeadline = nil
         pendingSeen = false
         seenInSync = false
-        moveReported = false
+        reported = nil
         var outputs: [BoardSyncOutput] = []
         show(.inSync, [], into: &outputs)
         return outputs
@@ -173,7 +176,7 @@ public struct BoardSynchronizer: Sendable {
         let isUsersTurn = pending == nil && (playerSide == nil || playerSide == game.sideToMove)
         var missingIsFine = false
         if isUsersTurn, !mustSync, !game.isOver {
-            if moveReported { return outputs }
+            if reported != nil { return outputs }
             let legal = game.legalMoves
             for move in legal {
                 guard let result = Self.placement(after: move, in: game) else { continue }
@@ -195,6 +198,10 @@ public struct BoardSynchronizer: Sendable {
                     }
                 }
             }
+            if playerSide == nil, seenInSync, let move = answeredMove(board, game, legal) {
+                report(move, into: &outputs)
+                return outputs
+            }
             if let open = unfinishedSquares(board, game, legal) {
                 if rested {
                     show(.mismatch(open.sorted()), Set(open), into: &outputs)
@@ -203,7 +210,7 @@ public struct BoardSynchronizer: Sendable {
                 }
                 return outputs
             }
-            if seenInSync, let lift = lift(board, game, legal) {
+            if seenInSync, let lift = lift(board, game, legal, standIns) {
                 if case .piece(let square) = lift {
                     let targets = Set(legal.filter { $0.from == square }.map(\.to)).sorted()
                     show(.lifted(square, targets: targets), settings.showLegalTargets ? Set(targets) : [], into: &outputs)
@@ -235,12 +242,12 @@ public struct BoardSynchronizer: Sendable {
         pendingSeen = false
         mustSync = false
         seenInSync = true
-        moveReported = false
+        reported = nil
         show(.inSync, [], into: &outputs)
     }
 
     private mutating func report(_ move: ChessMove, into outputs: inout [BoardSyncOutput]) {
-        moveReported = true
+        reported = move
         show(.inSync, [], into: &outputs)
         outputs.append(.playerMove(move))
     }
@@ -342,13 +349,30 @@ public struct BoardSynchronizer: Sendable {
         return nil
     }
 
+    /// Zu zweit: Der Zug steht schon, und die Antwort ist ausgeführt oder in der Hand. Gemeldet wird erst nur der Zug,
+    /// die Antwort folgt beim nächsten Abgleich. `nil`, wenn mehrere Züge infrage kommen.
+    private func answeredMove(_ board: Placement, _ game: ChessGame, _ legal: [ChessMove]) -> ChessMove? {
+        let candidates = legal.filter { move in
+            var next = game
+            guard (try? next.play(move)) != nil else { return false }
+            let standIns = Self.moved(standIns, by: move)
+            // Mehr als vier Felder ändert kein einzelner Zug. Das erspart fast immer die Suche nach Antworten.
+            guard differences(board, next.placement, standIns).count <= 4 else { return false }
+            let answers = next.legalMoves
+            return lift(board, next, answers, standIns) != nil || answers.contains { answer in
+                Self.placement(after: answer, in: next).map { matches(board, $0, Self.moved(standIns, by: answer)) } ?? false
+            }
+        }
+        return candidates.count == 1 ? candidates[0] : nil
+    }
+
     private enum Lift {
         case piece(Square)
         case victimOnly
     }
 
     /// Nur Figuren fehlen, und ein legaler Zug erklärt das.
-    private func lift(_ board: Placement, _ game: ChessGame, _ legal: [ChessMove]) -> Lift? {
+    private func lift(_ board: Placement, _ game: ChessGame, _ legal: [ChessMove], _ standIns: Set<Square>) -> Lift? {
         let current = game.placement
         let missing = differences(board, current, standIns)
         guard missing.allSatisfy({ board[$0] == nil }) else { return nil }

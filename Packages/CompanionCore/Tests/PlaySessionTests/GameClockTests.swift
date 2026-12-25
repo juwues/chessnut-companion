@@ -139,6 +139,26 @@ private struct Replies: MoveProvider {
         #expect(session.clock.running == nil)
     }
 
+    /// Zu zweit wechselt die Phase nicht, die Uhr folgt trotzdem dem Zugrecht. Eine Übergabe behält die Zeiten.
+    @Test func followsTwoPlayersAndSurvivesAHandover() async throws {
+        let record = GameRecord(opponent: nil, playerSide: .white, timeControl: TimeControl(minutes: 5, increment: 30))
+        let session = try GameSession(record: record, opponent: Replies(move: "b8c6"), thinkTime: .none)
+        session.start()
+        try play("e2e4", in: session)
+        #expect(session.phase == .playerToMove)
+        #expect(session.clock.running == .black)
+        try play("e7e5", in: session)
+        #expect(session.clock.running == .white)
+        #expect(session.clock.reading(.black, now: .now) > .seconds(320))
+        try play("g1f3", in: session)
+        session.letComputerTakeOver(.black, as: .maia(.small, elo: 1500))
+        await eventually("Antwort") { session.game.moves.count == 4 }
+        #expect(session.clock.running == .white)
+        #expect(session.clock.reading(.black, now: .now) > .seconds(350))
+        session.letHumanTakeOver()
+        #expect(session.clock.running == .white)
+    }
+
     @Test func holdingStopsItAndTheNextMoveContinues() async throws {
         let session = try session(moves: ["e2e4", "e7e5"])
         session.start()

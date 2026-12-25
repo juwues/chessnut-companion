@@ -131,6 +131,7 @@ struct ToolButton: View {
         }
         .buttonStyle(PressStyle())
         .disabled(!isEnabled)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 }
 

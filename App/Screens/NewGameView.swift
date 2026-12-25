@@ -1,50 +1,26 @@
 import ChessDomain
-import EngineKit
 import PlaySession
 import SwiftUI
 
 struct NewGameView: View {
-    private enum Engine: String, CaseIterable { case maia = "Spielt menschlicher", stockfish = "Spielt exakter" }
-
     @Environment(AppModel.self) private var model
-    @State private var engine: Engine
-    /// Gilt für beide Spielweisen; `nil` heißt volle Stärke. Was ein Gegner nicht kann, begrenzt erst `elo`.
-    @State private var wish: Int?
-    @State private var maiaModel: MaiaModel
-    @State private var isTyping = false
-    @State private var typed = ""
-    /// Erklärt, warum eine eingegebene Zahl angepasst wurde.
-    @State private var correction: String?
+    @State private var draft: OpponentDraft
+    @State private var isTwoPlayer: Bool
 
     init(settings: AppSettings) {
-        switch settings.opponent {
-        case .maia(let model, let elo):
-            _engine = State(initialValue: .maia)
-            _maiaModel = State(initialValue: model)
-            _wish = State(initialValue: elo)
-        case .stockfish(let elo):
-            _engine = State(initialValue: .stockfish)
-            _maiaModel = State(initialValue: .small)
-            _wish = State(initialValue: elo)
-        }
+        _draft = State(initialValue: OpponentDraft(settings.opponent))
+        _isTwoPlayer = State(initialValue: settings.playsTwoPlayer)
     }
 
     var body: some View {
         @Bindable var settings = model.settings
         ScrollView {
             VStack(spacing: 24) {
-                VStack(spacing: 12) {
-                    SegmentedChoice(options: Engine.allCases, selection: $engine) { $0.rawValue }
-                    Text(explanation)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkMuted)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                strength
+                kind
+                if !isTwoPlayer { OpponentPicker(draft: $draft) }
                 sideChoice
                 TimeControlRow(selection: $settings.timeControl)
-                details
+                if isTwoPlayer { liveCoach } else { OpponentDetails(draft: $draft) }
             }
             .padding(16)
         }
@@ -56,117 +32,44 @@ struct NewGameView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    // MARK: - Stärke
+    // MARK: - Gegen wen
 
-    private var scale: StrengthScale { engine == .maia ? .maia : .stockfish }
-    private var elo: Int? { scale.clamped(wish) }
-    private var level: StrengthLevel { StrengthLevel(elo: elo) }
+    private var kind: some View {
+        HStack(spacing: 8) {
+            kindTile("Gegen Computer", "desktopcomputer", isTwo: false)
+            kindTile("Zu zweit", "person.2", isTwo: true)
+        }
+        // Beide gleich hoch, auch wenn eine Beschriftung umbricht.
+        .fixedSize(horizontal: false, vertical: true)
+    }
 
-    private var strength: some View {
-        VStack(spacing: 8) {
-            Text(level.title)
-                .font(.largeTitle.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .accessibilityAddTraits(.isHeader)
-            Text(correction ?? level.effect)
+    private func kindTile(_ title: String, _ symbol: String, isTwo: Bool) -> some View {
+        ChoiceTile(isSelected: isTwoPlayer == isTwo) { isTwoPlayer = isTwo } content: {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.title3.weight(.medium)).frame(minHeight: 24).accessibilityHidden(true)
+                Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    // MARK: - Zu zweit
+
+    private var liveCoach: some View {
+        @Bindable var settings = model.settings
+        return VStack(alignment: .leading, spacing: 8) {
+            Toggle("Live-Coach", isOn: $settings.liveCoachForTwo)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 52)
+                .panel()
+            Text("Meldet sich nach schwachen Zügen, für euch beide sichtbar. Einen Tipp könnt ihr auch ohne ihn jederzeit holen.")
                 .font(.subheadline)
                 .foregroundStyle(Color.inkMuted)
-                .multilineTextAlignment(.center)
-                // Platz für zwei Zeilen, damit der Regler beim Ziehen nicht springt.
-                .lineLimit(2, reservesSpace: true)
-            Button(eloText) {
-                typed = elo.map(String.init) ?? ""
-                isTyping = true
-            }
-            .buttonStyle(.compact)
-            .monospacedDigit()
-            .accessibilityHint("Zahl genau eingeben")
-            slider.padding(.top, 8)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .onChange(of: engine) { correction = nil }
-        .alert("Elo eingeben", isPresented: $isTyping) {
-            TextField("Elo", text: $typed).keyboardType(.numberPad)
-            Button("Abbrechen", role: .cancel) {}
-            Button("Übernehmen", action: applyTyped)
-        } message: {
-            Text(verbatim: "Möglich sind \(scale.elo.lowerBound) bis \(scale.elo.upperBound).")
-        }
-    }
-
-    private var eloText: String { elo.map { "Elo \($0)" } ?? "Elo über \(scale.elo.upperBound)" }
-
-    private var slider: some View {
-        VStack(spacing: 4) {
-            Slider(value: Binding { scale.position(of: elo) } set: { choose(scale.value(at: $0)) }, in: scale.positions)
-                .tint(Color.active)
-                .accessibilityLabel("Stärke")
-                .accessibilityValue("\(level.title), \(eloText)")
-                .accessibilityAdjustableAction { direction in
-                    choose(direction == .increment ? scale.stronger(than: elo) : scale.weaker(than: elo))
-                }
-                .sensoryFeedback(.selection, trigger: elo)
-            HStack {
-                Text(StrengthLevel(elo: scale.value(at: scale.positions.lowerBound)).title)
-                Spacer()
-                Text(StrengthLevel(elo: scale.value(at: scale.positions.upperBound)).title)
-            }
-            .font(.footnote)
-            .foregroundStyle(Color.inkMuted)
-            .accessibilityHidden(true)
-        }
-    }
-
-    private func choose(_ value: Int?) {
-        guard value != elo else { return }
-        wish = value
-        correction = nil
-    }
-
-    private func applyTyped() {
-        guard let number = Int(typed.trimmingCharacters(in: .whitespaces)) else { return }
-        wish = scale.clamped(number)
-        correction = if number < scale.elo.lowerBound {
-            engine == .maia ? "Schwächer als \(scale.elo.lowerBound) geht es nicht."
-                : "Unter \(scale.elo.lowerBound) geht es nur mit „\(Engine.maia.rawValue)“."
-        } else if number > scale.elo.upperBound {
-            engine == .maia ? "Über \(scale.elo.upperBound) geht es nur mit „\(Engine.stockfish.rawValue)“."
-                : "Mehr als \(scale.elo.upperBound) gibt es nur als volle Stärke, ganz rechts am Regler."
-        } else {
-            nil
-        }
-    }
-
-    private var explanation: String {
-        switch engine {
-        case .maia: "Macht Fehler, wie sie Menschen dieser Stärke machen."
-        case .stockfish where elo == nil: "Rechnet genau und ohne Bremse."
-        case .stockfish: "Rechnet genau und streut je nach Stärke absichtlich Fehler ein."
-        }
-    }
-
-    // MARK: - Details
-
-    @ViewBuilder private var details: some View {
-        switch engine {
-        case .maia: DetailSection(rows: [("Engine", "Maia 3"), ("Elo", "wie die Wertung auf Lichess")]) { modelChoice }
-        case .stockfish: DetailSection(rows: [("Engine", "Stockfish")])
-        }
-    }
-
-    private var modelChoice: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Modell").font(.subheadline.weight(.medium)).padding(.top, 8)
-            HStack(spacing: 8) {
-                ForEach(MaiaModel.allCases, id: \.self) { item in
-                    ChoiceTile(isSelected: maiaModel == item) { maiaModel = item } content: {
-                        Text(item.title).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 48)
-                    }
-                }
-            }
-            Text(maiaModel.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Farbe
@@ -176,21 +79,7 @@ struct NewGameView: View {
             Text("Deine Farbe").font(.headline)
             HStack(spacing: 8) {
                 ForEach(SideChoice.allCases, id: \.self) { choice in
-                    ChoiceTile(isSelected: model.settings.side == choice) { model.settings.side = choice } content: {
-                        VStack(spacing: 4) {
-                            HStack(spacing: -14) {
-                                if choice != .black { Image("wK").resizable().scaledToFit() }
-                                if choice != .white { Image("bK").resizable().scaledToFit() }
-                            }
-                            .frame(height: 48)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 4)
-                            .boardSquare()
-                            Text(choice.title).font(.subheadline.weight(.medium))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                    }
+                    SideTile(sides: choice.sides, title: choice.title, isSelected: model.settings.side == choice) { model.settings.side = choice }
                 }
             }
         }
@@ -198,28 +87,11 @@ struct NewGameView: View {
 
     // MARK: - Hauptaktion
 
-    private var opponent: OpponentConfig {
-        switch engine {
-        case .maia: .maia(maiaModel, elo: elo ?? scale.elo.upperBound)
-        case .stockfish: .stockfish(elo: elo)
-        }
-    }
-
     @ViewBuilder private var mainBar: some View {
-        let state = engine == .maia ? model.library.state(maiaModel) : .ready
-        switch state {
-        case .ready:
-            MainBar(piece: Piece(.black, .knight), title: "Partie starten", subtitle: startHint) {
-                start()
-            }
-        case .loading(let progress):
-            MainBar(title: "Modell lädt, \(Int(progress * 100)) %", subtitle: "Zum Abbrechen tippen", symbol: "xmark") { model.library.cancel(maiaModel) }
-                .monospacedDigit()
-        case .missing, .failed:
-            MainBar(title: "Modell „\(maiaModel.title)“ laden",
-                    subtitle: state == .failed ? "Hat nicht geklappt, noch einmal versuchen" : maiaModel.sizeText, symbol: "arrow.down") {
-                model.library.download(maiaModel)
-            }
+        if isTwoPlayer {
+            MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: startHint, action: start)
+        } else {
+            OpponentStartBar(draft: draft, title: "Partie starten", subtitle: startHint, action: start)
         }
     }
 
@@ -232,13 +104,8 @@ struct NewGameView: View {
     }
 
     private func start() {
-        model.settings.opponent = opponent
-        model.startGame(opponent, side: model.settings.side.resolve(), timeControl: model.settings.timeControl)
-    }
-}
-
-extension MaiaModel {
-    var sizeText: String {
-        EngineAssets.maia(self).byteSize.map { "Einmalig " + Int64($0).formatted(.byteCount(style: .file)) } ?? "Einmaliger Download"
+        model.settings.playsTwoPlayer = isTwoPlayer
+        if !isTwoPlayer { model.settings.opponent = draft.config }
+        model.startGame(isTwoPlayer ? nil : draft.config, side: model.settings.side.resolve(), timeControl: model.settings.timeControl)
     }
 }
