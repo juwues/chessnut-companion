@@ -4,11 +4,10 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 
 ## Grundsätze
 
-1. **Das Brett zuerst.** In der Partie volle Breite, nichts liegt darüber. In der Auswertung zählt die Erklärung: Dort liegt der Text auf einer Karte, die sich über das Brett ziehen lässt. Der Zug, um den es geht, bleibt im Ausschnitt.
-2. **Eine Hauptaktion je Bildschirm**, als gewölbter Balken mit Verlauf, Lichtkante und weichem Schatten.
-3. **LED ist die Signalfarbe.** Bernstein markiert ausschließlich, was am echten Brett leuchtet oder den Nutzer zum Handeln auffordert.
-4. **Text wie von einem Menschen.** Kurz, konkret, du-Form. „Dein Zug“, nicht „Du bist jetzt an der Reihe!“.
-5. **Technik bleibt im Hintergrund.** Erst die Figur und was sie tut („Läufer schlägt den Turm auf d5“), das Kürzel („Lxd5“) nur leise daneben. In Texten ohne Brett daneben gar keine Felder und Kürzel.
+1. **Das Brett zuerst.** In der Partie volle Breite, nichts liegt darüber. In der Auswertung zählt die Erklärung: Dort liegt der Text auf einer Karte, die sich über das Brett ziehen lässt. Das Brett ist ein Gegenstand: Es bleibt quadratisch und gerahmt, wird verdeckt statt beschnitten, rückt so weit, dass der Zug zu sehen bleibt, und wird erst kleiner, wenn das nicht reicht.
+2. **Gleiches sieht überall gleich aus.** Für jedes Element gibt es einen Baustein, ob Brett, Knopf oder Abschnitt. Wer abweicht, braucht einen Grund, der im Bildschirm liegt. Eine Hauptaktion je Bildschirm.
+3. **Alltagssprache zuerst, Technik in die Details.** Kurz, konkret, du-Form. Vorn steht, was jemand ohne Vorwissen braucht: „Gegner“, „Läufer schlägt den Turm auf d5“. Engine, Elo und Kürzel („Lxd5“) stehen leise daneben oder in einem Abschnitt am Ende, außer man wählt sie dort gerade aus.
+4. **Bewegung erklärt einen Zusammenhang.** Dasselbe Element darf sich verwandeln. Neuer Inhalt kommt als eine ruhige Einheit. Verschiedenes wechselt mit klarem Schnitt.
 
 ## Nicht erlaubt
 
@@ -33,9 +32,9 @@ Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, 
 | Fehler | `#E0A24C` | `#8A5A0B` |
 | Patzer | `#EB7B67` | `#B23A2B` |
 
-Kontrast: Text mindestens 4,5:1 auf Grund und Fläche, Zustände mindestens 3:1. Was man antippen kann, erkennt man an grüner Schrift auf zarter Tönung, nicht nur an der Form. Farbe trägt nie allein eine Bedeutung.
+Kontrast: Text mindestens 4,5:1 auf Grund und Fläche, Zustände mindestens 3:1. Was man antippen kann, erkennt man an grüner Schrift auf zarter Tönung, nicht nur an der Form. Farbe trägt nie allein eine Bedeutung. Bernstein markiert ausschließlich, was am echten Brett leuchtet oder dort zu tun ist.
 
-Schrift: SF Pro, Zahlen in Tabellenziffern. Abstände 4/8/12/16/24. Ecken 22 bei Flächen, 26 beim Startbalken, 20 bei Haupt- und Nebenaktion (ein Rechteck mit runden Ecken, keine Pill), kleine Knöpfe als Pill, das Brett 6. Tiefe nur an drei Stellen: Hauptaktion, Auswahl, Sprechblase des Coachs. Dazu kommt das Holzbrett auf der Startseite als Gegenstand. Inhaltsflächen sind flach und ohne Rand, wie die Abschnitte in den Einstellungen. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Glas (`glassEffect`) nur für schwebende Leisten, nie auf Inhalten. Dynamic Type bis AX2, VoiceOver-Beschriftung für jedes Feld, Mindestziel 44 pt.
+Schrift: SF Pro, Zahlen in Tabellenziffern. Abstände 4/8/12/16/24. Ecken 22 bei Flächen, 26 beim Startbalken, 20 bei Haupt- und Nebenaktion (ein Rechteck mit runden Ecken, keine Pill), kleine Knöpfe als Pill, das Brett 6, sein Rahmen 18. Tiefe nur an drei Stellen: Hauptaktion, Auswahl, Sprechblase des Coachs. Dazu kommt das Brett mit seinem Holzrahmen als Gegenstand. Inhaltsflächen sind flach und ohne Rand, wie die Abschnitte in den Einstellungen. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Glas (`glassEffect`) nur für schwebende Leisten, nie auf Inhalten. Dynamic Type bis AX2, VoiceOver-Beschriftung für jedes Feld, Mindestziel 44 pt.
 
 ## Komponenten
 
@@ -51,6 +50,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, mit Bild `ChoiceTile` |
 | Inhalt gruppieren | `.panel()`, eigene tippbare Flächen `.outlined()` |
 | Zug | `MoveLabel`, im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
+| Schachbrett, immer im Holzrahmen | `BoardView` mit `.boardFrame()` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Frage `SuggestedQuestion`, Antwortknöpfe `.compact` mit `.onUserSide()` |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
@@ -68,15 +68,16 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 ## Bewegung
 
-Jede Bewegung erklärt einen Wechsel, sonst entfällt sie. Mit „Bewegung reduzieren“ wird überblendet.
+Mit „Bewegung reduzieren“ wird überblendet.
+
+Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Texte, Symbole, Zahlen und die Coach-Figur darin bewegen sich nicht für sich. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
 
 | Moment | Bewegung |
 | --- | --- |
-| Anfang zum ersten Zug | Die Karte gibt das Brett frei, die Coach-Figur wandert an ihren Platz |
-| Zug zum nächsten | Erst steht die Lage davor auf dem Brett, dann wird der Zug gespielt, dann erscheinen Pfeile. Der Text kommt aus der Richtung, in die man blättert |
+| Anfang, Züge, Ende | Drei Bildschirme, sie blenden ineinander über |
+| Zug zum nächsten | Die Seite blendet als Ganzes über. Auf dem Brett steht erst die Lage davor, dann wird der Zug gespielt, dann erscheinen Pfeile |
 | Frage angetippt | Der Knopf färbt sich zur Nachricht, die Karte fährt hoch, bis die ganze Antwort zu lesen ist |
-| Neue Nachricht | gleitet von der Seite dessen herein, der spricht |
-| Fortschritt | Die Zahl zählt weiter |
+| Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |
 
 ## Bildschirme
 
@@ -84,7 +85,7 @@ Jede Bewegung erklärt einen Wechsel, sonst entfällt sie. Mit „Bewegung reduz
 - **Start:** Brettstatus (ohne Brett nur „Brett verbinden“, verbunden Name und Akku), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Gegen Maia 1500 spielen“, darunter letzte Partien.
 - **Neue Partie:** Umschalter Maia/Stockfish, Stärke als großer Wert mit Regler, Modellwahl bei Maia, Farbe (Weiß, Zufall, Schwarz), Hauptaktion.
 - **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann.
-- **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich Spieler und Gegner, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“.
+- **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich „Du“ und „Gegner“, darunter Details mit Engine und Spielstärke, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“.
 - **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
 - **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
 - Beide Analysen haben unten dieselbe Leiste: „Zurück“ und „Nächstes Highlight“, am Anfang „Erstes Highlight“. Keine Pfeiltasten. Nur die vollständige Analyse hat dazu den Schalter „Nur Highlights“ (Standard an), ohne ihn heißt es „Nächster Zug“ bzw. „Erster Zug“. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.

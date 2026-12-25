@@ -65,13 +65,3 @@ extension View {
     /// Antwortmöglichkeiten des Nutzers stehen auf seiner Seite.
     func onUserSide() -> some View { frame(maxWidth: .infinity, alignment: .trailing) }
 }
-
-extension AnyTransition {
-    /// Jede Nachricht kommt von der Seite dessen, der spricht.
-    static func fromCoach(isReduced: Bool) -> AnyTransition { sliding(isReduced ? 0 : -24) }
-    static func fromUser(isReduced: Bool) -> AnyTransition { sliding(isReduced ? 0 : 24) }
-
-    private static func sliding(_ x: CGFloat) -> AnyTransition {
-        .asymmetric(insertion: .opacity.combined(with: .offset(x: x)), removal: .opacity)
-    }
-}

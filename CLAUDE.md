@@ -6,6 +6,7 @@
 - Swift 6 mit strikter Nebenläufigkeit. Kein `@unchecked Sendable` ohne Kommentar, warum es sicher ist. Kein `try!` und kein `!` auf Laufzeitdaten.
 - Oberflächentexte und Kommentare auf Deutsch, Bezeichner auf Englisch. Kommentare nur, wo das Warum nicht im Code steht.
 - Gestaltung: `docs/DESIGN.md`, besonders „Nicht erlaubt“. Vor Arbeit an der Oberfläche den Skill `impeccable` laden (Ziel ist `ios`, Produktfakten in `PRODUCT.md`). Geänderte Bildschirme vor dem Pull-Request mit `/impeccable critique` anhand der CI-Screenshots prüfen, Bewegungen mit dem Agent `impeccable-motion-reviewer`.
+- Rückmeldung zu einer einzelnen Stelle: erst fragen, welcher Grundsatz aus `docs/DESIGN.md` dahintersteckt, dann alle Bildschirme danach prüfen. Lieber einen Grundsatz schärfen als eine Regel ergänzen.
 - Coach-Texte: Züge mit `MovePhrase` beugen, nie `MoveWording.text` in einen Satz setzen. Wer einen besseren Zug nennt, nennt den Grund (`LocalCoach.betterAdvice`).
 - Zwischenstände und offene Fragen als kurzer Kommentar ins eigene Issue, nicht in neue Dateien.
 - Fremdcode nur mit GPL-3.0-verträglicher Lizenz, Eintrag in `THIRD_PARTY.md`.

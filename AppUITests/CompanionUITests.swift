@@ -128,7 +128,8 @@ final class CompanionUITests: XCTestCase {
     private func openReview(_ app: XCUIApplication) {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maia 1500' AND label CONTAINS 'Verloren'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
-        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        // Ganz unten gehört der Rand dem System, ein Tipp auf eine halb sichtbare Zeile ginge ins Leere.
+        for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         row.tap()
         let guided = app.buttons["Mit dem Coach durchgehen"]
         XCTAssertTrue(guided.waitForExistence(timeout: 10))
@@ -142,6 +143,10 @@ final class CompanionUITests: XCTestCase {
         let app = launch()
         openReview(app)
         shoot("08-auswertung-uebersicht")
+        app.swipeUp()
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Details"].exists)
+        shoot("08b-auswertung-details")
         app.buttons["Mit dem Coach durchgehen"].tap()
         let first = app.buttons["Erstes Highlight"], next = app.buttons["Nächstes Highlight"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
@@ -172,10 +177,22 @@ final class CompanionUITests: XCTestCase {
         sleep(2)
         shoot("10b-coach-besserer-zug")
         // Die Karte fährt so weit hoch, dass die ganze Antwort über der Leiste steht.
-        XCTAssertLessThan(toggle.frame.maxY, next.frame.minY)
+        XCTAssertLessThan(toggle.frame.maxY, next.frame.minY - 16)
         toggle.tap()
         XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
-        for _ in 0..<6 where next.exists { next.tap() }
+        // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
+        var asked = 0
+        for _ in 0..<6 where next.exists {
+            next.tap()
+            guard better.waitForExistence(timeout: 2) else { continue }
+            XCTAssertEqual(card.label, "Ganzes Brett zeigen")
+            better.tap()
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            sleep(1)
+            XCTAssertLessThan(toggle.frame.maxY, app.buttons["Zurück"].frame.minY - 16)
+            asked += 1
+        }
+        XCTAssertGreaterThan(asked, 0)
         app.buttons["Zum Abschluss"].tap()
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
         sleep(1)
@@ -188,6 +205,45 @@ final class CompanionUITests: XCTestCase {
             XCTAssertTrue(first.waitForExistence(timeout: 5), way)
             app.navigationBars.buttons.firstMatch.tap()
         }
+    }
+
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Seitenwechsel mit Knöpfen in der Kopfleiste, dann der Rundgang mit dem Coach.
+    func testMotion() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        openReview(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        openReview(app)
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        let next = app.buttons["Nächstes Highlight"], back = app.buttons["Zurück"], card = app.buttons["karte"]
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+        sleep(1)
+        app.buttons["Erstes Highlight"].tap()
+        for button in [next, next, back, card, next, back] {
+            sleep(2)
+            button.tap()
+        }
+        let better = app.buttons["Was wäre besser gewesen?"]
+        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
+        better.tap()
+        sleep(2)
+        while next.exists { next.tap(); sleep(2) }
+        app.buttons["Zum Abschluss"].tap()
+        sleep(1)
+        app.buttons["Fertig"].tap()
+        sleep(1)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        sleep(1)
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        XCTAssertTrue(button(app, "Partie auswerten").waitForExistence(timeout: 5))
+        sleep(1)
+        button(app, "Partie auswerten").tap()
+        sleep(2)
     }
 
     /// Klassische Analyse: Schrittweite umschalten, Coach dazuholen, Zug aus der Tabelle wählen.
@@ -261,7 +317,7 @@ final class CompanionUITests: XCTestCase {
         burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")
-        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY)
+        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY - 16)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Vollständige Analyse"].tap()
         XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))

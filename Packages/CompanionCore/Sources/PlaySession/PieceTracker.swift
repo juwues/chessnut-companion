@@ -13,7 +13,18 @@ public struct PieceTracker: Equatable, Sendable {
 
     public init(_ placement: Placement) { update(to: placement) }
 
+    /// Mehr anders als nach einem Zug. Glitten dabei mehrere Figuren zugleich, sähe man nur Gewimmel.
+    public func isJump(to placement: Placement) -> Bool {
+        let left = tokens.count { placement[$0.square] == nil }
+        let arrived = placement.pieces.filter { square, piece in !tokens.contains { $0.square == square && $0.piece == piece } }.map(\.piece)
+        // Ein Zug ändert höchstens drei Felder, nur die Rochade vier.
+        guard left + arrived.count > 3 else { return false }
+        let isCastling = left == 2 && Set(arrived.map(\.kind)) == [.king, .rook] && Set(arrived.map(\.side)).count == 1
+        return !isCastling
+    }
+
     public mutating func update(to placement: Placement) {
+        let isJump = isJump(to: placement)
         var kept: [Token] = [], loose: [Token] = []
         for token in tokens {
             if placement[token.square] == token.piece { kept.append(token) } else { loose.append(token) }
@@ -23,7 +34,7 @@ public struct PieceTracker: Equatable, Sendable {
             let match = loose.firstIndex { $0.piece == piece }
                 // Umwandlung und ihr Zurücknehmen
                 ?? loose.firstIndex { $0.piece.side == piece.side && ($0.piece.kind == .pawn || piece.kind == .pawn) && abs($0.square.file - square.file) <= 1 }
-            if let match {
+            if let match, !isJump {
                 var token = loose.remove(at: match)
                 token.piece = piece
                 token.square = square

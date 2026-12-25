@@ -62,12 +62,12 @@ struct IntroView: View {
             }
         }
         .frame(minHeight: 44)
-        .animation(.snappy(duration: 0.25), value: step)
+        .animation(.page, value: step)
     }
 
     @ViewBuilder private var footer: some View {
         if let next = Step(rawValue: step.rawValue + 1) {
-            MainBar(title: "Weiter", symbol: "arrow.right") { withAnimation { step = next } }
+            MainBar(title: "Weiter", symbol: "arrow.right") { withAnimation(.page) { step = next } }
         } else {
             VStack(spacing: 4) {
                 MainBar(piece: Piece(.white, .knight), title: "Erste Partie spielen", subtitle: "Gegen \(model.settings.opponent.displayName)") {
@@ -119,7 +119,8 @@ private struct WelcomePage: View {
 
     var body: some View {
         BoardView(placement: Self.game?.placement ?? .start, lit: Set(["e7", "e5"].compactMap { Square($0) }))
-            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 320) }
+            .boardFrame()
+            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.68, 340) }
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
         IntroTitle(title: "Spiel am echten Brett", text: "Dein elektronisches Schachbrett bekommt einen Gegner, der zu dir passt, und einen Coach, der mitdenkt.")
@@ -143,7 +144,8 @@ private struct BoardPage: View {
         }
         if model.hub.state.isConnected {
             BoardView(placement: model.hub.livePlacement ?? .start, lit: model.hub.litSquares)
-                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.62, 320) }
+                .boardFrame()
+                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.68, 340) }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Stellung auf deinem Brett")

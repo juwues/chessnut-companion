@@ -22,7 +22,7 @@ struct GameView: View {
             content.onChange(of: coachHeight) {
                 // Reicht der Platz auch mit kleinem Brett nicht, zählt die neue Nachricht.
                 guard session.talk != nil, roomForBoard < smallestBoard else { return }
-                withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("coach") }
+                withAnimation(.page) { scroll.scrollTo("coach") }
             }
         }
     }
@@ -51,9 +51,10 @@ struct GameView: View {
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves, onMove: move)
+                    .boardFrame()
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
-                    .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: boardWidth)
+                    .animation(reduceMotion ? nil : .page, value: boardWidth)
                 playerRow(session.playerSide, name: "Du", isThinking: false).padding(.horizontal, 16)
                 below.padding(.horizontal, 16).padding(.top, 4)
             }
@@ -68,7 +69,8 @@ struct GameView: View {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    if !session.game.isOver { Toggle("Live-Coach", isOn: $settings.liveCoach) }
+                    // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
+                    if !session.game.isOver { Toggle("Live-Coach", isOn: $settings.liveCoach).toggleStyle(.automatic) }
                     if session.game.isOver {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     } else {
@@ -191,7 +193,7 @@ struct GameView: View {
             VStack(alignment: .leading, spacing: 12) {
                 // Steht der Zug schon als Anweisung fürs echte Brett da, reicht das.
                 if boardInstruction == nil {
-                    MoveLabel(MoveWording(last), detail: last.side == session.playerSide ? "Du" : session.record.opponent.displayName)
+                    MoveLabel(MoveWording(last), detail: last.side == session.playerSide ? "Du" : "Gegner")
                 }
                 MoveStrip(game: session.game)
             }

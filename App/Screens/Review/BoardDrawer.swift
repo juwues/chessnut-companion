@@ -3,19 +3,24 @@ import PlaySession
 import SwiftUI
 
 /// Brett oben, Text darunter auf einer Karte, die sich hochziehen lässt wie in Apples Karten-App.
+/// Das Brett liegt dahinter wie ein Gegenstand: Die Karte verdeckt es, es wird nie beschnitten.
 ///
 /// Alles ist ein einziger Scrollbereich: Die ersten Punkte schieben die Karte über das Brett, danach rollt der Text.
 /// So braucht es keine eigene Geste, und VoiceOver, Tastatur und Schwung verhalten sich wie überall.
 struct BoardDrawer<Board: View, Content: View>: View {
     /// Ohne Brett füllt die Karte den Bildschirm.
     var showsBoard = true
-    /// Bleiben im Ausschnitt, wenn die Karte oben ist. Das wichtigste Feld zuerst.
+    /// Bleiben sichtbar, wenn die Karte oben ist. Das wichtigste Feld zuerst.
     var focus: [Square]
+    /// So viele Reihen lässt die Karte oben frei. Bleiben es auf einer Seite gleich viele, rührt sich der Text nicht, wenn das Brett einen anderen Zug zeigt.
+    var rows: Double
     var bottom: Side
     /// Wechselt er, beginnt der Text wieder oben. Die Karte bleibt, wo der Nutzer sie hingezogen hat.
     var page: AnyHashable?
     /// Lage einer neuen Antwort in `.drawerText`. Erscheint sie, fährt die Karte hoch, bis sie ganz zu lesen ist.
     var answer: CGRect?
+    /// Oberkante eines Abschnitts in `.drawerText`, der stehen bleiben soll, wenn der Text darüber höher oder niedriger wird.
+    var steady: CGFloat?
     @ViewBuilder var board: Board
     @ViewBuilder var content: Content
 
@@ -25,11 +30,14 @@ struct BoardDrawer<Board: View, Content: View>: View {
     @State private var pending: CGFloat?
     /// Weiter lässt sich gerade nicht rollen.
     @State private var limit: CGFloat = 0
+    /// Freie Höhe über der Karte, nach der sich die Länge des Inhalts richtet. Folgt mit Verzögerung.
+    @State private var settledStrip: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static var gap: CGFloat { 8 }
     private static var lip: CGFloat { 28 }
+    private static var corner: CGFloat { 22 }
     /// So weit läuft der Text unter der Kante aus. In Ruhe muss er darunter beginnen.
     private static var fade: CGFloat { 10 }
 
@@ -44,12 +52,16 @@ struct BoardDrawer<Board: View, Content: View>: View {
         GeometryReader { proxy in
             // Auf kleinen iPhones muss unter dem Brett die erste Nachricht samt Antwortknopf Platz haben.
             let share = typeSize.isAccessibilitySize ? 0.34 : 0.48
-            let side = min(proxy.size.width * 0.76, proxy.size.height * share, 420)
-            let stage = showsBoard ? side + 2 * Self.gap : 0
+            let side = min(proxy.size.width * 0.76, proxy.size.height * share, 420) - 2 * BoardFrame.rim
+            let around = 2 * (BoardFrame.rim + Self.gap)
+            let stage = showsBoard ? side + around : 0
             // Bei sehr großer Schrift zählt jede Zeile, dann darf das Brett ganz weichen.
-            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * BoardWindow.rows(for: focus) / 8 + 2 * Self.gap
+            let strip = !showsBoard || typeSize.isAccessibilitySize ? 0 : side * rows / 8
             let travel = stage - strip
-            let height = max(strip, stage - offset)
+            // Rückt die Karte mit der Seite nach unten, führt das Rollen Kante und Text gemeinsam. Eine eigene Fahrt der Kante liefe dem Text nach.
+            let settled = min(strip, settledStrip)
+            // Bleibt der Text beim Stöbern stehen, rollt nichts. Dann fährt die Kante allein.
+            let height = max(steady == nil ? settled : strip, stage - offset)
             ZStack(alignment: .top) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -59,7 +71,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                             .padding(.top, Self.lip + Self.fade)
                             .padding(.bottom, 16)
                             .coordinateSpace(.drawerText)
-                            .frame(maxWidth: .infinity, minHeight: proxy.size.height - strip, alignment: .topLeading)
+                            .frame(maxWidth: .infinity, minHeight: proxy.size.height - settled, alignment: .topLeading)
                             .background(Color.ground)
                             .overlay(alignment: .top) { if showsBoard { grip(isRaised: offset > travel / 2, travel: travel) } }
                     }
@@ -80,30 +92,40 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     limit = $1
                     startPending()
                 }
-                VStack(spacing: 0) {
-                    window(side: side, height: height - 2 * Self.gap)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: max(0, height))
-                        .background(Color.stage.ignoresSafeArea(edges: .top))
-                    lip
+                ZStack(alignment: .top) {
+                    stand(side: side, height: height, room: max(height, strip))
+                    lip.offset(y: height)
                 }
+                // Verdeckt die Karte einen Teil, rückt das Brett mit der Seite zum nächsten Zug.
+                .animation(reduceMotion ? nil : .page, value: focus)
                 // Wischen auf dem Brett bewegt die Karte.
                 .allowsHitTesting(false)
             }
             .onChange(of: Cue(page: page, answer: answer, travel: travel)) { old, new in
                 let isRaised = old.travel > 0 && offset > old.travel / 2
                 if new.page != old.page {
-                    pending = nil
-                    scroll(to: isRaised ? new.travel : 0)
+                    // Erst wenn die neue Seite steht: Vorher fehlt dem Inhalt vielleicht noch Höhe, und die Fahrt begänne mit einem Satz.
+                    pending = isRaised ? new.travel : nil
+                    if pending == nil { scroll(to: 0) } else { startPending() }
                 } else if let answer = new.answer, answer.height != old.answer?.height {
                     // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
                     pending = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
                     startPending()
-                } else if new.travel != old.travel, isRaised {
-                    // Der Ausschnitt wurde höher oder niedriger, der Text bleibt an der Kante stehen.
+                } else if new.travel != old.travel, isRaised, steady == nil || offset < new.travel {
+                    // Die Karte liegt höher oder tiefer, der Text bleibt an ihrer Kante stehen.
                     scroll(to: max(0, offset + new.travel - old.travel))
                 }
+            }
+            .task(id: strip) {
+                // Liegt die Karte auf der neuen Seite tiefer, wird der Inhalt erst kürzer, wenn sie dort ist. Sonst spränge der Text voraus.
+                if strip > settledStrip { try? await Task.sleep(for: .milliseconds(500)) }
+                if !Task.isCancelled { settledStrip = strip }
+            }
+            .onChange(of: steady) { old, new in
+                // Ohne Fahrt, sonst sähe man den Sprung, den sie ausgleicht.
+                guard let old, let new, offset >= travel - 1 else { return }
+                position.scrollTo(y: max(travel, offset + new - old))
             }
         }
         // Unter der Leiste am unteren Rand geht die Karte weiter.
@@ -113,38 +135,62 @@ struct BoardDrawer<Board: View, Content: View>: View {
     private func startPending() {
         guard let target = pending, limit >= target - 1 else { return }
         pending = nil
-        scroll(to: target)
+        // Der Scrollbereich darunter erfährt die neue Höhe erst nach diesem Durchlauf. Steht er schon am alten Ende,
+        // endete die Fahrt sonst, bevor sie beginnt.
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            scroll(to: target)
+        }
     }
 
     private func scroll(to y: CGFloat) {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.45)) { position.scrollTo(y: y) }
+        withAnimation(reduceMotion ? nil : .page) { position.scrollTo(y: y) }
     }
 
-    @ViewBuilder private func window(side: CGFloat, height: CGFloat) -> some View {
-        let height = max(0, height)
-        let window = BoardWindow(side: side, height: height, around: focus, bottom: bottom)
-        board
+    /// Brett auf seinem Grund, bis unter die runden Ecken der Karte.
+    /// `room`: Höhe, die das Brett am Ende der Fahrt hat. Danach richtet sich der Ausschnitt, sonst schrumpfte das Brett unterwegs.
+    private func stand(side: CGFloat, height: CGFloat, room: CGFloat) -> some View {
+        let window = BoardWindow(side: side, inset: BoardFrame.rim + Self.gap, height: room, around: focus, bottom: bottom)
+        return board
             .frame(width: side, height: side)
+            .boardFrame()
+            .padding(.top, Self.gap)
             .scaleEffect(window.scale, anchor: .top)
-            .offset(y: -window.top)
-            .frame(width: side * window.scale, height: min(side * window.scale, height), alignment: .top)
-            .clipShape(.rect(cornerRadius: 6))
-            // Helle Felder haben fast die Farbe des Hintergrunds.
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.outline.opacity(0.45), lineWidth: 1) }
-            .opacity(showsBoard ? 1 : 0)
+            .offset(y: -window.shift)
+            // Bei sehr großer Schrift weicht das Brett ganz, dann soll hinter den Ecken nichts hervorschauen.
+            .opacity(showsBoard ? min(1, height / 24) : 0)
             .accessibilityHidden(!showsBoard || height < side / 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: height + Self.corner, alignment: .top)
+            .background(showsBoard ? Color.stage : .ground)
+            .overlay(alignment: .top) { header }
+            // Unten endet es unter der Karte, sonst läge es auf dem Text. Nach oben läuft es unter die Kopfleiste.
+            .mask { Rectangle().padding(.top, -Self.headroom) }
+    }
+
+    /// Mehr als jede Statuszeile samt Kopfleiste.
+    private static var headroom: CGFloat { 200 }
+
+    /// Rückt das Brett nach oben, läuft es unter der Kopfleiste weich aus. Der Titel bleibt lesbar.
+    private var header: some View {
+        VStack(spacing: 0) {
+            showsBoard ? Color.stage : .ground
+            LinearGradient(colors: showsBoard ? [.stage, .stage.opacity(0)] : [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 12)
+        }
+        .frame(height: Self.headroom)
+        // Endet in der Luft über der obersten Reihe, die zu sehen sein muss.
+        .offset(y: 4 - Self.headroom)
     }
 
     /// Obere Kante der Karte. Sie liegt über dem Text, der darunter verschwindet.
     private var lip: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: Self.corner, topTrailingRadius: Self.corner, style: .continuous)
         return shape
             .fill(Color.ground)
             .frame(height: Self.lip)
             .overlay {
                 Capsule().fill(Color.outline).frame(width: 36, height: 5).opacity(showsBoard ? 0.7 : 0)
             }
-            .background(alignment: .top) { Color.stage.frame(height: 22) }
             // Der Text soll unter der Kante auslaufen, nicht abgeschnitten wirken.
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Self.fade).offset(y: Self.fade)

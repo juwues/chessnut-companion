@@ -6,48 +6,65 @@ import SwiftUI
 
 /// Der Coach führt durch die Highlights der Partie: ein Gedanke je Zug, ohne Zugtabelle.
 ///
-/// Anfang, Züge und Ende sind dieselbe Karte. Beim ersten Zug gleitet sie nach unten und gibt das Brett frei.
+/// Anfang und Ende füllen den Bildschirm. Dazwischen bleiben Brett und Karte stehen, nur ihr Inhalt wechselt.
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
+    @State private var page = Page()
     /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
     @State private var hasAskedForBetter = false
     @State private var showsBetter = false
     @State private var isAsking = false
-    /// Eingefroren beim Betreten eines Zugs, damit Claudes Fassung nicht beim Lesen den Text austauscht.
-    @State private var moment: CoachMoment?
-    /// Was gerade zu sehen ist. Folgt dem Rundgang mit einer Bewegung.
-    @State private var stop = ReviewTour.Stop.start
-    @State private var isGoingBack = false
-    /// Der letzte Wechsel begann am Anfang oder Ende, wo kein Brett zu sehen ist.
-    @State private var comesFromEdge = true
     /// Lage von Frage und Antwort auf der Karte.
     @State private var answerFrame: CGRect?
-    @Namespace private var coachStage
+
+    /// Eine Seite des Rundgangs, festgehalten beim Betreten. So beschreibt die alte Seite beim Überblenden weiter ihren
+    /// eigenen Zug, und Claudes Fassung tauscht nicht beim Lesen den Text aus.
+    private struct Page {
+        var stop = ReviewTour.Stop.start
+        /// Zählt die Wechsel, damit die neuere Seite oben liegt.
+        var turn = 0
+        var ply = 0
+        var move: ReviewedMove?
+        var highlight: Highlight?
+        var moment: CoachMoment?
+        var advice: String?
+    }
 
     var body: some View {
-        BoardDrawer(showsBoard: showsBoard, focus: session.focus(on: moment, showsBetter: showsBetter), bottom: session.record.playerSide,
-                    page: AnyHashable(stop), answer: answerFrame) {
-            ReviewBoard(session: session, moment: moment, showsBetter: showsBetter)
-        } content: {
-            // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
-            ZStack(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 16) {
-                    switch stop {
-                    case .start: opening
-                    case .end: closing
-                    case .move: step
+        let played = session.focus(ply: page.ply, moment: page.moment, showsBetter: false)
+        let better = session.focus(ply: page.ply, moment: page.moment, showsBetter: true)
+        // Der Stapel hält die Leiste fest. Hinge sie direkt am Scrollbereich, blendete sie mit ihm über und blitzte dabei auf.
+        ZStack {
+            BoardDrawer(showsBoard: showsBoard, focus: showsBetter ? better : played,
+                        rows: max(BoardWindow.rows(for: played), BoardWindow.rows(for: better)),
+                        bottom: session.record.playerSide, page: AnyHashable(page.stop), answer: answerFrame) {
+                if showsBoard { ReviewBoard(session: session, ply: page.ply, moment: page.moment, showsBetter: showsBetter) }
+            } content: {
+                // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
+                ZStack(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        switch page.stop {
+                        case .start: opening
+                        case .end: closing
+                        case .move: step
+                        }
                     }
+                    // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln, auch der Coach nicht.
+                    // Der Grund reicht über den ganzen Schirm, auch wenn die neue Seite kürzer ist.
+                    .background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }
+                    .compositingGroup()
+                    .id(page.stop)
+                    .zIndex(Double(page.turn))
+                    .transition(.page)
                 }
-                .id(stop)
-                .transition(turn)
             }
-            .overlay(alignment: .topLeading) { if !reduceMotion { TravellingCoach(stage: coachStage, mood: mood) } }
+            // Als ein Bild, sonst schimmert beim Überblenden das ganze Brett durch die Karte.
+            .compositingGroup()
+            .id(showsBoard)
+            .transition(.opacity)
         }
-        // Bei reduzierter Bewegung blendet die Karte über, statt zu gleiten.
-        .id(reduceMotion && showsBoard)
-        .transition(.opacity)
         .safeAreaBar(edge: .bottom, spacing: 0) {
             if !isAsking { TourControls(session: session, finishTitle: "Fertig") { dismiss() } }
         }
@@ -61,63 +78,30 @@ struct GuidedReviewView: View {
             session.requestReport()
         }
         .onDisappear { session.tour.restart() }
-        .onChange(of: session.tour.stop, initial: true) { old, new in
-            isGoingBack = order(new) < order(old)
-            comesFromEdge = old == .start || old == .end
-            withAnimation(.smooth(duration: reduceMotion ? 0.2 : 0.5)) {
-                stop = new
+        .onChange(of: session.tour.stop, initial: true) { _, stop in
+            withAnimation(.page) {
+                page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
+                            moment: session.shownMoment, advice: session.betterAdvice)
                 showsBetter = false
                 hasAskedForBetter = false
                 answerFrame = nil
-                moment = session.shownMoment
             }
         }
     }
 
-    private var showsBoard: Bool { if case .move = stop { true } else { false } }
-
-    /// Der Text zum nächsten Zug kommt von rechts, zurück geht es von links.
-    /// Bewegt sich die ganze Karte, wartet er, bis die Figur an ihrem Platz ist.
-    private var turn: AnyTransition {
-        if reduceMotion { return .opacity }
-        let removal = AnyTransition.opacity.animation(.easeOut(duration: 0.15))
-        guard showsBoard, !comesFromEdge else {
-            return .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.25).delay(0.2)), removal: removal)
-        }
-        return .asymmetric(insertion: .opacity.combined(with: .offset(x: isGoingBack ? -32 : 32)), removal: removal)
-    }
-
-    private var mood: CoachMood {
-        switch stop {
-        case .start: session.reportState == .loading ? .thinking : .calm
-        case .move: session.shownHighlight?.kind.mood ?? .calm
-        case .end: .pleased
-        }
-    }
-
-    /// Platz für die wandernde Figur, oder die Figur selbst, wenn sie nicht wandern soll.
-    private var figureStage: Namespace.ID? { reduceMotion ? nil : coachStage }
-
-    private func order(_ stop: ReviewTour.Stop) -> Int {
-        switch stop {
-        case .start: -1
-        case .move(let index): index
-        case .end: .max
-        }
-    }
+    private var showsBoard: Bool { if case .move = page.stop { true } else { false } }
 
     // MARK: - Anfang und Ende
 
     @ViewBuilder private var opening: some View {
-        CoachBubble(style: .large, mood: mood, title: "Gehen wir deine Partie durch") {
+        CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: "Gehen wir deine Partie durch") {
             // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
             if let summary = session.claudeReport?.summary, summary != session.verdict?.text {
-                CoachParagraphs(summary).transition(.opacity)
+                CoachParagraphs(summary)
             }
             Text(outlook).fixedSize(horizontal: false, vertical: true)
         }
-        .environment(\.coachStage, figureStage)
-        .animation(.easeInOut(duration: 0.3), value: session.claudeReport)
+        .animation(.page, value: session.claudeReport)
         switch session.reportState {
         case .loading:
             Label { Text("Die Erklärungen werden noch ausführlicher. Du kannst schon loslegen.") } icon: { ProgressView().controlSize(.small) }
@@ -158,24 +142,22 @@ struct GuidedReviewView: View {
     }
 
     @ViewBuilder private var closing: some View {
-        CoachBubble(style: .large, mood: mood, title: "Das nimmst du mit") {
+        CoachBubble(style: .large, mood: .pleased, title: "Das nimmst du mit") {
             CoachParagraphs(session.report?.training ?? "")
         }
-        .environment(\.coachStage, figureStage)
-        QuestionSection(session: session, isAsking: $isAsking)
+        QuestionSection(session: session, ply: page.ply, isAsking: $isAsking)
     }
 
     // MARK: - Ein Zug
 
     @ViewBuilder private var step: some View {
-        if let move = session.shownMove {
-            MoveHeading(session: session, move: move)
-            CoachBubble(style: .guide, mood: mood, title: session.bubbleTitle(moment)) {
-                CoachParagraphs(moment?.message.text ?? "")
+        if let move = page.move {
+            MoveHeading(session: session, move: move, highlight: page.highlight)
+            CoachBubble(style: .guide, mood: page.highlight?.kind.mood ?? .calm, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
+                CoachParagraphs(page.moment?.message.text ?? "")
             }
-            .environment(\.coachStage, figureStage)
-            if let advice = session.betterAdvice { better(advice) }
-            QuestionSection(session: session, isAsking: $isAsking)
+            if let advice = page.advice { better(advice) }
+            QuestionSection(session: session, ply: page.ply, isAsking: $isAsking)
         }
     }
 
@@ -184,21 +166,20 @@ struct GuidedReviewView: View {
     private func better(_ advice: String) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             SuggestedQuestion(text: Self.betterQuestion, isAsked: hasAskedForBetter) {
-                withAnimation(.smooth(duration: 0.4)) {
+                withAnimation(.page) {
                     hasAskedForBetter = true
                     showsBetter = true
                 }
             }
             if hasAskedForBetter {
-                CoachBubble(mood: .pleased) { CoachParagraphs(advice) }
-                    // Erst wenn das Eingabefeld Platz gemacht hat, sonst liegen beide übereinander.
-                    .transition(.fromCoach(isReduced: reduceMotion).animation(.smooth(duration: 0.25).delay(0.2)))
-                Button(showsBetter ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") {
-                    withAnimation(.smooth(duration: 0.3)) { showsBetter.toggle() }
+                VStack(alignment: .leading, spacing: 16) {
+                    CoachBubble(mood: .pleased) { CoachParagraphs(advice) }
+                    Button(showsBetter ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") { showsBetter.toggle() }
+                        .buttonStyle(.compact)
+                        .onUserSide()
                 }
-                .buttonStyle(.compact)
-                .onUserSide()
-                .transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.3)))
+                // Erst wenn das Eingabefeld Platz gemacht hat, sonst liegen beide übereinander.
+                .transition(.opacity.animation(.easeOut(duration: 0.25).delay(0.15)))
             }
         }
         .onGeometryChange(for: CGRect?.self) { [hasAskedForBetter] in
