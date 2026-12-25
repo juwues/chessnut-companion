@@ -696,7 +696,9 @@ final class CompanionUITests: XCTestCase {
         button(app, "Neue Partie").tap()
         let limit = button(app, "Bedenkzeit")
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
-        app.swipeUp()
+        // Ein Wischen aus der Mitte träfe den Stärkeregler, der hält die Seite fest.
+        app.staticTexts["Deine Farbe"].press(forDuration: 0.05, thenDragTo: app.staticTexts["Hobbyspieler"])
+        XCTAssertLessThan(limit.frame.maxY, button(app, "Partie starten").frame.minY)
         shoot("76-bedenkzeit")
         limit.tap()
         app.buttons["10 Min. + 5 Sek. je Zug"].tap()

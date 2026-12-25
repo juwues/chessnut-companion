@@ -64,7 +64,7 @@ struct ClockView: View {
     }
 
     private func line(_ text: String) -> some View {
-        Text(text).font(.headline).lineLimit(2).minimumScaleFactor(0.8).accessibilityIdentifier("uhr-status")
+        Text(text).font(.title3.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8).accessibilityIdentifier("uhr-status")
     }
 
     private var tools: some View {
@@ -113,7 +113,7 @@ private struct ClockFace: View {
                         .fixedSize()
                         .frame(width: proxy.size.width, height: proxy.size.height)
                 }
-                Text(lastMove?.text ?? " ").font(.headline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(lastMove?.text ?? " ").font(.title3.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
