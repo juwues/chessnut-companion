@@ -36,7 +36,7 @@ struct HandoverView: View {
             }
             .screen()
             .safeAreaBar(edge: .bottom) {
-                OpponentStartBar(draft: draft, title: "Computer übernimmt", subtitle: "Die Partie geht genau hier weiter", action: handOver).padding(16)
+                OpponentStartBar(draft: draft, title: "Computer übernimmt", subtitle: "Ab dieser Stellung", action: handOver).padding(16)
             }
             .ignoresSafeArea(.keyboard)
             .navigationTitle("Computer spielt weiter")

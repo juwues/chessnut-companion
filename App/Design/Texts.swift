@@ -102,7 +102,7 @@ extension OpponentConfig? {
 extension Handover {
     /// `next`: wer die Seite danach spielt, `nil` für einen Menschen.
     func text(next: OpponentConfig?) -> String {
-        "Ab Zug \(ply / 2 + 1) spielt \(next == nil ? "ein Mensch" : "der Computer") \(side == .white ? "Weiß" : "Schwarz")"
+        "\(side == .white ? "Weiß" : "Schwarz"): \(next == nil ? "Mensch" : "Computer") ab Zug \(ply / 2 + 1)"
     }
 }
 

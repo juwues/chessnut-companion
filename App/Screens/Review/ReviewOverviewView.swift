@@ -18,8 +18,10 @@ struct ReviewOverviewView: View {
                 if record.isTwoPlayer { viewpoint }
                 statement
                 if let review = record.review {
-                    ComparisonTable(own: review.stats(for: side), other: review.stats(for: side.opposite),
-                                    ownName: record.name(of: side), otherName: record.name(of: side.opposite))
+                    // Zu zweit bleibt Weiß links, sonst tauschten beim Umschalten die Spalten.
+                    let first = record.isTwoPlayer ? .white : side
+                    ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
+                                    ownName: record.name(of: first), otherName: record.name(of: first.opposite))
                     DetailSection(rows: details)
                 }
             }

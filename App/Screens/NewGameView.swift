@@ -44,7 +44,7 @@ struct NewGameView: View {
     private func kindTile(_ title: String, _ symbol: String, isTwo: Bool) -> some View {
         ChoiceTile(isSelected: isTwoPlayer == isTwo) { isTwoPlayer = isTwo } content: {
             VStack(spacing: 6) {
-                Image(systemName: symbol).font(.title3.weight(.medium)).frame(height: 24).accessibilityHidden(true)
+                Image(systemName: symbol).font(.title3.weight(.medium)).frame(minHeight: 24).accessibilityHidden(true)
                 Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
             }
             .foregroundStyle(Color.ink)
