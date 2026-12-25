@@ -52,16 +52,16 @@ struct GuidedReviewView: View {
                         }
                     }
                     // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln, auch der Coach nicht.
-                    // Die neue liegt deckend auf der alten, die erst danach verschwindet: Sonst wäre auf halbem Weg alles durchsichtig,
-                    // auch die Coach-Figur, die ja stehen bleibt.
                     // Der Grund reicht über den ganzen Schirm, auch wenn die neue Seite kürzer ist.
                     .background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }
                     .compositingGroup()
                     .id(page.stop)
                     .zIndex(Double(page.turn))
-                    .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeIn(duration: 0.15).delay(0.2))))
+                    .transition(.page)
                 }
             }
+            // Als ein Bild, sonst schimmert beim Überblenden das ganze Brett durch die Karte.
+            .compositingGroup()
             .id(showsBoard)
             .transition(.opacity)
         }

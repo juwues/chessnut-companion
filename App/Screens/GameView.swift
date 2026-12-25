@@ -69,7 +69,8 @@ struct GameView: View {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    if !session.game.isOver { Toggle("Live-Coach", isOn: $settings.liveCoach) }
+                    // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
+                    if !session.game.isOver { Toggle("Live-Coach", isOn: $settings.liveCoach).toggleStyle(.automatic) }
                     if session.game.isOver {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     } else {

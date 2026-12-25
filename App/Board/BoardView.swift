@@ -46,6 +46,12 @@ struct BoardView: View {
             let side = min(proxy.size.width, proxy.size.height), cell = side / 8
             ZStack(alignment: .topLeading) {
                 ground(cell)
+                // Blendet mit den Figuren, sonst wäre der nächste Zug markiert, bevor die Stellung wechselt.
+                trace(cell)
+                    .id(lastMove)
+                    .transition(.opacity)
+                    .animation(.page, value: lastMove)
+                    .zIndex(0.5)
                 pieces(cell)
                 AnnotationLayer(annotation: annotation, bottom: bottom)
                     .id(annotation)
@@ -61,7 +67,12 @@ struct BoardView: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 6))
-        .onAppear { tracker = PieceTracker(placement) }
+        .onAppear {
+            // Das Brett kommt fertig aufgestellt mit seiner Seite, die Figuren blenden nicht erst ein.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { tracker = PieceTracker(placement) }
+        }
         .onChange(of: placement) { _, new in
             // Ein Zug gleitet, eine ganz andere Stellung blendet über.
             let isJump = tracker.isJump(to: new)
@@ -79,9 +90,6 @@ struct BoardView: View {
             for square in Square.allCases {
                 let rect = self.rect(square, cell)
                 context.fill(Path(rect), with: .color(square.isLight ? .lightSquare : .darkSquare))
-                if square == lastMove?.from || square == lastMove?.to {
-                    context.fill(Path(rect), with: .color(Color(red: 0.96, green: 0.84, blue: 0.36).opacity(0.42)))
-                }
                 if square == selected { context.fill(Path(rect), with: .color(.white.opacity(0.45))) }
                 if square == checkedKing {
                     context.fill(Path(rect), with: .radialGradient(Gradient(colors: [Self.checkRed, Self.checkRed.opacity(0)]),
@@ -96,6 +104,16 @@ struct BoardView: View {
                     ? Path(ellipseIn: rect.insetBy(dx: cell * 0.35, dy: cell * 0.35))
                     : Path(ellipseIn: rect.insetBy(dx: cell * 0.05, dy: cell * 0.05)).strokedPath(.init(lineWidth: cell * 0.08))
                 context.fill(shape, with: .color(.black.opacity(0.22)))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Start und Ziel des letzten Zugs. Leuchtet dort eine LED, genügt sie.
+    private func trace(_ cell: CGFloat) -> some View {
+        Canvas { context, _ in
+            for square in [lastMove?.from, lastMove?.to].compactMap({ $0 }) where !lit.contains(square) {
+                context.fill(Path(rect(square, cell)), with: .color(Color(red: 0.96, green: 0.84, blue: 0.36).opacity(0.42)))
             }
         }
         .accessibilityHidden(true)
