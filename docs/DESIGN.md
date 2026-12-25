@@ -84,7 +84,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 
 - **Einführung:** vier kurze Schritte, je eine Überschrift, ein Satz, eine Hauptaktion.
 - **Start:** Brettstatus (ohne Brett nur „Brett verbinden“, verbunden Name und Akku), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Neue Partie“, darunter letzte Partien.
-- **Neue Partie:** Umschalter „Spielt menschlicher“ (Maia) und „Spielt exakter“ (Stockfish) mit einem Satz zur Spielweise, Stärke als großer Wert mit Regler, Farbe (Weiß, Zufall, Schwarz), Details mit Engine und Modell, Hauptaktion.
+- **Neue Partie:** Umschalter „Spielt menschlicher“ (Maia) und „Spielt exakter“ (Stockfish) mit einem Satz zur Spielweise, Stärke in Worten mit einem Satz zur Wirkung, darunter die Elo-Zahl (antippen und genau eingeben) und der Regler, Farbe (Weiß, Zufall, Schwarz), Details mit Engine und Modell, Hauptaktion.
 - **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann.
 - **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich „Du“ und „Gegner“, darunter Details mit Engine und Spielstärke, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“.
 - **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.

@@ -2,10 +2,15 @@ import Analysis
 import ChessDomain
 import EngineKit
 
+/// Genau zwei zur Wahl: gründlich oder günstig. Die Schachfakten liefert in beiden Fällen die Engine.
 public enum ClaudeModel: String, Codable, Sendable, CaseIterable, Hashable {
-    case opus = "claude-opus-5-6"
     case sonnet = "claude-sonnet-5-6"
     case haiku = "claude-haiku-5-5"
+
+    public static let standard = ClaudeModel.sonnet
+
+    /// Gespeicherte Wahl. Modelle, die nicht mehr angeboten werden, weichen dem Standard.
+    public init(stored: String?) { self = stored.flatMap(Self.init(rawValue:)) ?? .standard }
 }
 
 /// Stufen wie bei einem guten Trainer: erst fragen, dann zeigen.

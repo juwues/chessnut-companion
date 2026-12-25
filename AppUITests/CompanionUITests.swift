@@ -364,6 +364,39 @@ final class CompanionUITests: XCTestCase {
         shoot("14-gegen-stockfish")
     }
 
+    /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.
+    func testStrength() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.staticTexts["Hobbyspieler"].waitForExistence(timeout: 5))
+        app.sliders["Stärke"].adjust(toNormalizedSliderPosition: 1)
+        XCTAssertTrue(button(app, "Elo 2600").waitForExistence(timeout: 5))
+        shoot("35-staerke-oben")
+        typeElo(app, "837")
+        XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
+        // „Spielt exakter“ beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
+        app.buttons["Spielt exakter"].tap()
+        XCTAssertTrue(button(app, "Elo 1320").waitForExistence(timeout: 5))
+        app.buttons["Spielt menschlicher"].tap()
+        XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
+        app.buttons["Spielt exakter"].tap()
+        typeElo(app, "900", screenshot: "36-elo-eingeben")
+        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit „Spielt menschlicher“."].waitForExistence(timeout: 5))
+        shoot("37-elo-angepasst")
+    }
+
+    private func typeElo(_ app: XCUIApplication, _ number: String, screenshot: String? = nil) {
+        button(app, "Elo").tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        let old = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + number)
+        if let screenshot { shoot(screenshot) }
+        app.alerts.buttons["Übernehmen"].tap()
+    }
+
     /// Erster Start: durch die Einführung bis zur Partiewahl, danach erscheint sie nur noch auf Wunsch.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
@@ -390,7 +423,7 @@ final class CompanionUITests: XCTestCase {
         button(app, "Erste Partie spielen").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         // Die Stärke aus der Einführung ist übernommen.
-        XCTAssertTrue(app.staticTexts["1200"].exists)
+        XCTAssertTrue(button(app, "Elo 1200").exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.staticTexts["Brett"].waitForExistence(timeout: 5))

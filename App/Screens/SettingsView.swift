@@ -61,9 +61,17 @@ struct SettingsView: View {
                 Section {
                     Toggle("Live-Coach", isOn: $settings.liveCoach)
                     if model.hasClaudeKey {
-                        Picker("Modell", selection: $settings.claudeModel) {
-                            ForEach(ClaudeModel.allCases, id: \.self) { Text($0.title).tag($0) }
+                        Picker("Claude im Coach", selection: $settings.claudeModel) {
+                            ForEach(ClaudeModel.allCases, id: \.self) { item in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title)
+                                    Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                                }
+                                .tag(item)
+                            }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
                         Button("Schlüssel entfernen", role: .destructive) { keyFailed = !model.setClaudeKey("") }
                             .buttonStyle(.compact)
                     } else {

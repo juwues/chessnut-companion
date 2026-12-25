@@ -48,13 +48,13 @@ func opening() -> ChessGame {
     try! ChessGame(moves: ["e2e4", "e7e5"].map { ChessMove(uci: $0)! })
 }
 
-func coach(_ http: FakeHTTP, model: ClaudeModel = .opus, key: String? = "sk-geheim") -> ClaudeCoach {
+func coach(_ http: FakeHTTP, model: ClaudeModel = .standard, key: String? = "sk-geheim") -> ClaudeCoach {
     ClaudeCoach(apiKey: { key }, model: { model }, http: http, analyzer: FakeAnalyzer())
 }
 
 let openingEvaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(35), pv: ["g1f3", "b8c6"], depth: 12)])
 
-func hints(_ http: FakeHTTP, model: ClaudeModel = .opus, key: String? = "sk-geheim") async throws -> HintSet {
+func hints(_ http: FakeHTTP, model: ClaudeModel = .standard, key: String? = "sk-geheim") async throws -> HintSet {
     try await coach(http, model: model, key: key).hints(
         following: CoachMessage(text: "Was fehlt noch?"), for: opening(), evaluation: openingEvaluation, player: .white, playerElo: 1200)
 }
@@ -78,7 +78,7 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect(request.value(forHTTPHeaderField: "anthropic-beta") == "server-side-fallback-2026-07-01")
         #expect(request.timeoutInterval == 120)
         let body = await http.body(0)
-        #expect(body["model"] as? String == "claude-opus-5-6")
+        #expect(body["model"] as? String == "claude-sonnet-5-6")
         #expect(body["fallbacks"] as? String == "default")
         #expect(body["max_tokens"] as? Int == 16000)
         for key in ["temperature", "top_p", "thinking", "tool_choice", "stream"] { #expect(body[key] == nil) }
@@ -88,6 +88,12 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect((body["system"] as? String)?.contains("Schachtrainer") == true)
         #expect(body["tools"] == nil)
         #expect(body["cache_control"] == nil)
+    }
+
+    @Test func storedModel() {
+        #expect(ClaudeModel(stored: nil) == .sonnet)
+        #expect(ClaudeModel(stored: "claude-opus-5-6") == .sonnet)
+        #expect(ClaudeModel(stored: "claude-haiku-5-5") == .haiku)
     }
 
     @Test func haikuWithoutFallback() async throws {
@@ -274,7 +280,7 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect(await http.body(0)["tools"] == nil)
     }
 
-    /// Julius' Beispiel: „Lxd5 im 14. Zug“ versteht ohne Brett niemand.
+    /// Aus einem Praxistest: „Lxd5 im 14. Zug“ versteht ohne Brett niemand.
     @Test(arguments: ["Entscheidend war Lxd5 im 14. Zug.", "Der Läufer auf d5 hat gefehlt.", ""])
     func summaryWithNotationIsReplaced(summary: String) async throws {
         let result = try await coach(FakeHTTP([report(summary: summary, title: "Fehler auf e2", text: "Der Turm nach b6 fehlt.")]))
