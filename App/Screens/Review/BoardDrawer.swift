@@ -19,6 +19,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
     var page: AnyHashable?
     /// Lage einer neuen Antwort in `.drawerText`. Erscheint sie, fährt die Karte hoch, bis sie ganz zu lesen ist.
     var answer: CGRect?
+    /// Oberkante eines Abschnitts in `.drawerText`, der stehen bleiben soll, wenn der Text darüber höher oder niedriger wird.
+    var steady: CGFloat?
     @ViewBuilder var board: Board
     @ViewBuilder var content: Content
 
@@ -97,17 +99,23 @@ struct BoardDrawer<Board: View, Content: View>: View {
             .onChange(of: Cue(page: page, answer: answer, travel: travel)) { old, new in
                 let isRaised = old.travel > 0 && offset > old.travel / 2
                 if new.page != old.page {
-                    pending = nil
-                    scroll(to: isRaised ? new.travel : 0)
+                    // Liegt die Karte auf der neuen Seite höher, muss der Inhalt erst wachsen, sonst bliebe sie auf halbem Weg stehen.
+                    pending = isRaised && new.travel > old.travel ? new.travel : nil
+                    if pending == nil { scroll(to: isRaised ? new.travel : 0) } else { startPending() }
                 } else if let answer = new.answer, answer.height != old.answer?.height {
                     // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
                     pending = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
                     startPending()
-                } else if new.travel != old.travel, isRaised {
+                } else if new.travel != old.travel, isRaised, steady == nil || offset < new.travel {
                     // Die Karte liegt höher oder tiefer, der Text bleibt an ihrer Kante stehen.
                     scroll(to: max(0, offset + new.travel - old.travel))
                 }
+            }
+            .onChange(of: steady) { old, new in
+                // Ohne Fahrt, sonst sähe man den Sprung, den sie ausgleicht.
+                guard let old, let new, offset >= travel - 1 else { return }
+                position.scrollTo(y: max(travel, offset + new - old))
             }
         }
         // Unter der Leiste am unteren Rand geht die Karte weiter.
