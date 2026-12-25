@@ -4,7 +4,7 @@ import PlaySession
 import SwiftUI
 
 extension View {
-    /// Holzrahmen, das Aussehen jedes Bretts in der App. Getrennt vom Brett, weil er in der Auswertung um einen Ausschnitt liegt.
+    /// Holzrahmen, das Aussehen jedes Bretts in der App.
     func boardFrame() -> some View {
         padding(BoardFrame.rim).background { BoardFrame() }
     }

@@ -10,7 +10,7 @@ import SwiftUI
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
-    /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Ausschnitt und Text lesen nur hier, nie direkt aus der Sitzung.
+    /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
     /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
     @State private var hasAskedForBetter = false
@@ -33,8 +33,11 @@ struct GuidedReviewView: View {
     }
 
     var body: some View {
-        BoardDrawer(showsBoard: showsBoard, focus: session.focus(ply: page.ply, moment: page.moment, showsBetter: showsBetter), bottom: session.record.playerSide,
-                    page: AnyHashable(page.stop), answer: answerFrame) {
+        let played = session.focus(ply: page.ply, moment: page.moment, showsBetter: false)
+        let better = session.focus(ply: page.ply, moment: page.moment, showsBetter: true)
+        BoardDrawer(showsBoard: showsBoard, focus: showsBetter ? better : played,
+                    rows: max(BoardWindow.rows(for: played), BoardWindow.rows(for: better)),
+                    bottom: session.record.playerSide, page: AnyHashable(page.stop), answer: answerFrame) {
             if showsBoard { ReviewBoard(session: session, ply: page.ply, moment: page.moment, showsBetter: showsBetter) }
         } content: {
             // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.

@@ -4,7 +4,7 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 
 ## Grundsätze
 
-1. **Das Brett zuerst.** In der Partie volle Breite, nichts liegt darüber. In der Auswertung zählt die Erklärung: Dort liegt der Text auf einer Karte, die sich über das Brett ziehen lässt. Der Zug, um den es geht, bleibt im Ausschnitt.
+1. **Das Brett zuerst.** In der Partie volle Breite, nichts liegt darüber. In der Auswertung zählt die Erklärung: Dort liegt der Text auf einer Karte, die sich über das Brett ziehen lässt. Das Brett ist ein Gegenstand: Es bleibt quadratisch und gerahmt, wird verdeckt statt beschnitten, rückt so weit, dass der Zug zu sehen bleibt, und wird erst kleiner, wenn das nicht reicht.
 2. **Gleiches sieht überall gleich aus.** Für jedes Element gibt es einen Baustein, ob Brett, Knopf oder Abschnitt. Wer abweicht, braucht einen Grund, der im Bildschirm liegt. Eine Hauptaktion je Bildschirm.
 3. **Alltagssprache zuerst, Technik in die Details.** Kurz, konkret, du-Form. Vorn steht, was jemand ohne Vorwissen braucht: „Gegner“, „Läufer schlägt den Turm auf d5“. Engine, Elo und Kürzel („Lxd5“) stehen leise daneben oder in einem Abschnitt am Ende, außer man wählt sie dort gerade aus.
 4. **Bewegung erklärt einen Zusammenhang.** Dasselbe Element darf sich verwandeln. Neuer Inhalt kommt als eine ruhige Einheit. Verschiedenes wechselt mit klarem Schnitt.
