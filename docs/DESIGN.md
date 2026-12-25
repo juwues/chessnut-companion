@@ -54,6 +54,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Schachbrett, immer im Holzrahmen | `BoardView` mit `.boardFrame()` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Frage `SuggestedQuestion`, Antwortknöpfe `.compact` mit `.onUserSide()` |
+| Werkzeug während der Partie | `ToolButton` |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer` |
 
@@ -84,8 +85,9 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 
 - **Einführung:** vier kurze Schritte, je eine Überschrift, ein Satz, eine Hauptaktion.
 - **Start:** Brettstatus (ohne Brett nur „Brett verbinden“, verbunden Name und Akku), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Neue Partie“, darunter letzte Partien.
-- **Neue Partie:** zwei Kacheln „Gegen Computer“ und „Zu zweit“. Zu zweit folgen nur Farbe und Live-Coach. Gegen den Computer: Umschalter „Spielt menschlicher“ (Maia) und „Spielt exakter“ (Stockfish) mit einem Satz zur Spielweise, Stärke in Worten mit einem Satz zur Wirkung, darunter die Elo-Zahl (antippen und genau eingeben) und der Regler, Farbe (Weiß, Zufall, Schwarz), Details mit Engine und Modell, Hauptaktion.
-- **Partie:** Gegnerzeile, Brett, Spielerzeile, Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann. Zu zweit heißen die Seiten „Weiß“ und „Schwarz“ statt „Du“ und „Gegner“, weil beide auf denselben Bildschirm schauen. Die Übergabe zwischen Mensch und Computer steht unter „Mehr“.
+- **Neue Partie:** zwei Kacheln „Gegen Computer“ und „Zu zweit“. Zu zweit folgen nur Farbe, Bedenkzeit und Live-Coach. Gegen den Computer: Umschalter „Spielt menschlicher“ (Maia) und „Spielt exakter“ (Stockfish) mit einem Satz zur Spielweise, Stärke in Worten mit einem Satz zur Wirkung, darunter die Elo-Zahl (antippen und genau eingeben) und der Regler, Farbe (Weiß, Zufall, Schwarz), Bedenkzeit als eine Zeile, Details mit Engine und Modell, Hauptaktion.
+- **Partie:** Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann. Zu zweit heißen die Seiten „Weiß“ und „Schwarz“ statt „Du“ und „Gegner“, weil beide auf denselben Bildschirm schauen. Die Übergabe zwischen Mensch und Computer steht unter „Mehr“.
+- **Schachuhr, Partie im Querformat:** zwei gleich große Flächen, die laufende grün gefüllt, in den letzten 30 Sekunden rot. Ziffern so groß wie möglich, auf beiden Seiten gleich. Ist die Zeit einer Seite um, bleibt ihre Fläche rot. Darunter eine Zeile mit dem, was gerade zu tun ist, und die Werkzeuge Zum Brett, Anhalten, Tauschen. Kein Brett.
 - **Computer spielt weiter:** Fenster aus denselben Bausteinen wie „Neue Partie“: für wen, Spielweise, Stärke, Details, Hauptaktion.
 - **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich „Du“ und „Gegner“, darunter Details mit Engine und Spielstärke, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“. Zu zweit steht darüber „Der Coach spricht mit“ und die Wahl zwischen Weiß und Schwarz.
 - **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.

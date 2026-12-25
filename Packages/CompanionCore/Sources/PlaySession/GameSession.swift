@@ -22,7 +22,10 @@ public final class GameSession: Identifiable {
 
     public private(set) var record: GameRecord
     public private(set) var game: ChessGame
-    public private(set) var phase: Phase = .playerToMove
+    public private(set) var phase: Phase = .playerToMove { didSet { updateClock() } }
+    public private(set) var clock: GameClock
+    /// Von Hand angehalten. Der nächste Zug lässt die Uhr weiterlaufen.
+    public private(set) var isClockHeld = false
     public private(set) var talk: CoachTalk?
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public private(set) var hintFailed = false
@@ -49,6 +52,8 @@ public final class GameSession: Identifiable {
     @ObservationIgnored private var thinking: Task<Void, Never>?
     @ObservationIgnored private var talking: Task<Void, Never>?
     @ObservationIgnored private var isRefining = false
+    @ObservationIgnored private var isInBackground = false
+    @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var evaluations: [(position: EnginePosition, task: Task<PositionEvaluation?, Never>)] = []
     @ObservationIgnored private var mistake: (facts: MoveFacts, isConcrete: Bool)?
     /// Züge, zu denen der Coach schon etwas gesagt hat. Wer sie trotzdem spielt, hat sich entschieden.
@@ -64,6 +69,7 @@ public final class GameSession: Identifiable {
         self.record = record
         id = record.id
         game = try record.game()
+        clock = record.clock ?? GameClock()
         self.opponent = opponent
         self.analyzer = analyzer
         self.coach = coach
@@ -98,6 +104,10 @@ public final class GameSession: Identifiable {
         evaluations.forEach { $0.task.cancel() }
         evaluations = []
         board?.detach()
+        stopClock()
+        guard !game.isOver, !game.moves.isEmpty else { return }
+        record.clock = clock
+        onChange(record)
     }
 
     @discardableResult
@@ -105,6 +115,7 @@ public final class GameSession: Identifiable {
         let before = game
         guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
         endTalk()
+        finishClockMove()
         changed(since: before)
         return true
     }
@@ -165,6 +176,64 @@ public final class GameSession: Identifiable {
     public func retryOpponent() {
         guard case .opponentFailed = phase else { return }
         advance()
+    }
+
+    // MARK: - Uhr
+
+    public func holdClock() {
+        isClockHeld = true
+        updateClock()
+    }
+
+    public func releaseClock() {
+        isClockHeld = false
+        updateClock()
+    }
+
+    /// Solange die App nicht zu sehen ist, läuft keine Zeit ab.
+    public func setInBackground(_ isInBackground: Bool) {
+        self.isInBackground = isInBackground
+        updateClock()
+    }
+
+    /// Es läuft die Zeit der Seite, die gerade ziehen kann. Vor dem ersten Zug steht die Uhr, da sitzt noch nicht jeder.
+    private var clockSide: Side? {
+        guard !isClockHeld, !isInBackground, !game.moves.isEmpty, !game.isOver else { return nil }
+        return switch phase {
+        case .playerToMove, .opponentThinking: game.sideToMove
+        case .settingUp, .coachInterrupts, .opponentFailed, .over: nil
+        }
+    }
+
+    private func updateClock() {
+        guard clock.running != clockSide else { return }
+        clock.run(clockSide, now: .now)
+        expiry?.cancel()
+        guard let deadline = clock.deadline else { return }
+        expiry = Task { [weak self] in
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            if !Task.isCancelled { self?.checkTime() }
+        }
+    }
+
+    private func finishClockMove() {
+        guard let side = game.lastMove?.side else { return }
+        isClockHeld = false
+        clock.finishMove(side)
+    }
+
+    private func stopClock() {
+        expiry?.cancel()
+        clock.run(nil, now: .now)
+    }
+
+    private func checkTime() {
+        guard let side = clock.running, clock.hasExpired(side, now: .now) else { return }
+        thinking?.cancel()
+        stopClock()
+        game.loseOnTime(side)
+        endTalk()
+        changed()
     }
 
     // MARK: - Coach
@@ -326,6 +395,7 @@ public final class GameSession: Identifiable {
         record.moves = game.moves.map(\.move)
         record.lastMoveAt = Date()
         record.outcome = game.outcome
+        record.clock = clock.stopped(now: .now)
         record.tidyHandovers()
         onChange(record)
         advance(since: before)
@@ -348,7 +418,7 @@ public final class GameSession: Identifiable {
             return
         }
         phase = .opponentThinking
-        let pause = thinkTime.duration(for: game)
+        let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + pause
         guard let before, isLiveCoachOn(isTwoPlayer) else { return letOpponentMove(notBefore: earliest) }
         thinking = Task { [weak self, game] in
@@ -384,6 +454,7 @@ public final class GameSession: Identifiable {
             phase = .opponentFailed("Die Engine hat einen ungültigen Zug geliefert.")
             return
         }
+        finishClockMove()
         changed()
     }
 

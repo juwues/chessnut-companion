@@ -4,8 +4,8 @@ import ChessDomain
 public struct Verdict: Hashable, Sendable {
     /// Wie die Partie verlaufen ist, aus Sicht des Spielers.
     public enum Story: Sendable, Hashable, CaseIterable {
-        case steadyWin, comeback, closeWin, winByEarlyResignation
-        case gaveAwayWin, oneMistake, outplayed, resignedEarly
+        case steadyWin, comeback, closeWin, winByEarlyResignation, winOnTime
+        case gaveAwayWin, oneMistake, outplayed, resignedEarly, lostOnTime
         case evenDraw, missedWinDraw, savedDraw
     }
 
@@ -25,10 +25,12 @@ extension GameReview {
         case .comeback: ("Stark zurückgekommen", "Du standest zwischendurch auf Verlust und hast die Partie noch gedreht.")
         case .closeWin: ("Knapp gewonnen", "Es ging hin und her, am Ende hattest du die besseren Antworten.")
         case .winByEarlyResignation: ("Gewonnen durch Aufgabe", "In der Schlussstellung war für deinen Gegner noch etwas drin.")
+        case .winOnTime: ("Gewonnen auf Zeit", "In der Schlussstellung war für deinen Gegner noch etwas drin.")
         case .gaveAwayWin: ("Da war mehr drin", "Du standest zwischendurch klar besser. Der Vorteil ging \(when) verloren.")
         case .oneMistake: ("Ein Moment hat entschieden", "Die Partie war offen, bis sie \(when) durch einen einzigen Zug gekippt ist.")
         case .outplayed: ("Zug um Zug verloren", "Es lag nicht an einem einzelnen Zug. Dein Gegner kam nach und nach in Vorteil.")
         case .resignedEarly: ("Zu früh aufgegeben", "In der Schlussstellung war für dich noch etwas drin.")
+        case .lostOnTime: ("Die Zeit hat entschieden", "In der Schlussstellung war für dich noch etwas drin.")
         case .evenDraw: ("Ausgeglichene Partie", "Keiner von euch kam entscheidend in Vorteil.")
         case .missedWinDraw: ("Remis mit Gewinnchancen", "Du standest zwischendurch klar besser. Der Vorteil ging \(when) verloren.")
         case .savedDraw: ("Remis gerettet", "Du standest zwischendurch auf Verlust und hast dich noch ins Remis gerettet.")
@@ -41,10 +43,16 @@ extension GameReview {
         // Die Schlussstellung ist bei einer Niederlage immer schlecht und sagt nichts über den Verlauf.
         let worst = chances.dropLast().min() ?? 50
         guard let winner = outcome?.winner else { return best >= 75 ? .missedWinDraw : worst <= 25 ? .savedDraw : .evenDraw }
-        // Wer noch etwas in der Hand hatte und aufgibt, schenkt den Sieg her. Der Verlauf erklärt ihn dann nicht.
-        if winner == player, case .win(_, .resignation) = outcome, let last = chances.last, last <= 70 { return .winByEarlyResignation }
+        // Wer noch etwas in der Hand hatte und aufgibt oder keine Zeit mehr hat, schenkt den Sieg her. Der Verlauf erklärt ihn dann nicht.
+        if winner == player, let last = chances.last, last <= 70 {
+            if case .win(_, .resignation) = outcome { return .winByEarlyResignation }
+            if case .win(_, .timeout) = outcome { return .winOnTime }
+        }
         if winner == player { return worst <= 25 ? .comeback : worst < 40 ? .closeWin : .steadyWin }
-        if case .win(_, .resignation) = outcome, let last = chances.last, last >= 30 { return .resignedEarly }
+        if let last = chances.last, last >= 30 {
+            if case .win(_, .resignation) = outcome { return .resignedEarly }
+            if case .win(_, .timeout) = outcome { return .lostOnTime }
+        }
         if best >= 75 { return .gaveAwayWin }
         let losses = moves.filter { $0.side == player }.sorted { $0.winLoss > $1.winLoss }
         guard let biggest = losses.first, biggest.winLoss >= 20, biggest.winBefore >= 40 else { return .outplayed }

@@ -64,6 +64,8 @@ final class AppSettings {
     var playsTwoPlayer: Bool { didSet { store(playsTwoPlayer, "game.twoPlayer") } }
     var side: SideChoice { didSet { store(side, "game.side") } }
     var opponentPace: OpponentPace { didSet { store(opponentPace, "game.pace") } }
+    /// Schachuhr für neue Partien, `nil` ohne Limit.
+    var timeControl: TimeControl? { didSet { store(timeControl, "game.timeControl") } }
     var showsLegalTargets: Bool { didSet { store(showsLegalTargets, "board.legalTargets") } }
     /// Auswertung springt von Highlight zu Highlight statt von Zug zu Zug.
     var highlightsOnly: Bool { didSet { store(highlightsOnly, "review.highlightsOnly") } }
@@ -91,6 +93,7 @@ final class AppSettings {
         playsTwoPlayer = read("game.twoPlayer", false)
         side = read("game.side", .white)
         opponentPace = read("game.pace", .natural)
+        timeControl = read("game.timeControl", nil)
         showsLegalTargets = read("board.legalTargets", false)
         highlightsOnly = read("review.highlightsOnly", true)
         blinksOpponentMove = read("board.blink", false)

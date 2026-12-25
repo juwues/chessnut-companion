@@ -13,11 +13,13 @@ struct NewGameView: View {
     }
 
     var body: some View {
+        @Bindable var settings = model.settings
         ScrollView {
             VStack(spacing: 24) {
                 kind
                 if !isTwoPlayer { OpponentPicker(draft: $draft) }
                 sideChoice
+                TimeControlRow(selection: $settings.timeControl)
                 if isTwoPlayer { liveCoach } else { OpponentDetails(draft: $draft) }
             }
             .padding(16)
@@ -104,6 +106,6 @@ struct NewGameView: View {
     private func start() {
         model.settings.playsTwoPlayer = isTwoPlayer
         if !isTwoPlayer { model.settings.opponent = draft.config }
-        model.startGame(isTwoPlayer ? nil : draft.config, side: model.settings.side.resolve())
+        model.startGame(isTwoPlayer ? nil : draft.config, side: model.settings.side.resolve(), timeControl: model.settings.timeControl)
     }
 }
