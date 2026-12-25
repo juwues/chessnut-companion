@@ -26,6 +26,8 @@ public final class ReviewSession {
 
     public private(set) var record: GameRecord
     public let game: ChessGame
+    /// Aus wessen Sicht Fazit, Highlights und Coach sprechen. Zu zweit umschaltbar.
+    public private(set) var side: Side
     public private(set) var state: State
     public private(set) var reportState: ReportState
     public private(set) var answers: [Answer] = []
@@ -44,7 +46,7 @@ public final class ReviewSession {
     public private(set) var verdict: Verdict?
     public var summary: String? { claudeReport?.summary ?? verdict?.text }
     /// Ein Bericht in überholter Sprache zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
-    public var claudeReport: CoachReport? { record.report.flatMap { $0.isUpToDate ? $0 : nil } }
+    public var claudeReport: CoachReport? { record[reportFor: side].flatMap { $0.isUpToDate ? $0 : nil } }
     public var isAnswering: Bool { answers.last.map { $0.message == nil && $0.error == nil } ?? false }
 
     private let reviewer: GameReviewer
@@ -53,14 +55,19 @@ public final class ReviewSession {
     @ObservationIgnored private var comments: [Int: CoachMessage] = [:]
     @ObservationIgnored private var advice: [Int: String] = [:]
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    /// Coach-Texte und Rückfragen aus der gezeigten Sicht.
+    @ObservationIgnored private var reportTasks: [Task<Void, Never>] = []
 
     public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
         let game = try record.game()
         var record = record
-        if let review = record.review { record.report = record.report?.withoutBetterMoves(review, in: game) }
+        if let review = record.review {
+            for side in Side.allCases { record[reportFor: side] = record[reportFor: side]?.withoutBetterMoves(review, in: game) }
+        }
         self.record = record
         self.game = game
+        side = record.playerSide
         tour = ReviewTour(moveCount: record.moves.count, highlights: [])
         highlights = []
         state = record.review == nil ? .idle : .done
@@ -71,15 +78,33 @@ public final class ReviewSession {
         prepareTour()
     }
 
+    /// Zeigt dieselbe Partie aus Sicht des anderen. Gerechnet wird nichts neu, Claude nur gefragt, wenn der Coach geöffnet wird.
+    public func look(from side: Side) {
+        guard record.isHuman(side), side != self.side else { return }
+        self.side = side
+        comments = [:]
+        advice = [:]
+        answers = []
+        localReport = nil
+        // Was noch unterwegs ist, gilt der anderen Sicht. Eine laufende Auswertung gehört beiden und läuft weiter.
+        reportTasks.forEach { $0.cancel() }
+        reportTasks = []
+        reportState = claudeReport == nil ? .idle : .done
+        prepareTour()
+    }
+
     private func prepareTour() {
         guard let review = record.review else { return }
-        highlights = review.highlights(for: record.playerSide)
-        verdict = review.verdict(for: record.playerSide, in: game)
+        highlights = review.highlights(for: side)
+        verdict = review.verdict(for: side, in: game)
         tour = ReviewTour(moveCount: game.moves.count, highlights: highlights.map(\.ply), highlightsOnly: tour.highlightsOnly)
         // Die Motivsuche spielt viele Varianten durch und würde den Hauptthread spürbar aufhalten.
-        let game = game, side = record.playerSide
+        let game = game, side = side
         let work = Task.detached(priority: .userInitiated) { LocalCoach.report(for: game, review: review, player: side) }
-        tasks.append(Task { [weak self] in self?.localReport = await work.value })
+        reportTasks.append(Task { [weak self] in
+            let report = await work.value
+            if !Task.isCancelled { self?.localReport = report }
+        })
     }
 
     /// Zug, der zur gezeigten Stellung geführt hat.
@@ -101,7 +126,7 @@ public final class ReviewSession {
 
     private func comment(on ply: Int, _ review: GameReview) -> CoachMessage {
         if let known = comments[ply] { return known }
-        let comment = LocalCoach.comment(on: ply, of: review, in: game, player: record.playerSide)
+        let comment = LocalCoach.comment(on: ply, of: review, in: game, player: side)
         comments[ply] = comment
         return comment
     }
@@ -122,7 +147,7 @@ public final class ReviewSession {
     public var betterAdvice: String? {
         guard betterMove != nil, let review = record.review else { return nil }
         if let known = advice[ply] { return known }
-        let text = LocalCoach.betterAdvice(on: ply - 1, of: review, in: game, player: record.playerSide)
+        let text = LocalCoach.betterAdvice(on: ply - 1, of: review, in: game, player: side)
         advice[ply] = text
         return text
     }
@@ -136,7 +161,7 @@ public final class ReviewSession {
     public func startReview() {
         guard state == .idle || state == .failed else { return }
         state = .running(0)
-        let game = game, reviewer = reviewer, elo = record.opponent.referenceElo
+        let game = game, reviewer = reviewer, elo = record.referenceElo
         let (steps, progress) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
         tasks.append(Task { [weak self] in
             for await value in steps {
@@ -162,16 +187,17 @@ public final class ReviewSession {
     public func requestReport() {
         guard let coach, let review = record.review, claudeReport == nil, !highlights.isEmpty, reportState != .loading else { return }
         reportState = .loading
-        let game = game, side = record.playerSide, elo = record.opponent.referenceElo
-        tasks.append(Task { [weak self] in
+        let game = game, side = side, elo = record.referenceElo
+        reportTasks.append(Task { [weak self] in
             do {
                 let report = try await coach.report(for: game, review: review, player: side, playerElo: elo)
                 guard let self, !Task.isCancelled else { return }
-                self.record.report = report
+                self.record[reportFor: side] = report
                 self.reportState = .done
                 self.onChange(self.record)
             } catch {
-                self?.reportState = Task.isCancelled ? .idle : .failed(error as? CoachError ?? .unusableAnswer)
+                guard !Task.isCancelled else { return }
+                self?.reportState = .failed(error as? CoachError ?? .unusableAnswer)
             }
         })
     }
@@ -184,19 +210,20 @@ public final class ReviewSession {
             answer.message.map { CoachExchange(question: answer.question, answer: $0.text) }
         }
         answers.append(Answer(id: id, ply: ply, question: question))
-        let side = record.playerSide, elo = record.opponent.referenceElo
-        tasks.append(Task { [weak self] in
+        let side = side, elo = record.referenceElo
+        reportTasks.append(Task { [weak self] in
             do {
                 let message = try await coach.answer(question, about: position, player: side, playerElo: elo, history: history)
-                self?.answers[id].message = message
+                if !Task.isCancelled { self?.answers[id].message = message }
             } catch {
-                self?.answers[id].error = error as? CoachError ?? .unusableAnswer
+                if !Task.isCancelled { self?.answers[id].error = error as? CoachError ?? .unusableAnswer }
             }
         })
     }
 
     public func cancel() {
-        tasks.forEach { $0.cancel() }
-        tasks = []
+        (tasks + reportTasks).forEach { $0.cancel() }
+        (tasks, reportTasks) = ([], [])
+        if reportState == .loading { reportState = .idle }
     }
 }
