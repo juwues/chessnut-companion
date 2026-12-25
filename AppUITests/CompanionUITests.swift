@@ -386,6 +386,54 @@ final class CompanionUITests: XCTestCase {
         shoot("37-elo-angepasst")
     }
 
+    /// Eine neue Partie verdrängt die unterbrochene nicht: Sie steht in der Liste, lässt sich fortsetzen und löschen.
+    func testInterruptedGames() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "d2")
+        tapSquare(app, "d4")
+        waitForPiece(app, "d4", "weißer Bauer")
+        waitForStatus(app, "Dein Zug")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
+        shoot("38-start-unterbrochen")
+        button(app, "Alle").tap()
+        let interrupted = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Unterbrochen'"))
+        XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(interrupted.count, 2)
+        shoot("39-partien-unterbrochen")
+        // Die ältere der beiden: Auf d5 steht der schwarze Bauer.
+        interrupted.element(boundBy: 1).tap()
+        waitForStatus(app, "Dein Zug")
+        waitForPiece(app, "d5", "schwarzer Bauer")
+        waitForPiece(app, "e4", "weißer Bauer")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
+        interrupted.element(boundBy: 1).swipeLeft()
+        XCTAssertTrue(app.buttons["Löschen"].waitForExistence(timeout: 5))
+        shoot("40-partie-loeschen")
+        app.buttons["Löschen"].tap()
+        let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: interrupted)
+        XCTAssertEqual(XCTWaiter.wait(for: [one], timeout: 5), .completed)
+    }
+
+    /// Mit Brett geht es erst weiter, wenn die Figuren wieder stehen. Das simulierte Brett holt die Züge nach.
+    func testResumeRestoresTheBoard() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "b1c3,c3b1,e2e4,d7d5")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Brett aufstellen", timeout: 5)
+        XCTAssertTrue(button(app, "Auf dem Bildschirm weiterspielen").exists)
+        shoot("41-brett-aufstellen")
+        waitForStatus(app, "Dein Zug")
+        XCTAssertFalse(app.staticTexts["brettanweisung"].exists)
+        shoot("42-brett-steht")
+    }
+
     private func typeElo(_ app: XCUIApplication, _ number: String, screenshot: String? = nil) {
         button(app, "Elo").tap()
         let field = app.alerts.textFields.firstMatch

@@ -21,14 +21,14 @@ struct HomeView: View {
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
-                                subtitle: "Zug \(game.moves.count / 2 + 1) gegen \(game.opponent.strength)") { model.resumeGame() }
+                                subtitle: "Zug \(game.moves.count / 2 + 1) gegen \(game.opponent.strength)") { model.resume(game) }
                         Button("Neue Partie") { model.path.append(.newGame) }.buttonStyle(.secondary)
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
                                 subtitle: "Zuletzt gegen \(model.settings.opponent.strength)") { model.path.append(.newGame) }
                     }
                 }
-                if !model.finishedGames.isEmpty { recentGames }
+                if !model.games.isEmpty { recentGames }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -55,7 +55,7 @@ struct HomeView: View {
         .padding(.bottom, 8)
     }
 
-    private var shown: GameRecord? { model.currentGame ?? model.finishedGames.first }
+    private var shown: GameRecord? { model.games.first }
     private var isLive: Bool { model.hub.state.isConnected && model.hub.livePlacement != nil }
 
     private var placement: Placement {
@@ -74,10 +74,11 @@ struct HomeView: View {
                     .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             }
             VStack(spacing: 0) {
-                ForEach(model.finishedGames.prefix(3)) { record in
-                    NavigationLink(value: Route.review(record.id)) { GameRow(record: record) }
-                        .buttonStyle(PressStyle())
-                    if record.id != model.finishedGames.prefix(3).last?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                let recent = model.games.prefix(3)
+                ForEach(recent) { record in
+                    GameLink(record: record)
+                        .contextMenu { Button("Löschen", systemImage: "trash", role: .destructive) { model.delete(record.id) } }
+                    if record.id != recent.last?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
                 }
             }
             .panel()
@@ -174,9 +175,15 @@ struct GameRow: View {
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
             Spacer()
-            Text(record.outcome?.title(for: record.playerSide) ?? "Läuft")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(record.outcome?.winner == record.playerSide ? Color.good : Color.inkMuted)
+            Group {
+                if let outcome = record.outcome {
+                    Text(outcome.title(for: record.playerSide))
+                        .foregroundStyle(outcome.winner == record.playerSide ? Color.good : Color.inkMuted)
+                } else {
+                    Label("Unterbrochen", systemImage: "pause.fill").labelIconToTitleSpacing(4)
+                }
+            }
+            .font(.subheadline.weight(.medium))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -185,7 +192,7 @@ struct GameRow: View {
     }
 
     private var detail: String {
-        let date = record.startedAt.formatted(.dateTime.day().month(.abbreviated))
+        let date = record.lastPlayedAt.formatted(.dateTime.day().month(.abbreviated))
         let count = (record.moves.count + 1) / 2
         return "\(date), \(count) \(count == 1 ? "Zug" : "Züge")"
     }

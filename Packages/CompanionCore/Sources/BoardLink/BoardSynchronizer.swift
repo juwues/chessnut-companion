@@ -37,6 +37,9 @@ public struct BoardSynchronizer: Sendable {
 
     public init(settings: Settings = .init()) { self.settings = settings }
 
+    /// Das Brett hat die aktuelle Stellung der Partie schon einmal gezeigt.
+    public var hasMatched: Bool { seenInSync }
+
     public var nextDeadline: ContinuousClock.Instant? {
         [settleDeadline, restDeadline].compactMap(\.self).min()
     }
@@ -85,7 +88,13 @@ public struct BoardSynchronizer: Sendable {
                 }
             }
         } else {
+            // Wird eine Partie fortgesetzt, darf für jede frühere Umwandlung weiter ein Bauer stehen.
+            // Für den letzten Zug gilt das erst nach der Ruhezeit, siehe `evaluate`.
             standIns = []
+            for (index, move) in newMoves.enumerated() {
+                standIns = Self.moved(standIns, by: move)
+                if move.promotion != nil, index < newMoves.count - 1 { standIns.insert(move.to) }
+            }
         }
 
         mustSync = old != nil && !isExtension

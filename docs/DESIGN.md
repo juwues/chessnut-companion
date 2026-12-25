@@ -90,5 +90,5 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 - **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
 - **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
 - Beide Analysen haben unten dieselbe Leiste: „Zurück“ und „Nächstes Highlight“, am Anfang „Erstes Highlight“. Keine Pfeiltasten. Nur die vollständige Analyse hat dazu den Schalter „Nur Highlights“ (Standard an), ohne ihn heißt es „Nächster Zug“ bzw. „Erster Zug“. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
-- **Partien:** Liste, nach Monat.
+- **Partien:** Liste nach Monat, zuletzt gespielte zuerst. Unterbrochene sind gekennzeichnet und öffnen das Brett, beendete die Auswertung. Löschen durch Wischen nach links, auf der Startseite durch langes Drücken.
 - **Einstellungen:** Brett, Partie, Engines (Modelle laden), Lichess, Coach, Darstellung, Lizenzen.

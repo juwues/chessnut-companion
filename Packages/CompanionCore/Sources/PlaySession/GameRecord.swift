@@ -27,6 +27,8 @@ extension OpponentConfig {
 public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var startedAt: Date
+    /// Zeitpunkt des letzten Zugs. Fehlt bei Partien aus älteren Fassungen.
+    public var lastMoveAt: Date?
     public var opponent: OpponentConfig
     public var playerSide: Side
     public var startFEN: String
@@ -48,6 +50,9 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     }
 
     public var isFinished: Bool { outcome != nil }
+    /// Angefangen, aber nicht zu Ende gespielt.
+    public var isInterrupted: Bool { !isFinished && !moves.isEmpty }
+    public var lastPlayedAt: Date { lastMoveAt ?? startedAt }
 
     public func game() throws -> ChessGame {
         var game = try ChessGame(startFEN: startFEN, moves: moves)
@@ -63,4 +68,14 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
             ("White", names.0), ("Black", names.1),
         ])
     }
+}
+
+extension Collection<GameRecord> {
+    /// Alles, was in der Partieliste steht, zuletzt gespielte zuerst.
+    public var played: [GameRecord] {
+        filter { $0.isFinished || $0.isInterrupted }.sorted { $0.lastPlayedAt > $1.lastPlayedAt }
+    }
+
+    /// Lädt zum Weiterspielen ein, solange danach keine andere Partie gespielt wurde.
+    public var current: GameRecord? { played.first.flatMap { $0.isInterrupted ? $0 : nil } }
 }

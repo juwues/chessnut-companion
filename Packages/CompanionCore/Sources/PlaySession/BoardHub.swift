@@ -32,6 +32,7 @@ public final class BoardHub {
     private var synchronizer = BoardSynchronizer()
     private var attached: (game: ChessGame, side: Side?)?
     @ObservationIgnored private var onMove: ((ChessMove) -> Void)?
+    @ObservationIgnored private var onMatch: (() -> Void)?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var blinker: Task<Void, Never>?
@@ -59,10 +60,17 @@ public final class BoardHub {
         Task { await connection.disconnect() }
     }
 
-    /// Verbindet das Brett mit einer Partie. `onMove` meldet Züge, die auf dem Brett gespielt wurden.
-    public func attach(_ game: ChessGame, playerSide: Side?, onMove: @escaping (ChessMove) -> Void) {
+    /// Steht genau diese Stellung auf dem Brett, egal wie herum?
+    public func shows(_ game: ChessGame) -> Bool {
+        placement == game.placement || placement?.rotated == game.placement
+    }
+
+    /// Verbindet das Brett mit einer Partie. `onMove` meldet Züge, die auf dem Brett gespielt wurden,
+    /// `onMatch`, dass die Stellung auf dem Brett zur Partie passt, auch mehrfach.
+    public func attach(_ game: ChessGame, playerSide: Side?, onMatch: (() -> Void)? = nil, onMove: @escaping (ChessMove) -> Void) {
         endSelfTest()
         self.onMove = onMove
+        self.onMatch = onMatch
         update(game, playerSide: playerSide)
         // Das Brett meldet sich nur bei Änderungen, also die bekannte Stellung gleich mitgeben.
         if state.isConnected, let placement { apply(synchronizer.board(placement, now: .now)) }
@@ -77,6 +85,7 @@ public final class BoardHub {
     public func detach() {
         attached = nil
         onMove = nil
+        onMatch = nil
         timer?.cancel()
         let settings = synchronizer.settings
         synchronizer = BoardSynchronizer(settings: settings)
@@ -161,6 +170,7 @@ public final class BoardHub {
         announce(after: before)
         updateBlinking()
         scheduleTick()
+        if synchronizer.hasMatched { onMatch?() }
         for move in moves { onMove?(move) }
     }
 

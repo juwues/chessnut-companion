@@ -11,7 +11,6 @@ struct NewGameView: View {
     /// Gilt für beide Spielweisen; `nil` heißt volle Stärke. Was ein Gegner nicht kann, begrenzt erst `elo`.
     @State private var wish: Int?
     @State private var maiaModel: MaiaModel
-    @State private var isConfirmingReplace = false
     @State private var isTyping = false
     @State private var typed = ""
     /// Erklärt, warum eine eingegebene Zahl angepasst wurde.
@@ -51,9 +50,6 @@ struct NewGameView: View {
         .safeAreaBar(edge: .bottom) { mainBar.padding(16) }
         .navigationTitle("Neue Partie")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Die laufende Partie wird verworfen.", isPresented: $isConfirmingReplace, titleVisibility: .visible) {
-            Button("Verwerfen und neu beginnen", role: .destructive, action: start)
-        }
     }
 
     // MARK: - Stärke
@@ -210,7 +206,7 @@ struct NewGameView: View {
         switch state {
         case .ready:
             MainBar(piece: Piece(.black, .knight), title: "Partie starten", subtitle: startHint) {
-                if model.currentGame == nil { start() } else { isConfirmingReplace = true }
+                start()
             }
         case .loading(let progress):
             MainBar(title: "Modell lädt, \(Int(progress * 100)) %", subtitle: "Zum Abbrechen tippen", symbol: "xmark") { model.library.cancel(maiaModel) }

@@ -83,7 +83,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **P1** Partie läuft auf dem Brett und auf dem Bildschirm gleichberechtigt; ohne Brett ist alles spielbar.
 **P2** Zurücknehmen nimmt den eigenen und den Gegnerzug zurück. Aufgeben mit Rückfrage. Nach dem Ende: Ergebnis, Auswertung, Revanche.
-**P3** Eine laufende Partie übersteht App-Neustart.
+**P3** Eine unterbrochene Partie übersteht den App-Neustart und eine neue Partie. Wurde seither keine andere gespielt, ist „Weiterspielen“ die Hauptaktion. Ältere unterbrochene Partien stehen gekennzeichnet in der Partieliste und lassen sich dort fortsetzen. Ist ein Brett verbunden, geht es erst weiter, wenn die Stellung darauf steht, oder auf Wunsch auf dem Bildschirm.
 **P4** Gegen lokale Engines ist Hilfe erlaubt; die App bietet keine Partien gegen Menschen an.
 **P5** Der Gegner lässt sich eine leicht schwankende Mindestzeit, die neben der Suche herläuft: kürzer beim Zurückschlagen, bei nur einem möglichen Zug und in der Eröffnung, ab und zu länger. Wählbar: Sofort (0,7 s), Natürlich (Standard), Gemütlich (doppelt).
 **P6** Beim ersten Start führen vier Schritte ein: Überblick, Brett verbinden, Gegnerstärke mit freiwilligen Modell-Downloads, Coach. Jederzeit zu überspringen und in den Einstellungen wieder aufrufbar.
