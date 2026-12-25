@@ -30,6 +30,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
     @State private var pending: CGFloat?
     /// Weiter lässt sich gerade nicht rollen.
     @State private var limit: CGFloat = 0
+    /// Freie Höhe über der Karte, nach der sich die Länge des Inhalts richtet. Folgt mit Verzögerung.
+    @State private var settledStrip: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -66,7 +68,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                             .padding(.top, Self.lip + Self.fade)
                             .padding(.bottom, 16)
                             .coordinateSpace(.drawerText)
-                            .frame(maxWidth: .infinity, minHeight: proxy.size.height - strip, alignment: .topLeading)
+                            .frame(maxWidth: .infinity, minHeight: proxy.size.height - min(strip, settledStrip), alignment: .topLeading)
                             .background(Color.ground)
                             .overlay(alignment: .top) { if showsBoard { grip(isRaised: offset > travel / 2, travel: travel) } }
                     }
@@ -111,6 +113,11 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     // Die Karte liegt höher oder tiefer, der Text bleibt an ihrer Kante stehen.
                     scroll(to: max(0, offset + new.travel - old.travel))
                 }
+            }
+            .task(id: strip) {
+                // Liegt die Karte auf der neuen Seite tiefer, wird der Inhalt erst kürzer, wenn sie dort ist. Sonst spränge der Text voraus.
+                if strip > settledStrip { try? await Task.sleep(for: .milliseconds(400)) }
+                if !Task.isCancelled { settledStrip = strip }
             }
             .onChange(of: steady) { old, new in
                 // Ohne Fahrt, sonst sähe man den Sprung, den sie ausgleicht.

@@ -47,15 +47,12 @@ struct BoardView: View {
             ZStack(alignment: .topLeading) {
                 ground(cell)
                 // Blendet mit den Figuren, sonst wäre der nächste Zug markiert, bevor die Stellung wechselt.
-                trace(cell)
-                    .id(lastMove)
-                    .transition(.opacity)
+                // Die Animation hängt am festen Stapel: Mit `.id` entsteht der Inhalt neu und kennt selbst keinen Wechsel.
+                ZStack { trace(cell).id(lastMove).transition(.opacity) }
                     .animation(.page, value: lastMove)
                     .zIndex(0.5)
                 pieces(cell)
-                AnnotationLayer(annotation: annotation, bottom: bottom)
-                    .id(annotation)
-                    .transition(.opacity)
+                ZStack { AnnotationLayer(annotation: annotation, bottom: bottom).id(annotation).transition(.opacity) }
                     .animation(.easeOut(duration: 0.2), value: annotation)
                     .allowsHitTesting(false)
                     .zIndex(3)
