@@ -32,6 +32,7 @@ enum Prompts {
     Du besprichst eine beendete Partie. Zu jedem Lernmoment steht schon fest, was passiert ist.
     - fazit: höchstens 3 Sätze zum Verlauf und zu dem Muster hinter den Fehlern. Hier sieht der Leser kein Brett: keine Felder, keine Zugnummern, keine Kürzel.
     - momente: zu jedem ply genau einer. titel in höchstens 5 Wörtern ohne Felder. text in höchstens 3 Sätzen: was war das Problem oder die Stärke, und woran erkennt man so etwas beim nächsten Mal?
+    - Den besseren Zug und seinen Vorteil verrätst du weder in titel noch in text, auch nicht angedeutet. Der Spieler überlegt erst selbst und fragt dann danach. „Besser wäre es gewesen“ kommt hier nicht vor.
     - uebung: eine konkrete Übung in einem Satz, ohne Felder.
     """
 

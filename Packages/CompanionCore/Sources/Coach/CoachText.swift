@@ -1,3 +1,5 @@
+import Analysis
+import ChessDomain
 import Foundation
 
 /// Gliederung von Coach-Texten. Ein Gedanke je Satz, höchstens zwei Sätze je Absatz.
@@ -35,6 +37,27 @@ public enum CoachText {
         }
         if start < characters.count { result.append(String(characters[start...])) }
         return result
+    }
+
+    /// Der bessere Zug ist die Antwort auf „Was wäre besser gewesen?“ und darf nicht schon im ersten Text stehen.
+    /// Was nach der ersten verräterischen Stelle kommt, begründet meist den Zug und fällt mit weg.
+    static func withoutBetterMove(_ text: String, _ move: ReviewedMove, in game: ChessGame) -> (text: String, isCut: Bool) {
+        guard let best = move.bestMove, best != move.move, let before = ChessGame(fen: game.fen(atPly: move.ply)) else { return (text, false) }
+        func has(_ words: String, _ sentence: String) -> Bool {
+            sentence.range(of: "(?i)\\b(\(words))\\b", options: .regularExpression) != nil
+        }
+        func givesAway(_ sentence: String) -> Bool {
+            let compares = has("besser|stärker|genauer|richtig|stattdessen", sentence)
+            let supposes = has("wäre[nst]*|hätte[nst]*|könnte[nst]*|würde[nst]*|konntest|solltest", sentence)
+            return compares && supposes || (compares || supposes) && MoveText.reveals(sentence, move: best, in: before)
+        }
+        var kept: [String] = []
+        for paragraph in text.split(whereSeparator: \.isNewline).map(String.init) {
+            let all = sentences(paragraph), open = all.prefix { !givesAway($0) }
+            if !open.isEmpty { kept.append(open.joined(separator: " ")) }
+            if open.count < all.count { return (join(kept), true) }
+        }
+        return (text, false)
     }
 
     /// Frühere Fassungen klebten Züge als Etikett in den Satz: „Besser wäre Läufer schlägt den Bauern auf b7 gewesen“.

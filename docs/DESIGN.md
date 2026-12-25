@@ -63,7 +63,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 **Gespräch:** wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Tippt man auf eine Frage, wird sie an Ort und Stelle zur eigenen Nachricht. Ausnahme ist die laufende Partie: Dort bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
 
-**Sprache:** ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund.
+**Sprache:** ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund. Was ein Knopf erst beantwortet, steht nicht schon im Text darüber.
 
 **Kopfleisten** sind durchsichtig, der Inhalt läuft darunter weich aus (`scrollEdgeEffectStyle(.soft)`). An Leisten am unteren Rand läuft er schon darüber aus (`.bottomBar()`), sonst schiene er durch die Knöpfe. Titel von Listen und Übersichten rollen mit dem Inhalt weg.
 
