@@ -1,6 +1,7 @@
 import Analysis
 import ChessDomain
 import Coach
+import EngineKit
 import PlaySession
 import SwiftUI
 
@@ -17,8 +18,9 @@ struct ReviewOverviewView: View {
             VStack(alignment: .leading, spacing: 24) {
                 statement
                 if let review = record.review {
-                    ComparisonTable(own: review.stats(for: side), other: review.stats(for: side.opposite), opponent: record.opponent.displayName)
+                    ComparisonTable(own: review.stats(for: side), other: review.stats(for: side.opposite))
                 }
+                GameDetails(record: record)
             }
             .padding(16)
             .animation(.smooth(duration: 0.4), value: session.state == .done)
@@ -82,11 +84,43 @@ struct ReviewOverviewView: View {
     }
 }
 
+/// Womit und wann gespielt wurde. Steht am Ende, weil es für die Auswertung selbst keine Rolle spielt.
+private struct GameDetails: View {
+    var record: GameRecord
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Details").font(.headline).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+            ForEach(rows, id: \.title) { row in
+                Divider().overlay(Color.hairline)
+                LabeledContent(row.title) { Text(row.value).foregroundStyle(Color.ink).multilineTextAlignment(.trailing) }
+                    .foregroundStyle(Color.inkMuted)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+            }
+        }
+        .padding(16)
+        .panel()
+    }
+
+    private var rows: [(title: String, value: String)] {
+        let engine: (String, String) = switch record.opponent {
+        case .maia(let model, let elo): ("Maia 3, Modell „\(model.title)“", "\(elo) Elo")
+        case .stockfish(let elo?): ("Stockfish", "\(elo) Elo")
+        case .stockfish(nil): ("Stockfish", "Volle Stärke")
+        }
+        return [
+            ("Engine", engine.0), ("Spielstärke", engine.1),
+            ("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz"),
+            ("Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())),
+        ]
+    }
+}
+
 /// Spieler und Gegner nebeneinander. Der bessere Wert steht fett.
 private struct ComparisonTable: View {
     var own: SideStats
     var other: SideStats
-    var opponent: String
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -121,7 +155,7 @@ private struct ComparisonTable: View {
             GridRow {
                 Text("Im Vergleich").font(.headline)
                 Text("Du").gridColumnAlignment(.trailing)
-                Text(opponent).multilineTextAlignment(.trailing).gridColumnAlignment(.trailing)
+                Text("Gegner").gridColumnAlignment(.trailing)
             }
             .font(.subheadline.weight(.semibold))
             .padding(.bottom, 8)
@@ -146,7 +180,7 @@ private struct ComparisonTable: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(row.title).font(.headline)
                     value("Du", row.own, isBold: row.lead > 0)
-                    value(opponent, row.other, isBold: row.lead < 0)
+                    value("Gegner", row.other, isBold: row.lead < 0)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken(row))
@@ -163,7 +197,7 @@ private struct ComparisonTable: View {
         }
     }
 
-    private func spoken(_ row: Row) -> String { "\(row.title): du \(row.own), \(opponent) \(row.other)" }
+    private func spoken(_ row: Row) -> String { "\(row.title): du \(row.own), Gegner \(row.other)" }
     private func percent(_ value: Double) -> String { "\(Int(value.rounded())) %" }
     private func share(_ stats: SideStats) -> Double { stats.moves == 0 ? 0 : 100 * Double(stats.bestMoves) / Double(stats.moves) }
     private func chances(_ stats: SideStats) -> String { stats.chances == 0 ? "keine" : "\(stats.chancesUsed) von \(stats.chances)" }

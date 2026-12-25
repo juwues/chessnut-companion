@@ -65,13 +65,14 @@ struct Demo {
         // Fester Tag, damit Screenshots vergleichbar bleiben.
         let base = Date(timeIntervalSince1970: 1_797_600_000)
         let scholar = "e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7".split(separator: " ").compactMap { ChessMove(uci: String($0)) }
-        return [
-            GameRecord(startedAt: base, opponent: .maia(.small, elo: 1500), playerSide: .black, moves: operaGame, outcome: .win(.white, .checkmate),
-                       lichessURL: URL(string: "https://lichess.org")),
+        var records = [
+            GameRecord(startedAt: base, opponent: .maia(.small, elo: 1500), playerSide: .black, moves: operaGame, outcome: .win(.white, .checkmate)),
             GameRecord(startedAt: base - 2 * day, opponent: .maia(.small, elo: 1100), playerSide: .white, moves: scholar, outcome: .win(.white, .checkmate)),
             GameRecord(startedAt: base - 20 * day, opponent: .stockfish(elo: 1600), playerSide: .white,
                        moves: Array(operaGame.prefix(18)), outcome: .win(.black, .resignation)),
         ]
+        records[0].lichessURL = URL(string: "https://lichess.org")
+        return records
     }
 }
 

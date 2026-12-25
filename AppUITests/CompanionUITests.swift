@@ -142,6 +142,10 @@ final class CompanionUITests: XCTestCase {
         let app = launch()
         openReview(app)
         shoot("08-auswertung-uebersicht")
+        app.swipeUp()
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Details"].exists)
+        shoot("08b-auswertung-details")
         app.buttons["Mit dem Coach durchgehen"].tap()
         let first = app.buttons["Erstes Highlight"], next = app.buttons["Nächstes Highlight"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
