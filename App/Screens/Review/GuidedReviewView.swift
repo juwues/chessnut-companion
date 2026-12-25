@@ -35,33 +35,36 @@ struct GuidedReviewView: View {
     var body: some View {
         let played = session.focus(ply: page.ply, moment: page.moment, showsBetter: false)
         let better = session.focus(ply: page.ply, moment: page.moment, showsBetter: true)
-        BoardDrawer(showsBoard: showsBoard, focus: showsBetter ? better : played,
-                    rows: max(BoardWindow.rows(for: played), BoardWindow.rows(for: better)),
-                    bottom: session.record.playerSide, page: AnyHashable(page.stop), answer: answerFrame) {
-            if showsBoard { ReviewBoard(session: session, ply: page.ply, moment: page.moment, showsBetter: showsBetter) }
-        } content: {
-            // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
-            ZStack(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 16) {
-                    switch page.stop {
-                    case .start: opening
-                    case .end: closing
-                    case .move: step
+        // Der Stapel hält die Leiste fest. Hinge sie direkt am Scrollbereich, blendete sie mit ihm über und blitzte dabei auf.
+        ZStack {
+            BoardDrawer(showsBoard: showsBoard, focus: showsBetter ? better : played,
+                        rows: max(BoardWindow.rows(for: played), BoardWindow.rows(for: better)),
+                        bottom: session.record.playerSide, page: AnyHashable(page.stop), answer: answerFrame) {
+                if showsBoard { ReviewBoard(session: session, ply: page.ply, moment: page.moment, showsBetter: showsBetter) }
+            } content: {
+                // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
+                ZStack(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        switch page.stop {
+                        case .start: opening
+                        case .end: closing
+                        case .move: step
+                        }
                     }
+                    // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln, auch der Coach nicht.
+                    // Die neue liegt deckend auf der alten, die erst danach verschwindet: Sonst wäre auf halbem Weg alles durchsichtig,
+                    // auch die Coach-Figur, die ja stehen bleibt.
+                    // Der Grund reicht über den ganzen Schirm, auch wenn die neue Seite kürzer ist.
+                    .background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }
+                    .compositingGroup()
+                    .id(page.stop)
+                    .zIndex(Double(page.turn))
+                    .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeIn(duration: 0.15).delay(0.2))))
                 }
-                // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln, auch der Coach nicht.
-                // Die neue liegt deckend auf der alten, die erst danach verschwindet: Sonst wäre auf halbem Weg alles durchsichtig,
-                // auch die Coach-Figur, die ja stehen bleibt.
-                // Der Grund reicht über den ganzen Schirm, auch wenn die neue Seite kürzer ist.
-                .background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }
-                .compositingGroup()
-                .id(page.stop)
-                .zIndex(Double(page.turn))
-                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeIn(duration: 0.15).delay(0.2))))
             }
+            .id(showsBoard)
+            .transition(.opacity)
         }
-        .id(showsBoard)
-        .transition(.opacity)
         .safeAreaBar(edge: .bottom, spacing: 0) {
             if !isAsking { TourControls(session: session, finishTitle: "Fertig") { dismiss() } }
         }

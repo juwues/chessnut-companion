@@ -12,13 +12,16 @@ struct AnalysisView: View {
     @State private var isAsking = false
     /// Zählt nur die Knöpfe mit: Wer in der Zugtabelle tippt, soll seine Stelle dort behalten.
     @State private var page = 0
+    /// Der Zug wurde zuletzt in Verlauf oder Zugtabelle gewählt. Dann bleiben beide stehen, auch wenn der Text darüber wechselt.
+    @State private var isBrowsing = false
+    @State private var movesTop: CGFloat = 0
 
     private var side: Side { session.record.playerSide }
 
     var body: some View {
         let moment = hasCoach ? session.shownMoment : nil
         let focus = session.focus(ply: session.ply, moment: moment, showsBetter: false)
-        BoardDrawer(focus: focus, rows: BoardWindow.rows(for: focus), bottom: side, page: AnyHashable(page)) {
+        BoardDrawer(focus: focus, rows: BoardWindow.rows(for: focus), bottom: side, page: AnyHashable(page), steady: isBrowsing ? movesTop : nil) {
             ReviewBoard(session: session, ply: session.ply, moment: moment, showsBetter: false)
         } content: {
             shownMove
@@ -26,13 +29,14 @@ struct AnalysisView: View {
             if let review = session.record.review {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Deine Gewinnchance").font(.headline)
-                    WinGraph(review: review, player: side, ply: session.ply) { session.tour.show(ply: $0) }.frame(height: 96)
+                    WinGraph(review: review, player: side, ply: session.ply, select: browse).frame(height: 96)
                 }
-                MoveTable(review: review, game: session.game, ply: session.ply) { session.tour.show(ply: $0) }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .drawerText).minY } action: { movesTop = $0 }
+                MoveTable(review: review, game: session.game, ply: session.ply, select: browse)
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if !isAsking { TourControls(session: session, offersEveryMove: true, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: { page += 1 }) }
+            if !isAsking { TourControls(session: session, offersEveryMove: true, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: { page += 1; isBrowsing = false }) }
         }
         .screen()
         .navigationTitle("Analyse")
@@ -43,6 +47,11 @@ struct AnalysisView: View {
         }
         // Beide Wege teilen sich den Rundgang, der nächste soll wieder vorn beginnen.
         .onDisappear { session.tour.restart() }
+    }
+
+    private func browse(to ply: Int) {
+        isBrowsing = true
+        session.tour.show(ply: ply)
     }
 
     @ViewBuilder private var shownMove: some View {
@@ -81,6 +90,7 @@ struct AnalysisView: View {
     @ViewBuilder private var coach: some View {
         if !hasCoach {
             Button {
+                isBrowsing = false
                 withAnimation(.page) { hasCoach = true }
                 session.requestReport()
             } label: {
@@ -163,6 +173,8 @@ private struct MoveTable: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
+            // Sonst gleitet die angetippte Zelle mit dem Druckeffekt an ihre neue Stelle, während die übrigen schon dort stehen.
+            .geometryGroup()
             .accessibilityLabel("\(wording.text), \(move.judgement.title)")
             .accessibilityAddTraits(isShown ? .isSelected : [])
         } else {
