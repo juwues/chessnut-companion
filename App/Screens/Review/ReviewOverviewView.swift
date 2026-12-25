@@ -81,7 +81,7 @@ struct ReviewOverviewView: View {
     }
 
     private var details: [(title: String, value: String)] {
-        var rows = [record.opponent.map { ("Gegner", $0.title) } ?? ("Gespielt", "zu zweit")]
+        var rows = [record.opponent.map { ("Gegner", $0.title) } ?? ("Partie", "zu zweit")]
         if let engine = record.opponent?.engine { rows.append(("Engine", engine)) }
         if let handovers = record.handovers {
             let lines = handovers.enumerated().map { index, handover in
