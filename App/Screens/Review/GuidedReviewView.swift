@@ -10,7 +10,7 @@ import SwiftUI
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
-    /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Ausschnitt und Text lesen nur hier, nie direkt aus der Sitzung.
+    /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
     /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
     @State private var hasAskedForBetter = false

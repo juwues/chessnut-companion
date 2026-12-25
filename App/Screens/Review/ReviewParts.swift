@@ -67,7 +67,7 @@ struct ReviewBoard: View {
 }
 
 extension ReviewSession {
-    /// Felder, die im Blick bleiben, wenn das Brett nur noch als Ausschnitt zu sehen ist: Zielfeld zuerst, dann der Rest.
+    /// Felder, die im Blick bleiben, wenn die Karte einen Teil des Bretts verdeckt: Zielfeld zuerst, dann der Rest.
     func focus(ply: Int, moment: CoachMoment?, showsBetter: Bool) -> [Square] {
         guard ply > 0, let move = showsBetter ? betterMove(at: ply) : game.moves[ply - 1].move else { return [] }
         let drawing = showsBetter ? .none : moment?.message.annotation ?? .none
