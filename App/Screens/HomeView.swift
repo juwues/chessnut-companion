@@ -168,19 +168,22 @@ struct ConnectBoardButton: View {
 struct GameRow: View {
     var record: GameRecord
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 12) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.opponent.title).font(.body.weight(.medium))
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             Group {
                 if let outcome = record.outcome {
                     Text(outcome.title(for: record.playerSide))
                         .foregroundStyle(outcome.winner == record.playerSide ? Color.good : Color.inkMuted)
                 } else {
-                    Label("Unterbrochen", systemImage: "pause.fill").labelIconToTitleSpacing(4)
+                    Text("Unterbrochen")
                 }
             }
             .font(.subheadline.weight(.medium))

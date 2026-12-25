@@ -44,7 +44,7 @@ final class AppModel {
                         directory: URL.applicationSupportDirectory.appending(path: "Companion"))
     }
 
-    init(settings: AppSettings, board: any BoardConnection, directory: URL, coach: (any ChessCoach)? = nil) {
+    init(settings: AppSettings, board: any BoardConnection, directory: URL, coach: (any ChessCoach)? = nil, hasClaudeKey: Bool? = nil) {
         self.settings = settings
         isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
@@ -59,7 +59,7 @@ final class AppModel {
         self.archive = archive
         uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
         coachOverride = coach
-        hasClaudeKey = Keychain.string(for: .claudeAPIKey) != nil
+        self.hasClaudeKey = hasClaudeKey ?? (Keychain.string(for: .claudeAPIKey) != nil)
         // Ein Strom statt einzelner Tasks, damit ältere Stände nie neuere überschreiben und Gelöschtes gelöscht bleibt.
         let (stream, continuation) = AsyncStream.makeStream(of: Change.self)
         changes = continuation

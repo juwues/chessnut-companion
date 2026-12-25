@@ -170,7 +170,7 @@ private struct OpponentPage: View {
                 ChoiceTile(isSelected: elo == level.elo) { model.settings.opponent = .maia(maiaModel, elo: level.elo) } content: {
                     VStack(spacing: 2) {
                         Text(level.title).font(.headline)
-                        Text(verbatim: "Stärke \(level.elo)").font(.subheadline).monospacedDigit().foregroundStyle(Color.inkMuted)
+                        Text(verbatim: "Elo \(level.elo)").font(.subheadline).monospacedDigit().foregroundStyle(Color.inkMuted)
                     }
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, minHeight: 76)

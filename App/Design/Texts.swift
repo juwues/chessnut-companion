@@ -81,7 +81,7 @@ extension OpponentConfig {
 
     var strength: String {
         switch self {
-        case .maia(_, let elo), .stockfish(let elo?): "Stärke \(elo)"
+        case .maia(_, let elo), .stockfish(let elo?): "Elo \(elo)"
         case .stockfish(nil): "volle Stärke"
         }
     }

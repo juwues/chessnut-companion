@@ -48,6 +48,8 @@ struct NewGameView: View {
         }
         .screen()
         .safeAreaBar(edge: .bottom) { mainBar.padding(16) }
+        // Die Tastatur gehört zum Eingabefenster. Sonst schöbe sie die Hauptaktion direkt darunter.
+        .ignoresSafeArea(.keyboard)
         .navigationTitle("Neue Partie")
         .navigationBarTitleDisplayMode(.inline)
     }

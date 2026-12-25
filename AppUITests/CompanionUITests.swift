@@ -126,7 +126,7 @@ final class CompanionUITests: XCTestCase {
     }
 
     private func openReview(_ app: XCUIApplication) {
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Menschlich, Stärke 1500' AND label CONTAINS 'Verloren'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Menschlich, Elo 1500' AND label CONTAINS 'Verloren'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
         // Ganz unten gehört der Rand dem System, ein Tipp auf eine halb sichtbare Zeile ginge ins Leere.
         for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
@@ -362,6 +362,19 @@ final class CompanionUITests: XCTestCase {
         waitForPiece(app, "d4", "weißer Bauer")
         waitForStatus(app, "Dein Zug")
         shoot("14-gegen-stockfish")
+    }
+
+    /// Mit Schlüssel stehen zwei Claude-Modelle zur Wahl, benannt nach ihrem Zweck.
+    func testClaudeModelChoice() throws {
+        let app = launch("-schluessel")
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
+        let cheap = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Besonders günstig'")).firstMatch
+        for _ in 0..<4 where !cheap.isHittable { app.swipeUp() }
+        XCTAssertTrue(cheap.isHittable)
+        cheap.tap()
+        shoot("46-coach-modell")
     }
 
     /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.

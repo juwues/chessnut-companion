@@ -63,7 +63,7 @@ struct GameView: View {
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
         .screen()
-        .safeAreaBar(edge: .bottom) { if !session.game.isOver { tools } }
+        .safeAreaBar(edge: .bottom) { if session.phase == .settingUp { skipSetup } else if !session.game.isOver { tools } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
@@ -71,9 +71,10 @@ struct GameView: View {
                 Menu {
                     // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
                     if !session.game.isOver { Toggle("Live-Coach", isOn: $settings.liveCoach).toggleStyle(.automatic) }
-                    if session.game.isOver {
+                    if session.game.isOver || session.phase == .settingUp {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
-                    } else {
+                    }
+                    if !session.game.isOver {
                         Button("Aufgeben", systemImage: "flag", role: .destructive) { isConfirmingResign = true }
                             .disabled(session.game.moves.isEmpty)
                     }
@@ -191,12 +192,18 @@ struct GameView: View {
 
     /// Beim Fortsetzen: Erst wenn die Figuren stehen, geht es weiter.
     private var setup: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Die Partie geht weiter, sobald alles richtig steht. Leuchtende Felder stimmen noch nicht.")
-                .foregroundStyle(Color.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Auf dem Bildschirm weiterspielen") { session.finishSetup() }.buttonStyle(.secondary)
-        }
+        Text("Die Partie geht weiter, sobald alles richtig steht. Leuchtende Felder stimmen noch nicht.")
+            .foregroundStyle(Color.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Steht statt der Werkzeuge, die vor dem ersten Zug nichts bewirken.
+    private var skipSetup: some View {
+        Button("Auf dem Bildschirm weiterspielen") { session.finishSetup() }
+            .buttonStyle(.secondary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .bottomBar()
     }
 
     /// Der letzte Zug in Worten, darunter leise die ganze Zugfolge.

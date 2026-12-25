@@ -12,7 +12,10 @@ struct GamesView: View {
                         GameLink(record: record, showsChevron: true)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.surface)
-                            .swipeActions { Button("Löschen", systemImage: "trash", role: .destructive) { model.delete(record.id) } }
+                            .swipeActions {
+                                // Ohne eigene Farbe nähme der Knopf das Grün der App an.
+                                Button("Löschen", systemImage: "trash", role: .destructive) { model.delete(record.id) }.tint(.red)
+                            }
                     }
                 } header: {
                     Text(month.title).font(.headline).foregroundStyle(Color.ink).textCase(nil)
