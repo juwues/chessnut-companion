@@ -75,6 +75,12 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var isTwoPlayer: Bool { opponent == nil }
     public func isHuman(_ side: Side) -> Bool { side == playerSide || isTwoPlayer }
 
+    /// Zu zweit schauen beide auf denselben Bildschirm, „Du“ wäre dort nicht eindeutig.
+    public func name(of side: Side) -> String {
+        if isTwoPlayer { return side == .white ? "Weiß" : "Schwarz" }
+        return side == playerSide ? "Du" : "Gegner"
+    }
+
     /// Richtwert für Erklärungen. Wie stark ein Mensch spielt, weiß die App nicht.
     public var referenceElo: Int { (opponent ?? handovers?.last { $0.previous != nil }?.previous)?.referenceElo ?? 1500 }
 

@@ -16,7 +16,8 @@ struct AnalysisView: View {
     @State private var isBrowsing = false
     @State private var movesTop: CGFloat = 0
 
-    private var side: Side { session.record.playerSide }
+    private var side: Side { session.side }
+    private var graphTitle: String { session.record.isTwoPlayer ? "Gewinnchance für \(session.record.name(of: side))" : "Deine Gewinnchance" }
 
     var body: some View {
         let moment = hasCoach ? session.shownMoment : nil
@@ -28,8 +29,8 @@ struct AnalysisView: View {
             coach
             if let review = session.record.review {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Deine Gewinnchance").font(.headline)
-                    WinGraph(review: review, player: side, ply: session.ply, select: browse).frame(height: 96)
+                    Text(graphTitle).font(.headline)
+                    WinGraph(review: review, title: graphTitle, player: side, ply: session.ply, select: browse).frame(height: 96)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .drawerText).minY } action: { movesTop = $0 }
                 MoveTable(review: review, game: session.game, ply: session.ply, select: browse)
@@ -76,12 +77,13 @@ struct AnalysisView: View {
         if move.judgement.color != nil {
             // Findet sich kein anderer Grund, nennt schon die Begründung die Gewinnchance.
             if session.betterAdvice?.contains("Gewinnchance") != true {
-                let whose = move.side == side ? "Deine Gewinnchance" : "Die Gewinnchance deines Gegners"
+                let whose = session.record.isTwoPlayer ? "Die Gewinnchance von \(session.record.name(of: move.side))"
+                    : move.side == side ? "Deine Gewinnchance" : "Die Gewinnchance deines Gegners"
                 parts.append("\(whose) fiel von \(Int(move.winBefore.rounded())) auf \(Int(move.winAfter.rounded())) %.")
             }
         }
         if let likelihood = move.humanLikelihood, move.side == side {
-            let percent = Int((likelihood * 100).rounded()), elo = session.record.opponent.referenceElo
+            let percent = Int((likelihood * 100).rounded()), elo = session.record.referenceElo
             parts.append(percent < 1 ? "Kaum jemand mit Elo \(elo) zieht so." : "So ziehen etwa \(percent) % der Spieler mit Elo \(elo).")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
@@ -186,6 +188,7 @@ private struct MoveTable: View {
 /// Gewinnchance des Nutzers über die Partie. Ziehen wählt einen Zug.
 private struct WinGraph: View {
     var review: GameReview
+    var title: String
     var player: Side
     var ply: Int
     var select: (Int) -> Void
@@ -222,7 +225,7 @@ private struct WinGraph: View {
         .clipShape(.rect(cornerRadius: 22, style: .continuous))
         .panel()
         .accessibilityElement()
-        .accessibilityLabel("Deine Gewinnchance")
+        .accessibilityLabel(title)
         .accessibilityValue(values.indices.contains(ply) ? "\(Int(values[ply].rounded())) Prozent" : "")
         .accessibilityAdjustableAction { select(ply + ($0 == .increment ? 1 : -1)) }
     }

@@ -59,7 +59,7 @@ struct SettingsView: View {
                 }
 
                 Section { Toggle("Live-Coach", isOn: $settings.liveCoach) } header: { header("Coach") } footer: {
-                    Text("Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen oder einfach weiterspielen.").foregroundStyle(Color.inkMuted)
+                    Text("Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen oder einfach weiterspielen. Für Partien zu zweit schaltest du ihn beim Start der Partie ein.").foregroundStyle(Color.inkMuted)
                 }
 
                 Section {

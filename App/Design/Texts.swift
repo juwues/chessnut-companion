@@ -94,6 +94,18 @@ extension OpponentConfig {
     }
 }
 
+extension OpponentConfig? {
+    /// Satzteil nach „Zuletzt“ oder „Zug 12“.
+    var against: String { map { "gegen \($0.strength)" } ?? "zu zweit" }
+}
+
+extension Handover {
+    /// `next`: wer die Seite danach spielt, `nil` für einen Menschen.
+    func text(next: OpponentConfig?) -> String {
+        "Ab Zug \(ply / 2 + 1) spielt \(next == nil ? "ein Mensch" : "der Computer") \(side == .white ? "Weiß" : "Schwarz")"
+    }
+}
+
 extension StrengthLevel {
     var title: String {
         switch self {

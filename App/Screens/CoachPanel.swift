@@ -12,7 +12,8 @@ struct CoachPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let talk = session.talk {
-                CoachBubble(mood: mood(talk)) {
+                // Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
+                CoachBubble(mood: mood(talk), title: session.isTwoPlayer ? "Für \(session.name(of: talk.side))" : nil) {
                     if talk.isOpen { conversation(talk) } else { nudge(talk) }
                 }
                 if talk.isOpen { answers(talk).padding(.top, 8) }

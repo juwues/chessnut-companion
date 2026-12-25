@@ -8,7 +8,7 @@ ios
 
 ## Users
 
-Ein Hobbyspieler (Stärke rund 900 bis 1500), der zu Hause am echten Brett gegen den Computer spielt und aus seinen Partien lernen will. Das iPhone liegt neben dem Brett, oft ein kleines. Schachkürzel wie „Lxd5“ sind ihm nicht geläufig.
+Ein Hobbyspieler (Stärke rund 900 bis 1500), der zu Hause am echten Brett gegen den Computer spielt, manchmal auch zu zweit, und aus seinen Partien lernen will. Das iPhone liegt neben dem Brett, oft ein kleines. Schachkürzel wie „Lxd5“ sind ihm nicht geläufig.
 
 ## Product Purpose
 

@@ -31,7 +31,7 @@ struct ReviewBoard: View {
         let better = now.isBetter ? session.positionAfterBetterMove(at: now.ply) : nil
         let move = better != nil ? session.betterMove(at: now.ply) : now.ply > 0 ? session.game.moves[now.ply - 1].move : nil
         BoardView(placement: better ?? Placement(fen: session.game.fen(atPly: now.ply)) ?? .start,
-                  bottom: session.record.playerSide, lastMove: move,
+                  bottom: session.side, lastMove: move,
                   annotation: !isSettled || now != target ? .none : better == nil ? annotation : arrow(move))
             .task(id: target) { await play(to: target) }
     }
@@ -98,11 +98,9 @@ struct MoveHeading: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var isPlayer: Bool { move.side == session.record.playerSide }
-
     private var caption: String {
         if let highlight { return highlight.kind.title }
-        return "\(isPlayer ? "Du" : "Gegner"): \(move.judgement.title)"
+        return "\(session.record.name(of: move.side)): \(move.judgement.title)"
     }
 
     private var color: Color {

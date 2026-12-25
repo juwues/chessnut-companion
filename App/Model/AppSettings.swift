@@ -17,6 +17,14 @@ enum SideChoice: String, CaseIterable, Codable {
         }
     }
 
+    var sides: [Side] {
+        switch self {
+        case .white: [.white]
+        case .random: [.white, .black]
+        case .black: [.black]
+        }
+    }
+
     func resolve() -> Side {
         switch self {
         case .white: .white
@@ -52,6 +60,8 @@ final class AppSettings {
     nonisolated static let claudeModelKey = "coach.model"
 
     var opponent: OpponentConfig { didSet { store(opponent, "game.opponent") } }
+    /// Zuletzt gewählte Art der Partie: zu zweit statt gegen den Computer.
+    var playsTwoPlayer: Bool { didSet { store(playsTwoPlayer, "game.twoPlayer") } }
     var side: SideChoice { didSet { store(side, "game.side") } }
     var opponentPace: OpponentPace { didSet { store(opponentPace, "game.pace") } }
     var showsLegalTargets: Bool { didSet { store(showsLegalTargets, "board.legalTargets") } }
@@ -65,6 +75,8 @@ final class AppSettings {
     var appearance: Appearance { didSet { store(appearance, "app.appearance") } }
     /// Meldet sich nach schwachen Zügen von selbst.
     var liveCoach: Bool { didSet { store(liveCoach, "coach.live") } }
+    /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
+    var liveCoachForTwo: Bool { didSet { store(liveCoachForTwo, "coach.live.two") } }
     var hasSeenIntro: Bool { didSet { store(hasSeenIntro, "app.introSeen") } }
     var claudeModel: ClaudeModel { didSet { defaults.set(claudeModel.rawValue, forKey: Self.claudeModelKey) } }
 
@@ -76,6 +88,7 @@ final class AppSettings {
             defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? fallback
         }
         opponent = read("game.opponent", .maia(.small, elo: 1500))
+        playsTwoPlayer = read("game.twoPlayer", false)
         side = read("game.side", .white)
         opponentPace = read("game.pace", .natural)
         showsLegalTargets = read("board.legalTargets", false)
@@ -87,6 +100,7 @@ final class AppSettings {
         lichessName = read("lichess.name", nil)
         appearance = read("app.appearance", .dark)
         liveCoach = read("coach.live", true)
+        liveCoachForTwo = read("coach.live.two", false)
         hasSeenIntro = read("app.introSeen", false)
         claudeModel = Self.claudeModel(in: defaults)
     }

@@ -1,6 +1,6 @@
 # Spezifikation
 
-iOS-App auf Deutsch: gegen Stockfish oder Maia-3 auf dem Chessnut Go spielen, Partien auswerten, optional mit Claude besprechen und bei Lichess ablegen. Mindestversion iOS 26 (Vorgabe der eingebetteten Engines).
+iOS-App auf Deutsch: auf dem Chessnut Go gegen Stockfish oder Maia-3 oder zu zweit spielen, Partien auswerten, optional mit Claude besprechen und bei Lichess ablegen. Mindestversion iOS 26 (Vorgabe der eingebetteten Engines).
 
 Jede Anforderung hat eine Kennung. Tests nennen sie im Namen oder Kommentar nur dort, wo der Bezug sonst unklar wäre.
 
@@ -37,6 +37,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 - Bei Abweichung leuchten genau die falschen Felder.
 - Optional (Einstellung, Standard aus): Beim Anheben einer eigenen Figur leuchten ihre legalen Zielfelder.
 - Steht das Brett um 180° gedreht, wird das an der Stellung erkannt; Stellung und LEDs werden umgerechnet. Auch die Startseite zeigt es dann richtig herum und weist auf die unpassenden Randkoordinaten hin.
+- Zu zweit gelten die Züge beider Seiten. Antwortet der andere, bevor das Brett zur Ruhe kommt, werden beide Züge nacheinander gemeldet; drei Halbzüge auf einmal werden nicht geraten.
 - Nach Verbindungsabbruch wird die Stellung neu abgeglichen, nie blind ein Zug übernommen, der zwei Halbzüge überspringt.
 
 **B4 Verbindung.** Automatisch neu verbinden mit dem zuletzt genutzten Brett. Zustände: aus, nicht erlaubt, suche, verbinde, verbunden, neu verbinden. Akkustand alle 60 s.
@@ -72,6 +73,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 **C6** Sprache: Deutsch, du-Form, kurz, keine Floskeln, keine Emojis. Ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge in Worten statt Kürzeln und im Satz gebeugt (`MovePhrase`), mit mehreren Satzmustern, die am Zug hängen. Gespeicherte Berichte in älterer Sprache schreibt Claude beim nächsten Öffnen einmal neu. Fazit, Überschriften und Übung ohne Felder und Zugnummern, weil dort kein Brett daneben steht.
 **C8 Begründung:** Zu jedem besseren Zug nennt der Coach bis zu zwei Gründe aus Stellung und Variante (`Purpose.advantages`): Matt, Gewinn, verhinderter Verlust, Angriff, Abtausch, Entwicklung und weitere, dazu der Schlagzug, den die Variante als Nächstes vorsieht. Was der gespielte Zug auch leistet, fällt weg. Ohne belegbaren Grund steht dort, wie sich die Gewinnchance unterscheidet.
 **C7 Live-Coach** (abschaltbar, Standard an): Während der Nutzer überlegt, prüft Stockfish die Stellung (3 Varianten, Suchgrenze wie bei der Auswertung). Nach dem Zug folgt nur dann eine zweite Suche, wenn er nicht unter diesen Varianten war. Bei Fehler oder Patzer (A2), außer in klar gewonnener (ab 85 % danach) oder verlorener Stellung (unter 5 % davor), erscheint ein kurzer Hinweis, bevor der Gegner zieht. Ohne Reaktion zieht er nach 7 s; der Hinweis verschwindet mit dem nächsten eigenen Zug. Aufgeklappt wartet der Gegner. Zurücknehmen ist freiwillig, und zum selben Zug in derselben Stellung meldet sich der Coach nur einmal. Claude wird erst beim Aufklappen gefragt.
+**C9 Zu zweit:** Einen Tipp bekommt, wer am Zug ist. Der Live-Coach hat dort eine eigene Einstellung (Standard aus, weil der andere mitliest), hält die Partie nicht an und verschwindet mit dem nächsten Zug. Über jeder Meldung steht, wen der Coach meint („Für Weiß“).
 
 ## 6. Lichess
 
@@ -82,11 +84,14 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 ## 7. Spielablauf (PlaySession)
 
 **P1** Partie läuft auf dem Brett und auf dem Bildschirm gleichberechtigt; ohne Brett ist alles spielbar.
-**P2** Zurücknehmen nimmt den eigenen und den Gegnerzug zurück. Aufgeben mit Rückfrage. Nach dem Ende: Ergebnis, Auswertung, Revanche.
+**P2** Zurücknehmen nimmt den eigenen und den Gegnerzug zurück, zu zweit einen Halbzug. Aufgeben mit Rückfrage, zu zweit für jede Seite, dazu Remis durch Vereinbarung. Nach dem Ende: Ergebnis, Auswertung, Revanche.
 **P3** Eine unterbrochene Partie übersteht den App-Neustart und eine neue Partie. Wurde seither keine andere gespielt, ist „Weiterspielen“ die Hauptaktion. Ältere unterbrochene Partien stehen gekennzeichnet in der Partieliste und lassen sich dort fortsetzen. Ist ein Brett verbunden, geht es erst weiter, wenn die Stellung darauf steht, oder auf Wunsch auf dem Bildschirm.
-**P4** Gegen lokale Engines ist Hilfe erlaubt; die App bietet keine Partien gegen Menschen an.
+**P4** Gegen lokale Engines und zu zweit am selben Brett ist Hilfe erlaubt; Online-Partien gegen Menschen bietet die App nicht an.
 **P5** Der Gegner lässt sich eine leicht schwankende Mindestzeit, die neben der Suche herläuft: kürzer beim Zurückschlagen, bei nur einem möglichen Zug und in der Eröffnung, ab und zu länger. Wählbar: Sofort (0,7 s), Natürlich (Standard), Gemütlich (doppelt).
 **P6** Beim ersten Start führen vier Schritte ein: Überblick, Brett verbinden, Gegnerstärke mit freiwilligen Modell-Downloads, Coach. Jederzeit zu überspringen und in den Einstellungen wieder aufrufbar.
+
+**P7 Zu zweit:** Zwei Menschen spielen am selben Brett oder auf dem Bildschirm (`GameRecord.opponent` ist `nil`). Aufzeichnung, Fortsetzen, Ablage und Auswertung wie gegen den Computer. Die Auswertung lässt sich aus beiden Sichten lesen (`ReviewSession.look(from:)`), gerechnet wird nur einmal.
+**P8 Übergabe:** Während der Partie kann ein Mensch für den Computer weiterspielen und der Computer für einen von zwei Menschen, auch während die Engine rechnet. `playerSide` ist immer mit einem Menschen besetzt; übernimmt der Computer diese Seite, wechselt die Sicht zum anderen. Übergaben mit Zügen dazwischen stehen in der Partie (`handovers`), in den Details der Auswertung und im PGN.
 
 ## 8. Oberfläche
 

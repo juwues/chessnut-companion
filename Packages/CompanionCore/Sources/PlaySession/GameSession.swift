@@ -34,11 +34,7 @@ public final class GameSession: Identifiable {
     public var canTakeBack: Bool { phase != .settingUp && game.moves.contains { record.isHuman($0.side) } }
     public var canHandOver: Bool { phase != .settingUp && !game.isOver }
 
-    /// Zu zweit schauen beide auf denselben Bildschirm, „Du“ wäre dort nicht eindeutig.
-    public func name(of side: Side) -> String {
-        if isTwoPlayer { return side == .white ? "Weiß" : "Schwarz" }
-        return side == playerSide ? "Du" : "Gegner"
-    }
+    public func name(of side: Side) -> String { record.name(of: side) }
 
     private let opponent: any MoveProvider
     private let analyzer: (any PositionAnalyzer)?
