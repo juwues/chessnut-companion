@@ -362,8 +362,7 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         hall.server.greet("/api/challenge/Anna", #"{"id":"c1"}"#)
         hall.lobby.challenge("Anna", control, isRated: false, side: nil)
         #expect(hall.lobby.notice == nil)
-        await eventually("gefragt") { hall.server.isOpen("/api/challenge/Anna") }
-        try? await Task.sleep(for: .milliseconds(30))
+        await eventually("Herausforderung steht") { hall.lobby.challengeID == "c1" }
         hall.lobby.cancel()
         await eventually("zurückgezogen") { hall.server.requests.contains("POST /api/challenge/c1/cancel") }
         hall.lobby.close()

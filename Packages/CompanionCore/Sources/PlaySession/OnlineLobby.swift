@@ -40,7 +40,7 @@ public final class OnlineLobby {
     @ObservationIgnored private var known: Set<String> = []
     @ObservationIgnored private var listening: Task<Void, Never>?
     @ObservationIgnored private var working: Task<Void, Never>?
-    @ObservationIgnored private var challengeID: String?
+    @ObservationIgnored private(set) var challengeID: String?
     @ObservationIgnored private var declineReasons: [String: String] = [:]
 
     /// `userName`: eigener Name bei Lichess. `onStart` meldet die gefundene Partie genau einmal.
