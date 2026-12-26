@@ -8,7 +8,6 @@ import Foundation
 import LichessKit
 import Observation
 import PlaySession
-import SwiftUI
 
 @MainActor @Observable
 final class AppModel {
@@ -98,16 +97,6 @@ final class AppModel {
         hub.showsLegalTargets = settings.showsLegalTargets
         hub.blinksOpponentMove = settings.blinksOpponentMove
         hub.playsTones = settings.playsBoardTones
-    }
-
-    func finishIntro(startingGame: Bool) {
-        if startingGame {
-            // Liegt schon fertig darunter, wenn das Fenster ausblendet. Zwei Übergänge zugleich wären unruhig.
-            var cut = Transaction()
-            cut.disablesAnimations = true
-            withTransaction(cut) { path = [.newGame] }
-        }
-        isShowingIntro = false
     }
 
     // MARK: - Partien

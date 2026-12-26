@@ -723,7 +723,7 @@ final class CompanionUITests: XCTestCase {
         // Ohne eigenes Zutun passt alles für Gelegenheitsspieler.
         XCTAssertTrue(button(app, "Ab und zu").isSelected)
         XCTAssertTrue(button(app, "Maia 3").isSelected)
-        // Den Knopf hat auch die Startseite. Wäre sie dahinter noch erreichbar, gäbe es ihn hier doppelt und der Test bräche ab.
+        // Den Knopf hat auch die Startseite. Wäre ihr Inhalt dahinter nicht ausgeblendet, gäbe es ihn hier doppelt und der Test bräche ab.
         app.buttons["Brett verbinden"].tap()
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].firstMatch.waitForExistence(timeout: 5))
         button(app, "Ich lerne noch").tap()
@@ -739,7 +739,9 @@ final class CompanionUITests: XCTestCase {
         app.swipeUp()
         sleep(1)
         shoot("33-einfuehrung-unten")
-        button(app, "Erste Partie spielen").tap()
+        // „Fertig“ schließt nur, die Partie beginnt wie sonst auf der Startseite.
+        try finishIntro(app)
+        button(app, "Neue Partie").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         // Engine und Stärke aus der Einführung sind übernommen.
         XCTAssertTrue(button(app, "Elo 1320").exists)
@@ -761,7 +763,7 @@ final class CompanionUITests: XCTestCase {
         shoot("30-hell-gross-einfuehrung")
         for _ in 0..<5 { button(app, "Weiter").tap(); sleep(1) }
         shoot("31-hell-gross-einrichten")
-        app.buttons["Fertig"].tap()
+        button(app, "Fertig").tap()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Fertig"].exists)
     }
@@ -778,10 +780,10 @@ final class CompanionUITests: XCTestCase {
         sleep(1)
         shoot("31-hell-einrichten")
         let title = app.staticTexts["Richte es dir ein"]
-        title.press(forDuration: 0.1, thenDragTo: button(app, "Erste Partie spielen"))
+        try title.press(forDuration: 0.1, thenDragTo: mainFinish(app))
         sleep(1)
         XCTAssertTrue(title.exists)
-        app.buttons["Fertig"].tap()
+        button(app, "Fertig").tap()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
         XCTAssertFalse(title.exists)
     }
@@ -805,9 +807,19 @@ final class CompanionUITests: XCTestCase {
         sleep(3)
         app.swipeUp(velocity: .slow)
         sleep(2)
-        button(app, "Erste Partie spielen").tap()
-        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        try finishIntro(app)
         sleep(2)
+    }
+
+    /// „Fertig“ steht auf der letzten Seite zweimal, oben rechts klein und unten als Hauptknopf.
+    private func mainFinish(_ app: XCUIApplication) throws -> XCUIElement {
+        try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == %@", "Fertig")).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY })
+    }
+
+    private func finishIntro(_ app: XCUIApplication) throws {
+        try mainFinish(app).tap()
+        XCTAssertTrue(app.staticTexts["Richte es dir ein"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
     }
 
     /// Auf ausgelasteten CI-Rechnern steht der Simulator beim Drehen mitunter mehrere Sekunden still.

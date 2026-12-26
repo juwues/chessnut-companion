@@ -23,7 +23,7 @@ struct IntroModal: View {
             .padding(.vertical, 12)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
-            .accessibilityAction(.escape) { model.finishIntro(startingGame: false) }
+            .accessibilityAction(.escape) { model.isShowingIntro = false }
             .compositingGroup()
             // Sonst rutscht die Abdunklung beim Ausblenden über das Fenster.
             .zIndex(1)
@@ -72,7 +72,7 @@ struct IntroView: View {
     }
 
     private var closeButton: some View {
-        Button { model.finishIntro(startingGame: false) } label: { SwitchingLabel(page.next == nil ? "Fertig" : "Intro überspringen") }
+        Button { model.isShowingIntro = false } label: { SwitchingLabel(page.next == nil ? "Fertig" : "Intro überspringen") }
             .buttonStyle(.compact)
             // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.
             .animation(nil, value: page)
@@ -84,9 +84,9 @@ struct IntroView: View {
         VStack(spacing: 16) {
             PageDots(page: $page)
             Button {
-                if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else { model.finishIntro(startingGame: true) }
+                if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else { model.isShowingIntro = false }
             } label: {
-                SwitchingLabel(mainTitle)
+                SwitchingLabel(page.next == nil ? "Fertig" : "Weiter")
             }
             .buttonStyle(.primary)
             .frame(maxWidth: 560)
@@ -94,11 +94,6 @@ struct IntroView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .bottomBar()
-    }
-
-    private var mainTitle: String {
-        guard page.next == nil else { return "Weiter" }
-        return model.games.isEmpty ? "Erste Partie spielen" : "Neue Partie spielen"
     }
 }
 
