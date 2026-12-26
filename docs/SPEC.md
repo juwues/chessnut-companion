@@ -1,6 +1,6 @@
 # Spezifikation
 
-iOS-App auf Deutsch: auf dem Chessnut Go gegen Stockfish oder Maia-3 oder zu zweit spielen, Partien auswerten, optional mit Claude besprechen und bei Lichess ablegen. Mindestversion iOS 26 (Vorgabe der eingebetteten Engines).
+iOS-App auf Deutsch: auf dem Chessnut Go gegen Stockfish oder Maia-3, zu zweit oder online über Lichess spielen, Partien auswerten, optional mit Claude besprechen und bei Lichess ablegen. Mindestversion iOS 26 (Vorgabe der eingebetteten Engines).
 
 Jede Anforderung hat eine Kennung. Tests nennen sie im Namen oder Kommentar nur dort, wo der Bezug sonst unklar wäre.
 
@@ -82,20 +82,25 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 ## 6. Lichess
 
-**L1** Freiwillige Anmeldung mit OAuth2 PKCE, ohne Client-Secret, Rücksprung über `io.github.juwues.chessnutcompanion://lichess`. Keine Berechtigungen über das Nötige hinaus. `state` wird geprüft.
+**L1** Freiwillige Anmeldung mit OAuth2 PKCE, ohne Client-Secret, Rücksprung über `io.github.juwues.chessnutcompanion://lichess`. Einzige Berechtigung ist `board:play` zum Spielen. Wer sich vorher nur zum Speichern angemeldet hat, stimmt vor der ersten Online-Partie einmal neu zu. `state` wird geprüft.
 **L2** Beendete Partien werden als PGN über `POST /api/import` abgelegt (automatisch, abschaltbar). Fehlgeschlagene Uploads werden vorgemerkt und später nachgeholt; keine Partie wird doppelt importiert. 429: 60 s Pause.
 **L3** Abmelden widerruft das Token.
+**L4 Online spielen** über die Board API: Standardschach mit Uhr, gegen Freunde ab Blitz (Bedenkzeit plus 40 Aufschläge ab 3 Minuten), gegen Zufallsgegner ab Schnellschach (ab 8 Minuten). Kein Fernschach, kein Bullet, keine Varianten, kein Chat.
+**L5 Gegner finden** (`OnlineLobby`): einen Namen herausfordern, eine Herausforderung annehmen oder suchen. Die Suche beginnt von vorn, wenn sie bei Lichess abläuft. Verlässt der Nutzer den Bildschirm, wird alles zurückgezogen. Neue Partien kommen aus dem Ereignisstrom; geht dort etwas verloren, aus der Liste der laufenden Partien.
+**L6 Lichess hat recht** (`OnlinePlay`): Züge, Uhr und Ergebnis folgen dem Stand von dort. Der eigene Zug steht sofort auf dem Brett, gilt bis zur Bestätigung als ausstehend und wird nach einem Verbindungsabbruch nachgereicht. Lehnt Lichess ihn ab, verschwindet er. Remis durch Wiederholung oder 50 Züge entscheidet nicht die App (`ChessGame.isRefereed`).
+**L7 Keine Computerhilfe:** Coach, Tipp, Live-Coach, Übergabe und jede Engine-Suche sind während einer Online-Partie aus. `GameSession` erzwingt das selbst. Danach wird ausgewertet wie immer.
+**L8 In der Partie:** Remis anbieten und beantworten, aufgeben, abbrechen, solange nicht beide gezogen haben, um das Zurücknehmen bitten, den Sieg beanspruchen, wenn der Gegner wegbleibt. Die Uhr läuft bei Lichess weiter, auch wenn die App zu ist. Abgebrochene Partien werden nicht aufgehoben. Online-Partien liegen schon bei Lichess und werden nicht importiert.
 
 ## 7. Spielablauf (PlaySession)
 
 **P1** Partie läuft auf dem Brett und auf dem Bildschirm gleichberechtigt; ohne Brett ist alles spielbar.
 **P2** Zurücknehmen nimmt den eigenen und den Gegnerzug zurück, zu zweit einen Halbzug. Aufgeben mit Rückfrage, zu zweit für jede Seite, dazu Remis durch Vereinbarung. Nach dem Ende: Ergebnis, Auswertung, Revanche.
 **P3** Eine unterbrochene Partie übersteht den App-Neustart und eine neue Partie. Wurde seither keine andere gespielt, ist „Weiterspielen“ die Hauptaktion. Ältere unterbrochene Partien stehen gekennzeichnet in der Partieliste und lassen sich dort fortsetzen. Ist ein Brett verbunden, geht es erst weiter, wenn die Stellung darauf steht, oder auf Wunsch auf dem Bildschirm.
-**P4** Gegen lokale Engines und zu zweit am selben Brett ist Hilfe erlaubt; Online-Partien gegen Menschen bietet die App nicht an.
+**P4** Gegen lokale Engines und zu zweit am selben Brett ist Hilfe erlaubt; in Online-Partien nicht (L7).
 **P5** Der Gegner lässt sich eine leicht schwankende Mindestzeit, die neben der Suche herläuft: kürzer beim Zurückschlagen, bei nur einem möglichen Zug und in der Eröffnung, ab und zu länger. Wählbar: Sofort (0,7 s), Natürlich (Standard), Gemütlich (doppelt).
 **P11 Engine und Stärke** (`OpponentChoice`): Engine und Maia-Modell sind Vorlieben aus den Einstellungen, vorausgewählt ist Maia. Für eine einzelne Partie lässt sich die Engine wechseln, ohne die Vorliebe zu ändern. Die Stärke merkt sich die App von Partie zu Partie; kann eine Engine sie nicht spielen, nimmt sie den nächsten möglichen Wert.
 **P6** Beim ersten Start führen vier Schritte ein: Überblick, Brett verbinden, Gegnerstärke mit freiwilligen Modell-Downloads, Coach. Jederzeit zu überspringen und in den Einstellungen wieder aufrufbar.
-**P7 Zu zweit:** Zwei Menschen spielen am selben Brett oder auf dem Bildschirm (`GameRecord.opponent` ist `nil`). Aufzeichnung, Fortsetzen, Ablage und Auswertung wie gegen den Computer. Die Auswertung lässt sich aus beiden Sichten lesen (`ReviewSession.look(from:)`), gerechnet wird nur einmal.
+**P7 Zu zweit:** Zwei Menschen spielen am selben Brett oder auf dem Bildschirm (`GameRecord.opponent` ist `nil`). Online über Lichess ist eine Variante davon (`GameRecord.online`, L4 bis L8). Aufzeichnung, Fortsetzen, Ablage und Auswertung wie gegen den Computer. Die Auswertung lässt sich aus beiden Sichten lesen (`ReviewSession.look(from:)`), gerechnet wird nur einmal.
 **P8 Übergabe:** Während der Partie kann ein Mensch für den Computer weiterspielen und der Computer für einen von zwei Menschen, auch während die Engine rechnet. `playerSide` ist immer mit einem Menschen besetzt; übernimmt der Computer diese Seite, wechselt die Sicht zum anderen. Übergaben mit Zügen dazwischen stehen in der Partie (`handovers`), in den Details der Auswertung und im PGN.
 **P9 Schachuhr:** Jede Partie misst die Zeit beider Seiten (`GameClock`), ohne Limit hochzählend, mit Bedenkzeit herunter und wahlweise mit Aufschlag je Zug. Sie läuft ab dem ersten Zug und nur, während jemand ziehen kann; beim Aufbauen, beim Hinweis des Live-Coachs, bei einem Ausfall der Engine und im Hintergrund steht sie. Von Hand angehalten läuft sie mit dem nächsten Zug weiter. Zurücknehmen gibt keine Zeit zurück. Wer die Bedenkzeit überschreitet, verliert, gegen einen einzelnen König ist es remis. Im Querformat zeigt die Partie nur die Uhr, alle anderen Bildschirme bleiben hochkant.
 

@@ -6,22 +6,24 @@ import LichessKit
 public struct OnlineGame: Codable, Hashable, Sendable {
     public var id: String
     public var opponentName: String
-    /// Fehlt bei Gästen ohne Konto.
+    /// Gäste ohne Konto lassen sich nicht noch einmal herausfordern.
+    public var isGuest: Bool
     public var opponentRating: Int?
     public var isRated: Bool
     /// Direkt herausgefordert statt über die Suche gefunden.
     public var isFriend: Bool
 
-    public init(id: String, opponentName: String, opponentRating: Int? = nil, isRated: Bool = false, isFriend: Bool = false) {
+    public init(id: String, opponentName: String, isGuest: Bool = false, opponentRating: Int? = nil, isRated: Bool = false, isFriend: Bool = false) {
         self.id = id
         self.opponentName = opponentName
+        self.isGuest = isGuest
         self.opponentRating = opponentRating
         self.isRated = isRated
         self.isFriend = isFriend
     }
 
     init(_ start: LichessGameStart) {
-        self.init(id: start.id, opponentName: start.opponent.name, opponentRating: start.opponent.rating,
+        self.init(id: start.id, opponentName: start.opponent.name, isGuest: start.opponent.id == nil, opponentRating: start.opponent.rating,
                   isRated: start.isRated, isFriend: start.isFriend)
     }
 

@@ -196,6 +196,132 @@ final class CompanionUITests: XCTestCase {
     }
 
     /// Zwei ohne App gespielte Partien laden, auswerten und das Ergebnis nachtragen.
+    private func openOnline(_ app: XCUIApplication) {
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        button(app, "Zu zweit").tap()
+        XCTAssertTrue(app.buttons["Online"].waitForExistence(timeout: 5))
+        app.buttons["Online"].tap()
+    }
+
+    /// Einen Freund über Lichess herausfordern, spielen, Remis annehmen, auswerten.
+    func testOnlineAgainstAFriend() throws {
+        let app = launch("-online")
+        openOnline(app)
+        let name = app.textFields["Name bei Lichess"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("70-online-freund")
+        name.tap()
+        name.typeText("ben\n")
+        button(app, "ben herausfordern").tap()
+        XCTAssertTrue(app.staticTexts["Warte auf ben"].waitForExistence(timeout: 5))
+        shoot("71-online-warten")
+        XCTAssertTrue(app.descendants(matching: .any)["online-meldung"].waitForExistence(timeout: 10))
+        shoot("72-online-abgelehnt")
+        name.tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "anna_b\n")
+        button(app, "anna_b herausfordern").tap()
+
+        waitForStatus(app, "Dein Zug", timeout: 15)
+        XCTAssertTrue(app.staticTexts["anna_b"].exists)
+        XCTAssertFalse(button(app, "Tipp").exists)
+        shoot("73-online-beginn")
+        play(app, "e2", "e4", "weißer Bauer")
+        shoot("74-online-gegner-am-zug")
+        waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Zug zurücknehmen").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["Live-Coach"].exists)
+        sleep(1)
+        shoot("75-online-menue")
+        button(app, "Große Uhr").tap()
+        XCTAssertTrue(button(app, "Zum Brett").waitForExistence(timeout: 30))
+        XCTAssertFalse(button(app, "Anhalten").exists)
+        sleep(1)
+        shoot("76-online-uhr")
+        button(app, "Zum Brett").tap()
+        XCTAssertTrue(button(app, "Remis anbieten").waitForExistence(timeout: 30))
+        play(app, "g1", "f3", "weißer Springer")
+        waitForPiece(app, "c6", "schwarzer Springer", timeout: 10)
+        play(app, "f1", "c4", "weißer Läufer")
+        XCTAssertTrue(app.staticTexts["anna_b bietet Remis an."].waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("77-online-remis")
+        app.buttons["Annehmen"].tap()
+        waitForStatus(app, "Remis", timeout: 10)
+        XCTAssertTrue(button(app, "Revanche gegen anna_b").exists)
+        shoot("78-online-ergebnis")
+        button(app, "Partie auswerten").tap()
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        sleep(1)
+        shoot("79-online-auswertung")
+    }
+
+    /// Zufallsgegner suchen, abbrechen, noch einmal suchen, Partie verlassen, fortsetzen und aufgeben.
+    func testOnlineAgainstAStranger() throws {
+        let app = launch("-online", "-herausforderung", "-hell")
+        openOnline(app)
+        XCTAssertTrue(app.staticTexts["paul_c4 fordert dich heraus"].waitForExistence(timeout: 5))
+        app.buttons["Zufallsgegner"].tap()
+        sleep(1)
+        shoot("80-online-zufallsgegner")
+        button(app, "Gegner suchen").tap()
+        XCTAssertTrue(app.staticTexts["Suche einen Gegner"].waitForExistence(timeout: 5))
+        shoot("81-online-suche")
+        waitForStatus(app, "Dein Zug", timeout: 15)
+        button(app, "Abbrechen").tap()
+        waitForStatus(app, "Partie abgebrochen", timeout: 10)
+        shoot("82-online-abgebrochen")
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.buttons["Annehmen"].waitForExistence(timeout: 5))
+        app.buttons["Annehmen"].tap()
+        waitForStatus(app, "Dein Zug", timeout: 15)
+        play(app, "e2", "e4", "weißer Bauer")
+        waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("83-online-startseite")
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug", timeout: 10)
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        waitForStatus(app, "Verloren", timeout: 10)
+    }
+
+    /// Ohne Anmeldung, dazu die Einrichtung mit sehr großer Schrift und eine Partie am verbundenen Brett.
+    func testOnlineSignInLargeTextAndBoard() throws {
+        var app = launch()
+        openOnline(app)
+        XCTAssertTrue(button(app, "Bei Lichess anmelden").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("84-online-anmelden")
+        app.terminate()
+
+        app = launch("-online", "-herausforderung", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        openOnline(app)
+        XCTAssertTrue(app.staticTexts["paul_c4 fordert dich heraus"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("85-online-grosse-schrift")
+        app.swipeUp()
+        sleep(1)
+        shoot("86-online-grosse-schrift-unten")
+        app.terminate()
+
+        app = launch("-online", "-herausforderung", "-boardMoves", "e2e4")
+        openOnline(app)
+        XCTAssertTrue(app.buttons["Annehmen"].waitForExistence(timeout: 5))
+        app.buttons["Annehmen"].tap()
+        waitForPiece(app, "e4", "weißer Bauer", timeout: 20)
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("87-online-am-brett")
+    }
+
     func testLoadGamesFromBoard() throws {
         let app = launch("-speicher")
         let offer = app.buttons["2 Partien vom Brett laden"]

@@ -1,0 +1,267 @@
+import ChessDomain
+import LichessKit
+import PlaySession
+import SwiftUI
+
+// Zu zweit über Lichess: Einrichtung in „Neue Partie“ und Meldungen während der Partie.
+
+/// Gegner, Farbe und Bedenkzeit. Ohne Anmeldung nur, wozu sie gut ist.
+struct OnlineSetup: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            if model.canPlayOnline { choices } else { invitation }
+        }
+        .onAppear { model.openLobby() }
+        .onDisappear {
+            model.closeLobby()
+            // Der Bildschirm der Partie hält das iPhone selbst wach.
+            if !model.path.contains(.game) { UIApplication.shared.isIdleTimerDisabled = false }
+        }
+        .onChange(of: model.canPlayOnline) { model.openLobby() }
+        // Im Hintergrund kappt iOS die Verbindung, ohne es zu melden.
+        .onChange(of: scenePhase) { old, phase in if phase == .active, old != .active { model.lobby?.open() } }
+        .onChange(of: model.lobby?.notice) { _, notice in if notice == .signedOut { model.lichessRejected() } }
+        .onChange(of: isWaiting) { UIApplication.shared.isIdleTimerDisabled = isWaiting }
+    }
+
+    private var isWaiting: Bool { model.lobby?.wait != nil }
+
+    private var invitation: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Spiel über Lichess").font(.headline)
+            Text("Du forderst Freunde heraus oder findest einen Gegner in deiner Stärke. Der andere braucht weder diese App noch ein elektronisches Brett.")
+                .foregroundStyle(Color.inkMuted)
+            if model.settings.lichessName != nil {
+                Text("Du bist schon angemeldet, aber nur zum Speichern deiner Partien. Stimm bei Lichess einmal zu, damit die App deine Züge schicken darf.")
+                    .foregroundStyle(Color.inkMuted)
+            }
+            if let problem = model.lichessProblem { Text(problem) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .panel()
+    }
+
+    private var choices: some View {
+        @Bindable var settings = model.settings
+        let isStranger = settings.playsStrangers
+        return VStack(spacing: 24) {
+            if let lobby = model.lobby { OpenOffers(lobby: lobby) }
+            VStack(spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    SegmentedChoice(options: [false, true], selection: $settings.playsStrangers) { $0 ? "Zufallsgegner" : "Freund" }
+                    if !isStranger { FriendField(name: $settings.friendName, friends: model.onlineFriends) }
+                }
+                if !isStranger { SideRow() }
+                TimeControlRow(selection: timeControl, options: TimeControl.presets.filter { $0.isAllowedOnline(withStranger: isStranger) })
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("Gewertet", isOn: $settings.playsRated)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 52)
+                        .panel()
+                    Text("Nur gewertete Partien ändern deine Wertung bei Lichess. Coach und Tipps sind online immer aus, denn Lichess verbietet Hilfe während der Partie. Auswerten kannst du sie danach.")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .disabled(isWaiting)
+            .opacity(isWaiting ? 0.4 : 1)
+        }
+    }
+
+    private var timeControl: Binding<TimeControl?> {
+        Binding { model.settings.onlineChoice } set: { if let new = $0 { model.settings.onlineTimeControl = new } }
+    }
+}
+
+extension AppSettings {
+    /// Zufallsgegner gibt es nur mit längerer Bedenkzeit. Die eigene Wahl bleibt für Freunde erhalten.
+    var onlineChoice: TimeControl { onlineTimeControl.isAllowedOnline(withStranger: playsStrangers) ? onlineTimeControl : .onlineStandard }
+}
+
+/// Name bei Lichess, darunter die letzten Gegner zum Antippen.
+private struct FriendField: View {
+    @Binding var name: String
+    var friends: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Name bei Lichess", text: $name, prompt: Text("Name bei Lichess").foregroundStyle(Color.inkMuted))
+                .textContentType(.username)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .submitLabel(.done)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 52)
+                .outlined()
+            let others = friends.filter { $0 != name }.prefix(3)
+            if !others.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) { ForEach(others, id: \.self) { friend in Button(friend) { name = friend }.buttonStyle(.compact) } }
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+}
+
+/// Was bei Lichess schon auf dich wartet.
+private struct OpenOffers: View {
+    let lobby: OnlineLobby
+
+    var body: some View {
+        if lobby.running != nil || !lobby.challenges.isEmpty {
+            VStack(spacing: 0) {
+                if let running = lobby.running {
+                    row("Deine Partie gegen \(running.opponent.name) läuft", nil) {
+                        Button("Weiterspielen") { lobby.joinRunning() }
+                    }
+                }
+                ForEach(lobby.challenges) { challenge in
+                    if lobby.running != nil || challenge.id != lobby.challenges.first?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                    row("\(challenge.challenger?.name ?? "Jemand") fordert dich heraus", detail(challenge)) {
+                        Button("Annehmen") { lobby.accept(challenge) }
+                        Button("Ablehnen", role: .destructive) { lobby.decline(challenge) }
+                    }
+                }
+            }
+            .panel()
+        }
+    }
+
+    private func detail(_ challenge: LichessChallenge) -> String {
+        let control = TimeControl(minutes: (challenge.clockLimit ?? 0) / 60, increment: challenge.clockIncrement)
+        return "\(Optional(control).title), \(challenge.isRated ? "gewertet" : "ungewertet")"
+    }
+
+    private func row(_ title: String, _ detail: String?, @ViewBuilder buttons: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium))
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) { buttons() }.buttonStyle(.compact)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+}
+
+/// Hauptaktion am unteren Rand. Während des Wartens steht dort, worauf.
+struct OnlineStart: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if !model.canPlayOnline {
+            MainBar(piece: Piece(.white, .knight), title: model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden",
+                    subtitle: "Ein kostenloses Konto genügt", symbol: "chevron.right") { model.signInToLichess() }
+                .disabled(model.isSigningIn)
+        } else if let wait = model.lobby?.wait {
+            HStack(spacing: 12) {
+                ProgressView()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(wait.text).font(.headline).lineLimit(2)
+                    Text("Lass die App solange offen.").font(.subheadline).foregroundStyle(Color.inkMuted)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button("Abbrechen") { model.lobby?.cancel() }.buttonStyle(.compact).fixedSize()
+            }
+            .padding(16)
+            .panel()
+            .accessibilityElement(children: .contain)
+        } else {
+            VStack(spacing: 12) {
+                if let notice = model.lobby?.notice {
+                    Text(notice.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .panel()
+                        .accessibilityIdentifier("online-meldung")
+                }
+                start
+            }
+        }
+    }
+
+    private var friend: String { model.settings.friendName.trimmingCharacters(in: .whitespaces) }
+
+    @ViewBuilder private var start: some View {
+        let settings = model.settings
+        if settings.playsStrangers {
+            MainBar(piece: Piece(.white, .knight), title: "Gegner suchen", subtitle: "Farbe wird gelost") {
+                model.settings.playsTwoPlayer = true
+                model.lobby?.seek(settings.onlineChoice, isRated: settings.playsRated)
+            }
+        } else {
+            let isReady = OnlineLobby.isName(friend)
+            MainBar(piece: Piece(.white, .knight), title: isReady ? "\(friend) herausfordern" : "Freund herausfordern",
+                    subtitle: isReady ? Optional(settings.onlineChoice).title : "Gib oben den Namen ein") {
+                model.settings.playsTwoPlayer = true
+                model.lobby?.challenge(friend, settings.onlineChoice, isRated: settings.playsRated, side: settings.side.fixed)
+            }
+            .disabled(!isReady)
+            .opacity(isReady ? 1 : 0.5)
+        }
+    }
+}
+
+extension SideChoice {
+    /// `nil`: Lichess lost.
+    fileprivate var fixed: Side? { sides.count == 1 ? sides[0] : nil }
+}
+
+/// Meldungen zur laufenden Online-Partie, unter dem Brett an der Stelle des Coachs.
+struct OnlinePanel: View {
+    let online: OnlinePlay
+    var name: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let problem = online.problem { note(problem.text) }
+            if online.isSynced, !online.isConnected, online.problem == nil { note("Verbindung zu Lichess verloren, verbinde neu. Deine Uhr läuft weiter.") }
+            if let offer = online.offer {
+                question(offer == .draw ? "\(name) bietet Remis an." : "\(name) möchte einen Zug zurücknehmen.") {
+                    Button("Annehmen") { online.answer(true) }
+                    Button("Ablehnen", role: .destructive) { online.answer(false) }
+                }
+            }
+            if online.isOpponentGone {
+                if online.canClaimWin {
+                    question("\(name) ist nicht zurückgekommen.") { Button("Sieg beanspruchen") { online.claimVictory() } }
+                } else {
+                    note("\(name) ist gerade nicht verbunden.")
+                }
+            }
+            if let asked = online.asked { note(asked == .draw ? "Du hast Remis angeboten." : "Du hast darum gebeten, einen Zug zurückzunehmen.") }
+        }
+        .animation(.page, value: online.offer)
+        .sensoryFeedback(.impact(weight: .light), trigger: online.offer) { _, new in new != nil }
+        .onChange(of: online.offer) { _, offer in
+            if let offer { AccessibilityNotification.Announcement(offer == .draw ? "\(name) bietet Remis an" : "\(name) möchte einen Zug zurücknehmen").post() }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func question(_ text: String, @ViewBuilder buttons: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) { buttons() }.buttonStyle(.compact)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .panel()
+    }
+}

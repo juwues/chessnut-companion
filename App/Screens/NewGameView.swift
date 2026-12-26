@@ -18,20 +18,35 @@ struct NewGameView: View {
         ScrollView {
             VStack(spacing: 24) {
                 kind
-                if !isTwoPlayer { StrengthPicker(choice: $choice) }
-                sideChoice
-                TimeControlRow(selection: $settings.timeControl)
-                if isTwoPlayer { liveCoach } else { EngineRow(choice: $choice) }
+                if isTwoPlayer {
+                    SegmentedChoice(options: [false, true], selection: $settings.playsOnline) { $0 ? "Online" : "Am selben Brett" }
+                        .disabled(isWaiting)
+                        .opacity(isWaiting ? 0.4 : 1)
+                }
+                if isOnline {
+                    OnlineSetup()
+                } else {
+                    if !isTwoPlayer { StrengthPicker(choice: $choice) }
+                    SideRow()
+                    TimeControlRow(selection: $settings.timeControl)
+                    if isTwoPlayer { liveCoach } else { EngineRow(choice: $choice) }
+                }
             }
             .padding(16)
         }
         .screen()
-        .safeAreaBar(edge: .bottom) { mainBar.padding(16) }
+        .safeAreaBar(edge: .bottom) {
+            Group { if isOnline { OnlineStart() } else { mainBar } }.padding(16)
+        }
+        .animation(.page, value: isWaiting)
         // Die Tastatur gehört zum Eingabefenster. Sonst schöbe sie die Hauptaktion direkt darunter.
         .ignoresSafeArea(.keyboard)
         .navigationTitle("Neue Partie")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private var isOnline: Bool { isTwoPlayer && model.settings.playsOnline }
+    private var isWaiting: Bool { isOnline && model.lobby?.wait != nil }
 
     // MARK: - Gegen wen
 
@@ -42,6 +57,8 @@ struct NewGameView: View {
         }
         // Beide gleich hoch, auch wenn eine Beschriftung umbricht.
         .fixedSize(horizontal: false, vertical: true)
+        .disabled(isWaiting)
+        .opacity(isWaiting ? 0.4 : 1)
     }
 
     private func kindTile(_ title: String, _ symbol: String, isTwo: Bool) -> some View {
@@ -73,19 +90,6 @@ struct NewGameView: View {
         }
     }
 
-    // MARK: - Farbe
-
-    private var sideChoice: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Deine Farbe").font(.headline)
-            HStack(spacing: 8) {
-                ForEach(SideChoice.allCases, id: \.self) { item in
-                    SideTile(sides: item.sides, title: item.title, isSelected: model.settings.side == item) { model.settings.side = item }
-                }
-            }
-        }
-    }
-
     // MARK: - Hauptaktion
 
     private var mainBar: some View {
@@ -105,5 +109,21 @@ struct NewGameView: View {
         // Die Engine gilt nur für diese Partie, die Stärke auch für die nächste.
         if !isTwoPlayer { model.settings.opponentChoice.wish = choice.wish }
         model.startGame(isTwoPlayer ? nil : choice.config, side: model.settings.side.resolve(), timeControl: model.settings.timeControl)
+    }
+}
+
+/// Wahl der eigenen Farbe.
+struct SideRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Deine Farbe").font(.headline)
+            HStack(spacing: 8) {
+                ForEach(SideChoice.allCases, id: \.self) { item in
+                    SideTile(sides: item.sides, title: item.title, isSelected: model.settings.side == item) { model.settings.side = item }
+                }
+            }
+        }
     }
 }

@@ -19,6 +19,7 @@ extension GameOutcome {
         case .win(_, .checkmate): "Schachmatt"
         case .win(_, .resignation): "Aufgabe"
         case .win(_, .timeout), .draw(.timeout): "Zeit abgelaufen"
+        case .win(_, .abandoned): "Partie verlassen"
         case .draw(.stalemate): "Patt"
         case .draw(.repetition): "Dreifache Wiederholung"
         case .draw(.fiftyMoves): "50-Züge-Regel"
@@ -126,6 +127,62 @@ extension OpponentConfig {
 extension OpponentConfig? {
     /// Satzteil nach „Zuletzt“ oder „Zug 12“.
     var against: String { map { "gegen \($0.strength)" } ?? "zu zweit" }
+}
+
+extension GameRecord {
+    /// Satzteil nach „Zug 12“.
+    var against: String { online.map { "gegen \($0.opponentName)" } ?? opponent.against }
+
+    /// So heißt die Partie in Listen.
+    var title: String { online?.opponentName ?? opponent?.title ?? (isImported ? "Partie vom Brett" : "Zu zweit") }
+}
+
+extension OnlineLobby.Wait {
+    var text: String {
+        switch self {
+        case .stranger: "Suche einen Gegner"
+        case .friend(let name): "Warte auf \(name)"
+        case .start: "Die Partie beginnt gleich"
+        }
+    }
+}
+
+extension OnlineLobby.Notice {
+    var text: String {
+        switch self {
+        case .declined(let name, let reason): (["\(name) hat abgelehnt."] + [Self.wish(reason)].compactMap(\.self)).joined(separator: " ")
+        case .unanswered(let name): "\(name) hat nicht geantwortet."
+        case .refused(let name): "Lichess konnte „\(name)“ nicht herausfordern. Stimmt der Name?"
+        case .offline: "Keine Verbindung zu Lichess."
+        case .signedOut: "Lichess hat die Anmeldung beendet. Melde dich neu an."
+        case .rateLimited: "Lichess bittet um eine Pause. Versuch es in einer Minute noch einmal."
+        case .failed: "Das hat nicht geklappt. Versuch es noch einmal."
+        }
+    }
+
+    /// Übersetzt den Grund, den man bei Lichess zum Ablehnen auswählen kann.
+    private static func wish(_ reason: String?) -> String? {
+        switch reason?.lowercased() {
+        case "later": "Gerade passt es nicht."
+        case "toofast": "Die Bedenkzeit war zu kurz."
+        case "tooslow": "Die Bedenkzeit war zu lang."
+        case "timecontrol": "Eine andere Bedenkzeit wäre lieber."
+        case "rated": "Eine gewertete Partie wäre lieber."
+        case "casual": "Eine ungewertete Partie wäre lieber."
+        default: nil
+        }
+    }
+}
+
+extension OnlinePlay.Problem {
+    var text: String {
+        switch self {
+        case .moveRejected: "Lichess hat den Zug nicht angenommen."
+        case .actionFailed: "Das kam bei Lichess nicht an. Versuch es noch einmal."
+        case .signedOut: "Lichess hat die Anmeldung beendet. Melde dich in den Einstellungen neu an."
+        case .notPlayable: "Diese Partie lässt sich hier nicht weiterspielen. Öffne sie bei Lichess."
+        }
+    }
 }
 
 extension Handover {

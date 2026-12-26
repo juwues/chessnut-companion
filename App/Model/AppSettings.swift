@@ -64,6 +64,15 @@ final class AppSettings {
     }
     /// Zuletzt gewählte Art der Partie: zu zweit statt gegen den Computer.
     var playsTwoPlayer: Bool { didSet { store(playsTwoPlayer, "game.twoPlayer") } }
+    /// Zu zweit über Lichess statt am selben Brett.
+    var playsOnline: Bool { didSet { store(playsOnline, "game.online") } }
+    /// Online zuletzt gegen jemanden aus der Suche statt gegen einen Freund.
+    var playsStrangers: Bool { didSet { store(playsStrangers, "online.strangers") } }
+    /// Zuletzt herausgefordert.
+    var friendName: String { didSet { store(friendName, "online.friend") } }
+    /// Online gibt es immer eine Bedenkzeit, deshalb getrennt von `timeControl`.
+    var onlineTimeControl: TimeControl { didSet { store(onlineTimeControl, "online.timeControl") } }
+    var playsRated: Bool { didSet { store(playsRated, "online.rated") } }
     var side: SideChoice { didSet { store(side, "game.side") } }
     var opponentPace: OpponentPace { didSet { store(opponentPace, "game.pace") } }
     /// Schachuhr für neue Partien, `nil` ohne Limit.
@@ -97,6 +106,11 @@ final class AppSettings {
         earlier.engine = .maia
         opponentChoice = read("game.opponentChoice", earlier)
         playsTwoPlayer = read("game.twoPlayer", false)
+        playsOnline = read("game.online", false)
+        playsStrangers = read("online.strangers", false)
+        friendName = read("online.friend", "")
+        onlineTimeControl = read("online.timeControl", .onlineStandard)
+        playsRated = read("online.rated", false)
         side = read("game.side", .white)
         opponentPace = read("game.pace", .natural)
         timeControl = read("game.timeControl", nil)
