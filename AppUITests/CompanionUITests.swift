@@ -655,6 +655,8 @@ final class CompanionUITests: XCTestCase {
         let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Ein Coach, der mitdenkt", "Aus jeder Partie lernen", "Zu zweit, mit Schachuhr"]
         XCTAssertTrue(app.staticTexts[titles[0]].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Intro überspringen"].exists)
+        // Die Startseite scheint durch, ist aber nicht bedienbar.
+        XCTAssertFalse(app.buttons["Einstellungen"].exists)
         for (index, title) in titles.enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
             // Bis der Zug im Bild gespielt ist.
@@ -701,7 +703,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Fertig"].exists)
     }
 
-    /// Hell bei normaler Schrift. Wegziehen schließt die Karte ebenso.
+    /// Hell bei normaler Schrift. Herunterziehen schließt das Fenster nicht, nur der Knopf.
     func testIntroductionLight() throws {
         let app = launch("-einfuehrung", "-hell")
         XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
@@ -714,8 +716,11 @@ final class CompanionUITests: XCTestCase {
         shoot("31-hell-einrichten")
         let title = app.staticTexts["Richte es dir ein"]
         title.press(forDuration: 0.1, thenDragTo: button(app, "Erste Partie spielen"))
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Einstellungen"].isHittable)
+        sleep(1)
+        XCTAssertTrue(title.exists)
+        app.buttons["Fertig"].tap()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
+        XCTAssertFalse(title.exists)
     }
 
     /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: die ganze Einführung im Lesetempo.

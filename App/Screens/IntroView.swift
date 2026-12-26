@@ -3,7 +3,33 @@ import EngineKit
 import PlaySession
 import SwiftUI
 
-/// Einführung beim ersten Start, als Karte über der Startseite: erst was die App kann, zum Schluss das Wichtigste zum Einrichten.
+/// Die Einführung als großes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen.
+/// Eigene Ebene statt Systemfenster: Ein Sheet sähe aus, als ließe es sich nach unten wegziehen.
+struct IntroModal: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        // Passt zu den Knöpfen im Fenster: deren Ecken plus der Abstand zum Rand.
+        let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
+        Color.black.opacity(0.5).ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
+        IntroView()
+            .clipShape(shape)
+            .background { shape.fill(Color.ground).shadow(color: .black.opacity(0.4), radius: 28, y: 12) }
+            // Im Dunkeln trägt der Schatten nicht, dort hält die Kante das Fenster vom Hintergrund ab.
+            .overlay { shape.strokeBorder(.white.opacity(0.12)).allowsHitTesting(false) }
+            .frame(maxWidth: 520, maxHeight: 840)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) { model.finishIntro(startingGame: false) }
+            .compositingGroup()
+            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .scale(scale: 0.96)))
+    }
+}
+
+/// Erst was die App kann, zum Schluss das Wichtigste zum Einrichten.
 struct IntroView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -31,7 +57,7 @@ struct IntroView: View {
             .overlay(alignment: .topTrailing) { closeButton.padding(.horizontal, 16).padding(.top, 8) }
             footer
         }
-        .background(Color.ground.ignoresSafeArea())
+        .background(Color.ground)
         .foregroundStyle(Color.ink)
         .sensoryFeedback(.selection, trigger: page)
     }

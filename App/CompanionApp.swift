@@ -67,13 +67,17 @@ struct RootView: View {
                     }
                 }
         }
+        // Liegt unter dem Modal und ist dann nur Hintergrund, auch für VoiceOver.
+        .accessibilityHidden(model.isShowingIntro)
+        .overlay {
+            ZStack {
+                if model.isShowingIntro { IntroModal() }
+            }
+            .animation(.page, value: model.isShowingIntro)
+        }
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
         }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
-        .sheet(isPresented: $model.isShowingIntro) {
-            // Der Schalterstil des Hauptfensters kommt hier nicht an.
-            IntroView().toggleStyle(CompanionToggleStyle())
-        }
     }
 }
