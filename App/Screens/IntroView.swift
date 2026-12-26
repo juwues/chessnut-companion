@@ -196,6 +196,7 @@ private struct SetupPage: View {
                         BoardStatusRow()
                     }
                     level
+                    engine
                     SetupPanel(text: "Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen.") {
                         Toggle("Live-Coach", isOn: $settings.liveCoach).font(.headline)
                     }
@@ -217,7 +218,7 @@ private struct SetupPage: View {
         SetupPanel(title: "Wie oft spielst du?", text: "Danach richtet sich dein erster Gegner.") {
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                 ForEach(Self.levels, id: \.elo) { level in
-                    ChoiceTile(isSelected: elo == level.elo) { model.settings.opponent = .maia(maiaModel, elo: level.elo) } content: {
+                    ChoiceTile(isSelected: model.settings.opponentChoice.wish == level.elo) { model.settings.opponentChoice.wish = level.elo } content: {
                         VStack(spacing: 6) {
                             PieceTile(piece: Piece(.white, level.piece))
                             Text(level.title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
@@ -229,6 +230,40 @@ private struct SetupPage: View {
                 }
             }
             .padding(.top, 4)
+        }
+    }
+
+    private var engine: some View {
+        let choice = model.settings.opponentChoice
+        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Für eine einzelne Partie kannst du später wechseln.") {
+            VStack(spacing: 8) {
+                ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
+                    ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.subheadline.weight(.semibold))
+                            Text("\(item.detail) \(Self.effect(of: item))").font(.subheadline).foregroundStyle(Color.inkMuted)
+                        }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                    }
+                }
+                // Sonst wundert sich, wer noch lernt, über einen zu starken Gegner.
+                if let wish = choice.wish, wish < choice.scale.elo.lowerBound {
+                    Text("\(choice.engine.title) beginnt bei Elo \(choice.scale.elo.lowerBound). Zum Lernen ist \(OpponentChoice.Engine.maia.title) leichter.")
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    /// Wie sich eine Partie gegen diese Engine anfühlt.
+    private static func effect(of engine: OpponentChoice.Engine) -> String {
+        switch engine {
+        case .maia: "Das kommt einer Partie gegen einen echten Menschen am nächsten."
+        case .stockfish: "Dazwischen findet er fast immer den besten Zug."
         }
     }
 
@@ -244,8 +279,6 @@ private struct SetupPage: View {
         }
     }
 
-    private var elo: Int? { if case .maia(_, let elo) = model.settings.opponent { elo } else { nil } }
-    private var maiaModel: MaiaModel { if case .maia(let model, _) = model.settings.opponent { model } else { .small } }
 }
 
 /// Ein Thema: worum es geht, wozu es gut ist, und das Bedienelement. Ohne Titel trägt ihn das Bedienelement selbst und steht oben.
