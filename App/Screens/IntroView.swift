@@ -47,7 +47,7 @@ struct IntroView: View {
         VStack(spacing: 0) {
             GeometryReader { proxy in
                 // Auf jeder Seite gleich hoch, damit das Bild beim Wischen nicht springt.
-                let height = proxy.size.height * (typeSize.isAccessibilitySize ? 0.42 : 0.58)
+                let height = proxy.size.height * (typeSize.isAccessibilitySize ? 0.36 : 0.58)
                 TabView(selection: $page) {
                     ForEach(IntroPage.allCases, id: \.self) { item in
                         Group {
@@ -168,8 +168,6 @@ private struct FeaturePage<Picture: View>: View {
                 .padding(.vertical, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
-            // Bei sehr großer Schrift geht der Text unten weiter.
-            .scrollIndicatorsFlash(onAppear: true)
         }
     }
 }
@@ -217,6 +215,8 @@ private struct SetupPage: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
+            // So hoch ist der Auslauf der Leiste darüber.
+            .padding(.top, 16)
             .padding(.bottom, 24)
         }
         .background(Color.ground)
