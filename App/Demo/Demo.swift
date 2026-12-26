@@ -10,7 +10,7 @@ import PlaySession
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung`, `-galerie`, `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -53,7 +53,7 @@ struct Demo {
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
         }
-        model.seed(running + Self.records)
+        model.seed(running + (showsIntro ? [] : Self.records))
         model.onGameStart = { [boardMoves] in
             Task {
                 for move in boardMoves {

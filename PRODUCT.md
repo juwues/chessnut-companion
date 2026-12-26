@@ -26,7 +26,7 @@ Alles Wesentliche läuft auf dem Gerät: Stockfish, Maia 3 und die Coach-Texte. 
 ## Capabilities and Constraints
 
 - iOS 26, SwiftUI, Swift 6. Der Kern (`Packages/CompanionCore`) baut auch unter Linux.
-- Heute spricht die App nur mit dem Chessnut Go. Weitere Bretter sind geplant, deshalb nennt die Oberfläche einen Hersteller erst, wenn ein Brett verbunden ist.
+- Heute spricht die App nur mit dem Chessnut Go. Weitere Bretter sind geplant, deshalb nennt die Oberfläche einen Hersteller erst, wenn ein Brett verbunden ist. Ausnahme ist die erste Seite der Einführung: Dort steht, welche Bretter die App unterstützt.
 - Ohne Brett ist jede Partie auf dem Bildschirm spielbar.
 - Oberflächentexte auf Deutsch, du-Form.
 

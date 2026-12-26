@@ -29,6 +29,14 @@ extension Color {
     static let active = Color("Active")
 }
 
+extension ShapeStyle where Self == LinearGradient {
+    /// Spieltisch hinter den Bildern der Einführung. Wie das Brett hell und dunkel gleich.
+    static var felt: LinearGradient {
+        LinearGradient(colors: [Color(red: 0x2E / 255, green: 0x46 / 255, blue: 0x34 / 255), Color(red: 0x3A / 255, green: 0x58 / 255, blue: 0x41 / 255)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
+
 extension Animation {
     /// Alles, was zu einem Seitenwechsel gehört, bewegt sich mit dieser einen Kurve und wirkt so als eine Einheit.
     static let page = Animation.smooth(duration: 0.35)
