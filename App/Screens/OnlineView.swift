@@ -168,7 +168,7 @@ struct OnlineStart: View {
                 ProgressView()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(wait.text).font(.headline).lineLimit(2)
-                    Text("Lass die App solange offen.").font(.subheadline).foregroundStyle(Color.inkMuted)
+                    Text("Lass die App offen.").font(.subheadline).foregroundStyle(Color.inkMuted)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)

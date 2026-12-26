@@ -140,7 +140,7 @@ extension GameRecord {
 extension OnlineLobby.Wait {
     var text: String {
         switch self {
-        case .stranger: "Suche einen Gegner"
+        case .stranger: "Suche Gegner"
         case .friend(let name): "Warte auf \(name)"
         case .start: "Die Partie beginnt gleich"
         }

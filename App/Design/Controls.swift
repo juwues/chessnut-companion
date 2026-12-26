@@ -180,6 +180,7 @@ struct ChoiceRow<Value: Hashable>: View {
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
