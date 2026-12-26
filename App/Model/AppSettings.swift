@@ -96,8 +96,10 @@ final class AppSettings {
         func read<T: Decodable>(_ key: String, _ fallback: T) -> T {
             defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? fallback
         }
-        // Vorgabe für Gelegenheitsspieler, passt zu „Ab und zu“ in der Einführung. Bis Dezember 2026 lag hier nur der letzte Gegner.
-        opponentChoice = read("game.opponentChoice", OpponentChoice(read("game.opponent", .maia(.small, elo: 1200))))
+        // Vorgabe für Gelegenheitsspieler, passt zu „Ab und zu“ in der Einführung. Früher lag hier nur der letzte Gegner. Daraus gilt die Stärke weiter, eine Vorliebe für Stockfish war das nicht.
+        var earlier = OpponentChoice(read("game.opponent", .maia(.small, elo: 1200)))
+        earlier.engine = .maia
+        opponentChoice = read("game.opponentChoice", earlier)
         playsTwoPlayer = read("game.twoPlayer", false)
         side = read("game.side", .white)
         opponentPace = read("game.pace", .natural)
