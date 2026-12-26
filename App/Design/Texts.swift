@@ -31,8 +31,8 @@ extension GameOutcome {
 extension CoachError {
     var text: String {
         switch self {
-        case .missingKey: "Hinterlege in den Einstellungen einen Claude-Schlüssel."
-        case .invalidKey: "Claude nimmt den Schlüssel nicht an. Prüf ihn in den Einstellungen."
+        case .missingKey: "Verbinde Claude in den Einstellungen unter „Coach“."
+        case .invalidKey: "Claude hat den Zugang abgelehnt. Trenne ihn in den Einstellungen unter „Coach“ und verbinde dich neu."
         case .rateLimited: "Dein Claude-Limit ist erreicht. Versuch es in einer Minute noch einmal."
         case .overloaded: "Claude ist gerade überlastet. Versuch es gleich noch einmal."
         case .offline: "Keine Internetverbindung."
