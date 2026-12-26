@@ -709,8 +709,8 @@ final class CompanionUITests: XCTestCase {
         let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Ein Coach, der mitdenkt", "Aus jeder Partie lernen", "Zu zweit, mit Schachuhr"]
         XCTAssertTrue(app.staticTexts[titles[0]].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Intro überspringen"].exists)
-        // Die Startseite scheint durch, ist aber nicht bedienbar.
-        XCTAssertFalse(app.buttons["Einstellungen"].exists)
+        // Die Startseite scheint durch, ist aber nicht bedienbar. Direkt nach dem Start meldet iOS sie noch kurz mit.
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForNonExistence(timeout: 5))
         for (index, title) in titles.enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
             // Bis der Zug im Bild gespielt ist.
