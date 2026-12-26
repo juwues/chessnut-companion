@@ -59,7 +59,12 @@ enum Appearance: String, CaseIterable, Codable {
 final class AppSettings {
     nonisolated static let claudeModelKey = "coach.model"
 
-    var opponent: OpponentConfig { didSet { store(opponent, "game.opponent") } }
+    /// Bevorzugte Engine samt Maia-Modell, dazu die zuletzt gespielte Stärke.
+    var opponentChoice: OpponentChoice { didSet { store(opponentChoice, "game.opponentChoice") } }
+    var opponent: OpponentConfig {
+        get { opponentChoice.config }
+        set { opponentChoice = OpponentChoice(newValue) }
+    }
     /// Zuletzt gewählte Art der Partie: zu zweit statt gegen den Computer.
     var playsTwoPlayer: Bool { didSet { store(playsTwoPlayer, "game.twoPlayer") } }
     var side: SideChoice { didSet { store(side, "game.side") } }
@@ -91,7 +96,10 @@ final class AppSettings {
         func read<T: Decodable>(_ key: String, _ fallback: T) -> T {
             defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? fallback
         }
-        opponent = read("game.opponent", .maia(.small, elo: 1500))
+        // Früher lag hier nur der letzte Gegner. Daraus gilt die Stärke weiter, eine Vorliebe für Stockfish war das nicht.
+        var earlier = OpponentChoice(read("game.opponent", .maia(.small, elo: 1500)))
+        earlier.engine = .maia
+        opponentChoice = read("game.opponentChoice", earlier)
         playsTwoPlayer = read("game.twoPlayer", false)
         side = read("game.side", .white)
         opponentPace = read("game.pace", .natural)

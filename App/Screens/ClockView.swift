@@ -178,27 +178,9 @@ private struct TickingClock<Content: View>: View {
 struct TimeControlRow: View {
     @Binding var selection: TimeControl?
 
-    private static let choices: [TimeControl?] = [nil] + TimeControl.presets.map(Optional.some)
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Bedenkzeit").font(.headline)
-                Spacer()
-                Menu(selection.title) {
-                    Picker("Bedenkzeit", selection: $selection) {
-                        ForEach(Self.choices, id: \.self) { Text($0.title).tag($0) }
-                    }
-                }
-                .menuStyle(.button)
-                .buttonStyle(.compact)
-                .accessibilityLabel("Bedenkzeit, \(selection.title)")
-            }
-            Text("Leg dein iPhone in der Partie quer, dann zeigt es eine große Schachuhr.")
-                .font(.subheadline)
-                .foregroundStyle(Color.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        ChoiceRow(title: "Bedenkzeit", options: [nil] + TimeControl.presets.map(Optional.some), selection: $selection,
+                  note: "Leg dein iPhone in der Partie quer, dann zeigt es eine große Schachuhr.") { $0.title }
     }
 }
 

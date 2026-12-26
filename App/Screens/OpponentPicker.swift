@@ -5,60 +5,19 @@ import SwiftUI
 
 // Wahl eines Computergegners, für eine neue Partie und wenn der Computer mitten in einer Partie übernimmt.
 
-/// Noch nicht bestätigte Auswahl.
-struct OpponentDraft {
-    enum Engine: String, CaseIterable { case maia = "Spielt menschlicher", stockfish = "Spielt exakter" }
-
-    var engine: Engine
-    /// Gilt für beide Spielweisen; `nil` heißt volle Stärke. Was ein Gegner nicht kann, begrenzt erst `elo`.
-    var wish: Int?
-    var maiaModel: MaiaModel
-
-    init(_ opponent: OpponentConfig) {
-        switch opponent {
-        case .maia(let model, let elo): (engine, maiaModel, wish) = (.maia, model, elo)
-        case .stockfish(let elo): (engine, maiaModel, wish) = (.stockfish, .small, elo)
-        }
-    }
-
-    var scale: StrengthScale { engine == .maia ? .maia : .stockfish }
-    var elo: Int? { scale.clamped(wish) }
-
-    var config: OpponentConfig {
-        switch engine {
-        case .maia: .maia(maiaModel, elo: elo ?? scale.elo.upperBound)
-        case .stockfish: .stockfish(elo: elo)
-        }
-    }
-}
-
-/// Spielweise und Stärke.
-struct OpponentPicker: View {
-    @Binding var draft: OpponentDraft
+/// Stärke in Worten, als Zahl und als Regler.
+struct StrengthPicker: View {
+    @Binding var choice: OpponentChoice
     @State private var isTyping = false
     @State private var typed = ""
     /// Erklärt, warum eine eingegebene Zahl angepasst wurde.
     @State private var correction: String?
 
-    var body: some View {
-        VStack(spacing: 24) {
-            VStack(spacing: 12) {
-                SegmentedChoice(options: OpponentDraft.Engine.allCases, selection: $draft.engine) { $0.rawValue }
-                Text(explanation)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkMuted)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            strength
-        }
-    }
-
-    private var scale: StrengthScale { draft.scale }
-    private var elo: Int? { draft.elo }
+    private var scale: StrengthScale { choice.scale }
+    private var elo: Int? { choice.elo }
     private var level: StrengthLevel { StrengthLevel(elo: elo) }
 
-    private var strength: some View {
+    var body: some View {
         VStack(spacing: 8) {
             Text(level.title)
                 .font(.largeTitle.weight(.semibold))
@@ -80,7 +39,7 @@ struct OpponentPicker: View {
             .accessibilityHint("Zahl genau eingeben")
             slider.padding(.top, 8)
         }
-        .onChange(of: draft.engine) { correction = nil }
+        .onChange(of: choice.engine) { correction = nil }
         .alert("Elo eingeben", isPresented: $isTyping) {
             TextField("Elo", text: $typed).keyboardType(.numberPad)
             Button("Abbrechen", role: .cancel) {}
@@ -115,82 +74,37 @@ struct OpponentPicker: View {
 
     private func choose(_ value: Int?) {
         guard value != elo else { return }
-        draft.wish = value
+        choice.wish = value
         correction = nil
     }
 
     private func applyTyped() {
         guard let number = Int(typed.trimmingCharacters(in: .whitespaces)) else { return }
-        draft.wish = scale.clamped(number)
+        choice.wish = scale.clamped(number)
         correction = if number < scale.elo.lowerBound {
-            draft.engine == .maia ? "Schwächer als \(scale.elo.lowerBound) geht es nicht."
-                : "Unter \(scale.elo.lowerBound) geht es nur mit „\(OpponentDraft.Engine.maia.rawValue)“."
+            choice.engine == .maia ? "Schwächer als \(scale.elo.lowerBound) geht es nicht."
+                : "Unter \(scale.elo.lowerBound) geht es nur mit \(OpponentChoice.Engine.maia.title)."
         } else if number > scale.elo.upperBound {
-            draft.engine == .maia ? "Über \(scale.elo.upperBound) geht es nur mit „\(OpponentDraft.Engine.stockfish.rawValue)“."
+            choice.engine == .maia ? "Über \(scale.elo.upperBound) geht es nur mit \(OpponentChoice.Engine.stockfish.title)."
                 : "Mehr als \(scale.elo.upperBound) gibt es nur als volle Stärke, ganz rechts am Regler."
         } else {
             nil
         }
     }
-
-    private var explanation: String {
-        switch draft.engine {
-        case .maia: "Macht Fehler, wie sie Menschen dieser Stärke machen."
-        case .stockfish where elo == nil: "Rechnet genau und ohne Bremse."
-        case .stockfish: "Rechnet genau und streut je nach Stärke absichtlich Fehler ein."
-        }
-    }
 }
 
-/// Engine und Modell. Steht am Ende des Bildschirms.
-struct OpponentDetails: View {
-    @Binding var draft: OpponentDraft
-
-    @ViewBuilder var body: some View {
-        switch draft.engine {
-        case .maia: DetailSection(rows: [("Engine", "Maia 3"), ("Elo", "wie die Wertung auf Lichess")]) { modelChoice }
-        case .stockfish: DetailSection(rows: [("Engine", "Stockfish")])
-        }
-    }
-
-    private var modelChoice: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Modell").font(.subheadline.weight(.medium)).padding(.top, 8)
-            HStack(spacing: 8) {
-                ForEach(MaiaModel.allCases, id: \.self) { item in
-                    ChoiceTile(isSelected: draft.maiaModel == item) { draft.maiaModel = item } content: {
-                        Text(item.title).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 48)
-                    }
-                }
-            }
-            Text(draft.maiaModel.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Hauptaktion mit einem Computergegner. Fehlt dessen Modell noch, lädt sie es zuerst.
-struct OpponentStartBar: View {
-    var draft: OpponentDraft
-    var title: String
-    var subtitle: String
-    var action: () -> Void
+/// Engine für diese eine Partie. Vorgewählt ist die aus den Einstellungen.
+struct EngineRow: View {
+    @Binding var choice: OpponentChoice
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let maiaModel = draft.maiaModel
-        let state = draft.engine == .maia ? model.library.state(maiaModel) : .ready
-        switch state {
-        case .ready:
-            MainBar(piece: Piece(.black, .knight), title: title, subtitle: subtitle, action: action)
-        case .loading(let progress):
-            MainBar(title: "Modell lädt, \(Int(progress * 100)) %", subtitle: "Zum Abbrechen tippen", symbol: "xmark") { model.library.cancel(maiaModel) }
-                .monospacedDigit()
-        case .missing, .failed:
-            MainBar(title: "Modell „\(maiaModel.title)“ laden",
-                    subtitle: state == .failed ? "Hat nicht geklappt, noch einmal versuchen" : maiaModel.sizeText, symbol: "arrow.down") {
-                model.library.download(maiaModel)
-            }
+        let standard = model.settings.opponentChoice.engine
+        ChoiceRow(title: "Engine", options: OpponentChoice.Engine.allCases, selection: $choice.engine,
+                  note: choice.engine == standard ? standard.detail : "Gilt nur für diese Partie. Dein Standard ist \(standard.title).") {
+            $0.title
+        } menuTitle: {
+            $0.menuTitle
         }
     }
 }

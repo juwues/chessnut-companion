@@ -541,6 +541,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
     }
 
+    /// Die Vorliebe steht in den Einstellungen, „Neue Partie“ übernimmt sie.
     func testSettingsAndStockfish() throws {
         let app = launch()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
@@ -550,6 +551,7 @@ final class CompanionUITests: XCTestCase {
         openSettingsPage(app, "Computer-Gegner")
         XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
         XCTAssertTrue(button(app, "Tempo des Gegners").exists)
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stockfish'")).firstMatch.tap()
         shoot("12-einstellungen-gegner")
         app.navigationBars.buttons.firstMatch.tap()
         openSettingsPage(app, "Coach")
@@ -561,8 +563,8 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         button(app, "Neue Partie").tap()
-        app.buttons["Spielt exakter"].tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Engine, Stockfish"].exists)
         shoot("13-stockfish")
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
@@ -599,15 +601,46 @@ final class CompanionUITests: XCTestCase {
         shoot("35-staerke-oben")
         typeElo(app, "837")
         XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
-        // „Spielt exakter“ beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
-        app.buttons["Spielt exakter"].tap()
+        // Stockfish beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
+        chooseEngine(app, "Stockfish")
         XCTAssertTrue(button(app, "Elo 1320").waitForExistence(timeout: 5))
-        app.buttons["Spielt menschlicher"].tap()
+        chooseEngine(app, "Maia 3")
         XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
-        app.buttons["Spielt exakter"].tap()
+        chooseEngine(app, "Stockfish")
         typeElo(app, "900", screenshot: "36-elo-eingeben")
-        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit „Spielt menschlicher“."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit Maia 3."].waitForExistence(timeout: 5))
         shoot("37-elo-angepasst")
+    }
+
+    private func chooseEngine(_ app: XCUIApplication, _ name: String) {
+        let row = button(app, "Engine")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        if row.frame.maxY > button(app, "Partie starten").frame.minY {
+            // Neben dem Stärkeregler wischen, der hält sonst die Seite fest.
+            let start = app.staticTexts["Deine Farbe"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -250)))
+        }
+        row.tap()
+        let item = button(app, "\(name), spielt")
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        XCTAssertTrue(app.buttons["Engine, \(name)"].waitForExistence(timeout: 5))
+    }
+
+    /// Ein Wechsel beim Start gilt nur für diese Partie, die Vorliebe bleibt.
+    func testEngineForOneGame() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
+        chooseEngine(app, "Stockfish")
+        XCTAssertTrue(app.staticTexts["Gilt nur für diese Partie. Dein Standard ist Maia 3."].exists)
+        shoot("47-engine-fuer-diese-partie")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        app.navigationBars.buttons.firstMatch.tap()
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
     }
 
     /// Eine neue Partie verdrängt die unterbrochene nicht: Sie steht in der Liste, lässt sich fortsetzen und löschen.
@@ -702,6 +735,9 @@ final class CompanionUITests: XCTestCase {
         shoot("34-brettoptionen")
     }
 
+    /// Auf ausgelasteten CI-Rechnern steht der Simulator beim Drehen mitunter mehrere Sekunden still.
+    private let rotation: TimeInterval = 30
+
     private func clock(_ app: XCUIApplication, _ side: String) -> XCUIElement { app.descendants(matching: .any)["uhr-\(side)"] }
 
     /// Quer zeigt die Partie die große Uhr, hochkant das Brett. Alle anderen Bildschirme bleiben hochkant.
@@ -711,7 +747,7 @@ final class CompanionUITests: XCTestCase {
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Dein Zug")
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: 5))
+        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: rotation))
         XCTAssertLessThan(clock(app, "white").frame.minX, clock(app, "black").frame.minX)
         sleep(2)
         shoot("70-uhr")
@@ -727,17 +763,17 @@ final class CompanionUITests: XCTestCase {
         XCTAssertGreaterThan(clock(app, "white").frame.minX, clock(app, "black").frame.minX)
         // Der Knopf dreht zurück, obwohl das Telefon noch quer liegt.
         app.buttons["Zum Brett"].tap()
-        waitForStatus(app, "Dein Zug", timeout: 5)
+        waitForStatus(app, "Dein Zug", timeout: rotation)
         sleep(2)
         XCTAssertLessThan(app.frame.width, app.frame.height)
         XCUIDevice.shared.orientation = .portrait
         // Weg für die Ausrichtungssperre.
         button(app, "Mehr").tap()
         app.buttons["Große Uhr"].tap()
-        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: 5))
+        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: rotation))
         XCUIDevice.shared.orientation = .landscapeLeft
         XCUIDevice.shared.orientation = .portrait
-        waitForStatus(app, "Dein Zug", timeout: 5)
+        waitForStatus(app, "Dein Zug", timeout: rotation)
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -770,13 +806,13 @@ final class CompanionUITests: XCTestCase {
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Dein Zug")
         XCUIDevice.shared.orientation = .landscapeRight
-        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: 5))
+        XCTAssertTrue(clock(app, "white").waitForExistence(timeout: rotation))
         sleep(1)
         shoot("74-hell-uhr-knapp")
         XCTAssertTrue(app.staticTexts["Verloren, Zeit abgelaufen"].waitForExistence(timeout: 40))
         shoot("75-hell-uhr-abgelaufen")
         app.buttons["Zum Brett"].tap()
-        waitForStatus(app, "Verloren", timeout: 5)
+        waitForStatus(app, "Verloren", timeout: rotation)
         XCTAssertTrue(button(app, "Partie auswerten").exists)
     }
 
@@ -797,7 +833,7 @@ final class CompanionUITests: XCTestCase {
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(app.staticTexts["uhr-status"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["uhr-status"].waitForExistence(timeout: rotation))
         let instruction = app.staticTexts.matching(NSPredicate(format: "identifier == 'uhr-status' AND label CONTAINS ' zieht nach '")).firstMatch
         XCTAssertTrue(instruction.waitForExistence(timeout: 60))
         sleep(1)
@@ -817,7 +853,7 @@ final class CompanionUITests: XCTestCase {
         tapSquare(app, "e4")
         waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(clock(app, "black").waitForExistence(timeout: 5))
+        XCTAssertTrue(clock(app, "black").waitForExistence(timeout: rotation))
         XCTAssertEqual(clock(app, "black").label, "Schwarz, am Zug")
         XCTAssertEqual(clock(app, "white").label, "Weiß")
         sleep(2)

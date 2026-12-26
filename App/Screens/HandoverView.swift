@@ -1,4 +1,5 @@
 import ChessDomain
+import EngineKit
 import PlaySession
 import SwiftUI
 
@@ -8,12 +9,12 @@ struct HandoverView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var draft: OpponentDraft
+    @State private var choice: OpponentChoice
     @State private var side: Side
 
     init(session: GameSession, settings: AppSettings) {
         self.session = session
-        _draft = State(initialValue: OpponentDraft(settings.opponent))
+        _choice = State(initialValue: settings.opponentChoice)
         _side = State(initialValue: session.playerSide.opposite)
     }
 
@@ -29,14 +30,14 @@ struct HandoverView: View {
                             }
                         }
                     }
-                    OpponentPicker(draft: $draft)
-                    OpponentDetails(draft: $draft)
+                    StrengthPicker(choice: $choice)
+                    EngineRow(choice: $choice)
                 }
                 .padding(16)
             }
             .screen()
             .safeAreaBar(edge: .bottom) {
-                OpponentStartBar(draft: draft, title: "Computer übernimmt", subtitle: "Ab dieser Stellung", action: handOver).padding(16)
+                MainBar(piece: Piece(.black, .knight), title: "Computer übernimmt", subtitle: "Ab dieser Stellung", action: handOver).padding(16)
             }
             .ignoresSafeArea(.keyboard)
             .navigationTitle("Computer spielt weiter")
@@ -48,8 +49,8 @@ struct HandoverView: View {
     }
 
     private func handOver() {
-        model.settings.opponent = draft.config
-        session.letComputerTakeOver(side, as: draft.config)
+        model.settings.opponentChoice.wish = choice.wish
+        session.letComputerTakeOver(side, as: choice.config)
         dismiss()
     }
 }
