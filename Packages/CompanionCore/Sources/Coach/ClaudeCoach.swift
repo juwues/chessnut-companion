@@ -20,50 +20,60 @@ public struct ClaudeCoach: ChessCoach {
     public func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation,
                       player: Side, playerElo: Int) async throws -> HintSet {
         struct Draft: Decodable { var idee, loesung: String }
-        let facts = FactPack.text(game: game, evaluation: evaluation, player: player, playerElo: playerElo)
-        let draft: Draft = try await single(Prompts.hints, "\(facts)\n\nFrage an den Spieler: \(question.text)", schema: Prompts.hintSchema)
+        try requireKey()
+        guard let secret = evaluation.best?.pv.first.flatMap(ChessMove.init(uci:)) else { throw CoachError.unusableAnswer }
+        var facts = FactPack(player: player, playerElo: playerElo)
+        facts.addPosition(game)
+        if let last = game.lastMove { facts.addLastMove(last) }
+        await addThreat(to: &facts, in: game)
+        facts.addCandidates(evaluation, in: game)
+        let draft: Draft = try await single(Prompts.hints, "\(facts.text)\n\nFrage an den Spieler: \(question.text)", schema: Prompts.hintSchema)
 
         var result = LocalCoach.hints(for: game, evaluation: evaluation).set
         result.question = question
         let position = ChessGame(fen: game.fen) ?? game
-        let checker = Checker(position: position, lines: evaluation.lines.map(\.pv))
-        let secret = evaluation.best?.pv.first.flatMap(ChessMove.init(uci:))
-        // C4: Die Idee darf den Zug nicht verraten.
-        if checker.accepts(draft.idee), !(secret.map { MoveText.reveals(draft.idee, move: $0, in: position) } ?? false) {
-            result.idea = CoachMessage(text: draft.idee)
-        }
-        if checker.accepts(draft.loesung) { result.solution.text = draft.loesung }
+        let checker = Checker(facts)
+        // C4: Die Idee darf den Zug nicht verraten, die Lösung muss ihn nennen.
+        if checker.accepts(draft.idee), !MoveText.reveals(draft.idee, move: secret, in: position) { result.idea = CoachMessage(text: draft.idee) }
+        if checker.accepts(draft.loesung), MoveText.names(secret, in: draft.loesung, of: position) { result.solution.text = draft.loesung }
         return result
     }
 
     public func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage {
         struct Draft: Decodable { var text: String }
-        let reply = mistake.reply.map(\.uci), best = mistake.best.map(\.uci)
-        let after = PositionEvaluation(lines: [EngineLine(score: mistake.scoreAfter.negated, pv: reply, depth: 0)])
-        let facts = """
-        \(FactPack.text(game: mistake.after, evaluation: after, player: mistake.side, playerElo: playerElo))
-        Gerade gespielt: \(MoveWording(mistake.move, in: mistake.before)?.text ?? mistake.move.uci)
-        Besser wäre gewesen: \(FactPack.german(mistake.before.san(forLine: best).prefix(6)))
-        """
-        let draft: Draft = try await single(Prompts.mistake, facts, schema: Prompts.textSchema)
-        guard Checker(position: mistake.before, lines: [best, [mistake.move.uci] + reply]).accepts(draft.text) else {
-            throw CoachError.unusableAnswer
-        }
+        var facts = FactPack(player: mistake.side, playerElo: playerElo)
+        facts.addPosition(mistake.after)
+        facts.addMistake(mistake, revealsBetter: false)
+        let draft: Draft = try await single(Prompts.mistake, facts.text, schema: Prompts.textSchema)
+        guard Checker(facts).accepts(draft.text) else { throw CoachError.unusableAnswer }
         return CoachMessage(text: draft.text)
     }
 
-    /// Hält Claude an den Fakten: keine Kürzel, und nur Felder, die in Stellung oder Varianten vorkommen.
+    /// Hält Claude an den Fakten: keine Kürzel, nur Felder aus den Fakten und keine Figur, wo keine steht.
     private struct Checker {
-        private var known: Set<Square>
+        private let known: Set<Square>
+        private let claims: Claims
 
-        init(position: ChessGame, lines: [[String]]) {
-            known = Set(position.placement.pieces.map(\.square))
-            for move in lines.joined().compactMap(ChessMove.init(uci:)) { known.formUnion([move.from, move.to]) }
+        init(_ facts: FactPack) {
+            known = MoveText.squares(in: facts.text)
+            claims = Claims(facts.positions, player: facts.player)
         }
 
         func accepts(_ text: String) -> Bool {
-            !text.isEmpty && MoveText.tokens(in: text).isEmpty && MoveText.squares(in: text).isSubset(of: known)
+            CoachText.isComplete(text) && MoveText.tokens(in: text).isEmpty && MoveText.squares(in: text).isSubset(of: known) && claims.errors(in: text).isEmpty
         }
+    }
+
+    /// Ohne Schlüssel gar nicht erst rechnen.
+    private func requireKey() throws {
+        guard api.apiKey()?.isEmpty == false else { throw CoachError.missingKey }
+    }
+
+    /// Die Engine zieht für den Gegner, als hätte der Spieler ausgesetzt. Fehlt das Ergebnis, fehlt nur diese eine Zeile.
+    private func addThreat(to facts: inout FactPack, in game: ChessGame) async {
+        guard game.sideToMove == facts.player, !game.isOver, let flipped = FactPack.flipped(game), !flipped.isOver else { return }
+        let evaluation = try? await analyzer.evaluate(EnginePosition(startFEN: flipped.fen), limit: limit, multiPV: 1)
+        facts.addThreat(evaluation?.best, in: flipped)
     }
 
     private func single<T: Decodable>(_ system: String, _ text: String, schema: JSONValue) async throws -> T {
@@ -91,18 +101,21 @@ public struct ClaudeCoach: ChessCoach {
         let past = history.flatMap {
             [Self.user($0.question), JSONValue.object(["role": .string("assistant"), "content": .string($0.answer)])]
         }
-        var session = Session(game: game, player: player, facts: facts,
-                              messages: past + [Self.user("\(facts)\n\nRückfrage: \(question)")])
+        var session = Session(game: game, facts: facts, messages: past + [Self.user("\(facts.text)\n\nRückfrage: \(question)")])
         for exchange in history { session.learn(exchange.answer) }
 
         var draft: Draft = try await converse(&session)
-        var unknown = MoveText.unknownMoves(in: draft.text, known: session.known, positions: [session.position])
-        if !unknown.isEmpty {
-            session.messages.append(Self.user(Self.complaint(unknown)))
+        var errors = session.errors(in: draft.text)
+        if !errors.isEmpty {
+            session.messages.append(Self.user(Self.complaint(errors)))
             draft = try await converse(&session)
-            unknown = MoveText.unknownMoves(in: draft.text, known: session.known, positions: [session.position])
+            errors = session.errors(in: draft.text)
         }
-        return CoachMessage(text: draft.text, annotation: unknown.isEmpty ? draft.annotation : .none)
+        guard !errors.isEmpty else { return CoachMessage(text: draft.text, annotation: draft.annotation) }
+        // Lieber eine kürzere Antwort als eine mit nachweislich falschen Sätzen.
+        let kept = CoachText.sentences(draft.text).filter { session.errors(in: $0).isEmpty }.joined(separator: " ")
+        guard !kept.isEmpty else { throw CoachError.unusableAnswer }
+        return CoachMessage(text: kept)
     }
 
     // MARK: - Auswertung
@@ -118,19 +131,18 @@ public struct ClaudeCoach: ChessCoach {
         var checkers: [Int: Checker] = [:]
         var blocks: [String] = []
         for moment in report.moments {
-            guard let facts = LocalCoach.facts(moment.ply, review, game) else { continue }
-            let best = facts.best.map(\.uci), reply = facts.reply.map(\.uci)
-            checkers[moment.ply] = Checker(position: facts.before, lines: [best, [facts.move.uci] + reply])
-            var block = """
-            ply \(moment.ply): \(MoveWording(facts.move, in: facts.before)?.text ?? facts.move.uci) (\(Self.name(facts.judgement))). \(moment.message.text)
-            Gewinnchance \(Int(facts.winBefore.rounded())) % -> \(Int(facts.winAfter.rounded())) %. FEN davor: \(facts.before.fen)
-            """
-            if facts.best.first != facts.move {
-                block += "\nNur für dich, nicht verraten: Besser war \(FactPack.german(facts.before.san(forLine: best).prefix(6))). Grund: \(LocalCoach.reason(facts, Voice(isPlayer: true)))"
-            }
-            if !reply.isEmpty { block += "\nAntwort: \(FactPack.german(facts.after.san(forLine: reply).prefix(6)))" }
-            if let likelihood = review.moves[moment.ply].humanLikelihood, facts.judgement != .best {
-                block += "\nSpieler dieser Stärke wählen den Zug zu \(Int((likelihood * 100).rounded())) %."
+            guard let move = LocalCoach.facts(moment.ply, review, game) else { continue }
+            var facts = FactPack(player: player, playerElo: playerElo)
+            facts.addPosition(move.before)
+            // Ist der Befund eindeutig, lenken Nebenwirkungen des Zugs nur davon ab.
+            let isClear = !moment.title.isEmpty
+            facts.add("Befund: \([moment.title, moment.message.text].filter { !$0.isEmpty }.joined(separator: ". "))")
+            facts.addMistake(move, revealsBetter: false, tellsEffect: !isClear)
+            checkers[moment.ply] = Checker(facts)
+            // Spieler und Stärke stehen schon über allen Lernmomenten.
+            var block = "ply \(moment.ply)\n" + facts.text.split(separator: "\n").dropFirst().joined(separator: "\n")
+            if let likelihood = review.moves[moment.ply].humanLikelihood, move.judgement != .best {
+                block += "\n- Spieler dieser Stärke wählen den Zug zu \(Int((likelihood * 100).rounded())) %."
             }
             blocks.append(block)
         }
@@ -144,13 +156,15 @@ public struct ClaudeCoach: ChessCoach {
         \(blocks.isEmpty ? "keine" : blocks.joined(separator: "\n\n"))
         """
         let draft: Draft = try await single(Prompts.report, facts, schema: Prompts.reportSchema)
+        // Eine leere Besprechung würde sonst als fertig gespeichert und nie wieder angefragt.
+        guard report.moments.isEmpty || !draft.momente.isEmpty else { throw CoachError.unusableAnswer }
 
-        if !draft.fazit.isEmpty, !MoveText.hasNotation(draft.fazit) { report.summary = draft.fazit }
-        if !draft.uebung.isEmpty, !MoveText.hasNotation(draft.uebung) { report.training = draft.uebung }
+        if CoachText.isComplete(draft.fazit), !MoveText.hasNotation(draft.fazit) { report.summary = draft.fazit }
+        if CoachText.isComplete(draft.uebung), !MoveText.hasNotation(draft.uebung) { report.training = draft.uebung }
         for index in report.moments.indices {
             let ply = report.moments[index].ply
             guard let item = draft.momente.first(where: { $0.ply == ply }), checkers[ply]?.accepts(item.text) == true else { continue }
-            let (text, isCut) = CoachText.withoutBetterMove(item.text, review.moves[ply], in: game)
+            let (text, isCut) = CoachText.withoutBetterMove(CoachText.withoutTitle(item.text, item.titel), review.moves[ply], in: game)
             guard !text.isEmpty else { continue }
             report.moments[index].message.text = text
             if !isCut, !item.titel.isEmpty, !MoveText.hasNotation(item.titel) { report.moments[index].title = item.titel }
@@ -163,22 +177,34 @@ public struct ClaudeCoach: ChessCoach {
     private struct Session {
         /// Stellung ohne Aufgabe oder Remis durch Vereinbarung, damit Züge prüfbar bleiben.
         let position: ChessGame
-        let player: Side
+        var facts: FactPack
         var messages: [JSONValue]
         var toolCalls = 0
-        /// Normalisierte SAN aller Züge aus Fakten, Partie und Werkzeugergebnissen.
-        var known: Set<String> = []
+        /// Normalisierte SAN aller Züge aus Partie und Gespräch.
+        private var known: Set<String>
+        private var claims: Claims
 
-        init(game: ChessGame, player: Side, facts: String, messages: [JSONValue]) {
+        init(game: ChessGame, facts: FactPack, messages: [JSONValue]) {
             position = ChessGame(fen: game.fen) ?? game
-            self.player = player
+            self.facts = facts
             self.messages = messages
-            learn(facts)
-            known.formUnion(game.moves.map { MoveText.normalize($0.san) })
+            known = Set(game.moves.map { MoveText.normalize($0.san) })
+            claims = Claims(facts.positions, player: facts.player)
         }
 
         mutating func learn(_ text: String) {
             known.formUnion(MoveText.tokens(in: text).map(MoveText.normalize))
+        }
+
+        mutating func check(_ moves: [String], then line: EngineLine?) -> String {
+            let count = facts.positions.count
+            let text = facts.checked(moves, then: line, from: position)
+            for position in facts.positions[count...] { claims.add(position) }
+            return text
+        }
+
+        func errors(in text: String) -> [String] {
+            MoveText.unknownMoves(in: text, known: known, positions: [position]).map { "\($0) ist hier kein möglicher Zug." } + claims.errors(in: text)
         }
     }
 
@@ -233,32 +259,17 @@ public struct ClaudeCoach: ChessCoach {
         }
 
         var line = session.position
-        var played: [String] = []
         for text in moves.prefix(12) {
-            guard let move = MoveText.move(text, in: line), let step = try? line.play(move) else {
-                let after = played.isEmpty ? "" : " nach \(FactPack.german(played))"
-                return result("\(text) ist\(after) nicht legal. Möglich: \(Self.alternatives(text, in: line)).",
-                              isError: true)
-            }
-            played.append(step.san)
-        }
-
-        var content = "Nach \(FactPack.german(played)): "
-        switch line.outcome {
-        case .win(let winner, _): content += "Matt, \(FactPack.name(winner)) gewinnt."
-        case .draw: content += "Remis."
-        case nil:
-            let position = EnginePosition(startFEN: session.position.fen, moves: line.uciMoves)
-            let evaluation = try await analyzer.evaluate(position, limit: limit, multiPV: 1)
-            if let best = evaluation.best {
-                content += "Bewertung \(FactPack.describe(best.score, sideToMove: line.sideToMove, player: session.player))"
-                content += ", beste Fortsetzung \(FactPack.german(line.san(forLine: best.pv).prefix(8)))"
-            } else {
-                content += "keine Bewertung."
+            guard let move = MoveText.move(text, in: line), (try? line.play(move)) != nil else {
+                let after = line.moves.isEmpty ? "" : " nach \(line.moves.map(FactPack.plain).joined(separator: ", "))"
+                return result("\(text) ist\(after) nicht erlaubt. Möglich: \(Self.alternatives(text, in: line)).", isError: true)
             }
         }
-        session.learn(content)
-        return result(content)
+        var best: EngineLine?
+        if line.outcome == nil {
+            best = try await analyzer.evaluate(EnginePosition(startFEN: session.position.fen, moves: line.uciMoves), limit: limit, multiPV: 1).best
+        }
+        return result(session.check(line.uciMoves, then: best))
     }
 
     /// Legale Züge der gemeinten Figurenart; ohne erkennbare Figur alle.
@@ -277,39 +288,49 @@ public struct ClaudeCoach: ChessCoach {
         }
         let all = game.legalMoves
         let same = all.filter { game.placement[$0.from]?.kind == kind }
-        let san = (same.isEmpty ? all : same).flatMap { game.san(forLine: [$0.uci]) }.sorted()
-        return san.isEmpty ? "kein Zug" : FactPack.german(san)
+        let moves = (same.isEmpty ? all : same).map(\.uci).sorted()
+        return moves.isEmpty ? "kein Zug" : moves.joined(separator: ", ")
     }
 
     // MARK: - Hilfen
 
-    private func facts(_ game: ChessGame, player: Side, playerElo: Int) async throws -> String {
-        // Ohne Schlüssel gar nicht erst rechnen.
-        guard api.apiKey()?.isEmpty == false else { throw CoachError.missingKey }
+    private func facts(_ game: ChessGame, player: Side, playerElo: Int) async throws -> FactPack {
+        try requireKey()
+        var facts = FactPack(player: player, playerElo: playerElo)
+        facts.addPosition(game)
         var evaluation = PositionEvaluation(lines: [])
         if ChessGame(fen: game.fen)?.legalMoves.isEmpty == false {
             evaluation = try await analyzer.evaluate(EnginePosition(game), limit: limit, multiPV: 3)
         }
-        return FactPack.text(game: game, evaluation: evaluation, player: player, playerElo: playerElo)
+        if let last = game.lastMove {
+            // Die häufigste Rückfrage gilt dem Zug, der gerade auf dem Brett steht.
+            if last.side == player, let mistake = await judged(last, in: game, now: evaluation.best) {
+                facts.addMistake(mistake)
+            } else {
+                facts.addLastMove(last)
+            }
+        }
+        await addThreat(to: &facts, in: game)
+        facts.addCandidates(evaluation, in: game)
+        return facts
+    }
+
+    /// Der eben gespielte Zug im Vergleich zum besten; `nil`, wenn er gut war.
+    private func judged(_ last: PlayedMove, in game: ChessGame, now: EngineLine?) async -> MoveFacts? {
+        guard let now, let before = ChessGame(fen: last.fenBefore),
+              let best = try? await analyzer.evaluate(EnginePosition(startFEN: game.startFEN, moves: game.uciMoves.dropLast()), limit: limit, multiPV: 1).best,
+              let facts = MoveFacts(before: before, move: last.move, scoreBefore: best.score, scoreAfter: now.score.negated,
+                                    best: best.pv.compactMap(ChessMove.init(uci:)), reply: now.pv.compactMap(ChessMove.init(uci:))),
+              facts.judgement != .best, facts.judgement != .good else { return nil }
+        return facts
     }
 
     private static func user(_ text: String) -> JSONValue {
         .object(["role": .string("user"), "content": .string(text)])
     }
 
-    private static func complaint(_ moves: [String]) -> String {
-        "Diese Züge sind in der Stellung nicht möglich: \(moves.joined(separator: ", ")). Antworte neu und nenne nur "
-            + "Züge aus den Fakten oder geprüfte Züge."
-    }
-
-    private static func name(_ judgement: MoveJudgement) -> String {
-        switch judgement {
-        case .best: "bester Zug"
-        case .good: "gut"
-        case .inaccuracy: "Ungenauigkeit"
-        case .mistake: "Fehler"
-        case .blunder: "Patzer"
-        }
+    private static func complaint(_ errors: [String]) -> String {
+        "Das stimmt nicht: \(errors.joined(separator: " ")) Antworte neu und halte dich an die Fakten."
     }
 
     private static func annotation(_ arrows: [Draft.Arrow], _ marks: [Draft.Mark]) -> BoardAnnotation {

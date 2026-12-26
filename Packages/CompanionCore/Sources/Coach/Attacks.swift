@@ -35,6 +35,25 @@ enum Attacks {
         .map(\.square)
     }
 
+    /// Figuren, die nicht wegziehen dürfen, weil sie den eigenen König abschirmen.
+    static func pinned(_ side: Side, in board: Placement) -> [(piece: Square, by: Square)] {
+        guard let king = board.pieces.first(where: { $0.piece == Piece(side, .king) })?.square else { return [] }
+        let checks = attackers(of: king, by: side.opposite, in: board)
+        return board.pieces.filter { $0.piece.side == side && $0.piece.kind != .king }.compactMap { item in
+            var open = board
+            open[item.square] = nil
+            return attackers(of: king, by: side.opposite, in: open).first { !checks.contains($0) }.map { (item.square, $0) }
+        }
+    }
+
+    /// Kein gegnerischer Bauer kann diesen Bauern noch aufhalten oder schlagen.
+    static func isPassed(_ square: Square, _ side: Side, in board: Placement) -> Bool {
+        !board.pieces.contains { item in
+            item.piece == Piece(side.opposite, .pawn) && abs(item.square.file - square.file) <= 1
+                && (side == .white ? item.square.rank > square.rank : item.square.rank < square.rank)
+        }
+    }
+
     /// Felder, auf die eine Figur ziehen oder schlagen könnte: ein Maß für ihre Beweglichkeit.
     static func reach(from square: Square, in board: Placement) -> Int {
         guard let piece = board[square] else { return 0 }

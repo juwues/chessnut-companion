@@ -16,12 +16,32 @@ public enum CoachText {
             }
     }
 
+    /// Modelle liefern gelegentlich Platzhalter oder brechen mitten im Satz ab.
+    static func isComplete(_ text: String) -> Bool {
+        text.contains(where: \.isLetter) && text.trimmingCharacters(in: .whitespacesAndNewlines).last.map { ".!?“\"".contains($0) } ?? false
+    }
+
+    /// Manche Modelle wiederholen die Überschrift am Anfang des Textes.
+    static func withoutTitle(_ text: String, _ title: String) -> String {
+        guard !title.isEmpty else { return text }
+        // „Moment 34: Matt übersehen“ in einer eigenen Zeile
+        if let end = text.firstIndex(where: \.isNewline), text[..<end].contains(title), text[..<end].count <= title.count + 15 {
+            return text[end...].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        for prefix in ["Titel: \(title)", title] where text.hasPrefix(prefix) {
+            let rest = text.dropFirst(prefix.count).drop { !$0.isLetter && $0 != "„" }
+            // „Matt übersehen hast du …“ ist ein Satz, keine wiederholte Überschrift.
+            if rest.first.map({ $0.isUppercase || $0 == "„" }) ?? false { return String(rest) }
+        }
+        return text
+    }
+
     static func join(_ paragraphs: [String?]) -> String {
         paragraphs.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     /// Satzende heißt: Satzzeichen, Leerzeichen, Großbuchstabe. „z. B.“ und „14. Zug“ sind keins.
-    private static func sentences(_ text: String) -> [String] {
+    static func sentences(_ text: String) -> [String] {
         let characters = Array(text)
         var result: [String] = [], start = 0
         for index in characters.indices where ".!?".contains(characters[index]) {
