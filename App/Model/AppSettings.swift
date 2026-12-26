@@ -96,8 +96,8 @@ final class AppSettings {
         func read<T: Decodable>(_ key: String, _ fallback: T) -> T {
             defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? fallback
         }
-        // Bis Dezember 2026 lag hier nur der letzte Gegner.
-        opponentChoice = read("game.opponentChoice", OpponentChoice(read("game.opponent", .maia(.small, elo: 1500))))
+        // Vorgabe für Gelegenheitsspieler, passt zu „Ab und zu“ in der Einführung. Bis Dezember 2026 lag hier nur der letzte Gegner.
+        opponentChoice = read("game.opponentChoice", OpponentChoice(read("game.opponent", .maia(.small, elo: 1200))))
         playsTwoPlayer = read("game.twoPlayer", false)
         side = read("game.side", .white)
         opponentPace = read("game.pace", .natural)

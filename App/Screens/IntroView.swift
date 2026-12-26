@@ -240,7 +240,11 @@ private struct SetupPage: View {
                 ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
                     ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).font(.subheadline.weight(.semibold))
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(item.title).font(.subheadline.weight(.semibold))
+                                Spacer(minLength: 8)
+                                if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted) }
+                            }
                             Text("\(item.detail) \(Self.effect(of: item))").font(.subheadline).foregroundStyle(Color.inkMuted)
                         }
                         .multilineTextAlignment(.leading)
