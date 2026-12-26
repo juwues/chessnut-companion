@@ -1,8 +1,9 @@
 import ChessKit
 
 public enum GameOutcome: Hashable, Sendable, Codable {
+    /// `abandoned`: Der Gegner hat eine Online-Partie verlassen.
     /// `unknown`: nachgetragenes Ergebnis einer Partie, die ohne App gespielt wurde.
-    public enum WinReason: String, Codable, Sendable { case checkmate, resignation, timeout, unknown }
+    public enum WinReason: String, Codable, Sendable { case checkmate, resignation, timeout, abandoned, unknown }
     public enum DrawReason: String, Codable, Sendable {
         case stalemate, repetition, fiftyMoves, insufficientMaterial, agreement, timeout
     }
@@ -49,6 +50,9 @@ public struct ChessGame: Sendable {
     private var boards: [Board]
     private let startState: Board.State
     private var declaredOutcome: GameOutcome?
+    /// Ein Server entscheidet über das Ende. Aus der Stellung folgen dann nur Matt und Patt: Bei Lichess geht eine Partie
+    /// nach dreimaliger Wiederholung oder 50 Zügen weiter, bis jemand Remis verlangt.
+    public private(set) var isRefereed = false
 
     public init() { self.init(fen: Self.standardFEN)! }
 
@@ -60,10 +64,13 @@ public struct ChessGame: Sendable {
     }
 
     /// Spielt eine gespeicherte Zugfolge nach. Wirft beim ersten illegalen Zug.
-    public init(startFEN: String = ChessGame.standardFEN, moves: [ChessMove]) throws {
+    public init(startFEN: String = ChessGame.standardFEN, moves: [ChessMove], isRefereed: Bool = false) throws {
         guard let game = ChessGame(fen: startFEN) else { throw ChessGameError.illegalMove(startFEN) }
         self = game
+        // Was schon gespielt ist, ging offenbar weiter, auch nach einer Stellung, die remis hätte sein können.
+        self.isRefereed = true
         for move in moves { try play(move) }
+        self.isRefereed = isRefereed
     }
 
     /// ChessKit bewertet beim Laden einer Stellung die falsche Seite (die gerade nicht am Zug ist).
@@ -170,9 +177,25 @@ public struct ChessGame: Sendable {
         if positionOutcome == nil { declaredOutcome = outcome }
     }
 
+    /// Übernimmt das Ergebnis des Servers, auch wenn die Stellung etwas anderes nahelegt. `nil`: Die Partie läuft.
+    public mutating func settle(_ outcome: GameOutcome?) { declaredOutcome = outcome }
+
     public var outcome: GameOutcome? { declaredOutcome ?? positionOutcome }
 
+    /// Warum die Stellung remis ist oder sein könnte, wenn es jemand verlangt.
+    public var drawReason: GameOutcome.DrawReason? {
+        if case .draw(let reason) = reachedOutcome { reason } else { nil }
+    }
+
     private var positionOutcome: GameOutcome? {
+        guard isRefereed else { return reachedOutcome }
+        return switch reachedOutcome {
+        case .win, .draw(.stalemate): reachedOutcome
+        default: nil
+        }
+    }
+
+    private var reachedOutcome: GameOutcome? {
         switch state {
         case .checkmate(let color): .win(color == .white ? .black : .white, .checkmate)
         case .draw(.stalemate): .draw(.stalemate)

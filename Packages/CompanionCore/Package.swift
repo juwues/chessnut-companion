@@ -25,13 +25,13 @@ let package = Package(
             "ChessDomain",
             .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
         ]),
-        .target(name: "PlaySession", dependencies: ["ChessDomain", "BoardLink", "EngineKit", "Analysis", "Coach"]),
+        .target(name: "PlaySession", dependencies: ["ChessDomain", "BoardLink", "EngineKit", "Analysis", "Coach", "LichessKit"]),
         .testTarget(name: "ChessDomainTests", dependencies: ["ChessDomain"]),
         .testTarget(name: "BoardLinkTests", dependencies: ["BoardLink"]),
         .testTarget(name: "EngineKitTests", dependencies: ["EngineKit"]),
         .testTarget(name: "AnalysisTests", dependencies: ["Analysis"]),
         .testTarget(name: "CoachTests", dependencies: ["Coach"]),
         .testTarget(name: "LichessKitTests", dependencies: ["LichessKit"]),
-        .testTarget(name: "PlaySessionTests", dependencies: ["PlaySession"]),
+        .testTarget(name: "PlaySessionTests", dependencies: ["PlaySession", "LichessKit"]),
     ]
 )

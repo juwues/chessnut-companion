@@ -16,10 +16,15 @@ public enum LichessError: Error, Equatable, Sendable {
 public struct LichessToken: Codable, Hashable, Sendable {
     public var accessToken: String
     public var expiresAt: Date
-    public init(accessToken: String, expiresAt: Date) {
+    /// Fehlt bei Anmeldungen aus der Zeit, als die App nur Partien gespeichert hat.
+    public var scopes: [String]?
+    public init(accessToken: String, expiresAt: Date, scopes: [String]? = nil) {
         self.accessToken = accessToken
         self.expiresAt = expiresAt
+        self.scopes = scopes
     }
+
+    public var canPlay: Bool { scopes?.contains(LichessOAuth.playScope) ?? false }
 }
 
 public struct LichessAccount: Codable, Hashable, Sendable {
@@ -64,20 +69,44 @@ enum LichessHTTP {
 
     static func send(_ request: URLRequest, with http: any HTTPClient) async throws -> Data {
         let response: HTTPResponse
-        do {
-            response = try await http.send(request)
-        } catch is CancellationError {
-            throw LichessError.cancelled
-        } catch let error as URLError where error.code == .cancelled {
-            throw LichessError.cancelled
-        } catch {
-            throw LichessError.offline
+        do { response = try await http.send(request) } catch { throw connectionError(error) }
+        try check(response.status)
+        return response.body
+    }
+
+    /// Hält die Verbindung offen und übersetzt jede Zeile mit `read`. Zeilen, die niemand braucht, liefern dort `nil`.
+    static func stream<T: Sendable>(_ request: URLRequest, with http: any HTTPLineClient,
+                                    read: @escaping @Sendable (Data) -> T?) async throws -> AsyncThrowingStream<T, any Error> {
+        var request = request
+        // Lichess meldet sich alle paar Sekunden mit einer leeren Zeile. Bleibt die aus, ist die Verbindung tot.
+        request.timeoutInterval = 25
+        let response: (status: Int, lines: AsyncThrowingStream<String, any Error>)
+        do { response = try await http.lines(request) } catch { throw connectionError(error) }
+        try check(response.status)
+        let lines = response.lines
+        return AsyncThrowingStream { continuation in
+            let reader = Task {
+                do {
+                    for try await line in lines { if let value = read(Data(line.utf8)) { continuation.yield(value) } }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: connectionError(error))
+                }
+            }
+            continuation.onTermination = { _ in reader.cancel() }
         }
-        switch response.status {
-        case 200..<300: return response.body
+    }
+
+    private static func connectionError(_ error: any Error) -> LichessError {
+        error is CancellationError || (error as? URLError)?.code == .cancelled ? .cancelled : .offline
+    }
+
+    private static func check(_ status: Int) throws {
+        switch status {
+        case 200..<300: break
         case 401, 403: throw LichessError.unauthorized
         case 429: throw LichessError.rateLimited
-        default: throw LichessError.server(response.status)
+        default: throw LichessError.server(status)
         }
     }
 

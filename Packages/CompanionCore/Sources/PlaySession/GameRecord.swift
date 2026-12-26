@@ -49,7 +49,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var startedAt: Date
     /// Zeitpunkt des letzten Zugs. Fehlt bei Partien aus älteren Fassungen.
     public var lastMoveAt: Date?
-    /// Wer gegen `playerSide` spielt. `nil`: ebenfalls ein Mensch, am selben Brett.
+    /// Wer gegen `playerSide` spielt. `nil`: ebenfalls ein Mensch, am selben Brett oder online.
     public private(set) var opponent: OpponentConfig?
     /// Aus dieser Sicht erzählt die App die Partie. Hier sitzt immer ein Mensch.
     public private(set) var playerSide: Side
@@ -67,6 +67,8 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var lichessURL: URL?
     /// Fehlt bei Partien, die mit der App gespielt wurden.
     public private(set) var origin: BoardOrigin?
+    /// Fehlt bei Partien, die nicht über Lichess gespielt werden.
+    public private(set) var online: OnlineGame?
 
     public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig?, playerSide: Side,
                 startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil,
@@ -79,6 +81,14 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         self.moves = moves
         self.outcome = outcome
         clock = GameClock(control: timeControl)
+    }
+
+    /// Partie gegen einen Menschen über Lichess.
+    public init(online: OnlineGame, playerSide: Side) {
+        self.init(opponent: nil, playerSide: playerSide)
+        self.online = online
+        // Liegt schon dort und muss nicht mehr abgelegt werden.
+        lichessURL = online.url
     }
 
     /// Zwei Menschen haben ohne App gespielt. Steht am Ende kein Matt oder Patt, bleibt das Ergebnis offen.
@@ -94,21 +104,21 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     /// Aus dem Brettspeicher kommt nur, was zu Ende gespielt ist, auch wenn das Ergebnis fehlt.
     public var isFinished: Bool { outcome != nil || isImported }
     /// Angefangen, aber nicht zu Ende gespielt.
-    public var isInterrupted: Bool { !isFinished && !moves.isEmpty }
+    public var isInterrupted: Bool { !isFinished && (!moves.isEmpty || online != nil) }
     public var lastPlayedAt: Date { lastMoveAt ?? startedAt }
 
     /// Zwei Menschen am selben Brett.
-    public var isTwoPlayer: Bool { opponent == nil }
+    public var isTwoPlayer: Bool { opponent == nil && online == nil }
     public func isHuman(_ side: Side) -> Bool { side == playerSide || isTwoPlayer }
 
     /// Zu zweit schauen beide auf denselben Bildschirm, „Du“ wäre dort nicht eindeutig.
     public func name(of side: Side) -> String {
         if isTwoPlayer { return side == .white ? "Weiß" : "Schwarz" }
-        return side == playerSide ? "Du" : "Gegner"
+        return side == playerSide ? "Du" : online?.opponentName ?? "Gegner"
     }
 
-    /// Richtwert für Erklärungen. Wie stark ein Mensch spielt, weiß die App nicht.
-    public var referenceElo: Int { (opponent ?? handovers?.last { $0.previous != nil }?.previous)?.referenceElo ?? 1500 }
+    /// Richtwert für Erklärungen. Wie stark ein Mensch am selben Brett spielt, weiß die App nicht.
+    public var referenceElo: Int { online?.opponentRating ?? (opponent ?? handovers?.last { $0.previous != nil }?.previous)?.referenceElo ?? 1500 }
 
     /// Claudes Besprechung aus Sicht einer Seite.
     subscript(reportFor side: Side) -> CoachReport? {
@@ -117,7 +127,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     }
 
     public func game() throws -> ChessGame {
-        var game = try ChessGame(startFEN: startFEN, moves: moves)
+        var game = try ChessGame(startFEN: startFEN, moves: moves, isRefereed: online != nil)
         game.restore(outcome: outcome)
         return game
     }
@@ -183,7 +193,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     private func players(of side: Side, _ playerName: String) -> String {
         let owner = handovers?.first?.playerSide ?? playerSide
         let holders = (handovers ?? []).filter { $0.side == side }.map(\.previous) + [isHuman(side) ? nil : opponent]
-        return holders.map { $0?.displayName ?? (side == owner ? playerName : "Mitspieler") }.joined(separator: ", ")
+        return holders.map { $0?.displayName ?? (side == owner ? playerName : online?.opponentName ?? "Mitspieler") }.joined(separator: ", ")
     }
 }
 
