@@ -21,10 +21,10 @@ extension GameOutcome {
         case .win(_, .timeout), .draw(.timeout): "Zeit abgelaufen"
         case .win(_, .abandoned): "Partie verlassen"
         case .draw(.stalemate): "Patt"
-        case .draw(.repetition): "Dreifache Wiederholung"
+        case .draw(.repetition): "Stellungswiederholung"
         case .draw(.fiftyMoves): "50-Züge-Regel"
         case .draw(.insufficientMaterial): "Zu wenig Material"
-        case .draw(.agreement): "Vereinbart"
+        case .draw(.agreement): "Vereinbarung"
         }
     }
 }

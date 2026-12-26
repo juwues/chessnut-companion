@@ -18,7 +18,10 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
         var side = Side.white
         var opponent = "anna_b"
         var source = "friend"
-        var left: [Side: Int] = [.white: 600_000, .black: 600_000]
+        /// Millisekunden.
+        var limit = 600_000
+        var increment = 5000
+        var left: [Side: Int] = [:]
         var lastMove = Date()
     }
 
@@ -33,7 +36,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
         let parts = (request.url?.path ?? "").split(separator: "/").map(String.init)
         switch parts.last {
         case "playing": return Self.response(#"{"nowPlaying":[\#(state.withLock { $0.isRunning ? Self.start($0) : "" })]}"#)
-        case "accept": begin(against: "paul_c4", side: .white, source: "friend")
+        case "accept": begin(against: "paul_c4", side: .white, source: "friend", limit: 900_000, increment: 10_000)
         case "abort": finish("aborted")
         case "resign": finish("resign", winner: { $0.side.opposite })
         case "yes" where parts.contains("draw"): if state.withLock({ $0.game.moves.count >= 6 }) { finish("draw") }
@@ -54,7 +57,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
         } else if path.contains("/game/stream/") {
             state.withLock {
                 $0.stream = continuation
-                continuation.yield(#"{"type":"gameFull","id":"\#(Self.gameID)","clock":{"initial":600000,"increment":5000},"state":\#(Self.line($0))}"#)
+                continuation.yield(#"{"type":"gameFull","id":"\#(Self.gameID)","clock":{"initial":\#($0.limit),"increment":\#($0.increment)},"state":\#(Self.line($0))}"#)
             }
         } else if path.hasSuffix("/seek") {
             Task {
@@ -83,11 +86,12 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
 
     // MARK: - Partie
 
-    private func begin(against opponent: String, side: Side, source: String) {
+    private func begin(against opponent: String, side: Side, source: String, limit: Int = 600_000, increment: Int = 5000) {
         state.withLock { state in
             let events = state.events
             state = State()
             (state.events, state.opponent, state.side, state.source, state.isRunning) = (events, opponent, side, source, true)
+            (state.limit, state.increment, state.left) = (limit, increment, [.white: limit, .black: limit])
             events?.yield(#"{"type":"gameStart","game":\#(Self.start(state))}"#)
         }
         if side == .black { reply() }
@@ -101,7 +105,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
 
     private func reply() {
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .seconds(3))
             state.withLock { state in
                 guard state.isRunning, state.game.sideToMove != state.side else { return }
                 let book = ["e7e5", "b8c6", "g8f6", "e2e4", "g1f3", "f1c4"].compactMap(ChessMove.init(uci:))
@@ -114,7 +118,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
     private static func play(_ move: ChessMove, _ state: inout State, offersDraw: Bool = false) {
         let side = state.game.sideToMove
         guard state.isRunning, (try? state.game.play(move)) != nil else { return }
-        if state.game.moves.count > 2 { state.left[side, default: 0] += 5000 - Int(Date().timeIntervalSince(state.lastMove) * 1000) }
+        if state.game.moves.count > 2 { state.left[side, default: 0] += state.increment - Int(Date().timeIntervalSince(state.lastMove) * 1000) }
         state.lastMove = Date()
         state.stream?.yield(line(state, more: offersDraw ? #","\#(side == .white ? "w" : "b")draw":true"# : ""))
     }

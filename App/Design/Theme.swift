@@ -91,16 +91,20 @@ struct MainBar: View {
     var symbol = "play.fill"
     var action: () -> Void
 
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                if let piece { PieceTile(piece: piece, size: 46) }
+                // Bei sehr großer Schrift zählt die Breite für die Wörter.
+                if let piece, !typeSize.isAccessibilitySize { PieceTile(piece: piece, size: 46) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     if let subtitle { Text(subtitle).font(.subheadline).opacity(0.75) }
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: symbol)
                     .font(.system(size: 17, weight: .bold))
                     .frame(width: 44, height: 44)
@@ -110,6 +114,9 @@ struct MainBar: View {
             .padding(.leading, piece == nil ? 12 : 0)
             .foregroundStyle(Color.ground)
             .raised(.main, in: .rect(cornerRadius: 26, style: .continuous))
+            .opacity(isEnabled ? 1 : 0.5)
+            // Schwebt über dem Inhalt und bleibt deshalb auch gesperrt undurchsichtig.
+            .background(Color.ground, in: .rect(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)

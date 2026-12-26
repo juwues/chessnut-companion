@@ -199,7 +199,8 @@ struct GameRow: View {
                 } else if record.isImported {
                     Text("Ergebnis offen").foregroundStyle(Color.inkMuted)
                 } else {
-                    Text("Unterbrochen")
+                    // Online ging sie vielleicht ohne die App weiter.
+                    Text(record.online == nil ? "Unterbrochen" : "Offen")
                 }
             }
             .font(.subheadline.weight(.medium))

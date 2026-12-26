@@ -146,7 +146,7 @@ private struct OpenOffers: View {
                 if let detail { Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted) }
             }
             .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) { buttons() }.buttonStyle(.compact)
+            AnswerButtons { buttons() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
@@ -171,7 +171,7 @@ struct OnlineStart: View {
                     Text("Lass die App solange offen.").font(.subheadline).foregroundStyle(Color.inkMuted)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Abbrechen") { model.lobby?.cancel() }.buttonStyle(.compact).fixedSize()
             }
             .padding(16)
@@ -210,7 +210,6 @@ struct OnlineStart: View {
                 model.lobby?.challenge(friend, settings.onlineChoice, isRated: settings.playsRated, side: settings.side.fixed)
             }
             .disabled(!isReady)
-            .opacity(isReady ? 1 : 0.5)
         }
     }
 }
@@ -258,7 +257,7 @@ struct OnlinePanel: View {
     private func question(_ text: String, @ViewBuilder buttons: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) { buttons() }.buttonStyle(.compact)
+            AnswerButtons { buttons() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
