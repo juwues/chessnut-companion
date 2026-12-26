@@ -12,12 +12,12 @@ struct IntroModal: View {
     var body: some View {
         // Passt zu den Knöpfen im Fenster: deren Ecken plus der Abstand zum Rand.
         let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
-        Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
+        Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true).zIndex(0).transition(.opacity)
         IntroView()
             .clipShape(shape)
             .background { shape.fill(Color.ground).shadow(color: .black.opacity(0.4), radius: 28, y: 12) }
             // Im Dunkeln trägt der Schatten nicht, dort hält die Kante das Fenster vom Hintergrund ab.
-            .overlay { shape.strokeBorder(.white.opacity(0.16)).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(.white.opacity(0.22)).allowsHitTesting(false) }
             .frame(maxWidth: 520, maxHeight: 840)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -25,6 +25,8 @@ struct IntroModal: View {
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape) { model.finishIntro(startingGame: false) }
             .compositingGroup()
+            // Sonst rutscht die Abdunklung beim Ausblenden über das Fenster.
+            .zIndex(1)
             // Geht schneller, als es kommt: Sonst stehen beim Ausblenden zwei Texte übereinander.
             .transition(.asymmetric(insertion: appearance, removal: appearance.animation(.easeIn(duration: 0.18))))
     }
@@ -45,7 +47,7 @@ struct IntroView: View {
         VStack(spacing: 0) {
             GeometryReader { proxy in
                 // Auf jeder Seite gleich hoch, damit das Bild beim Wischen nicht springt.
-                let height = proxy.size.height * (typeSize.isAccessibilitySize ? 0.5 : 0.58)
+                let height = proxy.size.height * (typeSize.isAccessibilitySize ? 0.42 : 0.58)
                 TabView(selection: $page) {
                     ForEach(IntroPage.allCases, id: \.self) { item in
                         Group {
@@ -71,8 +73,6 @@ struct IntroView: View {
     private var closeButton: some View {
         Button(page.next == nil ? "Fertig" : "Intro überspringen") { model.finishIntro(startingGame: false) }
             .buttonStyle(.compact)
-            // Beim Einrichten rollen Kacheln unter dem Knopf durch.
-            .background { if page.feature == nil { Capsule().fill(Color.ground).padding(.vertical, 4) } }
             // Der Filz hinter den Bildern ist immer dunkel.
             .modifier(OnFelt(isOn: page.feature != nil))
     }
@@ -168,6 +168,8 @@ private struct FeaturePage<Picture: View>: View {
                 .padding(.vertical, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
+            // Bei sehr großer Schrift geht der Text unten weiter.
+            .scrollIndicatorsFlash(onAppear: true)
         }
     }
 }
@@ -217,10 +219,16 @@ private struct SetupPage: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
         .background(Color.ground)
-        // Platz für den schwebenden Knopf oben rechts.
-        .safeAreaBar(edge: .top, spacing: 0) { Color.clear.frame(height: IntroView.closeButtonHeight(typeSize)) }
+        // Hier schwebt der Knopf oben rechts. Deckend wie die Leiste unten, sonst rollen Schalter und Texte unter ihm durch.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.ground
+                .frame(height: IntroView.closeButtonHeight(typeSize))
+                .overlay(alignment: .bottom) {
+                    LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: 16)
+                }
+                .allowsHitTesting(false)
+        }
     }
 
     private var level: some View {
