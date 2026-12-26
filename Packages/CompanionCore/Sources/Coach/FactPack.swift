@@ -100,7 +100,7 @@ struct FactPack {
         let effects = effects(facts.move, in: facts.before)
         if tellsEffect { add("- Wirkung: \(effects.isEmpty ? "greift nichts Neues an und deckt nichts Neues" : effects)") }
         positions += [facts.before, facts.after]
-        if let told = tell(facts.reply.map(\.uci), in: facts.after, atLeast: 6) {
+        if let told = tell(facts.reply.map(\.uci), in: facts.after, after: facts.after.moves.last, atLeast: 6) {
             positions += told.positions
             if let reply = facts.reply.first { add("- Stärkste Antwort: \(step(reply, in: facts.after)). \(self.effects(reply, in: facts.after))") }
             add("- So ginge es weiter: \(told.text)")
@@ -157,11 +157,15 @@ struct FactPack {
     private struct Told { var text: String; var positions: [ChessGame]; var gain: Int }
 
     /// Eine Variante Zug für Zug, bis die Schlagzüge zu Ende sind, und was dabei vom Brett ging.
-    private func tell(_ line: [String], in game: ChessGame, atLeast count: Int = 4, isComplete: Bool = false) -> Told? {
+    /// `after` ist der Zug davor: Was er schlug, gehört zur Bilanz, sonst sieht ein Tausch wie ein Verlust aus.
+    private func tell(_ line: [String], in game: ChessGame, after played: PlayedMove? = nil, atLeast count: Int = 4, isComplete: Bool = false) -> Told? {
         guard var position = ChessGame(fen: game.fen) else { return nil }
         let mover = position.sideToMove
         var steps: [String] = [], positions: [ChessGame] = [], captured: [Side: [PieceKind]] = [:]
         let start = Motif.balance(mover, position.placement)
+        if let played, played.isCapture {
+            captured[played.side] = [Placement(fen: played.fenBefore)?[played.move.to]?.kind ?? .pawn]
+        }
         for move in line.prefix(12).compactMap(ChessMove.init(uci:)) {
             let victim = position.placement[move.to]?.kind
             // Danach nur noch zu Ende tauschen, sonst stimmt die Bilanz nicht.
@@ -175,7 +179,7 @@ struct FactPack {
         let losses = [(player, "du schlägst"), (player.opposite, "der Gegner schlägt")].compactMap { side, verb in
             captured[side].map { "\(verb) \($0.map(\.germanName).joined(separator: ", "))" }
         }
-        return Told(text: steps.joined(separator: ", ") + ". " + (losses.isEmpty ? "Dabei wird nichts geschlagen" : "Bilanz: \(losses.joined(separator: "; "))"),
+        return Told(text: steps.joined(separator: ", ") + ". " + (losses.isEmpty ? "Dabei wird nichts geschlagen" : "Bilanz\(played?.isCapture == true ? " samt gespieltem Zug" : ""): \(losses.joined(separator: "; "))"),
                     positions: positions, gain: Motif.balance(mover, position.placement) - start)
     }
 

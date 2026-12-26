@@ -438,6 +438,15 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect(facts.text.contains("Vorher: die Stellung ist ausgeglichen. Jetzt: der Gegner steht etwas besser."))
         #expect(facts.text.contains("nicht verraten"))
     }
+
+    /// Aus dem Modelltest: Der im gespielten Zug gewonnene Bauer fehlte, und das Modell machte aus dem Tausch einen Verlust.
+    @Test func mistakeBalanceCountsThePlayedMove() {
+        var facts = FactPack(player: .white, playerElo: 900)
+        let before = ChessGame(fen: "r1bqkb1r/pp3pp1/2np1n1p/2p1p1B1/3PP3/2P2N2/PP2BPPP/RN1QK2R w KQkq - 0 7")!
+        facts.addMistake(MoveFacts(before: before, move: ChessMove(uci: "d4e5")!, scoreBefore: .centipawns(82), scoreAfter: .centipawns(-59),
+                                   best: [ChessMove(uci: "g5f6")!], reply: ["h6g5", "e5f6", "d8f6"].map { ChessMove(uci: $0)! })!)
+        #expect(facts.text.contains("Bilanz samt gespieltem Zug: du schlägst Bauer, Springer; der Gegner schlägt Läufer, Bauer"))
+    }
 }
 
 @Suite struct ClaimTests {
