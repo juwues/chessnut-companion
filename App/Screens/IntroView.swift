@@ -105,7 +105,7 @@ enum IntroPage: Int, CaseIterable {
         switch self {
         case .board: ("Spiel am echten Brett", "Zieh einfach deine Figuren, die App spielt mit. Der Zug deines Gegners leuchtet auf dem Brett.")
         case .opponents: ("Gegner, die zu dir passen", "Vom Anfänger bis zum Großmeister ist alles dabei. Auf Wunsch spielen sie wie Menschen und machen auch mal Fehler.")
-        case .coach: ("Ein Coach, der mitdenkt", "Er meldet sich nach schwachen Zügen und erklärt, was besser wäre. Kommst du nicht weiter, gibt er dir einen Tipp.")
+        case .coach: ("Ein Coach, der unterstützt", "Er meldet sich nach schwachen Zügen und erklärt, was besser wäre. Kommst du nicht weiter, gibt er dir einen Tipp.")
         case .review: ("Aus jeder Partie lernen", "Der Coach geht die wichtigsten Züge mit dir durch. Auch Partien, die du ohne App am Brett gespielt hast, kannst du laden.")
         case .together: ("Zu zweit, mit Schachuhr", "Spielt gemeinsam an einem Brett. Leg dein iPhone quer, und es wird zur großen Schachuhr.")
         case .setup: nil
