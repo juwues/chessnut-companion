@@ -4,9 +4,10 @@ import UIKit
 
 /// Lichess-Anmeldung im System-Anmeldefenster.
 @MainActor
-final class LichessLogin: NSObject {
+final class LichessLogin {
     private var session: ASWebAuthenticationSession?
-    private var anchor: ASPresentationAnchor?
+    // Die Sitzung hält ihren Anker nur schwach.
+    private var anchor: LoginAnchor?
 
     /// Führt die ganze Anmeldung aus und liefert das Token.
     func signIn(oauth: LichessOAuth = LichessOAuth()) async throws -> LichessToken {
@@ -17,10 +18,11 @@ final class LichessLogin: NSObject {
     /// Zeigt die Anmeldeseite und liefert die Rücksprung-URL.
     func signIn(url: URL) async throws -> URL {
         guard session == nil, let window = Self.currentWindow() else { throw LichessError.cancelled }
-        anchor = window
+        let anchor = LoginAnchor(window: window)
+        self.anchor = anchor
         defer {
             session = nil
-            anchor = nil
+            self.anchor = nil
         }
         return try await withCheckedThrowingContinuation { continuation in
             // @Sendable: Der Rückruf darf nicht an den MainActor gebunden sein.
@@ -35,7 +37,7 @@ final class LichessLogin: NSObject {
             }
             let session = ASWebAuthenticationSession(
                 url: url, callback: .customScheme(LichessOAuth.callbackScheme), completionHandler: completion)
-            session.presentationContextProvider = self
+            session.presentationContextProvider = anchor
             self.session = session
             if !session.start() { continuation.resume(throwing: LichessError.invalidResponse) }
         }
@@ -48,9 +50,17 @@ final class LichessLogin: NSObject {
     }
 }
 
-extension LichessLogin: ASWebAuthenticationPresentationContextProviding {
+/// Fenster, über dem die Anmeldeseite erscheint.
+@MainActor
+private final class LoginAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private let window: UIWindow
+
+    init(window: UIWindow) {
+        self.window = window
+    }
+
     nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         // Das System fragt immer auf dem Hauptthread.
-        MainActor.assumeIsolated { anchor ?? ASPresentationAnchor() }
+        MainActor.assumeIsolated { window }
     }
 }

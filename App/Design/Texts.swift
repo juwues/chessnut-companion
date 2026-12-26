@@ -125,7 +125,7 @@ extension OpponentConfig {
 }
 
 extension OpponentConfig? {
-    /// Satzteil nach „Zuletzt“ oder „Zug 12“.
+    /// Satzteil nach „Zug 12“.
     var against: String { map { "gegen \($0.strength)" } ?? "zu zweit" }
 }
 

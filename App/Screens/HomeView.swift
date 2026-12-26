@@ -28,7 +28,7 @@ struct HomeView: View {
                         Button("Neue Partie") { model.path.append(.newGame) }.buttonStyle(.secondary)
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: "Zuletzt \(lastKind)") { model.path.append(.newGame) }
+                                subtitle: nextKind) { model.path.append(.newGame) }
                     }
                 }
                 if !model.games.isEmpty { recentGames }
@@ -59,9 +59,10 @@ struct HomeView: View {
         .accessibilityHidden(model.isShowingIntro)
     }
 
-    private var lastKind: String {
-        guard model.settings.playsTwoPlayer else { return Optional(model.settings.opponent).against }
-        return model.settings.playsOnline ? "online" : "zu zweit"
+    /// Womit „Neue Partie“ vorbelegt ist.
+    private var nextKind: String {
+        guard model.settings.playsTwoPlayer else { return "Gegen \(model.settings.opponent.strength)" }
+        return model.settings.playsOnline ? "Online" : "Zu zweit"
     }
 
     private var shown: GameRecord? { model.games.first }
