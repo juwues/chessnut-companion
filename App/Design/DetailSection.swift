@@ -1,10 +1,8 @@
 import SwiftUI
 
 /// Technische Angaben am Ende eines Bildschirms: Bezeichnung links, Wert rechts.
-struct DetailSection<Extra: View>: View {
+struct DetailSection: View {
     var rows: [(title: String, value: String)]
-    /// Steht im selben Abschnitt unter den Zeilen.
-    @ViewBuilder var extra: Extra
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -21,11 +19,6 @@ struct DetailSection<Extra: View>: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .panel()
-            extra
         }
     }
-}
-
-extension DetailSection where Extra == EmptyView {
-    init(rows: [(title: String, value: String)]) { self.init(rows: rows) { EmptyView() } }
 }

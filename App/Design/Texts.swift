@@ -73,6 +73,30 @@ extension OpponentPace {
     }
 }
 
+extension OpponentChoice.Engine {
+    var title: String {
+        switch self {
+        case .maia: "Maia 3"
+        case .stockfish: "Stockfish"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .maia: "Spielt menschlicher und macht Fehler, wie sie Menschen dieser Stärke machen."
+        case .stockfish: "Spielt exakter und streut je nach Stärke absichtlich Fehler ein."
+        }
+    }
+
+    /// Kurz genug für eine Zeile im Menü.
+    var menuTitle: String {
+        switch self {
+        case .maia: "Maia 3, spielt menschlicher"
+        case .stockfish: "Stockfish, spielt exakter"
+        }
+    }
+}
+
 extension OpponentConfig {
     /// So heißt der Gegner in Listen: Spielweise und Stärke, wie man ihn gewählt hat.
     var title: String { "\(style), \(strength)" }

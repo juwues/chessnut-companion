@@ -135,6 +135,38 @@ struct ToolButton: View {
     }
 }
 
+/// Was man selten ändert: eine Zeile mit dem gewählten Wert als Menü, darunter ein Satz dazu.
+struct ChoiceRow<Value: Hashable>: View {
+    var title: String
+    var options: [Value]
+    @Binding var selection: Value
+    var note: String
+    var valueTitle: (Value) -> String
+    /// Ausführlicher als der Wert in der Zeile.
+    var menuTitle: ((Value) -> String)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                Menu(valueTitle(selection)) {
+                    Picker(title, selection: $selection) {
+                        ForEach(options, id: \.self) { Text((menuTitle ?? valueTitle)($0)).tag($0) }
+                    }
+                }
+                .menuStyle(.button)
+                .buttonStyle(.compact)
+                .accessibilityLabel("\(title), \(valueTitle(selection))")
+            }
+            Text(note)
+                .font(.subheadline)
+                .foregroundStyle(Color.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 /// Umschalter zwischen wenigen gleichrangigen Möglichkeiten.
 struct SegmentedChoice<Value: Hashable>: View {
     var options: [Value]

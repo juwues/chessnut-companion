@@ -56,6 +56,7 @@ final class AppModel {
         hub.onKeptGames = { settings.keptOnBoard = $0 }
         let store = EngineAssetStore()
         library = ModelLibrary(store: store)
+        if library.state(settings.opponentChoice.maiaModel) != .ready { settings.opponentChoice.maiaModel = .small }
         stockfish = LazyStockfish(store: store)
         maia = MaiaService { model in
             guard let url = store.url(for: EngineAssets.maia(model)) else { throw EngineError.notAvailable("Maia") }
@@ -198,6 +199,14 @@ final class AppModel {
     func importGames(includingOlder: Bool) {
         guard let boardImport else { return }
         Task { await boardImport.run(includingOlder: includingOlder) }
+    }
+
+    // MARK: - Maia-Modelle
+
+    /// Das bevorzugte Modell ist immer geladen, sonst ließe sich keine Partie starten.
+    func deleteModel(_ item: MaiaModel) {
+        library.delete(item)
+        if settings.opponentChoice.maiaModel == item { settings.opponentChoice.maiaModel = .small }
     }
 
     // MARK: - Coach

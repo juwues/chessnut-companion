@@ -541,6 +541,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
     }
 
+    /// Die Vorliebe steht in den Einstellungen, „Neue Partie“ übernimmt sie.
     func testSettingsAndStockfish() throws {
         let app = launch()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
@@ -550,6 +551,7 @@ final class CompanionUITests: XCTestCase {
         openSettingsPage(app, "Computer-Gegner")
         XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
         XCTAssertTrue(button(app, "Tempo des Gegners").exists)
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stockfish'")).firstMatch.tap()
         shoot("12-einstellungen-gegner")
         app.navigationBars.buttons.firstMatch.tap()
         openSettingsPage(app, "Coach")
@@ -561,8 +563,8 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         button(app, "Neue Partie").tap()
-        app.buttons["Spielt exakter"].tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Engine, Stockfish"].exists)
         shoot("13-stockfish")
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
@@ -599,15 +601,46 @@ final class CompanionUITests: XCTestCase {
         shoot("35-staerke-oben")
         typeElo(app, "837")
         XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
-        // „Spielt exakter“ beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
-        app.buttons["Spielt exakter"].tap()
+        // Stockfish beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
+        chooseEngine(app, "Stockfish")
         XCTAssertTrue(button(app, "Elo 1320").waitForExistence(timeout: 5))
-        app.buttons["Spielt menschlicher"].tap()
+        chooseEngine(app, "Maia 3")
         XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
-        app.buttons["Spielt exakter"].tap()
+        chooseEngine(app, "Stockfish")
         typeElo(app, "900", screenshot: "36-elo-eingeben")
-        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit „Spielt menschlicher“."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit Maia 3."].waitForExistence(timeout: 5))
         shoot("37-elo-angepasst")
+    }
+
+    private func chooseEngine(_ app: XCUIApplication, _ name: String) {
+        let row = button(app, "Engine")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        if row.frame.maxY > button(app, "Partie starten").frame.minY {
+            // Neben dem Stärkeregler wischen, der hält sonst die Seite fest.
+            let start = app.staticTexts["Deine Farbe"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -250)))
+        }
+        row.tap()
+        let item = button(app, "\(name), spielt")
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        XCTAssertTrue(app.buttons["Engine, \(name)"].waitForExistence(timeout: 5))
+    }
+
+    /// Ein Wechsel beim Start gilt nur für diese Partie, die Vorliebe bleibt.
+    func testEngineForOneGame() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
+        chooseEngine(app, "Stockfish")
+        XCTAssertTrue(app.staticTexts["Gilt nur für diese Partie. Dein Standard ist Maia 3."].exists)
+        shoot("47-engine-fuer-diese-partie")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        app.navigationBars.buttons.firstMatch.tap()
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
     }
 
     /// Eine neue Partie verdrängt die unterbrochene nicht: Sie steht in der Liste, lässt sich fortsetzen und löschen.
