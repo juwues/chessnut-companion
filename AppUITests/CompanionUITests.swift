@@ -706,7 +706,7 @@ final class CompanionUITests: XCTestCase {
     /// Erster Start: durch die Einführung bis zur Partiewahl, danach erscheint sie nur noch auf Wunsch.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
-        let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Ein Coach, der unterstützt", "Aus jeder Partie lernen", "Zu zweit, mit Schachuhr"]
+        let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Ein Coach, der mitdenkt", "Aus jeder Partie lernen", "Zu zweit, mit Schachuhr"]
         XCTAssertTrue(app.staticTexts[titles[0]].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Intro überspringen"].exists)
         // Die Startseite scheint durch, ist aber nicht bedienbar.
