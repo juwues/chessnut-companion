@@ -1,3 +1,4 @@
+import ChessDomain
 import EngineKit
 import PlaySession
 import SwiftUI
@@ -148,7 +149,9 @@ private struct IntroTitle: View {
 
 /// Was die erste Partie besser macht. Nichts davon ist Pflicht.
 private struct SetupPage: View {
-    private static let levels: [(title: String, elo: Int)] = [("Ich lerne noch", 800), ("Ab und zu", 1200), ("Regelmäßig", 1600), ("Im Verein", 2000)]
+    private static let levels: [(title: String, piece: PieceKind, elo: Int)] = [
+        ("Ich lerne noch", .pawn, 800), ("Ab und zu", .knight, 1200), ("Regelmäßig", .rook, 1600), ("Im Verein", .queen, 2000),
+    ]
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -189,11 +192,13 @@ private struct SetupPage: View {
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                 ForEach(Self.levels, id: \.elo) { level in
                     ChoiceTile(isSelected: elo == level.elo) { model.settings.opponent = .maia(maiaModel, elo: level.elo) } content: {
-                        Text(level.title)
-                            .font(.subheadline.weight(.medium))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 8)
-                            .frame(maxWidth: .infinity, minHeight: 48)
+                        VStack(spacing: 6) {
+                            PieceTile(piece: Piece(.white, level.piece))
+                            Text(level.title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity)
                     }
                 }
             }
