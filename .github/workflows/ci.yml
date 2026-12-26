@@ -75,6 +75,7 @@ jobs:
           xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
             -skip-testing:CompanionUITests/CompanionUITests/testMotion \
+            -skip-testing:CompanionUITests/CompanionUITests/testIntroMotion \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
         if: always() && hashFiles('Result.xcresult/**') != ''
@@ -84,12 +85,16 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p Screenshots
-          xcrun simctl io "$DEVICE" recordVideo --codec h264 --force Screenshots/bewegungen.mp4 & recorder=$!
           status=0
-          xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
-            -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-            -only-testing:CompanionUITests/CompanionUITests/testMotion | grep -E "error:|Test Case|EXECUTE" || status=$?
-          kill -INT $recorder; wait $recorder || true
+          film() {
+            xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/$2.mp4" & recorder=$!
+            xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
+              -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
+              -only-testing:"CompanionUITests/CompanionUITests/$1" | grep -E "error:|Test Case|EXECUTE" || status=$?
+            kill -INT $recorder; wait $recorder || true
+          }
+          film testMotion bewegungen
+          film testIntroMotion einfuehrung
           exit $status
       - uses: actions/upload-artifact@v4
         if: always()

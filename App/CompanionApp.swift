@@ -71,7 +71,7 @@ struct RootView: View {
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
         }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
-        .fullScreenCover(isPresented: $model.isShowingIntro) {
+        .sheet(isPresented: $model.isShowingIntro) {
             // Der Schalterstil des Hauptfensters kommt hier nicht an.
             IntroView().toggleStyle(CompanionToggleStyle())
         }

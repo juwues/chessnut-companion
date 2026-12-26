@@ -20,6 +20,7 @@ Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, 
 | Grund | `#17171A` | `#F6F4EF` |
 | Bühne, hinter dem Brett in der Auswertung | `#0D0D0F` | `#E8E4DA` |
 | Fläche | `#222226` | `#FFFFFF` |
+| Filz, hinter den Bildern der Einführung | `#2E4634` nach `#3A5841` | gleich |
 | Text | `#F4F2EC` | `#1C1B19` |
 | Text leise | `#A8A5AC` | `#65625B` |
 | Hauptaktion, Verlauf | `#FFFEFA` nach `#E3DDCD` | `#45423B` nach `#1F1D1A` |
@@ -78,12 +79,13 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | --- | --- |
 | Anfang, Züge, Ende | Drei Bildschirme, sie blenden ineinander über |
 | Zug zum nächsten | Die Seite blendet als Ganzes über. Auf dem Brett steht erst die Lage davor, dann wird der Zug gespielt, dann erscheinen Pfeile |
+| Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
 | Frage angetippt | Der Knopf färbt sich zur Nachricht, die Karte fährt hoch, bis die ganze Antwort zu lesen ist |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |
 
 ## Bildschirme
 
-- **Einführung:** vier kurze Schritte, je eine Überschrift, ein Satz, eine Hauptaktion.
+- **Einführung:** Karte über der Startseite, wegziehen oder „Intro überspringen“ schließt sie. Fünf Seiten zeigen je eine Fähigkeit: oben gut zur Hälfte ein Bild auf Filz, darunter Titel und zwei kurze Sätze. Die Bilder bestehen aus echten Bausteinen der App, keine Symbole und keine Sammelbilder. Die letzte Seite richtet ein: Brett, Spielstärke, Live-Coach, Lichess, alles freiwillig. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Seite, statt den Weg zu verlängern.
 - **Start:** Brettstatus (ohne Brett nur „Brett verbinden“, verbunden Name und Akku), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Neue Partie“, darunter letzte Partien.
 - **Neue Partie:** zwei Kacheln „Gegen Computer“ und „Zu zweit“. Zu zweit folgen nur Farbe, Bedenkzeit und Live-Coach. Gegen den Computer: Umschalter „Spielt menschlicher“ (Maia) und „Spielt exakter“ (Stockfish) mit einem Satz zur Spielweise, Stärke in Worten mit einem Satz zur Wirkung, darunter die Elo-Zahl (antippen und genau eingeben) und der Regler, Farbe (Weiß, Zufall, Schwarz), Bedenkzeit als eine Zeile, Details mit Engine und Modell, Hauptaktion.
 - **Partie:** Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann. Zu zweit heißen die Seiten „Weiß“ und „Schwarz“ statt „Du“ und „Gegner“, weil beide auf denselben Bildschirm schauen. Die Übergabe zwischen Mensch und Computer steht unter „Mehr“.
