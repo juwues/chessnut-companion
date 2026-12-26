@@ -1,4 +1,3 @@
-import Coach
 import EngineKit
 import PlaySession
 import SwiftUI
@@ -113,7 +112,6 @@ struct CoachSettingsView: View {
             Section {
                 if model.hasClaudeKey {
                     LabeledContent("Claude", value: "Verbunden")
-                    SettingsChoice(title: "Claude im Coach", options: ClaudeModel.allCases, selection: $settings.claudeModel) { ($0.title, $0.detail) }
                     Button("Trennen", role: .destructive) {
                         problem = model.setClaudeKey("") ? nil : "Das Trennen hat nicht geklappt. Versuch es noch einmal."
                     }
