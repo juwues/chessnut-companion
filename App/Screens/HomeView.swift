@@ -56,6 +56,8 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
+        // Die Leiste erbt das Ausblenden der Seite hinter der Einführung nicht.
+        .accessibilityHidden(model.isShowingIntro)
     }
 
     private var shown: GameRecord? { model.games.first }
