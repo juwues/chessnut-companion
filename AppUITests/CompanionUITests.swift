@@ -9,7 +9,7 @@ final class CompanionUITests: XCTestCase {
 
     private func launch(_ arguments: String...) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
+        app.launchArguments = ["-demo", "-hell", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
         app.launch()
         return app
     }
@@ -942,6 +942,59 @@ final class CompanionUITests: XCTestCase {
         XCTAssertEqual(clock(app, "white").label, "Weiß")
         sleep(2)
         shoot("78-uhr-zu-zweit")
+    }
+
+    /// Menüs, Dialoge und gescrollte Seiten, die sonst kein Test fotografiert. Nur zum Ansehen.
+    func testTextScreens() throws {
+        continueAfterFailure = true
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        sleep(1)
+        shoot("90-einstellungen-unten")
+        if app.buttons["Lizenzen"].exists {
+            app.buttons["Lizenzen"].tap()
+            sleep(1)
+            shoot("91-lizenzen")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        app.swipeDown()
+        openSettingsPage(app, "Computer-Gegner")
+        app.swipeUp()
+        sleep(1)
+        shoot("92-gegner-unten")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        let start = app.staticTexts["Deine Farbe"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -250)))
+        sleep(1)
+        shoot("93-neue-partie-unten")
+        button(app, "Engine").tap()
+        sleep(1)
+        shoot("94-engine-menue")
+        button(app, "Maia 3, spielt").tap()
+        sleep(1)
+        button(app, "Bedenkzeit").tap()
+        sleep(1)
+        shoot("95-bedenkzeit-menue")
+        button(app, "Ohne Limit").tap()
+        sleep(1)
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        play(app, "e2", "e4", "weißer Bauer")
+        waitForStatus(app, "Dein Zug")
+        button(app, "Mehr").tap()
+        sleep(1)
+        shoot("96-menue-gegen-computer")
+        button(app, "Aufgeben").tap()
+        XCTAssertTrue(app.alerts.buttons["Aufgeben"].waitForExistence(timeout: 5))
+        shoot("97-aufgeben")
     }
 
     /// Alle gemeinsamen Komponenten, dunkel und hell. Zum Ansehen, geprüft wird nur, dass sie erscheinen.

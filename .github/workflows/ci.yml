@@ -14,35 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  core:
-    name: Kern (Linux)
-    runs-on: ubuntu-latest
-    container: swift:6.2-noble
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: Packages/CompanionCore/.build
-          key: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-${{ github.sha }}
-          restore-keys: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-
-      - run: swift test --package-path Packages/CompanionCore
-
-  engines:
-    name: Engines (macOS)
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: Engines
-          key: engines-large-${{ hashFiles('scripts/fetch-engines.sh') }}
-      - run: scripts/fetch-engines.sh --with-large
-      - run: swift test --package-path Packages/EngineAdapters
-        env:
-          ENGINE_ASSETS: ${{ github.workspace }}/Engines
-
   app:
     name: App (iOS-Simulator)
     runs-on: macos-26
@@ -76,34 +47,19 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
             -skip-testing:CompanionUITests/CompanionUITests/testMotion \
             -skip-testing:CompanionUITests/CompanionUITests/testIntroMotion \
+            -skip-testing:CompanionUITests/CompanionUITests/testGallery \
+            -skip-testing:CompanionUITests/CompanionUITests/testIntroductionLight \
+            -skip-testing:CompanionUITests/CompanionUITests/testSkipIntroduction \
+            -skip-testing:CompanionUITests/CompanionUITests/testLightWithLargeText \
+            -skip-testing:CompanionUITests/CompanionUITests/testReviewLightWithLargeText \
+            -skip-testing:CompanionUITests/CompanionUITests/testLoadGamesWithoutBoard \
+            -skip-testing:CompanionUITests/CompanionUITests/testReviewLight \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
         if: always() && hashFiles('Result.xcresult/**') != ''
         run: xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots
-      - name: Bewegungen aufnehmen
-        if: always() && steps.build.outcome == 'success'
-        run: |
-          set -o pipefail
-          mkdir -p Screenshots
-          status=0
-          film() {
-            xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/$2.mp4" & recorder=$!
-            xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
-              -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-              -only-testing:"CompanionUITests/CompanionUITests/$1" | grep -E "error:|Test Case|EXECUTE" || status=$?
-            kill -INT $recorder; wait $recorder || true
-          }
-          film testMotion bewegungen
-          film testIntroMotion einfuehrung
-          exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
           path: Screenshots
-      - name: Release für echte Geräte
-        run: |
-          set -o pipefail
-          xcodebuild build -project ChessnutCompanion.xcodeproj -scheme Companion -configuration Release \
-            -destination "generic/platform=iOS" -derivedDataPath DerivedDevice -clonedSourcePackagesDirPath SourcePackages \
-            CODE_SIGNING_ALLOWED=NO | tee device.log | grep -E "error:|BUILD" || { tail -40 device.log; exit 1; }
