@@ -533,14 +533,32 @@ final class CompanionUITests: XCTestCase {
         shoot("17-hell-partie")
     }
 
+    private func openSettingsPage(_ app: XCUIApplication, _ title: String) {
+        let row = app.buttons[title]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+    }
+
     func testSettingsAndStockfish() throws {
         let app = launch()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
         shoot("11-einstellungen")
-        app.swipeUp()
-        shoot("12-einstellungen-unten")
+        openSettingsPage(app, "Computer-Gegner")
+        XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Tempo des Gegners").exists)
+        shoot("12-einstellungen-gegner")
+        app.navigationBars.buttons.firstMatch.tap()
+        openSettingsPage(app, "Coach")
+        XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["Live-Coach"].exists)
+        XCTAssertFalse(app.buttons["Verbinden"].isEnabled)
+        shoot("12-einstellungen-coach")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         button(app, "Neue Partie").tap()
         app.buttons["Spielt exakter"].tap()
@@ -560,11 +578,13 @@ final class CompanionUITests: XCTestCase {
         let app = launch("-schluessel")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
+        openSettingsPage(app, "Coach")
+        XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
         let cheap = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Besonders günstig'")).firstMatch
         for _ in 0..<4 where !cheap.isHittable { app.swipeUp() }
         XCTAssertTrue(cheap.isHittable)
         cheap.tap()
+        XCTAssertTrue(app.buttons["Trennen"].exists)
         shoot("46-coach-modell")
     }
 
