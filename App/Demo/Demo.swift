@@ -57,7 +57,7 @@ struct Demo {
         model.onGameStart = { [boardMoves] in
             Task {
                 for move in boardMoves {
-                    try await Task.sleep(for: .seconds(1.5))
+                    guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
                     board.move(from: move.from, to: move.to)
                 }
             }
