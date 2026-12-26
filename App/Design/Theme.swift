@@ -91,25 +91,38 @@ struct MainBar: View {
     var symbol = "play.fill"
     var action: () -> Void
 
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         Button(action: action) {
             HStack(spacing: 12) {
-                if let piece { PieceTile(piece: piece, size: 46) }
+                // Bei sehr großer Schrift zählt die Breite für die Wörter.
+                if let piece, !typeSize.isAccessibilitySize { PieceTile(piece: piece, size: 46) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
-                    if let subtitle { Text(subtitle).font(.subheadline).opacity(0.75) }
+                    if let subtitle { Text(subtitle).font(.subheadline).opacity(isEnabled ? 0.75 : 1) }
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: symbol)
                     .font(.system(size: 17, weight: .bold))
                     .frame(width: 44, height: 44)
-                    .background(Color.ground.opacity(0.14), in: .circle)
+                    .background((isEnabled ? Color.ground : .inkMuted).opacity(0.14), in: .circle)
             }
             .padding(9)
-            .padding(.leading, piece == nil ? 12 : 0)
-            .foregroundStyle(Color.ground)
-            .raised(.main, in: .rect(cornerRadius: 26, style: .continuous))
+            .padding(.leading, piece == nil || typeSize.isAccessibilitySize ? 12 : 0)
+            .foregroundStyle(isEnabled ? Color.ground : .inkMuted)
+            .background {
+                // Gesperrt flach statt durchscheinend: Der Balken schwebt über dem Inhalt, und seine Unterzeile sagt, was noch fehlt.
+                if isEnabled {
+                    Color.clear.raised(.main, in: shape)
+                } else {
+                    shape.fill(Color.surface).strokeBorder(Color.hairline, lineWidth: 1)
+                }
+            }
+            .contentShape(shape)
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)

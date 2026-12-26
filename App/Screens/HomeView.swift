@@ -24,11 +24,11 @@ struct HomeView: View {
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
-                                subtitle: "Zug \(game.moves.count / 2 + 1) \(game.opponent.against)") { model.resume(game) }
+                                subtitle: "Zug \(game.moves.count / 2 + 1) \(game.against)") { model.resume(game) }
                         Button("Neue Partie") { model.path.append(.newGame) }.buttonStyle(.secondary)
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: model.settings.playsTwoPlayer ? "Zu zweit" : "Gegen \(model.settings.opponent.strength)") { model.path.append(.newGame) }
+                                subtitle: nextKind) { model.path.append(.newGame) }
                     }
                 }
                 if !model.games.isEmpty { recentGames }
@@ -57,6 +57,12 @@ struct HomeView: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .accessibilityHidden(model.isShowingIntro)
+    }
+
+    /// Womit „Neue Partie“ vorbelegt ist.
+    private var nextKind: String {
+        guard model.settings.playsTwoPlayer else { return "Gegen \(model.settings.opponent.strength)" }
+        return model.settings.playsOnline ? "Online" : "Zu zweit"
     }
 
     private var shown: GameRecord? { model.games.first }
@@ -178,7 +184,7 @@ struct GameRow: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.opponent?.title ?? (record.isImported ? "Partie vom Brett" : "Zu zweit")).font(.body.weight(.medium))
+                Text(record.title).font(.body.weight(.medium))
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,7 +199,8 @@ struct GameRow: View {
                 } else if record.isImported {
                     Text("Ergebnis offen").foregroundStyle(Color.inkMuted)
                 } else {
-                    Text("Unterbrochen")
+                    // Online ging sie vielleicht ohne die App weiter.
+                    Text(record.online == nil ? "Unterbrochen" : "Offen")
                 }
             }
             .font(.subheadline.weight(.medium))

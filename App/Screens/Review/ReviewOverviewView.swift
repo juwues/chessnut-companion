@@ -110,6 +110,10 @@ struct ReviewOverviewView: View {
 
     private var details: [(title: String, value: String)] {
         var rows = [record.opponent.map { ("Gegner", $0.title) } ?? ("Partie", "zu zweit")]
+        if let online = record.online {
+            rows = [("Gegner", online.opponentName + (online.opponentRating.map { ", Wertung \($0)" } ?? "")),
+                    ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]
+        }
         if let engine = record.opponent?.engine { rows.append(("Engine", engine)) }
         if let handovers = record.handovers {
             let lines = handovers.enumerated().map { index, handover in

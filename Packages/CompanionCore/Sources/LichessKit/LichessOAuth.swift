@@ -15,6 +15,8 @@ public struct LichessOAuth: Sendable {
     /// Lichess lehnt eigene Schemata ohne Punkt ab, deshalb die umgekehrte Domain.
     public static let callbackScheme = "io.github.juwues.chessnutcompanion"
     public static let redirectURI = "io.github.juwues.chessnutcompanion://lichess"
+    /// Einzige Berechtigung. Zum Speichern von Partien reicht die Anmeldung allein.
+    public static let playScope = "board:play"
 
     let verifier: String
     let state: String
@@ -55,6 +57,7 @@ public struct LichessOAuth: Sendable {
             URLQueryItem(name: "redirect_uri", value: Self.redirectURI),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "code_challenge", value: Self.base64URL(SHA256.hash(data: Data(verifier.utf8)))),
+            URLQueryItem(name: "scope", value: Self.playScope),
             URLQueryItem(name: "state", value: state),
         ]
         // Aus festen Bestandteilen und gültigem Pfad entsteht immer eine URL.
@@ -87,7 +90,7 @@ public struct LichessOAuth: Sendable {
             ("client_id", Self.clientID),
         ])
         let response = try LichessHTTP.decode(Response.self, from: await LichessHTTP.send(request, with: http))
-        return LichessToken(accessToken: response.access_token, expiresAt: now().addingTimeInterval(response.expires_in))
+        return LichessToken(accessToken: response.access_token, expiresAt: now().addingTimeInterval(response.expires_in), scopes: [Self.playScope])
     }
 
     public func revoke(_ token: LichessToken) async throws {

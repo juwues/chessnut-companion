@@ -58,8 +58,15 @@ private func query(_ url: URL) -> [String: String] {
         #expect(query(url) == [
             "response_type": "code", "client_id": "io.github.juwues.chessnutcompanion",
             "redirect_uri": "io.github.juwues.chessnutcompanion://lichess", "code_challenge_method": "S256",
-            "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "state": "xyz",
+            "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "state": "xyz", "scope": "board:play",
         ])
+    }
+
+    /// Wer sich vor den Online-Partien angemeldet hat, bleibt angemeldet, muss dem Spielen aber noch zustimmen.
+    @Test func earlierTokenCannotPlay() throws {
+        let earlier = try JSONDecoder().decode(LichessToken.self, from: Data(#"{"accessToken":"lio_t","expiresAt":150}"#.utf8))
+        #expect(!earlier.canPlay)
+        #expect(LichessToken(accessToken: "lio_t", expiresAt: Date(), scopes: ["board:play"]).canPlay)
     }
 
     @Test func randomValuesDiffer() {
@@ -83,7 +90,7 @@ private func query(_ url: URL) -> [String: String] {
         let http = FakeHTTP([.status(200, #"{"token_type":"Bearer","access_token":"lio_t","expires_in":100}"#), .status(204, "")])
         let oauth = LichessOAuth(http: http, verifier: verifier, state: "xyz", now: { Date(timeIntervalSince1970: 50) })
         let token = try await oauth.exchange(code: "liu_1")
-        #expect(token == LichessToken(accessToken: "lio_t", expiresAt: Date(timeIntervalSince1970: 150)))
+        #expect(token == LichessToken(accessToken: "lio_t", expiresAt: Date(timeIntervalSince1970: 150), scopes: ["board:play"]))
         try await oauth.revoke(token)
         let requests = http.requests
         #expect(requests[0].url?.absoluteString == "https://lichess.org/api/token" && requests[0].httpMethod == "POST")

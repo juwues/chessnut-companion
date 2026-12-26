@@ -102,7 +102,7 @@ struct GameView: View {
         @Bindable var settings = model.settings
         return ScrollView {
             VStack(spacing: 8) {
-                playerRow(opponentSide, isThinking: session.phase == .opponentThinking)
+                playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.online == nil)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                     .padding(.horizontal, 16)
                     // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
@@ -125,23 +125,31 @@ struct GameView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 12 } action: { _, value in isRowUnderTitle = value }
         .screen()
-        .safeAreaBar(edge: .bottom) { if session.phase == .settingUp { skipSetup } else if !session.game.isOver { tools } }
+        .safeAreaBar(edge: .bottom) { if session.phase == .settingUp { skipSetup } else if !session.isEnded { tools } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
-                    if !session.game.isOver {
+                    if !session.isEnded, session.online == nil {
                         Toggle("Live-Coach", isOn: session.isTwoPlayer ? $settings.liveCoachForTwo : $settings.liveCoach).toggleStyle(.automatic)
                     }
                     if session.canHandOver { handover }
+                    if let online = session.online, session.game.moves.count >= 2, !session.isEnded {
+                        Button { online.ask(for: .takeback) } label: {
+                            Text("Zug zurücknehmen")
+                            Text("Dein Gegner muss zustimmen")
+                            Image(systemName: "arrow.uturn.backward")
+                        }
+                        .disabled(online.asked != nil)
+                    }
                     // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
-                    if !session.game.isOver { Button("Große Uhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
-                    if session.game.isOver || session.phase == .settingUp {
+                    if !session.isEnded { Button("Große Uhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
+                    if session.isEnded || session.phase == .settingUp {
                         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     }
-                    if !session.game.isOver {
+                    if !session.isEnded, session.online == nil {
                         Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
                             .disabled(session.game.moves.isEmpty)
                     }
@@ -216,7 +224,10 @@ struct GameView: View {
     private func playerRow(_ side: Side, isThinking: Bool) -> some View {
         HStack(spacing: 8) {
             SideDot(side: side)
-            Text(session.name(of: side)).font(.body.weight(.medium))
+            Text(session.name(of: side)).font(.body.weight(.medium)).lineLimit(1)
+            if side == opponentSide, let rating = session.record.online?.opponentRating {
+                Text(verbatim: "\(rating)").foregroundStyle(Color.inkMuted).monospacedDigit().accessibilityLabel("Wertung \(rating)")
+            }
             if isThinking { ProgressView().controlSize(.small).accessibilityLabel("denkt nach") }
             Spacer(minLength: 8)
             CapturedPieces(placement: session.game.placement, by: side)
@@ -233,7 +244,9 @@ struct GameView: View {
         case .playerToMove where session.isTwoPlayer:
             (session.game.checkedKing == nil ? "" : "Schach, ") + "\(session.name(of: session.game.sideToMove)) ist am Zug"
         case .playerToMove: session.game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
-        case .opponentThinking: "Gegner denkt"
+        case .opponentThinking: session.online == nil ? "Gegner denkt" : "Gegner ist am Zug"
+        case .connecting: "Verbinde mit Lichess"
+        case .aborted: "Partie abgebrochen"
         case .coachInterrupts: "Kurze Pause"
         case .opponentFailed: "Gegner antwortet nicht"
         case .over(let outcome) where session.isTwoPlayer: outcome.winner.map { "\(session.name(of: $0)) gewinnt" } ?? "Remis"
@@ -247,6 +260,7 @@ struct GameView: View {
             switch session.phase {
             case .settingUp: setup
             case .over(let outcome): result(outcome)
+            case .aborted: aborted
             case .opponentFailed(let reason):
                 HStack {
                     Text(reason).foregroundStyle(Color.inkMuted)
@@ -254,6 +268,7 @@ struct GameView: View {
                     Button("Noch einmal") { session.retryOpponent() }.buttonStyle(.compact)
                 }
             default:
+                if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
                 CoachPanel(session: session)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
@@ -324,8 +339,21 @@ struct GameView: View {
             MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
                 model.path = [.review(session.id)]
             }
-            Button(session.isTwoPlayer ? "Revanche mit getauschten Farben" : "Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")") { model.rematch(of: session.record) }
-                .buttonStyle(.secondary)
+            if session.record.online?.isGuest != true {
+                Button(rematchTitle) { model.rematch(of: session.record) }.buttonStyle(.secondary)
+            }
+        }
+    }
+
+    private var rematchTitle: String {
+        if let online = session.record.online { return "Revanche gegen \(online.opponentName)" }
+        return session.isTwoPlayer ? "Revanche mit getauschten Farben" : "Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")"
+    }
+
+    private var aborted: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Ihr habt noch nicht beide gezogen, deshalb zählt sie nicht.").foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+            MainBar(piece: Piece(.white, .knight), title: "Neue Partie", symbol: "chevron.right") { model.path = [.newGame] }
         }
     }
 
@@ -333,7 +361,16 @@ struct GameView: View {
 
     private var tools: some View {
         HStack(spacing: 8) {
-            tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack) { session.takeBack() }
+            if let online = session.online {
+                if session.canAbort {
+                    tool("Abbrechen", "xmark", isEnabled: online.isConnected) { online.abort() }
+                } else {
+                    tool("Aufgeben", "flag", isEnabled: online.isSynced) { isEnding = true }
+                }
+                tool("Remis anbieten", "equal", isEnabled: online.isConnected && !session.canAbort && online.asked == nil) { online.ask(for: .draw) }
+            } else {
+                tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack) { session.takeBack() }
+            }
             if session.hasCoach {
                 tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
             }

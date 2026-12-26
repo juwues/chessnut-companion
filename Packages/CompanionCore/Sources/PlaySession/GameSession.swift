@@ -3,14 +3,17 @@ import ChessDomain
 import Coach
 import EngineKit
 import Foundation
+import LichessKit
 import Observation
 
-/// Steuert eine Partie gegen eine Engine oder zwischen zwei Menschen. Bildschirm und Brett sind gleichberechtigte Eingaben.
+/// Steuert eine Partie gegen eine Engine, zwischen zwei Menschen oder online über Lichess. Bildschirm und Brett sind gleichberechtigte Eingaben.
 @MainActor @Observable
 public final class GameSession: Identifiable {
     public enum Phase: Equatable, Sendable {
         /// Eine unterbrochene Partie geht erst weiter, wenn ihre Stellung auf dem Brett steht.
         case settingUp
+        /// Online: Der Stand von Lichess fehlt noch.
+        case connecting
         /// Ein Mensch ist am Zug. Welcher, sagt `game.sideToMove`.
         case playerToMove
         case opponentThinking
@@ -18,6 +21,8 @@ public final class GameSession: Identifiable {
         case coachInterrupts
         case opponentFailed(String)
         case over(GameOutcome)
+        /// Online abgebrochen, bevor beide gezogen haben. Es gibt kein Ergebnis.
+        case aborted
     }
 
     public private(set) var record: GameRecord
@@ -30,12 +35,22 @@ public final class GameSession: Identifiable {
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public private(set) var hintFailed = false
 
+    /// Verbindung zu Lichess, nur bei Online-Partien.
+    public let online: OnlinePlay?
+    /// Die Partie zählt nicht und muss nicht aufgehoben werden.
+    @ObservationIgnored public var onAbort: (() -> Void)?
+
     public nonisolated let id: UUID
     public var playerSide: Side { record.playerSide }
     /// Zwei Menschen am selben Brett. Kann sich durch eine Übergabe mitten in der Partie ändern.
     public var isTwoPlayer: Bool { record.isTwoPlayer }
-    public var canTakeBack: Bool { phase != .settingUp && game.moves.contains { record.isHuman($0.side) } }
-    public var canHandOver: Bool { phase != .settingUp && !game.isOver }
+    public var canTakeBack: Bool { online == nil && phase != .settingUp && game.moves.contains { record.isHuman($0.side) } }
+    public var canHandOver: Bool { online == nil && phase != .settingUp && !game.isOver }
+
+    /// Solange nicht beide gezogen haben, lässt sich eine Online-Partie folgenlos abbrechen.
+    public var canAbort: Bool { online != nil && phase != .connecting && !isEnded && game.moves.count < 2 }
+    /// Zu Ende gespielt oder abgebrochen.
+    public var isEnded: Bool { game.isOver || phase == .aborted }
 
     public func name(of side: Side) -> String { record.name(of: side) }
 
@@ -61,18 +76,21 @@ public final class GameSession: Identifiable {
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
+    /// `online`: Verbindung für eine Partie über Lichess. Computerhilfe ist dort verboten, deshalb bleiben `analyzer` und `coach` dann ungenutzt.
     /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (_ isTwoPlayer: Bool) -> Bool = { _ in false }, board: BoardHub? = nil,
-                thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
+                online: OnlinePlay? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
         self.record = record
         id = record.id
         game = try record.game()
         clock = record.clock ?? GameClock()
         self.opponent = opponent
-        self.analyzer = analyzer
-        self.coach = coach
+        self.online = online
+        let isOnline = record.online != nil
+        self.analyzer = isOnline ? nil : analyzer
+        self.coach = isOnline ? nil : coach
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
         self.coachPatience = coachPatience
@@ -85,6 +103,14 @@ public final class GameSession: Identifiable {
 
     /// Beginnt oder setzt fort. Zieht die Engine zuerst, denkt sie sofort los.
     public func start() {
+        if let online {
+            online.onSnapshot = { [weak self] in self?.adopt($0) }
+            onChange(record)
+            // Die Uhr läuft schon, deshalb hält hier kein Aufbauen auf. Was am Brett fehlt, zeigen die LEDs.
+            board?.attach(game, playerSide: boardSide) { [weak self] move in self?.play(move) }
+            advance()
+            return online.connect()
+        }
         // Vor dem Verbinden festlegen: Die Meldung, dass alles passt, kann sofort kommen.
         if let board, board.state.isConnected, !game.moves.isEmpty, !game.isOver, !board.shows(game) { phase = .settingUp }
         board?.attach(game, playerSide: boardSide, onMatch: { [weak self] in self?.finishSetup() }) { [weak self] move in self?.play(move) }
@@ -104,8 +130,9 @@ public final class GameSession: Identifiable {
         evaluations.forEach { $0.task.cancel() }
         evaluations = []
         board?.detach()
+        online?.disconnect()
         stopClock()
-        guard !game.isOver, !game.moves.isEmpty else { return }
+        guard !isEnded, !game.moves.isEmpty else { return }
         record.clock = clock
         onChange(record)
     }
@@ -115,7 +142,7 @@ public final class GameSession: Identifiable {
         let before = game
         guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
         endTalk()
-        finishClockMove()
+        if let online { online.send(move, ply: before.moves.count) } else { finishClockMove() }
         changed(since: before)
         return true
     }
@@ -131,6 +158,7 @@ public final class GameSession: Identifiable {
 
     /// Ohne Angabe gibt `playerSide` auf.
     public func resign(_ side: Side? = nil) {
+        if let online { return online.resign() }
         let side = side ?? playerSide
         guard !game.isOver, record.isHuman(side) else { return }
         thinking?.cancel()
@@ -178,9 +206,35 @@ public final class GameSession: Identifiable {
         advance()
     }
 
+    // MARK: - Online
+
+    /// Lichess hat recht: Züge, Uhr und Ergebnis folgen dem Stand von dort.
+    private func adopt(_ snapshot: OnlinePlay.Snapshot) {
+        guard phase != .aborted else { return }
+        let old = game.moves.map(\.move), new = snapshot.moves
+        let common = zip(old, new).prefix { $0 == $1 }.count
+        game.settle(nil)
+        game.undo(old.count - common)
+        for move in new.dropFirst(common) { guard (try? game.play(move)) != nil else { break } }
+        let outcome = snapshot.state.outcome(of: game)
+        game.settle(outcome)
+        clock = snapshot.control.map {
+            GameClock(control: $0, whiteLeft: .milliseconds(snapshot.state.whiteTime), blackLeft: .milliseconds(snapshot.state.blackTime))
+        } ?? GameClock()
+        if snapshot.state.isAborted {
+            phase = .aborted
+            board?.detach()
+            onAbort?()
+        } else if old != new || record.outcome != game.outcome || phase == .connecting {
+            changed()
+        }
+        updateClock()
+    }
+
     // MARK: - Uhr
 
     public func holdClock() {
+        guard online == nil else { return }
         isClockHeld = true
         updateClock()
     }
@@ -192,16 +246,24 @@ public final class GameSession: Identifiable {
 
     /// Solange die App nicht zu sehen ist, läuft keine Zeit ab.
     public func setInBackground(_ isInBackground: Bool) {
+        if let online {
+            // Bei Lichess läuft sie trotzdem. Nach der Rückkehr zählt der Stand von dort.
+            if self.isInBackground, !isInBackground { online.connect() }
+            self.isInBackground = isInBackground
+            return
+        }
         self.isInBackground = isInBackground
         updateClock()
     }
 
     /// Es läuft die Zeit der Seite, die gerade ziehen kann. Vor dem ersten Zug steht die Uhr, da sitzt noch nicht jeder.
     private var clockSide: Side? {
+        // Lichess lässt die Uhr laufen, sobald beide einmal gezogen haben.
+        if let online { return online.isSynced && !isEnded && game.moves.count >= 2 ? game.sideToMove : nil }
         guard !isClockHeld, !isInBackground, !game.moves.isEmpty, !game.isOver else { return nil }
         return switch phase {
         case .playerToMove, .opponentThinking: game.sideToMove
-        case .settingUp, .coachInterrupts, .opponentFailed, .over: nil
+        case .settingUp, .connecting, .coachInterrupts, .opponentFailed, .over, .aborted: nil
         }
     }
 
@@ -209,7 +271,8 @@ public final class GameSession: Identifiable {
         guard clock.running != clockSide else { return }
         clock.run(clockSide, now: .now)
         expiry?.cancel()
-        guard let deadline = clock.deadline else { return }
+        // Über die Zeit entscheidet online Lichess.
+        guard online == nil, let deadline = clock.deadline else { return }
         expiry = Task { [weak self] in
             try? await Task.sleep(until: deadline, clock: .continuous)
             if !Task.isCancelled { self?.checkTime() }
@@ -409,6 +472,10 @@ public final class GameSession: Identifiable {
             phase = .over(outcome)
             return
         }
+        if let online, !online.isSynced {
+            phase = .connecting
+            return
+        }
         guard !record.isHuman(game.sideToMove) else {
             phase = .playerToMove
             guard isLiveCoachOn(isTwoPlayer) else { return }
@@ -418,6 +485,7 @@ public final class GameSession: Identifiable {
             return
         }
         phase = .opponentThinking
+        guard online == nil else { return }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + pause
         guard let before, isLiveCoachOn(isTwoPlayer) else { return letOpponentMove(notBefore: earliest) }

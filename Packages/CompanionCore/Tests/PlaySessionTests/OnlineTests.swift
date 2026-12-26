@@ -1,0 +1,421 @@
+import Analysis
+import BoardLink
+import ChessDomain
+import EngineKit
+import Foundation
+import LichessKit
+import Synchronization
+import Testing
+@testable import PlaySession
+
+func recordTimeout(_ what: String) { Issue.record("Zeit abgelaufen: \(what)") }
+
+private let stream = "/api/board/game/stream/g1"
+
+/// Zählt, wie oft jemand Computerhilfe wollte.
+private final class Helper: MoveProvider, PositionAnalyzer {
+    let asked = Mutex(0)
+    func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove {
+        asked.withLock { $0 += 1 }
+        throw EngineError.noLegalMove
+    }
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        asked.withLock { $0 += 1 }
+        return PositionEvaluation(lines: [])
+    }
+}
+
+@MainActor private final class Table {
+    let server = FakeLichess()
+    let helper = Helper()
+    let session: GameSession
+    private(set) var saved: GameRecord?
+
+    init(side: Side = .white, moves: [String] = [], greeting: String? = FakeLichess.full(), board: BoardHub? = nil) throws {
+        if let greeting { server.greet(stream, greeting) }
+        var record = GameRecord(online: OnlineGame(id: "g1", opponentName: "Anna", opponentRating: 1520, isFriend: true), playerSide: side)
+        record.moves = moves.map { ChessMove(uci: $0)! }
+        let online = OnlinePlay(game: record.online!, side: side, client: server.client, retryDelay: .milliseconds(10))
+        var save: (GameRecord) -> Void = { _ in }
+        session = try GameSession(record: record, opponent: helper, analyzer: helper, isLiveCoachOn: { _ in true }, board: board, online: online) { save($0) }
+        save = { [weak self] in self?.saved = $0 }
+        session.start()
+    }
+
+    func play(_ move: String) -> Bool { session.play(ChessMove(uci: move)!) }
+    func push(_ line: String) { server.push(stream, line) }
+    var moves: [String] { session.game.uciMoves }
+    func reach(_ phase: GameSession.Phase) async { await eventually("\(phase), ist \(session.phase)") { session.phase == phase } }
+}
+
+@MainActor @Suite struct OnlineGameTests {
+    @Test func movesGoBackAndForth() async throws {
+        let table = try Table()
+        #expect(table.session.phase == .connecting)
+        #expect(!table.play("e2e4"))
+        await table.reach(.playerToMove)
+        #expect(table.play("e2e4"))
+        #expect(table.session.phase == .opponentThinking)
+        await eventually("Zug gesendet") { table.server.requests.contains("POST /api/board/game/g1/move/e2e4") }
+        table.push(FakeLichess.state("e2e4"))
+        table.push(FakeLichess.state("e2e4 e7e5"))
+        await table.reach(.playerToMove)
+        #expect(table.moves == ["e2e4", "e7e5"])
+        #expect(table.saved?.moves.count == 2 && table.saved?.lichessURL?.absoluteString == "https://lichess.org/g1")
+        #expect(table.session.name(of: .black) == "Anna" && table.session.name(of: .white) == "Du")
+    }
+
+    /// Lichess verbietet Computerhilfe, auch im Hintergrund.
+    @Test func noComputerHelp() async throws {
+        let table = try Table()
+        await table.reach(.playerToMove)
+        #expect(!table.session.hasCoach && !table.session.canHandOver && !table.session.canTakeBack)
+        table.session.requestHint()
+        table.session.letHumanTakeOver()
+        #expect(table.play("e2e4"))
+        table.push(FakeLichess.state("e2e4 e7e5"))
+        await table.reach(.playerToMove)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(table.helper.asked.withLock { $0 } == 0)
+        #expect(table.session.talk == nil && !table.session.isTwoPlayer)
+    }
+
+    /// Eine Meldung, die vor dem eigenen Zug losging, nimmt ihn nicht zurück.
+    @Test func lateStateKeepsThePendingMove() async throws {
+        let table = try Table()
+        await table.reach(.playerToMove)
+        _ = table.play("e2e4")
+        table.push(FakeLichess.state("", more: #","bdraw":true"#))
+        await eventually("Angebot") { table.session.online?.offer == .draw }
+        #expect(table.moves == ["e2e4"] && table.session.phase == .opponentThinking)
+    }
+
+    @Test func moveIsSentAgainAfterAnOutage() async throws {
+        let table = try Table()
+        await table.reach(.playerToMove)
+        table.server.setOffline(true)
+        table.server.close(stream, dropped: true)
+        _ = table.play("e2e4")
+        await eventually("zwei Versuche") { table.server.count("POST /api/board/game/g1/move/e2e4") >= 2 }
+        #expect(table.session.online?.isConnected == false && table.moves == ["e2e4"])
+        table.server.setOffline(false)
+        await eventually("wieder verbunden") { table.session.online?.isConnected == true }
+        #expect(table.moves == ["e2e4"])
+        table.push(FakeLichess.state("e2e4 c7c5"))
+        await table.reach(.playerToMove)
+        #expect(table.moves == ["e2e4", "c7c5"])
+    }
+
+    @Test func rejectedMoveIsUndone() async throws {
+        let table = try Table()
+        table.server.answer("/api/board/game/g1/move/e2e4", 400)
+        await table.reach(.playerToMove)
+        _ = table.play("e2e4")
+        await eventually("Zug weg") { table.moves.isEmpty }
+        #expect(table.session.online?.problem == .moveRejected && table.session.phase == .playerToMove)
+    }
+
+    /// Der erste Versuch kam an, nur die Antwort ging verloren. Die Wiederholung lehnt Lichess ab, der Zug gilt trotzdem.
+    @Test func rejectedRepetitionKeepsTheMove() async throws {
+        let table = try Table()
+        await table.reach(.playerToMove)
+        table.server.answer("/api/board/game/g1/move/e2e4", 503, 400)
+        table.server.greet(stream, FakeLichess.full("e2e4"))
+        _ = table.play("e2e4")
+        await eventually("neu verbunden") { table.server.count("GET \(stream)") == 2 && table.session.online?.isConnected == true }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(table.moves == ["e2e4"] && table.session.online?.problem == nil)
+    }
+
+    @Test func clockFollowsLichess() async throws {
+        let table = try Table(moves: ["e2e4"], greeting: FakeLichess.full("e2e4", white: 600_000))
+        await table.reach(.opponentThinking)
+        #expect(table.session.clock.running == nil, "vor dem ersten Zug beider steht die Uhr")
+        table.push(FakeLichess.state("e2e4 e7e5", white: 480_000, black: 601_500))
+        await table.reach(.playerToMove)
+        let now = ContinuousClock.now
+        #expect(table.session.clock.running == .white)
+        #expect(table.session.clock.reading(.black, now: now) == .milliseconds(601_500))
+        #expect(table.session.clock.reading(.white, now: now) <= .seconds(480))
+        table.session.holdClock()
+        table.session.setInBackground(true)
+        #expect(table.session.clock.running == .white && !table.session.isClockHeld)
+        table.session.setInBackground(false)
+        await eventually("frischer Stand nach dem Hintergrund") { table.server.count("GET \(stream)") == 2 }
+    }
+
+    @Test func lichessDecidesAboutTime() async throws {
+        let table = try Table(greeting: FakeLichess.full("e2e4 e7e5", white: 20))
+        await table.reach(.playerToMove)
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(table.session.phase == .playerToMove)
+        table.push(FakeLichess.state("e2e4 e7e5", white: 0, status: "outoftime", more: #","winner":"black""#))
+        await table.reach(.over(.win(.black, .timeout)))
+        #expect(table.saved?.outcome == .win(.black, .timeout))
+    }
+
+    @Test(arguments: [
+        ("resign", #","winner":"white""#, GameOutcome.win(.white, .resignation)), ("draw", "", .draw(.agreement)),
+        ("timeout", #","winner":"white""#, .win(.white, .abandoned)), ("outoftime", "", .draw(.timeout)),
+        ("cheat", #","winner":"white""#, .win(.white, .unknown)),
+    ])
+    func endings(status: String, more: String, outcome: GameOutcome) async throws {
+        let table = try Table()
+        await table.reach(.playerToMove)
+        table.push(FakeLichess.state("e2e4 e7e5", status: status, more: more))
+        table.server.close(stream)
+        await table.reach(.over(outcome))
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(table.server.count("GET \(stream)") == 1, "nach dem Ende wird nicht neu verbunden")
+    }
+
+    @Test func ownMateEndsTheGame() async throws {
+        let table = try Table(greeting: FakeLichess.full("e2e4 e7e5 f1c4 b8c6 d1h5 g8f6"))
+        await table.reach(.playerToMove)
+        #expect(table.play("h5f7"))
+        #expect(table.session.phase == .over(.win(.white, .checkmate)))
+        await eventually("gesendet") { table.server.requests.contains("POST /api/board/game/g1/move/h5f7") }
+    }
+
+    /// Bei Lichess geht es nach dreimaliger Wiederholung weiter, bis jemand Remis verlangt.
+    @Test func repetitionDoesNotEndTheGame() async throws {
+        let shuffle = "g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8"
+        let table = try Table(greeting: FakeLichess.full(shuffle))
+        await table.reach(.playerToMove)
+        #expect(table.session.game.drawReason == .repetition)
+        #expect(table.play("e2e4"))
+        table.push(FakeLichess.state(shuffle + " e2e4 e7e5"))
+        await table.reach(.playerToMove)
+        let record = try #require(table.saved)
+        #expect(try record.game().moves.count == 10, "lässt sich wieder laden")
+        table.push(FakeLichess.state(shuffle, status: "draw"))
+        await table.reach(.over(.draw(.repetition)))
+    }
+
+    @Test func abort() async throws {
+        let table = try Table()
+        var isGone = false
+        table.session.onAbort = { isGone = true }
+        await table.reach(.playerToMove)
+        #expect(table.session.canAbort)
+        table.session.online?.abort()
+        await eventually("gesendet") { table.server.requests.contains("POST /api/board/game/g1/abort") }
+        table.push(FakeLichess.state("", status: "aborted"))
+        await table.reach(.aborted)
+        #expect(isGone && !table.session.canAbort)
+    }
+
+    @Test func takebackShortensTheGame() async throws {
+        let table = try Table(greeting: FakeLichess.full("e2e4 e7e5"))
+        await table.reach(.playerToMove)
+        table.push(FakeLichess.state("e2e4 e7e5", more: #","btakeback":true"#))
+        await eventually("Bitte") { table.session.online?.offer == .takeback }
+        table.session.online?.answer(true)
+        await eventually("gesendet") { table.server.requests.contains("POST /api/board/game/g1/takeback/yes") }
+        table.push(FakeLichess.state("e2e4"))
+        await table.reach(.opponentThinking)
+        #expect(table.moves == ["e2e4"] && table.session.online?.offer == nil)
+    }
+
+    @Test func opponentGone() async throws {
+        let table = try Table()
+        await table.reach(.playerToMove)
+        table.push(#"{"type":"opponentGone","gone":true,"claimWinInSeconds":8}"#)
+        await eventually("weg") { table.session.online?.isOpponentGone == true }
+        #expect(table.session.online?.canClaimWin == false)
+        table.push(#"{"type":"opponentGone","gone":true,"claimWinInSeconds":0}"#)
+        await eventually("Sieg möglich") { table.session.online?.canClaimWin == true }
+        table.push(#"{"type":"opponentGone","gone":false}"#)
+        await eventually("wieder da") { table.session.online?.isOpponentGone == false }
+        #expect(table.session.online?.canClaimWin == false)
+    }
+
+    @Test func boardPlaysAlong() async throws {
+        let board = SimulatedBoard()
+        let hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("Brett") { hub.state.isConnected && hub.placement != nil }
+        let table = try Table(board: hub)
+        await table.reach(.playerToMove)
+        try await Task.sleep(for: .milliseconds(400))
+        board.move(from: Square("e2")!, to: Square("e4")!)
+        await eventually("Zug vom Brett") { table.server.requests.contains("POST /api/board/game/g1/move/e2e4") }
+        table.push(FakeLichess.state("e2e4 e7e5"))
+        await eventually("LEDs") { hub.litSquares == [Square("e7")!, Square("e5")!] }
+    }
+
+    @Test func signedOutAndUnplayable() async throws {
+        let table = try Table(greeting: nil)
+        table.server.answer(stream, 401)
+        table.session.online?.connect()
+        await eventually("abgemeldet") { table.session.online?.problem == .signedOut }
+    }
+
+    @Test func unplayedGameStaysInTheList() throws {
+        var record = GameRecord(online: OnlineGame(id: "g1", opponentName: "Anna"), playerSide: .black)
+        #expect(record.isInterrupted && !record.isTwoPlayer && record.referenceElo == 1500)
+        record.outcome = .win(.black, .resignation)
+        let copy = try JSONDecoder().decode(GameRecord.self, from: JSONEncoder().encode(record))
+        #expect(copy.online == record.online && copy.isFinished)
+        #expect(try copy.pgn(playerName: "Ich").contains(#"[White "Anna"]"#))
+    }
+}
+
+@MainActor private final class Hall {
+    let server = FakeLichess()
+    private(set) var started: [(game: OnlineGame, side: Side)] = []
+    private(set) var lobby: OnlineLobby!
+
+    init() {
+        lobby = OnlineLobby(client: server.client, userName: "Ich", retryDelay: .milliseconds(10)) { [unowned self] in started.append(($0, $1)) }
+        lobby.open()
+    }
+
+    func ready() async { await eventually("Ereignisse") { self.server.isOpen("/api/stream/event") } }
+    func event(_ line: String) { server.push("/api/stream/event", line) }
+}
+
+@MainActor @Suite struct OnlineLobbyTests {
+    private let control = TimeControl(minutes: 10, increment: 5)
+
+    @Test func seekFindsAStranger() async throws {
+        let hall = Hall()
+        hall.server.setPlaying(FakeLichess.start("old", speed: "correspondence"))
+        await hall.ready()
+        hall.lobby.seek(control, isRated: true)
+        await eventually("Suche") { hall.server.requests.contains("POST /api/board/seek time=10&increment=5&rated=true") }
+        #expect(hall.lobby.wait == .stranger)
+        hall.event(FakeLichess.event(start: "old"))
+        hall.event(FakeLichess.event(start: "fern", speed: "correspondence"))
+        hall.event(FakeLichess.event(start: "neu", color: "black", source: "lobby"))
+        await eventually("Partie") { !hall.started.isEmpty }
+        hall.server.close("/api/board/seek")
+        try await Task.sleep(for: .milliseconds(40))
+        #expect(hall.started.map(\.game.id) == ["neu"] && hall.started[0].side == .black && !hall.started[0].game.isFriend)
+        #expect(hall.lobby.wait == nil && hall.server.count("POST /api/board/seek") == 1)
+        hall.lobby.close()
+    }
+
+    /// Die Meldung ging verloren, die Partie steht aber in der Liste der laufenden.
+    @Test func seekFindsTheGameWithoutTheEvent() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.lobby.seek(control, isRated: false)
+        await eventually("Suche") { hall.server.isOpen("/api/board/seek") }
+        hall.server.setPlaying(FakeLichess.start("neu", source: "lobby"))
+        hall.server.close("/api/board/seek")
+        await eventually("Partie") { hall.started.map(\.game.id) == ["neu"] }
+        hall.lobby.close()
+    }
+
+    @Test func expiredSeekStartsAgainUntilCancelled() async throws {
+        let hall = Hall()
+        await hall.ready()
+        hall.lobby.seek(control, isRated: false)
+        await eventually("Suche") { hall.server.isOpen("/api/board/seek") }
+        hall.server.close("/api/board/seek")
+        await eventually("zweite Suche") { hall.server.count("POST /api/board/seek") == 2 }
+        hall.lobby.cancel()
+        hall.server.close("/api/board/seek")
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(hall.server.count("POST /api/board/seek") == 2 && hall.lobby.wait == nil && hall.lobby.notice == nil)
+        hall.lobby.close()
+    }
+
+    @Test func friendAccepts() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.server.greet("/api/challenge/Anna", #"{"id":"c1","url":"https://lichess.org/c1","status":"created"}"#)
+        hall.lobby.challenge("Anna", control, isRated: false, side: .black)
+        await eventually("gefragt") {
+            hall.server.requests.contains("POST /api/challenge/Anna clock.limit=600&clock.increment=5&rated=false&color=black&keepAliveStream=true")
+        }
+        #expect(hall.lobby.wait == .friend("Anna"))
+        hall.server.setPlaying(FakeLichess.start("c1", color: "black"))
+        hall.server.push("/api/challenge/Anna", #"{"done":"accepted"}"#)
+        hall.server.close("/api/challenge/Anna")
+        await eventually("Partie") { hall.started.map(\.game.id) == ["c1"] }
+        #expect(hall.started.first?.game.opponentName == "Anna" && hall.started.first?.game.isFriend == true)
+        hall.lobby.close()
+    }
+
+    @Test func friendDeclines() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.server.greet("/api/challenge/Anna", #"{"id":"c1"}"#)
+        hall.lobby.challenge("Anna", control, isRated: false, side: nil)
+        await eventually("gefragt") { hall.server.isOpen("/api/challenge/Anna") }
+        hall.server.push("/api/challenge/Anna", #"{"done":"declined"}"#)
+        await eventually("abgelehnt") { hall.lobby.notice == .declined("Anna", reason: nil) }
+        hall.event(#"{"type":"challengeDeclined","challenge":{"id":"c1","declineReason":"This is not the right time for me, please ask again later.","declineReasonKey":"later"}}"#)
+        await eventually("mit Grund") { hall.lobby.notice == .declined("Anna", reason: "later") }
+        #expect(hall.lobby.wait == nil)
+        hall.lobby.close()
+    }
+
+    @Test func unknownNameAndCancel() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.server.answer("/api/challenge/Niemand", 404)
+        hall.lobby.challenge("Niemand", control, isRated: false, side: nil)
+        await eventually("unbekannt") { hall.lobby.notice == .refused("Niemand") }
+        hall.server.greet("/api/challenge/Anna", #"{"id":"c1"}"#)
+        hall.lobby.challenge("Anna", control, isRated: false, side: nil)
+        #expect(hall.lobby.notice == nil)
+        await eventually("Herausforderung steht") { hall.lobby.challengeID == "c1" }
+        hall.lobby.cancel()
+        await eventually("zurückgezogen") { hall.server.requests.contains("POST /api/challenge/c1/cancel") }
+        hall.lobby.close()
+    }
+
+    @Test func incomingChallenge() async throws {
+        let hall = Hall()
+        await hall.ready()
+        hall.event(FakeLichess.challenge("c1"))
+        hall.event(FakeLichess.challenge("c2", from: "Bernd"))
+        hall.event(FakeLichess.challenge("c3", variant: "chess960"))
+        hall.event(FakeLichess.challenge("c4", speed: "correspondence"))
+        hall.event(FakeLichess.challenge("c5", from: "Ich"))
+        hall.event(#"{"type":"challengeCanceled","challenge":{"id":"c2"}}"#)
+        hall.event(#"{"type":"etwas Neues"}"#)
+        await eventually("eine bleibt") { hall.lobby.challenges.map(\.id) == ["c1"] }
+        let challenge = try #require(hall.lobby.challenges.first)
+        #expect(challenge.clockLimit == 600 && challenge.clockIncrement == 5)
+        hall.lobby.accept(challenge)
+        await eventually("angenommen") { hall.server.requests.contains("POST /api/challenge/c1/accept") }
+        hall.event(FakeLichess.event(start: "c1"))
+        await eventually("Partie") { hall.started.map(\.game.id) == ["c1"] }
+        hall.lobby.close()
+    }
+
+    @Test func runningGameIsOffered() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.event(FakeLichess.event(start: "g1"))
+        await eventually("läuft") { hall.lobby.running?.id == "g1" }
+        #expect(hall.started.isEmpty)
+        hall.lobby.joinRunning()
+        #expect(hall.started.map(\.game.id) == ["g1"])
+        hall.lobby.close()
+    }
+
+    @Test func offlineAndSignedOut() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.server.setOffline(true)
+        hall.lobby.seek(control, isRated: false)
+        await eventually("offline") { hall.lobby.notice == .offline }
+        hall.server.setOffline(false)
+        hall.server.answer("/api/account/playing", 401)
+        hall.lobby.seek(control, isRated: false)
+        await eventually("abgemeldet") { hall.lobby.notice == .signedOut }
+        hall.lobby.close()
+    }
+
+    @Test func namesAndTimes() {
+        #expect(OnlineLobby.isName("Anna_b-9"))
+        #expect(!OnlineLobby.isName("a") && !OnlineLobby.isName("Jörg") && !OnlineLobby.isName("a/b"))
+        #expect(TimeControl.presets.filter { $0.isAllowedOnline(withStranger: true) }.map(\.minutes) == [10, 10, 15, 30, 60])
+        #expect(TimeControl.presets.allSatisfy { $0.isAllowedOnline(withStranger: false) })
+    }
+}

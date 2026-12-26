@@ -39,6 +39,12 @@ public struct GameClock: Hashable, Sendable {
         self.black = black
     }
 
+    /// Uhr nach der Anzeige eines Servers. `white` und `black`: verbleibende Zeit.
+    init(control: TimeControl, whiteLeft: Duration, blackLeft: Duration) {
+        let limit = Duration.seconds(control.minutes * 60)
+        self.init(control: control, white: limit - whiteLeft, black: limit - blackLeft)
+    }
+
     /// Lässt die Uhr dieser Seite laufen und hält die andere an. `nil` hält beide an.
     public mutating func run(_ side: Side?, now: ContinuousClock.Instant) {
         if let running { set(used(running, now: now), for: running) }

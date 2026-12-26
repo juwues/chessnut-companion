@@ -296,7 +296,7 @@ private struct SetupPage: View {
     }
 
     private var lichess: some View {
-        SetupPanel(title: "Lichess", text: model.lichessProblem ?? "Speichert deine beendeten Partien in deinem Konto dort.") {
+        SetupPanel(title: "Lichess", text: model.lichessProblem ?? "Speichert deine beendeten Partien in deinem Konto dort und bringt dich online mit anderen zusammen.") {
             if let name = model.settings.lichessName {
                 Text("Angemeldet als \(name)").fixedSize(horizontal: false, vertical: true)
             } else {

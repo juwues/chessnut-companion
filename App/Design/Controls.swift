@@ -135,6 +135,17 @@ struct ToolButton: View {
     }
 }
 
+/// Kleine Antwortknöpfe nebeneinander, bei sehr großer Schrift untereinander.
+struct AnswerButtons<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout { content }.buttonStyle(.compact)
+    }
+}
+
 /// Was man selten ändert: eine Zeile mit dem gewählten Wert als Menü, darunter ein Satz dazu.
 struct ChoiceRow<Value: Hashable>: View {
     var title: String
@@ -145,11 +156,16 @@ struct ChoiceRow<Value: Hashable>: View {
     /// Ausführlicher als der Wert in der Zeile.
     var menuTitle: ((Value) -> String)?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        // Bei sehr großer Schrift untereinander, sonst stünde der Wert Wort für Wort in einer schmalen Spalte.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            layout {
                 Text(title).font(.headline)
-                Spacer()
+                if !isLarge { Spacer() }
                 Menu(valueTitle(selection)) {
                     Picker(title, selection: $selection) {
                         ForEach(options, id: \.self) { Text((menuTitle ?? valueTitle)($0)).tag($0) }
@@ -164,6 +180,7 @@ struct ChoiceRow<Value: Hashable>: View {
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

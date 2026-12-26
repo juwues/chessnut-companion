@@ -42,6 +42,11 @@ struct ClockView: View {
             line("\(status), \(outcome.reason)")
         } else if let instruction {
             line(instruction).foregroundStyle(Color.led)
+        } else if session.online?.offer != nil {
+            HStack(spacing: 16) {
+                line("Dein Gegner schlägt etwas vor")
+                Button("Ansehen", action: showBoard).buttonStyle(.compact).fixedSize()
+            }
         } else if let talk = session.talk, let teaser = talk.teaser {
             HStack(spacing: 8) {
                 CoachFigure(size: 44, mood: .concerned)
@@ -56,6 +61,8 @@ struct ClockView: View {
             }
         } else if session.isClockHeld {
             line("Uhr angehalten")
+        } else if session.online != nil {
+            line(session.canAbort ? "\(status). Die Uhr startet, wenn beide gezogen haben." : status)
         } else if session.game.moves.isEmpty {
             line("\(status). Die Uhr startet mit dem ersten Zug.")
         } else {
@@ -70,7 +77,8 @@ struct ClockView: View {
     private var tools: some View {
         HStack(spacing: 8) {
             ToolButton(title: "Zum Brett", symbol: "checkerboard.rectangle", action: showBoard)
-            if !session.game.isOver {
+            // Online läuft die Uhr bei Lichess und lässt sich nicht anhalten.
+            if !session.isEnded, session.online == nil {
                 if session.isClockHeld {
                     ToolButton(title: "Weiter", symbol: "play.fill") { session.releaseClock() }
                 } else {
@@ -177,9 +185,10 @@ private struct TickingClock<Content: View>: View {
 /// Zeile in „Neue Partie“.
 struct TimeControlRow: View {
     @Binding var selection: TimeControl?
+    var options: [TimeControl?] = [nil] + TimeControl.presets.map(Optional.some)
 
     var body: some View {
-        ChoiceRow(title: "Bedenkzeit", options: [nil] + TimeControl.presets.map(Optional.some), selection: $selection,
+        ChoiceRow(title: "Bedenkzeit", options: options, selection: $selection,
                   note: "Leg dein iPhone in der Partie quer, dann zeigt es eine große Schachuhr.") { $0.title }
     }
 }
