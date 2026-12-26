@@ -103,7 +103,7 @@ enum IntroPage: Int, CaseIterable {
     /// `nil` auf der letzten Seite, dort wird eingerichtet.
     var feature: (title: String, text: String)? {
         switch self {
-        case .board: ("Spiel am echten Brett", "Zieh einfach deine Figuren, die App spielt mit. Der Zug deines Gegners leuchtet auf dem Brett.")
+        case .board: ("Spiel am echten Brett", "Chessnut Boards sind unterstützt. Du kannst auch direkt in der App spielen oder bei Bedarf wechseln.")
         case .opponents: ("Gegner, die zu dir passen", "Vom Anfänger bis zum Großmeister ist alles dabei. Auf Wunsch spielen sie wie Menschen und machen auch mal Fehler.")
         case .coach: ("Ein Coach, der unterstützt", "Er meldet sich nach schwachen Zügen und erklärt, was besser wäre. Kommst du nicht weiter, gibt er dir einen Tipp.")
         case .review: ("Aus jeder Partie lernen", "Der Coach geht die wichtigsten Züge mit dir durch. Auch Partien, die du ohne App am Brett gespielt hast, kannst du laden.")
