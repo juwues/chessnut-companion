@@ -38,6 +38,7 @@ struct IntroModal: View {
 struct IntroView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = IntroPage.board
 
     /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
@@ -71,7 +72,7 @@ struct IntroView: View {
     }
 
     private var closeButton: some View {
-        Button(page.next == nil ? "Fertig" : "Intro überspringen") { model.finishIntro(startingGame: false) }
+        Button { model.finishIntro(startingGame: false) } label: { SwitchingLabel(page.next == nil ? "Fertig" : "Intro überspringen") }
             .buttonStyle(.compact)
             // Der Filz hinter den Bildern ist immer dunkel.
             .modifier(OnFelt(isOn: page.feature != nil))
@@ -81,10 +82,9 @@ struct IntroView: View {
         VStack(spacing: 16) {
             PageDots(page: $page)
             Button {
-                if let next = page.next { withAnimation(.page) { page = next } } else { model.finishIntro(startingGame: true) }
+                if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else { model.finishIntro(startingGame: true) }
             } label: {
-                // Zwei überblendete Beschriftungen wären kurz unleserlich.
-                Text(mainTitle).contentTransition(.identity).transaction { $0.animation = nil }
+                SwitchingLabel(mainTitle)
             }
             .buttonStyle(.primary)
             .frame(maxWidth: 560)
@@ -116,6 +116,14 @@ enum IntroPage: Int, CaseIterable {
         case .setup: nil
         }
     }
+}
+
+/// Beschriftung, die beim Blättern wechselt. Überblendet lägen beide kurz unleserlich übereinander.
+private struct SwitchingLabel: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View { Text(text).contentTransition(.identity).transaction { $0.animation = nil } }
 }
 
 private struct OnFelt: ViewModifier {
@@ -193,14 +201,15 @@ private struct SetupPage: View {
     var body: some View {
         @Bindable var settings = model.settings
         ScrollView {
-            VStack(spacing: 24) {
-                VStack(spacing: 8) {
+            // So eng, dass die dritte Fläche auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
+            VStack(spacing: 16) {
+                VStack(spacing: 4) {
                     IntroTitle("Richte es dir ein")
                     Text("Alles lässt sich später ändern.").foregroundStyle(Color.inkMuted)
                 }
                 .multilineTextAlignment(.center)
                 VStack(spacing: 12) {
-                    SetupPanel(title: "Dein Brett", text: "Schalte es ein und leg es neben dein iPhone. Ohne Brett spielst du auf dem Bildschirm.") {
+                    SetupPanel(title: "Dein Brett", text: "Schalte es ein und leg es neben dein iPhone.") {
                         BoardStatusRow()
                     }
                     level
@@ -237,11 +246,10 @@ private struct SetupPage: View {
                 ForEach(Self.levels, id: \.elo) { level in
                     ChoiceTile(isSelected: model.settings.opponentChoice.wish == level.elo) { model.settings.opponentChoice.wish = level.elo } content: {
                         VStack(spacing: 6) {
-                            PieceTile(piece: Piece(.white, level.piece))
+                            PieceTile(piece: Piece(.white, level.piece), size: 32)
                             Text(level.title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 12)
+                        .padding(8)
                         .frame(maxWidth: .infinity)
                     }
                 }
