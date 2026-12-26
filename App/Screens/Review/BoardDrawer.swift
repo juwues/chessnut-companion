@@ -56,7 +56,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
         GeometryReader { proxy in
             // Auf kleinen iPhones muss unter dem Brett die erste Nachricht samt Antwortknopf Platz haben.
             let share = typeSize.isAccessibilitySize ? 0.34 : 0.48
-            let side = min(proxy.size.width * 0.76, proxy.size.height * share, 420) - 2 * BoardFrame.rim
+            // Beim Öffnen misst der erste Durchlauf die Höhe 0, das Brett bekäme sonst eine negative Größe.
+            let side = max(0, min(proxy.size.width * 0.76, proxy.size.height * share, 420) - 2 * BoardFrame.rim)
             let around = 2 * (BoardFrame.rim + Self.gap)
             let stage = showsBoard ? side + around : 0
             // Bei sehr großer Schrift zählt jede Zeile, dann darf das Brett ganz weichen.
