@@ -187,7 +187,7 @@ private struct IntroTitle: View {
     var text: String
     init(_ text: String) { self.text = text }
 
-    var body: some View { Text(text).font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader) }
+    var body: some View { Text(text).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader) }
 }
 
 // MARK: - Einrichten
