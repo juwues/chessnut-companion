@@ -74,6 +74,8 @@ struct IntroView: View {
     private var closeButton: some View {
         Button { model.finishIntro(startingGame: false) } label: { SwitchingLabel(page.next == nil ? "Fertig" : "Intro überspringen") }
             .buttonStyle(.compact)
+            // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.
+            .animation(nil, value: page)
             // Der Filz hinter den Bildern ist immer dunkel.
             .modifier(OnFelt(isOn: page.feature != nil))
     }
@@ -136,6 +138,7 @@ private struct OnFelt: ViewModifier {
 /// Wo man steht. Für VoiceOver ein einziges Element, mit dem sich blättern lässt.
 private struct PageDots: View {
     @Binding var page: IntroPage
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
@@ -145,7 +148,7 @@ private struct PageDots: View {
                     .frame(width: item == page ? 20 : 8, height: 8)
             }
         }
-        .animation(.page, value: page)
+        .animation(reduceMotion ? nil : .page, value: page)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Seite \(page.rawValue + 1) von \(IntroPage.allCases.count)")
         .accessibilityAdjustableAction { direction in
