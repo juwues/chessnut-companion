@@ -12,21 +12,24 @@ struct IntroModal: View {
     var body: some View {
         // Passt zu den Knöpfen im Fenster: deren Ecken plus der Abstand zum Rand.
         let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
-        Color.black.opacity(0.5).ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
+        Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true).transition(.opacity)
         IntroView()
             .clipShape(shape)
             .background { shape.fill(Color.ground).shadow(color: .black.opacity(0.4), radius: 28, y: 12) }
             // Im Dunkeln trägt der Schatten nicht, dort hält die Kante das Fenster vom Hintergrund ab.
-            .overlay { shape.strokeBorder(.white.opacity(0.12)).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(.white.opacity(0.16)).allowsHitTesting(false) }
             .frame(maxWidth: 520, maxHeight: 840)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape) { model.finishIntro(startingGame: false) }
             .compositingGroup()
-            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .scale(scale: 0.96)))
+            // Geht schneller, als es kommt: Sonst stehen beim Ausblenden zwei Texte übereinander.
+            .transition(.asymmetric(insertion: appearance, removal: appearance.animation(.easeIn(duration: 0.18))))
     }
+
+    private var appearance: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)) }
 }
 
 /// Erst was die App kann, zum Schluss das Wichtigste zum Einrichten.
@@ -68,6 +71,8 @@ struct IntroView: View {
     private var closeButton: some View {
         Button(page.next == nil ? "Fertig" : "Intro überspringen") { model.finishIntro(startingGame: false) }
             .buttonStyle(.compact)
+            // Beim Einrichten rollen Kacheln unter dem Knopf durch.
+            .background { if page.feature == nil { Capsule().fill(Color.ground).padding(.vertical, 4) } }
             // Der Filz hinter den Bildern ist immer dunkel.
             .modifier(OnFelt(isOn: page.feature != nil))
     }
@@ -213,6 +218,7 @@ private struct SetupPage: View {
             .padding(.bottom, 24)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .background(Color.ground)
         // Platz für den schwebenden Knopf oben rechts.
         .safeAreaBar(edge: .top, spacing: 0) { Color.clear.frame(height: IntroView.closeButtonHeight(typeSize)) }
     }
@@ -257,7 +263,8 @@ private struct SetupPage: View {
                 }
                 // Sonst wundert sich, wer noch lernt, über einen zu starken Gegner.
                 if let wish = choice.wish, wish < choice.scale.elo.lowerBound {
-                    Text("\(choice.engine.title) beginnt bei Elo \(choice.scale.elo.lowerBound). Zum Lernen ist \(OpponentChoice.Engine.maia.title) leichter.")
+                    // Ohne `verbatim` bekäme die Elo-Zahl einen Tausenderpunkt.
+                    Text(verbatim: "\(choice.engine.title) beginnt bei Elo \(choice.scale.elo.lowerBound). Zum Lernen ist \(OpponentChoice.Engine.maia.title) leichter.")
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

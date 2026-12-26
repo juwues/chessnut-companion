@@ -24,7 +24,7 @@ struct IntroPicture: View {
         }
         // Darüber schwebt der Knopf zum Überspringen.
         .padding(.top, IntroView.closeButtonHeight(typeSize))
-        .background(.felt)
+        .background(.felt, ignoresSafeAreaEdges: [])
         .dynamicTypeSize(.large)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
