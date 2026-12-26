@@ -165,11 +165,7 @@ enum Purpose {
     }
 
     private static func isPassed(_ square: Square, _ side: Side, _ board: Placement) -> Bool {
-        guard side == .white ? square.rank >= 4 : square.rank <= 3 else { return false }
-        return !board.pieces.contains { item in
-            item.piece == Piece(side.opposite, .pawn) && abs(item.square.file - square.file) <= 1
-                && (side == .white ? item.square.rank > square.rank : item.square.rank < square.rank)
-        }
+        (side == .white ? square.rank >= 4 : square.rank <= 3) && Attacks.isPassed(square, side, in: board)
     }
 
     private static func isEndgame(_ board: Placement) -> Bool {

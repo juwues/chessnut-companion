@@ -65,11 +65,26 @@ enum MoveText {
         if found.contains(where: { $0 == plain || short($0) == short(plain) }) { return true }
         if lowered.filter({ !"-– ".contains($0) }).contains(move.uci) { return true }
         if plain.hasPrefix("O") { return lowered.contains("rochade") || lowered.contains("rochier") }
-        let square = move.to.name
-        let mentionsSquare = lowered.range(of: "(?<![a-zäöü])\(square)(?![0-9])", options: .regularExpression) != nil
-        guard mentionsSquare else { return false }
-        // Beim Bauern ist das Feld selbst schon der Zug.
-        return piece.kind == .pawn || lowered.contains(piece.kind.germanName.lowercased())
+        guard mentions(move.to, in: lowered) else { return false }
+        guard let victim = game.placement[move.to]?.kind else {
+            // Beim Bauern ist das Feld selbst schon der Zug.
+            return piece.kind == .pawn || lowered.contains(piece.kind.germanName.lowercased())
+        }
+        // „Der Turm auf e2 ist ungedeckt“ zeigt nur das Ziel. Verraten ist der Zug erst, wenn auch die eigene Figur genannt ist.
+        let target = "\(victim.germanName.lowercased())(n|s|es)? (auf )?\(move.to.name)"
+        let rest = lowered.replacingOccurrences(of: target, with: "", options: .regularExpression)
+        return rest.contains(piece.kind.germanName.lowercased())
+    }
+
+    /// Ob ein Text, der den Zug empfehlen soll, ihn überhaupt nennt.
+    static func names(_ move: ChessMove, in text: String, of game: ChessGame) -> Bool {
+        let isCastling = game.placement[move.from]?.kind == .king && abs(move.from.file - move.to.file) == 2
+        let lowered = text.lowercased()
+        return isCastling ? lowered.contains("roch") : mentions(move.to, in: lowered)
+    }
+
+    private static func mentions(_ square: Square, in lowered: String) -> Bool {
+        lowered.range(of: "(?<![a-zäöü])\(square.name)(?![0-9])", options: .regularExpression) != nil
     }
 
     /// Alle im Text genannten Felder, auch innerhalb von Zügen.
