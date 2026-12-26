@@ -28,7 +28,7 @@ struct HomeView: View {
                         Button("Neue Partie") { model.path.append(.newGame) }.buttonStyle(.secondary)
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: "Zuletzt \((model.settings.playsTwoPlayer ? nil : model.settings.opponent).against)") { model.path.append(.newGame) }
+                                subtitle: model.settings.playsTwoPlayer ? "Zu zweit" : "Gegen \(model.settings.opponent.strength)") { model.path.append(.newGame) }
                     }
                 }
                 if !model.games.isEmpty { recentGames }
