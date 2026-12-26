@@ -48,14 +48,14 @@ func opening() -> ChessGame {
     try! ChessGame(moves: ["e2e4", "e7e5"].map { ChessMove(uci: $0)! })
 }
 
-func coach(_ http: FakeHTTP, model: ClaudeModel = .standard, key: String? = "sk-geheim") -> ClaudeCoach {
-    ClaudeCoach(apiKey: { key }, model: { model }, http: http, analyzer: FakeAnalyzer())
+func coach(_ http: FakeHTTP, key: String? = "sk-geheim") -> ClaudeCoach {
+    ClaudeCoach(apiKey: { key }, http: http, analyzer: FakeAnalyzer())
 }
 
 let openingEvaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(35), pv: ["g1f3", "b8c6"], depth: 12)])
 
-func hints(_ http: FakeHTTP, model: ClaudeModel = .standard, key: String? = "sk-geheim") async throws -> HintSet {
-    try await coach(http, model: model, key: key).hints(
+func hints(_ http: FakeHTTP, key: String? = "sk-geheim") async throws -> HintSet {
+    try await coach(http, key: key).hints(
         following: CoachMessage(text: "Was fehlt noch?"), for: opening(), evaluation: openingEvaluation, player: .white, playerElo: 1200)
 }
 
@@ -88,19 +88,6 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect((body["system"] as? String)?.contains("Schachtrainer") == true)
         #expect(body["tools"] == nil)
         #expect(body["cache_control"] == nil)
-    }
-
-    @Test func storedModel() {
-        #expect(ClaudeModel(stored: nil) == .sonnet)
-        #expect(ClaudeModel(stored: "claude-opus-5-6") == .sonnet)
-        #expect(ClaudeModel(stored: "claude-haiku-5-5") == .haiku)
-    }
-
-    @Test func haikuWithoutFallback() async throws {
-        let http = FakeHTTP([hintReply("Gut.")])
-        _ = try await hints(http, model: .haiku)
-        #expect(await http.requests[0].value(forHTTPHeaderField: "anthropic-beta") == nil)
-        #expect(await http.body(0)["fallbacks"] == nil)
     }
 
     @Test func missingKey() async {

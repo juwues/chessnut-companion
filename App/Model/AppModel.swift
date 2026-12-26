@@ -216,7 +216,6 @@ final class AppModel {
         if let coachOverride { return coachOverride }
         guard hasClaudeKey else { return nil }
         return ClaudeCoach(apiKey: { Keychain.string(for: .claudeAPIKey) },
-                           model: { AppSettings.claudeModel(in: .standard) },
                            http: URLSessionHTTPClient(), analyzer: stockfish)
     }
 

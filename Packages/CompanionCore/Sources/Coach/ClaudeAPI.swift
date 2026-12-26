@@ -12,26 +12,29 @@ struct APIResponse: Decodable, Sendable {
 
 /// Ein Aufruf der Messages-API. Der Schlüssel taucht in keinem Fehler auf.
 struct ClaudeAPI: Sendable {
+    /// Bewusst keine Auswahl: Haiku nannte im Test in 8 von 12 Tipps nicht den besten Zug, Sonnet immer.
+    static let model = "claude-sonnet-5-6"
+
     let apiKey: @Sendable () -> String?
-    let model: @Sendable () -> ClaudeModel
     let http: any HTTPClient
 
     func send(system: String, messages: [JSONValue], schema: JSONValue, tools: [JSONValue]) async throws -> APIResponse {
         guard let key = apiKey(), !key.isEmpty else { throw CoachError.missingKey }
         guard let url = URL(string: "https://api.anthropic.com/v1/messages") else { throw CoachError.offline }
-        let model = model()
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.timeoutInterval = 120
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
 
         var body: [String: JSONValue] = [
-            "model": .string(model.rawValue),
+            "model": .string(Self.model),
             "max_tokens": .int(16000),
             "system": .string(system),
             "messages": .array(messages),
+            "fallbacks": .string("default"),
             "output_config": .object([
                 "effort": .string("low"),
                 "format": .object(["type": .string("json_schema"), "schema": schema]),
@@ -41,10 +44,6 @@ struct ClaudeAPI: Sendable {
             body["tools"] = .array(tools)
             // Nur die Werkzeugschleife schickt denselben Anfang mehrmals. Einzelanfragen würden den Aufschlag umsonst zahlen.
             body["cache_control"] = .object(["type": .string("ephemeral")])
-        }
-        if model != .haiku {
-            request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-            body["fallbacks"] = .string("default")
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys  // gleiche Bytes, damit der Prompt-Cache greift

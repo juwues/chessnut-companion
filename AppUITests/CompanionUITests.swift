@@ -575,19 +575,16 @@ final class CompanionUITests: XCTestCase {
         shoot("14-gegen-stockfish")
     }
 
-    /// Mit Schlüssel stehen zwei Claude-Modelle zur Wahl, benannt nach ihrem Zweck.
-    func testClaudeModelChoice() throws {
+    /// Mit Schlüssel zeigt die Coach-Seite nur die Verbindung und das Trennen, kein Modell zur Wahl.
+    func testClaudeConnected() throws {
         let app = launch("-schluessel")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
         openSettingsPage(app, "Coach")
         XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
-        let cheap = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Besonders günstig'")).firstMatch
-        for _ in 0..<4 where !cheap.isHittable { app.swipeUp() }
-        XCTAssertTrue(cheap.isHittable)
-        cheap.tap()
-        XCTAssertTrue(app.buttons["Trennen"].exists)
-        shoot("46-coach-modell")
+        XCTAssertTrue(app.buttons["Trennen"].isHittable)
+        XCTAssertFalse(app.staticTexts["Claude im Coach"].exists)
+        shoot("46-coach-verbunden")
     }
 
     /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.

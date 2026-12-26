@@ -179,20 +179,3 @@ extension MaiaModel {
         }
     }
 }
-
-extension ClaudeModel {
-    /// Wozu man es wählt. Der Modellname steht als `detail` darunter.
-    var title: String {
-        switch self {
-        case .sonnet: "Gründliche Erklärungen"
-        case .haiku: "Besonders günstig"
-        }
-    }
-
-    var detail: String {
-        switch self {
-        case .sonnet: "Sonnet 5.6"
-        case .haiku: "Haiku 5.5, einfachere Texte zu einem Bruchteil der Kosten"
-        }
-    }
-}
