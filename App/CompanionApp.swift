@@ -32,14 +32,14 @@ extension CompanionApp {
 }
 
 enum Route: Hashable {
-    case newGame, game, games, settings
+    case newGame, game, games, settings, opponentSettings, coachSettings
     case review(UUID), analysis(UUID), guidedReview(UUID)
 
     /// Übersicht und beide Analysen teilen sich eine Auswertung.
     var reviewedGame: UUID? {
         switch self {
         case .review(let id), .analysis(let id), .guidedReview(let id): id
-        case .newGame, .game, .games, .settings: nil
+        case .newGame, .game, .games, .settings, .opponentSettings, .coachSettings: nil
         }
     }
 }
@@ -58,6 +58,8 @@ struct RootView: View {
                         if let session = model.session { GameView(session: session).id(session.id) }
                     case .games: GamesView()
                     case .settings: SettingsView()
+                    case .opponentSettings: OpponentSettingsView()
+                    case .coachSettings: CoachSettingsView()
                     case .review(let id):
                         if let review = model.review(for: id) { ReviewOverviewView(session: review) }
                     case .analysis(let id):

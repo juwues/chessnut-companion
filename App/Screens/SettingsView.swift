@@ -5,114 +5,160 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var key = ""
-    @State private var keyFailed = false
 
     var body: some View {
         @Bindable var settings = model.settings
-        Form {
-            Group {
-                Section {
-                    BoardStatusRow().fullSeparator()
-                    if model.hub.state.isConnected {
-                        Button("Trennen") {
-                            settings.remembersBoard = false
-                            model.hub.disconnect()
-                        }
-                        .buttonStyle(.compact)
-                        .fullSeparator()
+        SettingsPage(title: "Einstellungen", titleSize: .large) {
+            Section {
+                BoardStatusRow().fullSeparator()
+                if model.hub.state.isConnected {
+                    Button("Trennen") {
+                        settings.remembersBoard = false
+                        model.hub.disconnect()
                     }
-                    Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
-                        .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
-                    Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
-                        .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
-                    Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
-                        .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
-                    if model.hub.state.isConnected { BoardTestButton().buttonStyle(.compact).fullSeparator() }
-                } header: { header("Brett") } footer: {
-                    Text("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.").foregroundStyle(Color.inkMuted)
+                    .buttonStyle(.compact)
+                    .fullSeparator()
                 }
-
-                Section {
-                    Picker("Tempo des Gegners", selection: $settings.opponentPace) {
-                        ForEach(OpponentPace.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                } header: { header("Partie") } footer: {
-                    Text("Natürlich heißt: mal schneller, mal langsamer, je nach Stellung.").foregroundStyle(Color.inkMuted)
-                }
-
-                Section { ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0) } } header: { header("Maia-Modelle") }
-
-                Section {
-                    if let name = settings.lichessName {
-                        LabeledContent("Angemeldet als", value: name)
-                        Toggle("Partien dort speichern", isOn: $settings.uploadsToLichess)
-                        Button("Abmelden") { model.signOutOfLichess() }.buttonStyle(.compact)
-                    } else {
-                        Button(model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
-                            .buttonStyle(.compact)
-                            .disabled(model.isSigningIn)
-                    }
-                    if let problem = model.lichessProblem { Text(problem).foregroundStyle(Color.inkMuted) }
-                } header: { header("Lichess") } footer: {
-                    Text("Beendete Partien landen als importierte Partien in deinem Konto.").foregroundStyle(Color.inkMuted)
-                }
-
-                Section { Toggle("Live-Coach", isOn: $settings.liveCoach) } header: { header("Coach") } footer: {
-                    Text("Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen oder einfach weiterspielen. Für Partien zu zweit schaltest du ihn beim Start der Partie ein.").foregroundStyle(Color.inkMuted)
-                }
-
-                Section {
-                    if model.hasClaudeKey {
-                        Picker("Claude im Coach", selection: $settings.claudeModel) {
-                            ForEach(ClaudeModel.allCases, id: \.self) { item in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.title)
-                                    Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-                                }
-                                .tag(item)
-                            }
-                        }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                        Button("Schlüssel entfernen", role: .destructive) { keyFailed = !model.setClaudeKey("") }
-                            .buttonStyle(.compact)
-                    } else {
-                        SecureField("Claude-API-Schlüssel", text: $key, prompt: Text("Claude-API-Schlüssel").foregroundStyle(Color.inkMuted))
-                            .textContentType(.password)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                        Button("Speichern") {
-                            keyFailed = !model.setClaudeKey(key)
-                            key = ""
-                        }
-                        .buttonStyle(.compact)
-                        .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    if keyFailed { Text("Der Schlüssel ließ sich nicht sichern.").foregroundStyle(Color.inkMuted) }
-                } footer: {
-                    Text("Mit einem Schlüssel erklärt Claude kniffligere Stellungen, bespricht ganze Partien und beantwortet Fragen. Der Schlüssel bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge, Bewertungen und deine Fragen.").foregroundStyle(Color.inkMuted)
-                }
-
-                Section {
-                    Picker("Darstellung", selection: $settings.appearance) {
-                        ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    Button("Einführung ansehen") { model.isShowingIntro = true }.buttonStyle(.compact)
-                    NavigationLink("Lizenzen") { LicensesView() }
-                }
+                Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
+                    .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
+                Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
+                    .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
+                Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
+                    .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
+                if model.hub.state.isConnected { BoardTestButton().buttonStyle(.compact).fullSeparator() }
+            } header: { SettingsHeader("Brett") } footer: {
+                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
             }
-            .listRowBackground(Color.surface)
-        }
-        .scrollContentBackground(.hidden)
-        .screen()
-        .navigationTitle("Einstellungen")
-        .navigationBarTitleDisplayMode(.large)
-    }
 
-    private func header(_ title: String) -> some View {
-        Text(title).font(.headline).foregroundStyle(Color.ink).textCase(nil)
+            Section {
+                NavigationLink("Computer-Gegner", value: Route.opponentSettings)
+                NavigationLink("Coach", value: Route.coachSettings)
+            } header: { SettingsHeader("Partie") }
+
+            Section {
+                if let name = settings.lichessName {
+                    LabeledContent("Angemeldet als", value: name)
+                    Toggle("Partien dort speichern", isOn: $settings.uploadsToLichess)
+                    Button("Abmelden") { model.signOutOfLichess() }.buttonStyle(.compact)
+                } else {
+                    Button(model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
+                        .buttonStyle(.compact)
+                        .disabled(model.isSigningIn)
+                }
+                if let problem = model.lichessProblem { Text(problem).foregroundStyle(Color.inkMuted) }
+            } header: { SettingsHeader("Lichess") } footer: {
+                SettingsNote("Beendete Partien landen als importierte Partien in deinem Konto.")
+            }
+
+            Section {
+                Picker("Darstellung", selection: $settings.appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Button("Einführung ansehen") { model.isShowingIntro = true }.buttonStyle(.compact)
+                NavigationLink("Lizenzen") { LicensesView() }
+            }
+        }
     }
+}
+
+/// Tempo und Modelle der Computergegner.
+struct OpponentSettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        SettingsPage(title: "Computer-Gegner") {
+            Section {
+                Picker("Tempo des Gegners", selection: $settings.opponentPace) {
+                    ForEach(OpponentPace.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                SettingsNote("Natürlich heißt: mal schneller, mal langsamer, je nach Stellung.")
+            }
+
+            Section { ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0) } } header: { SettingsHeader("Maia-Modelle") }
+        }
+    }
+}
+
+/// Live-Coach und die Verbindung zu Claude.
+struct CoachSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var key = ""
+    @State private var problem: String?
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        SettingsPage(title: "Coach") {
+            Section { Toggle("Live-Coach", isOn: $settings.liveCoach) } footer: {
+                SettingsNote("Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen oder einfach weiterspielen. Für Partien zu zweit schaltest du ihn beim Start der Partie ein.")
+            }
+
+            Section {
+                if model.hasClaudeKey {
+                    LabeledContent("Claude", value: "Verbunden")
+                    Picker("Claude im Coach", selection: $settings.claudeModel) {
+                        ForEach(ClaudeModel.allCases, id: \.self) { item in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                            }
+                            .tag(item)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    Button("Trennen", role: .destructive) {
+                        problem = model.setClaudeKey("") ? nil : "Das Trennen hat nicht geklappt. Versuch es noch einmal."
+                    }
+                    .buttonStyle(.compact)
+                } else {
+                    SecureField("Claude-API-Schlüssel", text: $key, prompt: Text("Claude-API-Schlüssel").foregroundStyle(Color.inkMuted))
+                        .textContentType(.password)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    Button("Verbinden") {
+                        problem = model.setClaudeKey(key) ? nil : "Das Verbinden hat nicht geklappt. Versuch es noch einmal."
+                        key = ""
+                    }
+                    .buttonStyle(.compact)
+                    .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let problem { Text(problem).foregroundStyle(Color.inkMuted) }
+            } header: { SettingsHeader("Erweiterte Intelligenz") } footer: {
+                SettingsNote("Claude erklärt kniffligere Stellungen, bespricht ganze Partien und beantwortet deine Fragen. Dein Zugang bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge, Bewertungen und deine Fragen.")
+            }
+        }
+    }
+}
+
+/// Gerüst jeder Einstellungsseite.
+private struct SettingsPage<Content: View>: View {
+    var title: String
+    var titleSize = NavigationBarItem.TitleDisplayMode.inline
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Form { Group { content }.listRowBackground(Color.surface) }
+            .scrollContentBackground(.hidden)
+            .screen()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(titleSize)
+    }
+}
+
+private struct SettingsHeader: View {
+    var title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View { Text(title).font(.headline).foregroundStyle(Color.ink).textCase(nil) }
+}
+
+private struct SettingsNote: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View { Text(text).foregroundStyle(Color.inkMuted) }
 }
 
 /// Lässt das Brett einmal durchleuchten, damit man LEDs und Ton prüfen kann.

@@ -217,7 +217,7 @@ private struct CoachPage: View {
         .padding(16)
         .panel()
         if !model.hasClaudeKey {
-            Text("Das alles geht ohne Anmeldung. Mit einem eigenen Claude-Schlüssel beantwortet der Coach später auch deine Fragen.")
+            Text("Das alles geht ohne Anmeldung. Verbindest du später Claude, beantwortet der Coach auch deine Fragen.")
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(16)
