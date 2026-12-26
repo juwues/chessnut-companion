@@ -112,7 +112,7 @@ struct MainBar: View {
                     .background((isEnabled ? Color.ground : .inkMuted).opacity(0.14), in: .circle)
             }
             .padding(9)
-            .padding(.leading, piece == nil ? 12 : 0)
+            .padding(.leading, piece == nil || typeSize.isAccessibilitySize ? 12 : 0)
             .foregroundStyle(isEnabled ? Color.ground : .inkMuted)
             .background {
                 // Gesperrt flach statt durchscheinend: Der Balken schwebt über dem Inhalt, und seine Unterzeile sagt, was noch fehlt.
