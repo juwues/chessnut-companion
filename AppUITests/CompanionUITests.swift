@@ -596,7 +596,8 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
         button(app, "Neue Partie").tap()
         XCTAssertTrue(app.staticTexts["Gelegenheitsspieler"].waitForExistence(timeout: 5))
-        app.sliders["Stärke"].adjust(toNormalizedSliderPosition: 1)
+        // XCTest lässt den Regler auf dem vollen Rechner auch mal kurz vor dem Ziel los.
+        for _ in 0..<3 where !button(app, "Elo 2600").exists { app.sliders["Stärke"].adjust(toNormalizedSliderPosition: 1) }
         XCTAssertTrue(button(app, "Elo 2600").waitForExistence(timeout: 5))
         shoot("35-staerke-oben")
         typeElo(app, "837")
@@ -790,6 +791,8 @@ final class CompanionUITests: XCTestCase {
     func testIntroMotion() throws {
         let app = launch("-einfuehrung")
         XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
+        // Nach dem Start ruckelt der Rechner noch, sonst fehlt die erste Seite im Film.
+        sleep(4)
         for index in 0..<5 {
             sleep(4)
             if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }

@@ -35,6 +35,9 @@ struct IntroView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var page = IntroPage.board
 
+    /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
+    static func closeButtonHeight(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 76 : 56 }
+
     var body: some View {
         VStack(spacing: 0) {
             GeometryReader { proxy in
@@ -211,7 +214,7 @@ private struct SetupPage: View {
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         // Platz für den schwebenden Knopf oben rechts.
-        .safeAreaBar(edge: .top, spacing: 0) { Color.clear.frame(height: 56) }
+        .safeAreaBar(edge: .top, spacing: 0) { Color.clear.frame(height: IntroView.closeButtonHeight(typeSize)) }
     }
 
     private var level: some View {

@@ -12,17 +12,18 @@ struct IntroPicture: View {
     var page: IntroPage
     /// Erst auf der sichtbaren Seite wird gezogen, sonst verpasst man den Zug.
     var isActive: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GeometryReader { proxy in
-            let scale = min(proxy.size.width / Self.canvas.width, proxy.size.height / Self.canvas.height)
+            let scale = min((proxy.size.width - 32) / Self.canvas.width, proxy.size.height / Self.canvas.height)
             picture
                 .frame(width: Self.canvas.width, height: Self.canvas.height, alignment: .bottom)
                 .scaleEffect(scale, anchor: .bottom)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
         }
         // Darüber schwebt der Knopf zum Überspringen.
-        .padding(.top, 56)
+        .padding(.top, IntroView.closeButtonHeight(typeSize))
         .background(.felt)
         .dynamicTypeSize(.large)
         .allowsHitTesting(false)
