@@ -1,14 +1,15 @@
 import ChessDomain
+import EngineKit
 import PlaySession
 import SwiftUI
 
 struct NewGameView: View {
     @Environment(AppModel.self) private var model
-    @State private var draft: OpponentDraft
+    @State private var choice: OpponentChoice
     @State private var isTwoPlayer: Bool
 
     init(settings: AppSettings) {
-        _draft = State(initialValue: OpponentDraft(settings.opponent))
+        _choice = State(initialValue: settings.opponentChoice)
         _isTwoPlayer = State(initialValue: settings.playsTwoPlayer)
     }
 
@@ -17,10 +18,10 @@ struct NewGameView: View {
         ScrollView {
             VStack(spacing: 24) {
                 kind
-                if !isTwoPlayer { OpponentPicker(draft: $draft) }
+                if !isTwoPlayer { StrengthPicker(choice: $choice) }
                 sideChoice
                 TimeControlRow(selection: $settings.timeControl)
-                if isTwoPlayer { liveCoach } else { OpponentDetails(draft: $draft) }
+                if isTwoPlayer { liveCoach } else { EngineRow(choice: $choice) }
             }
             .padding(16)
         }
@@ -78,8 +79,8 @@ struct NewGameView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Deine Farbe").font(.headline)
             HStack(spacing: 8) {
-                ForEach(SideChoice.allCases, id: \.self) { choice in
-                    SideTile(sides: choice.sides, title: choice.title, isSelected: model.settings.side == choice) { model.settings.side = choice }
+                ForEach(SideChoice.allCases, id: \.self) { item in
+                    SideTile(sides: item.sides, title: item.title, isSelected: model.settings.side == item) { model.settings.side = item }
                 }
             }
         }
@@ -87,12 +88,8 @@ struct NewGameView: View {
 
     // MARK: - Hauptaktion
 
-    @ViewBuilder private var mainBar: some View {
-        if isTwoPlayer {
-            MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: startHint, action: start)
-        } else {
-            OpponentStartBar(draft: draft, title: "Partie starten", subtitle: startHint, action: start)
-        }
+    private var mainBar: some View {
+        MainBar(piece: Piece(isTwoPlayer ? .white : .black, .knight), title: "Partie starten", subtitle: startHint, action: start)
     }
 
     private var startHint: String {
@@ -105,7 +102,8 @@ struct NewGameView: View {
 
     private func start() {
         model.settings.playsTwoPlayer = isTwoPlayer
-        if !isTwoPlayer { model.settings.opponent = draft.config }
-        model.startGame(isTwoPlayer ? nil : draft.config, side: model.settings.side.resolve(), timeControl: model.settings.timeControl)
+        // Die Engine gilt nur für diese Partie, die Stärke auch für die nächste.
+        if !isTwoPlayer { model.settings.opponentChoice.wish = choice.wish }
+        model.startGame(isTwoPlayer ? nil : choice.config, side: model.settings.side.resolve(), timeControl: model.settings.timeControl)
     }
 }

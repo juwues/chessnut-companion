@@ -61,13 +61,19 @@ struct SettingsView: View {
     }
 }
 
-/// Tempo und Modelle der Computergegner.
+/// Engine, Tempo und Maia-Modelle der Computergegner.
 struct OpponentSettingsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var settings = model.settings
         SettingsPage(title: "Computer-Gegner") {
+            Section {
+                SettingsChoice(title: "Engine", options: OpponentChoice.Engine.allCases, selection: $settings.opponentChoice.engine) { ($0.title, $0.detail) }
+            } header: { SettingsHeader("Engine") } footer: {
+                SettingsNote("Gilt für neue Partien. Beim Start kannst du für eine einzelne Partie wechseln.")
+            }
+
             Section {
                 Picker("Tempo des Gegners", selection: $settings.opponentPace) {
                     ForEach(OpponentPace.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -76,7 +82,17 @@ struct OpponentSettingsView: View {
                 SettingsNote("Natürlich heißt: mal schneller, mal langsamer, je nach Stellung.")
             }
 
-            Section { ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0) } } header: { SettingsHeader("Maia-Modelle") }
+            Section {
+                let ready = MaiaModel.allCases.filter { model.library.state($0) == .ready }
+                if ready.count > 1 {
+                    Picker("Modell für neue Partien", selection: $settings.opponentChoice.maiaModel) {
+                        ForEach(ready, id: \.self) { Text($0.title).tag($0) }
+                    }
+                }
+                ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0, showsSize: true) }
+            } header: { SettingsHeader("Maia-Modelle") } footer: {
+                SettingsNote("Bei Maia 3 entspricht die Elo-Zahl der Wertung auf Lichess.")
+            }
         }
     }
 }
@@ -97,17 +113,7 @@ struct CoachSettingsView: View {
             Section {
                 if model.hasClaudeKey {
                     LabeledContent("Claude", value: "Verbunden")
-                    Picker("Claude im Coach", selection: $settings.claudeModel) {
-                        ForEach(ClaudeModel.allCases, id: \.self) { item in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title)
-                                Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-                            }
-                            .tag(item)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
+                    SettingsChoice(title: "Claude im Coach", options: ClaudeModel.allCases, selection: $settings.claudeModel) { ($0.title, $0.detail) }
                     Button("Trennen", role: .destructive) {
                         problem = model.setClaudeKey("") ? nil : "Das Trennen hat nicht geklappt. Versuch es noch einmal."
                     }
@@ -147,6 +153,28 @@ private struct SettingsPage<Content: View>: View {
     }
 }
 
+/// Eine von wenigen Möglichkeiten, jede mit einem Satz dazu.
+private struct SettingsChoice<Value: Hashable>: View {
+    var title: String
+    var options: [Value]
+    @Binding var selection: Value
+    var text: (Value) -> (title: String, detail: String)
+
+    var body: some View {
+        Picker(title, selection: $selection) {
+            ForEach(options, id: \.self) { item in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(text(item).title)
+                    Text(text(item).detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                }
+                .tag(item)
+            }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+    }
+}
+
 private struct SettingsHeader: View {
     var title: String
     init(_ title: String) { self.title = title }
@@ -183,13 +211,13 @@ struct ModelRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                 Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-                if showsSize { Text(item.sizeText).font(.subheadline).foregroundStyle(Color.inkMuted) }
+                if showsSize, model.library.state(item) != .ready { Text(item.sizeText).font(.subheadline).foregroundStyle(Color.inkMuted) }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer()
             switch model.library.state(item) {
             case .ready where item == .small: EmptyView()
-            case .ready: Button("Löschen") { model.library.delete(item) }
+            case .ready: Button("Löschen") { model.deleteModel(item) }
             case .loading(let progress):
                 Button("\(Int(progress * 100)) %") { model.library.cancel(item) }.monospacedDigit().accessibilityHint("Bricht den Download ab")
             case .missing: Button("Laden") { model.library.download(item) }
