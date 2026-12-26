@@ -8,9 +8,9 @@ public struct ClaudeCoach: ChessCoach {
     private let analyzer: any PositionAnalyzer
     private let limit = SearchLimit(moveTimeMilliseconds: 500)
 
-    public init(apiKey: @escaping @Sendable () -> String?, model: @escaping @Sendable () -> ClaudeModel,
-                http: any HTTPClient, analyzer: any PositionAnalyzer) {
-        api = ClaudeAPI(apiKey: apiKey, model: model, http: http)
+    public init(apiKey: @escaping @Sendable () -> String?, http: any HTTPClient,
+                analyzer: any PositionAnalyzer) {
+        api = ClaudeAPI(apiKey: apiKey, http: http)
         self.analyzer = analyzer
     }
 

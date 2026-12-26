@@ -1,5 +1,4 @@
 import ChessDomain
-import Coach
 import EngineKit
 import Foundation
 import Observation
@@ -57,8 +56,6 @@ enum Appearance: String, CaseIterable, Codable {
 /// Einstellungen des Nutzers. Zugangsdaten liegen nicht hier, sondern in der Keychain.
 @MainActor @Observable
 final class AppSettings {
-    nonisolated static let claudeModelKey = "coach.model"
-
     /// Bevorzugte Engine samt Maia-Modell, dazu die zuletzt gespielte Stärke.
     var opponentChoice: OpponentChoice { didSet { store(opponentChoice, "game.opponentChoice") } }
     var opponent: OpponentConfig {
@@ -87,7 +84,6 @@ final class AppSettings {
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
     var liveCoachForTwo: Bool { didSet { store(liveCoachForTwo, "coach.live.two") } }
     var hasSeenIntro: Bool { didSet { store(hasSeenIntro, "app.introSeen") } }
-    var claudeModel: ClaudeModel { didSet { defaults.set(claudeModel.rawValue, forKey: Self.claudeModelKey) } }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -116,11 +112,6 @@ final class AppSettings {
         liveCoach = read("coach.live", true)
         liveCoachForTwo = read("coach.live.two", false)
         hasSeenIntro = read("app.introSeen", false)
-        claudeModel = Self.claudeModel(in: defaults)
-    }
-
-    nonisolated static func claudeModel(in defaults: UserDefaults) -> ClaudeModel {
-        ClaudeModel(stored: defaults.string(forKey: claudeModelKey))
     }
 
     private func store<T: Encodable>(_ value: T, _ key: String) {
