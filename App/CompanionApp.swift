@@ -51,31 +51,38 @@ struct RootView: View {
         @Bindable var model = model
         NavigationStack(path: $model.path) {
             HomeView()
+                // Hinter der Einführung nur Hintergrund, auch für VoiceOver. Am `NavigationStack` selbst wirkt das nicht.
+                .accessibilityHidden(model.isShowingIntro)
                 .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .newGame: NewGameView(settings: model.settings)
-                    case .game:
-                        if let session = model.session { GameView(session: session).id(session.id) }
-                    case .games: GamesView()
-                    case .settings: SettingsView()
-                    case .opponentSettings: OpponentSettingsView()
-                    case .coachSettings: CoachSettingsView()
-                    case .review(let id):
-                        if let review = model.review(for: id) { ReviewOverviewView(session: review) }
-                    case .analysis(let id):
-                        if let review = model.review(for: id) { AnalysisView(session: review) }
-                    case .guidedReview(let id):
-                        if let review = model.review(for: id) { GuidedReviewView(session: review) }
+                    Group {
+                        switch route {
+                        case .newGame: NewGameView(settings: model.settings)
+                        case .game:
+                            if let session = model.session { GameView(session: session).id(session.id) }
+                        case .games: GamesView()
+                        case .settings: SettingsView()
+                        case .opponentSettings: OpponentSettingsView()
+                        case .coachSettings: CoachSettingsView()
+                        case .review(let id):
+                            if let review = model.review(for: id) { ReviewOverviewView(session: review) }
+                        case .analysis(let id):
+                            if let review = model.review(for: id) { AnalysisView(session: review) }
+                        case .guidedReview(let id):
+                            if let review = model.review(for: id) { GuidedReviewView(session: review) }
+                        }
                     }
+                    .accessibilityHidden(model.isShowingIntro)
                 }
+        }
+        .overlay {
+            ZStack {
+                if model.isShowingIntro { IntroModal() }
+            }
+            .animation(.page, value: model.isShowingIntro)
         }
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
         }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
-        .fullScreenCover(isPresented: $model.isShowingIntro) {
-            // Der Schalterstil des Hauptfensters kommt hier nicht an.
-            IntroView().toggleStyle(CompanionToggleStyle())
-        }
     }
 }

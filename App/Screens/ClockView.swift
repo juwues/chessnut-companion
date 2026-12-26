@@ -87,7 +87,7 @@ struct ClockView: View {
 }
 
 /// Eine Hälfte der Uhr. Wer am Zug ist, erkennt man an der gefüllten Fläche.
-private struct ClockFace: View {
+struct ClockFace: View {
     var clock: GameClock
     var side: Side
     var name: String

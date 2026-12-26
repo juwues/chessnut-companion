@@ -595,8 +595,9 @@ final class CompanionUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
         button(app, "Neue Partie").tap()
-        XCTAssertTrue(app.staticTexts["Hobbyspieler"].waitForExistence(timeout: 5))
-        app.sliders["Stärke"].adjust(toNormalizedSliderPosition: 1)
+        XCTAssertTrue(app.staticTexts["Gelegenheitsspieler"].waitForExistence(timeout: 5))
+        // XCTest lässt den Regler auf dem vollen Rechner auch mal kurz vor dem Ziel los.
+        for _ in 0..<3 where !button(app, "Elo 2600").exists { app.sliders["Stärke"].adjust(toNormalizedSliderPosition: 1) }
         XCTAssertTrue(button(app, "Elo 2600").waitForExistence(timeout: 5))
         shoot("35-staerke-oben")
         typeElo(app, "837")
@@ -705,34 +706,120 @@ final class CompanionUITests: XCTestCase {
     /// Erster Start: durch die Einführung bis zur Partiewahl, danach erscheint sie nur noch auf Wunsch.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
-        XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
-        shoot("30-einfuehrung-start")
-        button(app, "Weiter").tap()
-        let connect = button(app, "Brett verbinden")
-        XCTAssertTrue(connect.waitForExistence(timeout: 5))
-        connect.tap()
-        XCTAssertTrue(button(app, "LEDs und Ton testen").waitForExistence(timeout: 5))
-        shoot("31-einfuehrung-brett")
-        button(app, "LEDs und Ton testen").tap()
-        XCTAssertTrue(button(app, "Test läuft").waitForExistence(timeout: 2))
-        XCTAssertTrue(button(app, "LEDs und Ton testen").waitForExistence(timeout: 10))
-        button(app, "Weiter").tap()
-        let level = button(app, "Ab und zu")
-        XCTAssertTrue(level.waitForExistence(timeout: 5))
-        level.tap()
-        shoot("32-einfuehrung-gegner")
-        button(app, "Weiter").tap()
-        XCTAssertTrue(app.staticTexts["Ich bin dein Coach"].waitForExistence(timeout: 5))
+        let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Ein Coach, der mitdenkt", "Aus jeder Partie lernen", "Zu zweit, mit Schachuhr"]
+        XCTAssertTrue(app.staticTexts[titles[0]].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Intro überspringen"].exists)
+        for (index, title) in titles.enumerated() {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
+            // Bis der Zug im Bild gespielt ist.
+            sleep(3)
+            shoot("30-einfuehrung-\(index + 1)")
+            // Blättern geht mit dem Knopf und durch Wischen.
+            if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
+        }
+        XCTAssertTrue(app.staticTexts["Richte es dir ein"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("31-einfuehrung-einrichten")
+        // Ohne eigenes Zutun passt alles für Gelegenheitsspieler.
+        XCTAssertTrue(button(app, "Ab und zu").isSelected)
+        XCTAssertTrue(button(app, "Maia 3").isSelected)
+        // Den Knopf hat auch die Startseite. Wäre ihr Inhalt dahinter nicht ausgeblendet, gäbe es ihn hier doppelt und der Test bräche ab.
+        app.buttons["Brett verbinden"].tap()
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].firstMatch.waitForExistence(timeout: 5))
+        button(app, "Ich lerne noch").tap()
         XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")
-        shoot("33-einfuehrung-coach")
-        button(app, "Erste Partie spielen").tap()
+        sleep(1)
+        shoot("32-einfuehrung-eingerichtet")
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        shoot("33-einfuehrung-engine")
+        button(app, "Stockfish").tap()
+        // So schwach spielt Stockfish nicht, das steht dann dabei.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Stockfish beginnt")).firstMatch.waitForExistence(timeout: 5))
+        app.swipeUp()
+        sleep(1)
+        shoot("33-einfuehrung-unten")
+        // „Fertig“ schließt nur, die Partie beginnt wie sonst auf der Startseite.
+        try finishIntro(app)
+        button(app, "Neue Partie").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
-        // Die Stärke aus der Einführung ist übernommen.
-        XCTAssertTrue(button(app, "Elo 1200").exists)
+        // Engine und Stärke aus der Einführung sind übernommen.
+        XCTAssertTrue(button(app, "Elo 1320").exists)
+        XCTAssertTrue(app.buttons["Engine, Stockfish"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.staticTexts["Brett"].waitForExistence(timeout: 5))
         shoot("34-brettoptionen")
+        button(app, "LEDs und Ton testen").tap()
+        XCTAssertTrue(button(app, "Test läuft").waitForExistence(timeout: 2))
+        XCTAssertTrue(button(app, "LEDs und Ton testen").waitForExistence(timeout: 10))
+    }
+
+    /// Hell, mit sehr großer Schrift. Überspringen führt zur Startseite.
+    func testSkipIntroduction() throws {
+        let app = launch("-einfuehrung", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
+        sleep(3)
+        shoot("30-hell-gross-einfuehrung")
+        for _ in 0..<5 { button(app, "Weiter").tap(); sleep(1) }
+        shoot("31-hell-gross-einrichten")
+        button(app, "Fertig").tap()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Fertig"].exists)
+    }
+
+    /// Hell bei normaler Schrift. Herunterziehen schließt das Fenster nicht, nur der Knopf.
+    func testIntroductionLight() throws {
+        let app = launch("-einfuehrung", "-hell")
+        XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
+        for index in 1...5 {
+            sleep(3)
+            shoot("30-hell-einfuehrung-\(index)")
+            button(app, "Weiter").tap()
+        }
+        sleep(1)
+        shoot("31-hell-einrichten")
+        let title = app.staticTexts["Richte es dir ein"]
+        try title.press(forDuration: 0.1, thenDragTo: mainFinish(app))
+        sleep(1)
+        XCTAssertTrue(title.exists)
+        button(app, "Fertig").tap()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
+        XCTAssertFalse(title.exists)
+    }
+
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: die ganze Einführung im Lesetempo.
+    func testIntroMotion() throws {
+        let app = launch("-einfuehrung")
+        XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
+        // Nach dem Start ruckelt der Rechner noch, sonst fehlt die erste Seite im Film.
+        sleep(4)
+        for index in 0..<5 {
+            sleep(4)
+            if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
+        }
+        sleep(2)
+        app.buttons["Brett verbinden"].tap()
+        sleep(2)
+        button(app, "Regelmäßig").tap()
+        sleep(2)
+        app.swipeUp(velocity: .slow)
+        sleep(3)
+        app.swipeUp(velocity: .slow)
+        sleep(2)
+        try finishIntro(app)
+        sleep(2)
+    }
+
+    /// „Fertig“ steht auf der letzten Seite zweimal, oben rechts klein und unten als Hauptknopf.
+    private func mainFinish(_ app: XCUIApplication) throws -> XCUIElement {
+        try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == %@", "Fertig")).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY })
+    }
+
+    private func finishIntro(_ app: XCUIApplication) throws {
+        try mainFinish(app).tap()
+        XCTAssertTrue(app.staticTexts["Richte es dir ein"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
     }
 
     /// Auf ausgelasteten CI-Rechnern steht der Simulator beim Drehen mitunter mehrere Sekunden still.
@@ -824,7 +911,7 @@ final class CompanionUITests: XCTestCase {
         let limit = button(app, "Bedenkzeit")
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
         // Ein Wischen aus der Mitte träfe den Stärkeregler, der hält die Seite fest.
-        app.staticTexts["Deine Farbe"].press(forDuration: 0.05, thenDragTo: app.staticTexts["Hobbyspieler"])
+        app.staticTexts["Deine Farbe"].press(forDuration: 0.05, thenDragTo: app.staticTexts["Gelegenheitsspieler"])
         XCTAssertLessThan(limit.frame.maxY, button(app, "Partie starten").frame.minY)
         shoot("76-bedenkzeit")
         limit.tap()

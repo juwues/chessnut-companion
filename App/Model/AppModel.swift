@@ -20,7 +20,7 @@ final class AppModel {
     private(set) var hasClaudeKey: Bool
     private(set) var isSigningIn = false
     var lichessProblem: String?
-    var isShowingIntro: Bool
+    var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
 
     /// Gesetzt, solange das Fenster „Partien vom Brett“ offen ist.
     var boardImport: BoardImport?
@@ -97,12 +97,6 @@ final class AppModel {
         hub.showsLegalTargets = settings.showsLegalTargets
         hub.blinksOpponentMove = settings.blinksOpponentMove
         hub.playsTones = settings.playsBoardTones
-    }
-
-    func finishIntro(startingGame: Bool) {
-        settings.hasSeenIntro = true
-        isShowingIntro = false
-        path = startingGame ? [.newGame] : []
     }
 
     // MARK: - Partien
