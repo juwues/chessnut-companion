@@ -412,6 +412,16 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         hall.lobby.close()
     }
 
+    /// Eine Anmeldung ohne die Erlaubnis zum Spielen lehnt Lichess mit 403 ab. Weiter zu versuchen hilft da nicht.
+    @Test func missingPermissionAsksForANewSignIn() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.server.answer("/api/stream/event", 403)
+        hall.lobby.open()
+        await eventually("Erlaubnis fehlt") { hall.lobby.notice == .signedOut }
+        hall.lobby.close()
+    }
+
     @Test func namesAndTimes() {
         #expect(OnlineLobby.isName("Anna_b-9"))
         #expect(!OnlineLobby.isName("a") && !OnlineLobby.isName("Jörg") && !OnlineLobby.isName("a/b"))

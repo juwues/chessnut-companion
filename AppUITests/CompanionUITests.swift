@@ -858,6 +858,16 @@ final class CompanionUITests: XCTestCase {
         app.alerts.buttons["Übernehmen"].tap()
     }
 
+    /// Eine beschädigte Datei fällt auf, statt dass die Partie einfach fehlt.
+    func testUnreadableGameIsMentioned() throws {
+        let app = launch("-unlesbar")
+        XCTAssertTrue(button(app, "Alle").waitForExistence(timeout: 20))
+        button(app, "Alle").tap()
+        let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Eine gespeicherte Partie lässt sich nicht öffnen'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        shoot("41-partie-nicht-lesbar")
+    }
+
     /// Erster Start: durch die Einführung bis zur Partiewahl, danach erscheint sie nur noch auf Wunsch.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
