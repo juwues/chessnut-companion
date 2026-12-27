@@ -1207,6 +1207,8 @@ final class CompanionUITests: XCTestCase {
             app.launchArguments = ["-demo", "-galerie", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
             app.launch()
             XCTAssertTrue(app.staticTexts["Gut gesehen"].waitForExistence(timeout: 20))
+            // Der Coach nimmt seine Miene erst kurz nach dem Erscheinen an.
+            sleep(1)
             shoot("20-galerie-\(name)")
             app.swipeUp(velocity: .slow)
             app.swipeUp(velocity: .slow)
