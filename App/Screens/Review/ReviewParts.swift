@@ -117,7 +117,7 @@ struct ReviewBoard: View {
 
     private func play(to target: BoardScene.Stand) async {
         // Wer selbst den Zug aus der Partie macht, landet in derselben Stellung, nur unter anderem Namen.
-        guard !reduceMotion, shown.map(fen) != fen(target) else {
+        guard !reduceMotion, shown.map({ fen($0) }) != fen(target) else {
             shown = target
             isSettled = true
             return

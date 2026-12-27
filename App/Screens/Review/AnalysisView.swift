@@ -226,9 +226,16 @@ private struct CandidateTable: View {
             .marked(candidate.isShown)
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel([candidate.wording.text, candidate.isPlayed ? "gespielt" : nil, candidate.score.map { "Bewertung \($0.spokenText(for: name ?? "dich"))" },
-                             candidate.likelihood == nil ? nil : "ziehen \(share) der Spieler"].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel(spoken(candidate, share: share))
         .accessibilityAddTraits(candidate.isShown ? .isSelected : [])
+    }
+
+    private func spoken(_ candidate: MoveExplorer.Candidate, share: String) -> String {
+        var parts = [candidate.wording.text]
+        if candidate.isPlayed { parts.append("gespielt") }
+        if let score = candidate.score { parts.append("Bewertung \(score.spokenText(for: name ?? "dich"))") }
+        if candidate.likelihood != nil { parts.append("ziehen \(share) der Spieler") }
+        return parts.joined(separator: ", ")
     }
 }
 

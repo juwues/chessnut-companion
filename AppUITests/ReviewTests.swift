@@ -231,7 +231,7 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(played.isSelected)
         // Fester Teil und die ersten Züge zur Wahl passen ohne Rollen auf den kleinsten Bildschirm.
         shoot("18-analyse")
-        app.swipeUp(velocity: .slow)
+        scroll(app, by: -140)
         sleep(1)
         shoot("18b-analyse-zuege-zur-wahl")
 
@@ -246,6 +246,8 @@ final class ReviewTests: UITestCase {
         home.tap()
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         waitForPiece(app, "d6", "schwarzer Bauer")
+        // Gezogen werden darf erst, wenn der Zug auf dem Brett zu Ende gespielt ist.
+        sleep(1)
 
         // Eigene Züge auf dem Brett, zwei vor und zwei zurück.
         play(app, "b1", "c3", "weißer Springer")
@@ -262,8 +264,10 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 5))
 
         // Die Tabelle rollt unter Brett und Verlauf, die Leiste bleibt frei.
-        let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade'")).firstMatch
-        for _ in 0..<10 where !castling.exists || castling.frame.maxY > next.frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        // Derselbe Zug steht nach dem Antippen auch unter den Zügen zur Wahl, dort mit „gespielt“.
+        let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade, ' AND NOT label CONTAINS 'gespielt'")).firstMatch
+        XCTAssertTrue(castling.waitForExistence(timeout: 5))
+        for _ in 0..<20 where castling.frame.maxY > next.frame.minY - 40 { scroll(app, by: -120) }
         castling.tap()
         XCTAssertTrue(castling.isSelected)
         let place = castling.frame.minY
@@ -273,7 +277,7 @@ final class ReviewTests: UITestCase {
         XCTAssertEqual(castling.frame.minY, place, accuracy: 2)
         waitForPiece(app, "c1", "weißer König")
         let highlights = app.switches["Nur Highlights"]
-        for _ in 0..<10 where !highlights.isHittable { app.swipeDown(velocity: .slow) }
+        for _ in 0..<20 where !highlights.isHittable { scroll(app, by: 120) }
         highlights.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(next.waitForNonExistence(timeout: 5))
         XCTAssertFalse(castling.exists)
@@ -289,6 +293,12 @@ final class ReviewTests: UITestCase {
         shoot("20c-analyse-ende")
         restart.tap()
         XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+    }
+
+    /// Rollt den Teil unter dem Verlauf um eine feste Strecke, ohne Schwung.
+    private func scroll(_ app: XCUIApplication, by distance: CGFloat) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: distance < 0 ? 0.82 : 0.64))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
     /// Auch mit sehr großer Schrift bleibt die Analyse bedienbar.
