@@ -4,18 +4,24 @@ import Coach
 import PlaySession
 import SwiftUI
 
-/// Der Coach führt durch die Highlights der Partie: ein Gedanke je Zug, ohne Zugtabelle.
+/// Der Coach führt durch die Highlights der Partie: ein Gedanke je Zug, ohne Zugtabelle. Zu Fehlern sucht der Nutzer erst selbst
+/// den besseren Zug, dann wird erklärt.
 ///
-/// Anfang und Ende füllen den Bildschirm. Dazwischen bleiben Brett und Karte stehen, nur ihr Inhalt wechselt.
+/// Zwischen den Highlights bleiben Brett und Karte stehen, nur ihr Inhalt wechselt. Das Ende füllt den Bildschirm.
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppModel.self) private var model
     /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
-    /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
+    @State private var hasStarted = false
+    /// Der Nutzer hat gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
     @State private var hasAskedForBetter = false
-    @State private var showsBetter = false
+    /// Was an dem gespielten Zug schlecht war. Eigens festgehalten, damit Claudes Fassung nicht beim Lesen den Text austauscht.
+    @State private var flaw: CoachMoment?
+    /// Vom Nutzer umgeschaltet. Sonst zeigt das Brett, wovon zuletzt die Rede war.
+    @State private var chosen: ReviewSession.Showing?
     @State private var newest: AskedQuestion?
     /// Lage der neuesten Frage samt Antwort auf der Karte.
     @State private var answerFrame: CGRect?
@@ -31,41 +37,68 @@ struct GuidedReviewView: View {
         var highlight: Highlight?
         var moment: CoachMoment?
         var advice: String?
+        var exercise: Exercise?
         /// Miene des Coachs auf der Seite davor. Mit ihr beginnt er hier.
         var formerMood = CoachMood.calm
+        /// Der Fehler war beim Betreten schon besprochen.
+        var wasSolved = false
+    }
+
+    /// Wie weit der Nutzer auf dieser Seite ist. Beim Blättern zu einem schon gelösten Fehler gibt es nichts zu melden.
+    private struct Progress: Equatable {
+        var turn: Int
+        var state: Exercise.State?
     }
 
     private var mood: CoachMood {
         switch page.stop {
-        case .start: session.reportState == .loading ? .thinking : .calm
-        case .move: page.highlight?.kind.mood ?? .calm
+        case .start: .calm
+        case .move: page.exercise?.isOver == true ? .pleased : page.highlight?.kind.mood ?? .calm
         case .end: .pleased
         }
     }
 
+    /// Der Nutzer sucht noch.
+    private var search: Exercise? { page.exercise.flatMap { $0.isOver ? nil : $0 } }
+
+    private var showing: ReviewSession.Showing {
+        if let chosen { return chosen }
+        return switch page.exercise?.state {
+        case .solved(let move, _): .attempt(move)
+        case .revealed: .better
+        case .searching, .checking, .wrong, .unchecked, nil: .played
+        }
+    }
+
+    private var scene: BoardScene {
+        if let search { return session.scene(ply: page.ply, searching: search) }
+        return session.scene(ply: page.ply, moment: flaw ?? page.moment, showing)
+    }
+
     var body: some View {
-        let played = session.focus(ply: page.ply, moment: page.moment, showsBetter: false)
-        let better = session.focus(ply: page.ply, moment: page.moment, showsBetter: true)
+        let scene = scene
+        let others = [ReviewSession.Showing.played, .better].map { session.scene(ply: page.ply, moment: page.moment, $0) }
         // Der Stapel hält die Leiste fest. Hinge sie direkt am Scrollbereich, blendete sie mit ihm über und blitzte dabei auf.
         ZStack {
-            BoardDrawer(showsBoard: showsBoard, focus: showsBetter ? better : played,
-                        rows: max(BoardWindow.rows(for: played), BoardWindow.rows(for: better)),
-                        bottom: session.side, page: AnyHashable(page.stop), answer: answerFrame) {
-                if showsBoard { ReviewBoard(session: session, ply: page.ply, moment: page.moment, showsBetter: showsBetter) }
+            BoardDrawer(showsBoard: showsBoard, focus: scene.focus, rows: (others + [scene]).map { BoardWindow.rows(for: $0.focus) }.max() ?? 0,
+                        bottom: session.side, page: AnyHashable(page.stop), answer: answerFrame, isPlayable: search != nil) {
+                if showsBoard {
+                    ReviewBoard(session: session, scene: scene, lit: search?.isOnBoard == true ? model.hub.litSquares : [],
+                                legalMoves: { search?.legalMoves(from: $0) ?? [] }, onMove: search.map { exercise in { (move: ChessMove) in exercise.play(move) } })
+                }
             } content: {
                 // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
                 ZStack(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 16) {
                         switch page.stop {
-                        case .start: opening
+                        // Nur für einen Moment: Der Rundgang beginnt beim ersten Highlight.
+                        case .start: EmptyView()
                         case .end: closing
                         case .move: step
                         }
                     }
                     // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln. Der Coach regt erst danach sein Gesicht.
-                    // Der Grund reicht über den ganzen Schirm, auch wenn die neue Seite kürzer ist.
-                    .background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }
-                    .compositingGroup()
+                    .asSheet()
                     .id(page.stop)
                     .zIndex(Double(page.turn))
                     .transition(.page)
@@ -89,78 +122,79 @@ struct GuidedReviewView: View {
             }
         }
         .onAppear {
+            // Wer aus einer hier begonnenen Partie zurückkommt, ist noch an derselben Stelle.
+            guard !hasStarted else { return }
+            hasStarted = true
             // Hier geht es immer nur um erwähnenswerte Züge, gute wie schlechte. Alle zeigt die vollständige Analyse.
-            session.tour.highlightsOnly = true
+            session.tour.restartAtHighlight()
             session.requestReport()
+            turnPage(to: session.tour.stop)
         }
-        .onDisappear { session.tour.restart() }
-        .onChange(of: session.tour.stop, initial: true) { _, stop in
-            withAnimation(.page) {
-                page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
-                            moment: session.shownMoment, advice: session.betterAdvice, formerMood: mood)
-                showsBetter = false
-                hasAskedForBetter = false
-                newest = nil
-                answerFrame = nil
-            }
+        .onDisappear { releaseBoard() }
+        .onChange(of: session.tour.stop) { _, stop in
+            guard stop != page.stop else { return }
+            releaseBoard()
+            withAnimation(.page) { turnPage(to: stop) }
+        }
+        .onChange(of: search?.isOnBoard == true) { _, isOnBoard in
+            // Am echten Brett liegt das iPhone daneben und darf nicht ausgehen.
+            UIApplication.shared.isIdleTimerDisabled = isOnBoard
+        }
+        .onChange(of: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
+            guard old.turn == new.turn, let text = verdict(new.state) else { return }
+            AccessibilityNotification.Announcement("Coach: \(text)").post()
+        }
+        .sensoryFeedback(.success, trigger: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
+            if old.turn == new.turn, case .solved = new.state { true } else { false }
         }
     }
 
     private var showsBoard: Bool { if case .move = page.stop { true } else { false } }
 
-    // MARK: - Anfang und Ende
+    private func turnPage(to stop: ReviewTour.Stop) {
+        let exercise = session.exercise(at: session.ply)
+        page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
+                    moment: session.shownMoment, advice: session.betterAdvice, exercise: stop == .end ? nil : exercise, formerMood: mood,
+                    wasSolved: exercise?.isOver == true)
+        hasAskedForBetter = false
+        flaw = nil
+        chosen = nil
+        newest = nil
+        answerFrame = nil
+    }
 
-    @ViewBuilder private var opening: some View {
-        CoachBubble(style: .large, mood: mood, former: page.formerMood, title: "Gehen wir deine Partie durch") {
+    private func releaseBoard() {
+        guard let exercise = page.exercise, exercise.isOnBoard else { return }
+        exercise.leaveBoard()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    private func verdict(_ state: Exercise.State?) -> String? {
+        switch state {
+        case .wrong(_, let message), .solved(_, let message): message.text
+        case .revealed: page.advice
+        case .searching, .checking, .unchecked, nil: nil
+        }
+    }
+
+    // MARK: - Ende
+
+    @ViewBuilder private var closing: some View {
+        CoachBubble(style: .large, mood: mood, former: page.formerMood, title: "Das nimmst du mit") {
             // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
-            if let summary = session.claudeReport?.summary, summary != session.verdict?.text {
-                CoachParagraphs(summary)
-            }
-            Text(outlook).fixedSize(horizontal: false, vertical: true)
+            if let summary = session.claudeReport?.summary, summary != session.verdict?.text { CoachParagraphs(summary) }
+            CoachParagraphs(session.report?.training ?? "")
         }
         .animation(.page, value: session.claudeReport)
-        switch session.reportState {
-        case .loading:
-            Label { Text("Die Erklärungen werden noch ausführlicher. Du kannst schon loslegen.") } icon: { ProgressView().controlSize(.small) }
-                .font(.subheadline)
-                .foregroundStyle(Color.inkMuted)
-        case .failed(let error):
+        if case .failed(let error) = session.reportState {
             HStack {
-                Text("\(error.text) So lange gibt es die kurzen Erklärungen.")
+                Text("\(error.text) Deshalb waren die Erklärungen kurz.")
                     .font(.subheadline)
                     .foregroundStyle(Color.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Noch einmal") { session.requestReport() }.buttonStyle(.compact)
             }
-        case .idle, .done: EmptyView()
-        }
-    }
-
-    private var outlook: String {
-        let kinds = session.highlights.map(\.kind)
-        guard !kinds.isEmpty else {
-            return "Mir ist kein Zug aufgefallen, über den wir sprechen müssten. In der vollständigen Analyse kannst du dir jeden Zug ansehen."
-        }
-        let groups: [(count: Int, one: String, many: String)] = [
-            (kinds.count { $0 == .strength }, "einen starken Zug", "starke Züge"),
-            (kinds.count { $0 == .mistake }, "einen Fehler", "Fehler"),
-            (kinds.count { $0 == .missedChance }, "eine verpasste Chance", "verpasste Chancen"),
-            (kinds.count { $0 == .refinement }, "eine kleine Verbesserung", "kleine Verbesserungen"),
-        ]
-        let parts = groups.filter { $0.count > 0 }.map { $0.count == 1 ? $0.one : "\(Self.word($0.count)) \($0.many)" }
-        return "Ich zeige dir \(parts.formatted(.list(type: .and).locale(Locale(identifier: "de_DE"))))."
-    }
-
-    /// Bis zwölf schreibt man Zahlen im Fließtext aus.
-    private static func word(_ count: Int) -> String {
-        let words = ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
-        return words.indices.contains(count) ? words[count] : "\(count)"
-    }
-
-    @ViewBuilder private var closing: some View {
-        CoachBubble(style: .large, mood: mood, former: page.formerMood, title: "Das nimmst du mit") {
-            CoachParagraphs(session.report?.training ?? "")
         }
     }
 
@@ -169,44 +203,91 @@ struct GuidedReviewView: View {
     @ViewBuilder private var step: some View {
         if let move = page.move {
             MoveHeading(session: session, move: move, highlight: page.highlight)
-            CoachBubble(mood: mood, former: page.formerMood, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
-                CoachParagraphs(page.moment?.message.text ?? "")
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                if let advice = page.advice { better(advice) }
-                // Die Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
-                QuestionSection(session: session, ply: page.ply, newest: $newest, answerFrame: $answerFrame) { showsBetter = false }
+            if let exercise = page.exercise {
+                // Aufgabe und Auflösung wechseln wie zwei Seiten.
+                ZStack(alignment: .topLeading) {
+                    if exercise.isOver {
+                        VStack(alignment: .leading, spacing: 16) { solution(exercise) }.asSheet().zIndex(1).transition(.page)
+                    } else {
+                        ExerciseSection(exercise: exercise, former: page.formerMood).asSheet().transition(.page)
+                    }
+                }
+                .animation(.page, value: exercise.isOver)
+            } else {
+                CoachBubble(mood: mood, former: page.formerMood, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
+                    CoachParagraphs(page.moment?.message.text ?? "")
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    if let advice = page.advice {
+                        ownQuestion("Was wäre besser gewesen?", .better, isAsked: hasAskedForBetter) {
+                            hasAskedForBetter = true
+                            chosen = .better
+                        } answer: {
+                            CoachBubble(mood: .pleased) { CoachParagraphs(advice) }
+                            boardSwitch
+                        }
+                    }
+                    questions
+                }
             }
         }
     }
 
-    /// Die Frage nach dem besseren Zug ist eine Nachricht des Nutzers, der Coach antwortet darunter.
+    @ViewBuilder private func solution(_ exercise: Exercise) -> some View {
+        CoachBubble(mood: .pleased, former: page.wasSolved ? page.formerMood : .concerned) { CoachParagraphs(verdict(exercise.state) ?? "") }
+        boardSwitch
+        VStack(alignment: .leading, spacing: 8) {
+            ownQuestion("Was ging bei meinem Zug schief?", .flaw, isAsked: flaw != nil) {
+                // Bis der Nutzer fragt, ist Claudes Fassung oft schon da.
+                flaw = session.shownMoment ?? page.moment
+                chosen = .played
+            } answer: {
+                CoachBubble(mood: .concerned, title: session.bubbleTitle(flaw, highlight: page.highlight)) { CoachParagraphs(flaw?.message.text ?? "") }
+            }
+            questions
+        }
+    }
+
+    @ViewBuilder private var questions: some View {
+        // Die Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
+        QuestionSection(session: session, ply: page.ply, newest: $newest, answerFrame: $answerFrame) { chosen = .played }
+        ContinueButton(session: session, stand: scene.stand)
+    }
+
+    /// Wechselt zwischen dem gespielten und dem besseren Zug. Hat der Nutzer einen anderen guten gefunden, kommt vorher noch der stärkste.
+    private var boardSwitch: some View {
+        let isOther = if case .attempt(let move) = showing { move != page.exercise?.best } else { false }
+        return Button(isOther ? "Stärksten Zug zeigen" : showing == .played ? "Besseren Zug zeigen" : "Gespielten Zug zeigen") {
+            chosen = isOther || showing == .played ? .better : .played
+        }
+        .buttonStyle(.compact)
+        .onUserSide()
+    }
+
+    /// Eine Frage, die die App selbst beantwortet: eine Nachricht des Nutzers, der Coach antwortet darunter.
     /// Die Überschrift bleibt beim gespielten Zug, sonst bezöge sich die erste Nachricht plötzlich auf den besseren.
-    private func better(_ advice: String) -> some View {
+    private func ownQuestion(_ text: String, _ topic: AskedQuestion.Topic, isAsked: Bool, ask: @escaping () -> Void,
+                             @ViewBuilder answer: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            SuggestedQuestion(text: Self.betterQuestion, isAsked: hasAskedForBetter) {
+            SuggestedQuestion(text: text, isAsked: isAsked) {
                 withAnimation(reduceMotion ? nil : .page) {
-                    newest = AskedQuestion(ply: page.ply)
+                    newest = AskedQuestion(ply: page.ply, topic: topic)
                     answerFrame = nil
-                    hasAskedForBetter = true
-                    showsBetter = true
+                    ask()
                 }
             }
-            if hasAskedForBetter {
-                VStack(alignment: .leading, spacing: 16) {
-                    CoachBubble(mood: .pleased) { CoachParagraphs(advice) }
-                    Button(showsBetter ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") { showsBetter.toggle() }
-                        .buttonStyle(.compact)
-                        .onUserSide()
-                }
-                .transition(.answer)
-            }
+            if isAsked { VStack(alignment: .leading, spacing: 16, content: answer).transition(.answer) }
         }
-        .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: page.ply))
-        .padding(.bottom, hasAskedForBetter ? 8 : 0)
+        .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: page.ply, topic: topic))
+        .padding(.bottom, isAsked ? 8 : 0)
     }
+}
 
-    private static let betterQuestion = "Was wäre besser gewesen?"
+extension View {
+    /// Deckender Grund für `AnyTransition.page`. Er reicht über den ganzen Schirm, auch wenn der neue Inhalt kürzer ist.
+    fileprivate func asSheet() -> some View {
+        background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }.compositingGroup()
+    }
 }
 
 extension Highlight.Kind {

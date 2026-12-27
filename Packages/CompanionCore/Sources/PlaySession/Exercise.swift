@@ -60,7 +60,7 @@ public final class Exercise {
 
     public func play(_ move: ChessMove) {
         var next = position
-        guard state == .searching, (try? next.play(move)) != nil else { return }
+        guard state == .searching || isOnBoard && isRejected, (try? next.play(move)) != nil else { return }
         // Der Zug steht. Sonst hielte das Brett ihn für eine Abweichung.
         if isOnBoard { board?.update(next, playerSide: position.sideToMove) }
         if finish(move, nil) { return }
@@ -68,25 +68,33 @@ public final class Exercise {
         check = Task { [weak self, reviewer, next] in
             let evaluation = try? await reviewer.evaluate(next)
             guard !Task.isCancelled, let self else { return }
-            if evaluation == nil || !self.finish(move, evaluation) { self.state = .unchecked(move) }
+            if evaluation == nil || !self.finish(move, evaluation) {
+                self.state = .unchecked(move)
+                self.returnOnBoard()
+            }
         }
     }
 
     private func finish(_ move: ChessMove, _ evaluation: PositionEvaluation?) -> Bool {
         guard let attempt = LocalCoach.judge(move, on: ply, of: review, in: game, evaluation: evaluation) else { return false }
         state = attempt.isSolution ? .solved(move, attempt.message) : .wrong(move, attempt.message)
-        if attempt.isSolution { leaveBoard() }
+        if attempt.isSolution { leaveBoard() } else { returnOnBoard() }
         return true
+    }
+
+    /// Am Brett leuchtet gleich, was zurückmuss. Danach zählt der nächste Zug, ohne dass man zum iPhone greift.
+    private func returnOnBoard() { if isOnBoard { board?.update(position, playerSide: position.sideToMove) } }
+
+    private var isRejected: Bool {
+        switch state {
+        case .wrong, .unchecked: true
+        case .searching, .checking, .solved, .revealed: false
+        }
     }
 
     /// Nach einem Fehlversuch zurück zur Ausgangslage.
     public func retry() {
-        switch state {
-        case .wrong, .unchecked: break
-        case .searching, .checking, .solved, .revealed: return
-        }
-        state = .searching
-        if isOnBoard { board?.update(position, playerSide: position.sideToMove) }
+        if isRejected { state = .searching }
     }
 
     public func showHint() {
@@ -106,7 +114,7 @@ public final class Exercise {
     /// Erst auf Wunsch, denn dafür muss die Stellung aufgebaut werden.
     public func moveToBoard() {
         guard let board, board.state.isConnected, !isOver, !isOnBoard else { return }
-        if state != .searching { retry() }
+        retry()
         guard state == .searching else { return }
         isOnBoard = true
         board.attach(position, playerSide: position.sideToMove) { [weak self] in self?.play($0) }

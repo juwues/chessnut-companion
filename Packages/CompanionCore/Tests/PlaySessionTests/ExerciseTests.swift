@@ -107,7 +107,7 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
         #expect(!session.position(at: 3).isOver, "Aufgegeben ist nicht zu Ende gespielt")
     }
 
-    /// Auf Wunsch am echten Brett: aufbauen, ziehen, nach dem Fehlversuch zurückstellen.
+    /// Auf Wunsch am echten Brett: aufbauen, ziehen, nach dem Fehlversuch zurückstellen und gleich den nächsten Zug probieren.
     @Test func solvesOnTheBoard() async throws {
         let exercise = try #require(try await reviewed().exercise(at: 3))
         exercise.moveToBoard()
@@ -121,11 +121,10 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
         await eventually("aufgebaut") { !hub.isSettingUp }
         board.move(from: Square("d1")!, to: Square("g4")!)
         await eventually("falsch") { if case .wrong = exercise.state { true } else { false } }
-        exercise.retry()
+        await eventually("leuchtet") { hub.litSquares.contains(Square("d1")!) }
         board.move(from: Square("g4")!, to: Square("d1")!)
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(exercise.state == .searching)
-        board.set(exercise.position.placement)
+        await eventually("zurückgestellt") { hub.litSquares.isEmpty }
+        if case .wrong = exercise.state {} else { #expect(Bool(false), "Die Erklärung bleibt stehen") }
         board.lift(Square("d5")!)
         board.move(from: Square("e4")!, to: Square("d5")!)
         await eventually("gelöst") { exercise.isOver }

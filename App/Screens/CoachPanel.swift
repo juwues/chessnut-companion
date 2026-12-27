@@ -66,14 +66,7 @@ struct CoachPanel: View {
                 .foregroundStyle(index == talk.messages.count - 1 ? Color.ink : Color.inkMuted)
                 .accessibilityIdentifier("coach-nachricht-\(index + 1)")
         }
-        if talk.isWaiting {
-            Image(systemName: "ellipsis")
-                .font(.title2.weight(.bold))
-                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
-                .foregroundStyle(Color.inkMuted)
-                .frame(minHeight: 24)
-                .accessibilityLabel("Coach überlegt")
-        }
+        if talk.isWaiting { ThinkingDots() }
     }
 
     /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs.

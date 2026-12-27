@@ -17,18 +17,20 @@ struct AnalysisView: View {
     /// Der Zug wurde zuletzt in Verlauf oder Zugtabelle gewählt. Dann bleiben beide stehen, auch wenn der Text darüber wechselt.
     @State private var isBrowsing = false
     @State private var movesTop: CGFloat = 0
+    @State private var hasStarted = false
 
     private var side: Side { session.side }
     private var graphTitle: String { session.record.isTwoPlayer ? "Gewinnchance für \(session.record.name(of: side))" : "Deine Gewinnchance" }
 
     var body: some View {
         let moment = hasCoach ? session.shownMoment : nil
-        let focus = session.focus(ply: session.ply, moment: moment, showsBetter: false)
-        BoardDrawer(focus: focus, rows: BoardWindow.rows(for: focus), bottom: side, page: AnyHashable(page), answer: answerFrame, steady: isBrowsing ? movesTop : nil) {
-            ReviewBoard(session: session, ply: session.ply, moment: moment, showsBetter: false)
+        let scene = session.scene(ply: session.ply, moment: moment)
+        BoardDrawer(focus: scene.focus, rows: BoardWindow.rows(for: scene.focus), bottom: side, page: AnyHashable(page), answer: answerFrame, steady: isBrowsing ? movesTop : nil) {
+            ReviewBoard(session: session, scene: scene)
         } content: {
             shownMove
             coach
+            ContinueButton(session: session, stand: scene.stand)
             if let review = session.record.review {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(graphTitle).font(.headline)
@@ -45,6 +47,11 @@ struct AnalysisView: View {
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            // Wer aus einer hier begonnenen Partie zurückkommt, ist noch an derselben Stelle.
+            guard !hasStarted else { return }
+            hasStarted = true
+            // Beide Wege teilen sich den Rundgang, jeder beginnt vorn.
+            session.tour.restart()
             session.tour.highlightsOnly = model.settings.highlightsOnly
             if session.record.report != nil { hasCoach = true }
         }
@@ -52,8 +59,6 @@ struct AnalysisView: View {
             newest = nil
             answerFrame = nil
         }
-        // Beide Wege teilen sich den Rundgang, der nächste soll wieder vorn beginnen.
-        .onDisappear { session.tour.restart() }
     }
 
     private func browse(to ply: Int) {
@@ -72,7 +77,7 @@ struct AnalysisView: View {
                 }
             }
         } else {
-            Text("Grundstellung").font(.body.weight(.semibold))
+            Text(session.record.continuedFrom == nil ? "Grundstellung" : "Ausgangsstellung").font(.body.weight(.semibold))
         }
     }
 
