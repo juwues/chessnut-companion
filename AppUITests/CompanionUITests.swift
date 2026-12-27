@@ -710,7 +710,8 @@ final class CompanionUITests: XCTestCase {
     }
 
     private func openSettingsPage(_ app: XCUIApplication, _ title: String) {
-        let row = app.buttons[title]
+        // Beim Brett steht der Status mit in der Zeile.
+        let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         for _ in 0..<4 where !row.isHittable { app.swipeUp() }
         row.tap()
@@ -1100,7 +1101,9 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Engine, Stockfish"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Einstellungen"].tap()
-        XCTAssertTrue(app.staticTexts["Brett"].waitForExistence(timeout: 5))
+        openSettingsPage(app, "Brett")
+        // „Ich lerne noch“ aus der Einführung hat die Zielfelder eingeschaltet.
+        XCTAssertEqual(app.switches["Zielfelder leuchten lassen"].value as? String, "1")
         shoot("34-brettoptionen")
         button(app, "LEDs und Ton testen").tap()
         XCTAssertTrue(button(app, "Test läuft").waitForExistence(timeout: 2))
