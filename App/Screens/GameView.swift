@@ -528,9 +528,12 @@ struct GameView: View {
                 tool("Remis anbieten", "equal", isEnabled: online.isConnected && !session.canAbort && online.asked == nil) { online.ask(for: .draw) }
             } else {
                 // Sein Platz bleibt frei, sonst schieben sich die anderen Werkzeuge darüber.
-                tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack && !coachOffersTakeBack) { session.takeBack() }
-                    .opacity(coachOffersTakeBack ? 0 : 1)
-                    .accessibilityHidden(coachOffersTakeBack)
+                ZStack {
+                    Color.clear.frame(maxWidth: .infinity).frame(height: 1)
+                    if !coachOffersTakeBack {
+                        tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack) { session.takeBack() }.transition(.opacity)
+                    }
+                }
             }
             if session.hasCoach {
                 tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
