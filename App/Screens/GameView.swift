@@ -87,12 +87,12 @@ struct GameView: View {
         ScrollViewReader { scroll in
             content.onChange(of: coachHeight) {
                 // Reicht der Platz auch mit kleinem Brett nicht, zählt die Nachricht, die der Spieler lesen will.
-                guard isTalkOpen, roomForBoard < smallestBoard else { return }
+                guard session.talk != nil, roomForBoard < smallestBoard else { return }
                 withAnimation(.page) { scroll.scrollTo("coach") }
             }
-            .onChange(of: isTalkOpen) {
-                // Zugeklappt oder geschlossen geht es am Brett weiter.
-                guard !isTalkOpen else { return }
+            .onChange(of: session.talk == nil) { _, isOver in
+                // Danach geht es am Brett weiter.
+                guard isOver else { return }
                 withAnimation(.page) { scroll.scrollTo("top", anchor: .top) }
             }
         }
