@@ -100,7 +100,8 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
     func setLEDs(_ pattern: LEDPattern) async {
         queue.async {
             self.desiredLEDs = pattern
-            guard self.isReady else { return }
+            // Beim Trennen bleibt das Brett dunkel, auch wenn der Gegnerzug gerade blinkt.
+            guard self.isReady, self.wantsConnection else { return }
             self.pendingLEDs = ChessnutCodec.ledCommand(pattern)
             self.flush()
         }
