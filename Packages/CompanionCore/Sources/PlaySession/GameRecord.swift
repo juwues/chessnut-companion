@@ -83,6 +83,17 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         clock = GameClock(control: timeControl)
     }
 
+    /// Spielt aus einer Stellung der Auswertung gegen den Computer weiter. Eine eigene Partie: Die Züge davor gehören der alten.
+    public init(continuing position: ChessGame, as side: Side, against opponent: OpponentConfig) {
+        self.init(opponent: opponent, playerSide: side, startFEN: position.fen)
+    }
+
+    /// Zugnummer, mit der die Partie begann, wenn sie aus einer Auswertung weitergespielt wurde.
+    public var continuedFrom: Int? {
+        guard startFEN != ChessGame.standardFEN, !isImported else { return nil }
+        return startFEN.split(separator: " ").last.flatMap { Int($0) }
+    }
+
     /// Partie gegen einen Menschen über Lichess.
     public init(online: OnlineGame, playerSide: Side) {
         self.init(opponent: nil, playerSide: playerSide)

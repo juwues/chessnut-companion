@@ -105,6 +105,15 @@ public enum LocalCoach {
                            better: better(facts, voice), isConcrete: found.lapse != .unclear)
     }
 
+    /// Womit der Gegner den Zug bestraft. Was der Nutzer stattdessen verpasst, steht hier nicht, das verriete den besseren Zug.
+    static func threat(_ facts: MoveFacts, _ voice: Voice) -> CoachMessage? {
+        let found = problem(facts, voice)
+        switch found.lapse {
+        case .allowsMate, .losesPiece, .allowsFork, .allowsPromotion: return CoachMessage(text: found.text, annotation: found.annotation)
+        case .missesMate, .missesPiece, .unclear: return nil
+        }
+    }
+
     private static func better(_ facts: MoveFacts, _ voice: Voice) -> CoachMessage {
         guard let best = facts.best.first, best != facts.move, let phrase = MovePhrase(best, in: facts.before, voice) else {
             return CoachMessage(text: "Einen besseren Zug gab es hier nicht.")

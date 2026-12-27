@@ -67,7 +67,7 @@ public enum BoardGuide {
     }
 
     private static func mismatchText(_ squares: [Square], game: ChessGame) -> String {
-        if squares.count > 6 { return game.moves.isEmpty ? "Stell die Grundstellung auf" : "Stell die gezeigte Stellung auf" }
+        if squares.count > 6 { return game.placement == .start ? "Stell die Grundstellung auf" : "Stell die gezeigte Stellung auf" }
         let expected = game.placement
         // Fehlende Figuren zuerst, die helfen beim Zurückstellen am meisten.
         if let square = squares.first(where: { expected[$0] != nil }), let piece = expected[square] {

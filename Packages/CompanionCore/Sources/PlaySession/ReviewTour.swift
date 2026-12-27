@@ -13,6 +13,8 @@ public struct ReviewTour: Hashable, Sendable {
     /// Umschalten lässt die gezeigte Stellung stehen, nur der nächste Schritt ändert sich.
     public var highlightsOnly: Bool
     public private(set) var stop: Stop = .start
+    /// Der Weg beginnt beim ersten Highlight, davor gibt es nichts.
+    private var skipsStart = false
 
     public init(moveCount: Int, highlights: [Int], highlightsOnly: Bool = true) {
         self.moveCount = moveCount
@@ -40,8 +42,8 @@ public struct ReviewTour: Hashable, Sendable {
     public var previous: Stop? {
         switch stop {
         case .start: nil
-        case .move(let index): stops.last { $0 < index }.map(Stop.move) ?? .start
-        case .end: stops.last.map(Stop.move) ?? .start
+        case .move(let index): stops.last { $0 < index }.map(Stop.move) ?? (skipsStart ? nil : .start)
+        case .end: stops.last.map(Stop.move) ?? (skipsStart ? nil : .start)
         }
     }
 
@@ -53,7 +55,19 @@ public struct ReviewTour: Hashable, Sendable {
 
     public mutating func advance() { if let next { stop = next } }
     public mutating func goBack() { if let previous { stop = previous } }
-    public mutating func restart() { stop = .start }
+
+    public mutating func restart() {
+        skipsStart = false
+        stop = .start
+    }
+
+    /// Beginnt gleich beim ersten Highlight und zeigt nur Highlights. Ohne eines steht man schon am Ende.
+    public mutating func restartAtHighlight() {
+        restart()
+        highlightsOnly = true
+        advance()
+        skipsStart = true
+    }
 
     /// Springt zur Stellung nach `ply` Halbzügen, etwa aus Zugtabelle oder Verlauf.
     public mutating func show(ply: Int) {

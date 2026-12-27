@@ -24,6 +24,13 @@ public final class ReviewSession {
         public var error: CoachError?
     }
 
+    /// Was das Brett zu einem Zug zeigt.
+    public enum Showing: Hashable, Sendable {
+        case played, better
+        /// Ein Zug, den der Nutzer an derselben Stelle ausprobiert.
+        case attempt(ChessMove)
+    }
+
     public private(set) var record: GameRecord
     public private(set) var game: ChessGame
     /// Aus wessen Sicht Fazit, Highlights und Coach sprechen. Zu zweit umschaltbar.
@@ -50,15 +57,17 @@ public final class ReviewSession {
     private let isDecidedOnBoard: Bool
     private let reviewer: GameReviewer
     private let coach: (any ChessCoach)?
+    private let board: BoardHub?
     private let onChange: @MainActor (GameChange) -> Void
     @ObservationIgnored private var comments: [Int: CoachMessage] = [:]
     @ObservationIgnored private var advice: [Int: String] = [:]
+    @ObservationIgnored private var exercises: [Int: Exercise] = [:]
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Coach-Texte und Antworten aus der gezeigten Sicht.
     @ObservationIgnored private var reportTasks: [Task<Void, Never>] = []
     @ObservationIgnored private var localReportTask: Task<Void, Never>?
 
-    public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
+    public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?, board: BoardHub? = nil,
                 onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         let game = try record.game()
         var record = record
@@ -75,6 +84,7 @@ public final class ReviewSession {
         reportState = record.report?.isUpToDate == true ? .done : .idle
         self.reviewer = reviewer
         self.coach = coach
+        self.board = board
         self.onChange = onChange
         prepareTour()
     }
@@ -85,6 +95,8 @@ public final class ReviewSession {
         self.side = side
         comments = [:]
         advice = [:]
+        exercises.values.forEach { $0.leaveBoard() }
+        exercises = [:]
         answers = []
         localReport = nil
         // Was noch unterwegs ist, gilt der anderen Sicht. Eine laufende Auswertung gehört beiden und läuft weiter.
@@ -168,10 +180,26 @@ public final class ReviewSession {
         return text
     }
 
-    public func positionAfterBetterMove(at ply: Int) -> Placement? {
-        guard let best = betterMove(at: ply), var position = ChessGame(fen: game.fen(atPly: ply - 1)),
-              (try? position.play(best)) != nil else { return nil }
-        return position.placement
+    /// Stellung auf dem Brett. Ohne den besseren oder ausprobierten Zug bleibt es bei der gespielten.
+    public func position(at ply: Int, _ showing: Showing = .played) -> ChessGame {
+        let move: ChessMove? = switch showing {
+        case .played: nil
+        case .better: betterMove(at: ply)
+        case .attempt(let move): move
+        }
+        if let move, ply > 0, var position = ChessGame(fen: game.fen(atPly: ply - 1)), (try? position.play(move)) != nil { return position }
+        return ChessGame(fen: game.fen(atPly: ply)) ?? game
+    }
+
+    /// Fehler zum Selbstlösen (C15). Bei kleinen Verbesserungen gibt es keinen klaren Zug zu finden, dort wird nur erklärt.
+    /// Merkt sich, wie weit der Nutzer ist, auch wenn er zurückblättert.
+    public func exercise(at ply: Int) -> Exercise? {
+        if let known = exercises[ply] { return known }
+        guard let review = record.review, betterMove(at: ply) != nil,
+              let highlight = highlights.first(where: { $0.ply == ply - 1 }), [.mistake, .missedChance].contains(highlight.kind) else { return nil }
+        let new = Exercise(mistake: ply - 1, in: game, review: review, reviewer: reviewer, board: board)
+        exercises[ply] = new
+        return new
     }
 
     public func startReview() {
@@ -256,6 +284,7 @@ public final class ReviewSession {
         (tasks + reportTasks).forEach { $0.cancel() }
         (tasks, reportTasks) = ([], [])
         localReportTask?.cancel()
+        exercises.values.forEach { $0.leaveBoard() }
         if reportState == .loading { reportState = .idle }
     }
 }
