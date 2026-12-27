@@ -90,4 +90,6 @@ public enum BoardSyncOutput: Hashable, Sendable {
     case leds(LEDPattern)
     /// Nutzer hat einen legalen Zug vollständig ausgeführt.
     case playerMove(ChessMove)
+    /// Nutzer hat seinen letzten Zug auf dem Brett zurückgestellt, bevor der Gegner gezogen hat.
+    case takeBack
 }

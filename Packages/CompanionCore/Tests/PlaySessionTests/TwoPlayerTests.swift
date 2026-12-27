@@ -119,6 +119,25 @@ private struct QueenAnalyzer: PositionAnalyzer {
         session.pause()
     }
 
+    /// Zu zweit und gegen den Computer, solange er überlegt.
+    @Test(arguments: [OpponentConfig?.none, .some(maia)])
+    func puttingAMoveBackOnTheBoardTakesItBack(opponent: OpponentConfig?) async throws {
+        let board = SimulatedBoard(), hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        let session = try session(opponent: opponent, board: hub)
+        board.move(from: Square("b1")!, to: Square("a3")!)
+        await eventually("Zug") { session.game.uciMoves == ["b1a3"] && hub.status == .inSync }
+        #expect(session.phase == (opponent == nil ? .playerToMove : .opponentThinking))
+        board.move(from: Square("a3")!, to: Square("b1")!)
+        await eventually("zurückgenommen") { session.game.moves.isEmpty }
+        #expect(session.phase == .playerToMove && session.record.moves.isEmpty)
+        #expect(hub.status == .inSync && hub.litSquares.isEmpty)
+        board.move(from: Square("b1")!, to: Square("c3")!)
+        await eventually("anderer Zug") { session.game.uciMoves == ["b1c3"] }
+        session.pause()
+    }
+
     // MARK: - Coach
 
     @Test func hintAddressesWhoeverIsToMove() async throws {
