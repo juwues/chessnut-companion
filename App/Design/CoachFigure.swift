@@ -51,21 +51,28 @@ struct CoachFigure: View {
             if face == nil {
                 face = current
                 // Erst steht die neue Seite, dann regt sich das Gesicht. Sonst ginge die Regung im Überblenden unter.
-                try await Task.sleep(for: .seconds(0.4))
+                try await pause(0.4)
             }
             var change = target - current
             change.scale(by: 0.35)
             withAnimation(.easeIn(duration: 0.1)) { face = (current + change).blinking }
-            try await Task.sleep(for: .seconds(0.11))
+            try await pause(0.11)
             withAnimation(.spring(duration: 0.45, bounce: 0.3)) { face = target }
         }
         // Einzelne Blicke mit Pausen statt einer Dauerbewegung: Man sieht, dass er noch dran ist, ohne dass es ablenkt.
         while mood == .thinking {
             for pupil in [CGPoint(x: 58.5, y: 34), target.pupil] {
-                try await Task.sleep(for: .seconds(1.4))
+                try await pause(1.4)
                 withAnimation(.smooth(duration: 0.3)) { face = target.looking(to: pupil) }
             }
         }
+    }
+
+    /// Wechselt die Stimmung genau am Ende der Pause, bricht `sleep` nicht mehr ab. Ohne die Prüfung schlösse die alte
+    /// Aufgabe noch das Auge, und niemand öffnete es wieder.
+    private func pause(_ seconds: Double) async throws {
+        try await Task.sleep(for: .seconds(seconds))
+        try Task.checkCancellation()
     }
 }
 
@@ -99,9 +106,10 @@ struct CoachBubble<Content: View>: View {
                 }
             case .large:
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 14) {
+                    // Unten bündig, damit er bei mehrzeiliger Überschrift auf seiner Sprechblase sitzen bleibt.
+                    HStack(alignment: .bottom, spacing: 14) {
                         CoachFigure(size: 72, mood: mood, former: former)
-                        if let title { heading(title).font(.title2.weight(.semibold)) }
+                        if let title { heading(title).font(.title2.weight(.semibold)).frame(minHeight: 72) }
                     }
                     bubble(.top(34)) { content }
                 }
