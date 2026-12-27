@@ -51,7 +51,7 @@ struct Demo {
         settings.hasSeenIntro = !showsIntro
         if lichess != nil { settings.lichessName = DemoLichess.userName }
         if isLight { settings.appearance = .light }
-        let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [], searchTime: isDisconnected ? .seconds(4) : .zero)
+        let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [], searchTime: isDisconnected ? .seconds(8) : .zero)
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         if hasBrokenGame {
             let games = folder.appending(path: "Games")

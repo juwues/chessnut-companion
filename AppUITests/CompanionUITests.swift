@@ -40,7 +40,9 @@ final class CompanionUITests: XCTestCase {
     }
 
     private func waitForStatus(_ app: XCUIApplication, _ text: String, timeout: TimeInterval = 60) {
-        let status = app.staticTexts.matching(NSPredicate(format: "identifier == 'status' AND label == %@", text)).firstMatch
+        // Gibt der Computer Schach, steht das vor „dein Zug“.
+        let labels = text == "Dein Zug" ? [text, "Schach, dein Zug"] : [text]
+        let status = app.staticTexts.matching(NSPredicate(format: "identifier == 'status' AND label IN %@", labels)).firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: timeout), "Status „\(text)“ kam nicht")
     }
 
@@ -801,6 +803,8 @@ final class CompanionUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
         interrupted.element(boundBy: 1).swipeLeft()
+        // Solange die Liste noch hereinfährt, geht der Wisch ins Leere.
+        if !app.buttons["Löschen"].waitForExistence(timeout: 3) { interrupted.element(boundBy: 1).swipeLeft() }
         XCTAssertTrue(app.buttons["Löschen"].waitForExistence(timeout: 5))
         shoot("40-partie-loeschen")
         app.buttons["Löschen"].tap()
@@ -834,7 +838,7 @@ final class CompanionUITests: XCTestCase {
         button(app, "Brett verbinden").tap()
         XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
         shoot("101-brett-suche")
-        waitForStatus(app, "Brett aufstellen", timeout: 10)
+        waitForStatus(app, "Brett aufstellen", timeout: 20)
         XCTAssertTrue(app.staticTexts["brettanweisung"].exists)
         sleep(1)
         shoot("102-brett-aufstellen")
@@ -867,12 +871,12 @@ final class CompanionUITests: XCTestCase {
             XCTAssertTrue(button(app, "Brett verbinden").waitForExistence(timeout: 5))
             button(app, "Brett verbinden").tap()
             XCTAssertTrue(search.waitForExistence(timeout: 4))
-            shoot("105-online-brett-suche")
             guard isCancelled else { break }
             button(app, "Abbrechen").tap()
             XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         }
-        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 10))
+        shoot("105-online-brett-suche")
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Deine Uhr läuft beim Aufstellen weiter'")).firstMatch.exists)
         waitForStatus(app, "Dein Zug", timeout: 2)
         sleep(1)
@@ -893,7 +897,7 @@ final class CompanionUITests: XCTestCase {
         button(app, "Brett verbinden").tap()
         XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
         shoot("108-brett-suche-grosse-schrift")
-        waitForStatus(app, "Brett aufstellen", timeout: 10)
+        waitForStatus(app, "Brett aufstellen", timeout: 20)
         sleep(1)
         shoot("109-brett-aufstellen-grosse-schrift")
         // Unterhalb des Bretts ansetzen, dort zieht ein Wisch keine Figur.
