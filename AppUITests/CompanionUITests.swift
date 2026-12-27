@@ -274,6 +274,90 @@ final class CompanionUITests: XCTestCase {
         shoot("79-online-auswertung")
     }
 
+    /// Einen Link erstellen, jemand ohne Konto nimmt ihn an.
+    func testInviteByLink() throws {
+        let app = launch("-online")
+        openOnline(app)
+        app.buttons["Per Link"].tap()
+        XCTAssertTrue(app.buttons["Per Link"].isSelected)
+        XCTAssertTrue(app.buttons["Deine Farbe, Zufall"].exists)
+        sleep(1)
+        shoot("90-link-vorher")
+        button(app, "Link erstellen").tap()
+        XCTAssertTrue(app.buttons["Link verschicken"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("91-link-warten")
+        waitForStatus(app, "Dein Zug", timeout: 20)
+        XCTAssertTrue(app.staticTexts["Gast"].exists)
+        shoot("92-link-partie")
+        app.terminate()
+
+        // Zurückgezogen, bevor ihn jemand annimmt, hell und mit sehr großer Schrift.
+        let light = launch("-online", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        openOnline(light)
+        light.buttons["Per Link"].tap()
+        button(light, "Link erstellen").tap()
+        XCTAssertTrue(light.buttons["Link verschicken"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("93-link-grosse-schrift")
+        light.buttons["Abbrechen"].tap()
+        XCTAssertTrue(button(light, "Link erstellen").waitForExistence(timeout: 5))
+    }
+
+    /// Bei Lichess gespielte Partien ansehen, ältere nachladen, eine auswerten.
+    func testEvaluateLichessGame() throws {
+        var app = launch("-online")
+        openGames(app)
+        loadGames(app, from: "Von Lichess", shot: "94-partien-laden")
+        XCTAssertTrue(app.staticTexts["Welche Partie möchtest du auswerten?"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("95-partien-von-lichess")
+        let older = app.buttons["Ältere Partien laden"]
+        for _ in 0..<8 where !older.exists || !older.isHittable { app.swipeUp() }
+        sleep(1)
+        shoot("96-partien-von-lichess-unten")
+        older.tap()
+        XCTAssertTrue(older.waitForNonExistence(timeout: 20))
+        for _ in 0..<8 { app.swipeDown(velocity: .fast) }
+        let newest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'anna_b' AND label CONTAINS '17 Züge'"))
+        try XCTUnwrap(newest.allElementsBoundByIndex.first { $0.isHittable }).tap()
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        sleep(1)
+        shoot("97-lichess-auswertung")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(newest.firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("98-partieliste-mit-lichess")
+        app.terminate()
+
+        app = launch("-hell")
+        openGames(app)
+        loadGames(app, from: "Von Lichess")
+        XCTAssertTrue(app.buttons["Bei Lichess anmelden"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("99-hell-lichess-anmelden")
+    }
+
+    private func openGames(_ app: XCUIApplication) {
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        let all = app.buttons["Alle"]
+        for _ in 0..<4 where !all.exists || all.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        all.tap()
+        XCTAssertTrue(app.buttons["Partien laden"].waitForExistence(timeout: 5))
+    }
+
+    private func loadGames(_ app: XCUIApplication, from source: String, shot: String? = nil) {
+        app.buttons["Partien laden"].tap()
+        XCTAssertTrue(app.buttons[source].waitForExistence(timeout: 5))
+        if let shot {
+            sleep(1)
+            shoot(shot)
+        }
+        app.buttons[source].tap()
+    }
+
     /// Zufallsgegner suchen, abbrechen, noch einmal suchen, Partie verlassen, fortsetzen und aufgeben.
     func testOnlineAgainstAStranger() throws {
         let app = launch("-online", "-herausforderung", "-hell")
@@ -386,10 +470,10 @@ final class CompanionUITests: XCTestCase {
         shoot("85-start-nach-dem-laden")
         app.swipeUp()
         app.buttons["Alle"].tap()
-        XCTAssertTrue(app.buttons["Vom Brett laden"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Partien laden"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("86-partieliste")
-        app.buttons["Vom Brett laden"].tap()
+        loadGames(app, from: "Vom Brett")
         XCTAssertTrue(app.staticTexts["Keine neue Partie auf dem Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("87-keine-neue-partie")
@@ -402,7 +486,7 @@ final class CompanionUITests: XCTestCase {
         let all = app.buttons["Alle"]
         for _ in 0..<4 where !all.exists || all.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         all.tap()
-        app.buttons["Vom Brett laden"].tap()
+        loadGames(app, from: "Vom Brett")
         XCTAssertTrue(app.staticTexts["Verbinde zuerst dein Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("88-hell-ohne-brett")

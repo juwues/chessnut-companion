@@ -51,15 +51,22 @@ struct OnlineGameView: View {
 
     @ViewBuilder private var choices: some View {
         @Bindable var settings = model.settings
-        let isStranger = settings.onlineFriend == nil
+        let isStranger = settings.onlineRival == .stranger
         if let lobby = model.lobby { OpenOffers(lobby: lobby) }
         Group {
-            NewGameQuestion(text: "Gegen wen?") { OpponentRow() }
+            NewGameQuestion(text: "Gegen wen?") {
+                OpponentRow()
+                if settings.onlineRival == .link {
+                    Text("Du bekommst einen Link zum Verschicken. Wer ihn zuerst annimmt, spielt gegen dich.")
+                        .foregroundStyle(Color.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             VStack(alignment: .leading, spacing: 8) {
                 OptionList {
                     if !isStranger { ChoiceRow(title: "Deine Farbe", options: SideChoice.online, selection: $settings.onlineSide) { $0.title } }
                     TimeControlRow(selection: timeControl, options: TimeControl.presets.filter { $0.isAllowedOnline(withStranger: isStranger) })
-                    ToggleRow(title: "Gewertet", detail: "Ändert deine Wertung bei Lichess", isOn: $settings.playsRated)
+                    ToggleRow(title: "Gewertet", detail: ratedHint, isOn: $settings.playsRated)
                 }
                 Text("Coach und Tipps sind online aus, denn Lichess verbietet Hilfe. Auswerten kannst du danach.")
                     .font(.footnote)
@@ -72,31 +79,48 @@ struct OnlineGameView: View {
         .opacity(isWaiting ? 0.4 : 1)
     }
 
+    private var ratedHint: String {
+        // Ungewertet kann den Link auch jemand ohne Konto annehmen.
+        model.settings.onlineRival == .link ? "Dafür braucht auch dein Gegner ein Konto" : "Ändert deine Wertung bei Lichess"
+    }
+
     private var timeControl: Binding<TimeControl?> {
         Binding { model.settings.onlineChoice } set: { if let new = $0 { model.settings.onlineTimeControl = new } }
     }
 }
 
-extension AppSettings {
-    /// `nil`: jemand aus der Suche. Ohne Namen ist das vorgewählt, dann geht es ohne Tippen los.
-    var onlineFriend: String? { playsStrangers || friendName.isEmpty ? nil : friendName }
-    /// Zufallsgegner gibt es nur mit längerer Bedenkzeit. Die eigene Wahl bleibt für Freunde erhalten.
-    var onlineChoice: TimeControl { onlineTimeControl.isAllowedOnline(withStranger: onlineFriend == nil) ? onlineTimeControl : .onlineStandard }
+enum OnlineRival: Equatable {
+    case stranger, link
+    case friend(String)
 }
 
-/// Zufallsgegner, die letzten Gegner und ein neuer Name nebeneinander.
+extension AppSettings {
+    var onlineRival: OnlineRival {
+        switch onlineWay {
+        case .seek: .stranger
+        case .link: .link
+        // Ohne Namen ist die Suche vorgewählt, dann geht es ohne Tippen los.
+        case .name: friendName.isEmpty ? .stranger : .friend(friendName)
+        }
+    }
+    /// Zufallsgegner gibt es nur mit längerer Bedenkzeit. Die eigene Wahl bleibt für Freunde erhalten.
+    var onlineChoice: TimeControl { onlineTimeControl.isAllowedOnline(withStranger: onlineRival == .stranger) ? onlineTimeControl : .onlineStandard }
+}
+
+/// Zufallsgegner, jemand per Link, die letzten Gegner und ein neuer Name nebeneinander.
 private struct OpponentRow: View {
     @Environment(AppModel.self) private var model
     @State private var isTyping = false
     @State private var typed = ""
 
     var body: some View {
-        let chosen = model.settings.onlineFriend
+        let chosen = model.settings.onlineRival
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 12) {
-                PersonTile(name: "Zufall", isSelected: chosen == nil) { model.settings.playsStrangers = true } face: { Image(systemName: "shuffle") }
+                PersonTile(name: "Zufall", isSelected: chosen == .stranger) { model.settings.onlineWay = .seek } face: { Image(systemName: "shuffle") }
+                PersonTile(name: "Per Link", isSelected: chosen == .link) { model.settings.onlineWay = .link } face: { Image(systemName: "link") }
                 ForEach(friends, id: \.self) { friend in
-                    PersonTile(name: friend, isSelected: chosen == friend) { choose(friend) } face: { Text(friend.prefix(1).uppercased()) }
+                    PersonTile(name: friend, isSelected: chosen == .friend(friend)) { choose(friend) } face: { Text(friend.prefix(1).uppercased()) }
                 }
                 PersonTile(name: "Name") {
                     typed = ""
@@ -132,7 +156,7 @@ private struct OpponentRow: View {
 
     private func choose(_ friend: String) {
         model.settings.friendName = friend
-        model.settings.playsStrangers = false
+        model.settings.onlineWay = .name
     }
 }
 
@@ -190,19 +214,24 @@ struct OnlineStart: View {
                     subtitle: "Ein kostenloses Konto genügt", symbol: "chevron.right") { model.signInToLichess() }
                 .disabled(model.isSigningIn)
         } else if let wait = model.lobby?.wait {
-            HStack(spacing: 12) {
-                ProgressView()
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(wait.text).font(.headline).lineLimit(2)
-                    Text("Lass die App offen.").font(.subheadline).foregroundStyle(Color.inkMuted)
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    ProgressView()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(wait.text).font(.headline).lineLimit(2)
+                        Text(wait.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Abbrechen") { model.lobby?.cancel() }.buttonStyle(.compact).fixedSize()
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Abbrechen") { model.lobby?.cancel() }.buttonStyle(.compact).fixedSize()
+                .padding(16)
+                .panel()
+                .accessibilityElement(children: .contain)
+                if let link = wait.link {
+                    ShareLink(item: link, message: Text(invitation)) { Text("Link verschicken") }.buttonStyle(.primary)
+                }
             }
-            .padding(16)
-            .panel()
-            .accessibilityElement(children: .contain)
         } else {
             VStack(spacing: 12) {
                 if let notice = model.lobby?.notice {
@@ -219,13 +248,24 @@ struct OnlineStart: View {
         }
     }
 
+    /// Begleittext zum Link in der Nachricht.
+    private var invitation: String {
+        let settings = model.settings
+        return "Spiel mit mir eine Partie Schach, \(Optional(settings.onlineChoice).title). " + (settings.playsRated ? "Du brauchst ein Konto bei Lichess." : "Der Browser genügt.")
+    }
+
     @ViewBuilder private var start: some View {
         let settings = model.settings
-        if let friend = settings.onlineFriend {
+        switch settings.onlineRival {
+        case .friend(let friend):
             MainBar(piece: Piece(.white, .knight), title: "\(friend) herausfordern", subtitle: Optional(settings.onlineChoice).title) {
                 model.lobby?.challenge(friend, settings.onlineChoice, isRated: settings.playsRated, side: settings.onlineSide.fixed())
             }
-        } else {
+        case .link:
+            MainBar(piece: Piece(.white, .knight), title: "Link erstellen", subtitle: Optional(settings.onlineChoice).title) {
+                model.lobby?.invite(settings.onlineChoice, isRated: settings.playsRated, side: settings.onlineSide.fixed())
+            }
+        case .stranger:
             MainBar(piece: Piece(.white, .knight), title: "Gegner suchen", subtitle: "Farbe wird gelost") {
                 model.lobby?.seek(settings.onlineChoice, isRated: settings.playsRated)
             }

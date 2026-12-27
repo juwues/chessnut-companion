@@ -43,46 +43,39 @@ struct BoardImportView: View {
         switch run.state {
         case .idle where !isConnected:
             VStack(alignment: .leading, spacing: 24) {
-                message("Verbinde zuerst dein Brett", "Dann siehst du, ob darauf Partien liegen.")
+                WindowMessage("Verbinde zuerst dein Brett", "Dann siehst du, ob darauf Partien liegen.")
                 BoardStatusRow().padding(16).panel()
                 recordingHelp
             }
         case .idle where stored == 0:
             VStack(alignment: .leading, spacing: 24) {
-                message("Keine Partie auf dem Brett", "Alles, was du ohne die App spielst und dort speicherst, erscheint hier.")
+                WindowMessage("Keine Partie auf dem Brett", "Alles, was du ohne die App spielst und dort speicherst, erscheint hier.")
                 recordingHelp
             }
         case .idle:
             VStack(alignment: .leading, spacing: 24) {
-                message(storedTitle, storedText)
+                WindowMessage(storedTitle, storedText)
                 if stored > 1 { olderChoice }
             }
         case .running(let game, let total):
             VStack(alignment: .leading, spacing: 16) {
-                message(total == 1 ? "Die Partie wird geladen" : "Partie \(game) von \(total) wird geladen", "Lass das Brett so lange eingeschaltet.")
+                WindowMessage(total == 1 ? "Die Partie wird geladen" : "Partie \(game) von \(total) wird geladen", "Lass das Brett so lange eingeschaltet.")
                 ProgressView(value: Double(game - 1) + 0.5, total: Double(total)).tint(Color.active).accessibilityLabel("Fortschritt")
             }
         case .done:
             VStack(alignment: .leading, spacing: 16) {
-                message(doneTitle, doneText)
+                WindowMessage(doneTitle, doneText)
                 loadedGames
                 if run.older > 0 { olderChoice.padding(.top, 8) }
             }
         case .failed(let problem):
             VStack(alignment: .leading, spacing: 16) {
-                message("Das hat nicht ganz geklappt", problem.text)
+                WindowMessage("Das hat nicht ganz geklappt", problem.text)
                 if !run.games.isEmpty {
                     Text("Schon geladen").font(.headline)
                     loadedGames
                 }
             }
-        }
-    }
-
-    private func message(_ title: String, _ text: String?) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            if let text { Text(text).foregroundStyle(Color.inkMuted) }
         }
     }
 
@@ -145,13 +138,7 @@ struct BoardImportView: View {
 
     @ViewBuilder private var loadedGames: some View {
         if !run.games.isEmpty {
-            VStack(spacing: 0) {
-                ForEach(run.games) { record in
-                    GameLink(record: record, showsChevron: true) { dismiss() }
-                    if record.id != run.games.last?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
-                }
-            }
-            .panel()
+            LoadedGames(games: run.games) { _ in dismiss() }
         }
     }
 
@@ -176,11 +163,7 @@ struct BoardImportView: View {
     private func load() { model.importGames(includingOlder: includesOlder) }
 
     private func bar(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.primary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .bottomBar()
+        Button(title, action: action).windowAction()
     }
 }
 

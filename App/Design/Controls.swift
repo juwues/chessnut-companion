@@ -164,6 +164,34 @@ struct AnswerButtons<Content: View>: View {
     }
 }
 
+/// Worum es in einem Fenster gerade geht, mit einem Satz dazu.
+struct WindowMessage: View {
+    var title: String
+    var text: String?
+
+    init(_ title: String, _ text: String? = nil) {
+        self.title = title
+        self.text = text
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            if let text { Text(text).foregroundStyle(Color.inkMuted) }
+        }
+    }
+}
+
+extension Button {
+    /// Hauptaktion am unteren Rand eines Fensters.
+    func windowAction() -> some View {
+        buttonStyle(.primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .bottomBar()
+    }
+}
+
 /// Was man selten ändert, in einer Fläche: je Zeile links der Name, rechts der aktuelle Wert.
 struct OptionList<Content: View>: View {
     @ViewBuilder var content: Content
