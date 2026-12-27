@@ -76,7 +76,7 @@ private actor CountingCoach: ChessCoach {
     private func session(_ coach: (any ChessCoach)?, onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws -> ReviewSession {
         let record = GameRecord(opponent: .maia(.small, elo: 1200), playerSide: .white,
                                 moves: ["f2f3", "e7e5", "g2g4", "d8h4"].map { ChessMove(uci: $0)! }, outcome: .win(.black, .checkmate))
-        return try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach, onChange: onChange)
+        return try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach, onChange: { onChange($0.record) })
     }
 
     /// Großzügig, weil alle Tests gleichzeitig laufen und sich den Hauptthread teilen.
@@ -113,7 +113,7 @@ private actor CountingCoach: ChessCoach {
             return GameRecord(try #require(BoardRecording(placements).games().first), importedAt: .now)
         }
         var saved: GameRecord?
-        let open = try ReviewSession(record: recorded("f2f3 e7e5 g2g4"), reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: nil) { saved = $0 }
+        let open = try ReviewSession(record: recorded("f2f3 e7e5 g2g4"), reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: nil) { saved = $0.record }
         open.startReview()
         await wait { open.state == .done }
         #expect(open.canEnterOutcome && open.verdict?.story == .openWorse)
@@ -179,7 +179,7 @@ private actor CountingCoach: ChessCoach {
         let coach = CountingCoach()
         let moves = ["f2f3", "e7e5", "g2g4", "d8h4"].compactMap(ChessMove.init(uci:))
         let record = GameRecord(opponent: nil, playerSide: .white, moves: moves, outcome: .win(.black, .checkmate))
-        let session = try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach) { saved = $0 }
+        let session = try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach) { saved = $0.record }
         session.startReview()
         while session.state != .done { try await Task.sleep(for: .milliseconds(5)) }
         #expect(session.side == .white)

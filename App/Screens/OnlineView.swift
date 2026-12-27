@@ -54,7 +54,7 @@ struct OnlineSetup: View {
             VStack(spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     SegmentedChoice(options: [false, true], selection: $settings.playsStrangers) { $0 ? "Zufallsgegner" : "Freund" }
-                    if !isStranger { FriendField(name: $settings.friendName, friends: model.onlineFriends) }
+                    if !isStranger { FriendField(name: $settings.friendName, friends: model.gameLibrary.records.friends) }
                 }
                 if !isStranger { SideRow() }
                 TimeControlRow(selection: timeControl, options: TimeControl.presets.filter { $0.isAllowedOnline(withStranger: isStranger) })
