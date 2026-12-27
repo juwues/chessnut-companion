@@ -624,7 +624,7 @@ final class CompanionUITests: XCTestCase {
         for _ in 0..<6 where next.exists {
             next.tap()
             // Wer selbst ziehen soll, bekommt das ganze Brett.
-            if app.buttons["Zeig mir die Lösung"].waitForExistence(timeout: 1) { isRaised = false }
+            if app.buttons["Zeig die Lösung"].waitForExistence(timeout: 1) { isRaised = false }
             guard better.waitForExistence(timeout: 2) else { continue }
             XCTAssertEqual(card.label, isRaised ? "Ganzes Brett zeigen" : "Mehr Platz zum Lesen")
             isRaised = true
@@ -654,31 +654,38 @@ final class CompanionUITests: XCTestCase {
     func testSolveMistakes() throws {
         let app = launch("-falle")
         openReview(app)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Ich zeige dir zwei Fehler'")).firstMatch.exists)
+        // Ob der erste Fehler auch eine verpasste Chance war, hängt an einem Grenzfall des Gegners.
+        let outlook = NSPredicate(format: "label CONTAINS 'zwei Fehler' OR label CONTAINS 'eine verpasste Chance'")
+        XCTAssertTrue(app.staticTexts.matching(outlook).firstMatch.exists)
         shoot("110-fehler-uebersicht")
         app.buttons["Mit dem Coach durchgehen"].tap()
-        let solution = app.buttons["Zeig mir die Lösung"], hint = app.buttons["Gib mir einen Hinweis"], again = app.buttons["Ich versuche es noch einmal"]
+        let solution = app.buttons["Zeig die Lösung"], hint = app.buttons["Gib mir einen Tipp"], again = app.buttons["Noch ein Versuch"]
         XCTAssertTrue(solution.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Ab hier weiterspielen"].exists)
         // Erst zieht noch der Gegner.
         sleep(2)
         shoot("111-fehler-suchen")
         waitForPiece(app, "f3", "weißer Springer")
-        tapSquare(app, "d1")
+        // Die Antworten sind immer zu sehen, ohne dass man rollt.
+        let bar = app.buttons["Nächstes Highlight"]
+        XCTAssertLessThan(solution.frame.maxY, bar.frame.minY)
+        tapSquare(app, "f3")
         shoot("111b-fehler-figur-gewaehlt")
-        tapSquare(app, "e2")
-        waitForPiece(app, "e2", "weiße Dame")
+        tapSquare(app, "d4")
+        waitForPiece(app, "d4", "weißer Springer")
         XCTAssertTrue(again.waitForExistence(timeout: 30))
         sleep(1)
         shoot("112-fehler-falsch")
+        XCTAssertLessThan(again.frame.maxY, bar.frame.minY)
         again.tap()
-        waitForPiece(app, "d1", "weiße Dame")
+        waitForPiece(app, "f3", "weißer Springer")
         XCTAssertFalse(again.waitForExistence(timeout: 1))
         hint.tap()
         sleep(1)
-        shoot("113-fehler-hinweis")
+        shoot("113-fehler-tipp")
         XCTAssertFalse(hint.exists)
-        play(app, "f3", "d4", "weißer Springer")
+        XCTAssertLessThan(solution.frame.maxY, bar.frame.minY)
+        play(app, "f3", "e5", "weißer Springer")
         let flaw = app.buttons["Was ging bei meinem Zug schief?"]
         XCTAssertTrue(flaw.waitForExistence(timeout: 30))
         XCTAssertFalse(solution.exists)
@@ -687,13 +694,13 @@ final class CompanionUITests: XCTestCase {
         let next = app.buttons["Nächstes Highlight"]
         for _ in 0..<4 where flaw.frame.maxY > next.frame.minY - 16 { app.swipeUp(velocity: .slow) }
         flaw.tap()
-        waitForPiece(app, "e5", "weißer Springer")
+        waitForPiece(app, "f7", "weißer Läufer")
         sleep(2)
         shoot("115-fehler-erklaert")
 
-        // Beim nächsten Fehler liegt die Karte wieder unten.
-        next.tap()
-        XCTAssertTrue(solution.waitForExistence(timeout: 5))
+        // Beim nächsten Fehler liegt die Karte wieder unten. Dazwischen kann noch eine kleine Verbesserung liegen.
+        for _ in 0..<3 where !solution.waitForExistence(timeout: 3) { next.tap() }
+        let place = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9] von [0-9]'")).firstMatch.label
         sleep(2)
         XCTAssertEqual(app.buttons["karte"].label, "Mehr Platz zum Lesen")
         solution.tap()
@@ -721,11 +728,14 @@ final class CompanionUITests: XCTestCase {
         shoot("120-weiterspielen-ergebnis")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Mit dem Coach"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["2 von 3"].exists || app.staticTexts["2 von 2"].exists)
+        XCTAssertTrue(app.staticTexts[place].exists)
         sleep(1)
         shoot("121-weiterspielen-zurueck")
         // Zurückgeblättert bleibt der gelöste Fehler gelöst.
-        app.buttons["Zurück"].tap()
+        for _ in 0..<3 where !app.staticTexts["1 von \(place.suffix(1))"].exists {
+            app.buttons["Zurück"].tap()
+            sleep(1)
+        }
         XCTAssertTrue(flaw.waitForExistence(timeout: 5))
         XCTAssertFalse(solution.exists)
     }
@@ -735,7 +745,7 @@ final class CompanionUITests: XCTestCase {
         let app = launch("-falle", "-hell", "-boardMoves", "e2e4", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openReview(app)
         app.buttons["Mit dem Coach durchgehen"].tap()
-        XCTAssertTrue(app.buttons["Zeig mir die Lösung"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Zeig die Lösung"].waitForExistence(timeout: 5))
         sleep(2)
         shoot("122-hell-fehler-suchen")
         let board = app.buttons["Ich probiere es am Brett"]
@@ -794,18 +804,19 @@ final class CompanionUITests: XCTestCase {
         let app = launch("-falle")
         openReview(app)
         app.buttons["Mit dem Coach durchgehen"].tap()
-        let solution = app.buttons["Zeig mir die Lösung"], again = app.buttons["Ich versuche es noch einmal"]
+        let solution = app.buttons["Zeig die Lösung"], again = app.buttons["Noch ein Versuch"]
         XCTAssertTrue(solution.waitForExistence(timeout: 5))
         sleep(3)
-        tapSquare(app, "d1")
-        tapSquare(app, "e2")
+        tapSquare(app, "f3")
+        tapSquare(app, "d4")
         XCTAssertTrue(again.waitForExistence(timeout: 30))
         sleep(2)
-        again.tap()
+        // Ein Tipp aufs Brett genügt für den nächsten Versuch.
+        tapSquare(app, "d4")
         sleep(2)
-        app.buttons["Gib mir einen Hinweis"].tap()
+        app.buttons["Gib mir einen Tipp"].tap()
         sleep(2)
-        let knight = app.descendants(matching: .any)["feld-f3"], target = app.descendants(matching: .any)["feld-d4"]
+        let knight = app.descendants(matching: .any)["feld-f3"], target = app.descendants(matching: .any)["feld-e5"]
         knight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
         let flaw = app.buttons["Was ging bei meinem Zug schief?"]
@@ -813,8 +824,8 @@ final class CompanionUITests: XCTestCase {
         sleep(2)
         if flaw.isHittable { flaw.tap() }
         sleep(2)
-        app.buttons["Nächstes Highlight"].tap()
-        XCTAssertTrue(solution.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !solution.waitForExistence(timeout: 3) { app.buttons["Nächstes Highlight"].tap() }
+        XCTAssertTrue(solution.exists)
         sleep(3)
         solution.tap()
         sleep(3)

@@ -89,11 +89,12 @@ struct Demo {
         e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8
         """.split(separator: " ").compactMap { ChessMove(uci: String($0)) }
 
-    /// Die Blackburne-Falle. Weiß, hier der Nutzer, schlägt zweimal den falschen Bauern.
+    /// Der Nutzer spielt Weiß, opfert erst einen Läufer ohne Grund und stellt dann die Dame ein. Beides ist so deutlich,
+    /// dass Stockfish es bei jeder Suchtiefe als Fehler wertet.
     static var trap: GameRecord {
-        let moves = "e2e4 e7e5 g1f3 b8c6 f1c4 c6d4 f3e5 d8g5 e5f7 g5g2 h1f1 g2e4 c4e2 d4f3".split(separator: " ").compactMap { ChessMove(uci: String($0)) }
+        let moves = "e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 h2h3 g4h5 b1c3 h7h6 c4f7 h5f7 d2d4 e5d4 d1d4 b8c6 d4c4 f7c4 b2b3 c4f7".split(separator: " ").compactMap { ChessMove(uci: String($0)) }
         return GameRecord(startedAt: Date(timeIntervalSince1970: 1_797_600_000), opponent: .maia(.small, elo: 1500), playerSide: .white, moves: moves,
-                          outcome: .win(.black, .checkmate))
+                          outcome: .win(.black, .resignation))
     }
 
     /// Neueste zuletzt: erst eine Partie bis zum Matt, dann eine, bei der das Ergebnis offen ist.

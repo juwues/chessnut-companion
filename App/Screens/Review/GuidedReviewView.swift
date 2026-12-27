@@ -85,6 +85,10 @@ struct GuidedReviewView: View {
                 if showsBoard {
                     ReviewBoard(session: session, scene: scene, lit: search?.isOnBoard == true ? model.hub.litSquares : [],
                                 legalMoves: { search?.legalMoves(from: $0) ?? [] }, onMove: search == nil ? nil : { search?.play($0) })
+                        .overlay {
+                            // Nach einem Fehlversuch genügt es, wieder aufs Brett zu tippen.
+                            if let search, search.isRejected { Color.clear.contentShape(Rectangle()).onTapGesture { search.retry() } }
+                        }
                 }
             } content: {
                 // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.

@@ -57,7 +57,30 @@ struct SuggestedQuestion: View {
     var ask: () -> Void
 
     var body: some View {
-        Button(action: ask) {
+        SuggestionPill(text: text, isAsked: isAsked, action: ask).padding(.leading, 48).onUserSide()
+    }
+}
+
+/// Kurze Antworten des Nutzers nebeneinander, solange sie in eine Zeile passen.
+struct SuggestedReplies<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { content }
+            VStack(alignment: .trailing, spacing: 8) { content }
+        }
+        .onUserSide()
+    }
+}
+
+struct SuggestionPill: View {
+    var text: String
+    var isAsked = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             Text(text)
                 .foregroundStyle(isAsked ? .white : Color.action)
                 .multilineTextAlignment(.leading)
@@ -70,8 +93,6 @@ struct SuggestedQuestion: View {
         .buttonStyle(PressStyle())
         .disabled(isAsked)
         .accessibilityLabel(isAsked ? "Du: \(text)" : text)
-        .padding(.leading, 48)
-        .onUserSide()
     }
 }
 

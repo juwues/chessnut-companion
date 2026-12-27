@@ -85,7 +85,8 @@ public final class Exercise {
     /// Am Brett leuchtet gleich, was zurückmuss. Danach zählt der nächste Zug, ohne dass man zum iPhone greift.
     private func returnOnBoard() { if isOnBoard { board?.update(position, playerSide: position.sideToMove) } }
 
-    private var isRejected: Bool {
+    /// Der letzte Versuch zählt nicht. Bevor es weitergeht, muss er zurück.
+    public var isRejected: Bool {
         switch state {
         case .wrong, .unchecked: true
         case .searching, .checking, .solved, .revealed: false
