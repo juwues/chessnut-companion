@@ -24,7 +24,8 @@ struct ReviewOverviewView: View {
                     // Zu zweit bleibt Weiß links, sonst tauschten beim Umschalten die Spalten.
                     let first = record.isTwoPlayer ? .white : side
                     ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
-                                    ownName: record.name(of: first), otherName: record.name(of: first.opposite))
+                                    ownName: record.name(of: first), otherName: record.name(of: first.opposite),
+                                    usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
                     DetailSection(rows: details)
                 }
             }
@@ -117,6 +118,7 @@ struct ReviewOverviewView: View {
             rows = [("Gegner", online.opponentName + (online.opponentRating.map { ", Wertung \($0)" } ?? "")),
                     ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]
         }
+        if let opening = model.progress[record.id]?.opening { rows.append(("Eröffnung", opening.text(of: record.moves.count))) }
         if let engine = record.opponent?.engine { rows.append(("Engine", engine)) }
         if let handovers = record.handovers {
             let lines = handovers.enumerated().map { index, handover in
@@ -157,6 +159,8 @@ private struct ComparisonTable: View {
     var other: SideStats
     var ownName: String
     var otherName: String
+    /// Eigener Schnitt der Partien davor. Fehlt zu zweit und solange es zu wenige sind.
+    var usual: UsualPlay?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -167,22 +171,30 @@ private struct ComparisonTable: View {
             }
             .padding(16)
             .panel()
-            Text("Genauigkeit zeigt, wie nah die Züge an den besten Zügen lagen." + (hasChances ? " Chancen sind Fehler der anderen Seite." : ""))
+            Text(explanation)
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private struct Row { var title: String; var own: String; var other: String; var lead: Double }
+    private struct Row { var title: String; var own: String; var other: String; var lead: Double; var usual: String? }
+
+    private var explanation: String {
+        ["Genauigkeit zeigt, wie nah die Züge an den besten Zügen lagen.", hasChances ? "Chancen sind Fehler der anderen Seite." : nil,
+         usual.map { "„Sonst“ ist dein Schnitt aus den \($0.games) Partien davor." }].compactMap(\.self).joined(separator: " ")
+    }
 
     private var hasChances: Bool { own.chances + other.chances > 0 }
 
     private var rows: [Row] {
         var rows = [
-            Row(title: "Genauigkeit", own: percent(own.accuracy), other: percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded()),
-            Row(title: "Bester Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded()),
-            Row(title: "Fehler", own: "\(own.errors)", other: "\(other.errors)", lead: Double(other.errors - own.errors)),
+            Row(title: "Genauigkeit", own: percent(own.accuracy), other: percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded(),
+                usual: usual.map { percent($0.accuracy) }),
+            Row(title: "Bester Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded(),
+                usual: usual.map { percent($0.bestMoveShare) }),
+            Row(title: "Fehler", own: "\(own.errors)", other: "\(other.errors)", lead: Double(other.errors - own.errors),
+                usual: usual.map { $0.errors.formatted(.number.precision(.fractionLength(0...1))) }),
         ]
         if hasChances { rows.append(Row(title: "Chancen genutzt", own: chances(own), other: chances(other), lead: 0)) }
         return rows
@@ -205,7 +217,13 @@ private struct ComparisonTable: View {
                         .frame(minHeight: 44)
                         // Einmal vollständig vorgelesen statt drei loser Zellen.
                         .accessibilityLabel(spoken(row))
-                    Text(row.own).fontWeight(row.lead > 0 ? .bold : .regular).monospacedDigit().accessibilityHidden(true)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(row.own).fontWeight(row.lead > 0 ? .bold : .regular)
+                        if let usual = row.usual { Text("sonst \(usual)").font(.footnote).foregroundStyle(Color.inkMuted) }
+                    }
+                    .monospacedDigit()
+                    .padding(.vertical, row.usual == nil ? 0 : 8)
+                    .accessibilityHidden(true)
                     Text(row.other).fontWeight(row.lead < 0 ? .bold : .regular).monospacedDigit().accessibilityHidden(true)
                 }
             }
@@ -218,6 +236,7 @@ private struct ComparisonTable: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(row.title).font(.headline)
                     value(ownName, row.own, isBold: row.lead > 0)
+                    if let usual = row.usual { value("\(ownName) sonst", usual, isBold: false) }
                     value(otherName, row.other, isBold: row.lead < 0)
                 }
                 .accessibilityElement(children: .ignore)
@@ -235,7 +254,7 @@ private struct ComparisonTable: View {
         }
     }
 
-    private func spoken(_ row: Row) -> String { "\(row.title): \(ownName) \(row.own), \(otherName) \(row.other)" }
+    private func spoken(_ row: Row) -> String { "\(row.title): \(ownName) \(row.own)\(row.usual.map { ", sonst \($0)" } ?? ""), \(otherName) \(row.other)" }
     private func percent(_ value: Double) -> String { "\(Int(value.rounded())) %" }
     private func share(_ stats: SideStats) -> Double { stats.moves == 0 ? 0 : 100 * Double(stats.bestMoves) / Double(stats.moves) }
     private func chances(_ stats: SideStats) -> String { stats.chances == 0 ? "keine" : "\(stats.chancesUsed) von \(stats.chances)" }

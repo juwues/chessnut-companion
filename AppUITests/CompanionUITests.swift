@@ -85,6 +85,71 @@ final class CompanionUITests: XCTestCase {
         shoot("05-ergebnis")
     }
 
+    /// Dritter Sieg in Folge: Frage zur Stärke, Vorsatz mit Bilanz, Erinnerung in der Revanche, Schnitt und Eröffnung in der Auswertung.
+    func testProgressAfterTheGame() throws {
+        let app = launch("-verlauf", "-partie", "e2e4,e7e5,f1c4,b8c6,d1h5,g8f6")
+        winWithMate(app)
+        XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
+        shoot("110-nach-der-partie")
+        // Die Auswertung läuft von selbst.
+        XCTAssertTrue(app.staticTexts["In dieser Partie hast du kein Matt zugelassen."].waitForExistence(timeout: 90))
+        app.swipeUp()
+        sleep(1)
+        shoot("111-vorsatz-mit-bilanz")
+        app.swipeDown()
+        button(app, "Ja, etwas schwerer").tap()
+        XCTAssertTrue(app.staticTexts["Abgemacht. Dein nächster Gegner: Hobbyspieler, Elo 1600."].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("112-staerke-vereinbart")
+        let rematch = button(app, "Revanche mit Schwarz")
+        for _ in 0..<4 where !rematch.isHittable { app.swipeUp(velocity: .slow) }
+        rematch.tap()
+        waitForStatus(app, "Dein Zug")
+        XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("113-erinnerung")
+        app.navigationBars.buttons.firstMatch.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Mattangriff ab Zug 3'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
+        for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shoot("114-partien-wiedererkennen")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Im Vergleich"].waitForExistence(timeout: 90))
+        app.swipeUp()
+        sleep(1)
+        shoot("115-eigener-schnitt")
+    }
+
+    /// Hell und mit sehr großer Schrift.
+    func testProgressLightWithLargeText() throws {
+        let app = launch("-verlauf", "-partie", "e2e4,e7e5,f1c4,b8c6,d1h5,g8f6", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        winWithMate(app)
+        for step in 1...4 {
+            sleep(1)
+            shoot("116-hell-nach-der-partie-\(step)")
+            app.swipeUp()
+        }
+        button(app, "Partie auswerten").tap()
+        XCTAssertTrue(app.buttons["Mit dem Coach durchgehen"].waitForExistence(timeout: 5))
+        sleep(1)
+        for step in 1...3 {
+            app.swipeUp()
+            sleep(1)
+            shoot("117-hell-schnitt-\(step)")
+        }
+    }
+
+    private func winWithMate(_ app: XCUIApplication) {
+        let resume = button(app, "Weiterspielen")
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "h5")
+        tapSquare(app, "f7")
+        waitForStatus(app, "Gewonnen", timeout: 5)
+    }
+
     /// Zu zweit auf einem Bildschirm, dann übernimmt der Computer, dann wieder ein Mensch, am Ende die Auswertung für beide.
     func testTwoPlayersAndHandover() throws {
         let app = launch()

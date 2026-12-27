@@ -52,6 +52,7 @@ struct GalleryView: View {
                         }
                     }
                 }
+                ResolutionSection(advice: "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann.")
                 OptionList {
                     ChoiceRow(title: "Zeile mit Menü", options: ["Maia 3", "Stockfish"], selection: $engine) { $0 }
                     ToggleRow(title: "Zeile mit Schalter", detail: "Mit kurzer Erklärung", isOn: $isOn)

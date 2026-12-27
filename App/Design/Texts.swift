@@ -1,8 +1,24 @@
+import Analysis
 import BoardLink
 import ChessDomain
 import Coach
 import EngineKit
 import PlaySession
+
+extension Opening {
+    /// `moveCount`: Halbzüge der ganzen Partie.
+    func text(of moveCount: Int) -> String {
+        knownPlies < moveCount ? "\(name), ab Zug \(knownPlies / 2 + 1) eigene Wege" : name
+    }
+}
+
+extension GameInsight {
+    /// Woran man die Partie wiedererkennt.
+    func recognition(in record: GameRecord) -> String? {
+        guard let moment else { return opening?.name }
+        return record.isTwoPlayer ? moment.text(naming: record.name(of: moment.side)) : moment.text(for: record.playerSide)
+    }
+}
 
 extension GameOutcome {
     func title(for side: Side) -> String {

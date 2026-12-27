@@ -218,6 +218,7 @@ struct ConnectBoardButton: View {
 struct GameRow: View {
     var record: GameRecord
 
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -225,6 +226,9 @@ struct GameRow: View {
         layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.title).font(.body.weight(.medium))
+                if let recognition = model.progress[record.id]?.recognition(in: record) {
+                    Text(recognition).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

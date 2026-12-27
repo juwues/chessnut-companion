@@ -6,6 +6,8 @@ import SwiftUI
 /// Der Coach während der Partie. Eine einzige Sprechblase, die mit jeder Nachricht wächst.
 struct CoachPanel: View {
     let session: GameSession
+    /// Vorsatz, an den der Coach vor dem ersten Zug erinnert.
+    var reminder: Resolution?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -20,9 +22,13 @@ struct CoachPanel: View {
                 if talk.isOpen { answers(talk).padding(.top, 8) }
             } else if session.hintFailed {
                 Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted)
+            } else if let reminder {
+                CoachBubble(title: "Dein Vorsatz") { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
+                    .transition(.opacity)
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: session.talk)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: reminder)
         .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil }
         .onChange(of: session.talk?.teaser) { _, teaser in
             if let teaser { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }

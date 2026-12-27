@@ -1,6 +1,7 @@
 import BoardLink
 import ChessDomain
 import Coach
+import EngineKit
 import PlaySession
 import SwiftUI
 
@@ -12,6 +13,8 @@ struct GameView: View {
     @State private var promotions: [ChessMove] = []
     @State private var isEnding = false
     @State private var isHandingOver = false
+    /// Nach der Partie mit dem Coach vereinbart, gilt schon für die Revanche.
+    @State private var nextOpponent: OpponentConfig?
     @State private var viewport = CGSize.zero
     @State private var rowHeight: CGFloat = 32
     @State private var coachHeight: CGFloat = 0
@@ -136,7 +139,7 @@ struct GameView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 12 } action: { _, value in isRowUnderTitle = value }
         .screen()
-        .safeAreaBar(edge: .bottom) { if session.phase == .settingUp { skipSetup } else if !session.isEnded { tools } }
+        .safeAreaBar(edge: .bottom) { bottomBar }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
@@ -296,13 +299,20 @@ struct GameView: View {
                     clockHint
                 }
                 if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
-                CoachPanel(session: session)
+                CoachPanel(session: session, reminder: reminder)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
             }
             moves
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Wer schon gezogen hat, ist in der Partie und braucht keine Erinnerung mehr.
+    private var reminder: Resolution? {
+        guard !session.isTwoPlayer, session.record.continuedFrom == nil, !showsClockHint,
+              !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
+        return model.progress.resolution()
     }
 
     private var showsClockHint: Bool { session.record.clock?.control != nil && !model.settings.hasSeenClockHint && session.talk == nil }
@@ -392,15 +402,13 @@ struct GameView: View {
     }
 
     private var result: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 16) {
             if let text = session.record.resultText {
                 Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
             }
-            MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
-                model.path = [.review(session.id)]
-            }
+            AfterGameTalk(record: model.gameLibrary[session.id] ?? session.record, nextOpponent: $nextOpponent)
             if session.record.online?.isGuest != true {
-                Button(rematchTitle) { model.rematch(of: session.record) }.buttonStyle(.secondary)
+                Button(rematchTitle) { model.rematch(of: session.record, against: nextOpponent) }.buttonStyle(.secondary)
             }
         }
     }
@@ -419,6 +427,22 @@ struct GameView: View {
     }
 
     // MARK: - Werkzeuge
+
+    @ViewBuilder private var bottomBar: some View {
+        if session.phase == .settingUp {
+            skipSetup
+        } else if case .over = session.phase {
+            // Bleibt in Reichweite, auch wenn der Coach nach der Partie noch etwas zu sagen hat.
+            MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
+                model.path = [.review(session.id)]
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .bottomBar()
+        } else if !session.isEnded {
+            tools
+        }
+    }
 
     private var tools: some View {
         HStack(spacing: 8) {

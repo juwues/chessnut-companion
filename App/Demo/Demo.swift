@@ -11,7 +11,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. Mit `-getrennt` verbindet man es erst in der App.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. Mit `-getrennt` verbindet man es erst in der App.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -24,6 +24,7 @@ struct Demo {
     var isDisconnected = false
     var hasBrokenGame = false
     var hasTrap = false
+    var hasHistory = false
     var lichess: DemoLichess?
     var secondsLeft: Double?
 
@@ -44,7 +45,7 @@ struct Demo {
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
                     isOverLimit: arguments.contains("-tageslimit"),
                     hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasBrokenGame: arguments.contains("-unlesbar"),
-                    hasTrap: arguments.contains("-falle"),
+                    hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft)
     }
 
@@ -70,7 +71,7 @@ struct Demo {
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
         }
-        model.seed(running + (showsIntro ? [] : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
+        model.seed(running + (showsIntro ? [] : hasHistory ? Self.history : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
         model.onGameStart = { [boardMoves] in
             Task {
                 for move in boardMoves {
@@ -96,6 +97,41 @@ struct Demo {
                           outcome: .win(.black, .checkmate))
     }
 
+    /// Erst dreimal in dieselbe Falle, dann zwei Siege: ergibt einen Vorsatz und einen Schnitt.
+    static var history: [GameRecord] {
+        let day = 86_400.0, base = Date(timeIntervalSince1970: 1_797_600_000)
+        let losses = (2..<5).map { index in
+            var record = GameRecord(startedAt: base - Double(index) * day, opponent: trap.opponent, playerSide: .white, moves: trap.moves, outcome: trap.outcome)
+            // Le2 lässt das Matt durch den Springer zu.
+            record.review = review(of: record, allowingMate: 12, answer: "Nf3#", accuracy: 58 + Double(index))
+            return record
+        }
+        let wins = (0..<2).map { index in
+            var record = GameRecord(startedAt: base - Double(index) * day, opponent: trap.opponent, playerSide: .white, moves: scholar, outcome: .win(.white, .checkmate))
+            record.review = review(of: record, allowingMate: 5, answer: "Qxf7#", accuracy: 84)
+            return record
+        }
+        return wins + losses
+    }
+
+    /// Jeder Zug gilt als bester, bis auf den einen, der ein Matt zulässt.
+    private static func review(of record: GameRecord, allowingMate mistake: Int, answer: String, accuracy: Double) -> GameReview? {
+        guard let game = try? record.game() else { return nil }
+        let moves = game.moves.enumerated().map { ply, move in
+            let loser = game.moves[mistake].side
+            func chance(_ ply: Int) -> Double { ply > mistake ? (move.side == loser ? 0 : 100) : 50 }
+            func score(_ ply: Int) -> Score { ply > mistake ? .mate(loser == .white ? -1 : 1) : .centipawns(0) }
+            return ReviewedMove(ply: ply, side: move.side, san: move.san, move: move.move, scoreBefore: score(ply), scoreAfter: score(ply + 1),
+                                winBefore: chance(ply), winAfter: chance(ply + 1), judgement: ply == mistake ? .blunder : .best, bestMove: nil,
+                                bestLine: ply == mistake + 1 ? [answer] : [])
+        }
+        return GameReview(moves: moves, accuracyWhite: accuracy, accuracyBlack: 100 - accuracy / 2)
+    }
+
+    private static var scholar: [ChessMove] {
+        "e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7".split(separator: " ").compactMap { ChessMove(uci: String($0)) }
+    }
+
     /// Neueste zuletzt: erst eine Partie bis zum Matt, dann eine, bei der das Ergebnis offen ist.
     static var recordings: [BoardRecording] {
         [operaGame, Array(operaGame.prefix(24))].map { moves in
@@ -109,7 +145,6 @@ struct Demo {
         let day = 86_400.0
         // Fester Tag, damit Screenshots vergleichbar bleiben.
         let base = Date(timeIntervalSince1970: 1_797_600_000)
-        let scholar = "e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7".split(separator: " ").compactMap { ChessMove(uci: String($0)) }
         var records = [
             GameRecord(startedAt: base, opponent: .maia(.small, elo: 1500), playerSide: .black, moves: operaGame, outcome: .win(.white, .checkmate)),
             GameRecord(startedAt: base - 2 * day, opponent: .maia(.small, elo: 1100), playerSide: .white, moves: scholar, outcome: .win(.white, .checkmate)),
