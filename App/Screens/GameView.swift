@@ -287,6 +287,11 @@ struct GameView: View {
         model.isReadingAloud && session.phase != .settingUp && !model.hub.isSettingUp ? session.narration : nil
     }
 
+    /// Der Schalter steht auch in den Einstellungen und weicht deshalb dem Coach, dem Aufstellen und sehr großer Schrift.
+    private var offersReadAloud: Bool {
+        model.isAtBoard && !session.isEnded && session.talk == nil && session.phase != .settingUp && !model.hub.isSettingUp && !typeSize.isAccessibilitySize
+    }
+
     private var readAloud: some View {
         @Bindable var settings = model.settings
         return Toggle(session.online == nil ? "Züge und Coach vorlesen" : "Züge vorlesen", isOn: $settings.readsAloud)
@@ -399,8 +404,7 @@ struct GameView: View {
                     .id("coach")
             }
             moves
-            // Spricht der Coach, gehört der Platz ihm. Der Schalter steht auch in den Einstellungen.
-            if model.isAtBoard, !session.isEnded, session.talk == nil { readAloud }
+            if offersReadAloud { readAloud }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
@@ -522,15 +526,18 @@ struct GameView: View {
                     tool("Aufgeben", "flag", isEnabled: online.isSynced) { isEnding = true }
                 }
                 tool("Remis anbieten", "equal", isEnabled: online.isConnected && !session.canAbort && online.asked == nil) { online.ask(for: .draw) }
-            } else if !offersTakeBack {
-                tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack) { session.takeBack() }
+            } else {
+                // Sein Platz bleibt frei, sonst schieben sich die anderen Werkzeuge darüber.
+                tool("Zurücknehmen", "arrow.uturn.backward", isEnabled: session.canTakeBack && !coachOffersTakeBack) { session.takeBack() }
+                    .opacity(coachOffersTakeBack ? 0 : 1)
+                    .accessibilityHidden(coachOffersTakeBack)
             }
             if session.hasCoach {
                 tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
             }
             tool("Drehen", "arrow.up.arrow.down", isEnabled: true) { isFlipped.toggle() }
         }
-        .animation(reduceMotion ? nil : .page, value: offersTakeBack)
+        .animation(.easeOut(duration: 0.15), value: coachOffersTakeBack)
         // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 16)
@@ -538,8 +545,7 @@ struct GameView: View {
         .bottomBar()
     }
 
-    /// Der Coach bietet es gerade selbst an.
-    private var offersTakeBack: Bool { isTalkOpen && session.talk?.kind == .mistake }
+    private var coachOffersTakeBack: Bool { isTalkOpen && session.talk?.kind == .mistake }
 
     private func tool(_ title: String, _ symbol: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         ToolButton(title: title, symbol: symbol, isEnabled: isEnabled, action: action)

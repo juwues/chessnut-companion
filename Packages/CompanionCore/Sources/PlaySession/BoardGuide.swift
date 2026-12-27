@@ -72,7 +72,7 @@ public enum BoardGuide {
             return BoardTask("\(own) schlägt \(move.to)", steps.joined(separator: " "))
         }
         steps += move.promotion.map { ["Tausch ihn dort gegen \(accusative($0, article: "ein")).", lit] }
-            ?? ["Zieh \(kind == .queen ? "sie" : "ihn") auf deinem Brett, die Felder leuchten."]
+            ?? ["Zieh \(kind == .queen ? "sie" : "ihn") nach, die Felder leuchten."]
         return BoardTask("\(own) nach \(move.to)", steps.joined(separator: " "))
     }
 

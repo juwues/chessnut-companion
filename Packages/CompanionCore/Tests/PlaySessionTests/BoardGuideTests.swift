@@ -59,11 +59,11 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
     }
 
     @Test func opponentMoves() throws {
-        #expect(try task(["e2e4", "e7e5"]) == BoardTask("Bauer e7 nach e5", "Zieh ihn auf deinem Brett, die Felder leuchten."))
-        #expect(try task(["e2e4", "e7e5", "d1h5"]) == BoardTask("Dame d1 nach h5", "Zieh sie auf deinem Brett, die Felder leuchten."))
+        #expect(try task(["e2e4", "e7e5"]) == BoardTask("Bauer e7 nach e5", "Zieh ihn nach, die Felder leuchten."))
+        #expect(try task(["e2e4", "e7e5", "d1h5"]) == BoardTask("Dame d1 nach h5", "Zieh sie nach, die Felder leuchten."))
         #expect(try task(["e2e4", "d7d5", "e4d5"]) == BoardTask("Bauer e4 schlägt d5", "Nimm den Bauern auf d5 vom Brett. Die Felder leuchten."))
-        #expect(try task(["e2e4", "f7f6", "d1h5"]) == BoardTask("Dame d1 nach h5", "Das ist Schach. Zieh sie auf deinem Brett, die Felder leuchten."))
-        #expect(try task(["f2f3", "e7e5", "g2g4", "d8h4"]) == BoardTask("Dame d8 nach h4", "Das ist Schachmatt. Zieh sie auf deinem Brett, die Felder leuchten."))
+        #expect(try task(["e2e4", "f7f6", "d1h5"]) == BoardTask("Dame d1 nach h5", "Das ist Schach. Zieh sie nach, die Felder leuchten."))
+        #expect(try task(["f2f3", "e7e5", "g2g4", "d8h4"]) == BoardTask("Dame d8 nach h4", "Das ist Schachmatt. Zieh sie nach, die Felder leuchten."))
     }
 
     @Test func specialMoves() throws {
