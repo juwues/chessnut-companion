@@ -80,9 +80,15 @@ import Testing
     }
 
     @Test func outlookCountsInWords() {
-        func outlook(_ kinds: Highlight.Kind...) -> String { LocalCoach.outlook(kinds.enumerated().map { Highlight(ply: $0, kind: $1) }) }
+        func outlook(_ kinds: Highlight.Kind..., errors: Int = 0) -> String {
+            LocalCoach.outlook(kinds.enumerated().map { Highlight(ply: $0, kind: $1) }, errors: errors)
+        }
         #expect(outlook(.mistake, .strength, .mistake) == "Ich zeige dir zwei Fehler und einen starken Zug.")
         #expect(outlook(.missedChance, .refinement, .mistake) == "Ich zeige dir einen Fehler, eine verpasste Chance und eine kleine Verbesserung.")
+        // Die Tabelle darunter zählt alle Fehler, auch die ohne eigenes Highlight.
+        #expect(outlook(.mistake, .strength, .mistake, errors: 3) == "Ich zeige dir die zwei wichtigsten Fehler und einen starken Zug.")
+        #expect(outlook(.mistake, errors: 2) == "Ich zeige dir den wichtigsten Fehler.")
+        #expect(outlook(.mistake, .missedChance, errors: 2) == "Ich zeige dir einen Fehler und eine verpasste Chance.")
         #expect(outlook() == "Mir ist kein Zug aufgefallen, über den wir sprechen müssten.")
     }
 }

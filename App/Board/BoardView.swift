@@ -45,10 +45,10 @@ struct BoardView: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height), cell = side / 8
             ZStack(alignment: .topLeading) {
-                ground(cell)
+                ground
                 // Blendet mit den Figuren, sonst wäre der nächste Zug markiert, bevor die Stellung wechselt.
                 // Die Animation hängt am festen Stapel: Mit `.id` entsteht der Inhalt neu und kennt selbst keinen Wechsel.
-                ZStack { trace(cell).id(lastMove).transition(.opacity) }
+                ZStack { trace.id(lastMove).transition(.opacity) }
                     .animation(.page, value: lastMove)
                     .zIndex(0.5)
                 pieces(cell)
@@ -81,9 +81,11 @@ struct BoardView: View {
 
     // MARK: - Ebenen
 
-    private func ground(_ cell: CGFloat) -> some View {
+    /// Rechnet mit der eigenen Größe: Wird das Brett kleiner, laufen die Felder so mit den Figuren mit, statt vorauszuspringen.
+    private var ground: some View {
         let targets = selected.map { legalMoves($0).map(\.to) } ?? []
-        return Canvas { context, _ in
+        return Canvas { context, size in
+            let cell = size.width / 8
             for square in Square.allCases {
                 let rect = self.rect(square, cell)
                 context.fill(Path(rect), with: .color(square.isLight ? .lightSquare : .darkSquare))
@@ -107,8 +109,9 @@ struct BoardView: View {
     }
 
     /// Start und Ziel des letzten Zugs. Leuchtet dort eine LED, genügt sie.
-    private func trace(_ cell: CGFloat) -> some View {
-        Canvas { context, _ in
+    private var trace: some View {
+        Canvas { context, size in
+            let cell = size.width / 8
             for square in [lastMove?.from, lastMove?.to].compactMap({ $0 }) where !lit.contains(square) {
                 context.fill(Path(rect(square, cell)), with: .color(Color(red: 0.96, green: 0.84, blue: 0.36).opacity(0.42)))
             }

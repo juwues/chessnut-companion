@@ -1,4 +1,5 @@
 import Analysis
+import BoardLink
 import ChessDomain
 import Coach
 import EngineKit
@@ -78,10 +79,10 @@ private let vague: [String: [EngineLine]] = [
 }
 
 @MainActor private func session(_ analyzer: ScriptedAnalyzer, coach: FakeCoach? = nil, isOn: Bool = true, patience: Duration = .seconds(60),
-                                coachPatience: Duration = .seconds(60)) throws -> GameSession {
+                                coachPatience: Duration = .seconds(60), board: BoardHub? = nil) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, coach: coach,
-                                  isLiveCoachOn: { _, _ in isOn }, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
+                                  isLiveCoachOn: { _, _ in isOn }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
     session.start()
     return session
 }
@@ -122,6 +123,27 @@ private let vague: [String: [EngineLine]] = [
         #expect(session.talk?.isOpen == false)
         session.play(ChessMove(uci: "b1c3")!)
         #expect(session.talk == nil)
+    }
+
+    /// Der Bildschirm zeigt, wie lange der Gegner noch wartet.
+    @Test func showsHowLongTheOpponentWaits() async throws {
+        let session = try session(ScriptedAnalyzer(queenLoss), patience: .seconds(7))
+        #expect(session.opponentPause == nil)
+        session.play(blunder)
+        await eventually { session.phase == .coachInterrupts }
+        let pause = try #require(session.opponentPause)
+        #expect(pause.lowerBound.duration(to: pause.upperBound) == .seconds(7))
+        session.openTalk()
+        #expect(session.opponentPause == nil, "Aufgeklappt wartet er ohne Frist")
+        session.closeTalk()
+        #expect(session.opponentPause == nil)
+    }
+
+    @Test func pauseEndsWithTheNextMove() async throws {
+        let session = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30))
+        session.play(blunder)
+        await eventually { session.game.moves.count == 4 }
+        #expect(session.opponentPause == nil)
     }
 
     @Test func openNudgeKeepsWaiting() async throws {
@@ -250,6 +272,39 @@ private let vague: [String: [EngineLine]] = [
         #expect(session.talk?.messages.last?.text != "Idee von Claude")
         session.showNext()
         #expect(session.talk?.messages.count == 3)
+    }
+
+    /// Spec C4: Erst die Lösung leuchtet am Brett, die Stufen davor verraten nichts.
+    @Test func onlyTheSolutionLightsUp() async throws {
+        let game = try ChessGame(moves: opening.map { ChessMove(uci: $0)! })
+        let board = SimulatedBoard(placement: game.placement)
+        let hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "b1c3 a7a6")]]), board: hub)
+        await eventually("Brett stimmt") { hub.status == .inSync && !hub.isSettingUp }
+        session.requestHint()
+        await eventually("Frage") { session.talk?.messages.count == 1 }
+        session.showNext()
+        #expect(!hub.isShowingAdvice)
+        session.showNext()
+        #expect(hub.isShowingAdvice)
+        #expect(hub.litSquares == [Square("b1")!, Square("c3")!])
+        session.closeTalk()
+        #expect(!hub.isShowingAdvice)
+        session.pause()
+    }
+
+    @Test func coachIsReadAloudAsShown() async throws {
+        let session = try session(ScriptedAnalyzer(queenLoss))
+        session.play(ChessMove(uci: "d1g4")!)
+        await eventually { session.phase == .coachInterrupts }
+        #expect(session.narration.coach == ["Schau noch einmal auf deine Dame."])
+        session.openTalk()
+        session.showNext()
+        #expect(session.narration.coach == session.talk?.messages.map(\.text))
+        session.closeTalk()
+        #expect(session.narration.coach.isEmpty)
     }
 
     /// Einmal je Partie, sonst stünde der Satz unter jedem Tipp.

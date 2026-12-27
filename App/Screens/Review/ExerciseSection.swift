@@ -2,7 +2,7 @@ import Coach
 import PlaySession
 import SwiftUI
 
-/// Der Nutzer sucht den besseren Zug selbst (C15). Wie in der Partie bleibt es bei einer Sprechblase, damit das Brett Platz behält.
+/// Der Nutzer sucht den besseren Zug selbst (C15). Der Coach sagt immer nur einen Satz, damit unter dem Brett auch die Antworten Platz haben.
 struct ExerciseSection: View {
     var exercise: Exercise
     /// Siehe `CoachFigure.former`.
@@ -20,46 +20,45 @@ struct ExerciseSection: View {
                     .accessibilityIdentifier("brettanweisung")
             }
             CoachBubble(mood: isChecking ? .thinking : .concerned, former: former) {
-                let texts = texts
-                ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
-                    CoachParagraphs(text).foregroundStyle(index == texts.count - 1 ? Color.ink : Color.inkMuted)
-                }
-                if isChecking { ThinkingDots() }
+                // Übereinander, sonst schöbe der alte Satz den neuen beim Überblenden nach unten.
+                ZStack(alignment: .topLeading) { CoachParagraphs(text).id(text).transition(.sentence) }
+                    // Beim Prüfen bleibt die Blase gleich hoch, sonst sprängen die Antworten kurz weg und wieder zurück.
+                    .opacity(isChecking ? 0 : 1)
+                    .overlay(alignment: .topLeading) { if isChecking { ThinkingDots().transition(.identity) } }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                if isRejected { SuggestedQuestion(text: "Ich versuche es noch einmal", isAsked: false) { exercise.retry() } }
-                if exercise.hint == nil {
-                    SuggestedQuestion(text: "Gib mir einen Hinweis", isAsked: false) {
-                        // Er gehört zur Lage vor dem Zug.
-                        exercise.retry()
-                        exercise.showHint()
+            VStack(alignment: .trailing, spacing: 8) {
+                SuggestedReplies {
+                    if exercise.isRejected {
+                        SuggestionPill(text: "Noch ein Versuch") { exercise.retry() }.transition(.sentence)
+                    } else if exercise.hint == nil {
+                        SuggestionPill(text: "Gib mir einen Tipp") { exercise.showHint() }.transition(.sentence)
                     }
+                    SuggestionPill(text: "Zeig die Lösung") { exercise.reveal() }
                 }
-                SuggestedQuestion(text: "Zeig mir die Lösung", isAsked: false) { exercise.reveal() }
                 if offersBoard { SuggestedQuestion(text: "Ich probiere es am Brett", isAsked: false) { exercise.moveToBoard() } }
             }
+            // Wächst die Blase darüber, rücken alte und neue Knöpfe gemeinsam.
+            .geometryGroup()
             // Bis das Urteil da ist, dauert es nur einen Moment. Die Knöpfe bleiben stehen, damit nichts springt.
             .disabled(isChecking)
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: texts)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: text)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: instruction)
     }
 
-    private var texts: [String] {
-        let task = ["Hier gab es etwas Besseres. Zieh es auf dem Brett.", exercise.hint?.text].compactMap { $0 }
-        return switch exercise.state {
-        case .wrong(_, let message): task + [message.text]
-        case .unchecked: task + ["Den Zug kann ich gerade nicht prüfen. Versuch es gleich noch einmal."]
-        case .searching, .checking, .solved, .revealed: task
+    private var text: String {
+        switch exercise.state {
+        case .wrong(_, let message): message.text
+        case .unchecked: "Den Zug kann ich gerade nicht prüfen. Versuch es gleich noch einmal."
+        case .searching, .checking, .solved, .revealed: exercise.hint?.text ?? "Zieh selbst etwas Besseres."
         }
     }
 
-    private var isChecking: Bool { if case .checking = exercise.state { true } else { false } }
-
-    private var isRejected: Bool {
+    /// Auch noch, wenn er gelöst hat: Bis die Auflösung diese Seite verdeckt, soll der alte Satz nicht wieder aufblitzen.
+    private var isChecking: Bool {
         switch exercise.state {
-        case .wrong, .unchecked: true
-        case .searching, .checking, .solved, .revealed: false
+        case .checking, .solved: true
+        case .searching, .wrong, .unchecked, .revealed: false
         }
     }
 

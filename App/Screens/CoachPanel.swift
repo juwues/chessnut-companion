@@ -9,6 +9,7 @@ struct CoachPanel: View {
     /// Vorsatz, an den der Coach vor dem ersten Zug erinnert.
     var reminder: Resolution?
 
+    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -31,7 +32,8 @@ struct CoachPanel: View {
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: reminder)
         .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil }
         .onChange(of: session.talk?.teaser) { _, teaser in
-            if let teaser { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }
+            // Wird vorgelesen, hört man es schon.
+            if let teaser, !model.isReadingAloud { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }
         }
     }
 
@@ -60,9 +62,14 @@ struct CoachPanel: View {
             .buttonStyle(PressStyle())
             .accessibilityHint("Zeigt den ganzen Hinweis")
             .accessibilityIdentifier("coach-meldung")
-            Button { session.closeTalk() } label: { Image(systemName: "xmark") }
-                .buttonStyle(.quiet)
-                .accessibilityLabel("Hinweis schließen")
+            Button { session.closeTalk() } label: {
+                Image(systemName: "xmark").frame(width: 32, height: 32).background {
+                    if let pause = session.opponentPause { CountdownRing(range: pause) }
+                }
+            }
+            .buttonStyle(.quiet)
+            .accessibilityLabel("Hinweis schließen")
+            .accessibilityHint(session.opponentPause == nil ? "" : "Dein Gegner zieht dann sofort")
         }
     }
 

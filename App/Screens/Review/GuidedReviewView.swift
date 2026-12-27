@@ -53,7 +53,13 @@ struct GuidedReviewView: View {
     private var mood: CoachMood {
         switch page.stop {
         case .start: .calm
-        case .move: page.exercise?.isOver == true ? .pleased : page.highlight?.kind.mood ?? .calm
+        case .move:
+            switch page.exercise?.state {
+            case .solved: .pleased
+            // Freuen wäre hier unpassend: Der Nutzer liest gerade, was er übersehen hat.
+            case .revealed: .calm
+            case .searching, .checking, .wrong, .unchecked, nil: page.highlight?.kind.mood ?? .calm
+            }
         case .end: .pleased
         }
     }
@@ -85,6 +91,10 @@ struct GuidedReviewView: View {
                 if showsBoard {
                     ReviewBoard(session: session, scene: scene, lit: search?.isOnBoard == true ? model.hub.litSquares : [],
                                 legalMoves: { search?.legalMoves(from: $0) ?? [] }, onMove: search == nil ? nil : { search?.play($0) })
+                        .overlay {
+                            // Nach einem Fehlversuch genügt es, wieder aufs Brett zu tippen.
+                            if let search, search.isRejected { Color.clear.contentShape(Rectangle()).onTapGesture { search.retry() } }
+                        }
                 }
             } content: {
                 // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
@@ -227,7 +237,7 @@ struct GuidedReviewView: View {
     }
 
     @ViewBuilder private func solution(_ exercise: Exercise) -> some View {
-        CoachBubble(mood: .pleased, former: page.wasSolved ? page.formerMood : .concerned) { CoachParagraphs(verdict(exercise.state) ?? "") }
+        CoachBubble(mood: mood, former: page.wasSolved ? page.formerMood : .concerned) { CoachParagraphs(verdict(exercise.state) ?? "") }
         boardSwitch
         VStack(alignment: .leading, spacing: 8) {
             ownQuestion("Was ging bei meinem Zug schief?", .flaw, isAsked: flaw != nil) {
