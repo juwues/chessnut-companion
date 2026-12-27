@@ -106,7 +106,7 @@ private struct Replies: MoveProvider {
         var record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, startFEN: fen,
                                 moves: moves.compactMap(ChessMove.init(uci:)), timeControl: control)
         if let used { record.clock = used }
-        return try GameSession(record: record, opponent: Replies(move: reply), thinkTime: .none, onChange: onChange)
+        return try GameSession(record: record, opponent: Replies(move: reply), thinkTime: .none, onChange: { onChange($0.record) })
     }
 
     private func play(_ uci: String, in session: GameSession) throws {
