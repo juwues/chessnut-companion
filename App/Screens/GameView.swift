@@ -150,7 +150,7 @@ struct GameView: View {
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves,
                           // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
-                          onMove: session.isEnded ? nil : move)
+                          onMove: session.isEnded ? nil : { move($0, $1) })
                     .boardFrame()
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
