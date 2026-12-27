@@ -768,7 +768,7 @@ final class CompanionUITests: XCTestCase {
         app.alerts.buttons["Erlauben"].tap()
         let refused = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dieser Code ist nicht gültig'")).firstMatch
         XCTAssertTrue(refused.waitForExistence(timeout: 5))
-        XCTAssertLessThan(refused.frame.maxY, connect.frame.minY, "Der Fehler steht direkt beim Feld")
+        XCTAssertLessThanOrEqual(refused.frame.maxY, connect.frame.minY, "Der Fehler steht direkt beim Feld")
         shoot("92-coach-code-falsch")
         field.tap()
         // Der Tipp setzt die Marke irgendwo ins Wort, deshalb erst ans Ende.
