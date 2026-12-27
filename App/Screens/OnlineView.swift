@@ -81,7 +81,7 @@ struct OnlineGameView: View {
 
     private var ratedHint: String {
         // Ungewertet kann den Link auch jemand ohne Konto annehmen.
-        model.settings.onlineRival == .link ? "Dafür braucht auch dein Gegner ein Konto" : "Ändert deine Wertung bei Lichess"
+        model.settings.onlineRival == .link ? "Dein Gegner braucht dann ein Konto" : "Ändert deine Wertung bei Lichess"
     }
 
     private var timeControl: Binding<TimeControl?> {
@@ -207,6 +207,7 @@ private struct OpenOffers: View {
 /// Hauptaktion am unteren Rand. Während des Wartens steht dort, worauf.
 struct OnlineStart: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if !model.canPlayOnline {
@@ -214,8 +215,10 @@ struct OnlineStart: View {
                     subtitle: "Ein kostenloses Konto genügt", symbol: "chevron.right") { model.signInToLichess() }
                 .disabled(model.isSigningIn)
         } else if let wait = model.lobby?.wait {
+            // Neben dem Knopf bliebe bei sehr großer Schrift nur Platz für einzelne Silben.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
             VStack(spacing: 12) {
-                HStack(spacing: 12) {
+                layout {
                     ProgressView()
                     VStack(alignment: .leading, spacing: 2) {
                         Text(wait.text).font(.headline).lineLimit(2)

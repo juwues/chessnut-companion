@@ -141,7 +141,7 @@ extension OnlineLobby.Wait {
     }
 
     var detail: String {
-        if case .invitation(_?) = self { "Der Link gilt eine Stunde, solange du auf diesem Bildschirm bleibst." } else { "Lass die App offen." }
+        if case .invitation(_?) = self { "Der Link gilt eine Stunde. Gehst du zurück, verfällt er." } else { "Lass die App offen." }
     }
 
     var link: URL? { if case .invitation(let link) = self { link } else { nil } }

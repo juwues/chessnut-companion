@@ -169,7 +169,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
     }
 
     private static func start(_ state: State) -> String {
-        #"{"gameId":"\#(gameID)","color":"\#(state.side.rawValue)","opponent":{"id":\#(state.opponent == guest ? "null" : "\"\(state.opponent)\""),"username":"\#(state.opponent)","rating":1475},"rated":false,"source":"\#(state.source)","speed":"rapid","variant":{"key":"standard"}}"#
+        #"{"gameId":"\#(gameID)","color":"\#(state.side.rawValue)","opponent":{"id":\#(state.opponent == guest ? "null" : "\"\(state.opponent)\""),"username":"\#(state.opponent)"\#(state.opponent == guest ? "" : #","rating":1475"#)},"rated":false,"source":"\#(state.source)","speed":"rapid","variant":{"key":"standard"}}"#
     }
 }
 #endif
