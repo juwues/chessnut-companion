@@ -1,3 +1,4 @@
+import Coach
 import EngineKit
 import PlaySession
 import SwiftUI
@@ -9,25 +10,10 @@ struct SettingsView: View {
         @Bindable var settings = model.settings
         SettingsPage(title: "Einstellungen", titleSize: .large) {
             Section {
-                BoardStatusRow().fullSeparator()
-                if model.hub.state.isConnected {
-                    Button("Trennen") { model.disconnectBoard() }.buttonStyle(.compact).fullSeparator()
-                }
-                Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
-                    .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
-                Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
-                    .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
-                Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
-                    .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
-                if model.hub.state.isConnected { BoardTestButton().buttonStyle(.compact).fullSeparator() }
-            } header: { SettingsHeader("Brett") } footer: {
-                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
-            }
-
-            Section {
+                NavigationLink(value: Route.boardSettings) { LabeledContent("Brett", value: model.hub.state.text) }
                 NavigationLink("Computer-Gegner", value: Route.opponentSettings)
                 NavigationLink("Coach", value: Route.coachSettings)
-            } header: { SettingsHeader("Partie") }
+            }
 
             Section {
                 if let name = settings.lichessName {
@@ -50,6 +36,35 @@ struct SettingsView: View {
                 }
                 Button("Einführung ansehen") { model.isShowingIntro = true }.buttonStyle(.compact)
                 NavigationLink("Lizenzen") { LicensesView() }
+            }
+        }
+    }
+}
+
+/// Verbindung zum Brett und was es während der Partie zeigt.
+struct BoardSettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        SettingsPage(title: "Brett") {
+            Section {
+                BoardStatusRow().fullSeparator()
+                if model.hub.state.isConnected {
+                    BoardTestButton().buttonStyle(.compact).fullSeparator()
+                    Button("Trennen") { model.disconnectBoard() }.buttonStyle(.compact)
+                }
+            }
+
+            Section {
+                Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
+                    .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
+                Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
+                    .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
+                Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
+                    .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
+            } footer: {
+                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
             }
         }
     }
@@ -91,42 +106,112 @@ struct OpponentSettingsView: View {
     }
 }
 
-/// Live-Coach und die Verbindung zu Claude.
+/// Live-Coach und der Zugang zur KI.
 struct CoachSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var key = ""
+    @State private var secret = ""
+    @State private var usesOwnKey = false
+    @State private var asksForConsent = false
     @State private var problem: String?
+
+    /// Womit der Nutzer sich verbinden würde.
+    private var offered: CoachAccess { usesOwnKey || !model.coachAccount.offersInvitation ? .claude : .invitation }
+
+    private var canConnect: Bool { !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         @Bindable var settings = model.settings
+        let account = model.coachAccount
         SettingsPage(title: "Coach") {
             Section { Toggle("Live-Coach", isOn: $settings.liveCoach) } footer: {
                 SettingsNote("Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen oder einfach weiterspielen. Für Partien zu zweit schaltest du ihn beim Start der Partie ein.")
             }
 
             Section {
-                if model.hasClaudeKey {
-                    LabeledContent("Claude", value: "Verbunden")
-                    Button("Trennen", role: .destructive) {
-                        problem = model.setClaudeKey("") ? nil : "Das Trennen hat nicht geklappt. Versuch es noch einmal."
-                    }
-                    .buttonStyle(.compact)
+                if let access = account.access {
+                    LabeledContent(access.title, value: "Verbunden")
+                    Button("Trennen", role: .destructive, action: disconnect).buttonStyle(.compact)
+                    if let problem { problemText(problem) }
                 } else {
-                    SecureField("Claude-API-Schlüssel", text: $key, prompt: Text("Claude-API-Schlüssel").foregroundStyle(Color.inkMuted))
-                        .textContentType(.password)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                    Button("Verbinden") {
-                        problem = model.setClaudeKey(key) ? nil : "Das Verbinden hat nicht geklappt. Versuch es noch einmal."
-                        key = ""
+                    field
+                    if let problem { problemText(problem) }
+                    Button(account.isConnecting ? "Code wird geprüft" : "Verbinden") { asksForConsent = true }
+                        .buttonStyle(.compact)
+                        .disabled(account.isConnecting || !canConnect)
+                        .fullSeparator()
+                    if account.offersInvitation {
+                        Button(usesOwnKey ? "Einladungscode verwenden" : "Eigenen Claude-Schlüssel verwenden") {
+                            usesOwnKey.toggle()
+                            secret = ""
+                            problem = nil
+                        }
+                        .buttonStyle(.quiet)
+                        .disabled(account.isConnecting)
                     }
-                    .buttonStyle(.compact)
-                    .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                if let problem { Text(problem).foregroundStyle(Color.inkMuted) }
             } header: { SettingsHeader("Erweiterte Intelligenz") } footer: {
-                SettingsNote("Claude erklärt kniffligere Stellungen, bespricht ganze Partien und beantwortet Fragen zu einzelnen Zügen. Dein Zugang bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge, Bewertungen und die angetippte Frage.")
+                SettingsNote(note(account.access ?? offered))
             }
+        }
+        // Vor dem Verbinden, damit keine Anfrage ohne Zustimmung hinausgeht und niemand mitten in der Partie gefragt wird.
+        .alert("Stellungen an die KI senden?", isPresented: $asksForConsent) {
+            Button("Nicht erlauben", role: .cancel) {}
+            Button("Erlauben") { connect() }
+        } message: {
+            Text("Stellungen, Züge und Bewertungen deiner Partien und deine Spielstärke gehen dann an \(offered.recipient). Namen sind nicht dabei.")
+        }
+    }
+
+    @ViewBuilder private var field: some View {
+        Group {
+            switch offered {
+            case .invitation:
+                TextField("Einladungscode", text: $secret, prompt: Text("Einladungscode").foregroundStyle(Color.inkMuted))
+            case .claude:
+                SecureField("Claude-API-Schlüssel", text: $secret, prompt: Text("Claude-API-Schlüssel").foregroundStyle(Color.inkMuted))
+                    .textContentType(.password)
+            }
+        }
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
+        .submitLabel(.go)
+        .onSubmit { if canConnect { asksForConsent = true } }
+        .disabled(model.coachAccount.isConnecting)
+    }
+
+    private func problemText(_ text: String) -> some View { Text(text).foregroundStyle(Color.inkMuted) }
+
+    private func note(_ access: CoachAccess) -> String {
+        let purpose = "Die KI erklärt kniffligere Stellungen, bespricht ganze Partien und beantwortet Fragen zu einzelnen Zügen."
+        return switch access {
+        case .invitation: "\(purpose) Mit einem Einladungscode geht das ohne eigenes Konto, mit einer begrenzten Zahl von Antworten am Tag."
+        case .claude: "\(purpose) Dein Schlüssel bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab."
+        }
+    }
+
+    private func connect() {
+        let access = offered
+        problem = nil
+        Task {
+            do {
+                try await model.coachAccount.connect(access, secret: secret)
+                secret = ""
+            } catch CoachError.invalidKey {
+                problem = "Dieser Code ist nicht gültig. Prüfe ihn und versuch es noch einmal."
+            } catch let error as CoachError {
+                problem = error.text
+            } catch {
+                problem = "Das Verbinden hat nicht geklappt. Versuch es noch einmal."
+            }
+        }
+    }
+
+    private func disconnect() {
+        do {
+            try model.coachAccount.disconnect()
+            problem = nil
+        } catch {
+            problem = "Das Trennen hat nicht geklappt. Versuch es noch einmal."
         }
     }
 }

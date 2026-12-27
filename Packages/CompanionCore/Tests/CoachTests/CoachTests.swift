@@ -48,8 +48,8 @@ func opening() -> ChessGame {
     try! ChessGame(moves: ["e2e4", "e7e5"].map { ChessMove(uci: $0)! })
 }
 
-func coach(_ http: FakeHTTP, key: String? = "sk-geheim") -> ClaudeCoach {
-    ClaudeCoach(apiKey: { key }, http: http, analyzer: FakeAnalyzer())
+func coach(_ http: FakeHTTP, key: String? = "sk-geheim") -> ModelCoach {
+    ModelCoach(model: ClaudeAPI(apiKey: { key }, http: http), analyzer: FakeAnalyzer())
 }
 
 let openingEvaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(35), pv: ["g1f3", "b8c6"], depth: 12)])
@@ -196,7 +196,7 @@ func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 
         #expect(result.question.text == "Was fehlt noch?")
         #expect(result.idea.text == "Denk an deine Leichtfiguren.")
         #expect(result.solution.text == "Springer nach f3 entwickelt eine Figur.")
-        // Die Zeichnung kommt aus der Engine-Variante, nicht von Claude.
+        // Die Zeichnung kommt aus der Engine-Variante, nicht vom Modell.
         #expect(result.solution.annotation.arrows.map(\.to) == [Square("f3")!])
         #expect(await http.bodyText(0).contains("Was fehlt noch?"))
     }

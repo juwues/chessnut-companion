@@ -36,6 +36,11 @@ extension GameReview {
         return (strengths + errors + refinements.map { Highlight(ply: $0.ply, kind: .refinement) }).sorted { $0.ply < $1.ply }
     }
 
+    /// Fehler und Patzer einer Seite in Partiereihenfolge. In bereits verlorener Stellung zählt keiner mehr.
+    public func errors(of side: Side) -> [ReviewedMove] {
+        moves.filter { $0.side == side && [.mistake, .blunder].contains($0.judgement) && $0.winBefore >= 5 }
+    }
+
     /// Züge mit dem größten Verlust. In bereits verlorener Stellung gibt es nichts mehr zu lernen.
     private func lessons(_ judgements: Set<MoveJudgement>, _ side: Side, _ count: Int) -> [ReviewedMove] {
         Array(moves.filter { $0.side == side && judgements.contains($0.judgement) && $0.winBefore >= 5 && $0.winLoss >= 2 }

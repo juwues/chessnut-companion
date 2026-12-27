@@ -66,6 +66,9 @@ struct CoachPanel: View {
                 .foregroundStyle(index == talk.messages.count - 1 ? Color.ink : Color.inkMuted)
                 .accessibilityIdentifier("coach-nachricht-\(index + 1)")
         }
+        if let outage = talk.outage {
+            Text(outage.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+        }
         if talk.isWaiting {
             Image(systemName: "ellipsis")
                 .font(.title2.weight(.bold))

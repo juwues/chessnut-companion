@@ -14,10 +14,10 @@ final class AppModel {
     let settings: AppSettings
     let hub: BoardHub
     let library: ModelLibrary
+    let coachAccount: CoachAccount
     let gameLibrary: GameLibrary
     var path: [Route] = []
     private(set) var session: GameSession?
-    private(set) var hasClaudeKey: Bool
     private(set) var isSigningIn = false
     var lichessProblem: String?
     /// Angemeldet und mit der Erlaubnis, dort zu spielen.
@@ -48,10 +48,12 @@ final class AppModel {
         if let demo = Demo.fromLaunchArguments() { return demo.makeModel() }
         #endif
         return AppModel(settings: AppSettings(), board: ChessnutBluetoothBoard(),
-                        directory: URL.applicationSupportDirectory.appending(path: "Companion"))
+                        directory: URL.applicationSupportDirectory.appending(path: "Companion"),
+                        coachAccount: CoachAccount(host: Bundle.main.object(forInfoDictionaryKey: "CoachHost") as? String,
+                                                   store: CoachKeychain(), http: URLSessionHTTPClient()))
     }
 
-    init(settings: AppSettings, board: any BoardConnection, directory: URL, coach: (any ChessCoach)? = nil, hasClaudeKey: Bool? = nil,
+    init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach)? = nil,
          lichess: (any HTTPClient & HTTPLineClient)? = nil) {
         self.settings = settings
         isShowingIntro = !settings.hasSeenIntro
@@ -71,7 +73,7 @@ final class AppModel {
         uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
         coachOverride = coach
         lichessOverride = lichess
-        self.hasClaudeKey = hasClaudeKey ?? (Keychain.string(for: .claudeAPIKey) != nil)
+        self.coachAccount = coachAccount
         canPlayOnline = lichess != nil || (settings.lichessName != nil && Self.lichessToken?.canPlay == true)
         gameLibrary.onFailure = { Log.failure($0, $1) }
         gameLibrary.onChange = { [weak self] in self?.uploadIfFinished($0) }
@@ -226,25 +228,7 @@ final class AppModel {
 
     // MARK: - Coach
 
-    /// `nil` ohne Schlüssel. Tipps, Live-Coach und Auswertung gibt es dann trotzdem, mit Texten aus `LocalCoach`.
-    private var coach: (any ChessCoach)? {
-        if let coachOverride { return coachOverride }
-        guard hasClaudeKey else { return nil }
-        return ClaudeCoach(apiKey: { Keychain.string(for: .claudeAPIKey) },
-                           http: URLSessionHTTPClient(), analyzer: stockfish)
-    }
-
-    /// Leerer Text entfernt den Schlüssel.
-    func setClaudeKey(_ key: String) -> Bool {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            if key.isEmpty { try Keychain.delete(.claudeAPIKey) } else { try Keychain.write(key, for: .claudeAPIKey) }
-            hasClaudeKey = !key.isEmpty
-            return true
-        } catch {
-            return false
-        }
-    }
+    private var coach: (any ChessCoach)? { coachOverride ?? coachAccount.coach(analyzer: stockfish) }
 
     // MARK: - Lichess
 

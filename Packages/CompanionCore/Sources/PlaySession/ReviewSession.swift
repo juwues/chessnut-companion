@@ -35,17 +35,17 @@ public final class ReviewSession {
     /// Wo der Nutzer in der Partie steht. Beide Analysen benutzen denselben Weg.
     public var tour: ReviewTour
     public private(set) var highlights: [Highlight]
-    /// Texte ohne Claude, auch ohne Schlüssel und ohne Netz. Kurz `nil`, solange sie im Hintergrund entstehen.
+    /// Texte des eingebauten Coachs, auch ohne Zugang zur KI und ohne Netz. Kurz `nil`, solange sie im Hintergrund entstehen.
     public private(set) var localReport: CoachReport?
 
     /// Gezeigte Stellung: Anzahl gespielter Halbzüge.
     public var ply: Int { tour.ply }
 
-    public var report: CoachReport? { claudeReport ?? localReport }
+    public var report: CoachReport? { modelReport ?? localReport }
     public private(set) var verdict: Verdict?
-    public var summary: String? { claudeReport?.summary ?? verdict?.text }
-    /// Ein Bericht in überholter Sprache zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
-    public var claudeReport: CoachReport? { record[reportFor: side].flatMap { $0.isUpToDate ? $0 : nil } }
+    public var summary: String? { modelReport?.summary ?? verdict?.text }
+    /// Vom Sprachmodell ausformuliert. Ein Bericht in überholter Sprache zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
+    public var modelReport: CoachReport? { record[reportFor: side].flatMap { $0.isUpToDate ? $0 : nil } }
 
     private let isDecidedOnBoard: Bool
     private let reviewer: GameReviewer
@@ -79,7 +79,7 @@ public final class ReviewSession {
         prepareTour()
     }
 
-    /// Zeigt dieselbe Partie aus Sicht des anderen. Gerechnet wird nichts neu, Claude nur gefragt, wenn der Coach geöffnet wird.
+    /// Zeigt dieselbe Partie aus Sicht des anderen. Gerechnet wird nichts neu, das Modell nur gefragt, wenn der Coach geöffnet wird.
     public func look(from side: Side) {
         guard record.isHuman(side), side != self.side else { return }
         self.side = side
@@ -90,7 +90,7 @@ public final class ReviewSession {
         // Was noch unterwegs ist, gilt der anderen Sicht. Eine laufende Auswertung gehört beiden und läuft weiter.
         reportTasks.forEach { $0.cancel() }
         reportTasks = []
-        reportState = claudeReport == nil ? .idle : .done
+        reportState = modelReport == nil ? .idle : .done
         prepareTour()
     }
 
@@ -133,7 +133,7 @@ public final class ReviewSession {
 
     public var shownHighlight: Highlight? { highlights.first { $0.ply == ply - 1 } }
 
-    /// Überschrift und Text des Coachs zum gezeigten Zug. Claude schreibt nur zu den Highlights.
+    /// Überschrift und Text des Coachs zum gezeigten Zug. Das Modell schreibt nur zu den Highlights.
     public var shownMoment: CoachMoment? {
         guard let move = shownMove, let review = record.review else { return nil }
         if let moment = report?.moments.first(where: { $0.ply == move.ply }) { return moment }
@@ -198,9 +198,9 @@ public final class ReviewSession {
         })
     }
 
-    /// Lässt Claude die Highlights ausformulieren. Eine schon besprochene Partie kostet keine neue Anfrage.
+    /// Lässt das Modell die Highlights ausformulieren. Eine schon besprochene Partie kostet keine neue Anfrage.
     public func requestReport() {
-        guard let coach, let review = record.review, claudeReport == nil, !highlights.isEmpty, reportState != .loading else { return }
+        guard let coach, let review = record.review, modelReport == nil, !highlights.isEmpty, reportState != .loading else { return }
         reportState = .loading
         let game = game, side = side, elo = record.referenceElo
         reportTasks.append(Task { [weak self] in
@@ -216,7 +216,7 @@ public final class ReviewSession {
         })
     }
 
-    /// Fragen, die zur Stellung nach `ply` Halbzügen etwas Neues bringen. Beantworten kann sie nur Claude.
+    /// Fragen, die zur Stellung nach `ply` Halbzügen etwas Neues bringen. Beantworten kann sie nur das Modell.
     public func questions(at ply: Int) -> [CoachQuestion] {
         guard coach != nil, let move = move(at: ply) else { return [] }
         let isOwnMistake = move.side == side && move.judgement != .best && move.judgement != .good
