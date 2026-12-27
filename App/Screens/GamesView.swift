@@ -33,7 +33,10 @@ struct GamesView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Vom Brett laden", systemImage: "square.and.arrow.down") { model.showImport() }
+                Menu("Partien laden", systemImage: "square.and.arrow.down") {
+                    Button("Vom Brett", systemImage: "checkerboard.rectangle") { model.showImport() }
+                    Button("Von Lichess", systemImage: "globe") { model.showLichessGames() }
+                }
             }
         }
         .overlay {
@@ -56,6 +59,22 @@ struct GamesView: View {
             if result.last?.title == title { result[result.count - 1].records.append(record) } else { result.append((title, [record])) }
         }
         return result
+    }
+}
+
+/// Geladene Partien in einem Fenster. Antippen schließt es und öffnet die Auswertung.
+struct LoadedGames: View {
+    var games: [GameRecord]
+    var onOpen: (GameRecord) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(games) { record in
+                GameLink(record: record, showsChevron: true) { onOpen(record) }
+                if record.id != games.last?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
+            }
+        }
+        .panel()
     }
 }
 

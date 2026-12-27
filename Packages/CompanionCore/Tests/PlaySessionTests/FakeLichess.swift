@@ -16,6 +16,7 @@ final class FakeLichess: HTTPClient, HTTPLineClient {
         var greetings: [String: [String]] = [:]
         var statuses: [String: [Int]] = [:]
         var playing = "[]"
+        var bodies: [String: [String]] = [:]
         var requests: [String] = []
         var isOffline = false
     }
@@ -31,6 +32,8 @@ final class FakeLichess: HTTPClient, HTTPLineClient {
     /// Diese Zeilen kommen bei jedem Öffnen zuerst.
     func greet(_ path: String, _ lines: String...) { state.withLock { $0.greetings[path] = lines } }
     func answer(_ path: String, _ statuses: Int...) { state.withLock { $0.statuses[path] = statuses } }
+    /// Antworten der Reihe nach, danach wieder die übliche.
+    func reply(_ path: String, _ bodies: String...) { state.withLock { $0.bodies[path] = bodies } }
     func setPlaying(_ games: String...) { state.withLock { $0.playing = "[\(games.joined(separator: ","))]" } }
     func setOffline(_ isOffline: Bool) { state.withLock { $0.isOffline = isOffline } }
     func push(_ path: String, _ line: String) { state.withLock { $0.open[path] }?.yield(line) }
@@ -52,7 +55,12 @@ final class FakeLichess: HTTPClient, HTTPLineClient {
 
     func send(_ request: URLRequest) async throws -> HTTPResponse {
         let (path, status) = try status(for: request)
-        let body = path == "/api/account/playing" ? #"{"nowPlaying":\#(state.withLock { $0.playing })}"# : #"{"ok":true}"#
+        let prepared = state.withLock { state -> String? in
+            guard let next = state.bodies[path]?.first else { return nil }
+            state.bodies[path]?.removeFirst()
+            return next
+        }
+        let body = prepared ?? (path == "/api/account/playing" ? #"{"nowPlaying":\#(state.withLock { $0.playing })}"# : #"{"ok":true}"#)
         return HTTPResponse(status: status, body: Data(body.utf8))
     }
 
@@ -83,6 +91,13 @@ final class FakeLichess: HTTPClient, HTTPLineClient {
 
     static func challenge(_ id: String, from name: String = "Anna", speed: String = "rapid", variant: String = "standard") -> String {
         #"{"type":"challenge","challenge":{"id":"\#(id)","url":"https://lichess.org/\#(id)","status":"created","challenger":{"id":"\#(name.lowercased())","name":"\#(name)","title":null,"rating":1520,"online":true},"destUser":{"id":"ich","name":"Ich","rating":1400},"variant":{"key":"\#(variant)","name":"Standard","short":"Std"},"rated":false,"speed":"\#(speed)","timeControl":{"type":"clock","limit":600,"increment":5,"show":"10+5"},"color":"random","finalColor":"white","perf":{"icon":"","name":"Rapid"}},"compat":{"bot":false,"board":true}}"#
+    }
+
+    /// Beendete Partie aus der Liste eines Kontos. `day`: Tage seit 1970.
+    static func archived(_ id: String, day: Int = 20_000, white: String = "Ich", black: String = "Anna", variant: String = "standard",
+                         moves: String = "e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#", more: String = #""status":"mate","winner":"white""#) -> String {
+        func seat(_ name: String) -> String { name.isEmpty ? "{}" : #"{"user":{"name":"\#(name)","id":"\#(name.lowercased())"},"rating":1520}"# }
+        return #"{"id":"\#(id)","rated":true,"variant":"\#(variant)","speed":"rapid","perf":"rapid","createdAt":\#(day * 86_400_000),"lastMoveAt":\#(day * 86_400_000 + 60_000),"source":"friend","players":{"white":\#(seat(white)),"black":\#(seat(black))},"moves":"\#(moves)","clock":{"initial":600,"increment":5,"totalTime":800},"clocks":[60000,60000,59000,58000,57000,56000,55000],\#(more)}"#
     }
 
     static func fields(_ moves: String, white: Int = 600_000, black: Int = 600_000, status: String = "started", more: String = "") -> String {

@@ -48,8 +48,9 @@ public struct LichessImport: Codable, Hashable, Sendable {
 enum LichessHTTP {
     static let host = URL(string: "https://lichess.org")
 
-    static func request(_ path: String, method: String = "GET", token: String? = nil, form: [(String, String)]? = nil) throws -> URLRequest {
-        guard let url = host?.appendingPathComponent(path) else { throw LichessError.invalidResponse }
+    static func request(_ path: String, method: String = "GET", token: String? = nil, query: [(String, String)] = [], form: [(String, String)]? = nil) throws -> URLRequest {
+        guard var url = host?.appendingPathComponent(path) else { throw LichessError.invalidResponse }
+        if !query.isEmpty { url.append(queryItems: query.map { URLQueryItem(name: $0.0, value: $0.1) }) }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
