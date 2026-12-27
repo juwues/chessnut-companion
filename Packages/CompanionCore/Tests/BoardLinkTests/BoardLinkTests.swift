@@ -289,6 +289,54 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         #expect(rig.moves == ["e4d5", "c6d5"])
     }
 
+    /// Schwarz könnte auf d2 schlagen. Das leere Feld b1 sieht deshalb so aus, als stünde der Springer schon dort und
+    /// Schwarz nähme ihn gerade weg.
+    @Test func liftedPieceIsNotTakenForAMoveAndItsCapture() {
+        var rig = Rig(fen: "rnbqk2r/pppppp1p/5n1b/8/4P1p1/3P1N1P/PPP2PP1/RNBQKB1R w KQkq - 0 5", player: nil)
+        rig.lift("b1")
+        rig.rest()
+        #expect(rig.moves.isEmpty)
+        #expect(rig.status == .lifted(sq("b1"), targets: [sq("d2"), sq("a3"), sq("c3")]))
+        rig.place("N", "c3")
+        #expect(rig.moves == ["b1c3"])
+    }
+
+    /// Wer eine Figur nur in der Hand hält, hat noch nicht gezogen, egal wohin sie könnte und wer dort schlagen würde.
+    @Test(arguments: [
+        "rnbqk2r/pppppp1p/5n1b/8/4P1p1/3P1N1P/PPP2PP1/RNBQKB1R w KQkq - 0 5",
+        "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+        "r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ - 0 1",
+        "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+    ])
+    func everyMoveCountsOnlyOnceThePieceStands(fen: String) throws {
+        let game = try #require(ChessGame(fen: fen))
+        for move in game.legalMoves {
+            var after = game
+            try after.play(move)
+            var rig = Rig(fen: fen, player: nil)
+            rig.lift(move.from.name)
+            if game.placement[move.to] != nil { rig.lift(move.to.name) }
+            #expect(rig.moves.isEmpty, "\(move.uci) schon beim Anheben gemeldet: \(rig.moves)")
+            rig.board = after.placement
+            rig.send()
+            rig.rest()
+            #expect(rig.moves == [move.uci])
+        }
+    }
+
+    /// Solange nur Figuren fehlen, ist offen, wer sie in der Hand hat. Erst die schlagende Figur klärt es.
+    @Test func recaptureWithAPauseAfterLiftingTheVictim() {
+        var rig = Rig(fen: "4k3/8/2p5/3p4/4P3/8/8/4K3 w - - 0 1", player: nil)
+        rig.lift("d5", settle: false)
+        rig.move("e4", "d5", settle: false)
+        rig.lift("d5")
+        #expect(rig.moves.isEmpty)
+        rig.move("c6", "d5")
+        #expect(rig.moves == ["e4d5"])
+        rig.play("e4d5")
+        #expect(rig.moves == ["e4d5", "c6d5"])
+    }
+
     @Test func threeQuickPliesAreNotGuessed() {
         var rig = Rig(player: nil)
         rig.move("e2", "e4", settle: false)

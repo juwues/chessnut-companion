@@ -202,7 +202,10 @@ public struct BoardSynchronizer: Sendable {
                     }
                 }
             }
-            if playerSide == nil, seenInSync, let move = answeredMove(board, game, legal) {
+            // Die Figur in der Hand geht vor: Könnte der Gegner auf einem ihrer Zielfelder schlagen, sähe ihr leeres Feld
+            // sonst so aus, als hätte sie dorthin gezogen und würde gerade geschlagen.
+            let inHand = seenInSync ? lift(board, game, legal, standIns) : nil
+            if playerSide == nil, seenInSync, inHand == nil, let move = answeredMove(board, game, legal) {
                 report(move, into: &outputs)
                 return outputs
             }
@@ -214,8 +217,8 @@ public struct BoardSynchronizer: Sendable {
                 }
                 return outputs
             }
-            if seenInSync, let lift = lift(board, game, legal, standIns) {
-                if case .piece(let square) = lift {
+            if let inHand {
+                if case .piece(let square) = inHand {
                     let targets = Set(legal.filter { $0.from == square }.map(\.to)).sorted()
                     show(.lifted(square, targets: targets), settings.showLegalTargets ? Set(targets) : [], into: &outputs)
                     return outputs
