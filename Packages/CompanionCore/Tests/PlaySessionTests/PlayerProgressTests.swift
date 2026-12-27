@@ -66,6 +66,21 @@ import Testing
         #expect(progress.usualPlay(before: shown)?.games == 3)
     }
 
+    // MARK: - Auswertung im Hintergrund
+
+    @Test func onlyRecentGamesThatCountAwaitReview() throws {
+        try play(day: 0, isReviewed: false)
+        #expect(progress.awaitingReview != nil)
+        for day in 1..<6 { try play(day: day) }
+        #expect(progress.awaitingReview == nil)
+        let earlier = try play(day: 6, isReviewed: false)
+        let latest = try play(day: 7, isReviewed: false)
+        try play(day: 8, moves: 6, isReviewed: false)
+        #expect(progress.awaitingReview?.id == latest.id)
+        library.update(latest.id) { $0.review = GameReview(moves: [], accuracyWhite: 80, accuracyBlack: 80) }
+        #expect(progress.awaitingReview?.id == earlier.id)
+    }
+
     // MARK: - Vorsatz
 
     @Test func resolutionFollowsTheMostFrequentPattern() async throws {
