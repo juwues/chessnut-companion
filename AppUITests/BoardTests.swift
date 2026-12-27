@@ -220,6 +220,9 @@ final class BoardTests: UITestCase {
         let all = app.buttons["Alle"]
         for _ in 0..<4 where !all.exists || all.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         all.tap()
+        XCTAssertTrue(app.buttons["Partien laden"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("88-hell-partieliste-gross")
         loadGames(app, from: "Vom Brett")
         XCTAssertTrue(app.staticTexts["Verbinde zuerst dein Brett"].waitForExistence(timeout: 5))
         sleep(1)
