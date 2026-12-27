@@ -15,6 +15,8 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
         var stream: Lines.Continuation?
         var game = ChessGame()
         var isRunning = false
+        /// Ein Link ist verschickt und noch nicht angenommen.
+        var isInviting = false
         var side = Side.white
         var opponent = "anna_b"
         var source = "friend"
@@ -36,6 +38,10 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
         let parts = (request.url?.path ?? "").split(separator: "/").map(String.init)
         switch parts.last {
         case "playing": return Self.response(#"{"nowPlaying":[\#(state.withLock { $0.isRunning ? Self.start($0) : "" })]}"#)
+        case "open": return Self.response(#"{"id":"\#(Self.gameID)","url":"https://lichess.org/game/\#(Self.gameID)"}"#)
+        case "accept" where parts.contains(Self.gameID): inviteGuest(as: request.url?.query() == "color=black" ? .black : .white)
+        case "cancel": state.withLock { $0.isInviting = false }
+        case Self.userName where parts.contains("games"): return Self.response(Self.archive(isFirstPage: request.url?.query()?.contains("until") != true))
         case "accept": begin(against: "paul_c4", side: .white, source: "friend", limit: 900_000, increment: 10_000)
         case "abort": finish("aborted")
         case "resign": finish("resign", winner: { $0.side.opposite })
@@ -85,6 +91,31 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
     private static func response(_ body: String) -> HTTPResponse { HTTPResponse(status: 200, body: Data(body.utf8)) }
 
     // MARK: - Partie
+
+    /// Jemand ohne Konto öffnet den Link.
+    private func inviteGuest(as side: Side) {
+        state.withLock { $0.isInviting = true }
+        Task {
+            try? await Task.sleep(for: .seconds(8))
+            if state.withLock({ $0.isInviting }) { begin(against: Self.guest, side: side, source: "friend") }
+        }
+    }
+
+    private static let guest = "Anonymous"
+
+    /// Die neueste Partie ist eine echte, davor liegen kurze, damit es eine zweite Seite gibt.
+    private static func archive(isFirstPage: Bool) -> String {
+        let opera = "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#"
+        let rivals = ["anna_b", "turm_und_drang", "paul_c4", "lotte_l"]
+        return (isFirstPage ? 0..<20 : 20..<23).map { index in
+            // Fester Tag, damit Screenshots vergleichbar bleiben.
+            let day = 1_797_500_000_000 - index * 86_400_000
+            let isLong = index % 3 == 0, isWhite = index % 2 == 0
+            let me = #"{"user":{"name":"\#(userName)","id":"\#(userName)"},"rating":1410}"#
+            let rival = #"{"user":{"name":"\#(rivals[index % 4])","id":"rival\#(index % 4)"},"rating":\#(1380 + index * 7)}"#
+            return #"{"id":"alt\#(10000 + index)","rated":true,"variant":"standard","speed":"rapid","createdAt":\#(day),"lastMoveAt":\#(day + 900_000),"status":"mate","source":"lobby","players":{"white":\#(isWhite ? me : rival),"black":\#(isWhite ? rival : me)},"winner":"white","moves":"\#(isLong ? opera : "e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#")","clock":{"initial":600,"increment":5,"totalTime":800}}"#
+        }.joined(separator: "\n")
+    }
 
     private func begin(against opponent: String, side: Side, source: String, limit: Int = 600_000, increment: Int = 5000) {
         state.withLock { state in
@@ -138,7 +169,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
     }
 
     private static func start(_ state: State) -> String {
-        #"{"gameId":"\#(gameID)","color":"\#(state.side.rawValue)","opponent":{"id":"\#(state.opponent)","username":"\#(state.opponent)","rating":1475},"rated":false,"source":"\#(state.source)","speed":"rapid","variant":{"key":"standard"}}"#
+        #"{"gameId":"\#(gameID)","color":"\#(state.side.rawValue)","opponent":{"id":\#(state.opponent == guest ? "null" : "\"\(state.opponent)\""),"username":"\#(state.opponent)"\#(state.opponent == guest ? "" : #","rating":1475"#)},"rated":false,"source":"\#(state.source)","speed":"rapid","variant":{"key":"standard"}}"#
     }
 }
 #endif

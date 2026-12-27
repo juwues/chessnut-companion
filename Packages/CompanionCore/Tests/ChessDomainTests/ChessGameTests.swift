@@ -95,6 +95,7 @@ private func perft(_ game: ChessGame, _ depth: Int) -> Int {
     @Test func convertsEngineLineToSan() {
         #expect(ChessGame().san(forLine: ["e2e4", "e7e5", "g1f3", "a1a8"]) == ["e4", "e5", "Nf3"])
         #expect(ChessGame().move(san: "Nf3") == ChessMove(uci: "g1f3"))
+        #expect(ChessGame().move(san: "Nf4") == nil && ChessGame().move(san: "O-O") == nil)
     }
 
     @Test func fiftyMoveClockResetsOnCapture() throws {
@@ -143,5 +144,14 @@ private func perft(_ game: ChessGame, _ depth: Int) -> Int {
         #expect(GermanNotation.display("Nbxd7+") == "Sbxd7+")
         #expect(GermanNotation.display("a8=Q#") == "a8=D#")
         #expect(GermanNotation.display("O-O") == "O-O")
+    }
+
+    /// Rochaden, mehrdeutige Springer, En passant und Umwandlung mit Schach.
+    @Test func refereedGameFromSAN() throws {
+        let sans = "e4 d5 exd5 c6 dxc6 Nf6 cxb7 Nbd7 bxa8=Q Nb6 Qxa7 g6 Nf3 Bg7 Be2 O-O O-O Nfd5 h4 g5 hxg5 h5 gxh6".split(separator: " ").map(String.init)
+        let game = try ChessGame(refereed: sans)
+        #expect(game.moves.map(\.san) == sans && game.isRefereed)
+        #expect(game.uciMoves[8] == "b7a8q" && game.uciMoves[15] == "e8g8" && game.uciMoves.last == "g5h6")
+        #expect(throws: ChessGameError.illegalMove("Ke2")) { try ChessGame(refereed: ["e4", "e5", "Ke2", "Ke7", "Ke2"]) }
     }
 }

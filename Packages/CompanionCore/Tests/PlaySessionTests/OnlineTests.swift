@@ -266,8 +266,8 @@ private final class Helper: MoveProvider, PositionAnalyzer {
     private(set) var started: [(game: OnlineGame, side: Side)] = []
     private(set) var lobby: OnlineLobby!
 
-    init() {
-        lobby = OnlineLobby(client: server.client, userName: "Ich", retryDelay: .milliseconds(10)) { [unowned self] in started.append(($0, $1)) }
+    init(invitationLifetime: Duration = .seconds(3600)) {
+        lobby = OnlineLobby(client: server.client, userName: "Ich", retryDelay: .milliseconds(10), invitationLifetime: invitationLifetime) { [unowned self] in started.append(($0, $1)) }
         lobby.open()
     }
 
@@ -365,6 +365,63 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         await eventually("Herausforderung steht") { hall.lobby.challengeID == "c1" }
         hall.lobby.cancel()
         await eventually("zurückgezogen") { hall.server.requests.contains("POST /api/challenge/c1/cancel") }
+        hall.lobby.close()
+    }
+
+    private static let link = #"{"id":"c1","url":"https://lichess.org/game/c1"}"#
+
+    @Test func invitationByLink() async throws {
+        let hall = Hall()
+        await hall.ready()
+        hall.server.reply("/api/challenge/open", Self.link)
+        hall.lobby.invite(control, isRated: false, side: .white)
+        #expect(hall.lobby.wait == .invitation(nil))
+        await eventually("Link") { hall.lobby.wait == .invitation(URL(string: "https://lichess.org/game/c1")) }
+        #expect(hall.server.requests.contains("POST /api/challenge/c1/accept"))
+        // Eine andere Partie, etwa am Computer begonnen, beendet das Warten nicht.
+        hall.event(FakeLichess.event(start: "andere"))
+        await eventually("läuft") { hall.lobby.running?.id == "andere" }
+        #expect(hall.started.isEmpty)
+        hall.event(FakeLichess.event(start: "c1"))
+        await eventually("Partie") { hall.started.map(\.game.id) == ["c1"] }
+        #expect(hall.lobby.wait == nil && hall.server.count("POST /api/challenge/c1/cancel") == 0)
+        hall.lobby.close()
+    }
+
+    /// Beim Teilen verlässt man die App. Beginnt die Partie so lange, steht sie nach der Rückkehr im neuen Strom.
+    @Test func invitationSurvivesTheBackground() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.server.reply("/api/challenge/open", Self.link)
+        hall.lobby.invite(control, isRated: false, side: nil)
+        await eventually("Link") { hall.lobby.challengeID == "c1" }
+        hall.server.close("/api/stream/event", dropped: true)
+        hall.server.greet("/api/stream/event", FakeLichess.event(start: "c1"))
+        hall.lobby.open()
+        await eventually("Partie") { hall.started.map(\.game.id) == ["c1"] }
+        hall.lobby.close()
+    }
+
+    @Test func invitationIsWithdrawn() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.server.reply("/api/challenge/open", Self.link)
+        hall.lobby.invite(control, isRated: false, side: nil)
+        await eventually("Link") { hall.lobby.challengeID == "c1" }
+        hall.lobby.close()
+        await eventually("zurückgezogen") { hall.server.count("POST /api/challenge/c1/cancel") == 1 }
+        #expect(hall.lobby.wait == nil && hall.lobby.notice == nil)
+    }
+
+    @Test func invitationExpires() async {
+        let hall = Hall(invitationLifetime: .milliseconds(20))
+        await hall.ready()
+        hall.server.reply("/api/challenge/open", Self.link)
+        hall.lobby.invite(control, isRated: false, side: nil)
+        await eventually("abgelaufen") { hall.lobby.notice == .expired }
+        hall.server.answer("/api/challenge/open", 429)
+        hall.lobby.invite(control, isRated: false, side: nil)
+        await eventually("Pause") { hall.lobby.notice == .rateLimited }
         hall.lobby.close()
     }
 

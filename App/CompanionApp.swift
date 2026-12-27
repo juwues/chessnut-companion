@@ -100,5 +100,6 @@ struct RootView: View {
             Text("Vielleicht ist auf dem iPhone kein Platz mehr frei. Die App versucht es später noch einmal.")
         }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
+        .sheet(isPresented: $model.isShowingLichessGames) { LichessGamesView() }
     }
 }
