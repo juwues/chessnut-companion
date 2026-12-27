@@ -18,6 +18,8 @@ struct GameView: View {
     /// Wer auf der großen Uhr links steht. Ohne Tausch der Nutzer.
     @State private var clockLeft: Side?
     @State private var isRowUnderTitle = false
+    /// Hier in der Partie auf „Brett verbinden“ getippt. Eine Suche, die schon seit dem Start der App läuft, bleibt unerwähnt.
+    @State private var wantsBoard = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -58,6 +60,13 @@ struct GameView: View {
                 model.leaveGame()
             }
             .onChange(of: scenePhase) { _, phase in session.setInBackground(phase == .background) }
+            .onChange(of: model.hub.state) { _, state in
+                if state.isConnected || state == .disconnected { wantsBoard = false }
+            }
+            .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
+                if isSettingUp, let boardInstruction { AccessibilityNotification.Announcement(boardInstruction).post() }
+            }
+            .sensoryFeedback(.success, trigger: model.hub.state.isConnected) { _, isConnected in isConnected }
     }
 
     private var bigClock: some View {
@@ -135,6 +144,7 @@ struct GameView: View {
                     if !session.isEnded, session.online == nil {
                         Toggle("Live-Coach", isOn: session.isTwoPlayer ? $settings.liveCoachForTwo : $settings.liveCoach).toggleStyle(.automatic)
                     }
+                    if !session.isEnded { boardSwitch }
                     if session.canHandOver { handover }
                     if let online = session.online, session.game.moves.count >= 2, !session.isEnded {
                         Button { online.ask(for: .takeback) } label: {
@@ -221,6 +231,29 @@ struct GameView: View {
         }
     }
 
+    /// Auf dem Bildschirm geht es auch mit Brett immer, deshalb wechselt man nur das Brett dazu oder weg.
+    @ViewBuilder private var boardSwitch: some View {
+        switch model.hub.state {
+        case .connected, .reconnecting:
+            Button { model.disconnectBoard() } label: {
+                Text("Brett trennen")
+                Text("und auf dem Bildschirm weiterspielen")
+                Image(systemName: "iphone")
+            }
+        default:
+            if !wantsBoard {
+                Button {
+                    wantsBoard = true
+                    model.connectBoard()
+                } label: {
+                    Text("Brett verbinden")
+                    Text("und dort weiterspielen")
+                    Image(systemName: "checkerboard.rectangle")
+                }
+            }
+        }
+    }
+
     private func playerRow(_ side: Side, isThinking: Bool) -> some View {
         HStack(spacing: 8) {
             SideDot(side: side)
@@ -268,6 +301,9 @@ struct GameView: View {
                     Button("Noch einmal") { session.retryOpponent() }.buttonStyle(.compact)
                 }
             default:
+                if session.online != nil, model.hub.state.isConnected, model.hub.isSettingUp {
+                    note("Deine Uhr läuft beim Aufstellen weiter. Leuchtende Felder stimmen noch nicht.")
+                }
                 if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
                 CoachPanel(session: session)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
@@ -278,11 +314,11 @@ struct GameView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Beim Fortsetzen: Erst wenn die Figuren stehen, geht es weiter.
-    private var setup: some View {
-        Text("Die Partie geht weiter, sobald alles richtig steht. Leuchtende Felder stimmen noch nicht.")
-            .foregroundStyle(Color.inkMuted)
-            .fixedSize(horizontal: false, vertical: true)
+    /// Beim Fortsetzen und nach dem Verbinden: Erst wenn die Figuren stehen, geht es weiter.
+    private var setup: some View { note("Die Partie geht weiter, sobald alles richtig steht. Leuchtende Felder stimmen noch nicht.") }
+
+    private func note(_ text: String) -> some View {
+        Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
     }
 
     /// Steht statt der Werkzeuge, die vor dem ersten Zug nichts bewirken.
@@ -309,7 +345,7 @@ struct GameView: View {
 
     private var boardInstruction: String? {
         guard case .connected = model.hub.state else { return nil }
-        if session.phase == .settingUp {
+        if model.hub.isSettingUp {
             return BoardGuide.setupText(for: model.hub.status, on: model.hub.livePlacement, game: session.game)
         }
         return BoardGuide.text(for: model.hub.status, game: session.game)
@@ -327,8 +363,22 @@ struct GameView: View {
                     .accessibilityIdentifier("brettanweisung")
             }
         case .reconnecting:
-            Text("Brett getrennt, verbinde neu").font(.subheadline).foregroundStyle(Color.led)
-        default: EmptyView()
+            HStack(spacing: 12) {
+                Text("Brett getrennt, verbinde neu").font(.subheadline).foregroundStyle(Color.led)
+                Spacer(minLength: 0)
+                // Beim Aufstellen steht dieser Weg schon in der Leiste unten.
+                if !session.isEnded, session.phase != .settingUp { Button("Ohne Brett weiter") { model.disconnectBoard() }.buttonStyle(.compact) }
+            }
+        case .disconnected: EmptyView()
+        case .scanning, .connecting, .bluetoothOff, .unauthorized:
+            if wantsBoard, !session.isEnded {
+                VStack(alignment: .leading, spacing: 8) {
+                    BoardStatusRow()
+                    if session.online != nil, !session.game.moves.isEmpty {
+                        note("Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter.")
+                    }
+                }
+            }
         }
     }
 

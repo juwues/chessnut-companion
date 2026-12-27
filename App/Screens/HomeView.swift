@@ -149,16 +149,12 @@ struct BoardStatusRow: View {
 
     private var button: Button<Text>? {
         switch model.hub.state {
-        case .scanning, .connecting:
-            Button("Abbrechen") {
-                model.settings.remembersBoard = false
-                model.hub.disconnect()
-            }
+        case .scanning, .connecting, .reconnecting, .bluetoothOff: Button("Abbrechen") { model.disconnectBoard() }
         case .unauthorized:
             Button("Erlauben") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
-        case .disconnected, .bluetoothOff, .connected, .reconnecting: nil
+        case .disconnected, .connected: nil
         }
     }
 }
@@ -168,10 +164,7 @@ struct ConnectBoardButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Brett verbinden") {
-            model.settings.remembersBoard = true
-            model.hub.connect()
-        }
+        Button("Brett verbinden") { model.connectBoard() }
     }
 }
 

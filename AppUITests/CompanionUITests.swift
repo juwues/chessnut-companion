@@ -821,6 +821,88 @@ final class CompanionUITests: XCTestCase {
         shoot("42-brett-steht")
     }
 
+    /// Mitten in der Partie ein Brett verbinden, aufbauen, dort ziehen, wieder trennen und auf dem Bildschirm weiterspielen.
+    func testSwitchBoardDuringTheGame() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-getrennt", "-boardMoves", "b1c3,c3b1,e2e4,d7d5,e4d5")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Brett verbinden").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("100-brett-verbinden-menue")
+        button(app, "Brett verbinden").tap()
+        XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
+        shoot("101-brett-suche")
+        waitForStatus(app, "Brett aufstellen", timeout: 10)
+        XCTAssertTrue(app.staticTexts["brettanweisung"].exists)
+        sleep(1)
+        shoot("102-brett-aufstellen")
+        waitForStatus(app, "Dein Zug", timeout: 20)
+        waitForPiece(app, "d5", "weißer Bauer", timeout: 10)
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Brett trennen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("103-brett-trennen-menue")
+        button(app, "Brett trennen").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForNonExistence(timeout: 5))
+        play(app, "b1", "c3", "weißer Springer")
+        waitForStatus(app, "Dein Zug")
+        shoot("104-ohne-brett-weiter")
+    }
+
+    /// Online läuft die Uhr beim Aufstellen weiter, darauf weist die App hin. Mit abgebrochener Suche geht es einfach weiter.
+    func testSwitchBoardOnline() throws {
+        let app = launch("-online", "-herausforderung", "-hell", "-getrennt", "-boardMoves", "b1c3,c3b1,e2e4,e7e5,g1f3")
+        openOnline(app)
+        XCTAssertTrue(app.buttons["Annehmen"].waitForExistence(timeout: 5))
+        app.buttons["Annehmen"].tap()
+        waitForStatus(app, "Dein Zug", timeout: 15)
+        play(app, "e2", "e4", "weißer Bauer")
+        waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
+        let search = app.staticTexts["Suche dein Brett"]
+        for isCancelled in [true, false] {
+            button(app, "Mehr").tap()
+            XCTAssertTrue(button(app, "Brett verbinden").waitForExistence(timeout: 5))
+            button(app, "Brett verbinden").tap()
+            XCTAssertTrue(search.waitForExistence(timeout: 4))
+            shoot("105-online-brett-suche")
+            guard isCancelled else { break }
+            button(app, "Abbrechen").tap()
+            XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+        }
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Deine Uhr läuft beim Aufstellen weiter'")).firstMatch.exists)
+        waitForStatus(app, "Dein Zug", timeout: 2)
+        sleep(1)
+        shoot("106-online-brett-aufstellen")
+        waitForPiece(app, "f3", "weißer Springer", timeout: 20)
+        waitForPiece(app, "c6", "schwarzer Springer", timeout: 10)
+        shoot("107-online-am-brett")
+    }
+
+    func testSwitchBoardWithLargeText() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-getrennt", "-boardMoves", "b1c3,c3b1,b1c3,c3b1", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let resume = button(app, "Weiterspielen")
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        waitForStatus(app, "Dein Zug")
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Brett verbinden").waitForExistence(timeout: 5))
+        button(app, "Brett verbinden").tap()
+        XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
+        shoot("108-brett-suche-grosse-schrift")
+        waitForStatus(app, "Brett aufstellen", timeout: 10)
+        sleep(1)
+        shoot("109-brett-aufstellen-grosse-schrift")
+        app.swipeUp()
+        sleep(1)
+        shoot("110-brett-aufstellen-grosse-schrift-unten")
+        button(app, "Auf dem Bildschirm weiterspielen").tap()
+        waitForStatus(app, "Dein Zug", timeout: 5)
+    }
+
     private func typeElo(_ app: XCUIApplication, _ number: String, screenshot: String? = nil) {
         button(app, "Elo").tap()
         let field = app.alerts.textFields.firstMatch

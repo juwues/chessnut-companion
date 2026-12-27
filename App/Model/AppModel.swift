@@ -101,6 +101,20 @@ final class AppModel {
         syncUploads()
     }
 
+    // MARK: - Brett
+
+    /// Verbindet von jetzt an auch bei jedem Start der App.
+    func connectBoard() {
+        settings.remembersBoard = true
+        hub.connect()
+    }
+
+    /// Trennt das Brett oder beendet die Suche danach.
+    func disconnectBoard() {
+        settings.remembersBoard = false
+        hub.disconnect()
+    }
+
     func applyBoardOptions() {
         hub.showsLegalTargets = settings.showsLegalTargets
         hub.blinksOpponentMove = settings.blinksOpponentMove

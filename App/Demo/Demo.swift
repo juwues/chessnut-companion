@@ -10,7 +10,7 @@ import PlaySession
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. Mit `-getrennt` verbindet man es erst in der App.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -19,6 +19,7 @@ struct Demo {
     var showsIntro = false
     var hasClaudeKey = false
     var hasStoredGames = false
+    var isDisconnected = false
     var lichess: DemoLichess?
     var secondsLeft: Double?
 
@@ -37,7 +38,7 @@ struct Demo {
         let secondsLeft = arguments.firstIndex(of: "-restzeit").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil }
         return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
-                    hasStoredGames: arguments.contains("-speicher"),
+                    hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft)
     }
 
@@ -45,11 +46,11 @@ struct Demo {
         let defaults = UserDefaults(suiteName: "demo") ?? .standard
         defaults.removePersistentDomain(forName: "demo")
         let settings = AppSettings(defaults: defaults)
-        settings.remembersBoard = !boardMoves.isEmpty || hasStoredGames
+        settings.remembersBoard = (!boardMoves.isEmpty || hasStoredGames) && !isDisconnected
         settings.hasSeenIntro = !showsIntro
         if lichess != nil { settings.lichessName = DemoLichess.userName }
         if isLight { settings.appearance = .light }
-        let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [])
+        let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [], searchTime: isDisconnected ? .seconds(4) : .zero)
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let model = AppModel(settings: settings, board: board, directory: folder, coach: DemoCoach(), hasClaudeKey: hasClaudeKey, lichess: lichess)
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
@@ -60,7 +61,7 @@ struct Demo {
         model.onGameStart = { [boardMoves] in
             Task {
                 for move in boardMoves {
-                    guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+                    repeat { guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return } } while !model.hub.state.isConnected
                     board.move(from: move.from, to: move.to)
                 }
             }

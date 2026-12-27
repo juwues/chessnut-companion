@@ -75,9 +75,26 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
     func disconnect() async {
         queue.async {
             self.wantsConnection = false
-            self.teardown(cancel: true)
-            self.publish(.disconnected)
+            guard self.isReady, self.desiredLEDs != .off else { return self.finishDisconnecting() }
+            // Mitten in der Partie leuchten oft noch Felder. Ohne diesen Befehl bliebe das Brett womöglich so stehen.
+            self.commands = []
+            self.pendingLEDs = ChessnutCodec.ledCommand(.off)
+            self.flush()
+            // Reicht für den Mindestabstand davor und das Senden selbst.
+            self.queue.asyncAfter(deadline: .now() + 2 * Self.writeSpacing) {
+                // Inzwischen soll es doch verbunden bleiben.
+                guard !self.wantsConnection else {
+                    self.pendingLEDs = ChessnutCodec.ledCommand(self.desiredLEDs)
+                    return self.flush()
+                }
+                self.finishDisconnecting()
+            }
         }
+    }
+
+    private func finishDisconnecting() {
+        teardown(cancel: true)
+        publish(.disconnected)
     }
 
     func setLEDs(_ pattern: LEDPattern) async {
