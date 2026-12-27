@@ -8,6 +8,8 @@ import SwiftUI
 struct ReviewOverviewView: View {
     var session: ReviewSession
     @Environment(AppModel.self) private var model
+    /// Der Coach hat hier eben noch gerechnet und geht aus dem Überlegen in sein Fazit über.
+    @State private var hasSeenAnalysis = false
 
     private var record: GameRecord { session.record }
     private var side: Side { session.side }
@@ -55,6 +57,7 @@ struct ReviewOverviewView: View {
                 ProgressView(value: progress).tint(Color.active).accessibilityLabel("Fortschritt")
             }
             .transition(.page)
+            .onAppear { hasSeenAnalysis = true }
         case .failed:
             CoachBubble(style: .large, mood: .concerned, title: result) {
                 Text("Die Auswertung ist abgebrochen.")
@@ -63,7 +66,7 @@ struct ReviewOverviewView: View {
         case .done:
             if let verdict = session.verdict {
                 VStack(alignment: .leading, spacing: 12) {
-                    CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, title: verdict.title) {
+                    CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
                         CoachParagraphs(verdict.text)
                     }
                     Text(result).font(.subheadline).foregroundStyle(Color.inkMuted)

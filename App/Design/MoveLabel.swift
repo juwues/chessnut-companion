@@ -39,7 +39,7 @@ struct MoveLabel: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(wording.text + ending).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                Text([detail, wording.notation].compactMap { $0 }.joined(separator: " · "))
+                Text([detail, wording.notation].compactMap { $0 }.joined(separator: ", "))
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(Color.inkMuted)

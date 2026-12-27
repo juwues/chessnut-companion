@@ -517,6 +517,19 @@ final class CompanionUITests: XCTestCase {
         XCTAssertLessThan(toggle.frame.maxY, next.frame.minY - 16)
         toggle.tap()
         XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
+        // Weitere feste Fragen stehen darunter. Schreiben kann man dem Coach nicht.
+        XCTAssertEqual(app.textFields.count + app.textViews.count, 0)
+        let point = app.buttons["Worauf kommt es jetzt an?"]
+        XCTAssertTrue(point.exists)
+        for _ in 0..<4 where point.frame.maxY > next.frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        shoot("10d-coach-fragen")
+        point.tap()
+        let reply = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Bring zuerst deinen König'")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        sleep(2)
+        shoot("10e-coach-antwort")
+        XCTAssertLessThan(reply.frame.maxY, next.frame.minY - 16)
+        XCTAssertFalse(point.exists, "Die Frage ist jetzt die Nachricht des Nutzers")
         // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
         var asked = 0
         for _ in 0..<6 where next.exists {
@@ -564,6 +577,10 @@ final class CompanionUITests: XCTestCase {
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
         better.tap()
         sleep(2)
+        // Eine Frage, deren Antwort erst geladen wird: denkende Blase, dann Text.
+        let point = app.buttons["Worauf kommt es jetzt an?"]
+        if next.exists { next.tap(); sleep(2) }
+        if point.exists, point.isHittable { point.tap(); sleep(3) }
         while next.exists { next.tap(); sleep(2) }
         app.buttons["Zum Abschluss"].tap()
         sleep(1)
@@ -604,6 +621,15 @@ final class CompanionUITests: XCTestCase {
         app.buttons["Coach dazuholen"].tap()
         sleep(1)
         shoot("19-analyse-mit-coach")
+        let idea = app.buttons["Was hat mein Gegner jetzt vor?"]
+        XCTAssertTrue(idea.exists)
+        for _ in 0..<4 where idea.frame.maxY > app.switches["Nur Highlights"].frame.minY { app.swipeUp(velocity: .slow) }
+        idea.tap()
+        let reply = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dein Gegner will schnell'")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        sleep(2)
+        XCTAssertLessThan(reply.frame.maxY, app.switches["Nur Highlights"].frame.minY)
+        shoot("19b-analyse-frage")
         let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade'")).firstMatch
         // Unter der festen Leiste gilt die Zeile als antippbar, der Tipp trifft aber die Leiste.
         let bar = app.switches["Nur Highlights"]
@@ -1240,6 +1266,8 @@ final class CompanionUITests: XCTestCase {
             app.launchArguments = ["-demo", "-galerie", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
             app.launch()
             XCTAssertTrue(app.staticTexts["Gut gesehen"].waitForExistence(timeout: 20))
+            // Der Coach nimmt seine Miene erst kurz nach dem Erscheinen an.
+            sleep(1)
             shoot("20-galerie-\(name)")
             app.swipeUp(velocity: .slow)
             app.swipeUp(velocity: .slow)

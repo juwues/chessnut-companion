@@ -9,7 +9,9 @@ struct AnalysisView: View {
     var session: ReviewSession
     @Environment(AppModel.self) private var model
     @State private var hasCoach = false
-    @State private var isAsking = false
+    @State private var newest: AskedQuestion?
+    /// Lage der neuesten Frage samt Antwort auf der Karte.
+    @State private var answerFrame: CGRect?
     /// Zählt nur die Knöpfe mit: Wer in der Zugtabelle tippt, soll seine Stelle dort behalten.
     @State private var page = 0
     /// Der Zug wurde zuletzt in Verlauf oder Zugtabelle gewählt. Dann bleiben beide stehen, auch wenn der Text darüber wechselt.
@@ -22,7 +24,7 @@ struct AnalysisView: View {
     var body: some View {
         let moment = hasCoach ? session.shownMoment : nil
         let focus = session.focus(ply: session.ply, moment: moment, showsBetter: false)
-        BoardDrawer(focus: focus, rows: BoardWindow.rows(for: focus), bottom: side, page: AnyHashable(page), steady: isBrowsing ? movesTop : nil) {
+        BoardDrawer(focus: focus, rows: BoardWindow.rows(for: focus), bottom: side, page: AnyHashable(page), answer: answerFrame, steady: isBrowsing ? movesTop : nil) {
             ReviewBoard(session: session, ply: session.ply, moment: moment, showsBetter: false)
         } content: {
             shownMove
@@ -37,7 +39,7 @@ struct AnalysisView: View {
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if !isAsking { TourControls(session: session, offersEveryMove: true, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: { page += 1; isBrowsing = false }) }
+            TourControls(session: session, offersEveryMove: true, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: { page += 1; isBrowsing = false })
         }
         .screen()
         .navigationTitle("Analyse")
@@ -45,6 +47,10 @@ struct AnalysisView: View {
         .onAppear {
             session.tour.highlightsOnly = model.settings.highlightsOnly
             if session.record.report != nil { hasCoach = true }
+        }
+        .onChange(of: session.ply) {
+            newest = nil
+            answerFrame = nil
         }
         // Beide Wege teilen sich den Rundgang, der nächste soll wieder vorn beginnen.
         .onDisappear { session.tour.restart() }
@@ -123,7 +129,7 @@ struct AnalysisView: View {
                 }
             case .idle, .done: EmptyView()
             }
-            QuestionSection(session: session, ply: session.ply, isAsking: $isAsking)
+            QuestionSection(session: session, ply: session.ply, newest: $newest, answerFrame: $answerFrame) { isBrowsing = false }
         }
     }
 }

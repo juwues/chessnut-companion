@@ -61,8 +61,9 @@ struct ReviewBoard: View {
     }
 
     private var annotation: BoardAnnotation {
-        if let answer = session.answers.last, answer.ply == ply, let message = answer.message { return message.annotation }
-        return moment?.message.annotation ?? .none
+        // Nicht jede Antwort zeichnet etwas ein, dann bleibt die Zeichnung zum Zug stehen.
+        let answer = session.answers.last { $0.ply == ply && $0.message != nil }?.message?.annotation ?? .none
+        return answer == .none ? moment?.message.annotation ?? .none : answer
     }
 }
 
@@ -176,58 +177,82 @@ struct TourControls: View {
     }
 }
 
-/// Rückfragen zur gezeigten Stellung, nur mit Claude.
+/// Zuletzt angetippte Frage. Nur ihrer Antwort fährt die Karte nach.
+struct AskedQuestion: Equatable {
+    var ply: Int
+    /// `nil` steht für „Was wäre besser gewesen?“, das die App selbst beantwortet.
+    var question: CoachQuestion?
+}
+
+/// Feste Fragen zum gezeigten Zug, nur mit Claude. Jede Antwort erscheint unter ihrer Frage, die übrigen bleiben darunter stehen.
 struct QuestionSection: View {
     var session: ReviewSession
-    /// Stellung, zu der die Rückfragen gehören.
+    /// Stellung, zu der die Fragen gehören.
     var ply: Int
-    /// Solange getippt wird, macht die untere Leiste Platz.
-    @Binding var isAsking: Bool
-    @State private var question = ""
-    @FocusState private var isFocused: Bool
+    @Binding var newest: AskedQuestion?
+    /// Lage der neuesten Frage samt Antwort auf der Karte.
+    @Binding var answerFrame: CGRect?
+    var onAsk: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if session.canAsk {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(session.answers.filter { $0.ply == ply }) { answer in
-                    UserBubble(text: answer.question)
-                    CoachBubble(mood: answer.message == nil && answer.error == nil ? .thinking : .calm) {
-                        if let message = answer.message {
-                            CoachParagraphs(message.text)
-                        } else if let error = answer.error {
-                            Text(error.text).foregroundStyle(Color.inkMuted)
-                        } else {
-                            ProgressView().controlSize(.small).accessibilityLabel("Coach denkt nach")
+        let questions = session.questions(at: ply)
+        if !questions.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(questions, id: \.self) { question in
+                    let answer = session.answer(to: question, at: ply)
+                    VStack(alignment: .leading, spacing: 16) {
+                        SuggestedQuestion(text: question.text, isAsked: answer != nil) { ask(question) }
+                        if let answer {
+                            reply(answer).transition(.answer)
                         }
                     }
-                }
-                HStack(spacing: 8) {
-                    TextField("Frag den Coach", text: $question, prompt: Text("Frag den Coach").foregroundStyle(Color.inkMuted), axis: .vertical)
-                        .focused($isFocused)
-                        .lineLimit(1...4)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .outlined()
-                    Button(action: ask) {
-                        Image(systemName: "arrow.up").font(.body.weight(.bold)).frame(width: 44, height: 44).tinted(in: .circle)
-                    }
-                    .buttonStyle(PressStyle())
-                    .opacity(canSend ? 1 : 0.4)
-                    .disabled(!canSend)
-                    .accessibilityLabel("Frage senden")
+                    .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: ply, question: question))
+                    .padding(.bottom, answer == nil ? 0 : 8)
                 }
             }
-            .animation(.page, value: session.answers)
-            .onChange(of: isFocused) { isAsking = isFocused }
+            .animation(reduceMotion ? nil : .page, value: session.answers)
         }
     }
 
-    private var canSend: Bool { !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !session.isAnswering }
+    @ViewBuilder private func reply(_ answer: ReviewSession.Answer) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            CoachBubble(mood: answer.message == nil && answer.error == nil ? .thinking : .calm) {
+                if let message = answer.message {
+                    CoachParagraphs(message.text)
+                } else if let error = answer.error {
+                    Text(error.text).foregroundStyle(Color.inkMuted)
+                } else {
+                    ProgressView().controlSize(.small).accessibilityLabel("Coach denkt nach")
+                }
+            }
+            if answer.error != nil {
+                Button("Noch einmal") { ask(answer.question) }.buttonStyle(.compact).onUserSide()
+            }
+        }
+    }
 
-    private func ask() {
-        session.ask(question.trimmingCharacters(in: .whitespacesAndNewlines))
-        question = ""
-        isFocused = false
+    private func ask(_ question: CoachQuestion) {
+        withAnimation(reduceMotion ? nil : .page) {
+            newest = AskedQuestion(ply: ply, question: question)
+            answerFrame = nil
+            onAsk()
+            session.ask(question, at: ply)
+        }
+    }
+}
+
+extension AnyTransition {
+    /// Antwort unter einer angetippten Frage. Erst wenn die Fragen darunter Platz gemacht haben, sonst liegen beide übereinander.
+    static var answer: AnyTransition { .opacity.animation(.easeOut(duration: 0.2).delay(0.25)) }
+}
+
+extension View {
+    /// Meldet die Lage auf der Karte. Wer nicht mehr gemeint ist, schweigt, statt die Lage der neueren Antwort zu löschen.
+    func reportsFrame(to frame: Binding<CGRect?>, when isNewest: Bool) -> some View {
+        onGeometryChange(for: CGRect?.self) { isNewest ? $0.frame(in: .drawerText) : nil } action: { value in
+            if let value { frame.wrappedValue = value }
+        }
     }
 }
 

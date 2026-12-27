@@ -10,13 +10,14 @@ import SwiftUI
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
     /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
     @State private var hasAskedForBetter = false
     @State private var showsBetter = false
-    @State private var isAsking = false
-    /// Lage von Frage und Antwort auf der Karte.
+    @State private var newest: AskedQuestion?
+    /// Lage der neuesten Frage samt Antwort auf der Karte.
     @State private var answerFrame: CGRect?
 
     /// Eine Seite des Rundgangs, festgehalten beim Betreten. So beschreibt die alte Seite beim Überblenden weiter ihren
@@ -30,6 +31,16 @@ struct GuidedReviewView: View {
         var highlight: Highlight?
         var moment: CoachMoment?
         var advice: String?
+        /// Miene des Coachs auf der Seite davor. Mit ihr beginnt er hier.
+        var formerMood = CoachMood.calm
+    }
+
+    private var mood: CoachMood {
+        switch page.stop {
+        case .start: session.reportState == .loading ? .thinking : .calm
+        case .move: page.highlight?.kind.mood ?? .calm
+        case .end: .pleased
+        }
     }
 
     var body: some View {
@@ -51,7 +62,7 @@ struct GuidedReviewView: View {
                         case .move: step
                         }
                     }
-                    // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln, auch der Coach nicht.
+                    // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln. Der Coach regt erst danach sein Gesicht.
                     // Der Grund reicht über den ganzen Schirm, auch wenn die neue Seite kürzer ist.
                     .background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }
                     .compositingGroup()
@@ -66,7 +77,7 @@ struct GuidedReviewView: View {
             .transition(.opacity)
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if !isAsking { TourControls(session: session, finishTitle: "Fertig") { dismiss() } }
+            TourControls(session: session, finishTitle: "Fertig") { dismiss() }
         }
         .screen()
         .navigationTitle("Mit dem Coach")
@@ -86,9 +97,10 @@ struct GuidedReviewView: View {
         .onChange(of: session.tour.stop, initial: true) { _, stop in
             withAnimation(.page) {
                 page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
-                            moment: session.shownMoment, advice: session.betterAdvice)
+                            moment: session.shownMoment, advice: session.betterAdvice, formerMood: mood)
                 showsBetter = false
                 hasAskedForBetter = false
+                newest = nil
                 answerFrame = nil
             }
         }
@@ -99,7 +111,7 @@ struct GuidedReviewView: View {
     // MARK: - Anfang und Ende
 
     @ViewBuilder private var opening: some View {
-        CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: "Gehen wir deine Partie durch") {
+        CoachBubble(style: .large, mood: mood, former: page.formerMood, title: "Gehen wir deine Partie durch") {
             // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
             if let summary = session.claudeReport?.summary, summary != session.verdict?.text {
                 CoachParagraphs(summary)
@@ -147,10 +159,9 @@ struct GuidedReviewView: View {
     }
 
     @ViewBuilder private var closing: some View {
-        CoachBubble(style: .large, mood: .pleased, title: "Das nimmst du mit") {
+        CoachBubble(style: .large, mood: mood, former: page.formerMood, title: "Das nimmst du mit") {
             CoachParagraphs(session.report?.training ?? "")
         }
-        QuestionSection(session: session, ply: page.ply, isAsking: $isAsking)
     }
 
     // MARK: - Ein Zug
@@ -158,11 +169,14 @@ struct GuidedReviewView: View {
     @ViewBuilder private var step: some View {
         if let move = page.move {
             MoveHeading(session: session, move: move, highlight: page.highlight)
-            CoachBubble(style: .guide, mood: page.highlight?.kind.mood ?? .calm, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
+            CoachBubble(mood: mood, former: page.formerMood, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
                 CoachParagraphs(page.moment?.message.text ?? "")
             }
-            if let advice = page.advice { better(advice) }
-            QuestionSection(session: session, ply: page.ply, isAsking: $isAsking)
+            VStack(alignment: .leading, spacing: 8) {
+                if let advice = page.advice { better(advice) }
+                // Die Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
+                QuestionSection(session: session, ply: page.ply, newest: $newest, answerFrame: $answerFrame) { showsBetter = false }
+            }
         }
     }
 
@@ -171,7 +185,9 @@ struct GuidedReviewView: View {
     private func better(_ advice: String) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             SuggestedQuestion(text: Self.betterQuestion, isAsked: hasAskedForBetter) {
-                withAnimation(.page) {
+                withAnimation(reduceMotion ? nil : .page) {
+                    newest = AskedQuestion(ply: page.ply)
+                    answerFrame = nil
                     hasAskedForBetter = true
                     showsBetter = true
                 }
@@ -183,13 +199,11 @@ struct GuidedReviewView: View {
                         .buttonStyle(.compact)
                         .onUserSide()
                 }
-                // Erst wenn das Eingabefeld Platz gemacht hat, sonst liegen beide übereinander.
-                .transition(.opacity.animation(.easeOut(duration: 0.25).delay(0.15)))
+                .transition(.answer)
             }
         }
-        .onGeometryChange(for: CGRect?.self) { [hasAskedForBetter] in
-            hasAskedForBetter ? $0.frame(in: .drawerText) : nil
-        } action: { answerFrame = $0 }
+        .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: page.ply))
+        .padding(.bottom, hasAskedForBetter ? 8 : 0)
     }
 
     private static let betterQuestion = "Was wäre besser gewesen?"
