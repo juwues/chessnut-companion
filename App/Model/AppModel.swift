@@ -24,6 +24,10 @@ final class AppModel {
     private(set) var canPlayOnline = false
     /// Gesetzt, solange „Online“ in „Neue Partie“ offen ist.
     private(set) var lobby: OnlineLobby?
+    /// Eine Partie ließ sich nicht speichern. Kommt erst wieder, wenn es dazwischen geklappt hat.
+    var isSavingProblemShown = false
+    /// So viele gespeicherte Partien lassen sich nicht lesen. Ihre Dateien bleiben liegen.
+    private(set) var unreadableGames = 0
     var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
 
     /// Gesetzt, solange das Fenster „Partien vom Brett“ offen ist.
@@ -39,6 +43,7 @@ final class AppModel {
     /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
     @ObservationIgnored private var openReview: ReviewSession?
     @ObservationIgnored private let login = LichessLogin()
+    @ObservationIgnored private var isSavingFailing = false
     @ObservationIgnored private let changes: AsyncStream<Change>.Continuation
 
     private enum Change: Sendable { case save(GameRecord), delete(UUID) }
@@ -72,7 +77,8 @@ final class AppModel {
         self.archive = archive
         let recordings = RecordingArchive(directory: directory.appending(path: "Recordings"))
         self.recordings = recordings
-        uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
+        let uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
+        self.uploads = uploads
         coachOverride = coach
         lichessOverride = lichess
         self.hasClaudeKey = hasClaudeKey ?? (Keychain.string(for: .claudeAPIKey) != nil)
@@ -80,12 +86,17 @@ final class AppModel {
         // Ein Strom statt einzelner Tasks, damit ältere Stände nie neuere überschreiben und Gelöschtes gelöscht bleibt.
         let (stream, continuation) = AsyncStream.makeStream(of: Change.self)
         changes = continuation
-        Task {
+        Task { [weak self] in
             for await change in stream {
                 switch change {
-                case .save(let record): try? await archive.save(record)
+                case .save(let record):
+                    do {
+                        try await archive.save(record)
+                        self?.isSavingFailing = false
+                    } catch { self?.savingFailed(error) }
                 case .delete(let id):
-                    try? await archive.delete(id)
+                    do { try await archive.delete(id) } catch { Log.failure("Partie löschen", error) }
+                    do { try await uploads.remove(gameID: id) } catch { Log.failure("Vormerkung löschen", error) }
                     await recordings.forget(game: id)
                 }
             }
@@ -93,9 +104,11 @@ final class AppModel {
     }
 
     func load() async {
-        let stored = await archive.all()
+        let stored = await archive.load()
         let known = Set(records.map(\.id))
-        records += stored.filter { !known.contains($0.id) }
+        records += stored.games.filter { !known.contains($0.id) }
+        unreadableGames = stored.unreadable.count
+        for (file, error) in stored.unreadable { Log.failure("Partie \(file.lastPathComponent) lesen", error) }
         applyBoardOptions()
         if settings.remembersBoard { hub.connect() }
         syncUploads()
@@ -152,10 +165,12 @@ final class AppModel {
         }
         session?.pause()
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
-        guard let new = try? GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
-                                         isLiveCoachOn: { [settings] in $0 ? settings.liveCoachForTwo : settings.liveCoach }, board: hub,
-                                         online: online, thinkTime: ThinkTime(pace: settings.opponentPace),
-                                         onChange: { [weak self] in self?.save($0) }) else { return }
+        guard let new = Log.attempt("Partie öffnen", {
+            try GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
+                            isLiveCoachOn: { [settings] in $0 ? settings.liveCoachForTwo : settings.liveCoach }, board: hub,
+                            online: online, thinkTime: ThinkTime(pace: settings.opponentPace),
+                            onChange: { [weak self] in self?.save($0) })
+        }) else { return }
         new.onAbort = { [weak self] in self?.forget(record.id) }
         session = new
         // Wer aus der Liste einsteigt, kommt auch dorthin zurück.
@@ -171,8 +186,10 @@ final class AppModel {
         if let openReview, openReview.record.id == id { return openReview }
         guard let record = records.first(where: { $0.id == id }) else { return nil }
         openReview?.cancel()
-        openReview = try? ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach) { [weak self] in
-            self?.save($0)
+        openReview = Log.attempt("Auswertung öffnen") {
+            try ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach) { [weak self] in
+                self?.save($0)
+            }
         }
         openReview?.tour.highlightsOnly = settings.highlightsOnly
         return openReview
@@ -215,6 +232,13 @@ final class AppModel {
         }
         changes.yield(.save(merged))
         if merged.outcome != nil, merged.lichessURL == nil, settings.lichessName != nil, settings.uploadsToLichess { upload(merged) }
+    }
+
+    private func savingFailed(_ error: any Error) {
+        Log.failure("Partie speichern", error)
+        // Sonst stünde die Meldung nach jedem Zug wieder da.
+        if !isSavingFailing { isSavingProblemShown = true }
+        isSavingFailing = true
     }
 
     // MARK: - Partien vom Brett
@@ -288,6 +312,7 @@ final class AppModel {
                 if let earlier { Task { try? await LichessOAuth().revoke(earlier) } }
             } catch LichessError.cancelled {
             } catch {
+                Log.failure("Bei Lichess anmelden", error)
                 lichessProblem = "Anmeldung hat nicht geklappt. Versuch es noch einmal."
             }
         }
@@ -295,7 +320,7 @@ final class AppModel {
 
     func signOutOfLichess() {
         let token = Self.lichessToken
-        try? Keychain.delete(.lichessToken)
+        Log.attempt("Lichess-Anmeldung löschen") { try Keychain.delete(.lichessToken) }
         settings.lichessName = nil
         canPlayOnline = false
         closeLobby()
@@ -309,9 +334,9 @@ final class AppModel {
     }
 
     func upload(_ record: GameRecord) {
-        guard let name = settings.lichessName, let pgn = try? record.pgn(playerName: name) else { return }
+        guard let name = settings.lichessName, let pgn = Log.attempt("PGN schreiben", { try record.pgn(playerName: name) }) else { return }
         Task {
-            _ = try? await uploads.enqueue(gameID: record.id, pgn: pgn)
+            do { try await uploads.enqueue(gameID: record.id, pgn: pgn, account: name) } catch { Log.failure("Partie für Lichess vormerken", error) }
             await processUploads()
         }
     }
@@ -319,15 +344,17 @@ final class AppModel {
     func syncUploads() { Task { await processUploads() } }
 
     private func processUploads() async {
-        guard let token = Self.lichessToken else { return }
-        for upload in await uploads.process(using: LichessClient(token: token.accessToken)) {
+        guard let token = Self.lichessToken, let name = settings.lichessName else { return }
+        for upload in await uploads.process(using: LichessClient(token: token.accessToken), account: name) {
+            if case .failure(let error) = upload.result { Log.failure("Partie bei Lichess ablegen", error) }
             switch upload.result {
             case .success(let imported):
                 if let index = records.firstIndex(where: { $0.id == upload.gameID }) {
                     records[index].lichessURL = imported.url
                     changes.yield(.save(records[index]))
                 }
-            case .failure(.unauthorized): lichessRejected()
+            // Inzwischen kann jemand anderes angemeldet sein.
+            case .failure(.unauthorized): if settings.lichessName == name { lichessRejected() }
             case .failure: break
             }
         }

@@ -104,7 +104,8 @@ enum LichessHTTP {
     private static func check(_ status: Int) throws {
         switch status {
         case 200..<300: break
-        case 401, 403: throw LichessError.unauthorized
+        // 403 verbietet nur diese eine Anfrage, die Anmeldung gilt weiter.
+        case 401: throw LichessError.unauthorized
         case 429: throw LichessError.rateLimited
         default: throw LichessError.server(status)
         }

@@ -44,7 +44,7 @@ public final class GameSession: Identifiable {
     public var playerSide: Side { record.playerSide }
     /// Zwei Menschen am selben Brett. Kann sich durch eine Übergabe mitten in der Partie ändern.
     public var isTwoPlayer: Bool { record.isTwoPlayer }
-    public var canTakeBack: Bool { online == nil && phase != .settingUp && game.moves.contains { record.isHuman($0.side) } }
+    public var canTakeBack: Bool { online == nil && phase != .settingUp && !game.isOver && game.moves.contains { record.isHuman($0.side) } }
     public var canHandOver: Bool { online == nil && phase != .settingUp && !game.isOver }
 
     /// Solange nicht beide gezogen haben, lässt sich eine Online-Partie folgenlos abbrechen.
