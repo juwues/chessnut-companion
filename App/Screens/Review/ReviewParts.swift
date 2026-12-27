@@ -85,9 +85,14 @@ struct ReviewBoard: View {
         let isReady = isSettled && now == target
         BoardView(placement: session.position(at: now.ply, now.showing).placement, bottom: session.side, lastMove: session.move(to: now),
                   lit: lit, annotation: isReady ? scene.annotation : .none,
-                  legalMoves: { isReady ? legalMoves($0) : [] }, onMove: onMove == nil ? nil : move)
+                  legalMoves: { isReady ? legalMoves($0) : [] }, onMove: input)
             .task(id: target) { await play(to: target) }
             .promotionSheet($promotions, choose: make)
+    }
+
+    private var input: ((Square, Square) -> Void)? {
+        guard onMove != nil else { return nil }
+        return { move($0, $1) }
     }
 
     private func move(_ from: Square, _ to: Square) {
