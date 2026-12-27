@@ -702,7 +702,7 @@ final class CompanionUITests: XCTestCase {
         }
     }
 
-    /// Vor und zwischen den Fehlern kann eine kleine Verbesserung liegen, das wechselt mit jeder Auswertung.
+    /// Vor und zwischen den Fehlern kann eine kleine Verbesserung liegen, das kann von Auswertung zu Auswertung wechseln.
     private func goToExercise(_ app: XCUIApplication) {
         let solution = app.buttons["Zeig die Lösung"]
         for _ in 0..<3 where !solution.waitForExistence(timeout: 3) { app.buttons["Nächstes Highlight"].tap() }
@@ -713,8 +713,7 @@ final class CompanionUITests: XCTestCase {
     func testSolveMistakes() throws {
         let app = launch("-falle")
         openReview(app)
-        // Ob der erste Fehler auch eine verpasste Chance war, hängt an einem Grenzfall des Gegners.
-        let outlook = NSPredicate(format: "label CONTAINS 'zwei Fehler' OR label CONTAINS 'eine verpasste Chance'")
+        let outlook = NSPredicate(format: "label CONTAINS 'einen Fehler' AND label CONTAINS 'eine verpasste Chance'")
         XCTAssertTrue(app.staticTexts.matching(outlook).firstMatch.exists)
         shoot("110-fehler-uebersicht")
         app.buttons["Mit dem Coach durchgehen"].tap()
@@ -744,7 +743,7 @@ final class CompanionUITests: XCTestCase {
         shoot("113-fehler-tipp")
         XCTAssertFalse(hint.exists)
         XCTAssertLessThan(solution.frame.maxY, bar.frame.minY)
-        play(app, "f3", "e5", "weißer Springer")
+        play(app, "d3", "e4", "weißer Bauer")
         let flaw = app.buttons["Was ging bei meinem Zug schief?"]
         XCTAssertTrue(flaw.waitForExistence(timeout: 30))
         XCTAssertFalse(solution.exists)
@@ -753,7 +752,7 @@ final class CompanionUITests: XCTestCase {
         let next = app.buttons["Nächstes Highlight"]
         for _ in 0..<4 where flaw.frame.maxY > next.frame.minY - 16 { app.swipeUp(velocity: .slow) }
         flaw.tap()
-        waitForPiece(app, "f7", "weißer Läufer")
+        waitForPiece(app, "g1", "weißer König")
         sleep(2)
         shoot("115-fehler-erklaert")
 
@@ -873,8 +872,8 @@ final class CompanionUITests: XCTestCase {
         sleep(2)
         app.buttons["Gib mir einen Tipp"].tap()
         sleep(2)
-        let knight = app.descendants(matching: .any)["feld-f3"], target = app.descendants(matching: .any)["feld-e5"]
-        knight.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let pawn = app.descendants(matching: .any)["feld-d3"], target = app.descendants(matching: .any)["feld-e4"]
+        pawn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
         let flaw = app.buttons["Was ging bei meinem Zug schief?"]
         XCTAssertTrue(flaw.waitForExistence(timeout: 30))
