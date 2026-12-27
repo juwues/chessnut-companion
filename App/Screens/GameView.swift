@@ -60,6 +60,7 @@ struct GameView: View {
                 ScreenOrientation.allowLandscape(false)
                 model.leaveGame()
             }
+            .onChange(of: isLandscape) { _, isLandscape in if isLandscape { model.settings.hasSeenClockHint = true } }
             .onChange(of: scenePhase) { _, phase in session.setInBackground(phase == .background) }
             .onChange(of: model.hub.state) { _, state in
                 if state.isConnected || state == .disconnected { wantsBoard = false }
@@ -143,7 +144,14 @@ struct GameView: View {
                 Menu {
                     // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
                     if !session.isEnded, session.online == nil {
-                        Toggle("Live-Coach", isOn: session.isTwoPlayer ? $settings.liveCoachForTwo : $settings.liveCoach).toggleStyle(.automatic)
+                        if session.isTwoPlayer {
+                            Picker("Live-Coach", selection: $settings.coachForTwo) {
+                                ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                        } else {
+                            Toggle("Live-Coach", isOn: $settings.liveCoach).toggleStyle(.automatic)
+                        }
                     }
                     if !session.isEnded { boardSwitch }
                     if session.canHandOver { handover }
@@ -293,7 +301,7 @@ struct GameView: View {
             boardMessage
             switch session.phase {
             case .settingUp: setup
-            case .over(let outcome): result(outcome)
+            case .over: result
             case .aborted: aborted
             case .opponentFailed(let reason):
                 HStack {
@@ -304,6 +312,8 @@ struct GameView: View {
             default:
                 if session.online != nil, model.hub.state.isConnected, model.hub.isSettingUp {
                     note("Deine Uhr läuft beim Aufstellen weiter. Leuchtende Felder stimmen noch nicht.")
+                } else if showsClockHint {
+                    clockHint
                 }
                 if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
                 CoachPanel(session: session)
@@ -313,6 +323,23 @@ struct GameView: View {
             moves
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var showsClockHint: Bool { session.record.clock?.control != nil && !model.settings.hasSeenClockHint && session.talk == nil }
+
+    /// Einmalig. Wer das iPhone dreht oder „Verstanden“ tippt, kennt die große Uhr.
+    private var clockHint: some View {
+        HStack(spacing: 12) {
+            Text("Leg dein iPhone quer, dann zeigt es eine große Schachuhr.")
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Verstanden") { model.settings.hasSeenClockHint = true }.buttonStyle(.compact).fixedSize()
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .padding(.vertical, 8)
+        .panel()
     }
 
     /// Beim Fortsetzen und nach dem Verbinden: Erst wenn die Figuren stehen, geht es weiter.
@@ -384,10 +411,11 @@ struct GameView: View {
         }
     }
 
-    private func result(_ outcome: GameOutcome) -> some View {
+    private var result: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let count = (session.game.moves.count + 1) / 2
-            Text("\(outcome.reason) nach \(count) \(count == 1 ? "Zug" : "Zügen")").foregroundStyle(Color.inkMuted)
+            if let text = session.record.resultText {
+                Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+            }
             MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
                 model.path = [.review(session.id)]
             }
@@ -405,7 +433,7 @@ struct GameView: View {
     private var aborted: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Ihr habt noch nicht beide gezogen, deshalb zählt sie nicht.").foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
-            MainBar(piece: Piece(.white, .knight), title: "Neue Partie", symbol: "chevron.right") { model.path = [.newGame] }
+            MainBar(piece: Piece(.white, .knight), title: "Neue Partie", symbol: "chevron.right") { model.path = [.newGame(.online)] }
         }
     }
 

@@ -195,6 +195,8 @@ private struct SetupPage: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Nur was diese Seite eingeschaltet hat, schaltet sie auch wieder aus.
+    @State private var turnedOnTargets = false
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -242,7 +244,7 @@ private struct SetupPage: View {
         SetupPanel(title: "Wie oft spielst du?", text: "Danach richtet sich dein erster Gegner.") {
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                 ForEach(Self.levels, id: \.elo) { level in
-                    ChoiceTile(isSelected: model.settings.opponentChoice.wish == level.elo) { model.settings.opponentChoice.wish = level.elo } content: {
+                    ChoiceTile(isSelected: model.settings.opponentChoice.wish == level.elo) { choose(level.elo) } content: {
                         VStack(spacing: 6) {
                             PieceTile(piece: Piece(.white, level.piece), size: 32)
                             Text(level.title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
@@ -253,7 +255,25 @@ private struct SetupPage: View {
                 }
             }
             .padding(.top, 4)
+            if turnedOnTargets {
+                Text("Hebst du eine Figur an, leuchten auf dem Brett die Felder, auf die sie ziehen darf.").font(.subheadline)
+            }
         }
+    }
+
+    /// Wer noch lernt, sieht am Brett auch, wohin eine Figur ziehen darf.
+    private func choose(_ elo: Int) {
+        let settings = model.settings
+        settings.opponentChoice.wish = elo
+        let isLearning = elo == Self.levels[0].elo
+        if isLearning, !settings.showsLegalTargets {
+            turnedOnTargets = true
+            settings.showsLegalTargets = true
+        } else if !isLearning, turnedOnTargets {
+            turnedOnTargets = false
+            settings.showsLegalTargets = false
+        }
+        model.applyBoardOptions()
     }
 
     private var engine: some View {

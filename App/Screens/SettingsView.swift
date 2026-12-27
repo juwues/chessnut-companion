@@ -10,25 +10,10 @@ struct SettingsView: View {
         @Bindable var settings = model.settings
         SettingsPage(title: "Einstellungen", titleSize: .large) {
             Section {
-                BoardStatusRow().fullSeparator()
-                if model.hub.state.isConnected {
-                    Button("Trennen") { model.disconnectBoard() }.buttonStyle(.compact).fullSeparator()
-                }
-                Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
-                    .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
-                Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
-                    .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
-                Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
-                    .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
-                if model.hub.state.isConnected { BoardTestButton().buttonStyle(.compact).fullSeparator() }
-            } header: { SettingsHeader("Brett") } footer: {
-                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
-            }
-
-            Section {
+                NavigationLink(value: Route.boardSettings) { LabeledContent("Brett", value: model.hub.state.text) }
                 NavigationLink("Computer-Gegner", value: Route.opponentSettings)
                 NavigationLink("Coach", value: Route.coachSettings)
-            } header: { SettingsHeader("Partie") }
+            }
 
             Section {
                 if let name = settings.lichessName {
@@ -51,6 +36,35 @@ struct SettingsView: View {
                 }
                 Button("Einführung ansehen") { model.isShowingIntro = true }.buttonStyle(.compact)
                 NavigationLink("Lizenzen") { LicensesView() }
+            }
+        }
+    }
+}
+
+/// Verbindung zum Brett und was es während der Partie zeigt.
+struct BoardSettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        SettingsPage(title: "Brett") {
+            Section {
+                BoardStatusRow().fullSeparator()
+                if model.hub.state.isConnected {
+                    BoardTestButton().buttonStyle(.compact).fullSeparator()
+                    Button("Trennen") { model.disconnectBoard() }.buttonStyle(.compact)
+                }
+            }
+
+            Section {
+                Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
+                    .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
+                Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
+                    .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
+                Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
+                    .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
+            } footer: {
+                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
             }
         }
     }

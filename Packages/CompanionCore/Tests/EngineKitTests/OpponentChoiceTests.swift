@@ -23,6 +23,19 @@ import Testing
         #expect(preference.config == .maia(.medium, elo: 2600))
     }
 
+    @Test func tellsWhenAnEngineCannotPlayTheWish() {
+        var choice = OpponentChoice(.maia(.small, elo: 1200))
+        #expect(choice.adjustment == nil)
+        choice.engine = .stockfish
+        #expect(choice.adjustment == .stronger(from: 1320))
+        choice.wish = nil
+        #expect(choice.adjustment == nil)
+        choice.engine = .maia
+        #expect(choice.adjustment == .weaker(to: 2600))
+        choice.wish = 2900
+        #expect(choice.adjustment == .weaker(to: 2600))
+    }
+
     @Test(arguments: [OpponentConfig.maia(.large, elo: 1437), .stockfish(elo: 2000), .stockfish(elo: nil)])
     func roundTrips(opponent: OpponentConfig) throws {
         let choice = OpponentChoice(opponent)
