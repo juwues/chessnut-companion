@@ -15,7 +15,10 @@ struct CompanionApp: App {
                 .toggleStyle(CompanionToggleStyle())
                 .task { await model.load() }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { model.syncUploads() }
+                    if phase == .active {
+                        model.gameLibrary.retry()
+                        model.syncUploads()
+                    }
                 }
         }
     }
@@ -49,6 +52,7 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var gameLibrary = model.gameLibrary
         NavigationStack(path: $model.path) {
             HomeView()
                 // Hinter der Einführung nur Hintergrund, auch für VoiceOver. Am `NavigationStack` selbst wirkt das nicht.
@@ -83,10 +87,10 @@ struct RootView: View {
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
         }
-        .alert("Partie nicht gespeichert", isPresented: $model.isSavingProblemShown) {
+        .alert("Partie nicht gespeichert", isPresented: $gameLibrary.isSavingProblemShown) {
             Button("OK") {}
         } message: {
-            Text("Vielleicht ist auf dem iPhone kein Platz mehr frei. Die App versucht es beim nächsten Zug noch einmal.")
+            Text("Vielleicht ist auf dem iPhone kein Platz mehr frei. Die App versucht es später noch einmal.")
         }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
     }

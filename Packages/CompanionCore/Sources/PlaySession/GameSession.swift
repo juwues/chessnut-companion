@@ -63,7 +63,7 @@ public final class GameSession: Identifiable {
     private let coachPatience: Duration
     private let board: BoardHub?
     private let thinkTime: ThinkTime
-    private let onChange: @MainActor (GameRecord) -> Void
+    private let onChange: @MainActor (GameChange) -> Void
     @ObservationIgnored private var thinking: Task<Void, Never>?
     @ObservationIgnored private var talking: Task<Void, Never>?
     @ObservationIgnored private var isRefining = false
@@ -81,7 +81,7 @@ public final class GameSession: Identifiable {
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (_ isTwoPlayer: Bool) -> Bool = { _ in false }, board: BoardHub? = nil,
                 online: OnlinePlay? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
-                onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
+                onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         self.record = record
         id = record.id
         game = try record.game()
@@ -105,7 +105,8 @@ public final class GameSession: Identifiable {
     public func start() {
         if let online {
             online.onSnapshot = { [weak self] in self?.adopt($0) }
-            onChange(record)
+            // Gleich anlegen, damit sich die Partie nach einem Abbruch der App wiederfindet.
+            change { _ in }
             // Die Uhr läuft schon, deshalb hält hier kein Aufbauen auf. Was am Brett fehlt, zeigen die LEDs.
             board?.attach(game, playerSide: boardSide) { [weak self] move in self?.play(move) }
             advance()
@@ -133,8 +134,7 @@ public final class GameSession: Identifiable {
         online?.disconnect()
         stopClock()
         guard !isEnded, !game.moves.isEmpty else { return }
-        record.clock = clock
-        onChange(record)
+        change { [clock] in $0.clock = clock }
     }
 
     @discardableResult
@@ -180,20 +180,19 @@ public final class GameSession: Identifiable {
     /// Ein Mensch spielt für den Computer weiter.
     public func letHumanTakeOver() {
         guard canHandOver, !isTwoPlayer else { return }
-        record.letHumanTakeOver()
+        change { $0.letHumanTakeOver() }
         handedOver()
     }
 
     /// Der Computer spielt für einen von zwei Menschen weiter.
     public func letComputerTakeOver(_ side: Side, as computer: OpponentConfig) {
         guard canHandOver, isTwoPlayer else { return }
-        record.letComputerTakeOver(side, as: computer)
+        change { $0.letComputerTakeOver(side, as: computer) }
         handedOver()
     }
 
     private func handedOver() {
         endTalk()
-        onChange(record)
         advance()
         board?.update(game, playerSide: boardSide)
     }
@@ -453,14 +452,18 @@ public final class GameSession: Identifiable {
 
     // MARK: - Ablauf
 
+    private func change(_ edit: @escaping (inout GameRecord) -> Void) { onChange(.applying(to: &record, edit)) }
+
     /// `before`: Stellung vor dem Zug eines Menschen, den der Live-Coach prüfen soll.
     private func changed(since before: ChessGame? = nil) {
-        record.moves = game.moves.map(\.move)
-        record.lastMoveAt = Date()
-        record.outcome = game.outcome
-        record.clock = clock.stopped(now: .now)
-        record.tidyHandovers()
-        onChange(record)
+        let moves = game.moves.map(\.move), outcome = game.outcome, clock = clock.stopped(now: .now), now = Date()
+        change {
+            $0.moves = moves
+            $0.lastMoveAt = now
+            $0.outcome = outcome
+            $0.clock = clock
+            $0.tidyHandovers()
+        }
         advance(since: before)
         // Zuletzt, denn zu zweit kann das Brett hier schon den nächsten Zug melden.
         board?.update(game, playerSide: boardSide)
