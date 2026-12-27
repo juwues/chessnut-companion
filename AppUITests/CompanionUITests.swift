@@ -563,6 +563,10 @@ final class CompanionUITests: XCTestCase {
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
         better.tap()
         sleep(2)
+        // Eine Frage, deren Antwort erst geladen wird: denkende Blase, dann Text.
+        let point = app.buttons["Worauf kommt es jetzt an?"]
+        if next.exists { next.tap(); sleep(2) }
+        if point.exists, point.isHittable { point.tap(); sleep(3) }
         while next.exists { next.tap(); sleep(2) }
         app.buttons["Zum Abschluss"].tap()
         sleep(1)
