@@ -84,7 +84,7 @@ struct GuidedReviewView: View {
                         bottom: session.side, page: AnyHashable(page.stop), answer: answerFrame, isPlayable: search != nil) {
                 if showsBoard {
                     ReviewBoard(session: session, scene: scene, lit: search?.isOnBoard == true ? model.hub.litSquares : [],
-                                legalMoves: { search?.legalMoves(from: $0) ?? [] }, onMove: search.map { exercise in { (move: ChessMove) in exercise.play(move) } })
+                                legalMoves: { search?.legalMoves(from: $0) ?? [] }, onMove: search == nil ? nil : { search?.play($0) })
                 }
             } content: {
                 // Übereinander statt untereinander, sonst schöbe der alte Text den neuen beim Wechsel nach unten.
