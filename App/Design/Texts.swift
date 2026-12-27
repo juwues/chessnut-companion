@@ -10,35 +10,48 @@ extension GameOutcome {
         return winner == side ? "Gewonnen" : "Verloren"
     }
 
-    /// Zu zweit schauen beide auf denselben Bildschirm.
+    /// Ohne Namen, für Partien aus dem Brettspeicher.
     var neutralTitle: String { winner.map { $0 == .white ? "Weiß gewinnt" : "Schwarz gewinnt" } ?? "Remis" }
-
-    var reason: String {
-        switch self {
-        case .win(_, .unknown): "ohne Matt"
-        case .win(_, .checkmate): "Schachmatt"
-        case .win(_, .resignation): "Aufgabe"
-        case .win(_, .timeout), .draw(.timeout): "Zeit abgelaufen"
-        case .win(_, .abandoned): "Partie verlassen"
-        case .draw(.stalemate): "Patt"
-        case .draw(.repetition): "Stellungswiederholung"
-        case .draw(.fiftyMoves): "50-Züge-Regel"
-        case .draw(.insufficientMaterial): "Zu wenig Material"
-        case .draw(.agreement): "Vereinbarung"
-        }
-    }
 }
 
 extension CoachError {
     var text: String {
         switch self {
-        case .missingKey: "Verbinde Claude in den Einstellungen unter „Coach“."
-        case .invalidKey: "Claude hat den Zugang abgelehnt. Trenne ihn in den Einstellungen unter „Coach“ und verbinde dich neu."
+        case .missingKey: "Verbinde die KI in den Einstellungen unter „Coach“."
+        case .invalidKey: "Dein Zugang zur KI wurde abgelehnt. Trenne ihn in den Einstellungen unter „Coach“ und verbinde dich neu."
         case .rateLimited: "Dein Claude-Limit ist erreicht. Versuch es in einer Minute noch einmal."
-        case .overloaded: "Claude ist gerade überlastet. Versuch es gleich noch einmal."
+        case .dailyLimit: "Das Tageslimit ist erreicht. Morgen geht es weiter."
+        case .overloaded: "Die KI antwortet gerade nicht. Versuch es gleich noch einmal."
         case .offline: "Keine Internetverbindung."
-        case .refused, .unusableAnswer: "Claude hat keine brauchbare Antwort gegeben."
-        case .server(let status, _): "Claude meldet einen Fehler (\(status))."
+        case .refused, .unusableAnswer: "Die KI hat keine brauchbare Antwort gegeben."
+        case .server(let status, _): "Die KI meldet einen Fehler (\(status))."
+        }
+    }
+
+    /// Wo der eingebaute Coach einspringt, gehört das dazu.
+    var fallbackText: String { "\(text) So lange gibt es die kurzen Erklärungen." }
+
+    var canRetry: Bool {
+        switch self {
+        case .missingKey, .invalidKey, .dailyLimit: false
+        case .rateLimited, .overloaded, .offline, .refused, .unusableAnswer, .server: true
+        }
+    }
+}
+
+extension CoachAccess {
+    var title: String {
+        switch self {
+        case .invitation: "Einladungscode"
+        case .claude: "Claude"
+        }
+    }
+
+    /// Wer die Daten bekommt, für die Frage vor dem Verbinden.
+    var recipient: String {
+        switch self {
+        case .invitation: "ein KI-Modell bei Scaleway in Frankreich"
+        case .claude: "Claude von Anthropic"
         }
     }
 }
@@ -60,6 +73,17 @@ extension BoardConnectionState {
         switch self {
         case .scanning, .connecting, .reconnecting: true
         default: false
+        }
+    }
+}
+
+extension CoachAudience {
+    func title(ownSide: Side, name: (Side) -> String) -> String {
+        switch self {
+        case .nobody: "Aus"
+        case .both: "Für beide"
+        case .own: "Nur für \(name(ownSide))"
+        case .partner: "Nur für \(name(ownSide.opposite))"
         }
     }
 }
@@ -99,20 +123,13 @@ extension OpponentChoice.Engine {
 }
 
 extension OpponentConfig {
-    /// So heißt der Gegner in Listen: Spielweise und Stärke, wie man ihn gewählt hat.
-    var title: String { "\(style), \(strength)" }
+    /// So heißt der Gegner überall: in Worten, wie über dem Regler. Die Zahl steht nur leise daneben.
+    var title: String { StrengthLevel(elo: elo).title }
 
-    var style: String {
+    var elo: Int? {
         switch self {
-        case .maia: "Menschlich"
-        case .stockfish: "Exakt"
-        }
-    }
-
-    var strength: String {
-        switch self {
-        case .maia(_, let elo), .stockfish(let elo?): "Elo \(elo)"
-        case .stockfish(nil): "volle Stärke"
+        case .maia(_, let elo): elo
+        case .stockfish(let elo): elo
         }
     }
 
@@ -124,17 +141,19 @@ extension OpponentConfig {
     }
 }
 
-extension OpponentConfig? {
-    /// Satzteil nach „Zug 12“.
-    var against: String { map { "gegen \($0.strength)" } ?? "zu zweit" }
-}
-
 extension GameRecord {
-    /// Satzteil nach „Zug 12“.
-    var against: String { online.map { "gegen \($0.opponentName)" } ?? opponent.against }
+    /// Wo die Partie steht und gegen wen. Kurz genug, dass auch „Gelegenheitsspieler“ auf dem kleinsten iPhone in eine Zeile passt.
+    var progress: String {
+        let move = "Zug \(moves.count / 2 + 1)"
+        if let opponent { return "\(move), \(opponent.title)" }
+        return online.map { "\(move) gegen \($0.opponentName)" } ?? "\(move) zu zweit"
+    }
 
     /// So heißt die Partie in Listen.
-    var title: String { online?.opponentName ?? opponent?.title ?? (isImported ? "Partie vom Brett" : "Zu zweit") }
+    var title: String { online?.opponentName ?? opponent?.title ?? (isImported ? "Partie vom Brett" : names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
+
+    /// Zu zweit schauen beide auf denselben Bildschirm.
+    var neutralResult: String? { outcome.map { $0.winner.map { "\(name(of: $0)) gewinnt" } ?? "Remis" } }
 }
 
 extension OnlineLobby.Wait {
@@ -215,6 +234,17 @@ extension StrengthLevel {
         case .tournament: "Macht selten Fehler und setzt dich dauerhaft unter Druck."
         case .grandmaster: "Spielt fast fehlerfrei. Hier halten nur sehr starke Spieler mit."
         case .unlimited: "Gewinnt gegen jeden Menschen."
+        }
+    }
+}
+
+extension OpponentChoice {
+    /// Sagt an, dass der Gegner nach dem Wechsel der Engine anders spielt als gewünscht.
+    var adjustmentText: String? {
+        switch adjustment {
+        case .stronger(let elo): "\(engine.title) beginnt erst bei Elo \(elo). Dein Gegner wird dadurch stärker."
+        case .weaker(let elo): "\(engine.title) geht nur bis Elo \(elo). Dein Gegner wird dadurch schwächer."
+        case nil: nil
         }
     }
 }

@@ -23,6 +23,8 @@ public struct CoachTalk: Equatable, Sendable {
     public internal(set) var messages: [CoachMessage]
     /// Eine weitere Nachricht ist unterwegs.
     public internal(set) var isWaiting: Bool
+    /// Warum hier nur der eingebaute Coach spricht. Gesetzt, wenn der Spieler es in dieser Partie noch nicht weiß.
+    public internal(set) var outage: CoachError?
     /// Vorgeladen, aber noch nicht aufgeklappt.
     var upcoming: [CoachMessage]
 

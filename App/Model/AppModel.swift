@@ -14,16 +14,16 @@ final class AppModel {
     let settings: AppSettings
     let hub: BoardHub
     let library: ModelLibrary
+    let coachAccount: CoachAccount
     let gameLibrary: GameLibrary
     let narrator: Narrator
     var path: [Route] = []
     private(set) var session: GameSession?
-    private(set) var hasClaudeKey: Bool
     private(set) var isSigningIn = false
     var lichessProblem: String?
     /// Angemeldet und mit der Erlaubnis, dort zu spielen.
     private(set) var canPlayOnline = false
-    /// Gesetzt, solange „Online“ in „Neue Partie“ offen ist.
+    /// Gesetzt, solange „Online“ offen ist.
     private(set) var lobby: OnlineLobby?
     var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
 
@@ -46,10 +46,12 @@ final class AppModel {
         if let demo = Demo.fromLaunchArguments() { return demo.makeModel() }
         #endif
         return AppModel(settings: AppSettings(), board: ChessnutBluetoothBoard(),
-                        directory: URL.applicationSupportDirectory.appending(path: "Companion"))
+                        directory: URL.applicationSupportDirectory.appending(path: "Companion"),
+                        coachAccount: CoachAccount(host: Bundle.main.object(forInfoDictionaryKey: "CoachHost") as? String,
+                                                   store: CoachKeychain(), http: URLSessionHTTPClient()))
     }
 
-    init(settings: AppSettings, board: any BoardConnection, directory: URL, coach: (any ChessCoach)? = nil, hasClaudeKey: Bool? = nil,
+    init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach)? = nil,
          lichess: (any HTTPClient & HTTPLineClient)? = nil, speech: (any SpeechOutput)? = nil) {
         self.settings = settings
         narrator = Narrator(output: speech ?? SpeechService())
@@ -70,7 +72,7 @@ final class AppModel {
         uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
         coachOverride = coach
         lichessOverride = lichess
-        self.hasClaudeKey = hasClaudeKey ?? (Keychain.string(for: .claudeAPIKey) != nil)
+        self.coachAccount = coachAccount
         canPlayOnline = lichess != nil || (settings.lichessName != nil && Self.lichessToken?.canPlay == true)
         gameLibrary.onFailure = { Log.failure($0, $1) }
         gameLibrary.onChange = { [weak self] in self?.uploadIfFinished($0) }
@@ -116,20 +118,22 @@ final class AppModel {
     // MARK: - Partien
 
     var currentGame: GameRecord? { gameLibrary.records.current }
+    /// Deine Farbe, wenn sie von Partie zu Partie wechselt.
+    var nextSide: Side { gameLibrary.records.nextSideAgainstComputer }
     /// Beendete und unterbrochene Partien.
     var games: [GameRecord] { gameLibrary.records.played }
 
-    /// `opponent`: `nil` für eine Partie zu zweit.
-    func startGame(_ opponent: OpponentConfig?, side: Side, timeControl: TimeControl? = nil) {
+    /// `opponent`: `nil` für eine Partie zu zweit, nur dort gibt es Namen.
+    func startGame(_ opponent: OpponentConfig?, side: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil) {
         for record in gameLibrary.records.unplayed { delete(record.id) }
-        open(GameRecord(opponent: opponent, playerSide: side, timeControl: timeControl))
+        open(GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
     }
 
     func resume(_ record: GameRecord) { open(record) }
 
     func rematch(of record: GameRecord) {
         if let online = record.online { return challengeAgain(online, record) }
-        startGame(record.opponent, side: record.playerSide.opposite, timeControl: record.clock?.control)
+        startGame(record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
     }
 
     private func open(_ record: GameRecord) {
@@ -145,7 +149,9 @@ final class AppModel {
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = Log.attempt("Partie öffnen", {
             try GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
-                            isLiveCoachOn: { [settings] in $0 ? settings.liveCoachForTwo : settings.liveCoach }, board: hub,
+                            isLiveCoachOn: { [settings] record, side in
+                                record.isTwoPlayer ? settings.coachForTwo.includes(side, ownSide: record.playerSide) : settings.liveCoach
+                            }, board: hub,
                             online: online, thinkTime: ThinkTime(pace: settings.opponentPace),
                             onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }
@@ -212,25 +218,7 @@ final class AppModel {
 
     // MARK: - Coach
 
-    /// `nil` ohne Schlüssel. Tipps, Live-Coach und Auswertung gibt es dann trotzdem, mit Texten aus `LocalCoach`.
-    private var coach: (any ChessCoach)? {
-        if let coachOverride { return coachOverride }
-        guard hasClaudeKey else { return nil }
-        return ClaudeCoach(apiKey: { Keychain.string(for: .claudeAPIKey) },
-                           http: URLSessionHTTPClient(), analyzer: stockfish)
-    }
-
-    /// Leerer Text entfernt den Schlüssel.
-    func setClaudeKey(_ key: String) -> Bool {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            if key.isEmpty { try Keychain.delete(.claudeAPIKey) } else { try Keychain.write(key, for: .claudeAPIKey) }
-            hasClaudeKey = !key.isEmpty
-            return true
-        } catch {
-            return false
-        }
-    }
+    private var coach: (any ChessCoach)? { coachOverride ?? coachAccount.coach(analyzer: stockfish) }
 
     // MARK: - Lichess
 
@@ -336,9 +324,7 @@ final class AppModel {
     }
 
     private func showOnline() {
-        settings.playsTwoPlayer = true
-        settings.playsOnline = true
-        path = [.newGame]
+        path = [.newGame(.online)]
     }
 
     #if DEBUG

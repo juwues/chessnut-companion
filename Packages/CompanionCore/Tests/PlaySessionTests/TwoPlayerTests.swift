@@ -51,10 +51,10 @@ private struct QueenAnalyzer: PositionAnalyzer {
 }
 
 @MainActor private func session(_ computer: any MoveProvider = SleepyComputer(), opponent: OpponentConfig? = nil, side: Side = .white,
-                                moves: [String] = [], analyzer: (any PositionAnalyzer)? = nil, liveCoach: Bool = false, board: BoardHub? = nil,
+                                moves: [String] = [], analyzer: (any PositionAnalyzer)? = nil, coached: CoachAudience = .nobody, board: BoardHub? = nil,
                                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws -> GameSession {
     let record = GameRecord(opponent: opponent, playerSide: side, moves: moves.map { ChessMove(uci: $0)! })
-    let session = try GameSession(record: record, opponent: computer, analyzer: analyzer, isLiveCoachOn: { _ in liveCoach }, board: board,
+    let session = try GameSession(record: record, opponent: computer, analyzer: analyzer, isLiveCoachOn: { coached.includes($1, ownSide: $0.playerSide) }, board: board,
                                   thinkTime: .none, nudgePatience: .seconds(60), onChange: { onChange($0.record) })
     session.start()
     return session
@@ -129,7 +129,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
     }
 
     @Test func liveCoachCommentsWithoutHoldingAnyoneUp() async throws {
-        let session = try session(moves: ["e2e4", "d7d5"], analyzer: QueenAnalyzer(), liveCoach: true)
+        let session = try session(moves: ["e2e4", "d7d5"], analyzer: QueenAnalyzer(), coached: .both)
         play(session, "d1g4")
         await eventually { session.talk != nil }
         #expect(session.phase == .playerToMove)
@@ -139,6 +139,22 @@ private struct QueenAnalyzer: PositionAnalyzer {
         #expect(session.coachBoard?.placement[Square("d1")!] == Piece(.white, .queen))
         play(session, "c8g4")
         #expect(session.talk == nil)
+    }
+
+    /// Ein Kind bekommt Hilfe, der Erwachsene nicht.
+    @Test func liveCoachHelpsOnlyOne() async throws {
+        let blunder = ["e2e4", "d7d5"]
+        let own = try session(moves: blunder, analyzer: QueenAnalyzer(), coached: .own)
+        play(own, "d1g4")
+        await eventually { own.talk != nil }
+        #expect(own.talk?.side == .white)
+        // Dieselbe Farbe, aber hier sitzt der andere.
+        for (side, audience) in [(Side.white, CoachAudience.partner), (.black, .own)] {
+            let other = try session(side: side, moves: blunder, analyzer: QueenAnalyzer(), coached: audience)
+            play(other, "d1g4")
+            try await Task.sleep(for: .milliseconds(80))
+            #expect(other.talk == nil)
+        }
     }
 
     @Test func liveCoachCanBeOff() async throws {

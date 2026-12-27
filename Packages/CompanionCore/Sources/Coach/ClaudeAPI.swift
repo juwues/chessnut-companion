@@ -11,14 +11,38 @@ struct APIResponse: Decodable, Sendable {
 }
 
 /// Ein Aufruf der Messages-API. Der Schlüssel taucht in keinem Fehler auf.
-struct ClaudeAPI: Sendable {
+struct ClaudeAPI: LanguageModel {
     /// Bewusst keine Auswahl: Haiku nannte im Test in 8 von 12 Tipps nicht den besten Zug, Sonnet immer.
     static let model = "claude-sonnet-5-6"
 
     let apiKey: @Sendable () -> String?
     let http: any HTTPClient
 
-    func send(system: String, messages: [JSONValue], schema: JSONValue) async throws -> APIResponse {
+    var hasAccess: Bool { apiKey()?.isEmpty == false }
+
+    func answer(_ task: CoachTask, facts: String, correcting: Correction?) async throws -> Data {
+        var messages = [Self.message(facts)]
+        if let correcting { messages += [Self.message(correcting.draft, role: "assistant"), Self.message(correcting.complaint)] }
+        for _ in 0..<2 {
+            let response = try await send(system: task.instructions, messages: messages, schema: task.schema)
+            switch response.stopReason {
+            // Nur diese Absage kann beim zweiten Mal gelingen.
+            case "schema_enforcement_failed": continue
+            case "refusal": throw CoachError.refused
+            case "max_tokens": throw CoachError.unusableAnswer
+            default:
+                guard let text = response.content.last(where: { $0["type"]?.string == "text" })?["text"]?.string else { throw CoachError.unusableAnswer }
+                return Data(text.utf8)
+            }
+        }
+        throw CoachError.unusableAnswer
+    }
+
+    private static func message(_ text: String, role: String = "user") -> JSONValue {
+        .object(["role": .string(role), "content": .string(text)])
+    }
+
+    private func send(system: String, messages: [JSONValue], schema: JSONValue) async throws -> APIResponse {
         guard let key = apiKey(), !key.isEmpty else { throw CoachError.missingKey }
         guard let url = URL(string: "https://api.anthropic.com/v1/messages") else { throw CoachError.offline }
         var request = URLRequest(url: url)
@@ -42,14 +66,7 @@ struct ClaudeAPI: Sendable {
         ]
         request.httpBody = try JSONEncoder().encode(JSONValue.object(body))
 
-        let response: HTTPResponse
-        do {
-            response = try await http.send(request)
-        } catch let error as URLError {
-            if error.code == .cancelled { throw CancellationError() }
-            throw CoachError.offline
-        }
-
+        let response = try await http.sendToCoach(request)
         switch response.status {
         case 200:
             guard let decoded = try? JSONDecoder().decode(APIResponse.self, from: response.body) else {

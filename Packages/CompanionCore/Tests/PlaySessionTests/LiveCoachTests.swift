@@ -82,7 +82,7 @@ private let vague: [String: [EngineLine]] = [
                                 coachPatience: Duration = .seconds(60), board: BoardHub? = nil) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, coach: coach,
-                                  isLiveCoachOn: { _ in isOn }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
+                                  isLiveCoachOn: { _, _ in isOn }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
     session.start()
     return session
 }
@@ -305,6 +305,30 @@ private let vague: [String: [EngineLine]] = [
         #expect(session.narration.coach == session.talk?.messages.map(\.text))
         session.closeTalk()
         #expect(session.narration.coach.isEmpty)
+    }
+
+    /// Einmal je Partie, sonst stünde der Satz unter jedem Tipp.
+    @Test func dailyLimitIsExplainedOnce() async throws {
+        let session = try session(ScriptedAnalyzer(unclear), coach: FakeCoach(error: .dailyLimit))
+        session.requestHint()
+        await eventually { session.talk?.outage == .dailyLimit }
+        session.showNext()
+        #expect(session.talk?.messages.count == 2)
+        session.closeTalk()
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        session.showNext()
+        await eventually { session.talk?.messages.count == 2 }
+        #expect(session.talk?.outage == nil)
+    }
+
+    @Test func singleUnusableAnswerStaysUnnoticed() async throws {
+        let session = try session(ScriptedAnalyzer(unclear), coach: FakeCoach(error: .unusableAnswer))
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        session.showNext()
+        await eventually { session.talk?.messages.count == 2 }
+        #expect(session.talk?.outage == nil)
     }
 
     @Test func movingOnEndsTheHint() async throws {

@@ -1,8 +1,9 @@
+import Coach
 import Foundation
 import Security
 
 enum KeychainKey: String {
-    case claudeAPIKey, lichessToken
+    case claudeAPIKey, coachInvitation, lichessToken
 }
 
 /// Kleine Hülle um Generic-Password-Einträge.
@@ -49,5 +50,20 @@ enum Keychain {
             kSecAttrService: Bundle.main.bundleIdentifier ?? "ChessnutCompanion",
             kSecAttrAccount: key.rawValue,
         ]
+    }
+}
+
+struct CoachKeychain: CoachSecretStore {
+    func secret(for access: CoachAccess) -> String? { Keychain.string(for: key(access)) }
+
+    func setSecret(_ secret: String?, for access: CoachAccess) throws {
+        if let secret { try Keychain.write(secret, for: key(access)) } else { try Keychain.delete(key(access)) }
+    }
+
+    private func key(_ access: CoachAccess) -> KeychainKey {
+        switch access {
+        case .invitation: .coachInvitation
+        case .claude: .claudeAPIKey
+        }
     }
 }
