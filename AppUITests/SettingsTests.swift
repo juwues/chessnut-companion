@@ -119,6 +119,10 @@ final class SettingsTests: UITestCase {
             // Der Coach nimmt seine Miene erst kurz nach dem Erscheinen an.
             sleep(1)
             shoot("20-galerie-\(name)")
+            let action = app.buttons["Hauptaktion"]
+            for _ in 0..<5 where !action.isHittable { app.swipeUp(velocity: .slow) }
+            sleep(1)
+            shoot("20-galerie-\(name)-zuege")
             app.swipeUp(velocity: .slow)
             app.swipeUp(velocity: .slow)
             XCTAssertTrue(app.switches["Schalter an"].exists)

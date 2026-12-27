@@ -30,6 +30,11 @@ struct GalleryView: View {
                     Button("Gespielten Zug zeigen") {}.buttonStyle(.compact).onUserSide()
                 }
                 ForEach(Self.moves, id: \.self) { MoveLabel($0, detail: "Zug 14") }
+                // Auf einer Fläche muss der Spalt zwischen den Figuren deren Farbe zeigen.
+                VStack(alignment: .leading, spacing: 16) { ForEach(Self.moves, id: \.self) { MoveLabel($0) } }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .panel()
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
                     Button("Nebenaktion") {}.buttonStyle(.secondary)
@@ -76,6 +81,7 @@ struct GalleryView: View {
     }
 
     private static let moves: [MoveWording] = [
+        ("e5g4", "4k3/8/8/4n3/6Q1/8/8/4K3 b - - 0 1"),
         ("c3b5", "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10"),
         ("e1g1", "4k3/8/8/8/8/8/8/4K2R w K - 0 1"),
         ("d1d8", "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17"),

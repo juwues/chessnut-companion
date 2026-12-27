@@ -54,7 +54,7 @@ struct MoveLabel: View {
 
     private static let tile: CGFloat = 36
     /// Versetzt und nur an der Ecke verdeckt bleiben es erkennbar zwei Felder.
-    private static let overlap: CGFloat = 3
+    private static let overlap: CGFloat = 2
     private static let drop: CGFloat = 16
     private static let gap: CGFloat = 2
 
