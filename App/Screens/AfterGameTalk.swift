@@ -6,9 +6,13 @@ import SwiftUI
 
 /// Was der Coach gleich nach der Partie über mehrere Partien hinweg zu sagen hat. Oft ist das nichts.
 struct AfterGameTalk: View {
+    /// Kennung der letzten Sprechblase, damit die Seite dorthin rollen kann.
+    static let reply = "antwort"
+
     var record: GameRecord
     var progress: PlayerProgress
     @Binding var nextOpponent: OpponentConfig?
+    @Binding var replyHeight: CGFloat
 
     var hasContent: Bool { strength != nil || resolution != nil }
 
@@ -16,7 +20,7 @@ struct AfterGameTalk: View {
     private var resolution: Resolution? { record.countsForProgress ? progress.resolution(before: record) : nil }
 
     var body: some View {
-        if let strength { StrengthQuestion(advice: strength, nextOpponent: $nextOpponent) }
+        if let strength { StrengthQuestion(advice: strength, nextOpponent: $nextOpponent, replyHeight: $replyHeight) }
         if let resolution { ResolutionSection(advice: resolution.advice, balance: progress.balance(of: record)) }
     }
 }
@@ -25,6 +29,7 @@ struct AfterGameTalk: View {
 struct StrengthQuestion: View {
     var advice: StrengthAdvice
     @Binding var nextOpponent: OpponentConfig?
+    @Binding var replyHeight: CGFloat
 
     @Environment(AppModel.self) private var model
     @State private var answer: Bool?
@@ -34,9 +39,12 @@ struct StrengthQuestion: View {
             CoachBubble(mood: advice.isStronger ? .pleased : .calm) { CoachParagraphs(advice.text) }
             if let answer {
                 UserBubble(text: answer ? yes : no)
-                CoachBubble { CoachParagraphs(answer ? agreed : "Gut, dann bleibt es dabei.") }.transition(.opacity)
+                CoachBubble { CoachParagraphs(answer ? agreed : "Gut, dann bleibt es dabei.") }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { replyHeight = $0 }
+                    .id(AfterGameTalk.reply)
+                    .transition(.opacity)
             } else {
-                AnswerButtons {
+                AnswerButtons(alignment: .trailing) {
                     Button(no) { decide(false) }
                     Button(yes) { decide(true) }
                 }
@@ -75,11 +83,11 @@ struct ResolutionSection: View {
                 Text(advice)
                 if let balance {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("So oft ging es in den letzten \(balance.counts.count) Partien daneben").font(.subheadline).foregroundStyle(Color.inkMuted)
+                        Text("So oft ging es daneben, diese Partie rechts").font(.subheadline).foregroundStyle(Color.inkMuted)
                         tiles(balance.counts)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("So oft ging es in den letzten \(balance.counts.count) Partien daneben: \(balance.counts.map(String.init).joined(separator: ", "))")
+                    .accessibilityLabel("So oft ging es in den letzten \(balance.counts.count) Partien daneben, diese zuletzt: \(balance.counts.map(String.init).joined(separator: ", "))")
                     Text(balance.text)
                 } else {
                     Text("Nach der Auswertung steht hier, wie gut es geklappt hat.").font(.subheadline).foregroundStyle(Color.inkMuted)
@@ -94,16 +102,20 @@ struct ResolutionSection: View {
     }
 
     /// Links die älteste, rechts hervorgehoben die Partie von eben. Darunter steht, was ihre Zahl bedeutet.
+    /// Grün nur, wenn es geklappt hat, sonst läse man auch einen Rückfall als Erfolg.
     private func tiles(_ counts: [Int]) -> some View {
         HStack(spacing: 8) {
             ForEach(Array(counts.enumerated()), id: \.offset) { index, count in
                 let isLast = index == counts.count - 1
+                let isKept = isLast && count == 0
+                let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
                 Text("\(count)")
                     .font(.headline)
                     .monospacedDigit()
-                    .foregroundStyle(isLast ? .white : Color.ink)
+                    .foregroundStyle(isKept ? .white : Color.ink)
                     .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(isLast ? Color.active : Color.ink.opacity(0.09), in: .rect(cornerRadius: 12, style: .continuous))
+                    .background(isKept ? Color.active : Color.ink.opacity(0.09), in: shape)
+                    .overlay { if isLast, !isKept { shape.strokeBorder(Color.outline, lineWidth: 2) } }
             }
         }
     }

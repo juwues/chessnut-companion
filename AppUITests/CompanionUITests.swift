@@ -98,8 +98,10 @@ final class CompanionUITests: XCTestCase {
         shoot("131-vorsatz-mit-bilanz")
         app.swipeDown()
         button(app, "Ja, etwas schwerer").tap()
-        XCTAssertTrue(app.staticTexts["Abgemacht. Dein nächster Gegner: Hobbyspieler, Elo 1600."].waitForExistence(timeout: 5))
+        let reply = app.staticTexts["Abgemacht. Dein nächster Gegner: Hobbyspieler, Elo 1600."]
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
         sleep(1)
+        XCTAssertLessThanOrEqual(reply.frame.maxY, button(app, "Partie auswerten").frame.minY)
         shoot("132-staerke-vereinbart")
         let rematch = button(app, "Revanche mit Schwarz")
         for _ in 0..<4 where !rematch.isHittable { app.swipeUp(velocity: .slow) }
@@ -113,9 +115,11 @@ final class CompanionUITests: XCTestCase {
         shoot("134-partien-wiedererkennen")
         row.tap()
         XCTAssertTrue(app.staticTexts["Im Vergleich"].waitForExistence(timeout: 90))
-        app.swipeUp()
         sleep(1)
-        shoot("135-eigener-schnitt")
+        shoot("135-eigener-schnitt-1")
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        shoot("135-eigener-schnitt-2")
     }
 
     /// Vor dem ersten eigenen Zug erinnert der Coach an den Vorsatz, danach nicht mehr.

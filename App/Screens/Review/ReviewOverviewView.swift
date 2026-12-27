@@ -236,7 +236,7 @@ private struct ComparisonTable: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(row.title).font(.headline)
                     value(ownName, row.own, isBold: row.lead > 0)
-                    if let usual = row.usual { value("\(ownName) sonst", usual, isBold: false) }
+                    if let usual = row.usual { value("\(ownName) sonst", usual, isBold: false).foregroundStyle(Color.inkMuted) }
                     value(otherName, row.other, isBold: row.lead < 0)
                 }
                 .accessibilityElement(children: .ignore)

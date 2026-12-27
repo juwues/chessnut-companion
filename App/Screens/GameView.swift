@@ -15,6 +15,8 @@ struct GameView: View {
     @State private var isHandingOver = false
     /// Nach der Partie mit dem Coach vereinbart, gilt schon für die Revanche.
     @State private var nextOpponent: OpponentConfig?
+    /// Ändert sich, wenn unter der Antwort des Nutzers die des Coachs steht.
+    @State private var replyHeight: CGFloat = 0
     @State private var viewport = CGSize.zero
     @State private var rowHeight: CGFloat = 32
     @State private var measuredHeadline: CGFloat = 0
@@ -98,6 +100,10 @@ struct GameView: View {
                 guard isOver else { return }
                 withAnimation(.page) { scroll.scrollTo("top", anchor: .top) }
             }
+            .onChange(of: replyHeight) {
+                // Sonst läge gerade das Vereinbarte unter der Leiste.
+                withAnimation(.page) { scroll.scrollTo(AfterGameTalk.reply) }
+            }
         }
     }
 
@@ -114,7 +120,8 @@ struct GameView: View {
     private var headlineHeight: CGFloat { model.isAtBoard ? measuredHeadline : 0 }
     /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach, mit Überschrift darüber einer mehr.
     private var roomForBoard: CGFloat {
-        let below = session.talk != nil ? coachHeight : model.isAtBoard && !session.isEnded ? belowHeight : 64
+        // Zur Erinnerung vor dem ersten Zug gehört, was der Gegner gerade gezogen hat.
+        let below = session.talk != nil ? coachHeight : reminder != nil || model.isAtBoard && !session.isEnded ? belowHeight : 64
         return viewport.height - headlineHeight - (showsPlayers ? 2 * rowHeight : 0) - (model.isAtBoard && showsPlayers ? 44 : 36) - below
     }
 
@@ -122,7 +129,7 @@ struct GameView: View {
     private var boardWidth: CGFloat? {
         guard viewport != .zero else { return nil }
         if hasAfterword { return smallestBoard }
-        guard session.talk != nil || model.isAtBoard else { return widestBoard }
+        guard session.talk != nil || reminder != nil || model.isAtBoard else { return widestBoard }
         return min(widestBoard, max(smallestBoard, roomForBoard))
     }
 
@@ -489,7 +496,11 @@ struct GameView: View {
 
     private var hasAfterword: Bool {
         guard case .over = session.phase else { return false }
-        return AfterGameTalk(record: record, progress: model.progress, nextOpponent: $nextOpponent).hasContent
+        return afterword.hasContent
+    }
+
+    private var afterword: AfterGameTalk {
+        AfterGameTalk(record: record, progress: model.progress, nextOpponent: $nextOpponent, replyHeight: $replyHeight)
     }
 
     private var evaluate: some View {
@@ -505,7 +516,7 @@ struct GameView: View {
             }
             // In der Leiste nähme sie bei sehr großer Schrift dem Text den Platz.
             if typeSize.isAccessibilitySize { evaluate }
-            AfterGameTalk(record: record, progress: model.progress, nextOpponent: $nextOpponent)
+            afterword
             if session.record.online?.isGuest != true {
                 Button(rematchTitle) { model.rematch(of: session.record, against: nextOpponent) }.buttonStyle(.secondary)
             }
