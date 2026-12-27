@@ -56,15 +56,22 @@ private struct FixedAnalyzer: PositionAnalyzer {
 
 private actor CountingCoach: ChessCoach {
     private(set) var reports = 0
-    private let fails: Bool
+    private(set) var asked: [CoachQuestion] = []
+    private var fails: Bool
     init(fails: Bool = false) { self.fails = fails }
+    func recover() { fails = false }
 
     func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation, player: Side, playerElo: Int) async throws -> HintSet {
         throw CoachError.refused
     }
 
     func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage { throw CoachError.refused }
-    func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage { throw CoachError.offline }
+    func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage {
+        asked.append(question)
+        if fails { throw CoachError.offline }
+        return CoachMessage(text: "Zug \(ply): \(question.text)")
+    }
+
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {
         reports += 1
         if fails { throw CoachError.offline }
@@ -91,7 +98,8 @@ private actor CountingCoach: ChessCoach {
         session.startReview()
         await wait { session.state == .done }
         #expect(session.highlights.map(\.ply) == [2])
-        #expect(session.verdict != nil && !session.canAsk)
+        #expect(session.verdict != nil)
+        #expect((0...4).allSatisfy { session.questions(at: $0).isEmpty })
         session.tour.advance()
         #expect(session.shownHighlight?.ply == 2)
         #expect(session.shownMoment?.message.text.isEmpty == false)
@@ -145,6 +153,50 @@ private actor CountingCoach: ChessCoach {
         #expect(saved?.report?.summary == "Von Claude")
         session.tour.advance()
         #expect(session.shownMoment?.message.text == "Moment")
+    }
+
+    /// 1. f3 e5 2. g4 Dh4#: Nur der dritte Halbzug ist ein eigener Fehler, nach dem vierten ist Schluss.
+    @Test func offersOnlyQuestionsThatFit() async throws {
+        let session = try session(CountingCoach())
+        #expect(session.questions(at: 1).isEmpty, "Ohne Auswertung gibt es nichts zu fragen")
+        session.startReview()
+        await wait { session.state == .done }
+        #expect(session.questions(at: 0) == [])
+        #expect(session.questions(at: 1) == [.opponentIdea, .keyPoint])
+        #expect(session.questions(at: 2) == [.opponentIdea, .keyPoint])
+        #expect(session.questions(at: 3) == [.warningSign, .keyPoint])
+        #expect(session.questions(at: 4) == [])
+    }
+
+    @Test func eachQuestionIsAskedOnce() async throws {
+        let coach = CountingCoach()
+        let session = try session(coach)
+        session.startReview()
+        await wait { session.state == .done }
+        session.ask(.warningSign, at: 3)
+        session.ask(.keyPoint, at: 3)
+        session.ask(.keyPoint, at: 3)
+        // Passt nicht zu diesem Zug.
+        session.ask(.opponentIdea, at: 3)
+        await wait { session.answers.allSatisfy { $0.message != nil } }
+        #expect(session.answers.map(\.question) == [.warningSign, .keyPoint])
+        #expect(session.answer(to: .keyPoint, at: 3)?.message?.text == "Zug 2: Worauf kommt es jetzt an?")
+        #expect(session.answer(to: .keyPoint, at: 2) == nil)
+        #expect(await coach.asked.count == 2)
+    }
+
+    @Test func failedQuestionCanBeAskedAgain() async throws {
+        let coach = CountingCoach(fails: true)
+        let session = try session(coach)
+        session.startReview()
+        await wait { session.state == .done }
+        session.ask(.keyPoint, at: 1)
+        await wait { session.answer(to: .keyPoint, at: 1)?.error == .offline }
+        await coach.recover()
+        session.ask(.keyPoint, at: 1)
+        #expect(session.answer(to: .keyPoint, at: 1)?.error == nil)
+        await wait { session.answer(to: .keyPoint, at: 1)?.message != nil }
+        #expect(session.answers.count == 1)
     }
 
     @Test func failureKeepsLocalTexts() async throws {

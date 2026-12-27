@@ -63,8 +63,24 @@ func hintReply(_ idea: String, _ solution: String = "Springer nach f3 entwickelt
     reply([["type": "text", "text": object(["idee": idea, "loesung": solution])]])
 }
 
-func ask(_ http: FakeHTTP) async throws -> CoachMessage {
-    try await coach(http).answer("Warum?", about: opening(), player: .white, playerElo: 1200, history: [])
+/// 1. e4 e5 2. Ke2: Weiß verstellt sich mit dem König den Weg.
+func kingWalk() -> ChessGame { try! ChessGame(moves: ["e2e4", "e7e5", "e1e2"].map { ChessMove(uci: $0)! }) }
+
+func kingWalkReview() -> GameReview {
+    let quiet = ["e4", "e5"].enumerated().map { ply, san in
+        ReviewedMove(ply: ply, side: ply == 0 ? .white : .black, san: san, move: ChessMove(uci: ply == 0 ? "e2e4" : "e7e5")!,
+                     scoreBefore: .centipawns(30), scoreAfter: .centipawns(30), winBefore: 53, winAfter: 53,
+                     judgement: .best, bestMove: nil, bestLine: [san])
+    }
+    let king = ReviewedMove(ply: 2, side: .white, san: "Ke2", move: ChessMove(uci: "e1e2")!,
+                            scoreBefore: .centipawns(30), scoreAfter: .centipawns(-200), winBefore: 53, winAfter: 32,
+                            judgement: .blunder, bestMove: ChessMove(uci: "g1f3"), bestLine: ["Nf3", "Nc6"])
+    return GameReview(moves: quiet + [king], accuracyWhite: 40, accuracyBlack: 100)
+}
+
+/// Nach 1. e4 e5 fragt Weiß, was jetzt zu tun ist.
+func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 1) async throws -> CoachMessage {
+    try await coach(http).answer(question, on: ply, of: kingWalkReview(), in: kingWalk(), player: .white, playerElo: 1200)
 }
 
 @Suite struct RequestTests {
@@ -81,13 +97,12 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect(body["model"] as? String == "claude-sonnet-5-6")
         #expect(body["fallbacks"] as? String == "default")
         #expect(body["max_tokens"] as? Int == 16000)
-        for key in ["temperature", "top_p", "thinking", "tool_choice", "stream"] { #expect(body[key] == nil) }
+        for key in ["temperature", "top_p", "thinking", "tools", "stream"] { #expect(body[key] == nil) }
         let config = body["output_config"] as? [String: Any]
         #expect(config?["effort"] as? String == "low")
         #expect((config?["format"] as? [String: Any])?["type"] as? String == "json_schema")
         #expect((body["system"] as? String)?.contains("Schachtrainer") == true)
         #expect(body["tools"] == nil)
-        #expect(body["cache_control"] == nil)
     }
 
     @Test func missingKey() async {
@@ -121,41 +136,55 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
     }
 }
 
-@Suite struct ToolLoopTests {
-    func use(_ id: String, _ moves: [String]) -> [String: Any] {
-        ["type": "tool_use", "id": id, "name": "variante_pruefen", "input": ["zuege": moves]]
+@Suite struct QuestionTests {
+    private func content(_ http: FakeHTTP) async -> String {
+        ((await http.body(0)["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""
     }
 
-    @Test func runsAllCallsAndKeepsUnknownBlocks() async throws {
-        let thinking: [String: Any] = ["type": "thinking", "thinking": "", "signature": "abc+/="]
-        let http = FakeHTTP([
-            reply([thinking, use("a", ["Sf3"]), use("b", ["Ke3"])], stop: "tool_use"),
-            answer("Sf3 entwickelt den Springer."),
-        ])
-        _ = try await ask(http)
-        let messages = await http.body(1)["messages"] as! [[String: Any]]
-        #expect(messages.count == 3)
-        #expect((await http.body(1)["cache_control"] as? [String: String]) == ["type": "ephemeral"])
-        let echoed = messages[1]["content"] as! [[String: Any]]
-        #expect(echoed.count == 3)
-        #expect(echoed[0]["signature"] as? String == "abc+/=")
-        let results = messages[2]["content"] as! [[String: Any]]
-        #expect(results.map { $0["tool_use_id"] as? String } == ["a", "b"])
-        #expect(results[0]["is_error"] == nil)
-        #expect(results[1]["is_error"] as? Bool == true)
-        #expect((results[0]["content"] as! String).contains("du: Springer g1 nach f3"))
-        #expect((results[1]["content"] as! String).contains("e1e2"))
+    @Test func oneRequestWithoutTools() async throws {
+        let http = FakeHTTP([answer("Entwickle deine Figuren.", arrows: [arrow("g1", "f3")])])
+        let message = try await ask(http)
+        #expect(message.annotation.arrows.map(\.to) == [Square("f3")!])
+        #expect(await http.requests.count == 1)
+        let body = await http.body(0)
+        #expect(body["tools"] == nil && (body["messages"] as? [Any])?.count == 1)
+        #expect((body["system"] as? String)?.contains(CoachQuestion.keyPoint.text) == true)
     }
 
-    @Test func atMostFourCalls() async throws {
-        let http = FakeHTTP([
-            reply((1...5).map { use("t\($0)", ["g1f3"]) }, stop: "tool_use"),
-            answer("Entwickle deine Figuren."),
-        ])
-        _ = try await ask(http)
-        let messages = await http.body(1)["messages"] as! [[String: Any]]
-        let results = messages[2]["content"] as! [[String: Any]]
-        #expect(results.map { ($0["is_error"] as? Bool) ?? false } == [false, false, false, false, true])
+    /// Beide Fragen handeln von der gezeigten Stellung und dem, was jetzt kommt.
+    @Test(arguments: [CoachQuestion.keyPoint, .opponentIdea])
+    func whatComesNext(question: CoachQuestion) async throws {
+        let http = FakeHTTP([answer("Entwickle deine Figuren.")])
+        _ = try await ask(http, question)
+        let facts = await content(http)
+        #expect(facts.contains("Letzter Zug: Gegner: Bauer e7 nach e5"))
+        #expect(facts.contains("Dein bester Zug: Springer g1 nach f3"))
+        #expect(!facts.contains("König e2"))
+    }
+
+    /// Zu erkennen war der Fehler vor dem Zug. Gerechnet wird dafür nichts neu, die Auswertung kennt alles.
+    @Test func warningSignLooksAtThePositionBefore() async throws {
+        let http = FakeHTTP([answer("Dein König war noch gut geschützt.", marks: [["square": "e1", "tone": "bad"]])])
+        let message = try await ask(http, .warningSign, on: 2)
+        #expect(message.annotation == .none)
+        let facts = await content(http)
+        #expect(facts.contains("Deine Figuren (Weiß): König e1"))
+        #expect(facts.contains("Dein gespielter Zug: König e1 nach e2 (Patzer)"))
+    }
+
+    /// Nach dem besseren Zug fragt der Nutzer eigens.
+    @Test func warningSignKeepsTheBetterMoveSecret() async throws {
+        let bad = answer("Dein König war noch gut geschützt. Du hättest den Springer nach f3 ziehen können.")
+        let http = FakeHTTP([bad, bad])
+        #expect(try await ask(http, .warningSign, on: 2).text == "Dein König war noch gut geschützt.")
+        #expect(await http.bodyText(1).contains("Den besseren Zug nennst du nicht"))
+    }
+
+    /// Aus dem Modelltest: Wer sagt, was ungedeckt stand, verrät noch nicht, womit man es schlägt.
+    @Test func namingTheTargetIsNoSpoiler() {
+        let before = ChessGame(fen: "4k3/8/8/3b4/4P3/8/8/4K3 w - - 0 1")!, best = ChessMove(uci: "e4d5")!
+        #expect(!CoachText.givesAway("Der Läufer auf d5 stand ungedeckt und griff deinen Bauern auf e4 an.", best, in: before))
+        #expect(CoachText.givesAway("Du hättest den Läufer auf d5 mit dem Bauern schlagen können.", best, in: before))
     }
 }
 
@@ -227,7 +256,7 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         let http = FakeHTTP([bad, bad])
         let message = try await ask(http)
         #expect(await http.requests.count == 2)
-        #expect(await http.bodyText(1).contains("Das stimmt nicht"))
+        #expect(await http.bodyText(1).contains("Das stimmt so nicht"))
         #expect(message.text == "Entwickle deine Figuren.")
         #expect(message.annotation == .none)
     }
@@ -236,38 +265,11 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         let bad = answer("Dein Turm auf d4 steht gut.")
         await #expect(throws: CoachError.unusableAnswer) { _ = try await ask(FakeHTTP([bad, bad])) }
     }
-
-    @Test func legalLinesAreAccepted() async throws {
-        let http = FakeHTTP([answer("Nach Sf3 Sc6 Lb5 steht der Läufer aktiv, auch Qh5 und e4 sind kein Problem.")])
-        _ = try await ask(http)
-        #expect(await http.requests.count == 1)
-    }
-
-    @Test func followUpKeepsHistory() async throws {
-        let http = FakeHTTP([answer("Weil er das Zentrum angreift.")])
-        let message = try await coach(http).answer("Warum?", about: opening(), player: .white, playerElo: 1200,
-                                                   history: [CoachExchange(question: "Was nun?", answer: "Entwickle.")])
-        #expect(message.text.hasPrefix("Weil"))
-        let messages = await http.body(0)["messages"] as! [[String: Any]]
-        #expect(messages.map { $0["role"] as? String } == ["user", "assistant", "user"])
-    }
 }
 
 @Suite struct ReportTests {
-    /// 1. e4 e5 2. Ke2: Der König verliert die Rochade.
-    func game() -> ChessGame { try! ChessGame(moves: ["e2e4", "e7e5", "e1e2"].map { ChessMove(uci: $0)! }) }
-
-    func review() -> GameReview {
-        let quiet = ["e4", "e5"].enumerated().map { ply, san in
-            ReviewedMove(ply: ply, side: ply == 0 ? .white : .black, san: san, move: ChessMove(uci: ply == 0 ? "e2e4" : "e7e5")!,
-                         scoreBefore: .centipawns(30), scoreAfter: .centipawns(30), winBefore: 53, winAfter: 53,
-                         judgement: .best, bestMove: nil, bestLine: [san])
-        }
-        let king = ReviewedMove(ply: 2, side: .white, san: "Ke2", move: ChessMove(uci: "e1e2")!,
-                                scoreBefore: .centipawns(30), scoreAfter: .centipawns(-200), winBefore: 53, winAfter: 32,
-                                judgement: .blunder, bestMove: ChessMove(uci: "g1f3"), bestLine: ["Nf3", "Nc6"])
-        return GameReview(moves: quiet + [king], accuracyWhite: 40, accuracyBlack: 100)
-    }
+    func game() -> ChessGame { kingWalk() }
+    func review() -> GameReview { kingWalkReview() }
 
     func report(summary: String = "Kurz.", title: String = "König im Weg", text: String, plies: [Int] = [2]) -> HTTPResponse {
         let moments = plies.map { ["ply": $0, "titel": title, "text": text] as [String: Any] }
@@ -394,6 +396,15 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         #expect(!text.contains("Sf3") && !text.contains(opening().fen))
     }
 
+    /// Aus dem Modelltest: Nach einem Schlagzug klang das Zurückschlagen, als ginge eine Figur verloren.
+    @Test func candidatesCountWhatTheLastMoveTook() throws {
+        var game = ChessGame(fen: "4k3/8/8/1p6/2b5/3B4/8/4K3 w - - 0 1")!
+        try game.play(ChessMove(uci: "d3c4")!)
+        var facts = FactPack(player: .white, playerElo: 900)
+        facts.addCandidates(PositionEvaluation(lines: [line("b5c4")]), in: game, after: game.lastMove)
+        #expect(facts.text.contains("Bilanz samt gespieltem Zug: du schlägst Läufer; der Gegner schlägt Läufer"))
+    }
+
     @Test func effectsNameLostGuardsAndWeakSquares() {
         // Der Springer auf f3 deckt e5, der g-Bauer bewacht f3 und h3.
         let fen = "4k3/8/3b4/4P3/8/5N2/6P1/4K3 w - - 0 1"
@@ -432,7 +443,7 @@ func ask(_ http: FakeHTTP) async throws -> CoachMessage {
     @Test func mistakeComparesBothMoves() {
         var facts = FactPack(player: .white, playerElo: 900)
         facts.addMistake(MoveFacts(before: opening(), move: ChessMove(uci: "e1e2")!, scoreBefore: .centipawns(30), scoreAfter: .centipawns(-150),
-                                   best: [ChessMove(uci: "g1f3")!], reply: [ChessMove(uci: "d7d5")!])!, revealsBetter: false)
+                                   best: [ChessMove(uci: "g1f3")!], reply: [ChessMove(uci: "d7d5")!])!)
         #expect(facts.text.contains("Dein gespielter Zug: König e1 nach e2 (Patzer)"))
         #expect(facts.text.contains("Stärkste Antwort: Bauer d7 nach d5"))
         #expect(facts.text.contains("Vorher: die Stellung ist ausgeglichen. Jetzt: der Gegner steht etwas besser."))

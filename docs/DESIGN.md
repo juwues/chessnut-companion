@@ -12,7 +12,7 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 
 ## Nicht erlaubt
 
-Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, Rahmen mit farbiger Kante links, Großbuchstaben-Labels über jeder Überschrift, erfundene Kennzahlen, Marketingtexte in der App, „KI-gestützt“.
+Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, Rahmen mit farbiger Kante links, Großbuchstaben-Labels über jeder Überschrift, Mittelpunkte als Trenner („Zug 14, Lxd5“ mit Komma, sonst Halbgeviertstrich), erfundene Kennzahlen, Marketingtexte in der App, „KI-gestützt“.
 
 ## Werte
 
@@ -65,7 +65,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 **Coach-Figur:** ein Springer mit Gesicht, als eigene Zeichnung in vier Stimmungen (ruhig, denkt, freut sich, besorgt). Klein neben Hinweisen, mittelgroß, wenn der Coach durch die Partie führt, groß nur, wenn der Coach im Mittelpunkt steht. Sie erscheint nur, wo der Coach etwas sagt, und nimmt nie dem Brett oder der Bedienung den Platz.
 
-**Gespräch:** wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Tippt man auf eine Frage, wird sie an Ort und Stelle zur eigenen Nachricht. Ausnahme ist die laufende Partie: Dort bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
+**Gespräch:** wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Er schreibt nicht, sondern tippt kurze, feste Fragen an, höchstens drei auf einmal und nur solche, die zum Zug passen. Eine angetippte Frage wird an Ort und Stelle zur eigenen Nachricht, die Antwort erscheint direkt darunter, die übrigen Fragen bleiben stehen. Ausnahme ist die laufende Partie: Dort bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
 
 **Sprache:** ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund. Was ein Knopf erst beantwortet, steht nicht schon im Text darüber.
 
@@ -95,8 +95,8 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 - **Schachuhr, Partie im Querformat:** zwei gleich große Flächen, die laufende grün gefüllt, in den letzten 30 Sekunden rot. Ziffern so groß wie möglich, auf beiden Seiten gleich. Ist die Zeit einer Seite um, bleibt ihre Fläche rot. Darunter eine Zeile mit dem, was gerade zu tun ist, und die Werkzeuge Zum Brett, Anhalten, Tauschen. Kein Brett.
 - **Computer spielt weiter:** Fenster aus denselben Bausteinen wie „Neue Partie“: für wen, Stärke, Engine als Zeile, Hauptaktion.
 - **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich „Du“ und „Gegner“, darunter Details mit Engine und Spielstärke, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“. Zu zweit steht darüber „Der Coach spricht mit“ und die Wahl zwischen Weiß und Schwarz.
-- **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
-- **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
+- **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, darunter die Fragen des Nutzers, „Was wäre besser gewesen?“ zuerst. Anfang und Ende ohne Brett mit großer Figur und ohne Fragen. Keine Zugtabelle.
+- **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“ (mit denselben Fragen), Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
 - Beide Analysen haben unten dieselbe Leiste: „Zurück“ und „Nächstes Highlight“, am Anfang „Erstes Highlight“. Keine Pfeiltasten. Nur die vollständige Analyse hat dazu den Schalter „Nur Highlights“ (Standard an), ohne ihn heißt es „Nächster Zug“ bzw. „Erster Zug“. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
 - **Partien vom Brett:** Fenster mit einem Satz zur Lage und einer Hauptaktion. Geladen wird die neueste Partie, auf dem Brett bleibt sie liegen. Liegen dort mehrere, gibt es den Schalter „Ältere Partien laden“ (immer erst aus) mit dem Hinweis, dass die jüngeren dafür vom Brett gelöscht werden. Während der Übertragung bleibt es offen. Geladene Partien führen direkt zur Auswertung. Auf der Startseite steht der Weg dorthin nur, wenn etwas Neues auf dem Brett liegt, unter „Partien“ immer.
 - **Partien:** Liste nach Monat, zuletzt gespielte zuerst. Unterbrochene sind gekennzeichnet und öffnen das Brett, beendete die Auswertung. Löschen durch Wischen nach links, auf der Startseite durch langes Drücken.

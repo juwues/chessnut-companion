@@ -25,32 +25,6 @@ enum MoveText {
         return String(plain.map { $0.isNumber ? $0 : letters[$0] ?? $0 })
     }
 
-    /// Legaler Zug zu einer Angabe in SAN (deutsch oder englisch) oder UCI.
-    static func move(_ token: String, in game: ChessGame) -> ChessMove? {
-        let uci = token.filter { !"-–+#!? ".contains($0) }.lowercased()
-        if let move = ChessMove(uci: uci), game.isLegal(move) { return move }
-        return game.move(san: normalize(token))
-    }
-
-    /// Züge im Text, die weder bekannt noch in der besprochenen Variante legal sind.
-    static func unknownMoves(in text: String, known: Set<String>, positions: [ChessGame]) -> [String] {
-        let bases = positions.flatMap { [$0, FactPack.flipped($0)].compactMap { $0 } }
-        var line: ChessGame?
-        var unknown: [String] = []
-        for token in tokens(in: text) {
-            var next: ChessGame?
-            for start in [line].compactMap({ $0 }) + bases {
-                if let move = move(token, in: start) {
-                    var copy = start
-                    if (try? copy.play(move)) != nil { next = copy }
-                    break
-                }
-            }
-            if let next { line = next } else if !known.contains(normalize(token)) { unknown.append(token) }
-        }
-        return unknown
-    }
-
     /// Verrät der Text den Zug? Geprüft: SAN deutsch und englisch, UCI, Zielfeld samt Figur.
     static func reveals(_ text: String, move: ChessMove, in game: ChessGame) -> Bool {
         guard let piece = game.placement[move.from], let san = game.san(forLine: [move.uci]).first else { return false }

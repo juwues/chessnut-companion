@@ -49,7 +49,7 @@ private actor FakeCoach: ChessCoach {
         return CoachMessage(text: "Erklärung von Claude")
     }
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport { throw CoachError.refused }
-    func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage {
+    func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage {
         throw CoachError.refused
     }
 }
