@@ -8,13 +8,13 @@ struct BoardHeadline: View {
     var isTask: Bool
     /// Der Satz darunter sagt, was gerade leuchtet.
     var isDetailLit = false
-    /// Hält Platz für zwei Zeilen frei, damit das Brett darunter nicht bei jedem Zug springt.
+    /// Hält Platz für zwei Zeilen frei, damit das Brett darunter nicht bei jedem Zug springt. Kurze Überschriften stehen unten, direkt am Brett.
     var reservesSpace: Bool
 
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 44
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        ZStack(alignment: .bottomLeading) {
             if reservesSpace {
                 VStack(alignment: .leading, spacing: 4) {
                     line("Bauer\nnach")

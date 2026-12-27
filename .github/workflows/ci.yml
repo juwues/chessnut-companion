@@ -95,6 +95,7 @@ jobs:
           }
           film testMotion bewegungen
           film testIntroMotion einfuehrung
+          film testLiveCoach live-coach
           exit $status
       - uses: actions/upload-artifact@v4
         if: always()

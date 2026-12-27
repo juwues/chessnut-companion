@@ -16,6 +16,7 @@ struct GameView: View {
     @State private var rowHeight: CGFloat = 32
     @State private var measuredHeadline: CGFloat = 0
     @State private var coachHeight: CGFloat = 0
+    @State private var belowHeight: CGFloat = 0
     /// Wer auf der großen Uhr links steht. Ohne Tausch der Nutzer.
     @State private var clockLeft: Side?
     @State private var scrolled = Scrolled.none
@@ -109,7 +110,7 @@ struct GameView: View {
     private var headlineHeight: CGFloat { model.isAtBoard ? measuredHeadline : 0 }
     /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach.
     private var roomForBoard: CGFloat {
-        let below = session.talk != nil ? coachHeight : model.isAtBoard ? 64 : 0
+        let below = session.talk != nil ? coachHeight : model.isAtBoard && !session.isEnded ? belowHeight : 64
         return viewport.height - headlineHeight - (showsPlayers ? 2 * rowHeight : 0) - 36 - below
     }
 
@@ -388,9 +389,11 @@ struct GameView: View {
                     .id("coach")
             }
             moves
-            if model.isAtBoard, !session.isEnded { readAloud }
+            // Spricht der Coach, gehört der Platz ihm. Der Schalter steht auch in den Einstellungen.
+            if model.isAtBoard, !session.isEnded, session.talk == nil { readAloud }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
     }
 
     /// Beim Fortsetzen und nach dem Verbinden: Erst wenn die Figuren stehen, geht es weiter.
