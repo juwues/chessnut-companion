@@ -183,7 +183,7 @@ final class BoardTests: UITestCase {
         sleep(1)
         shoot("82-partien-geladen")
         // Dieselbe Zeile steht verdeckt auch auf der Startseite.
-        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Partie vom Brett' AND label CONTAINS 'Ergebnis offen'"))
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zu zweit, vom Brett geladen' AND label CONTAINS 'Ergebnis offen'"))
         try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable }).tap()
         let guided = app.buttons["Mit dem Coach durchgehen"]
         XCTAssertTrue(guided.waitForExistence(timeout: 10))

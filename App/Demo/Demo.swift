@@ -144,6 +144,22 @@ struct Demo {
         }
     }
 
+    /// Je eine Partie für jedes `GameMark`, dazu eine unterbrochene und eine mit Namen.
+    static var eachKind: [GameRecord] {
+        let day = Date(timeIntervalSince1970: 1_797_600_000)
+        var online = GameRecord(online: OnlineGame(id: "demo", opponentName: "anna_b"), playerSide: .white)
+        online.startedAt = day
+        online.moves = operaGame
+        online.outcome = .win(.white, .checkmate)
+        let loaded = recordings.flatMap { $0.games() }.map { GameRecord($0, importedAt: day) }
+        return [
+            GameRecord(startedAt: day, opponent: .maia(.small, elo: 1500), playerSide: .white, moves: Array(operaGame.prefix(12))),
+            GameRecord(startedAt: day, opponent: .maia(.small, elo: 1100), playerSide: .white, moves: scholar, outcome: .win(.white, .checkmate)),
+            online,
+            GameRecord(startedAt: day, opponent: nil, playerSide: .white, names: PlayerNames(white: "Anna", black: "Ben"), moves: operaGame, outcome: .win(.white, .checkmate)),
+        ] + loaded
+    }
+
     static var records: [GameRecord] {
         let day = 86_400.0
         // Fester Tag, damit Screenshots vergleichbar bleiben.

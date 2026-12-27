@@ -70,8 +70,8 @@ struct LoadedGames: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(games) { record in
-                GameLink(record: record, showsChevron: true) { onOpen(record) }
-                if record.id != games.last?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                GameLink(record: record, showsMark: false, showsChevron: true) { onOpen(record) }
+                if record.id != games.last?.id { GameDivider(showsMark: false) }
             }
         }
         .panel()
@@ -81,6 +81,7 @@ struct LoadedGames: View {
 /// Zeile einer Partie. Eine beendete öffnet die Auswertung, eine unterbrochene geht am Brett weiter.
 struct GameLink: View {
     var record: GameRecord
+    var showsMark = true
     var showsChevron = false
     /// Läuft vor dem Seitenwechsel, etwa um ein Fenster zu schließen.
     var onOpen: () -> Void = {}
@@ -93,8 +94,10 @@ struct GameLink: View {
             if record.isInterrupted { model.resume(record) } else { model.path.append(.review(record.id)) }
         } label: {
             HStack(spacing: 0) {
-                GameRow(record: record)
-                if showsChevron {
+                GameRow(record: record, showsMark: showsMark)
+                if record.isInterrupted {
+                    ResumeMark().padding(.trailing, 16)
+                } else if showsChevron {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.inkMuted)

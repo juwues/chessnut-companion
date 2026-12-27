@@ -69,6 +69,17 @@ struct GalleryView: View {
                     Text("Leise").foregroundStyle(Color.inkMuted)
                 }
                 .font(.body.weight(.medium))
+                VStack(spacing: 0) {
+                    let records = Demo.eachKind
+                    ForEach(records) { record in
+                        HStack(spacing: 0) {
+                            GameRow(record: record)
+                            if record.isInterrupted { ResumeMark().padding(.trailing, 16) }
+                        }
+                        if record.id != records.last?.id { GameDivider() }
+                    }
+                }
+                .panel()
             }
             .padding(16)
         }
