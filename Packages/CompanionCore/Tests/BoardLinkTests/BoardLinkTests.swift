@@ -68,6 +68,7 @@ private struct Rig {
     var status: BoardSyncStatus = .inSync
     var leds: Set<Square> = []
     var moves: [String] = []
+    var takeBacks = 0
     var statuses: [BoardSyncStatus] = []
     var flippedBoard = false
 
@@ -92,6 +93,7 @@ private struct Rig {
                 #expect(value.squares != leds, "LEDs doppelt gemeldet")
                 leds = value.squares
             case .playerMove(let move): moves.append(move.uci)
+            case .takeBack: takeBacks += 1
             }
         }
     }
@@ -354,6 +356,105 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         rig.move("e7", "e5")
         rig.rest()
         #expect(rig.moves.isEmpty)
+    }
+
+    // MARK: Zurückstellen
+
+    /// Der Zug steht auf dem Brett und in der Partie, danach steht das Brett wieder wie davor.
+    @Test(arguments: [
+        (ChessGame.standardFEN, "e2e4"),
+        ("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "e4d5"),
+        (castleFEN, "e1g1"),
+        ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "e5d6"),
+        ("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", "a7a8q"),
+    ])
+    func puttingTheMoveBackTakesItBack(fen: String, move: String) throws {
+        for player in [Side.white, nil] {
+            var rig = Rig(fen: fen, player: player)
+            rig.sync.allowsTakeBack = true
+            let before = rig.game
+            try rig.game.play(#require(ChessMove(uci: move)))
+            rig.board = rig.game.placement
+            rig.send()
+            rig.rest()
+            #expect(rig.moves == [move])
+            rig.update()
+            rig.board = before.placement
+            rig.send()
+            rig.wait(.milliseconds(400))
+            #expect(rig.takeBacks == 1)
+            rig.game = before
+            rig.update()
+            rig.rest()
+            #expect(rig.takeBacks == 1 && rig.status == .inSync && rig.leds.isEmpty)
+            // Danach zählt ein anderer Zug sofort.
+            rig.move("e1", "e2")
+            #expect(rig.moves.count == (fen == ChessGame.standardFEN || fen == castleFEN ? 1 : 2))
+        }
+    }
+
+    @Test func puttingAStandInPawnBackTakesThePromotionBack() {
+        var rig = Rig(fen: "4k3/P7/8/8/8/8/8/4K3 w - - 0 1")
+        rig.sync.allowsTakeBack = true
+        rig.move("a7", "a8"); rig.rest()
+        rig.play("a7a8q")
+        rig.move("a8", "a7")
+        #expect(rig.moves == ["a7a8q"] && rig.takeBacks == 1)
+    }
+
+    /// Erst wenn auch die geschlagene Figur wieder steht, ist der Zug zurückgestellt.
+    @Test func captureIsTakenBackOnlyWithTheVictim() {
+        var rig = Rig(fen: "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", player: nil)
+        rig.sync.allowsTakeBack = true
+        rig.lift("d5"); rig.move("e4", "d5")
+        rig.play("e4d5")
+        rig.move("d5", "e4")
+        #expect(rig.takeBacks == 0)
+        rig.place("p", "d5")
+        #expect(rig.takeBacks == 1)
+    }
+
+    /// Wer auf dem Bildschirm zieht, hat das Brett noch im alten Stand. Das ist kein Zurückstellen.
+    @Test func moveNotYetOnTheBoardIsNotTakenBack() {
+        var rig = Rig()
+        rig.sync.allowsTakeBack = true
+        rig.play("e2e4")
+        rig.lift("e2"); rig.place("P", "e2"); rig.rest()
+        #expect(rig.takeBacks == 0)
+        #expect(rig.status == .executeOpponentMove(ChessMove(uci: "e2e4")!))
+        rig.move("e2", "e4"); rig.move("e4", "e2")
+        #expect(rig.takeBacks == 1)
+    }
+
+    @Test func afterTheReplyNothingIsTakenBack() {
+        var rig = Rig()
+        rig.sync.allowsTakeBack = true
+        rig.move("e2", "e4")
+        rig.play("e2e4"); rig.play("e7e5")
+        rig.move("e4", "e2"); rig.rest()
+        #expect(rig.takeBacks == 0)
+        // Auch der Zug des Computers lässt sich nicht für ihn zurückstellen.
+        rig.move("e2", "e4"); rig.move("e7", "e5"); rig.move("e5", "e7"); rig.rest()
+        #expect(rig.takeBacks == 0)
+    }
+
+    @Test func puttingBackIsAMismatchWhereItIsNotAllowed() {
+        var rig = Rig()
+        rig.move("e2", "e4")
+        rig.play("e2e4")
+        rig.move("e4", "e2"); rig.rest()
+        #expect(rig.takeBacks == 0)
+        #expect(rig.status == .mismatch([sq("e2"), sq("e4")]))
+    }
+
+    /// Nach dem Matt räumen die Spieler auf, daran ändert sich nichts mehr.
+    @Test func finishedGameIsNotTakenBack() {
+        var rig = Rig(fen: "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", player: nil)
+        rig.sync.allowsTakeBack = true
+        rig.move("a1", "a8")
+        rig.play("a1a8")
+        rig.move("a8", "a1"); rig.rest()
+        #expect(rig.moves == ["a1a8"] && rig.takeBacks == 0)
     }
 
     /// Übergibt jemand mitten in der Partie, gilt sofort die neue Aufteilung.
