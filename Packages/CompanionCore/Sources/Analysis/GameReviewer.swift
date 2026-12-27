@@ -96,9 +96,15 @@ public struct GameReviewer: Sendable {
 
     /// Eine einzelne Stellung mit derselben Suchgrenze, damit sich das Ergebnis mit der Auswertung vergleichen lässt.
     /// Bewertung aus Sicht der Seite am Zug.
-    public func evaluate(_ game: ChessGame) async throws -> PositionEvaluation {
+    public func evaluate(_ game: ChessGame, lines: Int = 1) async throws -> PositionEvaluation {
         if let score = Self.terminalScore(game) { return PositionEvaluation(lines: [EngineLine(score: score, pv: [], depth: 0)]) }
-        return try await analyzer.evaluate(EnginePosition(game), limit: limit, multiPV: 1)
+        return try await analyzer.evaluate(EnginePosition(game), limit: limit, multiPV: lines)
+    }
+
+    /// Wie wahrscheinlich Menschen dieser Stärke die einzelnen Züge spielen. `nil` ohne Maia.
+    public func likelihoods(in game: ChessGame, elo: Int) async -> [ChessMove: Double]? {
+        guard let found = try? await predictor?.probabilities(for: EnginePosition(game), elo: elo), !found.isEmpty else { return nil }
+        return found
     }
 
     private static func alternativeLoss(_ evaluation: PositionEvaluation) -> Double? {

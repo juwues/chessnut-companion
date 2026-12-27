@@ -92,8 +92,8 @@ final class ReviewTests: UITestCase {
         shoot("10c-coach-ende")
         app.buttons["Fertig"].tap()
         // Beide Wege öffnen sich zuverlässig und beginnen jedes Mal wieder vorn.
-        for (way, first) in [("Vollständige Analyse", "Erstes Highlight"), ("Mit dem Coach durchgehen", "Nächstes Highlight"),
-                             ("Vollständige Analyse", "Erstes Highlight"), ("Mit dem Coach durchgehen", "Nächstes Highlight")] {
+        for (way, first) in [("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach durchgehen", "Nächstes Highlight"),
+                             ("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach durchgehen", "Nächstes Highlight")] {
             XCTAssertTrue(app.buttons[way].waitForExistence(timeout: 5))
             app.buttons[way].tap()
             XCTAssertTrue(app.buttons[first].waitForExistence(timeout: 5), way)
@@ -209,43 +209,104 @@ final class ReviewTests: UITestCase {
         XCTAssertFalse(board.exists)
     }
 
-    /// Klassische Analyse: Schrittweite umschalten, Coach dazuholen, Zug aus der Tabelle wählen.
+    /// Vollständige Analyse: Zug für Zug, andere Züge zur Wahl, eigene Versuche, Zugtabelle und Sprung von Highlight zu Highlight.
     func testFullAnalysis() throws {
         let app = launch()
         openReview(app)
         app.buttons["Vollständige Analyse"].tap()
-        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
-        app.buttons["Erstes Highlight"].tap()
+        let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Zurück"], home = app.buttons["Zurück zur Partie"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
         sleep(1)
-        shoot("17-analyse-highlight")
-        app.buttons["Zurück"].tap()
-        app.switches["Nur Highlights"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let step = app.buttons["Erster Zug"]
-        XCTAssertTrue(step.waitForExistence(timeout: 5))
-        step.tap()
-        XCTAssertTrue(app.buttons["Nächster Zug"].waitForExistence(timeout: 5))
+        shoot("17-analyse-anfang")
+        XCTAssertFalse(back.isEnabled)
+        first.tap()
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bauer nach e4'")).firstMatch.waitForExistence(timeout: 5))
-        sleep(1)
+        // Hier spricht niemand.
+        XCTAssertFalse(app.buttons["Coach dazuholen"].exists)
+        // 1. … e5 2. Sf3 d6: Der Nutzer spielt Schwarz und steht am eigenen Zug.
+        for _ in 0..<3 { next.tap() }
+        let played = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bauer nach d6, gespielt, Bewertung' AND label CONTAINS 'der Spieler'")).firstMatch
+        XCTAssertTrue(played.waitForExistence(timeout: 30))
+        XCTAssertTrue(played.isSelected)
+        // Fester Teil und die ersten Züge zur Wahl passen ohne Rollen auf den kleinsten Bildschirm.
         shoot("18-analyse")
-        app.buttons["Coach dazuholen"].tap()
+        app.swipeUp(velocity: .slow)
         sleep(1)
-        shoot("19-analyse-mit-coach")
-        let idea = app.buttons["Was hat mein Gegner jetzt vor?"]
-        XCTAssertTrue(idea.exists)
-        for _ in 0..<4 where idea.frame.maxY > app.switches["Nur Highlights"].frame.minY { app.swipeUp(velocity: .slow) }
-        idea.tap()
-        let reply = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dein Gegner will schnell'")).firstMatch
-        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        shoot("18b-analyse-zuege-zur-wahl")
+
+        // Ein anderer Zug: Das Brett zeigt ihn, die Partie bleibt, wo sie war.
+        let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bewertung' AND label CONTAINS 'der Spieler' AND NOT label CONTAINS 'gespielt'")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.tap()
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Ausprobiert"].exists)
         sleep(2)
-        XCTAssertLessThan(reply.frame.maxY, app.switches["Nur Highlights"].frame.minY)
-        shoot("19b-analyse-frage")
+        shoot("19-analyse-anderer-zug")
+        home.tap()
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        waitForPiece(app, "d6", "schwarzer Bauer")
+
+        // Eigene Züge auf dem Brett, zwei vor und zwei zurück.
+        play(app, "b1", "c3", "weißer Springer")
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        sleep(1)
+        play(app, "b8", "c6", "schwarzer Springer")
+        sleep(3)
+        shoot("19b-analyse-eigene-zuege")
+        back.tap()
+        waitForPiece(app, "b8", "schwarzer Springer")
+        XCTAssertTrue(home.exists)
+        back.tap()
+        waitForPiece(app, "b1", "weißer Springer")
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+
+        // Die Tabelle rollt unter Brett und Verlauf, die Leiste bleibt frei.
         let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade'")).firstMatch
-        // Unter der festen Leiste gilt die Zeile als antippbar, der Tipp trifft aber die Leiste.
-        let bar = app.switches["Nur Highlights"]
-        for _ in 0..<8 where castling.frame.maxY > bar.frame.minY { app.swipeUp(velocity: .slow) }
-        shoot("20-analyse-tabelle")
+        for _ in 0..<10 where !castling.exists || castling.frame.maxY > next.frame.minY - 16 { app.swipeUp(velocity: .slow) }
         castling.tap()
         XCTAssertTrue(castling.isSelected)
+        let place = castling.frame.minY
+        sleep(3)
+        shoot("20-analyse-tabelle")
+        // Auch wenn darüber neue Zeilen dazukommen, bleibt die Tabelle stehen.
+        XCTAssertEqual(castling.frame.minY, place, accuracy: 2)
+        waitForPiece(app, "c1", "weißer König")
+        let highlights = app.switches["Nur Highlights"]
+        for _ in 0..<10 where !highlights.isHittable { app.swipeDown(velocity: .slow) }
+        highlights.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(next.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(castling.exists)
+        app.swipeUp()
+        sleep(1)
+        shoot("20b-analyse-nur-highlights")
+        // Am Ende geht es von vorn los.
+        let jump = app.buttons["Nächstes Highlight"], end = app.buttons["Zur Schlussstellung"], restart = app.buttons["Von vorn"]
+        for _ in 0..<8 where jump.exists { jump.tap() }
+        if end.exists { end.tap() }
+        XCTAssertTrue(restart.waitForExistence(timeout: 5))
+        sleep(2)
+        shoot("20c-analyse-ende")
+        restart.tap()
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+    }
+
+    /// Auch mit sehr großer Schrift bleibt die Analyse bedienbar.
+    func testFullAnalysisWithLargeText() throws {
+        let app = launch("-falle", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        openReview(app)
+        app.buttons["Vollständige Analyse"].tap()
+        let next = app.buttons["Nächster Zug"]
+        XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
+        app.buttons["Erster Zug"].tap()
+        for _ in 0..<12 { next.tap() }
+        sleep(3)
+        shoot("23-gross-analyse")
+        for name in ["23b-gross-analyse-wahl", "23c-gross-analyse-tabelle"] {
+            app.swipeUp()
+            sleep(1)
+            shoot(name)
+        }
     }
 
     /// Hell bei normaler Schrift, der häufigste Fall.
@@ -272,10 +333,14 @@ final class ReviewTests: UITestCase {
         XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY - 16)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Vollständige Analyse"].tap()
-        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
-        app.buttons["Erstes Highlight"].tap()
-        sleep(2)
+        XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
+        app.buttons["Erster Zug"].tap()
+        for _ in 0..<6 { app.buttons["Nächster Zug"].tap() }
+        sleep(3)
         shoot("45-hell-analyse")
+        app.swipeUp()
+        sleep(1)
+        shoot("45b-hell-analyse-tabelle")
     }
 
     /// Hell und mit sehr großer Schrift bleibt die Auswertung lesbar und bedienbar.
