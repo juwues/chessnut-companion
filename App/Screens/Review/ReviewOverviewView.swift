@@ -67,7 +67,7 @@ struct ReviewOverviewView: View {
             if let verdict = session.verdict {
                 VStack(alignment: .leading, spacing: 12) {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                        CoachParagraphs("\(verdict.text)\n\n\(LocalCoach.outlook(session.highlights))")
+                        CoachParagraphs("\(verdict.text)\n\n\(LocalCoach.outlook(session.highlights, errors: record.review?.stats(for: side).errors ?? 0))")
                     }
                     Text(result).font(.subheadline).foregroundStyle(Color.inkMuted)
                 }

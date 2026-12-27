@@ -24,7 +24,7 @@ struct ExerciseSection: View {
                 ZStack(alignment: .topLeading) { CoachParagraphs(text).id(text).transition(.sentence) }
                     // Beim Prüfen bleibt die Blase gleich hoch, sonst sprängen die Antworten kurz weg und wieder zurück.
                     .opacity(isChecking ? 0 : 1)
-                    .overlay(alignment: .topLeading) { if isChecking { ThinkingDots() } }
+                    .overlay(alignment: .topLeading) { if isChecking { ThinkingDots().transition(.identity) } }
             }
             VStack(alignment: .trailing, spacing: 8) {
                 SuggestedReplies {
@@ -37,6 +37,8 @@ struct ExerciseSection: View {
                 }
                 if offersBoard { SuggestedQuestion(text: "Ich probiere es am Brett", isAsked: false) { exercise.moveToBoard() } }
             }
+            // Wächst die Blase darüber, rücken alte und neue Knöpfe gemeinsam.
+            .geometryGroup()
             // Bis das Urteil da ist, dauert es nur einen Moment. Die Knöpfe bleiben stehen, damit nichts springt.
             .disabled(isChecking)
         }

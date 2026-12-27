@@ -13,9 +13,11 @@ public struct Attempt: Hashable, Sendable {
 
 extension LocalCoach {
     /// Was den Nutzer beim Durchgehen erwartet: „Ich zeige dir zwei Fehler und einen starken Zug.“
-    public static func outlook(_ highlights: [Highlight]) -> String {
+    /// `errors`: alle Fehler der Seite. Sind es mehr als gezeigt werden, sagt der Satz das, sonst widerspräche er der Tabelle darunter.
+    public static func outlook(_ highlights: [Highlight], errors: Int) -> String {
+        let hasMore = errors > highlights.count { [.mistake, .missedChance].contains($0.kind) }
         let groups: [(kind: Highlight.Kind, one: String, many: String)] = [
-            (.mistake, "einen Fehler", "Fehler"),
+            (.mistake, hasMore ? "den wichtigsten Fehler" : "einen Fehler", hasMore ? "wichtigsten Fehler" : "Fehler"),
             (.missedChance, "eine verpasste Chance", "verpasste Chancen"),
             (.strength, "einen starken Zug", "starke Züge"),
             (.refinement, "eine kleine Verbesserung", "kleine Verbesserungen"),
@@ -25,7 +27,8 @@ extension LocalCoach {
         let parts = groups.compactMap { group -> String? in
             let count = highlights.count { $0.kind == group.kind }
             guard count > 0 else { return nil }
-            return count == 1 ? group.one : "\(words.indices.contains(count) ? words[count] : "\(count)") \(group.many)"
+            let number = words.indices.contains(count) ? words[count] : "\(count)"
+            return count == 1 ? group.one : "\(hasMore && group.kind == .mistake ? "die " : "")\(number) \(group.many)"
         }
         return parts.isEmpty ? "Mir ist kein Zug aufgefallen, über den wir sprechen müssten." : "Ich zeige dir \(German.list(parts))."
     }
