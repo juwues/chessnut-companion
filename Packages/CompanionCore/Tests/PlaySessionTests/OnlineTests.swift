@@ -402,15 +402,21 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         hall.lobby.close()
     }
 
-    @Test func invitationIsWithdrawnOrExpires() async {
-        let hall = Hall(invitationLifetime: .milliseconds(150))
+    @Test func invitationIsWithdrawn() async {
+        let hall = Hall()
         await hall.ready()
-        hall.server.reply("/api/challenge/open", Self.link, Self.link)
+        hall.server.reply("/api/challenge/open", Self.link)
         hall.lobby.invite(control, isRated: false, side: nil)
         await eventually("Link") { hall.lobby.challengeID == "c1" }
         hall.lobby.close()
         await eventually("zurückgezogen") { hall.server.count("POST /api/challenge/c1/cancel") == 1 }
         #expect(hall.lobby.wait == nil && hall.lobby.notice == nil)
+    }
+
+    @Test func invitationExpires() async {
+        let hall = Hall(invitationLifetime: .milliseconds(20))
+        await hall.ready()
+        hall.server.reply("/api/challenge/open", Self.link)
         hall.lobby.invite(control, isRated: false, side: nil)
         await eventually("abgelaufen") { hall.lobby.notice == .expired }
         hall.server.answer("/api/challenge/open", 429)
