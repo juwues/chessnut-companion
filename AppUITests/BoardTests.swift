@@ -72,7 +72,10 @@ final class BoardTests: UITestCase {
         shoot("100-brett-verbinden-menue")
         button(app, "Brett verbinden").tap()
         XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
+        sleep(1)
         shoot("101-brett-suche")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator ist verbunden"].waitForExistence(timeout: 15))
+        shoot("101-brett-gefunden")
         waitForStatus(app, "Brett aufstellen", timeout: 20)
         XCTAssertTrue(app.staticTexts["brettanweisung"].exists)
         sleep(1)
@@ -107,9 +110,11 @@ final class BoardTests: UITestCase {
             button(app, "Brett verbinden").tap()
             XCTAssertTrue(search.waitForExistence(timeout: 4))
             guard isCancelled else { break }
-            button(app, "Abbrechen").tap()
+            app.navigationBars["Brett verbinden"].buttons["Abbrechen"].tap()
             XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         }
+        XCTAssertTrue(app.staticTexts["Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter."].exists)
+        sleep(1)
         shoot("105-online-brett-suche")
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Deine Uhr läuft beim Aufstellen weiter'")).firstMatch.exists)
@@ -131,6 +136,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(button(app, "Brett verbinden").waitForExistence(timeout: 5))
         button(app, "Brett verbinden").tap()
         XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
+        sleep(1)
         shoot("108-brett-suche-grosse-schrift")
         waitForStatus(app, "Brett aufstellen", timeout: 20)
         sleep(1)
@@ -224,7 +230,48 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Verbinde zuerst dein Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("88-hell-ohne-brett")
-        app.buttons["Brett verbinden"].tap()
+        connectBoard(app)
         XCTAssertTrue(app.staticTexts["Keine Partie auf dem Brett"].waitForExistence(timeout: 5))
+    }
+
+    /// Erst in „Neue Partie“ ans Brett gedacht: Von dort verbinden und gleich darauf spielen.
+    func testConnectFromNewGame() throws {
+        let app = launch("-getrennt", "-boardMoves", "e2e4")
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.navigationBars["Gegen Computer"].waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertLessThanOrEqual(app.switches["Live-Coach"].frame.maxY, button(app, "Partie starten").frame.minY, "Alles soll ohne Rollen zu sehen sein")
+        shoot("115-neue-partie-ohne-brett")
+        connectBoard(app, shot: "116-neue-partie-brett-suche")
+        let row = app.descendants(matching: .any)["Brett, Chessnut Simulator verbunden"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        shoot("117-neue-partie-mit-brett")
+        button(app, "Partie starten").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+    }
+
+    /// Ohne Brett in der Nähe hört die Suche auf und lässt sich wiederholen.
+    func testBoardNotFound() throws {
+        let app = launch("-hell", "-ohne-brett")
+        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
+        app.buttons["Zu zweit"].tap()
+        XCTAssertTrue(app.navigationBars["Zu zweit"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("118-hell-zu-zweit-ohne-brett")
+        tapConnectBoard(app)
+        let search = app.staticTexts["Suche dein Brett"], failure = app.staticTexts["Kein Brett gefunden"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("119-hell-brett-suche")
+        XCTAssertTrue(failure.waitForExistence(timeout: 15))
+        sleep(1)
+        shoot("120-hell-kein-brett-gefunden")
+        app.buttons["Noch einmal suchen"].tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(failure.waitForExistence(timeout: 15))
+        app.navigationBars["Brett verbinden"].buttons["Schließen"].tap()
+        XCTAssertTrue(failure.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Partie starten").isHittable)
     }
 }

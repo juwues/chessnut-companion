@@ -29,8 +29,9 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(targets.waitForExistence(timeout: 5))
         button(app, "Ab und zu").tap()
         XCTAssertTrue(targets.waitForNonExistence(timeout: 5))
-        // Den Knopf hat auch die Startseite. Wäre ihr Inhalt dahinter nicht ausgeblendet, gäbe es ihn hier doppelt und der Test bräche ab.
-        app.buttons["Brett verbinden"].tap()
+        // Den Knopf hat auch die Startseite. Wäre ihr Inhalt dahinter nicht ausgeblendet, gäbe es ihn hier doppelt.
+        XCTAssertEqual(app.buttons.matching(identifier: "Brett verbinden").count, 1)
+        connectBoard(app)
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].firstMatch.waitForExistence(timeout: 5))
         button(app, "Ich lerne noch").tap()
         XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")

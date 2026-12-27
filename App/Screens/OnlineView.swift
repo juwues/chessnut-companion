@@ -64,6 +64,7 @@ struct OnlineGameView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 OptionList {
+                    BoardRow()
                     if !isStranger { ChoiceRow(title: "Deine Farbe", options: SideChoice.online, selection: $settings.onlineSide) { $0.title } }
                     TimeControlRow(selection: timeControl, options: TimeControl.presets.filter { $0.isAllowedOnline(withStranger: isStranger) })
                     ToggleRow(title: "Gewertet", detail: ratedHint, isOn: $settings.playsRated)

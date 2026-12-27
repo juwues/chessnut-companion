@@ -52,6 +52,25 @@ class UITestCase: XCTestCase {
         waitForPiece(app, to, piece)
     }
 
+    /// Denselben Knopf hat verdeckt auch die Startseite.
+    func tapConnectBoard(_ app: XCUIApplication) {
+        let button = app.buttons.matching(NSPredicate(format: "label == 'Brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
+        guard let button else { return XCTFail("„Brett verbinden“ ist nicht zu sehen") }
+        button.tap()
+    }
+
+    /// Bis das Brett verbunden ist und sich das Fenster von selbst geschlossen hat.
+    func connectBoard(_ app: XCUIApplication, shot: String? = nil) {
+        tapConnectBoard(app)
+        let window = app.navigationBars["Brett verbinden"]
+        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        if let shot {
+            sleep(1)
+            shoot(shot)
+        }
+        XCTAssertTrue(window.waitForNonExistence(timeout: 20))
+    }
+
     func openOnline(_ app: XCUIApplication) {
         let online = app.buttons["Online"]
         XCTAssertTrue(online.waitForExistence(timeout: 20))

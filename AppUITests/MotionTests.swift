@@ -86,7 +86,7 @@ final class MotionTests: UITestCase {
             if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
         }
         sleep(2)
-        app.buttons["Brett verbinden"].tap()
+        connectBoard(app)
         sleep(2)
         button(app, "Regelmäßig").tap()
         sleep(2)

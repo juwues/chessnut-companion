@@ -25,13 +25,15 @@ struct GameView: View {
     /// Wer auf der großen Uhr links steht. Ohne Tausch der Nutzer.
     @State private var clockLeft: Side?
     @State private var scrolled = Scrolled.none
-    /// Hier in der Partie auf „Brett verbinden“ getippt. Eine Suche, die schon seit dem Start der App läuft, bleibt unerwähnt.
-    @State private var wantsBoard = false
 
+    @Environment(\.isSearchingBoard) private var isSearching
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Niemand kann ziehen, also läuft keine Zeit. Lichess hält für das Suchen eines Bretts nicht an.
+    private var isAway: Bool { scenePhase == .background || isSearching.wrappedValue && session.online == nil }
 
     /// Auf jedem iPhone genau im Querformat.
     private var isLandscape: Bool { verticalSizeClass == .compact }
@@ -70,14 +72,11 @@ struct GameView: View {
             }
             .onChange(of: narration, initial: true) { _, new in model.narrator.follow(new) }
             .onChange(of: isLandscape) { _, isLandscape in if isLandscape { model.settings.hasSeenClockHint = true } }
-            .onChange(of: scenePhase) { _, phase in session.setInBackground(phase == .background) }
-            .onChange(of: model.hub.state) { _, state in
-                if state.isConnected || state == .disconnected { wantsBoard = false }
-            }
+            .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
             .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
                 if isSettingUp, let boardInstruction { AccessibilityNotification.Announcement(boardInstruction).post() }
             }
-            .sensoryFeedback(.success, trigger: model.hub.state.isConnected) { _, isConnected in isConnected }
+            .sensoryFeedback(.success, trigger: model.hub.state.isConnected) { _, isConnected in isConnected && !isSearching.wrappedValue }
     }
 
     private var bigClock: some View {
@@ -323,15 +322,10 @@ struct GameView: View {
                 Image(systemName: "iphone")
             }
         default:
-            if !wantsBoard {
-                Button {
-                    wantsBoard = true
-                    model.connectBoard()
-                } label: {
-                    Text("Brett verbinden")
-                    Text("und dort weiterspielen")
-                    Image(systemName: "checkerboard.rectangle")
-                }
+            Button { isSearching.wrappedValue = true } label: {
+                Text("Brett verbinden")
+                Text("und dort weiterspielen")
+                Image(systemName: "checkerboard.rectangle")
             }
         }
     }
@@ -467,26 +461,15 @@ struct GameView: View {
         return BoardGuide.text(for: model.hub.status, game: session.game)
     }
 
-    /// Was die Verbindung zum Brett gerade macht.
+    /// Die Verbindung zum Brett ist abgerissen.
     @ViewBuilder private var boardMessage: some View {
-        switch model.hub.state {
-        case .reconnecting:
+        if case .reconnecting = model.hub.state {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
                 Text("Brett getrennt, verbinde neu").font(.subheadline).foregroundStyle(Color.led)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Beim Aufstellen steht dieser Weg schon in der Leiste unten.
                 if !session.isEnded, session.phase != .settingUp { Button("Ohne Brett weiter") { model.disconnectBoard() }.buttonStyle(.compact) }
-            }
-        case .connected, .disconnected: EmptyView()
-        case .scanning, .connecting, .bluetoothOff, .unauthorized:
-            if wantsBoard, !session.isEnded {
-                VStack(alignment: .leading, spacing: 8) {
-                    BoardStatusRow()
-                    if session.online != nil, !session.game.moves.isEmpty {
-                        note("Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter.")
-                    }
-                }
             }
         }
     }

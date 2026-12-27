@@ -34,6 +34,7 @@ struct BoardImportView: View {
         }
         // Mitten in der Übertragung bliebe unklar, was schon auf dem iPhone ist.
         .interactiveDismissDisabled(run.isRunning)
+        .boardSearchWindow()
     }
 
     private var isConnected: Bool { model.hub.state.isConnected }

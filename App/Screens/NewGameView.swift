@@ -54,6 +54,7 @@ struct ComputerGameView: View {
                 StrengthPicker(choice: $choice)
             }
             OptionList {
+                BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.allCases, selection: $settings.side) { $0.title } menuTitle: {
                     $0 == .alternating ? "\($0.title), diesmal \(model.nextSide == .white ? "Weiß" : "Schwarz")" : $0.title
                 }
@@ -88,6 +89,7 @@ struct TwoPlayerGameView: View {
         NewGameScreen(title: "Zu zweit") {
             NewGameQuestion(text: "Wer spielt?") { players }
             OptionList {
+                BoardRow()
                 TimeControlRow(selection: $settings.timeControl)
                 ChoiceRow(title: "Live-Coach", options: CoachAudience.allCases, selection: $settings.coachForTwo,
                           menuNote: "Meldungen sind für euch beide zu sehen") {

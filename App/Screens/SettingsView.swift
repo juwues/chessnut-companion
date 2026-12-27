@@ -10,7 +10,7 @@ struct SettingsView: View {
         @Bindable var settings = model.settings
         SettingsPage(title: "Einstellungen", titleSize: .large) {
             Section {
-                NavigationLink(value: Route.boardSettings) { LabeledContent("Brett", value: model.hub.state.text) }
+                NavigationLink(value: Route.boardSettings) { LabeledContent("Brett", value: model.hub.state.isConnected ? "Verbunden" : "Nicht verbunden") }
                 NavigationLink("Computer-Gegner", value: Route.opponentSettings)
                 NavigationLink("Coach", value: Route.coachSettings)
             }

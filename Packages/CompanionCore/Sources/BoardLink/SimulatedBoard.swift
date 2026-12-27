@@ -65,6 +65,9 @@ public final class SimulatedBoard: BoardConnection {
         }
     }
 
+    /// Was unterwegs zur Verbindung passieren kann, etwa ausgeschaltetes Bluetooth.
+    public func report(_ connection: BoardConnectionState) { continuation.yield(.state(connection)) }
+
     public func setLEDs(_ pattern: LEDPattern) async {
         state.withLock { $0.ledPatterns.append(pattern) }
     }
