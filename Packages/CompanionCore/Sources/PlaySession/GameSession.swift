@@ -10,7 +10,7 @@ import Observation
 @MainActor @Observable
 public final class GameSession: Identifiable {
     public enum Phase: Equatable, Sendable {
-        /// Eine unterbrochene Partie geht erst weiter, wenn ihre Stellung auf dem Brett steht.
+        /// Fortgesetzt oder mitten in der Partie ein Brett verbunden: Es geht erst weiter, wenn die Stellung darauf steht.
         case settingUp
         /// Online: Der Stand von Lichess fehlt noch.
         case connecting
@@ -107,18 +107,22 @@ public final class GameSession: Identifiable {
             online.onSnapshot = { [weak self] in self?.adopt($0) }
             // Gleich anlegen, damit sich die Partie nach einem Abbruch der App wiederfindet.
             change { _ in }
-            // Die Uhr läuft schon, deshalb hält hier kein Aufbauen auf. Was am Brett fehlt, zeigen die LEDs.
-            board?.attach(game, playerSide: boardSide) { [weak self] move in self?.play(move) }
-            advance()
-            return online.connect()
         }
-        // Vor dem Verbinden festlegen: Die Meldung, dass alles passt, kann sofort kommen.
-        if let board, board.state.isConnected, !game.moves.isEmpty, !game.isOver, !board.shows(game) { phase = .settingUp }
-        board?.attach(game, playerSide: boardSide, onMatch: { [weak self] in self?.finishSetup() }) { [weak self] move in self?.play(move) }
+        board?.attach(game, playerSide: boardSide, onSetup: { [weak self] in self?.setUpBoard($0) }) { [weak self] move in self?.play(move) }
         if phase != .settingUp { advance() }
+        online?.connect()
     }
 
-    /// Weiter, sobald das Brett stimmt, oder auf Wunsch ohne Brett auf dem Bildschirm.
+    private func setUpBoard(_ isNeeded: Bool) {
+        guard isNeeded else { return finishSetup() }
+        // Online läuft die Uhr weiter, deshalb hält das Aufbauen dort niemanden auf.
+        guard online == nil, !isEnded, phase != .settingUp else { return }
+        thinking?.cancel()
+        endTalk()
+        phase = .settingUp
+    }
+
+    /// Weiter, sobald das Brett stimmt oder getrennt ist, oder auf Wunsch auf dem Bildschirm.
     public func finishSetup() {
         guard phase == .settingUp else { return }
         advance()

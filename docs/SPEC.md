@@ -108,6 +108,12 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **P10 Partien vom Brett:** Liegen neue Partien im Speicher, bietet die Startseite das Laden an. Sie werden zu Partien zu zweit (`GameRecord.origin`) und gelten als beendet. Tag, Spieler und oft das Ergebnis sind unbekannt, das Ergebnis lässt sich in der Auswertung nachtragen. Zu Lichess kommen sie erst mit Ergebnis. Die Rohdaten bleiben in `RecordingArchive`, bis die Partie gelöscht wird. Dieselbe Aufzeichnung wird nie doppelt angelegt. Geladen wird nur die neueste Partie, gelöscht wird dabei nichts. Für ältere löscht die App auf Wunsch die jüngeren, die älteste bleibt liegen. Die Startseite bietet erst wieder etwas an, wenn die Anzahl auf dem Brett steigt.
 
+**P12 Brett wechseln:** Während jeder Partie lässt sich ein Brett verbinden oder trennen, gegen den Computer, zu zweit und online. Zeigt das neu verbundene Brett eine begonnene Partie nicht, wird erst aufgebaut (`BoardHub.isSettingUp`), und bis die Stellung einmal gepasst hat, zählt kein Zug vom Brett.
+
+- Gegen den Computer und zu zweit wartet die Partie so lange wie nach P3, auch die Uhr und die Engine. Online wartet nichts: Der Hinweis nennt die laufende Uhr, und auf dem Bildschirm lässt sich weiter ziehen.
+- Trennen lässt die Partie sofort auf dem Bildschirm weitergehen, auch mitten im Aufbauen. Vorher gehen die LEDs aus.
+- Nach einem ungewollten Abbruch läuft die Partie weiter (B3). Weicht das Brett danach auf mehr als vier Feldern ab, wurde inzwischen auf dem Bildschirm gespielt, und es wird ebenfalls aufgebaut.
+
 ## 8. Oberfläche
 
 Siehe [DESIGN.md](DESIGN.md).

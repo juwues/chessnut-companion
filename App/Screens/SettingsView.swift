@@ -11,12 +11,7 @@ struct SettingsView: View {
             Section {
                 BoardStatusRow().fullSeparator()
                 if model.hub.state.isConnected {
-                    Button("Trennen") {
-                        settings.remembersBoard = false
-                        model.hub.disconnect()
-                    }
-                    .buttonStyle(.compact)
-                    .fullSeparator()
+                    Button("Trennen") { model.disconnectBoard() }.buttonStyle(.compact).fullSeparator()
                 }
                 Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
                     .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
