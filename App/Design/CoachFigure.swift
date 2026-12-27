@@ -29,6 +29,8 @@ struct CoachFigure: View {
 
     var body: some View {
         CoachDrawing(face: reduceMotion ? mood.face : face ?? former.face)
+            // Sonst zöge eine Animation des Bildschirms ringsum die Miene mit.
+            .transaction { if reduceMotion { $0.animation = nil } }
             .frame(width: size, height: size)
             .accessibilityHidden(true)
             // Verschwindet er oder wechselt die Stimmung erneut, endet die Aufgabe, und die nächste beginnt bei der jetzigen Miene.
