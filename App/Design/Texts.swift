@@ -102,14 +102,13 @@ extension OpponentConfig {
     }
 }
 
-extension OpponentConfig? {
-    /// Satzteil nach „Zug 12“.
-    var against: String { map { $0.elo == nil ? "gegen volle Stärke" : "gegen \($0.title)" } ?? "zu zweit" }
-}
-
 extension GameRecord {
-    /// Satzteil nach „Zug 12“.
-    var against: String { online.map { "gegen \($0.opponentName)" } ?? opponent.against }
+    /// Wo die Partie steht und gegen wen. Kurz genug, dass auch „Gelegenheitsspieler“ auf dem kleinsten iPhone in eine Zeile passt.
+    var progress: String {
+        let move = "Zug \(moves.count / 2 + 1)"
+        if let opponent { return "\(move), \(opponent.title)" }
+        return online.map { "\(move) gegen \($0.opponentName)" } ?? "\(move) zu zweit"
+    }
 
     /// So heißt die Partie in Listen.
     var title: String { online?.opponentName ?? opponent?.title ?? (isImported ? "Partie vom Brett" : names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
