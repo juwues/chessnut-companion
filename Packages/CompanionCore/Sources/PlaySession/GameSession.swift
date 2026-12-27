@@ -58,7 +58,7 @@ public final class GameSession: Identifiable {
     private let analyzer: (any PositionAnalyzer)?
     /// Hilft nur dort nach, wo `LocalCoach` nichts Konkretes weiß.
     private let coach: (any ChessCoach)?
-    private let isLiveCoachOn: @MainActor (_ isTwoPlayer: Bool) -> Bool
+    private let isLiveCoachOn: @MainActor (GameRecord, Side) -> Bool
     private let nudgePatience: Duration
     private let coachPatience: Duration
     private let board: BoardHub?
@@ -76,11 +76,12 @@ public final class GameSession: Identifiable {
     @ObservationIgnored private var excused: Set<EnginePosition> = []
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
+    /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
     /// `online`: Verbindung für eine Partie über Lichess. Computerhilfe ist dort verboten, deshalb bleiben `analyzer` und `coach` dann ungenutzt.
     /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
-                coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (_ isTwoPlayer: Bool) -> Bool = { _ in false }, board: BoardHub? = nil,
+                coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false }, board: BoardHub? = nil,
                 online: OnlinePlay? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
                 onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         self.record = record
@@ -503,17 +504,16 @@ public final class GameSession: Identifiable {
         }
         guard !record.isHuman(game.sideToMove) else {
             phase = .playerToMove
-            guard isLiveCoachOn(isTwoPlayer) else { return }
             // Während der Spieler überlegt, entsteht die Grundlage für Live-Coach und Tipp.
-            Task { [game] in _ = await evaluation(of: game) }
-            if let before { comment(since: before) }
+            if isLiveCoachOn(record, game.sideToMove) { Task { [game] in _ = await evaluation(of: game) } }
+            if let before, isLiveCoachOn(record, before.sideToMove) { comment(since: before) }
             return
         }
         phase = .opponentThinking
         guard online == nil else { return }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + pause
-        guard let before, isLiveCoachOn(isTwoPlayer) else { return letOpponentMove(notBefore: earliest) }
+        guard let before, isLiveCoachOn(record, before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
         thinking = Task { [weak self, game] in
             let mistake = await self?.findMistake(from: before, to: game)
             guard !Task.isCancelled, let self else { return }

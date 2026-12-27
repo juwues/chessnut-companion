@@ -26,12 +26,12 @@ struct HandoverView: View {
                         Text("Für wen?").font(.headline)
                         HStack(spacing: 8) {
                             ForEach(Side.allCases, id: \.self) { item in
-                                SideTile(sides: [item], title: session.name(of: item), isSelected: side == item) { side = item }
+                                SideTile(side: item, title: session.name(of: item), isSelected: side == item) { side = item }
                             }
                         }
                     }
                     StrengthPicker(choice: $choice)
-                    EngineRow(choice: $choice)
+                    OptionList { EngineRow(choice: $choice) }
                 }
                 .padding(16)
             }
