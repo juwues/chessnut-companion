@@ -3,31 +3,26 @@ import ChessDomain
 import EngineKit
 import Foundation
 
-public struct ClaudeCoach: ChessCoach {
-    private let api: ClaudeAPI
-    private let analyzer: any PositionAnalyzer
+/// Der Coach mit Sprachmodell, gleich über welchen Zugang: Er stellt die Fakten zusammen und rechnet die Antworten nach.
+struct ModelCoach: ChessCoach {
+    let model: any LanguageModel
+    let analyzer: any PositionAnalyzer
     private let limit = SearchLimit(moveTimeMilliseconds: 500)
-
-    public init(apiKey: @escaping @Sendable () -> String?, http: any HTTPClient,
-                analyzer: any PositionAnalyzer) {
-        api = ClaudeAPI(apiKey: apiKey, http: http)
-        self.analyzer = analyzer
-    }
 
     // MARK: - Während der Partie
 
     /// Eine Anfrage für beide Stufen, ohne Werkzeug und ohne Wiederholung. Was nicht brauchbar ist, ersetzt `LocalCoach`.
-    public func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation,
-                      player: Side, playerElo: Int) async throws -> HintSet {
+    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation,
+               player: Side, playerElo: Int) async throws -> HintSet {
         struct Draft: Decodable { var idee, loesung: String }
-        try requireKey()
+        try requireAccess()
         guard let secret = evaluation.best?.pv.first.flatMap(ChessMove.init(uci:)) else { throw CoachError.unusableAnswer }
         var facts = FactPack(player: player, playerElo: playerElo)
         facts.addPosition(game)
         if let last = game.lastMove { facts.addLastMove(last) }
         await addThreat(to: &facts, in: game)
         facts.addCandidates(evaluation, in: game)
-        let draft: Draft = try await single(Prompts.hints, [Self.message("\(facts.text)\n\nFrage an den Spieler: \(question.text)")], schema: Prompts.hintSchema)
+        let draft: Draft = try await ask(.hints, "\(facts.text)\n\nFrage an den Spieler: \(question.text)")
 
         var result = LocalCoach.hints(for: game, evaluation: evaluation).set
         result.question = question
@@ -39,17 +34,17 @@ public struct ClaudeCoach: ChessCoach {
         return result
     }
 
-    public func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage {
+    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage {
         struct Draft: Decodable { var text: String }
         var facts = FactPack(player: mistake.side, playerElo: playerElo)
         facts.addPosition(mistake.after)
         facts.addMistake(mistake)
-        let draft: Draft = try await single(Prompts.mistake, [Self.message(facts.text)], schema: Prompts.textSchema)
+        let draft: Draft = try await ask(.mistake, facts.text)
         guard Checker(facts).accepts(draft.text) else { throw CoachError.unusableAnswer }
         return CoachMessage(text: draft.text)
     }
 
-    /// Hält Claude an den Fakten: keine Kürzel, nur Felder aus den Fakten und keine Figur, wo keine steht.
+    /// Hält das Modell an den Fakten: keine Kürzel, nur Felder aus den Fakten und keine Figur, wo keine steht.
     private struct Checker {
         private let known: Set<Square>
         private let claims: Claims
@@ -64,9 +59,9 @@ public struct ClaudeCoach: ChessCoach {
         }
     }
 
-    /// Ohne Schlüssel gar nicht erst rechnen.
-    private func requireKey() throws {
-        guard api.apiKey()?.isEmpty == false else { throw CoachError.missingKey }
+    /// Ohne Zugang gar nicht erst rechnen.
+    private func requireAccess() throws {
+        guard model.hasAccess else { throw CoachError.missingKey }
     }
 
     /// Die Engine zieht für den Gegner, als hätte der Spieler ausgesetzt. Fehlt das Ergebnis, fehlt nur diese eine Zeile.
@@ -76,28 +71,17 @@ public struct ClaudeCoach: ChessCoach {
         facts.addThreat(evaluation?.best, in: flipped)
     }
 
-    private func single<T: Decodable>(_ system: String, _ messages: [JSONValue], schema: JSONValue) async throws -> T {
-        for _ in 0..<2 {
-            let response = try await api.send(system: system, messages: messages, schema: schema)
-            // Nur diese Absage kann beim zweiten Mal gelingen.
-            if response.stopReason != "schema_enforcement_failed" { return try Self.decode(response) }
-        }
-        throw CoachError.unusableAnswer
-    }
-
-    private static func decode<T: Decodable>(_ response: APIResponse) throws -> T {
-        if response.stopReason == "refusal" { throw CoachError.refused }
-        guard response.stopReason != "max_tokens",
-              let text = response.content.last(where: { $0["type"]?.string == "text" })?["text"]?.string,
-              let value = try? JSONDecoder().decode(T.self, from: Data(text.utf8)) else { throw CoachError.unusableAnswer }
+    private func ask<T: Decodable>(_ task: CoachTask, _ facts: String, correcting: Correction? = nil) async throws -> T {
+        let answer = try await model.answer(task, facts: facts, correcting: correcting)
+        guard let value = try? JSONDecoder().decode(T.self, from: answer) else { throw CoachError.unusableAnswer }
         return value
     }
 
     // MARK: - Fragen zur Auswertung
 
-    public func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame,
-                       player: Side, playerElo: Int) async throws -> CoachMessage {
-        try requireKey()
+    func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame,
+                player: Side, playerElo: Int) async throws -> CoachMessage {
+        try requireAccess()
         guard let move = LocalCoach.facts(ply, review, game),
               let position = try? ChessGame(startFEN: game.startFEN, moves: game.moves.prefix(ply + 1).map(\.move)) else { throw CoachError.unusableAnswer }
         var facts = FactPack(player: player, playerElo: playerElo)
@@ -122,13 +106,11 @@ public struct ClaudeCoach: ChessCoach {
             return errors
         }
 
-        let system = Prompts.answer(to: question)
-        var draft: AnswerDraft = try await single(system, [Self.message(facts.text)], schema: Prompts.messageSchema)
+        var draft: AnswerDraft = try await ask(.question(question), facts.text)
         let wrong = errors(draft.text)
         if !wrong.isEmpty {
             let complaint = "Das stimmt so nicht: \(wrong.joined(separator: " ")) Antworte neu und halte dich an die Fakten."
-            draft = try await single(system, [Self.message(facts.text), Self.message(draft.text, role: "assistant"), Self.message(complaint)],
-                                     schema: Prompts.messageSchema)
+            draft = try await ask(.question(question), facts.text, correcting: Correction(draft: draft.text, complaint: complaint))
         }
         guard CoachText.isComplete(draft.text) else { throw CoachError.unusableAnswer }
         if errors(draft.text).isEmpty {
@@ -143,8 +125,8 @@ public struct ClaudeCoach: ChessCoach {
 
     // MARK: - Auswertung
 
-    /// Die Befunde stehen durch `LocalCoach` fest, Claude formuliert sie in einer Anfrage aus.
-    public func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {
+    /// Die Befunde stehen durch `LocalCoach` fest, das Modell formuliert sie in einer Anfrage aus.
+    func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {
         struct Draft: Decodable {
             struct Moment: Decodable { var ply: Int; var titel, text: String }
             var fazit, uebung: String
@@ -178,7 +160,7 @@ public struct ClaudeCoach: ChessCoach {
         Lernmomente:
         \(blocks.isEmpty ? "keine" : blocks.joined(separator: "\n\n"))
         """
-        let draft: Draft = try await single(Prompts.report, [Self.message(facts)], schema: Prompts.reportSchema)
+        let draft: Draft = try await ask(.report, facts)
         // Eine leere Besprechung würde sonst als fertig gespeichert und nie wieder angefragt.
         guard report.moments.isEmpty || !draft.momente.isEmpty else { throw CoachError.unusableAnswer }
 
@@ -196,10 +178,6 @@ public struct ClaudeCoach: ChessCoach {
     }
 
     // MARK: - Hilfen
-
-    private static func message(_ text: String, role: String = "user") -> JSONValue {
-        .object(["role": .string(role), "content": .string(text)])
-    }
 
     private static func annotation(_ arrows: [AnswerDraft.Arrow], _ marks: [AnswerDraft.Mark]) -> BoardAnnotation {
         var result = BoardAnnotation()
@@ -222,6 +200,6 @@ public struct ClaudeCoach: ChessCoach {
         var text: String
         var arrows: [Arrow]
         var marks: [Mark]
-        var annotation: BoardAnnotation { ClaudeCoach.annotation(arrows, marks) }
+        var annotation: BoardAnnotation { ModelCoach.annotation(arrows, marks) }
     }
 }

@@ -18,7 +18,7 @@ struct GuidedReviewView: View {
     @State private var hasStarted = false
     /// Der Nutzer hat gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
     @State private var hasAskedForBetter = false
-    /// Was an dem gespielten Zug schlecht war. Eigens festgehalten, damit Claudes Fassung nicht beim Lesen den Text austauscht.
+    /// Was an dem gespielten Zug schlecht war. Eigens festgehalten, damit die Fassung des Modells nicht beim Lesen den Text austauscht.
     @State private var flaw: CoachMoment?
     /// Vom Nutzer umgeschaltet. Sonst zeigt das Brett, wovon zuletzt die Rede war.
     @State private var chosen: ReviewSession.Showing?
@@ -27,7 +27,7 @@ struct GuidedReviewView: View {
     @State private var answerFrame: CGRect?
 
     /// Eine Seite des Rundgangs, festgehalten beim Betreten. So beschreibt die alte Seite beim Überblenden weiter ihren
-    /// eigenen Zug, und Claudes Fassung tauscht nicht beim Lesen den Text aus.
+    /// eigenen Zug, und die Fassung des Modells tauscht nicht beim Lesen den Text aus.
     private struct Page {
         var stop = ReviewTour.Stop.start
         /// Zählt die Wechsel, damit die neuere Seite oben liegt.
@@ -181,20 +181,13 @@ struct GuidedReviewView: View {
 
     @ViewBuilder private var closing: some View {
         CoachBubble(style: .large, mood: mood, former: page.formerMood, title: "Das nimmst du mit") {
-            // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
-            if let summary = session.claudeReport?.summary, summary != session.verdict?.text { CoachParagraphs(summary) }
+            // Das kurze Fazit stand schon in der Übersicht, hier kommt nur das ausführlichere des Modells dazu.
+            if let summary = session.modelReport?.summary, summary != session.verdict?.text { CoachParagraphs(summary) }
             CoachParagraphs(session.report?.training ?? "")
         }
-        .animation(.page, value: session.claudeReport)
+        .animation(.page, value: session.modelReport)
         if case .failed(let error) = session.reportState {
-            HStack {
-                Text("\(error.text) Deshalb waren die Erklärungen kurz.")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button("Noch einmal") { session.requestReport() }.buttonStyle(.compact)
-            }
+            ReportOutage(error: error) { session.requestReport() }
         }
     }
 
@@ -238,7 +231,7 @@ struct GuidedReviewView: View {
         boardSwitch
         VStack(alignment: .leading, spacing: 8) {
             ownQuestion("Was ging bei meinem Zug schief?", .flaw, isAsked: flaw != nil) {
-                // Bis der Nutzer fragt, ist Claudes Fassung oft schon da.
+                // Bis der Nutzer fragt, ist die Fassung des Modells oft schon da.
                 flaw = session.shownMoment ?? page.moment
                 chosen = .played
             } answer: {

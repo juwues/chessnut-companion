@@ -62,7 +62,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var clock: GameClock?
     public var review: GameReview?
     public var report: CoachReport?
-    /// Claudes Besprechung aus Sicht der anderen Seite. Gibt es nur, wenn dort auch ein Mensch saß.
+    /// Besprechung des Sprachmodells aus Sicht der anderen Seite. Gibt es nur, wenn dort auch ein Mensch saß.
     public var opponentReport: CoachReport?
     public var lichessURL: URL?
     /// Fehlt bei Partien, die mit der App gespielt wurden.
@@ -131,7 +131,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     /// Richtwert für Erklärungen. Wie stark ein Mensch am selben Brett spielt, weiß die App nicht.
     public var referenceElo: Int { online?.opponentRating ?? (opponent ?? handovers?.last { $0.previous != nil }?.previous)?.referenceElo ?? 1500 }
 
-    /// Claudes Besprechung aus Sicht einer Seite.
+    /// Besprechung des Sprachmodells aus Sicht einer Seite.
     subscript(reportFor side: Side) -> CoachReport? {
         get { side == playerSide ? report : opponentReport }
         set { if side == playerSide { report = newValue } else { opponentReport = newValue } }

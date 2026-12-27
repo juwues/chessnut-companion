@@ -259,11 +259,11 @@ private actor CountingCoach: ChessCoach {
         session.look(from: .black)
         #expect(session.highlights.allSatisfy { moves.indices.contains($0.ply) && $0.ply % 2 == 1 })
         #expect(session.verdict?.title != title)
-        #expect(session.claudeReport == nil && session.reportState == .idle)
+        #expect(session.modelReport == nil && session.reportState == .idle)
         while session.localReport == nil { try await Task.sleep(for: .milliseconds(5)) }
         session.look(from: .white)
         #expect(session.verdict?.title == title)
-        #expect(session.claudeReport != nil && session.reportState == .done)
+        #expect(session.modelReport != nil && session.reportState == .done)
         #expect(await coach.reports == 1)
         #expect(saved?.report != nil && saved?.opponentReport == nil)
     }

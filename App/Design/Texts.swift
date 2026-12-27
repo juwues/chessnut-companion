@@ -32,13 +32,41 @@ extension GameOutcome {
 extension CoachError {
     var text: String {
         switch self {
-        case .missingKey: "Verbinde Claude in den Einstellungen unter „Coach“."
-        case .invalidKey: "Claude hat den Zugang abgelehnt. Trenne ihn in den Einstellungen unter „Coach“ und verbinde dich neu."
+        case .missingKey: "Verbinde die KI in den Einstellungen unter „Coach“."
+        case .invalidKey: "Dein Zugang zur KI wurde abgelehnt. Trenne ihn in den Einstellungen unter „Coach“ und verbinde dich neu."
         case .rateLimited: "Dein Claude-Limit ist erreicht. Versuch es in einer Minute noch einmal."
-        case .overloaded: "Claude ist gerade überlastet. Versuch es gleich noch einmal."
+        case .dailyLimit: "Das Tageslimit ist erreicht. Morgen geht es weiter."
+        case .overloaded: "Die KI antwortet gerade nicht. Versuch es gleich noch einmal."
         case .offline: "Keine Internetverbindung."
-        case .refused, .unusableAnswer: "Claude hat keine brauchbare Antwort gegeben."
-        case .server(let status, _): "Claude meldet einen Fehler (\(status))."
+        case .refused, .unusableAnswer: "Die KI hat keine brauchbare Antwort gegeben."
+        case .server(let status, _): "Die KI meldet einen Fehler (\(status))."
+        }
+    }
+
+    /// Wo der eingebaute Coach einspringt, gehört das dazu.
+    var fallbackText: String { "\(text) So lange gibt es die kurzen Erklärungen." }
+
+    var canRetry: Bool {
+        switch self {
+        case .missingKey, .invalidKey, .dailyLimit: false
+        case .rateLimited, .overloaded, .offline, .refused, .unusableAnswer, .server: true
+        }
+    }
+}
+
+extension CoachAccess {
+    var title: String {
+        switch self {
+        case .invitation: "Einladungscode"
+        case .claude: "Claude"
+        }
+    }
+
+    /// Wer die Daten bekommt, für die Frage vor dem Verbinden.
+    var recipient: String {
+        switch self {
+        case .invitation: "ein KI-Modell bei Scaleway in Frankreich"
+        case .claude: "Claude von Anthropic"
         }
     }
 }

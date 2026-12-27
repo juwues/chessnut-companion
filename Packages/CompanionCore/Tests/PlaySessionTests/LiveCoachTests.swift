@@ -252,6 +252,30 @@ private let vague: [String: [EngineLine]] = [
         #expect(session.talk?.messages.count == 3)
     }
 
+    /// Einmal je Partie, sonst stünde der Satz unter jedem Tipp.
+    @Test func dailyLimitIsExplainedOnce() async throws {
+        let session = try session(ScriptedAnalyzer(unclear), coach: FakeCoach(error: .dailyLimit))
+        session.requestHint()
+        await eventually { session.talk?.outage == .dailyLimit }
+        session.showNext()
+        #expect(session.talk?.messages.count == 2)
+        session.closeTalk()
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        session.showNext()
+        await eventually { session.talk?.messages.count == 2 }
+        #expect(session.talk?.outage == nil)
+    }
+
+    @Test func singleUnusableAnswerStaysUnnoticed() async throws {
+        let session = try session(ScriptedAnalyzer(unclear), coach: FakeCoach(error: .unusableAnswer))
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        session.showNext()
+        await eventually { session.talk?.messages.count == 2 }
+        #expect(session.talk?.outage == nil)
+    }
+
     @Test func movingOnEndsTheHint() async throws {
         let session = try session(ScriptedAnalyzer(unclear))
         session.requestHint()
