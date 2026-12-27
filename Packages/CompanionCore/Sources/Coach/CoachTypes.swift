@@ -134,12 +134,20 @@ public protocol ChessCoach: Sendable {
     /// Warum ein Zug schwach war, wenn kein klares Motiv erkennbar ist.
     func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport
-    /// Rückfrage zu einer Stellung. `history` enthält abwechselnd Frage und Antwort.
-    func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage
+    /// Antwort auf eine Frage zum Zug `ply` der ausgewerteten Partie.
+    func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage
 }
 
-public struct CoachExchange: Hashable, Sendable, Codable {
-    public var question: String
-    public var answer: String
-    public init(question: String, answer: String) { self.question = question; self.answer = answer }
+/// Fragen, die der Nutzer in der Auswertung antippen kann. Feste Fragen statt freier Eingabe:
+/// So steht vorher fest, welche Fakten die Antwort braucht.
+public enum CoachQuestion: String, Sendable, CaseIterable {
+    case warningSign, opponentIdea, keyPoint
+
+    public var text: String {
+        switch self {
+        case .warningSign: "Woran hätte ich das erkannt?"
+        case .opponentIdea: "Was hat mein Gegner jetzt vor?"
+        case .keyPoint: "Worauf kommt es jetzt an?"
+        }
+    }
 }

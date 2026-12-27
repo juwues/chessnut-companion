@@ -24,11 +24,11 @@ struct HomeView: View {
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
-                                subtitle: "Zug \(game.moves.count / 2 + 1) \(game.against)") { model.resume(game) }
+                                subtitle: game.progress) { model.resume(game) }
                         NewGameButtons(kinds: [.computer, .twoPlayer, .online])
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: "Computer, \(model.settings.opponent.title)") { model.path.append(.newGame(.computer)) }
+                                subtitle: "Gegen \(model.settings.opponent.elo == nil ? "volle Stärke" : model.settings.opponent.title)") { model.path.append(.newGame(.computer)) }
                         NewGameButtons(kinds: [.twoPlayer, .online])
                     }
                 }

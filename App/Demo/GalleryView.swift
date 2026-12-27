@@ -14,7 +14,7 @@ struct GalleryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                HStack { ForEach(CoachMood.allCases, id: \.self) { CoachFigure(size: 80, mood: $0) } }
+                HStack { ForEach(CoachMood.allCases, id: \.self) { CoachFigure(size: 72, mood: $0) } }
                 CoachBubble(mood: .concerned) {
                     Text("Dein Springer steht jetzt ungedeckt.")
                     Button("Mehr dazu") {}.buttonStyle(.compact)

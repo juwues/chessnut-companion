@@ -49,7 +49,7 @@ private actor FakeCoach: ChessCoach {
         return CoachMessage(text: "Erklärung von Claude")
     }
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport { throw CoachError.refused }
-    func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage {
+    func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage {
         throw CoachError.refused
     }
 }
@@ -81,7 +81,7 @@ private let vague: [String: [EngineLine]] = [
                                 coachPatience: Duration = .seconds(60)) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, coach: coach,
-                                  isLiveCoachOn: { _ in isOn }, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
+                                  isLiveCoachOn: { _, _ in isOn }, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
     session.start()
     return session
 }

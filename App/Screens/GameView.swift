@@ -144,7 +144,14 @@ struct GameView: View {
                 Menu {
                     // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
                     if !session.isEnded, session.online == nil {
-                        Toggle("Live-Coach", isOn: session.isTwoPlayer ? $settings.liveCoachForTwo : $settings.liveCoach).toggleStyle(.automatic)
+                        if session.isTwoPlayer {
+                            Picker("Live-Coach", selection: $settings.coachForTwo) {
+                                ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                        } else {
+                            Toggle("Live-Coach", isOn: $settings.liveCoach).toggleStyle(.automatic)
+                        }
                     }
                     if !session.isEnded { boardSwitch }
                     if session.canHandOver { handover }

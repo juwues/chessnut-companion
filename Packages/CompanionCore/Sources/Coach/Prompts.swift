@@ -48,13 +48,34 @@ enum Prompts {
     - uebung: eine konkrete Übung in einem Satz, die zu diesen Fehlern passt, ohne Felder.
     """
 
-    static let question = style + """
+    static func answer(to question: CoachQuestion) -> String {
+        let task = switch question {
+        case .warningSign: """
+            - Der erste Satz nennt das Merkmal auf dem Brett, das vor dem Zug schon zu sehen war und gewarnt hätte: eine Figur ohne Schutz, eine Drohung, ein offener Weg.
+            - Danach gibst du dem Spieler eine Frage mit, die er sich in solchen Stellungen vor dem Ziehen stellen kann.
+            - Den besseren Zug nennst du nicht, auch nicht angedeutet. Danach kann der Spieler eigens fragen.
+            - arrows und marks bleiben leer.
+            """
+        case .opponentIdea: """
+            - Der erste Satz sagt, was der Gegner erreichen will: seine Drohung oder, wenn er am Zug ist, die Absicht seines besten Zugs. Droht er nichts Handfestes, sagst du das und nennst, worauf er hinspielt.
+            - Danach sagst du, worauf der Spieler deshalb achten sollte.
+            \(drawing)
+            """
+        case .keyPoint: """
+            - Der erste Satz nennt den einen Punkt, um den es in den nächsten Zügen geht: eine Drohung, eine Chance oder eine Figur, die mehr leisten könnte. Droht der Gegner etwas, geht das vor.
+            - Danach sagst du, was der Spieler daraus macht und warum das hier passt. Ist der Gegner am Zug, gehst du davon aus, dass er seinen besten Zug spielt.
+            \(drawing)
+            """
+        }
+        return style + """
 
 
-    Aufgabe: Beantworte genau die Rückfrage, höchstens 4 Sätze. Die Antwort steht im ersten Satz, die Begründung danach.
-    - Fragt der Spieler nach einem Zug, der nicht in den Fakten steht, prüfst du ihn vorher mit variante_pruefen, höchstens viermal. Sonst antwortest du direkt.
-    - arrows und marks zeigen, wovon der Text spricht. Höchstens 4 Pfeile und 6 Felder, lieber weniger, sonst leere Listen. Felder wie e4. tone: good für empfohlen, bad für Gefahr oder Fehler, neutral für Hinweise.
-    """
+        Aufgabe: Der Spieler geht eine beendete Partie durch und fragt zum gezeigten Zug: „\(question.text)“ Beantworte genau diese Frage, höchstens 4 Sätze.
+        \(task)
+        """
+    }
+
+    private static let drawing = "- Schlug der gezeigte Zug etwas und wird dort zurückgeschlagen, ist das ein Tausch und kein Verlust.\n- arrows und marks zeigen, wovon der Text spricht. Höchstens 4 Pfeile und 6 Felder, lieber weniger, sonst leere Listen. Felder wie e4. tone: good für empfohlen, bad für Gefahr oder Fehler, neutral für Hinweise."
 
     private static func object(_ properties: [String: JSONValue]) -> JSONValue {
         .object([
@@ -81,13 +102,5 @@ enum Prompts {
     static let reportSchema = object([
         "fazit": text, "uebung": text,
         "momente": list(object(["ply": .object(["type": .string("integer")]), "titel": text, "text": text])),
-    ])
-
-    static let toolName = "variante_pruefen"
-    static let tool = JSONValue.object([
-        "name": .string(toolName),
-        "description": .string("Prüft eine Zugfolge ab der aktuellen Stellung mit Stockfish. Liefert die beste "
-            + "Fortsetzung und wer danach besser steht. Jeder Zug als Startfeld und Zielfeld, zum Beispiel e2e4."),
-        "input_schema": object(["zuege": list(text)]),
     ])
 }
