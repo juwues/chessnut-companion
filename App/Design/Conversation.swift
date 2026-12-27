@@ -19,6 +19,20 @@ struct CoachParagraphs: View {
     }
 }
 
+/// Die nächste Nachricht des Coachs ist unterwegs.
+struct ThinkingDots: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Image(systemName: "ellipsis")
+            .font(.title2.weight(.bold))
+            .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+            .foregroundStyle(Color.inkMuted)
+            .frame(minHeight: 24)
+            .accessibilityLabel("Coach überlegt")
+    }
+}
+
 /// Was der Nutzer gefragt hat.
 struct UserBubble: View {
     var text: String

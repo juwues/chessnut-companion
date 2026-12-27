@@ -120,7 +120,8 @@ public final class BoardHub {
     // MARK: - Aufbauen
 
     private func checkSetup(tolerance: Int) {
-        guard let target = attached?.game, !target.moves.isEmpty, !target.isOver, let placement else { return }
+        // Die Grundstellung baut jeder von selbst auf, jede andere muss man gezeigt bekommen.
+        guard let target = attached?.game, target.placement != .start || !target.moves.isEmpty, !target.isOver, let placement else { return }
         let wrong = min(placement.differences(to: target.placement).count, placement.rotated.differences(to: target.placement).count)
         guard wrong > tolerance else { return }
         isSettingUp = true

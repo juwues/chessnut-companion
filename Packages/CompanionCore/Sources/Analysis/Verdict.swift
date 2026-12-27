@@ -87,7 +87,9 @@ private enum Phase {
     init(ply: Int, in game: ChessGame) {
         let values: [PieceKind: Int] = [.queen: 9, .rook: 5, .bishop: 3, .knight: 3]
         let material = Placement(fen: game.fen(atPly: ply))?.pieces.reduce(0) { $0 + (values[$1.piece.kind] ?? 0) } ?? 62
-        self = material <= 26 ? .ending : ply < 20 ? .opening : .middle
+        // Nach Zugnummer, denn eine Partie kann auch mitten in einer anderen beginnen.
+        let number = game.moves.indices.contains(ply) ? game.moves[ply].number : ply / 2 + 1
+        self = material <= 26 ? .ending : number <= 10 ? .opening : .middle
     }
 
     var text: String {

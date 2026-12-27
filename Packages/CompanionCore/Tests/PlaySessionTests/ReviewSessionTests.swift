@@ -33,6 +33,22 @@ import Testing
         #expect(tour.next == .move(7) && tour.previous == .move(3))
     }
 
+    @Test func coachStartsAtTheFirstHighlight() {
+        var tour = ReviewTour(moveCount: 10, highlights: [3, 7], highlightsOnly: false)
+        tour.restartAtHighlight()
+        #expect(tour.stop == .move(3) && tour.highlightsOnly && tour.previous == nil)
+        tour.advance()
+        #expect(tour.previous == .move(3))
+        // Die vollständige Analyse beginnt danach wieder bei der Grundstellung.
+        tour.restart()
+        #expect(tour.stop == .start)
+        tour.advance()
+        #expect(tour.previous == .start)
+        var empty = ReviewTour(moveCount: 4, highlights: [])
+        empty.restartAtHighlight()
+        #expect(empty.stop == .end && empty.previous == nil && empty.next == nil)
+    }
+
     @Test func jumpsAndEdges() {
         var tour = ReviewTour(moveCount: 4, highlights: [], highlightsOnly: true)
         #expect(tour.next == .end)

@@ -94,6 +94,13 @@ public struct GameReviewer: Sendable {
         return GameReview(moves: moves, accuracyWhite: accuracy.white, accuracyBlack: accuracy.black)
     }
 
+    /// Eine einzelne Stellung mit derselben Suchgrenze, damit sich das Ergebnis mit der Auswertung vergleichen lässt.
+    /// Bewertung aus Sicht der Seite am Zug.
+    public func evaluate(_ game: ChessGame) async throws -> PositionEvaluation {
+        if let score = Self.terminalScore(game) { return PositionEvaluation(lines: [EngineLine(score: score, pv: [], depth: 0)]) }
+        return try await analyzer.evaluate(EnginePosition(game), limit: limit, multiPV: 1)
+    }
+
     private static func alternativeLoss(_ evaluation: PositionEvaluation) -> Double? {
         guard evaluation.lines.count > 1 else { return nil }
         return max(0, WinProbability.percent(for: evaluation.lines[0].score) - WinProbability.percent(for: evaluation.lines[1].score))
