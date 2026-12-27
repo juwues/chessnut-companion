@@ -12,9 +12,9 @@ public enum BoardGuide {
         }
     }
 
-    /// Anweisung, solange eine unterbrochene Partie wieder aufgebaut wird. Es gibt immer etwas zu sagen.
+    /// Anweisung, solange die Stellung einer begonnenen Partie aufgebaut wird. Es gibt immer etwas zu sagen.
     public static func setupText(for status: BoardSyncStatus, on board: Placement?, game: ChessGame) -> String {
-        let wrong = board?.differences(to: game.placement).count ?? 64
+        let wrong = board?.differences(to: game.placement).count ?? 0
         // Der Abgleich hält anfangs jede Abweichung für den letzten Zug, der noch fehlt.
         if wrong > 6 { return "Stell die gezeigte Stellung auf, noch \(wrong) Felder" }
         return text(for: status, game: game) ?? "Stell die gezeigte Stellung auf"

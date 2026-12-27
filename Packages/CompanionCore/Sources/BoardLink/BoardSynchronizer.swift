@@ -127,6 +127,9 @@ public struct BoardSynchronizer: Sendable {
         return due && settleDeadline == nil ? evaluate(now: now) : []
     }
 
+    /// Vorerst zählt kein Zug vom Brett, bis es einmal die Stellung der Partie gezeigt hat.
+    public mutating func requireMatch() { mustSync = true }
+
     public mutating func reset() -> [BoardSyncOutput] {
         raw = nil
         lastChange = nil
