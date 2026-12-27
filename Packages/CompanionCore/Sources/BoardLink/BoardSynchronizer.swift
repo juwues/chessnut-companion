@@ -11,6 +11,8 @@ public struct BoardSynchronizer: Sendable {
     }
 
     public var settings: Settings
+    /// Zurückstellen nimmt den letzten Zug zurück. Sonst gilt es als Abweichung.
+    public var allowsTakeBack = false
     public private(set) var status: BoardSyncStatus = .inSync
     public private(set) var isFlipped = false
 
@@ -159,6 +161,11 @@ public struct BoardSynchronizer: Sendable {
 
         if acceptGame(reading, isRested, &outputs) { return outputs }
         passSeenMove(&outputs)
+        if isTakenBack(board, game) {
+            show(.inSync, [], into: &outputs)
+            outputs.append(.takeBack)
+            return outputs
+        }
         if canMove(in: game) {
             // Die Partie kennt den gemeldeten Zug noch nicht.
             if reported != nil { return outputs }
@@ -196,6 +203,15 @@ public struct BoardSynchronizer: Sendable {
         pending = nil
         if phase != .settingUp { phase = .matched }
         endGuide(&outputs)
+    }
+
+    /// Das Brett zeigte den letzten Zug schon und steht jetzt wieder wie davor. Es muss ein Zug sein, den hier ein Mensch gemacht hat.
+    private func isTakenBack(_ board: Placement, _ game: ChessGame) -> Bool {
+        guard allowsTakeBack, phase == .matched, !game.isOver, let last = game.lastMove,
+              playerSide == nil || playerSide == last.side, let before = Placement(fen: last.fenBefore) else { return false }
+        var standIns = standIns
+        standIns.takeBack(last.move)
+        return standIns.matches(board, before)
     }
 
     private func canMove(in game: ChessGame) -> Bool {
