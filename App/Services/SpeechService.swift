@@ -53,11 +53,12 @@ final class SpeechService: NSObject, SpeechOutput {
     /// Auch bei stummgeschaltetem iPhone zu hören, denn das Vorlesen hat man eigens eingeschaltet. Musik wird so lange leiser.
     private func activate() {
         guard !hasSession else { return }
-        hasSession = Log.attempt("Tonausgabe") {
+        let done: Void? = Log.attempt("Tonausgabe einschalten") {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
             try session.setActive(true)
-        } != nil
+        }
+        hasSession = done != nil
     }
 
     private func finish(_ utterance: ObjectIdentifier) {
