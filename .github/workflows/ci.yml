@@ -106,6 +106,8 @@ jobs:
           name: screenshots
           path: Screenshots
       - name: Release für echte Geräte
+        # Ein wackliger UI-Test soll nicht verdecken, ob die App für echte Geräte baut.
+        if: always() && steps.build.outcome == 'success'
         run: |
           set -o pipefail
           xcodebuild build -project ChessnutCompanion.xcodeproj -scheme Companion -configuration Release \
