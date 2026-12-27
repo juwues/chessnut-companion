@@ -44,6 +44,12 @@ enum German {
         return items.dropLast().joined(separator: ", ") + " und " + last
     }
 
+    /// „einmal“, „zweimal“
+    static func times(_ count: Int) -> String {
+        let words = ["nullmal", "einmal", "zweimal", "dreimal", "viermal", "fünfmal", "sechsmal"]
+        return words.indices.contains(count) ? words[count] : "\(count)-mal"
+    }
+
     static func capitalized(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
 
     private static func noun(_ kind: PieceKind, _ grammar: Case) -> String {
