@@ -121,12 +121,7 @@ struct AnalysisView: View {
             case .loading:
                 Label { Text("Die Erklärungen werden noch ausführlicher.") } icon: { ProgressView().controlSize(.small) }
                     .font(.subheadline).foregroundStyle(Color.inkMuted)
-            case .failed(let error):
-                HStack {
-                    Text(error.text).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Button("Noch einmal") { session.requestReport() }.buttonStyle(.compact)
-                }
+            case .failed(let error): ReportOutage(error: error) { session.requestReport() }
             case .idle, .done: EmptyView()
             }
             QuestionSection(session: session, ply: session.ply, newest: $newest, answerFrame: $answerFrame) { isBrowsing = false }

@@ -5,7 +5,7 @@ iOS-Schach-App auf Deutsch für das Chessnut Go. Du spielst am echten Brett gege
 - Gegner: Stockfish (1320 bis volle Stärke) und Maia-3 (600 bis 2600, zieht wie ein Mensch dieser Stärke)
 - Partien, die du ohne App am Brett gespielt hast, lassen sich laden und auswerten
 - Ohne Brett ist alles auch auf dem Bildschirm spielbar
-- Auswertung mit Stockfish, auf Wunsch erklärt von Claude (eigener API-Schlüssel nötig)
+- Auswertung mit Stockfish, auf Wunsch ausführlicher erklärt von einer KI (mit Einladungscode oder eigenem Claude-Schlüssel)
 - Auf Wunsch landen beendete Partien in deinem Lichess-Konto
 
 ## Auf das iPhone bringen
@@ -27,6 +27,7 @@ Trenne das Brett vorher von der Chessnut-App, es nimmt nur eine Verbindung an.
 - Anforderungen: [docs/SPEC.md](docs/SPEC.md), Gestaltung: [docs/DESIGN.md](docs/DESIGN.md), Hinweise für Agents: [CLAUDE.md](CLAUDE.md)
 - Kern testen (macOS oder Linux): `swift test --package-path Packages/CompanionCore`
 - Engines testen (macOS): `scripts/fetch-engines.sh`, dann `ENGINE_ASSETS=$PWD/Engines swift test --package-path Packages/EngineAdapters`
+- Einladungscodes: Die Adresse der Funktion dahinter gehört in `Config/Local.xcconfig` (`COACH_HOST = …`, ohne `https://`). Ohne sie bietet die App nur den eigenen Claude-Schlüssel an
 - Simulator ohne Brett: Startargument `-demo` im Scheme einschalten und als Debug bauen
 
 ## Lizenz

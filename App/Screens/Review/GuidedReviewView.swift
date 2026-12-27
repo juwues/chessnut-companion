@@ -20,7 +20,7 @@ struct GuidedReviewView: View {
     @State private var answerFrame: CGRect?
 
     /// Eine Seite des Rundgangs, festgehalten beim Betreten. So beschreibt die alte Seite beim Überblenden weiter ihren
-    /// eigenen Zug, und Claudes Fassung tauscht nicht beim Lesen den Text aus.
+    /// eigenen Zug, und die Fassung des Modells tauscht nicht beim Lesen den Text aus.
     private struct Page {
         var stop = ReviewTour.Stop.start
         /// Zählt die Wechsel, damit die neuere Seite oben liegt.
@@ -101,27 +101,19 @@ struct GuidedReviewView: View {
 
     @ViewBuilder private var opening: some View {
         CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: "Gehen wir deine Partie durch") {
-            // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
-            if let summary = session.claudeReport?.summary, summary != session.verdict?.text {
+            // Das kurze Fazit stand schon in der Übersicht, hier kommt nur das ausführlichere des Modells dazu.
+            if let summary = session.modelReport?.summary, summary != session.verdict?.text {
                 CoachParagraphs(summary)
             }
             Text(outlook).fixedSize(horizontal: false, vertical: true)
         }
-        .animation(.page, value: session.claudeReport)
+        .animation(.page, value: session.modelReport)
         switch session.reportState {
         case .loading:
             Label { Text("Die Erklärungen werden noch ausführlicher. Du kannst schon loslegen.") } icon: { ProgressView().controlSize(.small) }
                 .font(.subheadline)
                 .foregroundStyle(Color.inkMuted)
-        case .failed(let error):
-            HStack {
-                Text("\(error.text) So lange gibt es die kurzen Erklärungen.")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button("Noch einmal") { session.requestReport() }.buttonStyle(.compact)
-            }
+        case .failed(let error): ReportOutage(error: error) { session.requestReport() }
         case .idle, .done: EmptyView()
         }
     }

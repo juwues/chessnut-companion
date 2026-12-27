@@ -177,6 +177,22 @@ struct TourControls: View {
     }
 }
 
+/// Warum die ausführlichen Erklärungen fehlen, in beiden Analysen gleich.
+struct ReportOutage: View {
+    var error: CoachError
+    var retry: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(error.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+            if error.canRetry {
+                Spacer()
+                Button("Noch einmal", action: retry).buttonStyle(.compact)
+            }
+        }
+    }
+}
+
 /// Zuletzt angetippte Frage. Nur ihrer Antwort fährt die Karte nach.
 struct AskedQuestion: Equatable {
     var ply: Int
@@ -184,7 +200,7 @@ struct AskedQuestion: Equatable {
     var question: CoachQuestion?
 }
 
-/// Feste Fragen zum gezeigten Zug, nur mit Claude. Jede Antwort erscheint unter ihrer Frage, die übrigen bleiben darunter stehen.
+/// Feste Fragen zum gezeigten Zug, nur mit verbundener KI. Jede Antwort erscheint unter ihrer Frage, die übrigen bleiben darunter stehen.
 struct QuestionSection: View {
     var session: ReviewSession
     /// Stellung, zu der die Fragen gehören.
@@ -225,7 +241,7 @@ struct QuestionSection: View {
                     ProgressView().controlSize(.small).accessibilityLabel("Coach denkt nach")
                 }
             }
-            if answer.error != nil {
+            if answer.error?.canRetry == true {
                 Button("Noch einmal") { ask(answer.question) }.buttonStyle(.compact).onUserSide()
             }
         }

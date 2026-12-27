@@ -6,3 +6,4 @@ xcuserdata/
 Engines/*.nnue
 Engines/*.onnx
 SourcePackages/
+Config/Local.xcconfig

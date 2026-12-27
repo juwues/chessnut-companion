@@ -6,11 +6,12 @@ import Coach
 import EngineKit
 import Foundation
 import PlaySession
+import Synchronization
 
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -18,6 +19,7 @@ struct Demo {
     var isLight = false
     var showsIntro = false
     var hasClaudeKey = false
+    var isOverLimit = false
     var hasStoredGames = false
     var lichess: DemoLichess?
     var secondsLeft: Double?
@@ -37,6 +39,7 @@ struct Demo {
         let secondsLeft = arguments.firstIndex(of: "-restzeit").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil }
         return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
+                    isOverLimit: arguments.contains("-tageslimit"),
                     hasStoredGames: arguments.contains("-speicher"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft)
     }
@@ -51,7 +54,9 @@ struct Demo {
         if isLight { settings.appearance = .light }
         let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [])
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        let model = AppModel(settings: settings, board: board, directory: folder, coach: DemoCoach(), hasClaudeKey: hasClaudeKey, lichess: lichess)
+        let model = AppModel(settings: settings, board: board, directory: folder,
+                             coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
+                             coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil), lichess: lichess)
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
@@ -100,23 +105,48 @@ struct Demo {
     }
 }
 
-private struct DemoCoach: ChessCoach {
-    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation, player: Side, playerElo: Int) async throws -> HintSet {
+/// Statt der Keychain, damit kein Demo-Lauf einen echten Zugang ändert.
+private final class DemoSecrets: CoachSecretStore {
+    private let secrets: Mutex<[CoachAccess: String]>
+    init(_ secrets: [CoachAccess: String]) { self.secrets = Mutex(secrets) }
+    func secret(for access: CoachAccess) -> String? { secrets.withLock { $0[access] } }
+    func setSecret(_ secret: String?, for access: CoachAccess) throws { secrets.withLock { $0[access] = secret } }
+}
+
+/// Die Funktion hinter dem Einladungscode, soweit das Verbinden sie braucht. Gültig ist nur „springer“.
+private struct DemoInvitations: HTTPClient {
+    func send(_ request: URLRequest) async throws -> HTTPResponse {
         try await Task.sleep(for: .seconds(1))
+        let isKnown = request.value(forHTTPHeaderField: "x-pilot-code") == "springer"
+        return HTTPResponse(status: isKnown ? 400 : 401, body: Data(#"{"error":"\#(isKnown ? "aufgabe_unbekannt" : "code_ungueltig")"}"#.utf8))
+    }
+}
+
+private struct DemoCoach: ChessCoach {
+    var outage: CoachError?
+
+    private func work() async throws {
+        try await Task.sleep(for: .seconds(1))
+        if let outage { throw outage }
+    }
+
+    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation, player: Side, playerElo: Int) async throws -> HintSet {
+        try await work()
         return LocalCoach.hints(for: game, evaluation: evaluation).set
     }
 
     func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage {
-        try await Task.sleep(for: .seconds(1))
+        try await work()
         return CoachMessage(text: "Deine Figuren stehen sich jetzt gegenseitig im Weg.")
     }
 
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {
-        LocalCoach.report(for: game, review: review, player: player)
+        if let outage { throw outage }
+        return LocalCoach.report(for: game, review: review, player: player)
     }
 
     func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage {
-        try await Task.sleep(for: .seconds(1))
+        try await work()
         return switch question {
         case .warningSign:
             CoachMessage(text: "Dein König stand noch in der Mitte, und die Linien vor ihm waren offen. Frag dich in solchen Stellungen vor jedem Zug: Welches Schach kann mein Gegner als Nächstes geben?")
