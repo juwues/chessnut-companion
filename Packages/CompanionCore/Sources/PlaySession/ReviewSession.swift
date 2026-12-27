@@ -56,6 +56,8 @@ public final class ReviewSession {
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Coach-Texte und Antworten aus der gezeigten Sicht.
     @ObservationIgnored private var reportTasks: [Task<Void, Never>] = []
+    /// Nur der neueste zählt, ein älterer brächte ein überholtes Fazit zurück.
+    @ObservationIgnored private var localReportTask: Task<Void, Never>?
 
     public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
@@ -113,10 +115,11 @@ public final class ReviewSession {
         // Die Motivsuche spielt viele Varianten durch und würde den Hauptthread spürbar aufhalten.
         let game = game, side = side
         let work = Task.detached(priority: .userInitiated) { LocalCoach.report(for: game, review: review, player: side) }
-        reportTasks.append(Task { [weak self] in
+        localReportTask?.cancel()
+        localReportTask = Task { [weak self] in
             let report = await work.value
             if !Task.isCancelled { self?.localReport = report }
-        })
+        }
     }
 
     /// Zug, der zur gezeigten Stellung geführt hat.
@@ -252,6 +255,7 @@ public final class ReviewSession {
 
     public func cancel() {
         (tasks + reportTasks).forEach { $0.cancel() }
+        localReportTask?.cancel()
         (tasks, reportTasks) = ([], [])
         if reportState == .loading { reportState = .idle }
     }
