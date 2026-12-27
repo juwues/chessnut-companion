@@ -896,7 +896,9 @@ final class CompanionUITests: XCTestCase {
         waitForStatus(app, "Brett aufstellen", timeout: 10)
         sleep(1)
         shoot("109-brett-aufstellen-grosse-schrift")
-        app.swipeUp()
+        // Unterhalb des Bretts ansetzen, dort zieht ein Wisch keine Figur.
+        app.staticTexts["brettanweisung"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
         sleep(1)
         shoot("110-brett-aufstellen-grosse-schrift-unten")
         button(app, "Auf dem Bildschirm weiterspielen").tap()
