@@ -84,7 +84,7 @@ struct ReviewOverviewView: View {
         return "\(outcome.title(for: side)), \(outcome.reason)"
     }
 
-    private var lichessURL: URL? { record.lichessURL ?? model.records.first { $0.id == record.id }?.lichessURL }
+    private var lichessURL: URL? { record.lichessURL ?? model.gameLibrary[record.id]?.lichessURL }
 
     /// Was die Aufzeichnung des Bretts offenlässt.
     @ViewBuilder private var boardNote: some View {
