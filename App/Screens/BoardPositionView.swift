@@ -11,14 +11,14 @@ struct BoardPositionView: View {
     var body: some View {
         let placement = model.hub.state.isConnected ? model.hub.livePlacement : nil
         let start = placement?.start(sideToMove: side)
-        NewGameScreen(title: "Stellung vom Brett") {
+        NewGameScreen(title: "Vom physischen Brett") {
             if let placement, let start {
                 VStack(spacing: 8) {
                     BoardView(placement: placement)
                         .boardFrame()
                         .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.75, 440) }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Stellung auf deinem Brett")
+                        .accessibilityLabel("Stellung auf deinem physischen Brett")
                     // Ohne Grundstellung ist nur geschätzt, wie herum das Brett steht.
                     Button("Bild drehen") { model.hub.turn() }.buttonStyle(.compact)
                 }
@@ -26,7 +26,7 @@ struct BoardPositionView: View {
                 question(start)
             } else {
                 VStack(alignment: .leading, spacing: 16) {
-                    WindowMessage("Verbinde zuerst dein Brett", "Die Partie beginnt mit den Figuren, die darauf stehen.")
+                    WindowMessage("Verbinde zuerst dein physisches Brett", "Die Partie beginnt mit den Figuren, die darauf stehen.")
                     BoardStatusRow()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
