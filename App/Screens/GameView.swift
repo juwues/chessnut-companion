@@ -109,10 +109,10 @@ struct GameView: View {
     private var widestBoard: CGFloat { fullWidth * (model.isAtBoard ? 0.8 : 1) }
     private var smallestBoard: CGFloat { fullWidth * (model.isAtBoard ? 0.5 : 0.7) }
     private var headlineHeight: CGFloat { model.isAtBoard ? measuredHeadline : 0 }
-    /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach.
+    /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach, mit Überschrift darüber einer mehr.
     private var roomForBoard: CGFloat {
         let below = session.talk != nil ? coachHeight : model.isAtBoard && !session.isEnded ? belowHeight : 64
-        return viewport.height - headlineHeight - (showsPlayers ? 2 * rowHeight : 0) - 36 - below
+        return viewport.height - headlineHeight - (showsPlayers ? 2 * rowHeight : 0) - (model.isAtBoard && showsPlayers ? 44 : 36) - below
     }
 
     /// Spricht der Coach, macht das Brett Platz. Sonst läge gerade die Figur außerhalb des Bildes, um die es geht.
@@ -129,6 +129,8 @@ struct GameView: View {
                 VStack(spacing: 8) {
                     if model.isAtBoard {
                         headline.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeadline = $0 }
+                            // Sonst springt sie an ihren Platz, während das Brett noch darüber gleitet.
+                            .animation(reduceMotion ? nil : .page, value: session.talk == nil)
                     }
                     if showsPlayers {
                         playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.online == nil)
@@ -287,9 +289,9 @@ struct GameView: View {
         model.isReadingAloud && session.phase != .settingUp && !model.hub.isSettingUp ? session.narration : nil
     }
 
-    /// Der Schalter steht auch in den Einstellungen und weicht deshalb dem Coach, dem Aufstellen und sehr großer Schrift.
+    /// Der Schalter steht auch in den Einstellungen und weicht deshalb dem Coach, dem Hinweis auf die Uhr, dem Aufstellen und sehr großer Schrift.
     private var offersReadAloud: Bool {
-        model.isAtBoard && !session.isEnded && session.talk == nil && session.phase != .settingUp && !model.hub.isSettingUp && !typeSize.isAccessibilitySize
+        model.isAtBoard && !session.isEnded && session.talk == nil && !showsClockHint && session.phase != .settingUp && !model.hub.isSettingUp && !typeSize.isAccessibilitySize
     }
 
     private var readAloud: some View {
