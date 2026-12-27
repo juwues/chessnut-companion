@@ -109,7 +109,7 @@ private func query(_ url: URL) -> [String: String] {
     @Test func account() async throws {
         let http = FakeHTTP([.status(200, #"{"id":"anna","username":"Anna","perfs":{}}"#)])
         let account = try await LichessClient(token: "t", http: http).account()
-        #expect(account == LichessAccount(id: "anna", username: "Anna"))
+        #expect(account == LichessProfile(id: "anna", username: "Anna"))
         #expect(http.requests[0].url?.path == "/api/account")
         #expect(http.requests[0].value(forHTTPHeaderField: "Authorization") == "Bearer t")
     }

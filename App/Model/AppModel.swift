@@ -16,12 +16,9 @@ final class AppModel {
     let library: ModelLibrary
     let coachAccount: CoachAccount
     let gameLibrary: GameLibrary
+    let lichess: LichessAccount
     var path: [Route] = []
     private(set) var session: GameSession?
-    private(set) var isSigningIn = false
-    var lichessProblem: String?
-    /// Angemeldet und mit der Erlaubnis, dort zu spielen.
-    private(set) var canPlayOnline = false
     /// Gesetzt, solange „Online“ offen ist.
     private(set) var lobby: OnlineLobby?
     var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
@@ -32,14 +29,12 @@ final class AppModel {
     /// Fehlt, solange niemand bei Lichess angemeldet ist.
     private(set) var lichessGames: LichessGames?
 
-    private let uploads: UploadQueue
     private let stockfish: LazyStockfish
     private let maia: MaiaService
     private let coachOverride: (any ChessCoach)?
-    private let lichessOverride: (any HTTPClient & HTTPLineClient)?
     /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
     @ObservationIgnored private var openReview: ReviewSession?
-    @ObservationIgnored private let login = LichessLogin()
+    @ObservationIgnored private let loginWindow = LichessLoginWindow()
 
     var onGameStart: (@MainActor () -> Void)?
 
@@ -50,11 +45,12 @@ final class AppModel {
         return AppModel(settings: AppSettings(), board: ChessnutBluetoothBoard(),
                         directory: URL.applicationSupportDirectory.appending(path: "Companion"),
                         coachAccount: CoachAccount(host: Bundle.main.object(forInfoDictionaryKey: "CoachHost") as? String,
-                                                   store: CoachKeychain(), http: URLSessionHTTPClient()))
+                                                   store: CoachKeychain(), http: URLSessionHTTPClient()),
+                        lichessStore: LichessKeychain())
     }
 
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach)? = nil,
-         lichess: (any HTTPClient & HTTPLineClient)? = nil) {
+         lichessStore: any LichessCredentialStore, lichessHTTP: any HTTPClient & HTTPLineClient = URLSessionHTTPClient()) {
         self.settings = settings
         isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
@@ -70,20 +66,24 @@ final class AppModel {
         }
         gameLibrary = GameLibrary(archive: GameArchive(directory: directory.appending(path: "Games")),
                                   recordings: RecordingArchive(directory: directory.appending(path: "Recordings")))
-        uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
+        lichess = LichessAccount(store: lichessStore, http: lichessHTTP,
+                                 uploads: UploadQueue(fileURL: directory.appending(path: "uploads.json")), library: gameLibrary)
         coachOverride = coach
-        lichessOverride = lichess
         self.coachAccount = coachAccount
-        canPlayOnline = lichess != nil || (settings.lichessName != nil && Self.lichessToken?.canPlay == true)
         gameLibrary.onFailure = { Log.failure($0, $1) }
-        gameLibrary.onChange = { [weak self] in self?.uploadIfFinished($0) }
+        gameLibrary.onChange = { [lichess] in if settings.uploadsToLichess { lichess.upload($0) } }
+        lichess.onFailure = { Log.failure($0, $1) }
+        lichess.onSignOut = { [weak self] in
+            self?.closeLobby()
+            self?.lichessGames = nil
+        }
     }
 
     func load() async {
         await gameLibrary.load()
         applyBoardOptions()
         if settings.remembersBoard { hub.connect() }
-        syncUploads()
+        lichess.retryUploads()
     }
 
     // MARK: - Brett
@@ -130,8 +130,8 @@ final class AppModel {
     private func open(_ record: GameRecord) {
         var online: OnlinePlay?
         if let game = record.online {
-            guard canPlayOnline, let client = lichessClient else {
-                lichessProblem = "Melde dich bei Lichess an, um weiterzuspielen."
+            guard lichess.canPlay, let client = lichess.client else {
+                lichess.askToResume()
                 return showOnline()
             }
             online = OnlinePlay(game: game, side: record.playerSide, client: client)
@@ -183,9 +183,7 @@ final class AppModel {
             session = nil
         }
         gameLibrary.delete(id)
-        Task {
-            do { try await uploads.remove(gameID: id) } catch { Log.failure("Vormerkung löschen", error) }
-        }
+        lichess.forget(id)
     }
 
     // MARK: - Partien vom Brett
@@ -208,14 +206,12 @@ final class AppModel {
 
     /// Beim ersten Mal die neuesten Partien, danach ältere.
     func loadLichessGames() async {
-        if lichessGames == nil, let client = lichessClient, let name = settings.lichessName {
+        if lichessGames == nil, let client = lichess.client, let name = lichess.name {
             lichessGames = LichessGames(client: client, userName: name, library: gameLibrary)
         }
         guard let games = lichessGames else { return }
         await games.load()
-        guard games.problem == .signedOut, games === lichessGames else { return }
-        lichessGames = nil
-        lichessRejected()
+        if games.problem == .signedOut, games === lichessGames { lichess.reject() }
     }
 
     // MARK: - Maia-Modelle
@@ -232,84 +228,12 @@ final class AppModel {
 
     // MARK: - Lichess
 
-    private static var lichessToken: LichessToken? {
-        Keychain.data(for: .lichessToken).flatMap { try? JSONDecoder().decode(LichessToken.self, from: $0) }
-    }
-
-    func signInToLichess() {
-        guard !isSigningIn else { return }
-        isSigningIn = true
-        lichessProblem = nil
-        Task {
-            defer { isSigningIn = false }
-            do {
-                let earlier = Self.lichessToken
-                let token = try await login.signIn()
-                let account = try await LichessClient(token: token.accessToken).account()
-                try Keychain.write(JSONEncoder().encode(token), for: .lichessToken)
-                settings.lichessName = account.username
-                canPlayOnline = token.canPlay
-                // Wer nur neu zugestimmt hat, braucht die alte Anmeldung nicht mehr.
-                if let earlier { Task { try? await LichessOAuth().revoke(earlier) } }
-            } catch LichessError.cancelled {
-            } catch {
-                Log.failure("Bei Lichess anmelden", error)
-                lichessProblem = "Anmeldung hat nicht geklappt. Versuch es noch einmal."
-            }
-        }
-    }
-
-    func signOutOfLichess() {
-        let token = Self.lichessToken
-        Log.attempt("Lichess-Anmeldung löschen") { try Keychain.delete(.lichessToken) }
-        settings.lichessName = nil
-        canPlayOnline = false
-        closeLobby()
-        if let token { Task { try? await LichessOAuth().revoke(token) } }
-    }
-
-    /// Lichess erkennt die Anmeldung nicht mehr an.
-    func lichessRejected() {
-        signOutOfLichess()
-        lichessProblem = "Lichess hat die Anmeldung beendet. Melde dich neu an."
-    }
-
-    private func uploadIfFinished(_ record: GameRecord) {
-        guard record.outcome != nil, record.lichessURL == nil, settings.uploadsToLichess, let name = settings.lichessName,
-              let pgn = Log.attempt("PGN schreiben", { try record.pgn(playerName: name) }) else { return }
-        Task {
-            do { try await uploads.enqueue(gameID: record.id, pgn: pgn, account: name) } catch { Log.failure("Partie für Lichess vormerken", error) }
-            await processUploads()
-        }
-    }
-
-    func syncUploads() { Task { await processUploads() } }
-
-    private func processUploads() async {
-        guard let token = Self.lichessToken, let name = settings.lichessName else { return }
-        for upload in await uploads.process(using: LichessClient(token: token.accessToken), account: name) {
-            if case .failure(let error) = upload.result { Log.failure("Partie bei Lichess ablegen", error) }
-            switch upload.result {
-            case .success(let imported): gameLibrary.update(upload.gameID) { $0.lichessURL = imported.url }
-            // Inzwischen kann jemand anderes angemeldet sein.
-            case .failure(.unauthorized): if settings.lichessName == name { lichessRejected() }
-            case .failure: break
-            }
-        }
-    }
+    func signInToLichess() { Task { await lichess.signIn(show: loginWindow.show) } }
 
     // MARK: - Online
 
-    /// Zum Spielen braucht die Anmeldung zusätzlich `canPlayOnline`.
-    private var lichessClient: LichessClient? {
-        if let lichessOverride { return LichessClient(token: "demo", http: lichessOverride, streaming: lichessOverride) }
-        guard let token = Self.lichessToken else { return nil }
-        let http = URLSessionHTTPClient()
-        return LichessClient(token: token.accessToken, http: http, streaming: http)
-    }
-
     func openLobby() {
-        guard lobby == nil, canPlayOnline, let client = lichessClient, let name = settings.lichessName else { return }
+        guard lobby == nil, lichess.canPlay, let client = lichess.client, let name = lichess.name else { return }
         let new = OnlineLobby(client: client, userName: name) { [weak self] in self?.startOnline($0, side: $1) }
         lobby = new
         new.open()

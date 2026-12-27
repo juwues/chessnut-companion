@@ -12,7 +12,7 @@ struct OnlineGameView: View {
 
     var body: some View {
         NewGameScreen(title: "Online") {
-            if model.canPlayOnline { choices } else { invitation }
+            if model.lichess.canPlay { choices } else { invitation }
         } bar: {
             OnlineStart()
         }
@@ -23,10 +23,10 @@ struct OnlineGameView: View {
             // Der Bildschirm der Partie hält das iPhone selbst wach.
             if !model.path.contains(.game) { UIApplication.shared.isIdleTimerDisabled = false }
         }
-        .onChange(of: model.canPlayOnline) { model.openLobby() }
+        .onChange(of: model.lichess.canPlay) { model.openLobby() }
         // Im Hintergrund kappt iOS die Verbindung, ohne es zu melden.
         .onChange(of: scenePhase) { old, phase in if phase == .active, old != .active { model.lobby?.open() } }
-        .onChange(of: model.lobby?.notice) { _, notice in if notice == .signedOut { model.lichessRejected() } }
+        .onChange(of: model.lobby?.notice) { _, notice in if notice == .signedOut { model.lichess.reject() } }
         .onChange(of: isWaiting) { UIApplication.shared.isIdleTimerDisabled = isWaiting }
     }
 
@@ -37,11 +37,11 @@ struct OnlineGameView: View {
             Text("Spiel über Lichess").font(.headline)
             Text("Du forderst Freunde heraus oder findest einen Gegner in deiner Stärke. Der andere braucht weder diese App noch ein elektronisches Brett.")
                 .foregroundStyle(Color.inkMuted)
-            if model.settings.lichessName != nil {
+            if model.lichess.name != nil {
                 Text("Du bist schon angemeldet, aber nur zum Speichern deiner Partien. Stimm bei Lichess einmal zu, damit die App deine Züge schicken darf.")
                     .foregroundStyle(Color.inkMuted)
             }
-            if let problem = model.lichessProblem { Text(problem) }
+            if let problem = model.lichess.problem { Text(problem.text) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,10 +210,10 @@ struct OnlineStart: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if !model.canPlayOnline {
-            MainBar(piece: Piece(.white, .knight), title: model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden",
+        if !model.lichess.canPlay {
+            MainBar(piece: Piece(.white, .knight), title: model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden",
                     subtitle: "Ein kostenloses Konto genügt", symbol: "chevron.right") { model.signInToLichess() }
-                .disabled(model.isSigningIn)
+                .disabled(model.lichess.isSigningIn)
         } else if let wait = model.lobby?.wait {
             // Neben dem Knopf bliebe bei sehr großer Schrift nur Platz für einzelne Silben.
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))

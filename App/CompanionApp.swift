@@ -17,7 +17,7 @@ struct CompanionApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         model.gameLibrary.retry()
-                        model.syncUploads()
+                        model.lichess.retryUploads()
                     }
                 }
         }

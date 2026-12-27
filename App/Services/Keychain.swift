@@ -1,5 +1,7 @@
 import Coach
 import Foundation
+import LichessKit
+import PlaySession
 import Security
 
 enum KeychainKey: String {
@@ -65,5 +67,27 @@ struct CoachKeychain: CoachSecretStore {
         case .invitation: .coachInvitation
         case .claude: .claudeAPIKey
         }
+    }
+}
+
+/// Das Token liegt in der Keychain, der Name daneben in den Einstellungen. Fehlt eins davon, etwa auf einem neuen iPhone, gilt niemand als angemeldet.
+struct LichessKeychain: LichessCredentialStore {
+    private static let nameKey = "lichess.name"
+
+    func load() -> LichessCredentials? {
+        guard let name = UserDefaults.standard.data(forKey: Self.nameKey).flatMap({ try? JSONDecoder().decode(String.self, from: $0) }),
+              let token = Keychain.data(for: .lichessToken).flatMap({ try? JSONDecoder().decode(LichessToken.self, from: $0) }) else { return nil }
+        return LichessCredentials(name: name, token: token)
+    }
+
+    func save(_ credentials: LichessCredentials?) throws {
+        guard let credentials else {
+            // Zuerst der Name: Bleibt das Token liegen, ist trotzdem niemand mehr angemeldet.
+            UserDefaults.standard.removeObject(forKey: Self.nameKey)
+            return try Keychain.delete(.lichessToken)
+        }
+        let name = try JSONEncoder().encode(credentials.name)
+        try Keychain.write(JSONEncoder().encode(credentials.token), for: .lichessToken)
+        UserDefaults.standard.set(name, forKey: Self.nameKey)
     }
 }

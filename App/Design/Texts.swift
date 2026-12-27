@@ -157,6 +157,16 @@ extension GameRecord {
     var neutralResult: String? { outcome.map { $0.winner.map { "\(name(of: $0)) gewinnt" } ?? "Remis" } }
 }
 
+extension LichessAccount.Problem {
+    var text: String {
+        switch self {
+        case .signInFailed: "Anmeldung hat nicht geklappt. Versuch es noch einmal."
+        case .rejected: "Lichess hat die Anmeldung beendet. Melde dich neu an."
+        case .neededToResume: "Melde dich bei Lichess an, um weiterzuspielen."
+        }
+    }
+}
+
 extension OnlineLobby.Wait {
     var text: String {
         switch self {

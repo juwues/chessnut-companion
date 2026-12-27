@@ -27,7 +27,7 @@ public struct LichessToken: Codable, Hashable, Sendable {
     public var canPlay: Bool { scopes?.contains(LichessOAuth.playScope) ?? false }
 }
 
-public struct LichessAccount: Codable, Hashable, Sendable {
+public struct LichessProfile: Codable, Hashable, Sendable {
     public var id: String
     public var username: String
     public init(id: String, username: String) {

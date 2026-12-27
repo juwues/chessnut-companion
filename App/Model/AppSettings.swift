@@ -91,7 +91,6 @@ final class AppSettings {
     var keptOnBoard: Int { didSet { store(keptOnBoard, "board.keptGames") } }
     var remembersBoard: Bool { didSet { store(remembersBoard, "board.remember") } }
     var uploadsToLichess: Bool { didSet { store(uploadsToLichess, "lichess.upload") } }
-    var lichessName: String? { didSet { store(lichessName, "lichess.name") } }
     var appearance: Appearance { didSet { store(appearance, "app.appearance") } }
     /// Meldet sich nach schwachen Zügen von selbst.
     var liveCoach: Bool { didSet { store(liveCoach, "coach.live") } }
@@ -131,7 +130,6 @@ final class AppSettings {
         keptOnBoard = read("board.keptGames", 0)
         remembersBoard = read("board.remember", false)
         uploadsToLichess = read("lichess.upload", true)
-        lichessName = read("lichess.name", nil)
         appearance = read("app.appearance", .dark)
         liveCoach = read("coach.live", true)
         // Früher gab es nur an und aus.

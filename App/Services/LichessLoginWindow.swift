@@ -5,19 +5,13 @@ import UIKit
 
 /// Lichess-Anmeldung im System-Anmeldefenster.
 @MainActor
-final class LichessLogin {
+final class LichessLoginWindow {
     private var session: ASWebAuthenticationSession?
     // Die Sitzung hält ihren Anker nur schwach.
     private var anchor: LoginAnchor?
 
-    /// Führt die ganze Anmeldung aus und liefert das Token.
-    func signIn(oauth: LichessOAuth = LichessOAuth()) async throws -> LichessToken {
-        let callback = try await signIn(url: oauth.authorizationURL)
-        return try await oauth.exchange(code: oauth.code(from: callback))
-    }
-
     /// Zeigt die Anmeldeseite und liefert die Rücksprung-URL.
-    func signIn(url: URL) async throws -> URL {
+    func show(_ url: URL) async throws -> URL {
         guard session == nil, let window = Self.currentWindow() else { throw LichessError.cancelled }
         let anchor = LoginAnchor(window: window)
         self.anchor = anchor

@@ -144,7 +144,7 @@ struct ReviewOverviewView: View {
     @ViewBuilder private var share: some View {
         if let url = lichessURL {
             Link("Lichess", destination: url)
-        } else if let pgn = try? record.pgn(playerName: model.settings.lichessName ?? "Ich") {
+        } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
             ShareLink(item: pgn).accessibilityLabel("Partie teilen")
         }
     }
