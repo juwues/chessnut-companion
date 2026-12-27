@@ -139,7 +139,7 @@ struct GameView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 12 } action: { _, value in isRowUnderTitle = value }
         .screen()
-        .safeAreaBar(edge: .bottom) { bottomBar }
+        .safeAreaBar(edge: .bottom) { actions }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { Text(turnText).font(.headline).accessibilityIdentifier("status") }
@@ -428,7 +428,7 @@ struct GameView: View {
 
     // MARK: - Werkzeuge
 
-    @ViewBuilder private var bottomBar: some View {
+    @ViewBuilder private var actions: some View {
         if session.phase == .settingUp {
             skipSetup
         } else if case .over = session.phase {
