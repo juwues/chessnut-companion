@@ -58,21 +58,34 @@ final class ReviewTests: UITestCase {
         XCTAssertLessThan(reply.frame.maxY, next.frame.minY - 16)
         XCTAssertFalse(point.exists, "Die Frage ist jetzt die Nachricht des Nutzers")
         // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
-        var asked = 0, isRaised = true
+        func ask(isRaised: Bool) {
+            XCTAssertEqual(card.label, isRaised ? "Ganzes Brett zeigen" : "Mehr Platz zum Lesen")
+            better.tap()
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            sleep(1)
+            XCTAssertLessThan(toggle.frame.maxY, app.buttons["Zurück"].frame.minY - 16)
+        }
+        // Einmal hin und zurück, dann ist die Frage wieder offen. Vielleicht folgen nur noch Fehler zum Selbstlösen,
+        // das kann von Auswertung zu Auswertung wechseln.
+        next.tap()
+        sleep(1)
+        app.buttons["Zurück"].tap()
+        XCTAssertTrue(better.waitForExistence(timeout: 5))
+        sleep(1)
+        if card.label == "Mehr Platz zum Lesen" {
+            card.tap()
+            sleep(1)
+        }
+        ask(isRaised: true)
+        var isRaised = true
         for _ in 0..<6 where next.exists {
             next.tap()
             // Wer selbst ziehen soll, bekommt das ganze Brett.
             if app.buttons["Zeig die Lösung"].waitForExistence(timeout: 1) { isRaised = false }
             guard better.waitForExistence(timeout: 2) else { continue }
-            XCTAssertEqual(card.label, isRaised ? "Ganzes Brett zeigen" : "Mehr Platz zum Lesen")
+            ask(isRaised: isRaised)
             isRaised = true
-            better.tap()
-            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-            sleep(1)
-            XCTAssertLessThan(toggle.frame.maxY, app.buttons["Zurück"].frame.minY - 16)
-            asked += 1
         }
-        XCTAssertGreaterThan(asked, 0)
         app.buttons["Zum Abschluss"].tap()
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
         sleep(1)
