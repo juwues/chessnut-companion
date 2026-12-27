@@ -27,11 +27,18 @@ public final class GameSession: Identifiable {
 
     public private(set) var record: GameRecord
     public private(set) var game: ChessGame
-    public private(set) var phase: Phase = .playerToMove { didSet { updateClock() } }
+    public private(set) var phase: Phase = .playerToMove {
+        didSet {
+            if phase != .coachInterrupts { opponentPause = nil }
+            updateClock()
+        }
+    }
+    /// So lange lässt der Gegner Zeit, auf den Live-Coach zu reagieren. `nil`, wenn er nicht oder ohne Frist wartet.
+    public private(set) var opponentPause: Range<ContinuousClock.Instant>?
     public private(set) var clock: GameClock
     /// Von Hand angehalten. Der nächste Zug lässt die Uhr weiterlaufen.
     public private(set) var isClockHeld = false
-    public private(set) var talk: CoachTalk?
+    public private(set) var talk: CoachTalk? { didSet { if talk != oldValue { board?.advise(talk?.solution) } } }
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public private(set) var hintFailed = false
 
@@ -352,7 +359,10 @@ public final class GameSession: Identifiable {
     /// Öffnet die Meldung des Live-Coachs. Der Gegner wartet, bis sie geschlossen ist.
     public func openTalk() {
         guard let talk, !talk.isOpen else { return }
-        if phase == .coachInterrupts { thinking?.cancel() }
+        if phase == .coachInterrupts {
+            thinking?.cancel()
+            opponentPause = nil
+        }
         self.talk?.isOpen = true
         self.talk?.reveal()
         guard let mistake, !mistake.isConcrete, let coach else { return }
@@ -446,6 +456,8 @@ public final class GameSession: Identifiable {
 
     private func interrupt(_ facts: MoveFacts, _ found: LocalCoach.MistakeTalk) {
         phase = .coachInterrupts
+        let now = ContinuousClock.now
+        opponentPause = now..<now + nudgePatience
         announce(facts, found)
         // Wer nicht reagiert, spielt einfach weiter.
         thinking = Task { [weak self, nudgePatience] in

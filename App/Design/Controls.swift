@@ -135,6 +135,24 @@ struct ToolButton: View {
     }
 }
 
+/// Läuft leer, bis etwas von selbst weitergeht. Umschließt den Knopf, der nicht darauf wartet.
+struct CountdownRing: View {
+    var range: Range<ContinuousClock.Instant>
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: reduceMotion ? 1 : nil)) { _ in
+            let left = ContinuousClock.now.duration(to: range.upperBound) / range.lowerBound.duration(to: range.upperBound)
+            ZStack {
+                Circle().stroke(Color.action.opacity(0.14), lineWidth: 2.5)
+                Circle().trim(from: 0, to: min(1, max(0, left))).stroke(Color.action, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// Kleine Antwortknöpfe nebeneinander, bei sehr großer Schrift untereinander.
 struct AnswerButtons<Content: View>: View {
     @ViewBuilder var content: Content

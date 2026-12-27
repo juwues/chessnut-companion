@@ -32,6 +32,12 @@ public struct CoachTalk: Equatable, Sendable {
         return upcoming.count > 1 ? .idea : .solution
     }
 
+    /// Der Zug aus der letzten Stufe eines Tipps, sobald sie zu lesen ist.
+    var solution: ChessMove? {
+        guard kind == .hint, isOpen, !isWaiting, upcoming.isEmpty, let arrow = messages.last?.annotation.arrows.first else { return nil }
+        return ChessMove(from: arrow.from, to: arrow.to)
+    }
+
     mutating func reveal() {
         isWaiting = false
         if !upcoming.isEmpty { messages.append(upcoming.removeFirst()) }

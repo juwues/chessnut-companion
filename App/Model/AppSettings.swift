@@ -82,6 +82,8 @@ final class AppSettings {
     var highlightsOnly: Bool { didSet { store(highlightsOnly, "review.highlightsOnly") } }
     var blinksOpponentMove: Bool { didSet { store(blinksOpponentMove, "board.blink") } }
     var playsBoardTones: Bool { didSet { store(playsBoardTones, "board.tones") } }
+    /// Gegnerzüge und Coach, solange ein Brett verbunden ist.
+    var readsAloud: Bool { didSet { store(readsAloud, "board.readAloud") } }
     /// Partien, die nach dem Laden auf dem Brett geblieben sind.
     var keptOnBoard: Int { didSet { store(keptOnBoard, "board.keptGames") } }
     var remembersBoard: Bool { didSet { store(remembersBoard, "board.remember") } }
@@ -118,6 +120,7 @@ final class AppSettings {
         highlightsOnly = read("review.highlightsOnly", true)
         blinksOpponentMove = read("board.blink", false)
         playsBoardTones = read("board.tones", false)
+        readsAloud = read("board.readAloud", false)
         keptOnBoard = read("board.keptGames", 0)
         remembersBoard = read("board.remember", false)
         uploadsToLichess = read("lichess.upload", true)

@@ -58,7 +58,7 @@ struct Demo {
             try? FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
             try? Data("kaputt".utf8).write(to: games.appending(path: "kaputt.json"))
         }
-        let model = AppModel(settings: settings, board: board, directory: folder, coach: DemoCoach(), hasClaudeKey: hasClaudeKey, lichess: lichess)
+        let model = AppModel(settings: settings, board: board, directory: folder, coach: DemoCoach(), hasClaudeKey: hasClaudeKey, lichess: lichess, speech: SilentSpeech())
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
@@ -105,6 +105,13 @@ struct Demo {
         records[0].lichessURL = URL(string: "https://lichess.org")
         return records
     }
+}
+
+/// Tests sollen auf dem Mac nicht laut sprechen.
+private final class SilentSpeech: SpeechOutput {
+    func speak(_ text: String) async { try? await Task.sleep(for: .milliseconds(60 * text.count)) }
+    func stop() {}
+    func rest() {}
 }
 
 private struct DemoCoach: ChessCoach {
