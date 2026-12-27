@@ -81,7 +81,7 @@ struct ReviewOverviewView: View {
 
     private var result: String {
         guard let outcome = record.outcome else { return record.isImported ? "Ergebnis offen" : "Partie" }
-        return "\(outcome.title(for: side)), \(outcome.reason)"
+        return [outcome.title(for: side), record.resultText].compactMap(\.self).joined(separator: ": ")
     }
 
     private var lichessURL: URL? { record.lichessURL ?? model.gameLibrary[record.id]?.lichessURL }
@@ -112,7 +112,7 @@ struct ReviewOverviewView: View {
     }
 
     private var details: [(title: String, value: String)] {
-        var rows = [record.opponent.map { ("Gegner", $0.title) } ?? ("Partie", "zu zweit")]
+        var rows = [record.opponent.map { ("Gegner", $0.title + ($0.elo.map { ", Elo \($0)" } ?? "")) } ?? ("Partie", "zu zweit")]
         if let online = record.online {
             rows = [("Gegner", online.opponentName + (online.opponentRating.map { ", Wertung \($0)" } ?? "")),
                     ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]

@@ -22,7 +22,7 @@ final class AppModel {
     var lichessProblem: String?
     /// Angemeldet und mit der Erlaubnis, dort zu spielen.
     private(set) var canPlayOnline = false
-    /// Gesetzt, solange „Online“ in „Neue Partie“ offen ist.
+    /// Gesetzt, solange „Online“ offen ist.
     private(set) var lobby: OnlineLobby?
     var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
 
@@ -106,12 +106,14 @@ final class AppModel {
     // MARK: - Partien
 
     var currentGame: GameRecord? { gameLibrary.records.current }
+    /// Deine Farbe, wenn sie von Partie zu Partie wechselt.
+    var nextSide: Side { gameLibrary.records.nextSideAgainstComputer }
     /// Beendete und unterbrochene Partien.
     var games: [GameRecord] { gameLibrary.records.played }
 
-    /// `opponent`: `nil` für eine Partie zu zweit.
-    func startGame(_ opponent: OpponentConfig?, side: Side, timeControl: TimeControl? = nil) {
-        start(GameRecord(opponent: opponent, playerSide: side, timeControl: timeControl))
+    /// `opponent`: `nil` für eine Partie zu zweit, nur dort gibt es Namen.
+    func startGame(_ opponent: OpponentConfig?, side: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil) {
+        start(GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
     }
 
     /// Aus einer Stellung der Auswertung gegen den Computer.
@@ -132,7 +134,7 @@ final class AppModel {
         if record.continuedFrom != nil {
             return start(GameRecord(opponent: record.opponent, playerSide: record.playerSide, startFEN: record.startFEN, timeControl: record.clock?.control))
         }
-        startGame(record.opponent, side: record.playerSide.opposite, timeControl: record.clock?.control)
+        startGame(record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
     }
 
     private func open(_ record: GameRecord) {
@@ -148,7 +150,9 @@ final class AppModel {
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = Log.attempt("Partie öffnen", {
             try GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
-                            isLiveCoachOn: { [settings] in $0 ? settings.liveCoachForTwo : settings.liveCoach }, board: hub,
+                            isLiveCoachOn: { [settings] record, side in
+                                record.isTwoPlayer ? settings.coachForTwo.includes(side, ownSide: record.playerSide) : settings.liveCoach
+                            }, board: hub,
                             online: online, thinkTime: ThinkTime(pace: settings.opponentPace),
                             onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }
@@ -321,9 +325,7 @@ final class AppModel {
     }
 
     private func showOnline() {
-        settings.playsTwoPlayer = true
-        settings.playsOnline = true
-        path = [.newGame]
+        path = [.newGame(.online)]
     }
 
     #if DEBUG

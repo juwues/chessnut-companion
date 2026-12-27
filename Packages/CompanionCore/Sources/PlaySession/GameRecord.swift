@@ -43,6 +43,32 @@ public struct BoardOrigin: Codable, Hashable, Sendable {
     public var isCutShort: Bool
 }
 
+/// Namen zweier Menschen am selben Brett. Beide sind freiwillig.
+public struct PlayerNames: Codable, Hashable, Sendable {
+    public private(set) var white: String?
+    public private(set) var black: String?
+
+    /// `nil`, wenn kein Name übrig bleibt. Überlange werden gekürzt, sie stehen auch in der Kopfleiste und in Listen.
+    public init?(white: String, black: String) {
+        func tidy(_ name: String) -> String? {
+            let short = name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20).trimmingCharacters(in: .whitespaces)
+            return short.isEmpty ? nil : short
+        }
+        self.white = tidy(white)
+        self.black = tidy(black)
+        if self.white == nil, self.black == nil { return nil }
+    }
+
+    public subscript(side: Side) -> String? { side == .white ? white : black }
+
+    /// Für die Revanche mit getauschten Farben.
+    public var swapped: PlayerNames {
+        var names = self
+        (names.white, names.black) = (black, white)
+        return names
+    }
+}
+
 /// Gespeicherte Partie, laufend oder beendet.
 public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
@@ -53,6 +79,8 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public private(set) var opponent: OpponentConfig?
     /// Aus dieser Sicht erzählt die App die Partie. Hier sitzt immer ein Mensch.
     public private(set) var playerSide: Side
+    /// Fehlt, wenn niemand Namen eingetragen hat.
+    public private(set) var names: PlayerNames?
     /// Fehlt bei Partien ohne Übergabe.
     public private(set) var handovers: [Handover]?
     public var startFEN: String
@@ -70,13 +98,14 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     /// Fehlt bei Partien, die nicht über Lichess gespielt werden.
     public private(set) var online: OnlineGame?
 
-    public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig?, playerSide: Side,
+    public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig?, playerSide: Side, names: PlayerNames? = nil,
                 startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil,
                 timeControl: TimeControl? = nil) {
         self.id = id
         self.startedAt = startedAt
         self.opponent = opponent
         self.playerSide = playerSide
+        self.names = names
         self.startFEN = startFEN
         self.moves = moves
         self.outcome = outcome
@@ -124,7 +153,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
 
     /// Zu zweit schauen beide auf denselben Bildschirm, „Du“ wäre dort nicht eindeutig.
     public func name(of side: Side) -> String {
-        if isTwoPlayer { return side == .white ? "Weiß" : "Schwarz" }
+        if isTwoPlayer { return names?[side] ?? (side == .white ? "Weiß" : "Schwarz") }
         return side == playerSide ? "Du" : online?.opponentName ?? "Gegner"
     }
 
@@ -204,7 +233,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     private func players(of side: Side, _ playerName: String) -> String {
         let owner = handovers?.first?.playerSide ?? playerSide
         let holders = (handovers ?? []).filter { $0.side == side }.map(\.previous) + [isHuman(side) ? nil : opponent]
-        return holders.map { $0?.displayName ?? (side == owner ? playerName : online?.opponentName ?? "Mitspieler") }.joined(separator: ", ")
+        return holders.map { $0?.displayName ?? (side == owner ? playerName : online?.opponentName ?? names?[side] ?? "Mitspieler") }.joined(separator: ", ")
     }
 }
 
@@ -216,6 +245,10 @@ extension Collection<GameRecord> {
 
     /// Lädt zum Weiterspielen ein, solange danach keine andere Partie gespielt wurde.
     public var current: GameRecord? { played.first.flatMap { $0.isInterrupted ? $0 : nil } }
+
+    /// „Im Wechsel“: die andere Farbe als in der letzten Partie gegen den Computer, zum Einstieg Weiß.
+    /// Aus einer Auswertung weitergespielt zählt nicht, dort gab es keine Farbwahl.
+    public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil && $0.continuedFrom == nil }?.playerSide.opposite ?? .white }
 
     /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen.
     public var unplayed: [GameRecord] { filter { !$0.isFinished && !$0.isInterrupted } }

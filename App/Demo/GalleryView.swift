@@ -9,6 +9,7 @@ struct GalleryView: View {
     @State private var choice = "Highlights"
     @State private var tile = 0
     @State private var strength = 0.5
+    @State private var engine = "Maia 3"
 
     var body: some View {
         ScrollView {
@@ -50,6 +51,14 @@ struct GalleryView: View {
                             }
                         }
                     }
+                }
+                OptionList {
+                    ChoiceRow(title: "Zeile mit Menü", options: ["Maia 3", "Stockfish"], selection: $engine) { $0 }
+                    ToggleRow(title: "Zeile mit Schalter", detail: "Mit kurzer Erklärung", isOn: $isOn)
+                }
+                HStack(spacing: 8) {
+                    PersonTile(name: "anna_b", isSelected: true) {} face: { Text("A") }
+                    PersonTile(name: "Zufall") {} face: { Image(systemName: "shuffle") }
                 }
                 HStack(spacing: 16) {
                     Text("Gut").foregroundStyle(Color.good)

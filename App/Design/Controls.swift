@@ -82,6 +82,24 @@ extension View {
             .contentShape(Rectangle())
     }
 
+    /// Tippbare Fläche, die sich auswählen lässt.
+    func selectable(_ isSelected: Bool, radius: CGFloat = 22) -> some View {
+        outlined(radius)
+            .overlay {
+                if isSelected { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.active, lineWidth: 3) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .raised(.active, in: .circle)
+                        .offset(x: 4, y: -4)
+                }
+            }
+    }
+
     /// Farbige Schrift auf zarter Tönung: das Zeichen für „hier kannst du tippen“.
     func tinted(_ role: ButtonRole? = nil, in shape: some Shape) -> some View {
         let color = role == .destructive ? Color.blunder : Color.action
@@ -146,12 +164,30 @@ struct AnswerButtons<Content: View>: View {
     }
 }
 
-/// Was man selten ändert: eine Zeile mit dem gewählten Wert als Menü, darunter ein Satz dazu.
+/// Was man selten ändert, in einer Fläche: je Zeile links der Name, rechts der aktuelle Wert.
+struct OptionList<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group(subviews: content) { rows in
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                    row.padding(.horizontal, 16).frame(minHeight: 52)
+                }
+            }
+        }
+        .panel()
+    }
+}
+
+/// Zeile in `OptionList` mit dem Wert als Menü. Erklärungen stehen erst im Menü, wo man sie braucht.
 struct ChoiceRow<Value: Hashable>: View {
     var title: String
     var options: [Value]
     @Binding var selection: Value
-    var note: String
+    /// Leise über der Auswahl im Menü.
+    var menuNote: String?
     var valueTitle: (Value) -> String
     /// Ausführlicher als der Wert in der Zeile.
     var menuTitle: ((Value) -> String)?
@@ -161,26 +197,53 @@ struct ChoiceRow<Value: Hashable>: View {
     var body: some View {
         // Bei sehr großer Schrift untereinander, sonst stünde der Wert Wort für Wort in einer schmalen Spalte.
         let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
-        VStack(alignment: .leading, spacing: 0) {
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        Menu {
+            if let menuNote { Section(menuNote) { picker } } else { picker }
+        } label: {
             layout {
-                Text(title).font(.headline)
-                if !isLarge { Spacer() }
-                Menu(valueTitle(selection)) {
-                    Picker(title, selection: $selection) {
-                        ForEach(options, id: \.self) { Text((menuTitle ?? valueTitle)($0)).tag($0) }
-                    }
+                Text(title).foregroundStyle(Color.ink)
+                if !isLarge { Spacer(minLength: 0) }
+                HStack(spacing: 6) {
+                    Text(valueTitle(selection)).multilineTextAlignment(isLarge ? .leading : .trailing)
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
                 }
-                .menuStyle(.button)
-                .buttonStyle(.compact)
-                .accessibilityLabel("\(title), \(valueTitle(selection))")
+                .foregroundStyle(Color.action)
             }
-            Text(note)
-                .font(.subheadline)
-                .foregroundStyle(Color.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .menuStyle(.button)
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("\(title), \(valueTitle(selection))")
+    }
+
+    private var picker: some View {
+        Picker(title, selection: $selection) {
+            ForEach(options, id: \.self) { Text((menuTitle ?? valueTitle)($0)).tag($0) }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+    }
+}
+
+/// Zeile in `OptionList` zum Ein- und Ausschalten.
+struct ToggleRow: View {
+    var title: String
+    var detail: String?
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if let detail { Text(detail).font(.footnote).foregroundStyle(Color.inkMuted) }
+            }
+        }
+        .padding(.vertical, 8)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail ?? "")
     }
 }
 
@@ -227,23 +290,38 @@ struct ChoiceTile<Content: View>: View {
 
     var body: some View {
         Button(action: action) {
-            content
-                .outlined()
-                .overlay {
-                    if isSelected { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.active, lineWidth: 3) }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if isSelected {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .frame(width: 22, height: 22)
-                            .raised(.active, in: .circle)
-                            .offset(x: 4, y: -4)
-                    }
-                }
+            content.selectable(isSelected)
         }
         .buttonStyle(PressStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Eine Person zur Wahl: runde Fläche mit Anfangsbuchstabe oder Symbol, darunter der Name.
+struct PersonTile<Face: View>: View {
+    var name: String
+    var isSelected = false
+    var action: () -> Void
+    @ViewBuilder var face: Face
+
+    /// Wächst mit der Schrift, damit Namen auch groß lesbar bleiben.
+    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 72
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                face
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(Color.action)
+                    .frame(width: 64, height: 64)
+                    .selectable(isSelected, radius: 32)
+                Text(name).font(.footnote).lineLimit(1).truncationMode(.middle)
+            }
+            .frame(width: width)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

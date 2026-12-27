@@ -24,11 +24,12 @@ struct HomeView: View {
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
-                                subtitle: "Zug \(game.moves.count / 2 + 1) \(game.against)") { model.resume(game) }
-                        Button("Neue Partie") { model.path.append(.newGame) }.buttonStyle(.secondary)
+                                subtitle: game.progress) { model.resume(game) }
+                        NewGameButtons(kinds: [.computer, .twoPlayer, .online])
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: nextKind) { model.path.append(.newGame) }
+                                subtitle: "Gegen \(model.settings.opponent.elo == nil ? "volle Stärke" : model.settings.opponent.title)") { model.path.append(.newGame(.computer)) }
+                        NewGameButtons(kinds: [.twoPlayer, .online])
                     }
                 }
                 if !model.games.isEmpty { recentGames }
@@ -59,12 +60,6 @@ struct HomeView: View {
         .accessibilityHidden(model.isShowingIntro)
     }
 
-    /// Womit „Neue Partie“ vorbelegt ist.
-    private var nextKind: String {
-        guard model.settings.playsTwoPlayer else { return "Gegen \(model.settings.opponent.strength)" }
-        return model.settings.playsOnline ? "Online" : "Zu zweit"
-    }
-
     private var shown: GameRecord? { model.games.first }
     private var isLive: Bool { model.hub.state.isConnected && model.hub.livePlacement != nil }
 
@@ -92,6 +87,51 @@ struct HomeView: View {
                 }
             }
             .panel()
+        }
+    }
+}
+
+/// Wege zu einer neuen Partie, nebeneinander und leiser als die Hauptaktion.
+private struct NewGameButtons: View {
+    var kinds: [GameKind]
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Zu dritt ist neben dem Symbol kein Platz mehr für das Wort.
+        let isTight = kinds.count > 2 && !typeSize.isAccessibilitySize
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let label = isTight ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        row {
+            ForEach(kinds, id: \.self) { kind in
+                Button { model.path.append(.newGame(kind)) } label: {
+                    label {
+                        Image(systemName: kind.symbol).frame(minHeight: 22).accessibilityHidden(true)
+                        Text(kind.title).font(isTight ? .subheadline.weight(.semibold) : .headline).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+                .buttonStyle(.secondary)
+                .accessibilityHint("Neue Partie")
+            }
+        }
+    }
+}
+
+extension GameKind {
+    fileprivate var title: String {
+        switch self {
+        case .computer: "Computer"
+        case .twoPlayer: "Zu zweit"
+        case .online: "Online"
+        }
+    }
+
+    fileprivate var symbol: String {
+        switch self {
+        case .computer: "desktopcomputer"
+        case .twoPlayer: "person.2"
+        case .online: "globe"
         }
     }
 }
@@ -191,7 +231,7 @@ struct GameRow: View {
             Group {
                 if let outcome = record.outcome {
                     if record.isTwoPlayer {
-                        Text(outcome.neutralTitle).foregroundStyle(Color.inkMuted)
+                        Text(record.neutralResult ?? "").foregroundStyle(Color.inkMuted)
                     } else {
                         Text(outcome.title(for: record.playerSide))
                             .foregroundStyle(outcome.winner == record.playerSide ? Color.good : Color.inkMuted)
@@ -214,6 +254,8 @@ struct GameRow: View {
     private var detail: String {
         let date = record.lastPlayedAt.formatted(.dateTime.day().month(.abbreviated))
         let count = (record.moves.count + 1) / 2
-        return "\(date), \(count) \(count == 1 ? "Zug" : "Züge")"
+        let moves = "\(count) \(count == 1 ? "Zug" : "Züge")"
+        // Den Gegner nennt der Titel in Worten, die Zahl steht nur leise dabei.
+        return [date, moves, record.opponent?.elo.map { "Elo \($0)" }].compactMap(\.self).joined(separator: ", ")
     }
 }
