@@ -129,14 +129,27 @@ final class AppModel {
 
     /// `opponent`: `nil` für eine Partie zu zweit, nur dort gibt es Namen.
     func startGame(_ opponent: OpponentConfig?, side: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil) {
+        start(GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
+    }
+
+    /// Aus einer Stellung der Auswertung gegen den Computer.
+    func continueGame(from position: ChessGame, as side: Side, against opponent: OpponentConfig) {
+        start(GameRecord(continuing: position, as: side, against: opponent))
+    }
+
+    private func start(_ record: GameRecord) {
         for record in gameLibrary.records.unplayed { delete(record.id) }
-        open(GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
+        open(record)
     }
 
     func resume(_ record: GameRecord) { open(record) }
 
     func rematch(of record: GameRecord) {
         if let online = record.online { return challengeAgain(online, record) }
+        // Getauscht säße man in der Stellung auf der anderen Seite, das wäre eine andere Aufgabe.
+        if record.continuedFrom != nil {
+            return start(GameRecord(opponent: record.opponent, playerSide: record.playerSide, startFEN: record.startFEN, timeControl: record.clock?.control))
+        }
         startGame(record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
     }
 
@@ -162,8 +175,8 @@ final class AppModel {
         // Abgebrochen, ohne dass beide gezogen haben. Der Bildschirm der Partie bleibt offen.
         new.onAbort = { [gameLibrary] in gameLibrary.delete(record.id) }
         session = new
-        // Wer aus der Liste einsteigt, kommt auch dorthin zurück.
-        path = path.contains(.games) ? [.games, .game] : [.game]
+        // Wer aus der Liste oder einer Auswertung einsteigt, kommt auch dorthin zurück.
+        path = path.filter { $0 == .games || $0.reviewedGame != nil } + [.game]
         new.start()
         onGameStart?()
     }
@@ -176,7 +189,7 @@ final class AppModel {
         guard let record = gameLibrary[id] else { return nil }
         openReview?.cancel()
         openReview = Log.attempt("Auswertung öffnen") {
-            try ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach) { [gameLibrary] in
+            try ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach, board: hub) { [gameLibrary] in
                 gameLibrary.apply($0)
             }
         }

@@ -6,73 +6,124 @@ import SwiftUI
 
 // Bausteine, die sich vollständige und geführte Analyse teilen.
 
-/// Stellung nach dem gezeigten Zug oder nach dem besseren.
+/// Was das Brett zeigt: eine Stellung und was darin eingezeichnet ist.
+struct BoardScene: Hashable {
+    /// Stellung in der Partie oder daneben. So lässt sich sagen, was ein Zug von der nächsten entfernt ist.
+    struct Stand: Hashable {
+        var ply: Int
+        var showing = ReviewSession.Showing.played
+
+        /// Lage vor dem Zug, der hierher geführt hat.
+        var before: Stand { Stand(ply: max(0, ply - 1)) }
+    }
+
+    var stand: Stand
+    var annotation = BoardAnnotation.none
+    /// Felder, die im Blick bleiben, wenn die Karte einen Teil des Bretts verdeckt: das wichtigste zuerst.
+    var focus: [Square] = []
+}
+
+extension ReviewSession {
+    func scene(ply: Int, moment: CoachMoment?, _ showing: Showing = .played) -> BoardScene {
+        let stand = BoardScene.Stand(ply: ply, showing: showing)
+        guard let move = move(to: stand) else { return BoardScene(stand: stand) }
+        guard showing == .played else {
+            return BoardScene(stand: stand, annotation: BoardAnnotation(arrows: [.init(from: move.from, to: move.to, tone: .good)]), focus: [move.to, move.from])
+        }
+        let drawing = moment?.message.annotation ?? .none
+        // Nicht jede Antwort zeichnet etwas ein, dann bleibt die Zeichnung zum Zug stehen.
+        let answer = answers.last { $0.ply == ply && $0.message != nil }?.message?.annotation ?? .none
+        return BoardScene(stand: stand, annotation: answer == .none ? drawing : answer,
+                          focus: [move.to, move.from] + drawing.arrows.flatMap { [$0.to, $0.from] } + drawing.marks.map(\.square))
+    }
+
+    /// Solange der Nutzer den besseren Zug sucht: die Lage davor mit dem Fehler als Pfeil, nach einem Versuch dessen Folgen.
+    func scene(ply: Int, searching exercise: Exercise) -> BoardScene {
+        let played = game.moves[ply - 1].move
+        let mistake = BoardAnnotation(arrows: [.init(from: played.from, to: played.to, tone: .bad)], marks: exercise.hint?.annotation.marks ?? [])
+        var scene = BoardScene(stand: BoardScene.Stand(ply: ply - 1), annotation: mistake, focus: [played.to, played.from])
+        switch exercise.state {
+        case .searching, .solved, .revealed: break
+        case .checking(let move), .unchecked(let move): scene = BoardScene(stand: .init(ply: ply, showing: .attempt(move)), focus: scene.focus)
+        case .wrong(let move, let message):
+            scene = BoardScene(stand: .init(ply: ply, showing: .attempt(move)), annotation: message.annotation, focus: scene.focus)
+        }
+        return scene
+    }
+
+    fileprivate func move(to stand: BoardScene.Stand) -> ChessMove? {
+        guard stand.ply > 0 else { return nil }
+        return switch stand.showing {
+        case .played: game.moves[stand.ply - 1].move
+        case .better: betterMove(at: stand.ply)
+        case .attempt(let move): move
+        }
+    }
+}
+
 /// Bei einem Sprung steht erst die Lage davor auf dem Brett, dann wird der Zug gespielt: So sieht man ihn, statt ihn zu suchen.
 struct ReviewBoard: View {
     var session: ReviewSession
-    /// Gezeigte Stellung. Eigens übergeben, damit ein Brett beim Ausblenden nicht schon zur nächsten springt.
-    var ply: Int
-    var moment: CoachMoment?
-    var showsBetter: Bool
+    /// Eigens übergeben, damit ein Brett beim Ausblenden nicht schon zur nächsten Szene springt.
+    var scene: BoardScene
+    var lit: Set<Square> = []
+    var legalMoves: (Square) -> [ChessMove] = { _ in [] }
+    /// Gesetzt, wenn auf dem Brett gezogen werden darf.
+    var onMove: ((ChessMove) -> Void)?
 
-    private struct Shown: Hashable { var ply: Int; var isBetter: Bool }
-
-    @State private var shown: Shown?
-    /// Pfeile erscheinen erst, wenn der Zug steht.
+    @State private var shown: BoardScene.Stand?
+    /// Pfeile erscheinen erst, wenn der Zug steht. Auch gezogen wird erst dann.
     @State private var isSettled = true
+    @State private var promotions: [ChessMove] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var target: Shown { Shown(ply: ply, isBetter: showsBetter) }
-    private var before: Shown { Shown(ply: max(0, ply - 1), isBetter: false) }
+    private var target: BoardScene.Stand { scene.stand }
 
     var body: some View {
-        let now = shown ?? (reduceMotion ? target : before)
         // Ein einziges Brett für alle Lagen, sonst glitten die Figuren nicht von einer zur nächsten.
-        let better = now.isBetter ? session.positionAfterBetterMove(at: now.ply) : nil
-        let move = better != nil ? session.betterMove(at: now.ply) : now.ply > 0 ? session.game.moves[now.ply - 1].move : nil
-        BoardView(placement: better ?? Placement(fen: session.game.fen(atPly: now.ply)) ?? .start,
-                  bottom: session.side, lastMove: move,
-                  annotation: !isSettled || now != target ? .none : better == nil ? annotation : arrow(move))
+        let now = shown ?? (reduceMotion ? target : target.before)
+        let isReady = isSettled && now == target
+        BoardView(placement: session.position(at: now.ply, now.showing).placement, bottom: session.side, lastMove: session.move(to: now),
+                  lit: lit, annotation: isReady ? scene.annotation : .none,
+                  legalMoves: { isReady ? legalMoves($0) : [] }, onMove: input)
             .task(id: target) { await play(to: target) }
+            .promotionSheet($promotions, choose: make)
     }
 
-    private func arrow(_ move: ChessMove?) -> BoardAnnotation {
-        BoardAnnotation(arrows: move.map { [.init(from: $0.from, to: $0.to, tone: .good)] } ?? [])
+    private var input: ((Square, Square) -> Void)? {
+        guard onMove != nil else { return nil }
+        return { move($0, $1) }
     }
 
-    private func play(to target: Shown) async {
+    private func move(_ from: Square, _ to: Square) {
+        let options = legalMoves(from).filter { $0.to == to }
+        if options.count > 1 { promotions = options } else if let move = options.first { make(move) }
+    }
+
+    private func make(_ move: ChessMove) {
+        // Sofort, sonst spränge eine gezogene Figur erst zurück.
+        shown = BoardScene.Stand(ply: target.ply + 1, showing: .attempt(move))
+        onMove?(move)
+    }
+
+    private func play(to target: BoardScene.Stand) async {
         guard shown != target, !reduceMotion else {
             shown = target
             isSettled = true
             return
         }
         isSettled = false
-        let isStep = shown.map { !target.isBetter && !$0.isBetter && abs(target.ply - $0.ply) == 1 } ?? false
+        let isStep = shown == target.before || shown?.before == target
         if target.ply > 0, !isStep {
             // Kommt das Brett gerade erst ins Bild, braucht das Auge länger für die Lage davor.
             let pause = shown == nil ? 900 : 600
-            shown = before
+            shown = target.before
             try? await Task.sleep(for: .milliseconds(pause))
             guard !Task.isCancelled else { return }
         }
         shown = target
         try? await Task.sleep(for: .milliseconds(300))
         if !Task.isCancelled { isSettled = true }
-    }
-
-    private var annotation: BoardAnnotation {
-        // Nicht jede Antwort zeichnet etwas ein, dann bleibt die Zeichnung zum Zug stehen.
-        let answer = session.answers.last { $0.ply == ply && $0.message != nil }?.message?.annotation ?? .none
-        return answer == .none ? moment?.message.annotation ?? .none : answer
-    }
-}
-
-extension ReviewSession {
-    /// Felder, die im Blick bleiben, wenn die Karte einen Teil des Bretts verdeckt: Zielfeld zuerst, dann der Rest.
-    func focus(ply: Int, moment: CoachMoment?, showsBetter: Bool) -> [Square] {
-        guard ply > 0, let move = showsBetter ? betterMove(at: ply) : game.moves[ply - 1].move else { return [] }
-        let drawing = showsBetter ? .none : moment?.message.annotation ?? .none
-        return [move.to, move.from] + drawing.arrows.flatMap { [$0.to, $0.from] } + drawing.marks.map(\.square)
     }
 }
 
@@ -195,9 +246,14 @@ struct ReportOutage: View {
 
 /// Zuletzt angetippte Frage. Nur ihrer Antwort fährt die Karte nach.
 struct AskedQuestion: Equatable {
+    enum Topic: Equatable {
+        /// Diese beiden beantwortet die App selbst: was besser gewesen wäre und was am gespielten Zug schlecht war.
+        case better, flaw
+        case coach(CoachQuestion)
+    }
+
     var ply: Int
-    /// `nil` steht für „Was wäre besser gewesen?“, das die App selbst beantwortet.
-    var question: CoachQuestion?
+    var topic: Topic
 }
 
 /// Feste Fragen zum gezeigten Zug, nur mit verbundener KI. Jede Antwort erscheint unter ihrer Frage, die übrigen bleiben darunter stehen.
@@ -223,7 +279,7 @@ struct QuestionSection: View {
                             reply(answer).transition(.answer)
                         }
                     }
-                    .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: ply, question: question))
+                    .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: ply, topic: .coach(question)))
                     .padding(.bottom, answer == nil ? 0 : 8)
                 }
             }
@@ -250,7 +306,7 @@ struct QuestionSection: View {
 
     private func ask(_ question: CoachQuestion) {
         withAnimation(reduceMotion ? nil : .page) {
-            newest = AskedQuestion(ply: ply, question: question)
+            newest = AskedQuestion(ply: ply, topic: .coach(question))
             answerFrame = nil
             onAsk()
             session.ask(question, at: ply)
@@ -261,6 +317,9 @@ struct QuestionSection: View {
 extension AnyTransition {
     /// Antwort unter einer angetippten Frage. Erst wenn die Fragen darunter Platz gemacht haben, sonst liegen beide übereinander.
     static var answer: AnyTransition { .opacity.animation(.easeOut(duration: 0.2).delay(0.25)) }
+
+    /// Ein Satz löst an derselben Stelle einen anderen ab. Der alte weicht sofort, sonst wären kurz beide unleserlich übereinander.
+    static var sentence: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)), removal: .identity) }
 }
 
 extension View {

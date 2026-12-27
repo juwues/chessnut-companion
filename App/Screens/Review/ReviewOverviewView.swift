@@ -67,7 +67,7 @@ struct ReviewOverviewView: View {
             if let verdict = session.verdict {
                 VStack(alignment: .leading, spacing: 12) {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                        CoachParagraphs(verdict.text)
+                        CoachParagraphs("\(verdict.text)\n\n\(LocalCoach.outlook(session.highlights, errors: record.review?.stats(for: side).errors ?? 0))")
                     }
                     Text(result).font(.subheadline).foregroundStyle(Color.inkMuted)
                 }
@@ -125,6 +125,7 @@ struct ReviewOverviewView: View {
             }
             rows.append(("Übergabe", lines.joined(separator: "\n")))
         }
+        if let number = record.continuedFrom { rows.append(("Begonnen", "ab Zug \(number) einer anderen Partie")) }
         if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz")) }
         rows.append((record.isImported ? "Vom Brett geladen" : "Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
         return rows

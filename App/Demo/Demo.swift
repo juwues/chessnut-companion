@@ -12,7 +12,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. Mit `-getrennt` verbindet man es erst in der App.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. Mit `-getrennt` verbindet man es erst in der App.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -24,6 +24,7 @@ struct Demo {
     var hasStoredGames = false
     var isDisconnected = false
     var hasBrokenGame = false
+    var hasTrap = false
     var lichess: DemoLichess?
     var secondsLeft: Double?
 
@@ -44,6 +45,7 @@ struct Demo {
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
                     isOverLimit: arguments.contains("-tageslimit"),
                     hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasBrokenGame: arguments.contains("-unlesbar"),
+                    hasTrap: arguments.contains("-falle"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft)
     }
 
@@ -70,7 +72,7 @@ struct Demo {
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
         }
-        model.seed(running + (showsIntro ? [] : Self.records))
+        model.seed(running + (showsIntro ? [] : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
         model.onGameStart = { [boardMoves] in
             Task {
                 for move in boardMoves {
@@ -88,6 +90,14 @@ struct Demo {
         e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 \
         e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8
         """.split(separator: " ").compactMap { ChessMove(uci: String($0)) }
+
+    /// Der Nutzer spielt Weiß, übersieht erst einen geschenkten Springer und verliert dann einen Läufer. Beides kostet so viel,
+    /// dass Stockfish es bei jeder Suchtiefe als Fehler wertet.
+    static var trap: GameRecord {
+        let moves = "e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 h2h3 g4h5 b1c3 g8f6 d2d3 f6e4 e1g1 e4c3 b2c3 f8e7 c4f7 h5f7 d3d4".split(separator: " ").compactMap { ChessMove(uci: String($0)) }
+        return GameRecord(startedAt: Date(timeIntervalSince1970: 1_797_600_000), opponent: .maia(.small, elo: 1500), playerSide: .white, moves: moves,
+                          outcome: .win(.black, .resignation))
+    }
 
     /// Neueste zuletzt: erst eine Partie bis zum Matt, dann eine, bei der das Ergebnis offen ist.
     static var recordings: [BoardRecording] {

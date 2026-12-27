@@ -139,7 +139,7 @@ public enum BoardGuide {
     }
 
     private static func mismatchText(_ squares: [Square], game: ChessGame) -> String {
-        if squares.count > 6 { return game.moves.isEmpty ? "Stell die Grundstellung auf" : "Stell die gezeigte Stellung auf" }
+        if squares.count > 6 { return game.placement == .start ? "Stell die Grundstellung auf" : "Stell die gezeigte Stellung auf" }
         if let start = missingPiece(squares, game: game) {
             let rest = squares.count - 1
             return rest == 0 ? start : start + (rest == 1 ? ", dazu 1 weiteres Feld" : ", dazu \(rest) weitere Felder")

@@ -21,6 +21,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
     var answer: CGRect?
     /// Oberkante eines Abschnitts in `.drawerText`, der stehen bleiben soll, wenn der Text darüber höher oder niedriger wird.
     var steady: CGFloat?
+    /// Auf dem Brett darf gezogen werden, solange die Karte unten liegt. Eine neue Seite legt sie deshalb ab.
+    var isPlayable = false
     @ViewBuilder var board: Board
     @ViewBuilder var content: Content
 
@@ -67,10 +69,12 @@ struct BoardDrawer<Board: View, Content: View>: View {
             let settled = min(strip, settledStrip)
             // Bleibt der Text beim Stöbern stehen, rollt nichts. Dann fährt die Kante allein.
             let height = max(steady == nil ? settled : strip, stage - offset)
+            let isInHand = isPlayable && offset < 1
             ZStack(alignment: .top) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        Color.clear.frame(height: stage)
+                        // Ein Tipp auf das verdeckte Brett holt es wieder hervor.
+                        Color.clear.frame(height: stage).contentShape(Rectangle()).onTapGesture { if offset > travel / 2 { scroll(to: 0) } }
                         VStack(alignment: .leading, spacing: 16) { content }
                             .padding(.horizontal, 16)
                             .padding(.top, Self.lip + Self.fade)
@@ -99,20 +103,20 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 ZStack(alignment: .top) {
                     // Ohne Brett rollt der Text selbst unter die Kopfleiste.
                     if showsBoard {
-                        stand(side: side, height: height, room: max(height, strip))
-                        lip.offset(y: height)
+                        stand(side: side, height: height, room: max(height, strip), isInHand: isInHand)
+                        lip.offset(y: height).allowsHitTesting(false)
                     }
                 }
                 // Verdeckt die Karte einen Teil, rückt das Brett mit der Seite zum nächsten Zug.
                 .animation(reduceMotion ? nil : .page, value: focus)
-                // Wischen auf dem Brett bewegt die Karte.
-                .allowsHitTesting(false)
+                // Sonst bewegt Wischen auf dem Brett die Karte.
+                .allowsHitTesting(isInHand)
             }
             .onChange(of: Cue(page: page, answer: answer, travel: travel)) { old, new in
                 let isRaised = old.travel > 0 && offset > old.travel / 2
                 if new.page != old.page {
                     // Erst wenn die neue Seite steht: Vorher fehlt dem Inhalt vielleicht noch Höhe, und die Fahrt begänne mit einem Satz.
-                    pending = isRaised ? new.travel : nil
+                    pending = isRaised && !isPlayable ? new.travel : nil
                     if pending == nil { scroll(to: 0) } else { startPending() }
                 } else if let answer = new.answer, answer.height != old.answer?.height {
                     // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
@@ -156,7 +160,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
 
     /// Brett auf seinem Grund, bis unter die runden Ecken der Karte.
     /// `room`: Höhe, die das Brett am Ende der Fahrt hat. Danach richtet sich der Ausschnitt, sonst schrumpfte das Brett unterwegs.
-    private func stand(side: CGFloat, height: CGFloat, room: CGFloat) -> some View {
+    private func stand(side: CGFloat, height: CGFloat, room: CGFloat, isInHand: Bool) -> some View {
         let window = BoardWindow(side: side, inset: BoardFrame.rim + Self.gap, height: room - Self.haze, around: focus, bottom: bottom)
         let shift = max(0, window.shift - Self.haze)
         // Nur über gerolltem Inhalt macht iOS den Rand unter der Kopfleiste unscharf. Deshalb steht der Bereich fest um den Vorlauf gerollt.
@@ -179,10 +183,11 @@ struct BoardDrawer<Board: View, Content: View>: View {
         .scrollDisabled(true)
         .scrollIndicators(.hidden)
         .modifier(BarBlur(shift: shift, gap: Self.gap))
-        .overlay(alignment: .top) { tint }
+        .overlay(alignment: .top) { tint.allowsHitTesting(false) }
         // Unten endet es unter der Karte, sonst läge es auf dem Text. Nach oben läuft es unter die Kopfleiste.
-        .frame(height: height + Self.corner)
-        .background(Color.stage)
+        // Lässt sich darauf ziehen, bleibt die Kante frei für die Karte. Unter ihr liegt dann nur die Bühne.
+        .frame(height: height + (isInHand ? 0 : Self.corner))
+        .background(alignment: .top) { Color.stage.frame(height: height + Self.corner).allowsHitTesting(false) }
     }
 
     /// Im Dunkeln schimmern helle Felder auch unscharf noch so stark durch, dass weiße Schrift darauf zu schwach wäre.

@@ -75,6 +75,7 @@ jobs:
           xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
             -skip-testing:CompanionUITests/CompanionUITests/testMotion \
+            -skip-testing:CompanionUITests/CompanionUITests/testExerciseMotion \
             -skip-testing:CompanionUITests/CompanionUITests/testIntroMotion \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
@@ -94,6 +95,7 @@ jobs:
             kill -INT $recorder; wait $recorder || true
           }
           film testMotion bewegungen
+          film testExerciseMotion aufgabe
           film testIntroMotion einfuehrung
           film testLiveCoach live-coach
           exit $status

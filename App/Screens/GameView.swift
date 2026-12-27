@@ -9,7 +9,7 @@ struct GameView: View {
 
     @Environment(AppModel.self) private var model
     @State private var isFlipped = false
-    @State private var promotion: (from: Square, to: Square)?
+    @State private var promotions: [ChessMove] = []
     @State private var isEnding = false
     @State private var isHandingOver = false
     @State private var viewport = CGSize.zero
@@ -47,7 +47,7 @@ struct GameView: View {
                 Button("Weiterspielen", role: .cancel) {}
             }
             .sheet(isPresented: $isHandingOver) { HandoverView(session: session, settings: model.settings) }
-            .sheet(isPresented: Binding(get: { promotion != nil }, set: { if !$0 { promotion = nil } })) { promotionSheet }
+            .promotionSheet($promotions) { session.play($0) }
             .onAppear {
                 UIApplication.shared.isIdleTimerDisabled = true
                 ScreenOrientation.allowLandscape(true)
@@ -229,27 +229,7 @@ struct GameView: View {
 
     private func move(_ from: Square, _ to: Square) {
         let options = legalMoves(from).filter { $0.to == to }
-        if options.count > 1 { promotion = (from, to) } else if let move = options.first { session.play(move) }
-    }
-
-    private var promotionSheet: some View {
-        HStack(spacing: 8) {
-            ForEach(PieceKind.promotions, id: \.self) { kind in
-                Button {
-                    if let promotion { session.play(ChessMove(from: promotion.from, to: promotion.to, promotion: kind)) }
-                    promotion = nil
-                } label: {
-                    Image(Piece(session.game.sideToMove, kind).imageName)
-                        .resizable().scaledToFit().padding(8)
-                        .background(Color.darkSquare, in: .rect(cornerRadius: 8))
-                }
-                .buttonStyle(PressStyle())
-                .accessibilityLabel(kind.germanName)
-            }
-        }
-        .padding(16)
-        .presentationDetents([.height(130)])
-        .presentationBackground(Color.surface)
+        if options.count > 1 { promotions = options } else if let move = options.first { session.play(move) }
     }
 
     // MARK: - Am echten Brett
@@ -507,6 +487,7 @@ struct GameView: View {
 
     private var rematchTitle: String {
         if let online = session.record.online { return "Revanche gegen \(online.opponentName)" }
+        if session.record.continuedFrom != nil { return "Noch einmal ab dieser Stellung" }
         return session.isTwoPlayer ? "Revanche mit getauschten Farben" : "Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")"
     }
 
@@ -603,7 +584,7 @@ struct MoveStrip: View {
             HStack(spacing: 6) {
                 ForEach(Array(game.moves.enumerated()), id: \.offset) { index, move in
                     if index == 0 || move.side == .white {
-                        Text("\(move.number).").foregroundStyle(Color.inkMuted).padding(.leading, index == 0 ? 0 : 6)
+                        Text(move.side == .white ? "\(move.number)." : "\(move.number)…").foregroundStyle(Color.inkMuted).padding(.leading, index == 0 ? 0 : 6)
                     }
                     Text(GermanNotation.display(move.san))
                         .fontWeight(index == game.moves.count - 1 ? .semibold : .regular)
