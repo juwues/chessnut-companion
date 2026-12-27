@@ -12,13 +12,11 @@ extension View {
 
 struct BoardFrame: View {
     static let rim: CGFloat = 10
-    static let wood = LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: .top, endPoint: .bottom)
-    static let edge = LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center)
 
     var body: some View {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .fill(Self.wood)
-            .strokeBorder(Self.edge, lineWidth: 1)
+            .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: .top, endPoint: .bottom))
+            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
             .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
     }
 }

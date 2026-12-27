@@ -171,6 +171,9 @@ extension GameRecord {
 
     var kind: GameKind { online != nil ? .online : opponent != nil ? .computer : .twoPlayer }
 
+    /// Für `GameMark`. Vom Brett geladene tragen dasselbe Schachbrett wie der Weg „Partien laden“.
+    var markSymbol: String { isImported ? "checkerboard.rectangle" : kind.symbol }
+
     /// `GameMark` in Worten, für VoiceOver. `nil`, wo es schon der Titel sagt.
     var spokenMark: String? {
         if isImported { return "vom Brett geladen" }

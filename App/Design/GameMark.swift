@@ -1,8 +1,8 @@
 import PlaySession
 import SwiftUI
 
-/// Woher eine Partie kommt und gegen wen sie ging, vorn in ihrer Zeile. Dieselben Symbole wie auf den Wegen zu einer neuen Partie;
-/// was vom Brett geladen wurde, trägt das Brett selbst als Miniatur.
+/// Woher eine Partie kommt und gegen wen sie ging, vorn in ihrer Zeile. Dieselben Symbole wie auf den Wegen zu einer neuen Partie
+/// und beim Laden, alle im selben Stil.
 struct GameMark: View {
     static let size: CGFloat = 30
 
@@ -11,39 +11,11 @@ struct GameMark: View {
     @ScaledMetric(relativeTo: .body) private var size = GameMark.size
 
     var body: some View {
-        Group {
-            if record.isImported {
-                BoardMiniature()
-            } else {
-                Image(systemName: record.kind.symbol).resizable().scaledToFit().foregroundStyle(Color.inkMuted).padding(size * 0.1)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Vier mal vier Felder im Holzrahmen: klein genug für eine Zeile und noch als Brett zu erkennen.
-struct BoardMiniature: View {
-    var body: some View {
-        GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
-            Canvas { context, size in
-                let field = size.width / 4
-                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.lightSquare))
-                for row in 0..<4 {
-                    for column in 0..<4 where !(row + column).isMultiple(of: 2) {
-                        context.fill(Path(CGRect(x: CGFloat(column) * field, y: CGFloat(row) * field, width: field, height: field)), with: .color(.darkSquare))
-                    }
-                }
-            }
-            .clipShape(.rect(cornerRadius: side * 0.06))
-            .padding(side * 0.1)
-            .background {
-                RoundedRectangle(cornerRadius: side * 0.22, style: .continuous).fill(BoardFrame.wood).strokeBorder(BoardFrame.edge, lineWidth: 1)
-            }
-        }
-        .aspectRatio(1, contentMode: .fit)
+        Image(systemName: record.markSymbol)
+            .font(.system(size: size * 0.67))
+            .foregroundStyle(Color.inkMuted)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 
