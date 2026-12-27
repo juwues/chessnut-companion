@@ -28,7 +28,7 @@ struct HomeView: View {
                         NewGameButtons(kinds: [.computer, .twoPlayer, .online])
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: "Gegen \(model.settings.opponent.elo == nil ? "volle Stärke" : model.settings.opponent.title)") { model.path.append(.newGame(.computer)) }
+                                subtitle: "Computer-Gegner") { model.path.append(.newGame(.computer)) }
                         NewGameButtons(kinds: [.twoPlayer, .online])
                     }
                 }

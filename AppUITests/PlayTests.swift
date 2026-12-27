@@ -154,7 +154,7 @@ final class PlayTests: UITestCase {
         shoot("131-vorsatz-mit-bilanz")
         app.swipeDown()
         button(app, "Ja, etwas schwerer").tap()
-        let reply = app.staticTexts["Abgemacht. Dein nächster Gegner: Hobbyspieler, Elo 1600."]
+        let reply = app.staticTexts["Abgemacht. Der Computer spielt jetzt auf dieser Stufe: Hobbyspieler, Elo 1600."]
         XCTAssertTrue(reply.waitForExistence(timeout: 5))
         sleep(1)
         XCTAssertLessThanOrEqual(reply.frame.maxY, button(app, "Partie auswerten").frame.minY)

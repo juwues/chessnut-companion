@@ -140,8 +140,10 @@ extension OpponentChoice.Engine {
 }
 
 extension OpponentConfig {
-    /// So heißt der Gegner überall: in Worten, wie über dem Regler. Die Zahl steht nur leise daneben.
+    /// Die Stärke in Worten, wie über dem Regler. Allein klingt „Hobbyspieler“ nach einem Menschen, daneben muss der Computer erkennbar sein.
     var title: String { StrengthLevel(elo: elo).title }
+
+    var strength: String { title + (elo.map { ", Elo \($0)" } ?? "") }
 
     var elo: Int? {
         switch self {
@@ -159,10 +161,10 @@ extension OpponentConfig {
 }
 
 extension GameRecord {
-    /// Wo die Partie steht und gegen wen. Kurz genug, dass auch „Gelegenheitsspieler“ auf dem kleinsten iPhone in eine Zeile passt.
+    /// Wo die Partie steht und gegen wen.
     var progress: String {
         let move = "Zug \(moves.count / 2 + 1)"
-        if let opponent { return "\(move), \(opponent.title)" }
+        if opponent != nil { return "\(move) gegen Computer" }
         return online.map { "\(move) gegen \($0.opponentName)" } ?? "\(move) zu zweit"
     }
 
