@@ -63,8 +63,9 @@ struct BoardSettingsView: View {
                     .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
                 Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
                     .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
+                Toggle("Züge und Coach vorlesen", isOn: $settings.readsAloud)
             } footer: {
-                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
+                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht. Vorgelesen wird am Brett, auch wenn das iPhone stumm ist.")
             }
         }
     }

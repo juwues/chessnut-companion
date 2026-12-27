@@ -25,6 +25,9 @@ public final class BoardHub {
     /// Leuchtende Felder in Partiekoordinaten, für die Anzeige auf dem Bildschirm.
     public private(set) var litSquares: Set<Square> = []
 
+    /// Es leuchtet gerade der Zug, zu dem der Coach rät.
+    public private(set) var isShowingAdvice = false
+
     public var showsLegalTargets: Bool {
         get { synchronizer.settings.showLegalTargets }
         set { synchronizer.settings.showLegalTargets = newValue }
@@ -41,6 +44,9 @@ public final class BoardHub {
     private let connection: any BoardConnection
     private var synchronizer = BoardSynchronizer()
     private var attached: (game: ChessGame, side: Side?)?
+    /// Felder, die der Abgleich leuchten lassen will, in Partiekoordinaten.
+    @ObservationIgnored private var guided: Set<Square> = []
+    @ObservationIgnored private var advice: ChessMove?
     @ObservationIgnored private var onMove: ((ChessMove) -> Void)?
     @ObservationIgnored private var onSetup: ((_ isNeeded: Bool) -> Void)?
     /// Gerade verbunden: So viele Felder darf die erste gemeldete Stellung abweichen, ohne dass aufgebaut werden muss.
@@ -102,8 +108,18 @@ public final class BoardHub {
         apply(synchronizer.update(game: game, playerSide: playerSide, now: .now))
     }
 
+    /// Lässt Start und Ziel eines Zugs leuchten, bis `nil` kommt. Was am Brett zu tun ist, geht vor.
+    public func advise(_ move: ChessMove?) {
+        guard attached != nil, move != advice else { return }
+        advice = move
+        light()
+    }
+
     public func detach() {
         attached = nil
+        advice = nil
+        guided = []
+        isShowingAdvice = false
         onMove = nil
         onSetup = nil
         isSettingUp = false
@@ -214,24 +230,42 @@ public final class BoardHub {
     }
 
     private func apply(_ outputs: [BoardSyncOutput]) {
-        var moves: [ChessMove] = []
+        var moves: [ChessMove] = [], hasNewPattern = false
         let before = status
         for output in outputs {
             switch output {
             case .status(let new): status = new
             case .leds(let pattern):
-                litSquares = synchronizer.isFlipped ? Set(pattern.squares.map(\.rotated)) : pattern.squares
-                ledQueue?.yield(pattern)
+                guided = synchronizer.isFlipped ? Set(pattern.squares.map(\.rotated)) : pattern.squares
+                hasNewPattern = true
             case .playerMove(let move): moves.append(move)
             }
         }
         // Vor der ersten Brettmeldung weiß der Abgleich noch nichts über die Drehung.
         if attached != nil, synchronizer.isFlipped || status == .inSync, placement != nil { isRotated = synchronizer.isFlipped }
+        light(isForced: hasNewPattern)
         announce(after: before)
         updateBlinking()
         scheduleTick()
         if synchronizer.hasMatched { endSetup() }
         for move in moves { onMove?(move) }
+    }
+
+    private func light(isForced: Bool = false) {
+        let advised = advice.flatMap { move -> Set<Square>? in
+            guard state.isConnected, !isSettingUp else { return nil }
+            return switch status {
+            case .inSync: [move.from, move.to]
+            // Mit einer anderen Figur in der Hand gelten deren Zielfelder, wenn sie leuchten sollen.
+            case .lifted(let square, _) where square == move.from || guided.isEmpty: [move.from, move.to]
+            case .lifted, .executeOpponentMove, .mismatch: nil
+            }
+        }
+        let wanted = advised ?? guided
+        isShowingAdvice = advised != nil
+        guard isForced || wanted != litSquares else { return }
+        litSquares = wanted
+        sendLEDs(rotated: synchronizer.isFlipped)
     }
 
     private func announce(after before: BoardSyncStatus) {

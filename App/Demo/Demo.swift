@@ -63,7 +63,7 @@ struct Demo {
         }
         let model = AppModel(settings: settings, board: board, directory: folder,
                              coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
-                             coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil), lichess: lichess)
+                             coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil), lichess: lichess, speech: SilentSpeech())
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
@@ -110,6 +110,13 @@ struct Demo {
         records[0].lichessURL = URL(string: "https://lichess.org")
         return records
     }
+}
+
+/// Tests sollen auf dem Mac nicht laut sprechen.
+private final class SilentSpeech: SpeechOutput {
+    func speak(_ text: String) async { try? await Task.sleep(for: .milliseconds(60 * text.count)) }
+    func stop() {}
+    func rest() {}
 }
 
 /// Statt der Keychain, damit kein Demo-Lauf einen echten Zugang ändert.

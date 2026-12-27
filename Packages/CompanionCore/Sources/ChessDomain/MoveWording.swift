@@ -8,6 +8,7 @@ public struct MoveWording: Hashable, Sendable {
     public let short: String
     /// Deutsches Kürzel: „Dxd8“
     public let notation: String
+    public let origin: Square
     /// Mehrere gleiche Figuren können auf das Ziel, deshalb gehört das Startfeld dazu.
     public let namesOrigin: Bool
 
@@ -22,6 +23,7 @@ public struct MoveWording: Hashable, Sendable {
         let captured = played.isCapture ? before[move.to]?.kind ?? .pawn : nil
         self.piece = piece
         self.captured = captured
+        origin = move.from
         notation = GermanNotation.display(played.san)
 
         if piece.kind == .king, abs(move.from.file - move.to.file) == 2 {
