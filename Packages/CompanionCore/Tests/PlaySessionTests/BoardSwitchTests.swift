@@ -6,15 +6,20 @@ import LichessKit
 import Testing
 @testable import PlaySession
 
-/// Antwortet auf 1. e4 nach kurzem Überlegen mit e5, sonst nie.
-private struct SlowOpponent: MoveProvider {
+/// Antwortet erst mit e5, wenn der Test es sagt, auch auf eine schon abgebrochene Anfrage.
+private actor PatientOpponent: MoveProvider {
+    private(set) var asked = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
     func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove {
-        guard position.moves == ["e2e4"] else {
-            try await Task.sleep(for: .seconds(60))
-            throw EngineError.noLegalMove
-        }
-        try await Task.sleep(for: .milliseconds(300))
+        asked += 1
+        await withCheckedContinuation { waiting.append($0) }
         return ChessMove(uci: "e7e5")!
+    }
+
+    func answer() {
+        waiting.forEach { $0.resume() }
+        waiting = []
     }
 }
 
@@ -32,10 +37,10 @@ private func placement(_ moves: String) throws -> Placement {
         hub = BoardHub(connection: board)
     }
 
-    private func start(_ moves: String, computer: Bool = true, control: TimeControl? = nil) throws -> GameSession {
+    private func start(_ moves: String, computer: Bool = true, opponent: PatientOpponent = PatientOpponent(), control: TimeControl? = nil) throws -> GameSession {
         let record = GameRecord(opponent: computer ? .maia(.small, elo: 1500) : nil, playerSide: .white,
                                 moves: moves.split(separator: " ").map { ChessMove(uci: String($0))! }, timeControl: control)
-        let session = try GameSession(record: record, opponent: SlowOpponent(), board: hub, thinkTime: .none)
+        let session = try GameSession(record: record, opponent: opponent, board: hub, thinkTime: .none)
         session.start()
         return session
     }
@@ -89,13 +94,18 @@ private func placement(_ moves: String) throws -> Placement {
 
     /// Die Engine rechnet beim Verbinden gerade. Ihr Zug darf die Stellung nicht ändern, die man aufbaut.
     @Test func computerWaitsToo() async throws {
-        let session = try start("e2e4")
+        let opponent = PatientOpponent(), session = try start("e2e4", opponent: opponent)
         #expect(session.phase == .opponentThinking)
+        while await opponent.asked < 1 { await Task.yield() }
         await connect()
         #expect(session.phase == .settingUp)
-        try await Task.sleep(for: .milliseconds(600))
-        #expect(session.game.moves.count == 1)
+        await opponent.answer()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(session.phase == .settingUp && session.game.moves.count == 1)
         move("e2e4")
+        await eventually("Engine rechnet wieder") { session.phase == .opponentThinking }
+        while await opponent.asked < 2 { await Task.yield() }
+        await opponent.answer()
         await eventually("Antwort") { session.game.uciMoves == ["e2e4", "e7e5"] }
         #expect(hub.status == .executeOpponentMove(ChessMove(uci: "e7e5")!))
         session.pause()
@@ -235,7 +245,7 @@ private func placement(_ moves: String) throws -> Placement {
         server.greet(stream, FakeLichess.full("e2e4 e7e5"))
         let record = GameRecord(online: OnlineGame(id: "g1", opponentName: "Anna"), playerSide: .white)
         let online = OnlinePlay(game: record.online!, side: .white, client: server.client, retryDelay: .milliseconds(10))
-        let session = try GameSession(record: record, opponent: SlowOpponent(), board: hub, online: online)
+        let session = try GameSession(record: record, opponent: PatientOpponent(), board: hub, online: online)
         session.start()
         await eventually("dran") { session.phase == .playerToMove }
         await connect()
