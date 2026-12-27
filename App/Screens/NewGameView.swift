@@ -50,7 +50,7 @@ struct ComputerGameView: View {
         NewGameScreen(title: "Gegen Computer") {
             VStack(spacing: 12) {
                 // Bei sehr großer Schrift zählt der Platz für die Wörter.
-                if !typeSize.isAccessibilitySize { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 64) }
+                if !typeSize.isAccessibilitySize { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 52) }
                 StrengthPicker(choice: $choice)
             }
             OptionList {

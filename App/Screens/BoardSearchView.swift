@@ -72,6 +72,7 @@ struct BoardSearchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var search: BoardSearch
+    @ScaledMetric private var iconWidth: CGFloat = 28
 
     init(search: BoardSearch) { _search = State(initialValue: search) }
 
@@ -155,11 +156,11 @@ struct BoardSearchView: View {
         switch search.phase {
         case .searching: [
             ("power", "Schalte das Brett ein: Halte die Einschalttaste etwa drei Sekunden gedrückt."),
-            ("light.max", "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
+            ("dot.radiowaves.left.and.right", "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
         ]
         case .notFound: [
-            ("light.max", "Blinkt das blaue Licht am Brett? Es geht nach einer Minute aus. Drück dann kurz die Einschalttaste."),
-            ("ipad.and.iphone", "Ist das Brett noch mit einem anderen Gerät oder einer anderen App verbunden? Schalte es aus und wieder ein."),
+            ("dot.radiowaves.left.and.right", "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
+            ("ipad.and.iphone", "Hängt das Brett noch an einer anderen App? Dann schalte es aus und wieder ein."),
         ]
         case .bluetoothOff, .unauthorized, .connected: []
         }
@@ -172,7 +173,7 @@ struct BoardSearchView: View {
                     Text(tip.text)
                 } icon: {
                     // Bernstein, weil es am echten Brett zu tun ist.
-                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.led).frame(width: 28)
+                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.led).frame(width: iconWidth)
                 }
             }
         }
