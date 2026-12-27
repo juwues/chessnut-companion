@@ -49,6 +49,17 @@ extension BoardConnectionState {
     }
 }
 
+extension CoachAudience {
+    func title(ownSide: Side, name: (Side) -> String) -> String {
+        switch self {
+        case .nobody: "Aus"
+        case .both: "Für beide"
+        case .own: "Nur für \(name(ownSide))"
+        case .partner: "Nur für \(name(ownSide.opposite))"
+        }
+    }
+}
+
 extension OpponentPace {
     var title: String {
         switch self {

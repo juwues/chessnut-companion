@@ -89,7 +89,10 @@ struct TwoPlayerGameView: View {
             NewGameQuestion(text: "Wer spielt?") { players }
             OptionList {
                 TimeControlRow(selection: $settings.timeControl)
-                ToggleRow(title: "Live-Coach", detail: "Für euch beide sichtbar", isOn: $settings.liveCoachForTwo)
+                ChoiceRow(title: "Live-Coach", options: CoachAudience.allCases, selection: $settings.coachForTwo,
+                          menuNote: "Meldungen sind für euch beide zu sehen") {
+                    $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? ($0 == .white ? "Weiß" : "Schwarz") }
+                }
             }
         } bar: {
             MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: "\(names?[.white] ?? "Weiß") beginnt") {

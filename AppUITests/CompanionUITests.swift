@@ -90,7 +90,7 @@ final class CompanionUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
         button(app, "Zu zweit").tap()
-        XCTAssertTrue(app.switches["Live-Coach"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Live-Coach, Aus"].waitForExistence(timeout: 5))
         shoot("50-zu-zweit-neue-partie")
         button(app, "Partie starten").tap()
         waitForStatus(app, "Weiß ist am Zug")
@@ -153,7 +153,7 @@ final class CompanionUITests: XCTestCase {
         shoot("59-auswertung-details")
     }
 
-    /// Zu zweit meldet sich der Live-Coach nur auf Wunsch und hält niemanden auf. Hell und mit großer Schrift.
+    /// Zu zweit meldet sich der Live-Coach nur auf Wunsch, auch nur für eine Seite, und hält niemanden auf. Hell und mit großer Schrift.
     func testLiveCoachForTwo() throws {
         let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         let start = button(app, "Zu zweit")
@@ -163,11 +163,15 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Wer spielt?"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("60-hell-zu-zweit")
-        let coach = app.switches["Live-Coach"]
+        let coach = button(app, "Live-Coach")
         XCTAssertTrue(coach.waitForExistence(timeout: 5))
         for _ in 0..<3 where coach.frame.maxY > button(app, "Partie starten").frame.minY { app.swipeUp(velocity: .slow) }
-        coach.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertEqual(coach.value as? String, "1")
+        coach.tap()
+        XCTAssertTrue(app.buttons["Nur für Weiß"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("60-hell-coach-fuer-wen")
+        app.buttons["Nur für Weiß"].tap()
+        XCTAssertTrue(app.buttons["Live-Coach, Nur für Weiß"].waitForExistence(timeout: 5))
         button(app, "Partie starten").tap()
         waitForStatus(app, "Weiß ist am Zug")
         play(app, "e2", "e4", "weißer Bauer")

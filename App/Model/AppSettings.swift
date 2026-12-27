@@ -94,7 +94,7 @@ final class AppSettings {
     /// Meldet sich nach schwachen Zügen von selbst.
     var liveCoach: Bool { didSet { store(liveCoach, "coach.live") } }
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
-    var liveCoachForTwo: Bool { didSet { store(liveCoachForTwo, "coach.live.two") } }
+    var coachForTwo: CoachAudience { didSet { store(coachForTwo, "coach.two") } }
     var hasSeenIntro: Bool { didSet { store(hasSeenIntro, "app.introSeen") } }
     /// Der Hinweis auf die große Uhr kommt nur in der ersten Partie mit Bedenkzeit.
     var hasSeenClockHint: Bool { didSet { store(hasSeenClockHint, "app.clockHintSeen") } }
@@ -131,7 +131,8 @@ final class AppSettings {
         lichessName = read("lichess.name", nil)
         appearance = read("app.appearance", .dark)
         liveCoach = read("coach.live", true)
-        liveCoachForTwo = read("coach.live.two", false)
+        // Früher gab es nur an und aus.
+        coachForTwo = read("coach.two", read("coach.live.two", false) ? .both : .nobody)
         hasSeenIntro = read("app.introSeen", false)
         hasSeenClockHint = read("app.clockHintSeen", false)
     }

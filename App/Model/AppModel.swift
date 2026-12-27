@@ -135,7 +135,9 @@ final class AppModel {
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = Log.attempt("Partie öffnen", {
             try GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
-                            isLiveCoachOn: { [settings] in $0 ? settings.liveCoachForTwo : settings.liveCoach }, board: hub,
+                            isLiveCoachOn: { [settings] record, side in
+                                record.isTwoPlayer ? settings.coachForTwo.includes(side, ownSide: record.playerSide) : settings.liveCoach
+                            }, board: hub,
                             online: online, thinkTime: ThinkTime(pace: settings.opponentPace),
                             onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }
