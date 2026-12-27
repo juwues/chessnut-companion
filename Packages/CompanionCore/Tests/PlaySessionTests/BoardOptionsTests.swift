@@ -32,7 +32,7 @@ import Testing
     }
 
     @Test func opponentMoveSoundsOnce() async throws {
-        let (board, hub) = try await waitingForAnswer { $0.playsTones = true }
+        let (board, hub) = try await waitingForAnswer { $0.options.playsTones = true }
         await eventually("Ton") { board.tones == [.opponentMove] }
         hub.update(answered, playerSide: .white)
         try await Task.sleep(for: .milliseconds(100))
@@ -42,7 +42,7 @@ import Testing
     @Test func wrongPositionSoundsOnce() async throws {
         let board = SimulatedBoard(placement: .empty)
         let hub = BoardHub(connection: board)
-        hub.playsTones = true
+        hub.options.playsTones = true
         hub.connect()
         await eventually("verbunden") { hub.placement != nil }
         hub.attach(ChessGame(), playerSide: .white) { _ in }
@@ -60,7 +60,7 @@ import Testing
     }
 
     @Test func opponentMoveBlinksUntilExecuted() async throws {
-        let (board, hub) = try await waitingForAnswer { $0.blinksOpponentMove = true }
+        let (board, hub) = try await waitingForAnswer { $0.options.blinksOpponentMove = true }
         let lit = LEDPattern(answer)
         await eventually("blinkt") { board.ledPatterns.suffix(4) == [lit, .off, lit, .off] || board.ledPatterns.suffix(4) == [.off, lit, .off, lit] }
         #expect(hub.litSquares == answer, "Der Bildschirm blinkt nicht mit")
@@ -108,7 +108,7 @@ import Testing
     private func usersTurn(showsTargets: Bool = false, placement: Placement = .start) async throws -> (SimulatedBoard, BoardHub) {
         let board = SimulatedBoard(placement: placement)
         let hub = BoardHub(connection: board)
-        hub.showsLegalTargets = showsTargets
+        hub.options.showsLegalTargets = showsTargets
         hub.connect()
         await eventually("verbunden") { hub.placement != nil }
         hub.attach(ChessGame(), playerSide: .white) { _ in }

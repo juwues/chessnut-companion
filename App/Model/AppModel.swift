@@ -92,7 +92,6 @@ final class AppModel {
     func load() async {
         await gameLibrary.load()
         Task { await progress.update() }
-        applyBoardOptions()
         if settings.remembersBoard { hub.connect() }
         lichess.retryUploads()
     }
@@ -120,12 +119,6 @@ final class AppModel {
     }
 
     var isReadingAloud: Bool { settings.readsAloud && isAtBoard }
-
-    func applyBoardOptions() {
-        hub.showsLegalTargets = settings.showsLegalTargets
-        hub.blinksOpponentMove = settings.blinksOpponentMove
-        hub.playsTones = settings.playsBoardTones
-    }
 
     // MARK: - Partien
 

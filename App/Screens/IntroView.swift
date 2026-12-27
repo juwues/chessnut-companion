@@ -273,7 +273,6 @@ private struct SetupPage: View {
             turnedOnTargets = false
             settings.showsLegalTargets = false
         }
-        model.applyBoardOptions()
     }
 
     private var engine: some View {

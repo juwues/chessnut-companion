@@ -14,6 +14,7 @@ struct CompanionApp: App {
                 .tint(Color.action)
                 .toggleStyle(CompanionToggleStyle())
                 .task { await model.load() }
+                .onChange(of: model.settings.boardOptions, initial: true) { model.hub.options = model.settings.boardOptions }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         model.gameLibrary.retry()

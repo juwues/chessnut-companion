@@ -2,6 +2,21 @@ import BoardLink
 import ChessDomain
 import Observation
 
+/// Was der Nutzer am Brett sehen und hören möchte.
+public struct BoardOptions: Equatable, Sendable {
+    /// Beim Anheben leuchten die Felder, auf die die Figur ziehen darf.
+    public var showsLegalTargets: Bool
+    /// Der Gegnerzug blinkt, bis er ausgeführt ist. Heller oder dunkler kann das Brett nicht.
+    public var blinksOpponentMove: Bool
+    public var playsTones: Bool
+
+    public init(showsLegalTargets: Bool = false, blinksOpponentMove: Bool = false, playsTones: Bool = false) {
+        self.showsLegalTargets = showsLegalTargets
+        self.blinksOpponentMove = blinksOpponentMove
+        self.playsTones = playsTones
+    }
+}
+
 /// Lebt so lange wie die App und hält Verbindung, Akkustand und Abgleich mit der gerade offenen Partie.
 @MainActor @Observable
 public final class BoardHub {
@@ -28,14 +43,12 @@ public final class BoardHub {
     /// Es leuchtet gerade der Zug, zu dem der Coach rät.
     public private(set) var isShowingAdvice = false
 
-    public var showsLegalTargets: Bool {
-        get { synchronizer.settings.showLegalTargets }
-        set { synchronizer.settings.showLegalTargets = newValue }
+    public var options = BoardOptions() {
+        didSet {
+            synchronizer.settings.showLegalTargets = options.showsLegalTargets
+            updateBlinking()
+        }
     }
-
-    /// Der Gegnerzug blinkt, bis er ausgeführt ist. Heller oder dunkler kann das Brett nicht.
-    public var blinksOpponentMove = false { didSet { updateBlinking() } }
-    public var playsTones = false
     public private(set) var isTesting = false
 
     /// Stellung auf dem Brett in Partiekoordinaten, Weiß steht auf Reihe 1 und 2.
@@ -270,7 +283,7 @@ public final class BoardHub {
     }
 
     private func announce(after before: BoardSyncStatus) {
-        guard playsTones, let attached else { return }
+        guard options.playsTones, let attached else { return }
         switch (before, status) {
         case (_, .executeOpponentMove) where announced != attached.game.uciMoves:
             announced = attached.game.uciMoves
@@ -285,7 +298,7 @@ public final class BoardHub {
 
     private func updateBlinking() {
         var wanted: LEDPattern?
-        if blinksOpponentMove, state.isConnected, case .executeOpponentMove = status {
+        if options.blinksOpponentMove, state.isConnected, case .executeOpponentMove = status {
             wanted = LEDPattern(synchronizer.isFlipped ? Set(litSquares.map(\.rotated)) : litSquares)
         }
         guard wanted != blinking else { return }
