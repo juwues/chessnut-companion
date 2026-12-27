@@ -19,7 +19,7 @@ let package = Package(
         .target(name: "ChessDomain", dependencies: [.product(name: "ChessKit", package: "chesskit-swift")]),
         .target(name: "BoardLink", dependencies: ["ChessDomain"]),
         .target(name: "EngineKit", dependencies: ["ChessDomain"]),
-        .target(name: "Analysis", dependencies: ["ChessDomain", "EngineKit"]),
+        .target(name: "Analysis", dependencies: ["ChessDomain", "EngineKit"], resources: [.copy("Resources/openings.tsv")]),
         .target(name: "Coach", dependencies: ["ChessDomain", "EngineKit", "Analysis"]),
         .target(name: "LichessKit", dependencies: [
             "ChessDomain",

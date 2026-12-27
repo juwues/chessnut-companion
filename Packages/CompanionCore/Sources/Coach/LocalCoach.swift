@@ -135,9 +135,6 @@ public enum LocalCoach {
         return reasons.enumerated().map { Purpose.missed($1, voice, variant: variant, isSecond: $0 > 0) }.joined(separator: " ")
     }
 
-    /// Art des Fehlers, für Überschrift und Übungsempfehlung.
-    enum Lapse: Hashable { case allowsMate, missesMate, losesPiece(PieceKind), allowsFork, missesPiece(PieceKind), allowsPromotion, unclear }
-
     private struct Problem { var lapse: Lapse; var title: String; var teaser: String; var text: String; var annotation: BoardAnnotation }
 
     private static func problem(_ facts: MoveFacts, _ voice: Voice) -> Problem {
@@ -306,18 +303,18 @@ public enum LocalCoach {
     }
 
     private static func training(_ lapses: [Lapse]) -> String {
-        func count(_ match: (Lapse) -> Bool) -> Int { lapses.count(where: match) }
-        let pieces = count { if case .losesPiece = $0 { true } else { $0 == .allowsFork } }
-        let chances = count { if case .missesPiece = $0 { true } else { $0 == .missesMate } }
-        let mates = count { $0 == .allowsMate }
-        let top = max(pieces, chances, mates)
-        if top == 0 {
-            return lapses.isEmpty ? "Such dir für die nächste Partie einen etwas stärkeren Gegner."
-                : "Frag dich vor jedem Zug, welche deiner Figuren am wenigsten zu tun hat, und verbessere zuerst sie."
-        }
-        if mates == top { return "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann." }
-        if pieces == top { return "Geh vor jedem Zug kurz durch, welche deiner Figuren angegriffen sind und wer sie deckt." }
-        return "Prüf in jeder Stellung zuerst Schachs und Schlagzüge. Zehn Taktikaufgaben am Tag machen das zur Gewohnheit."
+        if let resolution = Resolution.mostNeeded(for: lapses) { return resolution.advice }
+        return lapses.isEmpty ? "Such dir für die nächste Partie einen etwas stärkeren Gegner."
+            : "Frag dich vor jedem Zug, welche deiner Figuren am wenigsten zu tun hat, und verbessere zuerst sie."
+    }
+
+    /// Alle Fehler einer Seite mit ihrer Art, auch die ohne Platz unter den Highlights.
+    public static func slips(of side: Side, in review: GameReview, game: ChessGame) -> [Slip] {
+        review.errors(of: side).compactMap { slip($0.ply, review, game) }
+    }
+
+    static func slip(_ ply: Int, _ review: GameReview, _ game: ChessGame) -> Slip? {
+        facts(ply, review, game).map { Slip(ply: ply, lapse: problem($0, Voice(isPlayer: true)).lapse) }
     }
 
     // MARK: - Bausteine
