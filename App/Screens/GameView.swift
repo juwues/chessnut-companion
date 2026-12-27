@@ -129,8 +129,8 @@ struct GameView: View {
                 VStack(spacing: 8) {
                     if model.isAtBoard {
                         headline.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeadline = $0 }
-                            // Sonst springt sie an ihren Platz, während das Brett noch darüber gleitet.
-                            .animation(reduceMotion ? nil : .page, value: session.talk == nil)
+                            // Beim Schließen des Coachs gleitet das Brett nach unten, sie muss mit. Beim Öffnen rückt beides sofort hoch.
+                            .animation(reduceMotion || session.talk != nil ? nil : .page, value: session.talk == nil)
                     }
                     if showsPlayers {
                         playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.online == nil)
