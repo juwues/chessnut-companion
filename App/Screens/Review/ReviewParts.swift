@@ -193,6 +193,7 @@ struct QuestionSection: View {
     /// Lage der neuesten Frage samt Antwort auf der Karte.
     @Binding var answerFrame: CGRect?
     var onAsk: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let questions = session.questions(at: ply)
@@ -206,11 +207,11 @@ struct QuestionSection: View {
                             reply(answer).transition(.answer)
                         }
                     }
-                    .padding(.bottom, answer == nil ? 0 : 8)
                     .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: ply, question: question))
+                    .padding(.bottom, answer == nil ? 0 : 8)
                 }
             }
-            .animation(.page, value: session.answers)
+            .animation(reduceMotion ? nil : .page, value: session.answers)
         }
     }
 
@@ -232,7 +233,7 @@ struct QuestionSection: View {
     }
 
     private func ask(_ question: CoachQuestion) {
-        withAnimation(.page) {
+        withAnimation(reduceMotion ? nil : .page) {
             newest = AskedQuestion(ply: ply, question: question)
             answerFrame = nil
             onAsk()
@@ -243,7 +244,7 @@ struct QuestionSection: View {
 
 extension AnyTransition {
     /// Antwort unter einer angetippten Frage. Erst wenn die Fragen darunter Platz gemacht haben, sonst liegen beide übereinander.
-    static var answer: AnyTransition { .opacity.animation(.easeOut(duration: 0.25).delay(0.15)) }
+    static var answer: AnyTransition { .opacity.animation(.easeOut(duration: 0.2).delay(0.25)) }
 }
 
 extension View {

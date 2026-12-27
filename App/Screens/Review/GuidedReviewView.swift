@@ -10,6 +10,7 @@ import SwiftUI
 struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
     /// Der Nutzer hat nach dem besseren Zug gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
@@ -174,7 +175,7 @@ struct GuidedReviewView: View {
     private func better(_ advice: String) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             SuggestedQuestion(text: Self.betterQuestion, isAsked: hasAskedForBetter) {
-                withAnimation(.page) {
+                withAnimation(reduceMotion ? nil : .page) {
                     newest = AskedQuestion(ply: page.ply)
                     answerFrame = nil
                     hasAskedForBetter = true
@@ -191,8 +192,8 @@ struct GuidedReviewView: View {
                 .transition(.answer)
             }
         }
-        .padding(.bottom, hasAskedForBetter ? 8 : 0)
         .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: page.ply))
+        .padding(.bottom, hasAskedForBetter ? 8 : 0)
     }
 
     private static let betterQuestion = "Was wäre besser gewesen?"
