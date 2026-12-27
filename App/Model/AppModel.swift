@@ -22,7 +22,7 @@ final class AppModel {
     var lichessProblem: String?
     /// Angemeldet und mit der Erlaubnis, dort zu spielen.
     private(set) var canPlayOnline = false
-    /// Gesetzt, solange „Online“ in „Neue Partie“ offen ist.
+    /// Gesetzt, solange „Online“ offen ist.
     private(set) var lobby: OnlineLobby?
     /// Eine Partie ließ sich nicht speichern. Kommt erst wieder, wenn es dazwischen geklappt hat.
     var isSavingProblemShown = false
@@ -123,21 +123,23 @@ final class AppModel {
     // MARK: - Partien
 
     var currentGame: GameRecord? { records.current }
+    /// Deine Farbe, wenn sie von Partie zu Partie wechselt.
+    var nextSide: Side { records.nextSideAgainstComputer }
     /// Beendete und unterbrochene Partien.
     var games: [GameRecord] { records.played }
 
-    /// `opponent`: `nil` für eine Partie zu zweit.
-    func startGame(_ opponent: OpponentConfig?, side: Side, timeControl: TimeControl? = nil) {
+    /// `opponent`: `nil` für eine Partie zu zweit, nur dort gibt es Namen.
+    func startGame(_ opponent: OpponentConfig?, side: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil) {
         // Wer alle Züge zurückgenommen hat, hat nichts, was man fortsetzen könnte.
         for record in records where !record.isFinished && !record.isInterrupted { delete(record.id) }
-        open(GameRecord(opponent: opponent, playerSide: side, timeControl: timeControl))
+        open(GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
     }
 
     func resume(_ record: GameRecord) { open(record) }
 
     func rematch(of record: GameRecord) {
         if let online = record.online { return challengeAgain(online, record) }
-        startGame(record.opponent, side: record.playerSide.opposite, timeControl: record.clock?.control)
+        startGame(record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
     }
 
     private func open(_ record: GameRecord) {
@@ -388,9 +390,7 @@ final class AppModel {
     }
 
     private func showOnline() {
-        settings.playsTwoPlayer = true
-        settings.playsOnline = true
-        path = [.newGame]
+        path = [.newGame(.online)]
     }
 
     #if DEBUG

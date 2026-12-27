@@ -10,7 +10,7 @@ extension GameOutcome {
         return winner == side ? "Gewonnen" : "Verloren"
     }
 
-    /// Zu zweit schauen beide auf denselben Bildschirm.
+    /// Ohne Namen, für Partien aus dem Brettspeicher.
     var neutralTitle: String { winner.map { $0 == .white ? "Weiß gewinnt" : "Schwarz gewinnt" } ?? "Remis" }
 
     var reason: String {
@@ -134,7 +134,10 @@ extension GameRecord {
     var against: String { online.map { "gegen \($0.opponentName)" } ?? opponent.against }
 
     /// So heißt die Partie in Listen.
-    var title: String { online?.opponentName ?? opponent?.title ?? (isImported ? "Partie vom Brett" : "Zu zweit") }
+    var title: String { online?.opponentName ?? opponent?.title ?? (isImported ? "Partie vom Brett" : names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
+
+    /// Zu zweit schauen beide auf denselben Bildschirm.
+    var neutralResult: String? { outcome.map { $0.winner.map { "\(name(of: $0)) gewinnt" } ?? "Remis" } }
 }
 
 extension OnlineLobby.Wait {

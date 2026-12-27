@@ -6,29 +6,29 @@ import PlaySession
 import SwiftUI
 
 enum SideChoice: String, CaseIterable, Codable {
-    case white, random, black
+    /// Von Partie zu Partie getauscht, damit sich die Frage meist gar nicht stellt.
+    case alternating
+    case white, black, random
+
+    /// Bei Lichess lost der Server, einen Wechsel kennt er nicht.
+    static let online: [SideChoice] = [.random, .white, .black]
 
     var title: String {
         switch self {
+        case .alternating: "Im Wechsel"
         case .white: "Weiß"
         case .random: "Zufall"
         case .black: "Schwarz"
         }
     }
 
-    var sides: [Side] {
+    /// `next`: wer beim Wechsel an der Reihe ist. `nil`, solange noch gelost wird.
+    func fixed(next: Side? = nil) -> Side? {
         switch self {
-        case .white: [.white]
-        case .random: [.white, .black]
-        case .black: [.black]
-        }
-    }
-
-    func resolve() -> Side {
-        switch self {
+        case .alternating: next
         case .white: .white
         case .black: .black
-        case .random: Bool.random() ? .white : .black
+        case .random: nil
         }
     }
 }
@@ -62,18 +62,21 @@ final class AppSettings {
         get { opponentChoice.config }
         set { opponentChoice = OpponentChoice(newValue) }
     }
-    /// Zuletzt gewählte Art der Partie: zu zweit statt gegen den Computer.
-    var playsTwoPlayer: Bool { didSet { store(playsTwoPlayer, "game.twoPlayer") } }
-    /// Zu zweit über Lichess statt am selben Brett.
-    var playsOnline: Bool { didSet { store(playsOnline, "game.online") } }
     /// Online zuletzt gegen jemanden aus der Suche statt gegen einen Freund.
     var playsStrangers: Bool { didSet { store(playsStrangers, "online.strangers") } }
     /// Zuletzt herausgefordert.
     var friendName: String { didSet { store(friendName, "online.friend") } }
+    /// Farbe gegen einen Freund, bei der Suche lost Lichess immer.
+    var onlineSide: SideChoice { didSet { store(onlineSide, "online.side") } }
     /// Online gibt es immer eine Bedenkzeit, deshalb getrennt von `timeControl`.
     var onlineTimeControl: TimeControl { didSet { store(onlineTimeControl, "online.timeControl") } }
     var playsRated: Bool { didSet { store(playsRated, "online.rated") } }
+    /// Farbe gegen den Computer.
     var side: SideChoice { didSet { store(side, "game.side") } }
+    /// Zu zweit am selben Brett: dein Name, der deines Mitspielers und deine Farbe.
+    var ownName: String { didSet { store(ownName, "two.ownName") } }
+    var partnerName: String { didSet { store(partnerName, "two.partnerName") } }
+    var sideForTwo: Side { didSet { store(sideForTwo, "two.side") } }
     var opponentPace: OpponentPace { didSet { store(opponentPace, "game.pace") } }
     /// Schachuhr für neue Partien, `nil` ohne Limit.
     var timeControl: TimeControl? { didSet { store(timeControl, "game.timeControl") } }
@@ -93,6 +96,8 @@ final class AppSettings {
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
     var liveCoachForTwo: Bool { didSet { store(liveCoachForTwo, "coach.live.two") } }
     var hasSeenIntro: Bool { didSet { store(hasSeenIntro, "app.introSeen") } }
+    /// Der Hinweis auf die große Uhr kommt nur in der ersten Partie mit Bedenkzeit.
+    var hasSeenClockHint: Bool { didSet { store(hasSeenClockHint, "app.clockHintSeen") } }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -105,13 +110,15 @@ final class AppSettings {
         var earlier = OpponentChoice(read("game.opponent", .maia(.small, elo: 1200)))
         earlier.engine = .maia
         opponentChoice = read("game.opponentChoice", earlier)
-        playsTwoPlayer = read("game.twoPlayer", false)
-        playsOnline = read("game.online", false)
         playsStrangers = read("online.strangers", false)
         friendName = read("online.friend", "")
+        onlineSide = read("online.side", .random)
         onlineTimeControl = read("online.timeControl", .onlineStandard)
         playsRated = read("online.rated", false)
-        side = read("game.side", .white)
+        side = read("game.side", .alternating)
+        ownName = read("two.ownName", "")
+        partnerName = read("two.partnerName", "")
+        sideForTwo = read("two.side", .white)
         opponentPace = read("game.pace", .natural)
         timeControl = read("game.timeControl", nil)
         showsLegalTargets = read("board.legalTargets", false)
@@ -126,6 +133,7 @@ final class AppSettings {
         liveCoach = read("coach.live", true)
         liveCoachForTwo = read("coach.live.two", false)
         hasSeenIntro = read("app.introSeen", false)
+        hasSeenClockHint = read("app.clockHintSeen", false)
     }
 
     private func store<T: Encodable>(_ value: T, _ key: String) {

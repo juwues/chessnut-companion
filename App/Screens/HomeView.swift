@@ -25,10 +25,11 @@ struct HomeView: View {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
                                 subtitle: "Zug \(game.moves.count / 2 + 1) \(game.against)") { model.resume(game) }
-                        Button("Neue Partie") { model.path.append(.newGame) }.buttonStyle(.secondary)
+                        NewGameButtons(kinds: [.computer, .twoPlayer, .online])
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: nextKind) { model.path.append(.newGame) }
+                                subtitle: "Gegen Computer, \(model.settings.opponent.strength)") { model.path.append(.newGame(.computer)) }
+                        NewGameButtons(kinds: [.twoPlayer, .online])
                     }
                 }
                 if !model.games.isEmpty { recentGames }
@@ -59,12 +60,6 @@ struct HomeView: View {
         .accessibilityHidden(model.isShowingIntro)
     }
 
-    /// Womit „Neue Partie“ vorbelegt ist.
-    private var nextKind: String {
-        guard model.settings.playsTwoPlayer else { return "Gegen \(model.settings.opponent.strength)" }
-        return model.settings.playsOnline ? "Online" : "Zu zweit"
-    }
-
     private var shown: GameRecord? { model.games.first }
     private var isLive: Bool { model.hub.state.isConnected && model.hub.livePlacement != nil }
 
@@ -92,6 +87,51 @@ struct HomeView: View {
                 }
             }
             .panel()
+        }
+    }
+}
+
+/// Wege zu einer neuen Partie, nebeneinander und leiser als die Hauptaktion.
+private struct NewGameButtons: View {
+    var kinds: [GameKind]
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Zu dritt ist neben dem Symbol kein Platz mehr für das Wort.
+        let isTight = kinds.count > 2 && !typeSize.isAccessibilitySize
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let label = isTight ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        row {
+            ForEach(kinds, id: \.self) { kind in
+                Button { model.path.append(.newGame(kind)) } label: {
+                    label {
+                        Image(systemName: kind.symbol).frame(minHeight: 22).accessibilityHidden(true)
+                        Text(kind.title).font(isTight ? .subheadline.weight(.semibold) : .headline).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+                .buttonStyle(.secondary)
+                .accessibilityHint("Neue Partie")
+            }
+        }
+    }
+}
+
+extension GameKind {
+    fileprivate var title: String {
+        switch self {
+        case .computer: "Computer"
+        case .twoPlayer: "Zu zweit"
+        case .online: "Online"
+        }
+    }
+
+    fileprivate var symbol: String {
+        switch self {
+        case .computer: "desktopcomputer"
+        case .twoPlayer: "person.2"
+        case .online: "globe"
         }
     }
 }
@@ -191,7 +231,7 @@ struct GameRow: View {
             Group {
                 if let outcome = record.outcome {
                     if record.isTwoPlayer {
-                        Text(outcome.neutralTitle).foregroundStyle(Color.inkMuted)
+                        Text(record.neutralResult ?? "").foregroundStyle(Color.inkMuted)
                     } else {
                         Text(outcome.title(for: record.playerSide))
                             .foregroundStyle(outcome.winner == record.playerSide ? Color.good : Color.inkMuted)

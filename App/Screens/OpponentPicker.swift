@@ -96,12 +96,9 @@ struct StrengthPicker: View {
 /// Engine für diese eine Partie. Vorgewählt ist die aus den Einstellungen.
 struct EngineRow: View {
     @Binding var choice: OpponentChoice
-    @Environment(AppModel.self) private var model
 
     var body: some View {
-        let standard = model.settings.opponentChoice.engine
-        ChoiceRow(title: "Engine", options: OpponentChoice.Engine.allCases, selection: $choice.engine,
-                  note: choice.engine == standard ? standard.detail : "Gilt nur für diese Partie. Dein Standard ist \(standard.title).") {
+        ChoiceRow(title: "Engine", options: OpponentChoice.Engine.allCases, selection: $choice.engine, menuNote: "Nur für diese Partie") {
             $0.title
         } menuTitle: {
             $0.menuTitle
@@ -111,7 +108,7 @@ struct EngineRow: View {
 
 /// Farbe zur Wahl, gezeigt an den Königen.
 struct SideTile: View {
-    var sides: [Side]
+    var side: Side
     var title: String
     var isSelected: Bool
     var action: () -> Void
@@ -119,13 +116,11 @@ struct SideTile: View {
     var body: some View {
         ChoiceTile(isSelected: isSelected, action: action) {
             VStack(spacing: 4) {
-                HStack(spacing: -14) {
-                    ForEach(sides, id: \.self) { Image(Piece($0, .king).imageName).resizable().scaledToFit() }
-                }
-                .frame(height: 48)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 4)
-                .boardSquare()
+                Image(Piece(side, .king).imageName).resizable().scaledToFit()
+                    .frame(height: 48)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .boardSquare()
                 // Ein Wort je Kachel: lieber etwas kleiner als mittendrin umbrochen.
                 Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
             }

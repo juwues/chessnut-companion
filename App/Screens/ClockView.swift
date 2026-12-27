@@ -182,14 +182,13 @@ private struct TickingClock<Content: View>: View {
     }
 }
 
-/// Zeile in „Neue Partie“.
+/// Zeile in der Liste einer neuen Partie.
 struct TimeControlRow: View {
     @Binding var selection: TimeControl?
     var options: [TimeControl?] = [nil] + TimeControl.presets.map(Optional.some)
 
     var body: some View {
-        ChoiceRow(title: "Bedenkzeit", options: options, selection: $selection,
-                  note: "Leg dein iPhone in der Partie quer, dann zeigt es eine große Schachuhr.") { $0.title }
+        ChoiceRow(title: "Bedenkzeit", options: options, selection: $selection) { $0.shortTitle } menuTitle: { $0.title }
     }
 }
 
@@ -197,5 +196,11 @@ extension TimeControl? {
     var title: String {
         guard let self else { return "Ohne Limit" }
         return self.increment == 0 ? "\(self.minutes) Minuten" : "\(self.minutes) Min. + \(self.increment) Sek. je Zug"
+    }
+
+    /// Für eine Zeile, in der links noch „Bedenkzeit“ steht.
+    var shortTitle: String {
+        guard let self, self.increment > 0 else { return title }
+        return "\(self.minutes) Min. + \(self.increment) Sek."
     }
 }

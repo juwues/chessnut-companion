@@ -3,17 +3,20 @@ import LichessKit
 import PlaySession
 import SwiftUI
 
-// Zu zweit über Lichess: Einrichtung in „Neue Partie“ und Meldungen während der Partie.
+// Über Lichess spielen: Einrichtung und Meldungen während der Partie.
 
 /// Gegner, Farbe und Bedenkzeit. Ohne Anmeldung nur, wozu sie gut ist.
-struct OnlineSetup: View {
+struct OnlineGameView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        Group {
+        NewGameScreen(title: "Online") {
             if model.canPlayOnline { choices } else { invitation }
+        } bar: {
+            OnlineStart()
         }
+        .animation(.page, value: isWaiting)
         .onAppear { model.openLobby() }
         .onDisappear {
             model.closeLobby()
@@ -46,32 +49,27 @@ struct OnlineSetup: View {
         .panel()
     }
 
-    private var choices: some View {
+    @ViewBuilder private var choices: some View {
         @Bindable var settings = model.settings
-        let isStranger = settings.playsStrangers
-        return VStack(spacing: 24) {
-            if let lobby = model.lobby { OpenOffers(lobby: lobby) }
-            VStack(spacing: 24) {
-                VStack(alignment: .leading, spacing: 12) {
-                    SegmentedChoice(options: [false, true], selection: $settings.playsStrangers) { $0 ? "Zufallsgegner" : "Freund" }
-                    if !isStranger { FriendField(name: $settings.friendName, friends: model.onlineFriends) }
+        let isStranger = settings.onlineFriend == nil
+        if let lobby = model.lobby { OpenOffers(lobby: lobby) }
+        Group {
+            NewGameQuestion(text: "Gegen wen?") { OpponentRow() }
+            VStack(alignment: .leading, spacing: 8) {
+                OptionList {
+                    if !isStranger { ChoiceRow(title: "Deine Farbe", options: SideChoice.online, selection: $settings.onlineSide) { $0.title } }
+                    TimeControlRow(selection: timeControl, options: TimeControl.presets.filter { $0.isAllowedOnline(withStranger: isStranger) })
+                    ToggleRow(title: "Gewertet", detail: "Ändert deine Wertung bei Lichess", isOn: $settings.playsRated)
                 }
-                if !isStranger { SideRow() }
-                TimeControlRow(selection: timeControl, options: TimeControl.presets.filter { $0.isAllowedOnline(withStranger: isStranger) })
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Gewertet", isOn: $settings.playsRated)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 52)
-                        .panel()
-                    Text("Nur gewertete Partien ändern deine Wertung bei Lichess. Coach und Tipps sind online immer aus, denn Lichess verbietet Hilfe während der Partie. Auswerten kannst du sie danach.")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Text("Coach und Tipps sind online aus, denn Lichess verbietet Hilfe. Auswerten kannst du danach.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
             }
-            .disabled(isWaiting)
-            .opacity(isWaiting ? 0.4 : 1)
         }
+        .disabled(isWaiting)
+        .opacity(isWaiting ? 0.4 : 1)
     }
 
     private var timeControl: Binding<TimeControl?> {
@@ -80,33 +78,61 @@ struct OnlineSetup: View {
 }
 
 extension AppSettings {
+    /// `nil`: jemand aus der Suche. Ohne Namen ist das vorgewählt, dann geht es ohne Tippen los.
+    var onlineFriend: String? { playsStrangers || friendName.isEmpty ? nil : friendName }
     /// Zufallsgegner gibt es nur mit längerer Bedenkzeit. Die eigene Wahl bleibt für Freunde erhalten.
-    var onlineChoice: TimeControl { onlineTimeControl.isAllowedOnline(withStranger: playsStrangers) ? onlineTimeControl : .onlineStandard }
+    var onlineChoice: TimeControl { onlineTimeControl.isAllowedOnline(withStranger: onlineFriend == nil) ? onlineTimeControl : .onlineStandard }
 }
 
-/// Name bei Lichess, darunter die letzten Gegner zum Antippen.
-private struct FriendField: View {
-    @Binding var name: String
-    var friends: [String]
+/// Zufallsgegner, die letzten Gegner und ein neuer Name nebeneinander.
+private struct OpponentRow: View {
+    @Environment(AppModel.self) private var model
+    @State private var isTyping = false
+    @State private var typed = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Name bei Lichess", text: $name, prompt: Text("Name bei Lichess").foregroundStyle(Color.inkMuted))
+        let chosen = model.settings.onlineFriend
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 8) {
+                PersonTile(name: "Zufall", isSelected: chosen == nil) { model.settings.playsStrangers = true } face: { Image(systemName: "shuffle") }
+                ForEach(friends, id: \.self) { friend in
+                    PersonTile(name: friend, isSelected: chosen == friend) { choose(friend) } face: { Text(friend.prefix(1).uppercased()) }
+                }
+                PersonTile(name: "Name") {
+                    typed = ""
+                    isTyping = true
+                } face: { Image(systemName: "plus") }
+                    .accessibilityHint("Jemanden bei Lichess herausfordern")
+            }
+            // Platz für den Haken, der über den Kreis ragt.
+            .padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .sensoryFeedback(.selection, trigger: chosen)
+        .alert("Name bei Lichess", isPresented: $isTyping) {
+            TextField("Name", text: $typed)
                 .textContentType(.username)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
-                .submitLabel(.done)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 52)
-                .outlined()
-            let others = friends.filter { $0 != name }.prefix(3)
-            if !others.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) { ForEach(others, id: \.self) { friend in Button(friend) { name = friend }.buttonStyle(.compact) } }
-                }
-                .scrollIndicators(.hidden)
-            }
+            Button("Abbrechen", role: .cancel) {}
+            Button("Übernehmen") { choose(name) }.disabled(!OnlineLobby.isName(name))
+        } message: {
+            Text("Wen möchtest du herausfordern?")
         }
+    }
+
+    private var name: String { typed.trimmingCharacters(in: .whitespaces) }
+
+    /// Ein neu eingetippter Name steht vorn, bekannte behalten ihren Platz.
+    private var friends: [String] {
+        let recent = Array(model.onlineFriends.prefix(6)), last = model.settings.friendName
+        return last.isEmpty || recent.contains(last) ? recent : [last] + recent
+    }
+
+    private func choose(_ friend: String) {
+        model.settings.friendName = friend
+        model.settings.playsStrangers = false
     }
 }
 
@@ -193,30 +219,18 @@ struct OnlineStart: View {
         }
     }
 
-    private var friend: String { model.settings.friendName.trimmingCharacters(in: .whitespaces) }
-
     @ViewBuilder private var start: some View {
         let settings = model.settings
-        if settings.playsStrangers {
-            MainBar(piece: Piece(.white, .knight), title: "Gegner suchen", subtitle: "Farbe wird gelost") {
-                model.settings.playsTwoPlayer = true
-                model.lobby?.seek(settings.onlineChoice, isRated: settings.playsRated)
+        if let friend = settings.onlineFriend {
+            MainBar(piece: Piece(.white, .knight), title: "\(friend) herausfordern", subtitle: Optional(settings.onlineChoice).title) {
+                model.lobby?.challenge(friend, settings.onlineChoice, isRated: settings.playsRated, side: settings.onlineSide.fixed())
             }
         } else {
-            let isReady = OnlineLobby.isName(friend)
-            MainBar(piece: Piece(.white, .knight), title: isReady ? "\(friend) herausfordern" : "Freund herausfordern",
-                    subtitle: isReady ? Optional(settings.onlineChoice).title : "Gib oben den Namen ein") {
-                model.settings.playsTwoPlayer = true
-                model.lobby?.challenge(friend, settings.onlineChoice, isRated: settings.playsRated, side: settings.side.fixed)
+            MainBar(piece: Piece(.white, .knight), title: "Gegner suchen", subtitle: "Farbe wird gelost") {
+                model.lobby?.seek(settings.onlineChoice, isRated: settings.playsRated)
             }
-            .disabled(!isReady)
         }
     }
-}
-
-extension SideChoice {
-    /// `nil`: Lichess lost.
-    fileprivate var fixed: Side? { sides.count == 1 ? sides[0] : nil }
 }
 
 /// Meldungen zur laufenden Online-Partie, unter dem Brett an der Stelle des Coachs.

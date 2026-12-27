@@ -31,8 +31,12 @@ extension CompanionApp {
     }
 }
 
+/// Gegen wen man spielt. Jede Art hat ihren eigenen Bildschirm.
+enum GameKind: Hashable { case computer, twoPlayer, online }
+
 enum Route: Hashable {
-    case newGame, game, games, settings, opponentSettings, coachSettings
+    case newGame(GameKind)
+    case game, games, settings, opponentSettings, coachSettings
     case review(UUID), analysis(UUID), guidedReview(UUID)
 
     /// Übersicht und beide Analysen teilen sich eine Auswertung.
@@ -56,7 +60,9 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { route in
                     Group {
                         switch route {
-                        case .newGame: NewGameView(settings: model.settings)
+                        case .newGame(.computer): ComputerGameView(settings: model.settings)
+                        case .newGame(.twoPlayer): TwoPlayerGameView()
+                        case .newGame(.online): OnlineGameView()
                         case .game:
                             if let session = model.session { GameView(session: session).id(session.id) }
                         case .games: GamesView()

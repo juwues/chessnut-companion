@@ -87,7 +87,6 @@ final class CompanionUITests: XCTestCase {
     func testTwoPlayersAndHandover() throws {
         let app = launch()
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
-        button(app, "Neue Partie").tap()
         button(app, "Zu zweit").tap()
         XCTAssertTrue(app.switches["Live-Coach"].waitForExistence(timeout: 5))
         shoot("50-zu-zweit-neue-partie")
@@ -155,11 +154,12 @@ final class CompanionUITests: XCTestCase {
     /// Zu zweit meldet sich der Live-Coach nur auf Wunsch und hält niemanden auf. Hell und mit großer Schrift.
     func testLiveCoachForTwo() throws {
         let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
-        let start = button(app, "Neue Partie")
+        let start = button(app, "Zu zweit")
         XCTAssertTrue(start.waitForExistence(timeout: 20))
-        if !start.isHittable { app.swipeUp() }
+        for _ in 0..<3 where start.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         start.tap()
-        button(app, "Zu zweit").tap()
+        XCTAssertTrue(app.staticTexts["Wer spielt?"].waitForExistence(timeout: 5))
+        sleep(1)
         shoot("60-hell-zu-zweit")
         let coach = app.switches["Live-Coach"]
         XCTAssertTrue(coach.waitForExistence(timeout: 5))
@@ -185,7 +185,6 @@ final class CompanionUITests: XCTestCase {
     func testTwoPlayersOnBoard() throws {
         let app = launch("-boardMoves", "e2e4,e7e5,g1f3")
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
-        button(app, "Neue Partie").tap()
         button(app, "Zu zweit").tap()
         button(app, "Partie starten").tap()
         waitForPiece(app, "f3", "weißer Springer", timeout: 20)
@@ -195,33 +194,45 @@ final class CompanionUITests: XCTestCase {
         shoot("62-zu-zweit-am-brett")
     }
 
-    /// Zwei ohne App gespielte Partien laden, auswerten und das Ergebnis nachtragen.
     private func openOnline(_ app: XCUIApplication) {
-        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
-        button(app, "Neue Partie").tap()
-        button(app, "Zu zweit").tap()
-        XCTAssertTrue(app.buttons["Online"].waitForExistence(timeout: 5))
-        app.buttons["Online"].tap()
+        let online = app.buttons["Online"]
+        XCTAssertTrue(online.waitForExistence(timeout: 20))
+        for _ in 0..<3 where online.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        online.tap()
+        XCTAssertTrue(app.navigationBars["Online"].waitForExistence(timeout: 5))
+    }
+
+    /// Tippt einen Namen ein, der noch nicht in der Reihe steht.
+    private func enterFriend(_ app: XCUIApplication, _ name: String) {
+        app.buttons["Name"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.buttons["Übernehmen"].isEnabled)
+        field.typeText(name)
+        app.alerts.buttons["Übernehmen"].tap()
+        XCTAssertTrue(button(app, "\(name) herausfordern").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[name].isSelected)
     }
 
     /// Einen Freund über Lichess herausfordern, spielen, Remis annehmen, auswerten.
     func testOnlineAgainstAFriend() throws {
         let app = launch("-online")
         openOnline(app)
-        let name = app.textFields["Name bei Lichess"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        // Ohne bisherige Gegner geht es ohne Tippen los.
+        XCTAssertTrue(button(app, "Gegner suchen").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Zufall"].isSelected)
+        XCTAssertFalse(button(app, "Deine Farbe").exists)
+        enterFriend(app, "ben")
+        XCTAssertTrue(app.buttons["Deine Farbe, Zufall"].exists)
         sleep(1)
         shoot("70-online-freund")
-        name.tap()
-        name.typeText("ben\n")
         button(app, "ben herausfordern").tap()
         XCTAssertTrue(app.staticTexts["Warte auf ben"].waitForExistence(timeout: 5))
         shoot("71-online-warten")
         XCTAssertTrue(app.descendants(matching: .any)["online-meldung"].waitForExistence(timeout: 10))
         sleep(1)
         shoot("72-online-abgelehnt")
-        name.tap()
-        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "anna_b\n")
+        enterFriend(app, "anna_b")
         button(app, "anna_b herausfordern").tap()
 
         waitForStatus(app, "Dein Zug", timeout: 15)
@@ -268,7 +279,7 @@ final class CompanionUITests: XCTestCase {
         let app = launch("-online", "-herausforderung", "-hell")
         openOnline(app)
         XCTAssertTrue(app.staticTexts["paul_c4 fordert dich heraus"].waitForExistence(timeout: 5))
-        app.buttons["Zufallsgegner"].tap()
+        app.buttons["Zufall"].tap()
         sleep(1)
         shoot("80-online-zufallsgegner")
         button(app, "Gegner suchen").tap()
@@ -328,6 +339,7 @@ final class CompanionUITests: XCTestCase {
         shoot("87-online-am-brett")
     }
 
+    /// Zwei ohne App gespielte Partien laden, auswerten und das Ergebnis nachtragen.
     func testLoadGamesFromBoard() throws {
         let app = launch("-speicher")
         let offer = app.buttons["2 Partien vom Brett laden"]
@@ -745,11 +757,6 @@ final class CompanionUITests: XCTestCase {
     private func chooseEngine(_ app: XCUIApplication, _ name: String) {
         let row = button(app, "Engine")
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        if row.frame.maxY > button(app, "Partie starten").frame.minY {
-            // Neben dem Stärkeregler wischen, der hält sonst die Seite fest.
-            let start = app.staticTexts["Deine Farbe"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -250)))
-        }
         row.tap()
         let item = button(app, "\(name), spielt")
         XCTAssertTrue(item.waitForExistence(timeout: 5))
@@ -764,7 +771,6 @@ final class CompanionUITests: XCTestCase {
         button(app, "Neue Partie").tap()
         XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
         chooseEngine(app, "Stockfish")
-        XCTAssertTrue(app.staticTexts["Gilt nur für diese Partie. Dein Standard ist Maia 3."].exists)
         shoot("47-engine-fuer-diese-partie")
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
@@ -777,8 +783,17 @@ final class CompanionUITests: XCTestCase {
     func testInterruptedGames() throws {
         let app = launch("-partie", "e2e4,d7d5")
         XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
-        button(app, "Neue Partie").tap()
-        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        shoot("38-start-weiterspielen")
+        button(app, "Computer").tap()
+        // Zuletzt Weiß, im Wechsel ist jetzt Schwarz dran.
+        XCTAssertTrue(app.buttons["Deine Farbe, Im Wechsel"].waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Partie starten, Dein Gegner beginnt").exists)
+        app.buttons["Deine Farbe, Im Wechsel"].tap()
+        XCTAssertTrue(app.buttons["Im Wechsel, diesmal Schwarz"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("38-farbe-waehlen")
+        app.buttons["Weiß"].tap()
+        XCTAssertTrue(button(app, "Partie starten, Du beginnst").waitForExistence(timeout: 5))
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "d2")
@@ -1049,29 +1064,32 @@ final class CompanionUITests: XCTestCase {
         button(app, "Neue Partie").tap()
         let limit = button(app, "Bedenkzeit")
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
-        // Ein Wischen aus der Mitte träfe den Stärkeregler, der hält die Seite fest.
-        app.staticTexts["Deine Farbe"].press(forDuration: 0.05, thenDragTo: app.staticTexts["Gelegenheitsspieler"])
+        // Alles passt ohne Rollen auf das kleinste iPhone.
         XCTAssertLessThan(limit.frame.maxY, button(app, "Partie starten").frame.minY)
         shoot("76-bedenkzeit")
         limit.tap()
         app.buttons["10 Min. + 5 Sek. je Zug"].tap()
-        XCTAssertTrue(button(app, "Bedenkzeit, 10 Min. + 5 Sek. je Zug").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Bedenkzeit, 10 Min. + 5 Sek.").waitForExistence(timeout: 5))
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
+        XCTAssertTrue(app.buttons["Verstanden"].waitForExistence(timeout: 5))
+        shoot("76b-hinweis-grosse-uhr")
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.staticTexts["uhr-status"].waitForExistence(timeout: rotation))
         let instruction = app.staticTexts.matching(NSPredicate(format: "identifier == 'uhr-status' AND label CONTAINS ' zieht nach '")).firstMatch
         XCTAssertTrue(instruction.waitForExistence(timeout: 60))
         sleep(1)
         shoot("77-uhr-brettanweisung")
+        // Wer die Uhr gesehen hat, braucht den Hinweis nicht mehr.
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(button(app, "Mehr").waitForExistence(timeout: rotation))
+        XCTAssertFalse(app.buttons["Verstanden"].exists)
     }
 
     /// Zu zweit heißen beide Seiten nach ihrer Farbe, und der letzte Zug steht bei dem, der ihn gemacht hat.
     func testClockForTwo() throws {
         let app = launch()
-        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
-        button(app, "Neue Partie").tap()
-        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
         app.buttons["Zu zweit"].tap()
         button(app, "Partie starten").tap()
         waitForStatus(app, "Weiß ist am Zug")
@@ -1084,6 +1102,39 @@ final class CompanionUITests: XCTestCase {
         XCTAssertEqual(clock(app, "white").label, "Weiß")
         sleep(2)
         shoot("78-uhr-zu-zweit")
+    }
+
+    /// Mit Namen heißen die Seiten überall danach, auch in der Liste. Tauschen dreht die Farben.
+    func testNamesForTwo() throws {
+        let app = launch("-hell")
+        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
+        app.buttons["Zu zweit"].tap()
+        let own = app.textFields["Dein Name, Weiß"]
+        XCTAssertTrue(own.waitForExistence(timeout: 5))
+        own.tap()
+        own.typeText("Anna\n")
+        let partner = app.textFields["Mitspieler, Schwarz"]
+        partner.tap()
+        partner.typeText("Ben\n")
+        XCTAssertTrue(button(app, "Partie starten, Anna beginnt").waitForExistence(timeout: 5))
+        app.buttons["Farben tauschen"].tap()
+        XCTAssertTrue(button(app, "Partie starten, Ben beginnt").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("63-hell-namen")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Ben ist am Zug")
+        play(app, "e2", "e4", "weißer Bauer")
+        waitForStatus(app, "Anna ist am Zug", timeout: 5)
+        sleep(1)
+        shoot("64-hell-namen-partie")
+        button(app, "Mehr").tap()
+        button(app, "Partie beenden").tap()
+        app.alerts.buttons["Anna gibt auf"].tap()
+        waitForStatus(app, "Ben gewinnt", timeout: 5)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Ben gegen Anna").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("65-hell-namen-startseite")
     }
 
     /// Alle gemeinsamen Komponenten, dunkel und hell. Zum Ansehen, geprüft wird nur, dass sie erscheinen.

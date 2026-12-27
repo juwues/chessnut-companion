@@ -3,127 +3,143 @@ import EngineKit
 import PlaySession
 import SwiftUI
 
-struct NewGameView: View {
-    @Environment(AppModel.self) private var model
-    @State private var choice: OpponentChoice
-    @State private var isTwoPlayer: Bool
+// Je Art der Partie ein Bildschirm: eine große Frage, darunter eine Liste mit allem, was meist so bleiben kann.
 
-    init(settings: AppSettings) {
-        _choice = State(initialValue: settings.opponentChoice)
-        _isTwoPlayer = State(initialValue: settings.playsTwoPlayer)
-    }
+/// Gerüst aller drei Bildschirme, unten die Hauptaktion.
+struct NewGameScreen<Content: View, Bar: View>: View {
+    var title: String
+    @ViewBuilder var content: Content
+    @ViewBuilder var bar: Bar
 
     var body: some View {
-        @Bindable var settings = model.settings
-        ScrollView {
-            VStack(spacing: 24) {
-                kind
-                if isTwoPlayer {
-                    SegmentedChoice(options: [false, true], selection: $settings.playsOnline) { $0 ? "Online" : "Am selben Brett" }
-                        .disabled(isWaiting)
-                        .opacity(isWaiting ? 0.4 : 1)
-                }
-                if isOnline {
-                    OnlineSetup()
-                } else {
-                    if !isTwoPlayer { StrengthPicker(choice: $choice) }
-                    SideRow()
-                    TimeControlRow(selection: $settings.timeControl)
-                    if isTwoPlayer { liveCoach } else { EngineRow(choice: $choice) }
-                }
-            }
-            .padding(16)
-        }
-        .screen()
-        .safeAreaBar(edge: .bottom) {
-            Group { if isOnline { OnlineStart() } else { mainBar } }.padding(16)
-        }
-        .animation(.page, value: isWaiting)
-        // Die Tastatur gehört zum Eingabefenster. Sonst schöbe sie die Hauptaktion direkt darunter.
-        .ignoresSafeArea(.keyboard)
-        .navigationTitle("Neue Partie")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var isOnline: Bool { isTwoPlayer && model.settings.playsOnline }
-    private var isWaiting: Bool { isOnline && model.lobby?.wait != nil }
-
-    // MARK: - Gegen wen
-
-    private var kind: some View {
-        HStack(spacing: 8) {
-            kindTile("Gegen Computer", "desktopcomputer", isTwo: false)
-            kindTile("Zu zweit", "person.2", isTwo: true)
-        }
-        // Beide gleich hoch, auch wenn eine Beschriftung umbricht.
-        .fixedSize(horizontal: false, vertical: true)
-        .disabled(isWaiting)
-        .opacity(isWaiting ? 0.4 : 1)
-    }
-
-    private func kindTile(_ title: String, _ symbol: String, isTwo: Bool) -> some View {
-        ChoiceTile(isSelected: isTwoPlayer == isTwo) { isTwoPlayer = isTwo } content: {
-            VStack(spacing: 6) {
-                Image(systemName: symbol).font(.title3.weight(.medium)).frame(minHeight: 24).accessibilityHidden(true)
-                Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
-            }
-            .foregroundStyle(Color.ink)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    // MARK: - Zu zweit
-
-    private var liveCoach: some View {
-        @Bindable var settings = model.settings
-        return VStack(alignment: .leading, spacing: 8) {
-            Toggle("Live-Coach", isOn: $settings.liveCoachForTwo)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 52)
-                .panel()
-            Text("Meldet sich nach schwachen Zügen, für euch beide sichtbar. Einen Tipp könnt ihr auch ohne ihn jederzeit holen.")
-                .font(.subheadline)
-                .foregroundStyle(Color.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    // MARK: - Hauptaktion
-
-    private var mainBar: some View {
-        MainBar(piece: Piece(isTwoPlayer ? .white : .black, .knight), title: "Partie starten", subtitle: startHint, action: start)
-    }
-
-    private var startHint: String {
-        switch model.settings.side {
-        case .white: "Du beginnst"
-        case .black: "Dein Gegner beginnt"
-        case .random: "Farbe wird gelost"
-        }
-    }
-
-    private func start() {
-        model.settings.playsTwoPlayer = isTwoPlayer
-        // Die Engine gilt nur für diese Partie, die Stärke auch für die nächste.
-        if !isTwoPlayer { model.settings.opponentChoice.wish = choice.wish }
-        model.startGame(isTwoPlayer ? nil : choice.config, side: model.settings.side.resolve(), timeControl: model.settings.timeControl)
+        ScrollView { VStack(spacing: 24) { content }.padding(16) }
+            .screen()
+            .safeAreaBar(edge: .bottom) { VStack { bar }.padding(16) }
+            // Die Tastatur gehört zum Eingabefeld. Sonst schöbe sie die Hauptaktion direkt darunter.
+            .ignoresSafeArea(.keyboard)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-/// Wahl der eigenen Farbe.
-struct SideRow: View {
+/// Die eine Frage, um die es auf dem Bildschirm geht.
+struct NewGameQuestion<Content: View>: View {
+    var text: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(text).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Gegen Computer
+
+struct ComputerGameView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var choice: OpponentChoice
+
+    init(settings: AppSettings) { _choice = State(initialValue: settings.opponentChoice) }
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        NewGameScreen(title: "Gegen Computer") {
+            VStack(spacing: 12) {
+                // Bei sehr großer Schrift zählt der Platz für die Wörter.
+                if !typeSize.isAccessibilitySize { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 64) }
+                StrengthPicker(choice: $choice)
+            }
+            OptionList {
+                ChoiceRow(title: "Deine Farbe", options: SideChoice.allCases, selection: $settings.side) { $0.title } menuTitle: {
+                    $0 == .alternating ? "\($0.title), diesmal \(model.nextSide == .white ? "Weiß" : "Schwarz")" : $0.title
+                }
+                TimeControlRow(selection: $settings.timeControl)
+                EngineRow(choice: $choice)
+                ToggleRow(title: "Live-Coach", isOn: $settings.liveCoach)
+            }
+        } bar: {
+            MainBar(piece: Piece(side ?? .white, .knight), title: "Partie starten", subtitle: startHint, action: start)
+        }
+    }
+
+    /// `nil`, wenn die Farbe erst beim Start gelost wird.
+    private var side: Side? { model.settings.side.fixed(next: model.nextSide) }
+
+    private var startHint: String { side.map { $0 == .white ? "Du beginnst mit Weiß" : "Dein Gegner beginnt" } ?? "Farbe wird gelost" }
+
+    private func start() {
+        // Die Engine gilt nur für diese Partie, die Stärke auch für die nächste.
+        model.settings.opponentChoice.wish = choice.wish
+        model.startGame(choice.config, side: side ?? (Bool.random() ? .white : .black), timeControl: model.settings.timeControl)
+    }
+}
+
+// MARK: - Zu zweit
+
+struct TwoPlayerGameView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Deine Farbe").font(.headline)
-            HStack(spacing: 8) {
-                ForEach(SideChoice.allCases, id: \.self) { item in
-                    SideTile(sides: item.sides, title: item.title, isSelected: model.settings.side == item) { model.settings.side = item }
-                }
+        @Bindable var settings = model.settings
+        NewGameScreen(title: "Zu zweit") {
+            NewGameQuestion(text: "Wer spielt?") { players }
+            OptionList {
+                TimeControlRow(selection: $settings.timeControl)
+                ToggleRow(title: "Live-Coach", detail: "Für euch beide sichtbar", isOn: $settings.liveCoachForTwo)
+            }
+        } bar: {
+            MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: "\(names?[.white] ?? "Weiß") beginnt") {
+                model.startGame(nil, side: model.settings.sideForTwo, names: names, timeControl: model.settings.timeControl)
             }
         }
+    }
+
+    private var names: PlayerNames? {
+        let settings = model.settings
+        return settings.sideForTwo == .white ? PlayerNames(white: settings.ownName, black: settings.partnerName)
+            : PlayerNames(white: settings.partnerName, black: settings.ownName)
+    }
+
+    /// Weiß steht immer oben, getauscht werden die Namen.
+    private var players: some View {
+        VStack(spacing: 8) { ForEach(Side.allCases, id: \.self, content: field) }
+            .overlay(alignment: .trailing) {
+                Button { model.settings.sideForTwo = model.settings.sideForTwo.opposite } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .tinted(in: .circle)
+                        // Der Knopf liegt auf der Kante beider Felder, durchscheinen soll sie nicht.
+                        .background(Color.ground, in: .circle)
+                }
+                .buttonStyle(PressStyle())
+                .padding(.trailing, 16)
+                .accessibilityLabel("Farben tauschen")
+                .sensoryFeedback(.selection, trigger: model.settings.sideForTwo)
+            }
+    }
+
+    private func field(_ side: Side) -> some View {
+        @Bindable var settings = model.settings
+        let isOwn = side == settings.sideForTwo
+        let prompt = isOwn ? "Dein Name" : "Mitspieler"
+        return HStack(spacing: 12) {
+            PieceTile(piece: Piece(side, .king), size: 44)
+            TextField(prompt, text: isOwn ? $settings.ownName : $settings.partnerName, prompt: Text(prompt).foregroundStyle(Color.inkMuted))
+                .textContentType(isOwn ? .givenName : nil)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .frame(minHeight: 44)
+                .accessibilityLabel("\(prompt), \(side == .white ? "Weiß" : "Schwarz")")
+        }
+        .padding(.leading, 12)
+        // Rechts liegt der Knopf zum Tauschen.
+        .padding(.trailing, 72)
+        .padding(.vertical, 10)
+        .outlined()
     }
 }
