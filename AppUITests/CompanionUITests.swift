@@ -435,6 +435,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(nudge.waitForExistence(timeout: 30))
         waitForStatus(app, "Gegner wartet kurz", timeout: 2)
         shoot("22-live-coach-meldung")
+        let hint = button(app, "Tipp").frame
         nudge.tap()
         waitForStatus(app, "Gegner wartet auf dich", timeout: 2)
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
@@ -446,6 +447,7 @@ final class CompanionUITests: XCTestCase {
         // Zurücknehmen bietet jetzt der Coach an, nicht noch einmal die Leiste.
         XCTAssertTrue(app.buttons["Zug zurücknehmen"].exists)
         XCTAssertTrue(app.buttons["Zurücknehmen"].waitForNonExistence(timeout: 2))
+        XCTAssertEqual(button(app, "Tipp").frame, hint, "Die anderen Werkzeuge bleiben, wo sie sind")
         button(app, "Was wäre besser?").tap()
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-2"].waitForExistence(timeout: 5))
         // Gezeigt wird die Stellung vor dem Zug.
