@@ -83,6 +83,11 @@ struct RootView: View {
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
         }
+        .alert("Partie nicht gespeichert", isPresented: $model.isSavingProblemShown) {
+            Button("OK") {}
+        } message: {
+            Text("Vielleicht ist auf dem iPhone kein Platz mehr frei. Die App versucht es beim nächsten Zug noch einmal.")
+        }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
     }
 }

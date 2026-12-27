@@ -10,6 +10,8 @@ public actor UploadQueue {
     private struct Item: Codable {
         var gameID: UUID
         var pgn: String
+        /// Lichess-Name bei der Vormerkung. Fehlt bei Vormerkungen aus älteren Fassungen, dann gilt das nächste Konto.
+        var account: String?
     }
 
     private struct Contents: Codable {
@@ -34,20 +36,28 @@ public actor UploadQueue {
 
     /// `false`, wenn die Partie schon vorgemerkt oder importiert ist.
     @discardableResult
-    public func enqueue(gameID: UUID, pgn: String) throws -> Bool {
+    public func enqueue(gameID: UUID, pgn: String, account: String) throws -> Bool {
         guard !contents.done.contains(gameID), !pendingGameIDs.contains(gameID) else { return false }
-        contents.pending.append(Item(gameID: gameID, pgn: pgn))
+        contents.pending.append(Item(gameID: gameID, pgn: pgn, account: account))
         try save()
         return true
     }
 
-    public func process(using client: LichessClient) async -> [LichessUploadResult] {
+    /// Für gelöschte Partien. Was gerade unterwegs ist, kommt noch an.
+    public func remove(gameID: UUID) throws {
+        guard pendingGameIDs.contains(gameID) else { return }
+        contents.pending.removeAll { $0.gameID == gameID }
+        try save()
+    }
+
+    /// `account`: Lichess-Name zu `client`. Vormerkungen anderer Konten warten, bis wieder jemand damit angemeldet ist.
+    public func process(using client: LichessClient, account: String) async -> [LichessUploadResult] {
         guard !isProcessing else { return [] }
         isProcessing = true
         defer { isProcessing = false }
 
         var results: [LichessUploadResult] = []
-        while let item = contents.pending.first {
+        while let item = contents.pending.first(where: { $0.account == nil || $0.account == account }) {
             if let until = contents.pausedUntil, now() < until { break }
             do {
                 let imported = try await client.importGame(pgn: item.pgn)

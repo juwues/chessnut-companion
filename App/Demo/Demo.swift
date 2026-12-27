@@ -11,7 +11,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -21,6 +21,7 @@ struct Demo {
     var hasClaudeKey = false
     var isOverLimit = false
     var hasStoredGames = false
+    var hasBrokenGame = false
     var lichess: DemoLichess?
     var secondsLeft: Double?
 
@@ -40,7 +41,7 @@ struct Demo {
         return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
                     isOverLimit: arguments.contains("-tageslimit"),
-                    hasStoredGames: arguments.contains("-speicher"),
+                    hasStoredGames: arguments.contains("-speicher"), hasBrokenGame: arguments.contains("-unlesbar"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft)
     }
 
@@ -54,6 +55,11 @@ struct Demo {
         if isLight { settings.appearance = .light }
         let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [])
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        if hasBrokenGame {
+            let games = folder.appending(path: "Games")
+            try? FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
+            try? Data("kaputt".utf8).write(to: games.appending(path: "kaputt.json"))
+        }
         let model = AppModel(settings: settings, board: board, directory: folder,
                              coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
                              coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil), lichess: lichess)

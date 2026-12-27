@@ -72,7 +72,8 @@ public final class OnlineLobby {
                         self?.receive(event)
                         delay = retryDelay
                     }
-                } catch LichessError.unauthorized {
+                } catch let error as LichessError where error == .unauthorized || error == .server(403) {
+                    // 403: Dieser Anmeldung fehlt die Erlaubnis zum Spielen, auch dann hilft nur eine neue.
                     if !Task.isCancelled { self?.stop(.signedOut) }
                     return
                 } catch {}
