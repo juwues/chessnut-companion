@@ -3,30 +3,76 @@ import SwiftUI
 enum CoachMood: String, CaseIterable {
     case calm, thinking, pleased, concerned
 
-    var imageName: String { "coach" + rawValue.capitalized }
+    var face: CoachFace {
+        switch self {
+        case .calm: .calm
+        case .thinking: .thinking
+        case .pleased: .pleased
+        case .concerned: .concerned
+        }
+    }
 }
 
-/// Der Coach: ein Springer mit Gesicht. Reine Zierde, die Aussage steht immer im Text daneben.
-/// Er bewegt sich nicht von selbst, das lenkte von Text und Brett ab.
+/// Der Coach: ein Springer mit Gesicht auf rundem Grund. Reine Zierde, die Aussage steht immer im Text daneben.
+///
+/// Der Kopf hält still, nur die Miene bewegt sich, und nur wenn sie etwas sagt: Sie wechselt mit einem Blinzeln in die neue
+/// Stimmung. Während er überlegt, wandert sein Blick.
 struct CoachFigure: View {
+    /// Durchmesser des Kreises. Das Ohr ragt darüber hinaus.
     var size: CGFloat = 44
     var mood: CoachMood = .calm
+    /// Mit dieser Miene erscheint er. Beim Seitenwechsel ist es die der alten Seite, damit beim Überblenden alles an ihm gleich bleibt.
+    var former: CoachMood = .calm
+
+    @State private var face: CoachFace?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Image(mood.imageName)
-            .resizable()
-            .scaledToFit()
+        CoachDrawing(face: reduceMotion ? mood.face : face ?? former.face)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
+            // Verschwindet er oder wechselt die Stimmung erneut, endet die Aufgabe, und die nächste beginnt bei der jetzigen Miene.
+            .task(id: Trigger(mood: mood, isStill: reduceMotion)) { try? await express() }
+    }
+
+    private struct Trigger: Equatable {
+        var mood: CoachMood
+        var isStill: Bool
+    }
+
+    private func express() async throws {
+        let target = mood.face
+        guard !reduceMotion else {
+            face = target
+            return
+        }
+        let current = face ?? former.face
+        if current != target {
+            if face == nil {
+                face = current
+                // Erst steht die neue Seite, dann regt sich das Gesicht. Sonst ginge die Regung im Überblenden unter.
+                try await Task.sleep(for: .seconds(0.4))
+            }
+            var change = target - current
+            change.scale(by: 0.35)
+            withAnimation(.easeIn(duration: 0.1)) { face = (current + change).blinking }
+            try await Task.sleep(for: .seconds(0.11))
+            withAnimation(.spring(duration: 0.45, bounce: 0.3)) { face = target }
+        }
+        // Einzelne Blicke mit Pausen statt einer Dauerbewegung: Man sieht, dass er noch dran ist, ohne dass es ablenkt.
+        while mood == .thinking {
+            for pupil in [CGPoint(x: 58.5, y: 34), target.pupil] {
+                try await Task.sleep(for: .seconds(1.4))
+                withAnimation(.smooth(duration: 0.3)) { face = target.looking(to: pupil) }
+            }
+        }
     }
 }
 
 enum CoachBubbleStyle {
-    /// Kleine Figur links, für Hinweise neben anderem Inhalt.
+    /// Figur links neben der Blase.
     case compact
-    /// Wie `compact`, aber mit größerer Figur: Der Coach führt, das Brett bleibt daneben im Blick.
-    case guide
-    /// Große Figur über der Blase, wenn der Coach im Mittelpunkt steht.
+    /// Größere Figur über der Blase, wenn der Coach im Mittelpunkt steht.
     case large
 }
 
@@ -34,31 +80,30 @@ enum CoachBubbleStyle {
 struct CoachBubble<Content: View>: View {
     var style: CoachBubbleStyle = .compact
     var mood: CoachMood = .calm
+    /// Siehe `CoachFigure.former`.
+    var former: CoachMood = .calm
     /// Bei `.large` neben der Figur, sonst als erste Zeile in der Blase.
     var title: String?
     @ViewBuilder var content: Content
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
             switch style {
-            case .compact, .guide:
-                // Bei sehr großer Schrift braucht der Text die Breite nötiger als die Figur.
-                let size: CGFloat = style == .guide && !typeSize.isAccessibilitySize ? 76 : 48
+            case .compact:
                 HStack(alignment: .top, spacing: 12) {
-                    CoachFigure(size: size, mood: mood)
-                    bubble(.leading(size / 2), minHeight: size) {
+                    CoachFigure(mood: mood, former: former)
+                    bubble(.leading(22)) {
                         if let title { heading(title).font(.headline) }
                         content
                     }
                 }
             case .large:
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 16) {
-                        CoachFigure(size: 104, mood: mood)
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 14) {
+                        CoachFigure(size: 72, mood: mood, former: former)
                         if let title { heading(title).font(.title2.weight(.semibold)) }
                     }
-                    bubble(.top(72)) { content }
+                    bubble(.top(34)) { content }
                 }
             }
         }
@@ -70,13 +115,13 @@ struct CoachBubble<Content: View>: View {
         Text(text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
     }
 
-    private func bubble(_ tail: SpeechBubble.Tail, minHeight: CGFloat? = nil, @ViewBuilder _ inner: () -> some View) -> some View {
+    private func bubble(_ tail: SpeechBubble.Tail, @ViewBuilder _ inner: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8, content: inner)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             // Mindestens so hoch wie die Figur, sonst säße der Zipfel bei einer Zeile in der Rundung.
-            .frame(minHeight: minHeight)
+            .frame(minHeight: 44)
             .background { SpeechBubble(tail: tail).softSurface() }
     }
 }

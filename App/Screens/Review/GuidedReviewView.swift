@@ -30,6 +30,16 @@ struct GuidedReviewView: View {
         var highlight: Highlight?
         var moment: CoachMoment?
         var advice: String?
+        /// Miene des Coachs auf der Seite davor. Mit ihr beginnt er hier.
+        var formerMood = CoachMood.calm
+
+        var mood: CoachMood {
+            switch stop {
+            case .start: .calm
+            case .move: highlight?.kind.mood ?? .calm
+            case .end: .pleased
+            }
+        }
     }
 
     var body: some View {
@@ -51,7 +61,7 @@ struct GuidedReviewView: View {
                         case .move: step
                         }
                     }
-                    // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln, auch der Coach nicht.
+                    // Die Seite blendet als Ganzes über. Nichts darin bewegt sich einzeln. Der Coach regt erst danach sein Gesicht.
                     // Der Grund reicht über den ganzen Schirm, auch wenn die neue Seite kürzer ist.
                     .background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }
                     .compositingGroup()
@@ -86,7 +96,7 @@ struct GuidedReviewView: View {
         .onChange(of: session.tour.stop, initial: true) { _, stop in
             withAnimation(.page) {
                 page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
-                            moment: session.shownMoment, advice: session.betterAdvice)
+                            moment: session.shownMoment, advice: session.betterAdvice, formerMood: page.mood)
                 showsBetter = false
                 hasAskedForBetter = false
                 answerFrame = nil
@@ -99,7 +109,7 @@ struct GuidedReviewView: View {
     // MARK: - Anfang und Ende
 
     @ViewBuilder private var opening: some View {
-        CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : .calm, title: "Gehen wir deine Partie durch") {
+        CoachBubble(style: .large, mood: session.reportState == .loading ? .thinking : page.mood, former: page.formerMood, title: "Gehen wir deine Partie durch") {
             // Das kurze Fazit stand schon in der Übersicht, hier kommt nur Claudes ausführlicheres dazu.
             if let summary = session.claudeReport?.summary, summary != session.verdict?.text {
                 CoachParagraphs(summary)
@@ -147,7 +157,7 @@ struct GuidedReviewView: View {
     }
 
     @ViewBuilder private var closing: some View {
-        CoachBubble(style: .large, mood: .pleased, title: "Das nimmst du mit") {
+        CoachBubble(style: .large, mood: page.mood, former: page.formerMood, title: "Das nimmst du mit") {
             CoachParagraphs(session.report?.training ?? "")
         }
         QuestionSection(session: session, ply: page.ply, isAsking: $isAsking)
@@ -158,7 +168,7 @@ struct GuidedReviewView: View {
     @ViewBuilder private var step: some View {
         if let move = page.move {
             MoveHeading(session: session, move: move, highlight: page.highlight)
-            CoachBubble(style: .guide, mood: page.highlight?.kind.mood ?? .calm, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
+            CoachBubble(mood: page.mood, former: page.formerMood, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
                 CoachParagraphs(page.moment?.message.text ?? "")
             }
             if let advice = page.advice { better(advice) }
