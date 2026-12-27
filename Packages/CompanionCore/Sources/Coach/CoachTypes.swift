@@ -118,12 +118,24 @@ public struct CoachReport: Hashable, Sendable, Codable {
 public enum CoachError: Error, Equatable, Sendable {
     case missingKey
     case invalidKey
+    /// Zu viele Anfragen in kurzer Zeit, gleich geht es wieder.
     case rateLimited
+    /// Für heute aufgebraucht, neue Versuche bringen nichts.
+    case dailyLimit
     case overloaded
     case offline
     case refused
     case unusableAnswer
     case server(Int, String)
+
+    /// Betrifft nicht nur diese eine Antwort: Der Nutzer soll erfahren, warum gerade der eingebaute Coach spricht.
+    public var isOutage: Bool {
+        switch self {
+        case .invalidKey, .rateLimited, .dailyLimit, .overloaded, .offline, .server: true
+        // Einzelne Absagen fängt der lokale Text unbemerkt auf, und wer getrennt hat, weiß Bescheid.
+        case .missingKey, .refused, .unusableAnswer: false
+        }
+    }
 }
 
 /// Der sprachliche Teil über ein LLM. Was `LocalCoach` selbst weiß, wird hier gar nicht erst angefragt.
