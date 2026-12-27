@@ -5,8 +5,6 @@ import SwiftUI
 struct PieceTile: View {
     var piece: Piece
     var size: CGFloat = 36
-    /// So weit reicht das Feld links unter ein anderes, die Figur bleibt daneben ganz zu sehen.
-    var tucked: CGFloat = 0
 
     var body: some View {
         Image(piece.imageName)
@@ -14,7 +12,6 @@ struct PieceTile: View {
             .scaledToFit()
             .padding(size * 0.08)
             .frame(width: size, height: size)
-            .padding(.leading, tucked)
             .boardSquare(size * 0.28)
             .accessibilityHidden(true)
     }
@@ -33,11 +30,12 @@ struct MoveLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            HStack(spacing: -Self.overlap) {
+            HStack(alignment: .top, spacing: -Self.overlap) {
                 PieceTile(piece: wording.piece, size: Self.tile).zIndex(1)
                 if let captured = wording.captured {
-                    PieceTile(piece: Piece(wording.piece.side.opposite, captured), size: 28, tucked: Self.overlap)
+                    PieceTile(piece: Piece(wording.piece.side.opposite, captured), size: 28)
                         .mask { besideTheCapturer }
+                        .padding(.top, Self.drop)
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -55,16 +53,18 @@ struct MoveLabel: View {
     }
 
     private static let tile: CGFloat = 36
-    private static let overlap: CGFloat = 8
+    /// Versetzt und nur an der Ecke verdeckt bleiben es erkennbar zwei Felder.
+    private static let overlap: CGFloat = 3
+    private static let drop: CGFloat = 16
     private static let gap: CGFloat = 2
 
     /// Der Spalt zur schlagenden Figur ist ausgeschnitten statt übermalt, so passt er auf jeden Grund.
     private var besideTheCapturer: some View {
         Rectangle()
-            .overlay(alignment: .leading) {
+            .overlay(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: Self.tile * 0.28 + Self.gap, style: .continuous)
                     .frame(width: Self.tile + 2 * Self.gap, height: Self.tile + 2 * Self.gap)
-                    .offset(x: Self.overlap - Self.tile - Self.gap)
+                    .offset(x: Self.overlap - Self.tile - Self.gap, y: -Self.drop - Self.gap)
                     .blendMode(.destinationOut)
             }
             .compositingGroup()

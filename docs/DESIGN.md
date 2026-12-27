@@ -55,7 +55,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Selten geänderte Werte untereinander | `OptionList` mit `ChoiceRow` (Menü) und `ToggleRow` |
 | Person zur Wahl | `PersonTile` |
 | Technische Angaben am Ende | `DetailSection` |
-| Zug | `MoveLabel` (beim Schlagen liegt die schlagende Figur vorn), im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
+| Zug | `MoveLabel` (beim Schlagen liegt die schlagende Figur vorn, die geschlagene versetzt dahinter), im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
 | Schachbrett, immer im Holzrahmen | `BoardView` mit `.boardFrame()` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Frage `SuggestedQuestion`, Antwortknöpfe `.compact` mit `.onUserSide()` |
