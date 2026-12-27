@@ -173,11 +173,13 @@ struct CountdownRing: View {
 
 /// Kleine Antwortknöpfe nebeneinander, bei sehr großer Schrift untereinander.
 struct AnswerButtons<Content: View>: View {
+    /// Untereinander stehen sie an dieser Kante, auf der Seite des Nutzers also rechts.
+    var alignment = HorizontalAlignment.leading
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: alignment, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         layout { content }.buttonStyle(.compact)
     }
 }

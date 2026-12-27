@@ -17,6 +17,7 @@ final class AppModel {
     let coachAccount: CoachAccount
     let gameLibrary: GameLibrary
     let lichess: LichessAccount
+    let progress: PlayerProgress
     let narrator: Narrator
     var path: [Route] = []
     private(set) var session: GameSession?
@@ -35,6 +36,8 @@ final class AppModel {
     private let coachOverride: (any ChessCoach)?
     /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
     @ObservationIgnored private var openReview: ReviewSession?
+    /// Läuft ohne eigenen Bildschirm. Wer dieselbe Partie öffnet, übernimmt sie mitten im Rechnen.
+    @ObservationIgnored private var backgroundReview: ReviewSession?
     @ObservationIgnored private let loginWindow = LichessLoginWindow()
 
     var onGameStart: (@MainActor () -> Void)?
@@ -71,10 +74,14 @@ final class AppModel {
                                   recordings: RecordingArchive(directory: directory.appending(path: "Recordings")))
         lichess = LichessAccount(store: lichessStore, http: lichessHTTP,
                                  uploads: UploadQueue(fileURL: directory.appending(path: "uploads.json")), library: gameLibrary)
+        progress = PlayerProgress(library: gameLibrary)
         coachOverride = coach
         self.coachAccount = coachAccount
         gameLibrary.onFailure = { Log.failure($0, $1) }
-        gameLibrary.onChange = { [lichess] in if settings.uploadsToLichess { lichess.upload($0) } }
+        gameLibrary.onChange = { [weak self] record in
+            if settings.uploadsToLichess { self?.lichess.upload(record) }
+            self?.updateProgress(after: record)
+        }
         lichess.onFailure = { Log.failure($0, $1) }
         lichess.onSignOut = { [weak self] in
             self?.closeLobby()
@@ -84,6 +91,7 @@ final class AppModel {
 
     func load() async {
         await gameLibrary.load()
+        Task { await progress.update() }
         applyBoardOptions()
         if settings.remembersBoard { hub.connect() }
         lichess.retryUploads()
@@ -144,13 +152,14 @@ final class AppModel {
 
     func resume(_ record: GameRecord) { open(record) }
 
-    func rematch(of record: GameRecord) {
+    /// `opponent`: angepasste Stärke, sonst bleibt es beim Gegner von eben.
+    func rematch(of record: GameRecord, against opponent: OpponentConfig? = nil) {
         if let online = record.online { return challengeAgain(online, record) }
         // Getauscht säße man in der Stellung auf der anderen Seite, das wäre eine andere Aufgabe.
         if record.continuedFrom != nil {
             return start(GameRecord(opponent: record.opponent, playerSide: record.playerSide, startFEN: record.startFEN, timeControl: record.clock?.control))
         }
-        startGame(record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
+        startGame(opponent ?? record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
     }
 
     private func open(_ record: GameRecord) {
@@ -162,6 +171,8 @@ final class AppModel {
             }
             online = OnlinePlay(game: game, side: record.playerSide, client: client)
         }
+        // Gegner und Live-Coach brauchen die Rechenzeit. Nachgeholt wird sie nach dieser Partie.
+        stopBackgroundReview()
         session?.pause()
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = Log.attempt("Partie öffnen", {
@@ -188,13 +199,23 @@ final class AppModel {
         if let openReview, openReview.record.id == id { return openReview }
         guard let record = gameLibrary[id] else { return nil }
         openReview?.cancel()
-        openReview = Log.attempt("Auswertung öffnen") {
+        if backgroundReview?.record.id == id {
+            openReview = backgroundReview
+            backgroundReview = nil
+        } else {
+            stopBackgroundReview()
+            openReview = makeReview(of: record)
+        }
+        openReview?.tour.highlightsOnly = settings.highlightsOnly
+        return openReview
+    }
+
+    private func makeReview(of record: GameRecord) -> ReviewSession? {
+        Log.attempt("Auswertung öffnen") {
             try ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach, board: hub) { [gameLibrary] in
                 gameLibrary.apply($0)
             }
         }
-        openReview?.tour.highlightsOnly = settings.highlightsOnly
-        return openReview
     }
 
     func closeReview() {
@@ -203,6 +224,7 @@ final class AppModel {
     }
 
     func delete(_ id: UUID) {
+        if backgroundReview?.record.id == id { stopBackgroundReview() }
         if openReview?.record.id == id { closeReview() }
         if session?.id == id {
             session?.pause()
@@ -210,6 +232,32 @@ final class AppModel {
         }
         gameLibrary.delete(id)
         lichess.forget(id)
+    }
+
+    // MARK: - Verlauf
+
+    private func updateProgress(after record: GameRecord) {
+        guard record.isFinished else { return }
+        Task {
+            await progress.update()
+            // Nur im Anschluss an eine Partie, nicht wenn alte geladen oder geöffnet werden.
+            if [session?.id, backgroundReview?.record.id].contains(record.id) { reviewInBackground() }
+        }
+    }
+
+    /// Erst mit der Auswertung gibt es eine Bilanz zum Vorsatz. Das Sprachmodell wird dafür nicht gefragt.
+    private func reviewInBackground() {
+        let device = ProcessInfo.processInfo
+        guard session?.isEnded != false, openReview == nil, !device.isLowPowerModeEnabled,
+              device.thermalState == .nominal || device.thermalState == .fair, let record = progress.awaitingReview else { return }
+        if backgroundReview?.record.id == record.id { return }
+        backgroundReview = makeReview(of: record)
+        backgroundReview?.startReview()
+    }
+
+    private func stopBackgroundReview() {
+        backgroundReview?.cancel()
+        backgroundReview = nil
     }
 
     // MARK: - Partien vom Brett

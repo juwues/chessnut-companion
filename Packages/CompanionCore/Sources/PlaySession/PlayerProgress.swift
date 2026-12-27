@@ -65,7 +65,7 @@ extension GameRecord {
     private static let shortest = 10
 
     /// Ob die Partie zeigt, wie der Spieler spielt. Zu zweit ist nicht bekannt, wer an welcher Seite saß.
-    var countsForProgress: Bool {
+    public var countsForProgress: Bool {
         guard !isTwoPlayer, handovers == nil, startFEN == ChessGame.standardFEN, let outcome else { return false }
         let own = playerSide == .white ? (moves.count + 1) / 2 : moves.count / 2
         if case .win(_, .checkmate) = outcome { return true }
@@ -117,6 +117,10 @@ public final class PlayerProgress {
     private func games(before record: GameRecord? = nil) -> [GameRecord] {
         library.records.played.filter { $0.countsForProgress && $0.id != record?.id && $0.lastPlayedAt <= record?.lastPlayedAt ?? .distantFuture }
     }
+
+    /// Die neueste der letzten Partien, der noch die Auswertung fehlt. Ältere ändern an Vorsatz und Schnitt kaum etwas
+    /// und kosten nur Akku.
+    public var awaitingReview: GameRecord? { games().prefix(Self.window).first { $0.review == nil } }
 
     // MARK: - Eigener Schnitt
 

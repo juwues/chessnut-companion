@@ -1,6 +1,7 @@
 import BoardLink
 import ChessDomain
 import Coach
+import EngineKit
 import PlaySession
 import SwiftUI
 
@@ -12,6 +13,10 @@ struct GameView: View {
     @State private var promotions: [ChessMove] = []
     @State private var isEnding = false
     @State private var isHandingOver = false
+    /// Nach der Partie mit dem Coach vereinbart, gilt schon für die Revanche.
+    @State private var nextOpponent: OpponentConfig?
+    /// Ändert sich, wenn unter der Antwort des Nutzers die des Coachs steht.
+    @State private var replyHeight: CGFloat = 0
     @State private var viewport = CGSize.zero
     @State private var rowHeight: CGFloat = 32
     @State private var measuredHeadline: CGFloat = 0
@@ -95,6 +100,10 @@ struct GameView: View {
                 guard isOver else { return }
                 withAnimation(.page) { scroll.scrollTo("top", anchor: .top) }
             }
+            .onChange(of: replyHeight) {
+                // Sonst läge gerade das Vereinbarte unter der Leiste.
+                withAnimation(.page) { scroll.scrollTo(AfterGameTalk.reply) }
+            }
         }
     }
 
@@ -111,14 +120,16 @@ struct GameView: View {
     private var headlineHeight: CGFloat { model.isAtBoard ? measuredHeadline : 0 }
     /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach, mit Überschrift darüber einer mehr.
     private var roomForBoard: CGFloat {
-        let below = session.talk != nil ? coachHeight : model.isAtBoard && !session.isEnded ? belowHeight : 64
+        // Zur Erinnerung vor dem ersten Zug gehört, was der Gegner gerade gezogen hat.
+        let below = session.talk != nil ? coachHeight : reminder != nil || model.isAtBoard && !session.isEnded ? belowHeight : 64
         return viewport.height - headlineHeight - (showsPlayers ? 2 * rowHeight : 0) - (model.isAtBoard && showsPlayers ? 44 : 36) - below
     }
 
     /// Spricht der Coach, macht das Brett Platz. Sonst läge gerade die Figur außerhalb des Bildes, um die es geht.
     private var boardWidth: CGFloat? {
         guard viewport != .zero else { return nil }
-        guard session.talk != nil || model.isAtBoard else { return widestBoard }
+        if hasAfterword { return smallestBoard }
+        guard session.talk != nil || reminder != nil || model.isAtBoard else { return widestBoard }
         return min(widestBoard, max(smallestBoard, roomForBoard))
     }
 
@@ -144,7 +155,9 @@ struct GameView: View {
                 .id("top")
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
-                          legalMoves: legalMoves, onMove: move)
+                          legalMoves: legalMoves,
+                          // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
+                          onMove: session.isEnded ? nil : { move($0, $1) })
                     .boardFrame()
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
@@ -161,7 +174,7 @@ struct GameView: View {
             return offset <= 0 ? .none : offset <= height ? .headline : .all
         } action: { _, value in scrolled = value }
         .screen()
-        .safeAreaBar(edge: .bottom) { if session.phase == .settingUp { skipSetup } else if !session.isEnded { tools } }
+        .safeAreaBar(edge: .bottom) { actions }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -381,7 +394,7 @@ struct GameView: View {
                     clockHint
                 }
                 if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
-                CoachPanel(session: session)
+                CoachPanel(session: session, reminder: reminder)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
             }
@@ -390,6 +403,13 @@ struct GameView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
+    }
+
+    /// Wer schon gezogen hat, ist in der Partie und braucht keine Erinnerung mehr.
+    private var reminder: Resolution? {
+        guard !session.isTwoPlayer, session.record.continuedFrom == nil, !showsClockHint,
+              !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
+        return model.progress.resolution()
     }
 
     private var showsClockHint: Bool { session.record.clock?.control != nil && !model.settings.hasSeenClockHint && session.talk == nil }
@@ -471,16 +491,34 @@ struct GameView: View {
         }
     }
 
+    /// Stand aus der Bibliothek, dort kommt die Auswertung an.
+    private var record: GameRecord { model.gameLibrary[session.id] ?? session.record }
+
+    private var hasAfterword: Bool {
+        guard case .over = session.phase else { return false }
+        return afterword.hasContent
+    }
+
+    private var afterword: AfterGameTalk {
+        AfterGameTalk(record: record, progress: model.progress, nextOpponent: $nextOpponent, replyHeight: $replyHeight)
+    }
+
+    private var evaluate: some View {
+        MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
+            model.path = [.review(session.id)]
+        }
+    }
+
     private var result: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 16) {
             if let text = session.record.resultText {
                 Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
             }
-            MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
-                model.path = [.review(session.id)]
-            }
+            // In der Leiste nähme sie bei sehr großer Schrift dem Text den Platz.
+            if typeSize.isAccessibilitySize { evaluate }
+            afterword
             if session.record.online?.isGuest != true {
-                Button(rematchTitle) { model.rematch(of: session.record) }.buttonStyle(.secondary)
+                Button(rematchTitle) { model.rematch(of: session.record, against: nextOpponent) }.buttonStyle(.secondary)
             }
         }
     }
@@ -499,6 +537,22 @@ struct GameView: View {
     }
 
     // MARK: - Werkzeuge
+
+    @ViewBuilder private var actions: some View {
+        if session.phase == .settingUp {
+            skipSetup
+        } else if case .over = session.phase {
+            // Bleibt in Reichweite, auch wenn der Coach nach der Partie noch etwas zu sagen hat.
+            if !typeSize.isAccessibilitySize {
+                evaluate
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .bottomBar()
+            }
+        } else if !session.isEnded {
+            tools
+        }
+    }
 
     private var tools: some View {
         HStack(spacing: 8) {
