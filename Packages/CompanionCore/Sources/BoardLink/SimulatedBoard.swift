@@ -8,6 +8,8 @@ public final class SimulatedBoard: BoardConnection {
     private struct State {
         var placement: Placement
         var isConnected = false
+        /// Zählt Verbinden und Trennen, damit eine abgebrochene Suche nicht doch noch verbindet.
+        var attempt = 0
         var ledPatterns: [LEDPattern] = []
         var tones: [BoardTone] = []
         var recordings: [BoardRecording]
@@ -17,9 +19,11 @@ public final class SimulatedBoard: BoardConnection {
     public let events: AsyncStream<BoardEvent>
     private let continuation: AsyncStream<BoardEvent>.Continuation
     private let state: Mutex<State>
+    private let searchTime: Duration
 
-    /// `recordings`: Speicher des Bretts, die neueste Partie zuletzt.
-    public init(placement: Placement = .start, recordings: [BoardRecording] = []) {
+    /// `recordings`: Speicher des Bretts, die neueste Partie zuletzt. `searchTime`: So lange dauert es, bis das Brett gefunden ist.
+    public init(placement: Placement = .start, recordings: [BoardRecording] = [], searchTime: Duration = .zero) {
+        self.searchTime = searchTime
         (events, continuation) = AsyncStream.makeStream(of: BoardEvent.self)
         state = Mutex(State(placement: placement, recordings: recordings))
     }
@@ -30,7 +34,14 @@ public final class SimulatedBoard: BoardConnection {
     public var leds: LEDPattern { ledPatterns.last ?? .off }
 
     public func connect() async {
+        let attempt = state.withLock {
+            $0.attempt += 1
+            if searchTime > .zero { continuation.yield(.state(.scanning)) }
+            return $0.attempt
+        }
+        if searchTime > .zero { try? await Task.sleep(for: searchTime) }
         state.withLock {
+            guard $0.attempt == attempt else { return }
             $0.isConnected = true
             continuation.yield(.state(.connected(name: Self.name)))
             continuation.yield(.placement($0.placement))
@@ -40,8 +51,17 @@ public final class SimulatedBoard: BoardConnection {
 
     public func disconnect() async {
         state.withLock {
+            $0.attempt += 1
             $0.isConnected = false
             continuation.yield(.state(.disconnected))
+        }
+    }
+
+    /// Die Verbindung reißt ungewollt ab. `connect` stellt sie wieder her.
+    public func loseConnection() {
+        state.withLock {
+            $0.isConnected = false
+            continuation.yield(.state(.reconnecting(name: Self.name)))
         }
     }
 
