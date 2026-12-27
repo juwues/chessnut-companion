@@ -48,6 +48,7 @@ public final class BoardHub {
     @ObservationIgnored private var guided: Set<Square> = []
     @ObservationIgnored private var advice: ChessMove?
     @ObservationIgnored private var onMove: ((ChessMove) -> Void)?
+    @ObservationIgnored private var onTakeBack: (() -> Void)?
     @ObservationIgnored private var onSetup: ((_ isNeeded: Bool) -> Void)?
     /// Gerade verbunden: So viele Felder darf die erste gemeldete Stellung abweichen, ohne dass aufgebaut werden muss.
     @ObservationIgnored private var setupTolerance: Int?
@@ -83,10 +84,14 @@ public final class BoardHub {
 
     /// Ordnet das Brett einer Partie zu, auch wenn noch keins verbunden ist. `onMove` meldet Züge, die auf dem Brett gespielt wurden,
     /// `onSetup`, dass die Stellung erst aufgebaut werden muss, und danach, dass sie steht oder das Brett getrennt ist.
-    public func attach(_ game: ChessGame, playerSide: Side?, onSetup: ((_ isNeeded: Bool) -> Void)? = nil, onMove: @escaping (ChessMove) -> Void) {
+    /// `onTakeBack` meldet einen zurückgestellten Zug. Ohne Angabe gilt Zurückstellen als Abweichung.
+    public func attach(_ game: ChessGame, playerSide: Side?, onSetup: ((_ isNeeded: Bool) -> Void)? = nil, onTakeBack: (() -> Void)? = nil,
+                       onMove: @escaping (ChessMove) -> Void) {
         endSelfTest()
         self.onMove = onMove
         self.onSetup = onSetup
+        self.onTakeBack = onTakeBack
+        synchronizer.allowsTakeBack = onTakeBack != nil
         attached = (game, playerSide)
         // Das Brett meldet sich nur bei Änderungen, also die bekannte Stellung gleich mitgeben.
         guard state.isConnected, let placement else { return }
@@ -122,6 +127,7 @@ public final class BoardHub {
         isShowingAdvice = false
         onMove = nil
         onSetup = nil
+        onTakeBack = nil
         isSettingUp = false
         timer?.cancel()
         let settings = synchronizer.settings
@@ -231,7 +237,7 @@ public final class BoardHub {
     }
 
     private func apply(_ outputs: [BoardSyncOutput]) {
-        var moves: [ChessMove] = [], hasNewPattern = false
+        var moves: [ChessMove] = [], hasNewPattern = false, isTakenBack = false
         let before = status
         for output in outputs {
             switch output {
@@ -240,6 +246,7 @@ public final class BoardHub {
                 guided = synchronizer.isFlipped ? Set(pattern.squares.map(\.rotated)) : pattern.squares
                 hasNewPattern = true
             case .playerMove(let move): moves.append(move)
+            case .takeBack: isTakenBack = true
             }
         }
         // Vor der ersten Brettmeldung weiß der Abgleich noch nichts über die Drehung.
@@ -250,6 +257,7 @@ public final class BoardHub {
         scheduleTick()
         if synchronizer.hasMatched { endSetup() }
         for move in moves { onMove?(move) }
+        if isTakenBack { onTakeBack?() }
     }
 
     private func light(isForced: Bool = false) {

@@ -9,6 +9,8 @@ public struct BoardSynchronizer: Sendable {
     }
 
     public var settings: Settings
+    /// Zurückstellen nimmt den letzten Zug zurück. Sonst gilt es als Abweichung.
+    public var allowsTakeBack = false
     public private(set) var status: BoardSyncStatus = .inSync
     public private(set) var isFlipped = false
 
@@ -84,13 +86,7 @@ public struct BoardSynchronizer: Sendable {
         if isExtension {
             for move in newMoves.dropFirst(oldMoves.count) { standIns = Self.moved(standIns, by: move) }
         } else if isTakeback {
-            for move in oldMoves.dropFirst(newMoves.count).reversed() {
-                if move.promotion != nil {
-                    standIns.remove(move.to)
-                } else if standIns.remove(move.to) != nil {
-                    standIns.insert(move.from)
-                }
-            }
+            for move in oldMoves.dropFirst(newMoves.count).reversed() { standIns = Self.takenBack(standIns, move) }
         } else {
             // Wird eine Partie fortgesetzt, darf für jede frühere Umwandlung weiter ein Bauer stehen.
             // Für den letzten Zug gilt das erst nach der Ruhezeit, siehe `evaluate`.
@@ -176,6 +172,11 @@ public struct BoardSynchronizer: Sendable {
             mustSync = false
             if case .executeOpponentMove = status { show(.inSync, [], into: &outputs) }
         }
+        if isTakenBack(board, game) {
+            show(.inSync, [], into: &outputs)
+            outputs.append(.takeBack)
+            return outputs
+        }
 
         let isUsersTurn = pending == nil && (playerSide == nil || playerSide == game.sideToMove)
         var missingIsFine = false
@@ -202,7 +203,10 @@ public struct BoardSynchronizer: Sendable {
                     }
                 }
             }
-            if playerSide == nil, seenInSync, let move = answeredMove(board, game, legal) {
+            // Die Figur in der Hand geht vor: Könnte der Gegner auf einem ihrer Zielfelder schlagen, sähe ihr leeres Feld
+            // sonst so aus, als hätte sie dorthin gezogen und würde gerade geschlagen.
+            let inHand = seenInSync ? lift(board, game, legal, standIns) : nil
+            if playerSide == nil, seenInSync, inHand == nil, let move = answeredMove(board, game, legal) {
                 report(move, into: &outputs)
                 return outputs
             }
@@ -214,8 +218,8 @@ public struct BoardSynchronizer: Sendable {
                 }
                 return outputs
             }
-            if seenInSync, let lift = lift(board, game, legal, standIns) {
-                if case .piece(let square) = lift {
+            if let inHand {
+                if case .piece(let square) = inHand {
                     let targets = Set(legal.filter { $0.from == square }.map(\.to)).sorted()
                     show(.lifted(square, targets: targets), settings.showLegalTargets ? Set(targets) : [], into: &outputs)
                     return outputs
@@ -307,6 +311,19 @@ public struct BoardSynchronizer: Sendable {
         guard move.promotion == nil else { return result }
         if result.remove(move.from) != nil { result.insert(move.to) } else { result.remove(move.to) }
         return result
+    }
+
+    private static func takenBack(_ standIns: Set<Square>, _ move: ChessMove) -> Set<Square> {
+        var result = standIns
+        if result.remove(move.to) != nil, move.promotion == nil { result.insert(move.from) }
+        return result
+    }
+
+    /// Das Brett zeigte den letzten Zug schon und steht jetzt wieder wie davor. Es muss ein Zug sein, den hier ein Mensch gemacht hat.
+    private func isTakenBack(_ board: Placement, _ game: ChessGame) -> Bool {
+        guard allowsTakeBack, seenInSync, !isSettingUp, !game.isOver, let last = game.lastMove,
+              playerSide == nil || playerSide == last.side, let before = Placement(fen: last.fenBefore) else { return false }
+        return matches(board, before, Self.takenBack(standIns, last.move))
     }
 
     private static func placement(after move: ChessMove, in game: ChessGame) -> Placement? {
