@@ -184,7 +184,7 @@ struct WindowMessage: View {
 
 extension Button {
     /// Hauptaktion am unteren Rand eines Fensters.
-    func windowAction() -> some View {
+    @MainActor func windowAction() -> some View {
         buttonStyle(.primary)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
