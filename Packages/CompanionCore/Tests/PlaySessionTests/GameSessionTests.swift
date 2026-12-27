@@ -182,8 +182,12 @@ private actor ScriptedOpponent: MoveProvider {
     @Test func instructions() throws {
         let game = try ChessGame(moves: Self.moves.map { ChessMove(uci: $0)! })
         #expect(BoardGuide.setupText(for: .inSync, on: .empty, game: game) == "Stell die gezeigte Stellung auf, noch 32 Felder")
-        #expect(BoardGuide.setupText(for: .inSync, on: .start, game: game) == "Stell die gezeigte Stellung auf")
-        #expect(BoardGuide.setupText(for: .mismatch([Square("e4")!, Square("e2")!]), on: .start, game: game)
+        #expect(BoardGuide.setupText(for: .inSync, on: .start, game: game) == "Stell die gezeigte Stellung auf, noch 6 Felder")
+        #expect(BoardGuide.setupText(for: .inSync, on: nil, game: game) == "Stell die gezeigte Stellung auf")
+        var almost = game.placement
+        almost[Square("e4")!] = nil
+        almost[Square("e2")!] = Piece(.white, .pawn)
+        #expect(BoardGuide.setupText(for: .mismatch([Square("e4")!, Square("e2")!]), on: almost, game: game)
             == "Auf e4 gehört der weiße Bauer, dazu 1 weiteres Feld")
     }
 }

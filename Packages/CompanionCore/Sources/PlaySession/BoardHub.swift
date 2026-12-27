@@ -81,11 +81,18 @@ public final class BoardHub {
         endSelfTest()
         self.onMove = onMove
         self.onSetup = onSetup
-        update(game, playerSide: playerSide)
+        attached = (game, playerSide)
         // Das Brett meldet sich nur bei Änderungen, also die bekannte Stellung gleich mitgeben.
         guard state.isConnected, let placement else { return }
-        checkSetup(tolerance: 0)
+        meet(placement, tolerance: 0)
+    }
+
+    /// Partie und Brett treffen aufeinander. Erst das Brett, sonst hielte der Abgleich den letzten Zug kurz für nicht ausgeführt.
+    private func meet(_ placement: Placement, tolerance: Int) {
+        guard let attached else { return }
+        checkSetup(tolerance: tolerance)
         apply(synchronizer.board(placement, now: .now))
+        apply(synchronizer.update(game: attached.game, playerSide: attached.side, now: .now))
     }
 
     public func update(_ game: ChessGame, playerSide: Side?) {
@@ -117,7 +124,7 @@ public final class BoardHub {
         let wrong = min(placement.differences(to: target.placement).count, placement.rotated.differences(to: target.placement).count)
         guard wrong > tolerance else { return }
         isSettingUp = true
-        synchronizer.requireMatch()
+        synchronizer.beginSetup()
         onSetup?(true)
     }
 
@@ -176,9 +183,8 @@ public final class BoardHub {
             if !wasConnected, new.isConnected {
                 // Nach einem Abbruch kann am Brett schon weitergezogen worden sein. Mehr als vier Felder ändert ein Zug nie.
                 setupTolerance = isReturning && !isSettingUp ? 4 : 0
-                guard let attached else { return }
+                guard attached != nil else { return }
                 apply(synchronizer.reset())
-                apply(synchronizer.update(game: attached.game, playerSide: attached.side, now: .now))
                 // Nach dem Verbinden kennt das Brett sein letztes LED-Muster nicht mehr.
                 sendLEDs(rotated: synchronizer.isFlipped)
             }
@@ -189,11 +195,15 @@ public final class BoardHub {
             }
         case .placement(let new):
             placement = new
-            if let tolerance = setupTolerance {
-                setupTolerance = nil
-                checkSetup(tolerance: tolerance)
+            let tolerance = setupTolerance
+            setupTolerance = nil
+            if attached == nil {
+                detectRotation(new)
+            } else if let tolerance {
+                meet(new, tolerance: tolerance)
+            } else {
+                apply(synchronizer.board(new, now: .now))
             }
-            if attached != nil { apply(synchronizer.board(new, now: .now)) } else { detectRotation(new) }
         case .battery(let percent, let isCharging):
             battery = (percent, isCharging)
         case .storedGames(let count):

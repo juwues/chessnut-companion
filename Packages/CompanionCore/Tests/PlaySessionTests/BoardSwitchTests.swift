@@ -120,6 +120,18 @@ private func placement(_ moves: String) throws -> Placement {
         session.pause()
     }
 
+    /// Gleich leuchten alle falschen Felder und nicht erst nur der letzte Zug, auch während man eine Figur versetzt.
+    @Test func allWrongSquaresLightUpSteadily() async throws {
+        let session = try start("e2e4 e7e5 g1f3")
+        await connect()
+        await eventually("etwas leuchtet") { !board.leds.squares.isEmpty }
+        move("e2e4")
+        try await Task.sleep(for: .milliseconds(500))
+        let all = Set(["e2", "e4", "e7", "e5", "g1", "f3"].map { Square($0)! }), rest = all.subtracting([Square("e2")!, Square("e4")!])
+        #expect(board.ledPatterns.map(\.squares).filter { !$0.isEmpty } == [all, rest])
+        session.pause()
+    }
+
     @Test(arguments: [true, false])
     func disconnectingContinuesOnScreen(whileSettingUp: Bool) async throws {
         if !whileSettingUp { board.set(try placement("e2e4 e7e5")) }

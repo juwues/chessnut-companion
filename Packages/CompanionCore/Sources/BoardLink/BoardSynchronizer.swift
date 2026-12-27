@@ -31,6 +31,7 @@ public struct BoardSynchronizer: Sendable {
     /// Nach Rücknahme oder neuer Partie zählt ein Zug erst, wenn das Brett einmal gepasst hat.
     private var mustSync = false
     private var seenInSync = false
+    private var isSettingUp = false
     /// Zug, den das Brett gerade gemeldet hat und der noch nicht in der Partie steht.
     private var reported: ChessMove?
     /// Felder, auf denen ein Bauer als Umwandlungsfigur gilt.
@@ -64,7 +65,7 @@ public struct BoardSynchronizer: Sendable {
             if pending.move.promotion == nil { self.pending = nil }
         }
         // Kam der Zug gerade vom Brett, ist nichts nachzuziehen, auch wenn die Antwort schon in der Hand liegt.
-        if let pending, !cameFromBoard {
+        if let pending, !cameFromBoard, !isSettingUp {
             show(.executeOpponentMove(pending.move), guide(pending), into: &outputs)
         } else if case .executeOpponentMove = status {
             show(.inSync, [], into: &outputs)
@@ -127,8 +128,8 @@ public struct BoardSynchronizer: Sendable {
         return due && settleDeadline == nil ? evaluate(now: now) : []
     }
 
-    /// Vorerst zählt kein Zug vom Brett, bis es einmal die Stellung der Partie gezeigt hat.
-    public mutating func requireMatch() { mustSync = true }
+    /// Die Stellung wird erst aufgebaut. Bis sie einmal steht, zählt kein Zug vom Brett, und alle falschen Felder gelten gleich viel.
+    public mutating func beginSetup() { isSettingUp = true }
 
     public mutating func reset() -> [BoardSyncOutput] {
         raw = nil
@@ -178,7 +179,7 @@ public struct BoardSynchronizer: Sendable {
 
         let isUsersTurn = pending == nil && (playerSide == nil || playerSide == game.sideToMove)
         var missingIsFine = false
-        if isUsersTurn, !mustSync, !game.isOver {
+        if isUsersTurn, !mustSync, !isSettingUp, !game.isOver {
             if reported != nil { return outputs }
             let legal = game.legalMoves
             for move in legal {
@@ -226,12 +227,12 @@ public struct BoardSynchronizer: Sendable {
         }
 
         let wrong = differences(board, target, standIns)
-        if let pending, !rested || Set(wrong).isSubset(of: affectedSquares(pending, game)) {
+        if let pending, !rested && !isSettingUp || Set(wrong).isSubset(of: affectedSquares(pending, game)) {
             show(.executeOpponentMove(pending.move), guide(pending), into: &outputs)
             if !rested { restDeadline = lastChange + Self.restTime }
         } else if missingIsFine {
             return outputs
-        } else if rested {
+        } else if rested || isSettingUp {
             show(.mismatch(wrong), Set(wrong), into: &outputs)
         } else {
             if case .mismatch = status { show(.mismatch(wrong), Set(wrong), into: &outputs) }
@@ -244,6 +245,7 @@ public struct BoardSynchronizer: Sendable {
         pending = nil
         pendingSeen = false
         mustSync = false
+        isSettingUp = false
         seenInSync = true
         reported = nil
         show(.inSync, [], into: &outputs)

@@ -24,6 +24,7 @@ struct GameView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Auf jedem iPhone genau im Querformat.
     private var isLandscape: Bool { verticalSizeClass == .compact }
@@ -237,7 +238,7 @@ struct GameView: View {
         case .connected, .reconnecting:
             Button { model.disconnectBoard() } label: {
                 Text("Brett trennen")
-                Text("und auf dem Bildschirm weiterspielen")
+                Text("und in der App weiterspielen")
                 Image(systemName: "iphone")
             }
         default:
@@ -363,9 +364,10 @@ struct GameView: View {
                     .accessibilityIdentifier("brettanweisung")
             }
         case .reconnecting:
-            HStack(spacing: 12) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 Text("Brett getrennt, verbinde neu").font(.subheadline).foregroundStyle(Color.led)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 // Beim Aufstellen steht dieser Weg schon in der Leiste unten.
                 if !session.isEnded, session.phase != .settingUp { Button("Ohne Brett weiter") { model.disconnectBoard() }.buttonStyle(.compact) }
             }
