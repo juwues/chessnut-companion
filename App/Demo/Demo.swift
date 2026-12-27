@@ -10,7 +10,7 @@ import PlaySession
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. Mit `-getrennt` verbindet man es erst in der App.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -19,6 +19,7 @@ struct Demo {
     var showsIntro = false
     var hasClaudeKey = false
     var hasStoredGames = false
+    var isDisconnected = false
     var hasBrokenGame = false
     var lichess: DemoLichess?
     var secondsLeft: Double?
@@ -38,7 +39,7 @@ struct Demo {
         let secondsLeft = arguments.firstIndex(of: "-restzeit").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil }
         return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
-                    hasStoredGames: arguments.contains("-speicher"), hasBrokenGame: arguments.contains("-unlesbar"),
+                    hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasBrokenGame: arguments.contains("-unlesbar"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft)
     }
 
@@ -46,11 +47,11 @@ struct Demo {
         let defaults = UserDefaults(suiteName: "demo") ?? .standard
         defaults.removePersistentDomain(forName: "demo")
         let settings = AppSettings(defaults: defaults)
-        settings.remembersBoard = !boardMoves.isEmpty || hasStoredGames
+        settings.remembersBoard = (!boardMoves.isEmpty || hasStoredGames) && !isDisconnected
         settings.hasSeenIntro = !showsIntro
         if lichess != nil { settings.lichessName = DemoLichess.userName }
         if isLight { settings.appearance = .light }
-        let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [])
+        let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [], searchTime: isDisconnected ? .seconds(8) : .zero)
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         if hasBrokenGame {
             let games = folder.appending(path: "Games")
@@ -66,7 +67,7 @@ struct Demo {
         model.onGameStart = { [boardMoves] in
             Task {
                 for move in boardMoves {
-                    guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+                    repeat { guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return } } while !model.hub.state.isConnected
                     board.move(from: move.from, to: move.to)
                 }
             }
@@ -121,9 +122,17 @@ private struct DemoCoach: ChessCoach {
         LocalCoach.report(for: game, review: review, player: player)
     }
 
-    func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage {
-        CoachMessage(text: "Dein König steht noch auf e8, und die d-Linie gehört Weiß. Deshalb zählt hier jeder Entwicklungszug mehr als ein Bauer.",
-                     annotation: BoardAnnotation(marks: Square("e8").map { [.init(square: $0, tone: .bad)] } ?? []))
+    func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage {
+        try await Task.sleep(for: .seconds(1))
+        return switch question {
+        case .warningSign:
+            CoachMessage(text: "Dein König stand noch in der Mitte, und die Linien vor ihm waren offen. Frag dich in solchen Stellungen vor jedem Zug: Welches Schach kann mein Gegner als Nächstes geben?")
+        case .opponentIdea:
+            CoachMessage(text: "Dein Gegner will schnell alle Figuren ins Spiel bringen und deinen König in der Mitte angreifen. Achte deshalb auf die offenen Linien vor ihm.")
+        case .keyPoint:
+            CoachMessage(text: "Bring zuerst deinen König in Sicherheit. Dafür muss der Läufer neben ihm ins Spiel, dann ist der Weg für die Rochade frei.",
+                         annotation: BoardAnnotation(marks: Square("e8").map { [.init(square: $0, tone: .neutral)] } ?? []))
+        }
     }
 }
 #endif

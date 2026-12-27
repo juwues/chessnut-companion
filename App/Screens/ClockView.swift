@@ -49,7 +49,7 @@ struct ClockView: View {
             }
         } else if let talk = session.talk, let teaser = talk.teaser {
             HStack(spacing: 8) {
-                CoachFigure(size: 44, mood: .concerned)
+                CoachFigure(mood: .concerned)
                 // Zu zweit muss klar sein, wer gemeint ist.
                 Text(session.isTwoPlayer ? "Für \(session.name(of: talk.side)): \(teaser)" : teaser).font(.subheadline).lineLimit(3).minimumScaleFactor(0.8)
                 Button("Ansehen") {

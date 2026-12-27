@@ -11,12 +11,7 @@ struct SettingsView: View {
             Section {
                 BoardStatusRow().fullSeparator()
                 if model.hub.state.isConnected {
-                    Button("Trennen") {
-                        settings.remembersBoard = false
-                        model.hub.disconnect()
-                    }
-                    .buttonStyle(.compact)
-                    .fullSeparator()
+                    Button("Trennen") { model.disconnectBoard() }.buttonStyle(.compact).fullSeparator()
                 }
                 Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
                     .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
@@ -130,7 +125,7 @@ struct CoachSettingsView: View {
                 }
                 if let problem { Text(problem).foregroundStyle(Color.inkMuted) }
             } header: { SettingsHeader("Erweiterte Intelligenz") } footer: {
-                SettingsNote("Claude erklärt kniffligere Stellungen, bespricht ganze Partien und beantwortet deine Fragen. Dein Zugang bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge, Bewertungen und deine Fragen.")
+                SettingsNote("Claude erklärt kniffligere Stellungen, bespricht ganze Partien und beantwortet Fragen zu einzelnen Zügen. Dein Zugang bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab. Übertragen werden nur Züge, Bewertungen und die angetippte Frage.")
             }
         }
     }

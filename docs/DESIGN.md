@@ -12,7 +12,7 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 
 ## Nicht erlaubt
 
-Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, Rahmen mit farbiger Kante links, Großbuchstaben-Labels über jeder Überschrift, erfundene Kennzahlen, Marketingtexte in der App, „KI-gestützt“.
+Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, Rahmen mit farbiger Kante links, Großbuchstaben-Labels über jeder Überschrift, Mittelpunkte als Trenner („Zug 14, Lxd5“ mit Komma, sonst Halbgeviertstrich), erfundene Kennzahlen, Marketingtexte in der App, „KI-gestützt“.
 
 ## Werte
 
@@ -28,6 +28,7 @@ Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, 
 | Tippbar (Schrift, dazu dieselbe Farbe mit 14 % als Tönung) | `#A9D09B` | `#35682F` |
 | Kräftige Linie für Markierungen | `#6E6B75` | `#8A857A` |
 | Eingeschaltet, ausgewählt | `#4B7F44`, gewölbt `#4F8447` nach `#3F7037` | gleich |
+| Grund des Coachs, helles Holz | `#E2C79A` | gleich |
 | LED (als Text) | `#FFB23E` | `#8F5600` |
 | Feld hell / dunkel | `#E9E4D4` / `#7A9270` | gleich |
 | Gut | `#8DB580` | `#3B7035` |
@@ -63,9 +64,9 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 `.bordered` und `.tint(Color.ink)` an Schaltern und Reglern nicht verwenden, sie verlieren hell oder dunkel den Kontrast.
 
-**Coach-Figur:** ein Springer mit Gesicht, als eigene Zeichnung in vier Stimmungen (ruhig, denkt, freut sich, besorgt). Klein neben Hinweisen, mittelgroß, wenn der Coach durch die Partie führt, groß nur, wenn der Coach im Mittelpunkt steht. Sie erscheint nur, wo der Coach etwas sagt, und nimmt nie dem Brett oder der Bedienung den Platz.
+**Coach-Figur:** ein Springer mit Gesicht in vier Stimmungen (ruhig, denkt, freut sich, besorgt), als Avatar auf rundem Grund aus hellem Holz. Der Kreis schneidet ihn unten ab, oben ragt nur das Ohr heraus und zeigt die Stimmung mit: gespitzt oder angelegt. Neben jeder Sprechblase ist er gleich groß (44), nur wo er im Mittelpunkt steht, größer (72). Sie erscheint nur, wo der Coach etwas sagt, und nimmt nie dem Brett oder der Bedienung den Platz.
 
-**Gespräch:** wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Tippt man auf eine Frage, wird sie an Ort und Stelle zur eigenen Nachricht. Ausnahme ist die laufende Partie: Dort bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
+**Gespräch:** wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Er schreibt nicht, sondern tippt kurze, feste Fragen an, höchstens drei auf einmal und nur solche, die zum Zug passen. Eine angetippte Frage wird an Ort und Stelle zur eigenen Nachricht, die Antwort erscheint direkt darunter, die übrigen Fragen bleiben stehen. Ausnahme ist die laufende Partie: Dort bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
 
 **Sprache:** ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund. Was ein Knopf erst beantwortet, steht nicht schon im Text darüber.
 
@@ -75,7 +76,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 Mit „Bewegung reduzieren“ wird überblendet.
 
-Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Texte, Symbole, Zahlen und die Coach-Figur darin bewegen sich nicht für sich. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
+Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch der Coach hält still; nur seine Miene regt sich, wenn sie etwas zu sagen hat, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
 
 | Moment | Bewegung |
 | --- | --- |
@@ -84,6 +85,8 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Einführung öffnen, schließen | Das Fenster blendet als Ganzes ein und aus und wächst dabei kaum merklich, die App dahinter wird dunkler und wieder hell |
 | Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
 | Frage angetippt | Der Knopf färbt sich zur Nachricht, die Karte fährt hoch, bis die ganze Antwort zu lesen ist |
+| Der Coach ändert seine Stimmung | Er kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue. Bleibt die Stimmung gleich, regt sich nichts |
+| Der Coach überlegt | Sein Blick wandert ab und zu, solange er rechnet oder auf eine Antwort wartet |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |
 
 ## Bildschirme
@@ -91,12 +94,12 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 - **Einführung:** großes schwebendes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen. Es ist kein Sheet und lässt sich nicht wegziehen, „Intro überspringen“ schließt es. Fünf Seiten zeigen je eine Fähigkeit: oben gut zur Hälfte ein Bild auf Filz, darunter Titel und zwei kurze Sätze. Die Bilder bestehen aus echten Bausteinen der App, keine Symbole und keine Sammelbilder. Die letzte Seite richtet ein: Brett, Spielstärke, Engine mit ihrer Wirkung auf das Spiel, Live-Coach, Lichess, zwischen festen Leisten oben und unten, alles freiwillig und schon so vorgewählt, dass es für Gelegenheitsspieler passt (Maia 3, „Ab und zu“, Live-Coach an). „Fertig“ schließt nur, die erste Partie beginnt wie jede andere auf der Startseite. Es steht dort bewusst zweimal: Der Knopf oben rechts bleibt, weil man ihn von den Seiten davor an dieser Stelle kennt. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Seite, statt den Weg zu verlängern.
 - **Start:** Brettstatus (ohne Brett nur „Brett verbinden“, verbunden Name und Akku), Brettbild mit letzter Stellung, Hauptaktion „Weiterspielen“ bzw. „Neue Partie“, darunter letzte Partien.
 - **Neue Partie:** zwei Kacheln „Gegen Computer“ und „Zu zweit“. Zu zweit folgt die Wahl „Am selben Brett“ oder „Online“. Am selben Brett kommen nur Farbe, Bedenkzeit und Live-Coach, online Freund (mit Namen und Farbe) oder Zufallsgegner, Bedenkzeit und „Gewertet“. Herausforderungen an dich stehen darüber. Während des Wartens steht an der Stelle der Hauptaktion, worauf, daneben „Abbrechen“. Gegen den Computer: Stärke in Worten mit einem Satz zur Wirkung, darunter die Elo-Zahl (antippen und genau eingeben) und der Regler, Farbe (Weiß, Zufall, Schwarz), Bedenkzeit und Engine als je eine Zeile, Hauptaktion. Vorgewählt ist die Engine aus den Einstellungen; ein Wechsel gilt nur für diese Partie.
-- **Partie:** Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann. Zu zweit heißen die Seiten „Weiß“ und „Schwarz“ statt „Du“ und „Gegner“, weil beide auf denselben Bildschirm schauen. Die Übergabe zwischen Mensch und Computer steht unter „Mehr“. Online stehen unten „Aufgeben“ (anfangs „Abbrechen“), „Remis anbieten“ und „Drehen“; an der Stelle des Coachs erscheint, was der Gegner vorschlägt oder ob die Verbindung fehlt.
+- **Partie:** Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Brett drehen, Mehr). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Braucht sie Platz, wird das Brett kleiner, statt aus dem Bild zu rutschen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann. Zu zweit heißen die Seiten „Weiß“ und „Schwarz“ statt „Du“ und „Gegner“, weil beide auf denselben Bildschirm schauen. Die Übergabe zwischen Mensch und Computer steht unter „Mehr“, ebenso „Brett verbinden“ und „Brett trennen“. Was die Verbindung gerade macht und wie die Figuren zu stellen sind, steht direkt unter dem Brett. Online stehen unten „Aufgeben“ (anfangs „Abbrechen“), „Remis anbieten“ und „Drehen“; an der Stelle des Coachs erscheint, was der Gegner vorschlägt oder ob die Verbindung fehlt.
 - **Schachuhr, Partie im Querformat:** zwei gleich große Flächen, die laufende grün gefüllt, in den letzten 30 Sekunden rot. Ziffern so groß wie möglich, auf beiden Seiten gleich. Ist die Zeit einer Seite um, bleibt ihre Fläche rot. Darunter eine Zeile mit dem, was gerade zu tun ist, und die Werkzeuge Zum Brett, Anhalten, Tauschen. Kein Brett.
 - **Computer spielt weiter:** Fenster aus denselben Bausteinen wie „Neue Partie“: für wen, Stärke, Engine als Zeile, Hauptaktion.
 - **Auswertung, Übersicht:** Coach-Figur mit Fazit, Vergleich „Du“ und „Gegner“, darunter Details mit Engine und Spielstärke, zwei Wege: „Mit dem Coach durchgehen“ (Hauptaktion) und „Vollständige Analyse“. Zu zweit steht darüber „Der Coach spricht mit“ und die Wahl zwischen Weiß und Schwarz.
-- **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, „Was wäre besser gewesen?“ als Frage des Nutzers. Anfang und Ende ohne Brett mit großer Figur. Keine Zugtabelle.
-- **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“, Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
+- **Auswertung, mit dem Coach:** Brett, Zug in Worten, Sprechblase, darunter die Fragen des Nutzers, „Was wäre besser gewesen?“ zuerst. Anfang und Ende ohne Brett mit großer Figur und ohne Fragen. Keine Zugtabelle.
+- **Auswertung, vollständig:** Brett, gezeigter Zug mit Einstufung und Begründung, „Coach dazuholen“ (mit denselben Fragen), Verlauf der Gewinnchance, Tabelle aller Züge mit Kürzeln.
 - Beide Analysen haben unten dieselbe Leiste: „Zurück“ und „Nächstes Highlight“, am Anfang „Erstes Highlight“. Keine Pfeiltasten. Nur die vollständige Analyse hat dazu den Schalter „Nur Highlights“ (Standard an), ohne ihn heißt es „Nächster Zug“ bzw. „Erster Zug“. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
 - **Partien vom Brett:** Fenster mit einem Satz zur Lage und einer Hauptaktion. Geladen wird die neueste Partie, auf dem Brett bleibt sie liegen. Liegen dort mehrere, gibt es den Schalter „Ältere Partien laden“ (immer erst aus) mit dem Hinweis, dass die jüngeren dafür vom Brett gelöscht werden. Während der Übertragung bleibt es offen. Geladene Partien führen direkt zur Auswertung. Auf der Startseite steht der Weg dorthin nur, wenn etwas Neues auf dem Brett liegt, unter „Partien“ immer.
 - **Partien:** Liste nach Monat, zuletzt gespielte zuerst. Unterbrochene sind gekennzeichnet und öffnen das Brett, beendete die Auswertung. Löschen durch Wischen nach links, auf der Startseite durch langes Drücken.

@@ -83,7 +83,6 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 }
                 .scrollPosition($position)
                 .scrollTargetBehavior(DrawerSnap(travel: travel))
-                .scrollDismissesKeyboard(.interactively)
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { offset = $1 }
                 .onScrollPhaseChange { last, phase in
                     // Fängt auf, was ohne Schwung zwischen beiden Lagen stehen bleibt. Eigene Fahrten bleiben ungestört.

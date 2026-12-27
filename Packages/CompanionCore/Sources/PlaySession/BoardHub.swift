@@ -20,6 +20,8 @@ public final class BoardHub {
     /// Figuren stehen um 180° gedreht zur Beschriftung des Bretts. Bleibt auch nach der Partie bekannt.
     public private(set) var isRotated = false
     public private(set) var status: BoardSyncStatus = .inSync
+    /// Eine begonnene Partie steht nach dem Verbinden oder Öffnen noch nicht auf dem Brett. Bis dahin zählen Züge dort nicht.
+    public private(set) var isSettingUp = false
     /// Leuchtende Felder in Partiekoordinaten, für die Anzeige auf dem Bildschirm.
     public private(set) var litSquares: Set<Square> = []
 
@@ -40,7 +42,9 @@ public final class BoardHub {
     private var synchronizer = BoardSynchronizer()
     private var attached: (game: ChessGame, side: Side?)?
     @ObservationIgnored private var onMove: ((ChessMove) -> Void)?
-    @ObservationIgnored private var onMatch: (() -> Void)?
+    @ObservationIgnored private var onSetup: ((_ isNeeded: Bool) -> Void)?
+    /// Gerade verbunden: So viele Felder darf die erste gemeldete Stellung abweichen, ohne dass aufgebaut werden muss.
+    @ObservationIgnored private var setupTolerance: Int?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var blinker: Task<Void, Never>?
@@ -71,24 +75,29 @@ public final class BoardHub {
     func readNewestGame() async throws(BoardStorageError) -> BoardRecording? { try await connection.readNewestGame() }
     func deleteNewestGame() async throws(BoardStorageError) { try await connection.deleteNewestGame() }
 
-    /// Steht genau diese Stellung auf dem Brett, egal wie herum?
-    public func shows(_ game: ChessGame) -> Bool {
-        placement == game.placement || placement?.rotated == game.placement
-    }
-
-    /// Verbindet das Brett mit einer Partie. `onMove` meldet Züge, die auf dem Brett gespielt wurden,
-    /// `onMatch`, dass die Stellung auf dem Brett zur Partie passt, auch mehrfach.
-    public func attach(_ game: ChessGame, playerSide: Side?, onMatch: (() -> Void)? = nil, onMove: @escaping (ChessMove) -> Void) {
+    /// Ordnet das Brett einer Partie zu, auch wenn noch keins verbunden ist. `onMove` meldet Züge, die auf dem Brett gespielt wurden,
+    /// `onSetup`, dass die Stellung erst aufgebaut werden muss, und danach, dass sie steht oder das Brett getrennt ist.
+    public func attach(_ game: ChessGame, playerSide: Side?, onSetup: ((_ isNeeded: Bool) -> Void)? = nil, onMove: @escaping (ChessMove) -> Void) {
         endSelfTest()
         self.onMove = onMove
-        self.onMatch = onMatch
-        update(game, playerSide: playerSide)
+        self.onSetup = onSetup
+        attached = (game, playerSide)
         // Das Brett meldet sich nur bei Änderungen, also die bekannte Stellung gleich mitgeben.
-        if state.isConnected, let placement { apply(synchronizer.board(placement, now: .now)) }
+        guard state.isConnected, let placement else { return }
+        meet(placement, tolerance: 0)
+    }
+
+    /// Partie und Brett treffen aufeinander. Erst das Brett, sonst hielte der Abgleich den letzten Zug kurz für nicht ausgeführt.
+    private func meet(_ placement: Placement, tolerance: Int) {
+        guard let attached else { return }
+        checkSetup(tolerance: tolerance)
+        apply(synchronizer.board(placement, now: .now))
+        apply(synchronizer.update(game: attached.game, playerSide: attached.side, now: .now))
     }
 
     public func update(_ game: ChessGame, playerSide: Side?) {
         attached = (game, playerSide)
+        if game.isOver { isSettingUp = false }
         guard state.isConnected else { return }
         apply(synchronizer.update(game: game, playerSide: playerSide, now: .now))
     }
@@ -96,7 +105,8 @@ public final class BoardHub {
     public func detach() {
         attached = nil
         onMove = nil
-        onMatch = nil
+        onSetup = nil
+        isSettingUp = false
         timer?.cancel()
         let settings = synchronizer.settings
         synchronizer = BoardSynchronizer(settings: settings)
@@ -105,6 +115,23 @@ public final class BoardHub {
         announced = nil
         updateBlinking()
         ledQueue?.yield(.off)
+    }
+
+    // MARK: - Aufbauen
+
+    private func checkSetup(tolerance: Int) {
+        guard let target = attached?.game, !target.moves.isEmpty, !target.isOver, let placement else { return }
+        let wrong = min(placement.differences(to: target.placement).count, placement.rotated.differences(to: target.placement).count)
+        guard wrong > tolerance else { return }
+        isSettingUp = true
+        synchronizer.beginSetup()
+        onSetup?(true)
+    }
+
+    private func endSetup() {
+        guard isSettingUp else { return }
+        isSettingUp = false
+        onSetup?(false)
     }
 
     // MARK: - Selbsttest
@@ -143,6 +170,7 @@ public final class BoardHub {
         switch event {
         case .state(let new):
             let wasConnected = state.isConnected
+            let isReturning = if case .reconnecting = state { true } else { false }
             state = new
             if wasConnected, !new.isConnected {
                 endSelfTest()
@@ -151,15 +179,31 @@ public final class BoardHub {
                 placement = nil
                 timer?.cancel()
                 apply(synchronizer.reset())
-            } else if !wasConnected, new.isConnected, let attached {
+            }
+            if !wasConnected, new.isConnected {
+                // Nach einem Abbruch kann am Brett schon weitergezogen worden sein. Mehr als vier Felder ändert ein Zug nie.
+                setupTolerance = isReturning && !isSettingUp ? 4 : 0
+                guard attached != nil else { return }
                 apply(synchronizer.reset())
-                apply(synchronizer.update(game: attached.game, playerSide: attached.side, now: .now))
                 // Nach dem Verbinden kennt das Brett sein letztes LED-Muster nicht mehr.
                 sendLEDs(rotated: synchronizer.isFlipped)
             }
+            // Wer selbst trennt, spielt ohne Brett weiter. Nach einem Abbruch wird weiter aufgebaut.
+            switch new {
+            case .connected, .reconnecting: break
+            default: endSetup()
+            }
         case .placement(let new):
             placement = new
-            if attached != nil { apply(synchronizer.board(new, now: .now)) } else { detectRotation(new) }
+            let tolerance = setupTolerance
+            setupTolerance = nil
+            if attached == nil {
+                detectRotation(new)
+            } else if let tolerance {
+                meet(new, tolerance: tolerance)
+            } else {
+                apply(synchronizer.board(new, now: .now))
+            }
         case .battery(let percent, let isCharging):
             battery = (percent, isCharging)
         case .storedGames(let count):
@@ -186,7 +230,7 @@ public final class BoardHub {
         announce(after: before)
         updateBlinking()
         scheduleTick()
-        if synchronizer.hasMatched { onMatch?() }
+        if synchronizer.hasMatched { endSetup() }
         for move in moves { onMove?(move) }
     }
 
