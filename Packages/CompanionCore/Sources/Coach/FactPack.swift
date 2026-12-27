@@ -74,10 +74,11 @@ struct FactPack {
     // MARK: - Züge
 
     /// Die besten Züge der Seite am Zug, jeder mit Wirkung, Grund und Fortsetzung.
-    mutating func addCandidates(_ evaluation: PositionEvaluation, in game: ChessGame) {
+    /// `after`: der Zug davor, wenn es in der Antwort auch um ihn geht. Schlug er etwas, zählt das zur Bilanz.
+    mutating func addCandidates(_ evaluation: PositionEvaluation, in game: ChessGame, after played: PlayedMove? = nil) {
         guard let best = evaluation.best, let position = ChessGame(fen: game.fen) else { return }
         for (index, line) in evaluation.lines.prefix(3).enumerated() {
-            guard let move = line.pv.first.flatMap(ChessMove.init(uci:)), let told = tell(line.pv, in: position) else { continue }
+            guard let move = line.pv.first.flatMap(ChessMove.init(uci:)), let told = tell(line.pv, in: position, after: played) else { continue }
             positions += told.positions
             let actor = position.sideToMove == player ? "Dein" : "Sein"
             let loss = WinProbability.percent(for: best.score) - WinProbability.percent(for: line.score)
@@ -93,7 +94,7 @@ struct FactPack {
     }
 
     /// Ein gespielter Zug, seine beste Widerlegung und was besser gewesen wäre.
-    mutating func addMistake(_ facts: MoveFacts, revealsBetter: Bool = true, tellsEffect: Bool = true) {
+    mutating func addMistake(_ facts: MoveFacts, tellsEffect: Bool = true) {
         let voice = Voice(isPlayer: facts.side == player)
         let whose = voice.isPlayer ? "Dein" : "Sein"
         add("\n\(whose) gespielter Zug: \(step(facts.move, in: facts.before)) (\(Self.name(facts.judgement)))")
@@ -108,28 +109,11 @@ struct FactPack {
         add("- Vorher: \(standing(facts.scoreBefore, sideToMove: facts.side)). Jetzt: \(standing(facts.scoreAfter, sideToMove: facts.side)).")
         guard let best = facts.best.first, best != facts.move, let told = tell(facts.best.map(\.uci), in: facts.before) else { return }
         positions += told.positions
-        add("Besser gewesen wäre\(revealsBetter ? "" : " (nur für dich, nicht verraten)"): \(step(best, in: facts.before))")
+        add("Besser gewesen wäre (nur für dich, nicht verraten): \(step(best, in: facts.before))")
         let better = self.effects(best, in: facts.before)
         if !better.isEmpty { add("- Wirkung: \(better)") }
         add("- Gesicherter Grund: \(LocalCoach.reason(facts, voice))")
         add("- So wäre es weitergegangen: \(told.text)")
-    }
-
-    /// Ergebnis einer Zugfolge, die das Modell prüfen ließ.
-    mutating func checked(_ moves: [String], then line: EngineLine?, from start: ChessGame) -> String {
-        guard let told = tell(moves, in: start, isComplete: true) else { return "keine Bewertung." }
-        positions += told.positions
-        var result = "Geprüft: \(told.text)"
-        guard let end = told.positions.last else { return result }
-        if let outcome = end.outcome {
-            return result + (outcome.winner.map { ". Das ist matt, \($0 == player ? "du gewinnst" : "der Gegner gewinnt")." } ?? ". Das ist remis.")
-        }
-        guard let line else { return result + "\nKeine Bewertung." }
-        if let next = tell(line.pv, in: end) {
-            positions += next.positions
-            result += "\nBeste Fortsetzung: \(next.text)"
-        }
-        return result + "\nDanach: \(standing(line.score, sideToMove: end.sideToMove))"
     }
 
     // MARK: - Wortlaut
@@ -158,7 +142,7 @@ struct FactPack {
 
     /// Eine Variante Zug für Zug, bis die Schlagzüge zu Ende sind, und was dabei vom Brett ging.
     /// `after` ist der Zug davor: Was er schlug, gehört zur Bilanz, sonst sieht ein Tausch wie ein Verlust aus.
-    private func tell(_ line: [String], in game: ChessGame, after played: PlayedMove? = nil, atLeast count: Int = 4, isComplete: Bool = false) -> Told? {
+    private func tell(_ line: [String], in game: ChessGame, after played: PlayedMove? = nil, atLeast count: Int = 4) -> Told? {
         guard var position = ChessGame(fen: game.fen) else { return nil }
         let mover = position.sideToMove
         var steps: [String] = [], positions: [ChessGame] = [], captured: [Side: [PieceKind]] = [:]
@@ -169,7 +153,7 @@ struct FactPack {
         for move in line.prefix(12).compactMap(ChessMove.init(uci:)) {
             let victim = position.placement[move.to]?.kind
             // Danach nur noch zu Ende tauschen, sonst stimmt die Bilanz nicht.
-            if !isComplete, steps.count >= count, victim == nil || steps.count >= count + 4 { break }
+            if steps.count >= count, victim == nil || steps.count >= count + 4 { break }
             guard let played = try? position.play(move) else { break }
             if played.isCapture { captured[played.side, default: []].append(victim ?? .pawn) }
             steps.append(step(played))

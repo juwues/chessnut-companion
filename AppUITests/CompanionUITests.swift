@@ -503,6 +503,19 @@ final class CompanionUITests: XCTestCase {
         XCTAssertLessThan(toggle.frame.maxY, next.frame.minY - 16)
         toggle.tap()
         XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
+        // Weitere feste Fragen stehen darunter. Schreiben kann man dem Coach nicht.
+        XCTAssertEqual(app.textFields.count + app.textViews.count, 0)
+        let point = app.buttons["Worauf kommt es jetzt an?"]
+        XCTAssertTrue(point.exists)
+        for _ in 0..<4 where point.frame.maxY > next.frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        shoot("10d-coach-fragen")
+        point.tap()
+        let reply = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Bring zuerst deinen König'")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        sleep(2)
+        shoot("10e-coach-antwort")
+        XCTAssertLessThan(reply.frame.maxY, next.frame.minY - 16)
+        XCTAssertFalse(point.exists, "Die Frage ist jetzt die Nachricht des Nutzers")
         // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
         var asked = 0
         for _ in 0..<6 where next.exists {
@@ -590,6 +603,15 @@ final class CompanionUITests: XCTestCase {
         app.buttons["Coach dazuholen"].tap()
         sleep(1)
         shoot("19-analyse-mit-coach")
+        let idea = app.buttons["Was hat mein Gegner jetzt vor?"]
+        XCTAssertTrue(idea.exists)
+        for _ in 0..<4 where idea.frame.maxY > app.switches["Nur Highlights"].frame.minY { app.swipeUp(velocity: .slow) }
+        idea.tap()
+        let reply = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dein Gegner will schnell'")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        sleep(2)
+        XCTAssertLessThan(reply.frame.maxY, app.switches["Nur Highlights"].frame.minY)
+        shoot("19b-analyse-frage")
         let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade'")).firstMatch
         // Unter der festen Leiste gilt die Zeile als antippbar, der Tipp trifft aber die Leiste.
         let bar = app.switches["Nur Highlights"]

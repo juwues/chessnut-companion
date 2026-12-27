@@ -115,9 +115,17 @@ private struct DemoCoach: ChessCoach {
         LocalCoach.report(for: game, review: review, player: player)
     }
 
-    func answer(_ question: String, about game: ChessGame, player: Side, playerElo: Int, history: [CoachExchange]) async throws -> CoachMessage {
-        CoachMessage(text: "Dein König steht noch auf e8, und die d-Linie gehört Weiß. Deshalb zählt hier jeder Entwicklungszug mehr als ein Bauer.",
-                     annotation: BoardAnnotation(marks: Square("e8").map { [.init(square: $0, tone: .bad)] } ?? []))
+    func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage {
+        try await Task.sleep(for: .seconds(1))
+        return switch question {
+        case .warningSign:
+            CoachMessage(text: "Dein König stand noch in der Mitte, und die Linien vor ihm waren offen. Frag dich in solchen Stellungen vor jedem Zug: Welches Schach kann mein Gegner als Nächstes geben?")
+        case .opponentIdea:
+            CoachMessage(text: "Dein Gegner will schnell alle Figuren ins Spiel bringen und deinen König in der Mitte angreifen. Achte deshalb auf die offenen Linien vor ihm.")
+        case .keyPoint:
+            CoachMessage(text: "Bring zuerst deinen König in Sicherheit. Dafür muss der Läufer neben ihm ins Spiel, dann ist der Weg für die Rochade frei.",
+                         annotation: BoardAnnotation(marks: Square("e8").map { [.init(square: $0, tone: .neutral)] } ?? []))
+        }
     }
 }
 #endif

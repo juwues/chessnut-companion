@@ -16,10 +16,10 @@ public final class ReviewSession {
 
     public enum ReportState: Equatable, Sendable { case idle, loading, done, failed(CoachError) }
 
-    public struct Answer: Identifiable, Equatable, Sendable {
-        public let id: Int
+    /// Eine gestellte Frage. Ohne Text und ohne Fehler ist der Coach noch dabei.
+    public struct Answer: Equatable, Sendable {
         public let ply: Int
-        public let question: String
+        public let question: CoachQuestion
         public var message: CoachMessage?
         public var error: CoachError?
     }
@@ -30,6 +30,7 @@ public final class ReviewSession {
     public private(set) var side: Side
     public private(set) var state: State
     public private(set) var reportState: ReportState
+    /// In der Reihenfolge, in der gefragt wurde.
     public private(set) var answers: [Answer] = []
     /// Wo der Nutzer in der Partie steht. Beide Analysen benutzen denselben Weg.
     public var tour: ReviewTour
@@ -40,14 +41,11 @@ public final class ReviewSession {
     /// Gezeigte Stellung: Anzahl gespielter Halbzüge.
     public var ply: Int { tour.ply }
 
-    /// Rückfragen beantwortet nur Claude.
-    public var canAsk: Bool { coach != nil }
     public var report: CoachReport? { claudeReport ?? localReport }
     public private(set) var verdict: Verdict?
     public var summary: String? { claudeReport?.summary ?? verdict?.text }
     /// Ein Bericht in überholter Sprache zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
     public var claudeReport: CoachReport? { record[reportFor: side].flatMap { $0.isUpToDate ? $0 : nil } }
-    public var isAnswering: Bool { answers.last.map { $0.message == nil && $0.error == nil } ?? false }
 
     private let isDecidedOnBoard: Bool
     private let reviewer: GameReviewer
@@ -56,7 +54,7 @@ public final class ReviewSession {
     @ObservationIgnored private var comments: [Int: CoachMessage] = [:]
     @ObservationIgnored private var advice: [Int: String] = [:]
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
-    /// Coach-Texte und Rückfragen aus der gezeigten Sicht.
+    /// Coach-Texte und Antworten aus der gezeigten Sicht.
     @ObservationIgnored private var reportTasks: [Task<Void, Never>] = []
 
     public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
@@ -216,21 +214,38 @@ public final class ReviewSession {
         })
     }
 
-    /// Frage zur gerade gezeigten Stellung.
-    public func ask(_ question: String) {
-        guard let coach, !isAnswering, let position = try? ChessGame(startFEN: game.startFEN, moves: Array(record.moves.prefix(ply))) else { return }
-        let id = answers.count
-        let history = answers.filter { $0.ply == ply }.compactMap { answer in
-            answer.message.map { CoachExchange(question: answer.question, answer: $0.text) }
+    /// Fragen, die zur Stellung nach `ply` Halbzügen etwas Neues bringen. Beantworten kann sie nur Claude.
+    public func questions(at ply: Int) -> [CoachQuestion] {
+        guard coach != nil, let move = move(at: ply) else { return [] }
+        let isOwnMistake = move.side == side && move.judgement != .best && move.judgement != .good
+        // Was dem Gegner ein Fehler erlaubt, sagt schon der Text dazu.
+        let first: CoachQuestion = isOwnMistake ? .warningSign : .opponentIdea
+        // Nach dem letzten Zug gibt es kein „jetzt“ mehr.
+        return ply < game.moves.count ? [first, .keyPoint] : isOwnMistake ? [first] : []
+    }
+
+    public func answer(to question: CoachQuestion, at ply: Int) -> Answer? {
+        answers.first { $0.ply == ply && $0.question == question }
+    }
+
+    /// Jede Frage kostet höchstens eine Antwort. Nach einem Fehler lässt sie sich noch einmal stellen.
+    public func ask(_ question: CoachQuestion, at ply: Int) {
+        guard let coach, let review = record.review, questions(at: ply).contains(question) else { return }
+        if let known = answer(to: question, at: ply) {
+            guard known.error != nil else { return }
+            answers.removeAll { $0 == known }
         }
-        answers.append(Answer(id: id, ply: ply, question: question))
-        let side = side, elo = record.referenceElo
+        answers.append(Answer(ply: ply, question: question))
+        let game = game, side = side, elo = record.referenceElo
         reportTasks.append(Task { [weak self] in
+            let result: Result<CoachMessage, any Error>
             do {
-                let message = try await coach.answer(question, about: position, player: side, playerElo: elo, history: history)
-                if !Task.isCancelled { self?.answers[id].message = message }
-            } catch {
-                if !Task.isCancelled { self?.answers[id].error = error as? CoachError ?? .unusableAnswer }
+                result = .success(try await coach.answer(question, on: ply - 1, of: review, in: game, player: side, playerElo: elo))
+            } catch { result = .failure(error) }
+            guard !Task.isCancelled, let self, let index = self.answers.firstIndex(where: { $0.ply == ply && $0.question == question }) else { return }
+            switch result {
+            case .success(let message): self.answers[index].message = message
+            case .failure(let error): self.answers[index].error = error as? CoachError ?? .unusableAnswer
             }
         })
     }

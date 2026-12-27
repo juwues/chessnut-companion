@@ -63,21 +63,21 @@ public enum CoachText {
     /// Was nach der ersten verräterischen Stelle kommt, begründet meist den Zug und fällt mit weg.
     static func withoutBetterMove(_ text: String, _ move: ReviewedMove, in game: ChessGame) -> (text: String, isCut: Bool) {
         guard let best = move.bestMove, best != move.move, let before = ChessGame(fen: game.fen(atPly: move.ply)) else { return (text, false) }
-        func has(_ words: String, _ sentence: String) -> Bool {
-            sentence.range(of: "(?i)\\b(\(words))\\b", options: .regularExpression) != nil
-        }
-        func givesAway(_ sentence: String) -> Bool {
-            let compares = has("besser|stärker|genauer|richtig|stattdessen", sentence)
-            let supposes = has("wäre[nst]*|hätte[nst]*|könnte[nst]*|würde[nst]*|konntest|solltest", sentence)
-            return compares && supposes || (compares || supposes) && MoveText.reveals(sentence, move: best, in: before)
-        }
         var kept: [String] = []
         for paragraph in text.split(whereSeparator: \.isNewline).map(String.init) {
-            let all = sentences(paragraph), open = all.prefix { !givesAway($0) }
+            let all = sentences(paragraph), open = all.prefix { !givesAway($0, best, in: before) }
             if !open.isEmpty { kept.append(open.joined(separator: " ")) }
             if open.count < all.count { return (join(kept), true) }
         }
         return (text, false)
+    }
+
+    /// Ob ein Satz den besseren Zug empfiehlt. Das Ziel zu nennen reicht dafür nicht: „Der Läufer auf d5 stand ungedeckt.“
+    static func givesAway(_ sentence: String, _ best: ChessMove, in before: ChessGame) -> Bool {
+        func has(_ words: String) -> Bool { sentence.range(of: "(?i)\\b(\(words))\\b", options: .regularExpression) != nil }
+        let compares = has("besser|stärker|genauer|richtig|stattdessen")
+        let supposes = has("wäre[nst]*|hätte[nst]*|könnte[nst]*|würde[nst]*|konntest|solltest")
+        return compares && supposes || (compares || supposes) && MoveText.reveals(sentence, move: best, in: before)
     }
 
     /// Frühere Fassungen klebten Züge als Etikett in den Satz: „Besser wäre Läufer schlägt den Bauern auf b7 gewesen“.
