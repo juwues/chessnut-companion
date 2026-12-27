@@ -317,13 +317,13 @@ struct GameView: View {
         switch model.hub.state {
         case .connected, .reconnecting:
             Button { model.disconnectBoard() } label: {
-                Text("Brett trennen")
+                Text("Physisches Brett trennen")
                 Text("und in der App weiterspielen")
                 Image(systemName: "iphone")
             }
         default:
             Button { isSearching.wrappedValue = true } label: {
-                Text("Brett verbinden")
+                Text("Physisches Brett verbinden")
                 Text("und dort weiterspielen")
                 Image(systemName: "checkerboard.rectangle")
             }
@@ -466,7 +466,7 @@ struct GameView: View {
         if case .reconnecting = model.hub.state {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                Text("Brett getrennt, verbinde neu").font(.subheadline).foregroundStyle(Color.led)
+                Text("Physisches Brett getrennt, verbinde neu").font(.subheadline).foregroundStyle(Color.led)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Beim Aufstellen steht dieser Weg schon in der Leiste unten.
                 if !session.isEnded, session.phase != .settingUp { Button("Ohne Brett weiter") { model.disconnectBoard() }.buttonStyle(.compact) }

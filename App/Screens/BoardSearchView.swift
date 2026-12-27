@@ -4,12 +4,12 @@ import PlaySession
 import SwiftUI
 
 extension EnvironmentValues {
-    /// Auf `true` gesetzt öffnet sich das Fenster „Brett verbinden“.
+    /// Auf `true` gesetzt öffnet sich das Fenster „Physisches Brett“.
     @Entry var isSearchingBoard: Binding<Bool> = .constant(false)
 }
 
 extension View {
-    /// Zeigt hier das Fenster „Brett verbinden“. Gehört an die Wurzel und an jedes Fenster mit einem Knopf dafür,
+    /// Zeigt hier das Fenster „Physisches Brett“. Gehört an die Wurzel und an jedes Fenster mit einem Knopf dafür,
     /// denn über einem offenen Fenster kann nur dieses selbst das nächste öffnen.
     func boardSearchWindow() -> some View { modifier(BoardSearchWindow()) }
 }
@@ -30,7 +30,7 @@ struct ConnectBoardButton: View {
     @Environment(\.isSearchingBoard) private var isSearching
 
     var body: some View {
-        Button("Brett verbinden") { isSearching.wrappedValue = true }
+        Button("Physisches Brett verbinden") { isSearching.wrappedValue = true }
     }
 }
 
@@ -44,11 +44,11 @@ struct BoardRow: View {
         if case .connected(let name) = model.hub.state {
             line { Text(name).foregroundStyle(Color.inkMuted) }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Brett, \(name) verbunden")
+                .accessibilityLabel("Physisches Brett, \(name) verbunden")
         } else {
             Button { isSearching.wrappedValue = true } label: { line { Text("Verbinden").foregroundStyle(Color.action) } }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel("Brett verbinden")
+                .accessibilityLabel("Physisches Brett verbinden")
         }
     }
 
@@ -56,7 +56,7 @@ struct BoardRow: View {
         let isLarge = typeSize.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
         return layout {
-            Text("Brett").foregroundStyle(Color.ink)
+            Text("Physisches Brett").foregroundStyle(Color.ink)
             if !isLarge { Spacer(minLength: 0) }
             value()
         }
@@ -96,7 +96,7 @@ struct BoardSearchView: View {
             .scrollBounceBehavior(.basedOnSize)
             .screen()
             .safeAreaBar(edge: .bottom, spacing: 0) { action }
-            .navigationTitle("Brett verbinden")
+            .navigationTitle("Physisches Brett")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(isWaiting ? "Abbrechen" : "Schließen") { dismiss() } }
@@ -127,10 +127,10 @@ struct BoardSearchView: View {
 
     private var title: String {
         switch search.phase {
-        case .searching: "Suche dein Brett"
+        case .searching: "Suche dein physisches Brett"
         case .bluetoothOff: "Bluetooth ist aus"
         case .unauthorized: "Bluetooth ist für die App gesperrt"
-        case .notFound: "Kein Brett gefunden"
+        case .notFound: "Kein physisches Brett gefunden"
         case .connected(let name): "\(name) ist verbunden"
         }
     }

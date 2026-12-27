@@ -30,7 +30,7 @@ final class IntroTests: UITestCase {
         button(app, "Ab und zu").tap()
         XCTAssertTrue(targets.waitForNonExistence(timeout: 5))
         // Den Knopf hat auch die Startseite. Wäre ihr Inhalt dahinter nicht ausgeblendet, gäbe es ihn hier doppelt.
-        XCTAssertEqual(app.buttons.matching(identifier: "Brett verbinden").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "Physisches Brett verbinden").count, 1)
         connectBoard(app)
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].firstMatch.waitForExistence(timeout: 5))
         button(app, "Ich lerne noch").tap()
@@ -55,7 +55,7 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(app.buttons["Engine, Stockfish"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Brett")
+        openSettingsPage(app, "Physisches Brett")
         // „Ich lerne noch“ aus der Einführung hat die Zielfelder eingeschaltet.
         XCTAssertEqual(app.switches["Zielfelder leuchten lassen"].value as? String, "1")
         shoot("34-brettoptionen")

@@ -44,7 +44,7 @@ struct BoardImportView: View {
         switch run.state {
         case .idle where !isConnected:
             VStack(alignment: .leading, spacing: 24) {
-                WindowMessage("Verbinde zuerst dein Brett", "Dann siehst du, ob darauf Partien liegen.")
+                WindowMessage("Verbinde zuerst dein physisches Brett", "Dann siehst du, ob darauf Partien liegen.")
                 BoardStatusRow().padding(16).panel()
                 recordingHelp
             }
