@@ -260,7 +260,7 @@ struct GameView: View {
             boardMessage
             switch session.phase {
             case .settingUp: setup
-            case .over(let outcome): result(outcome)
+            case .over: result
             case .aborted: aborted
             case .opponentFailed(let reason):
                 HStack {
@@ -351,10 +351,11 @@ struct GameView: View {
         }
     }
 
-    private func result(_ outcome: GameOutcome) -> some View {
+    private var result: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let count = (session.game.moves.count + 1) / 2
-            Text("\(outcome.reason) nach \(count) \(count == 1 ? "Zug" : "Zügen")").foregroundStyle(Color.inkMuted)
+            if let text = session.record.resultText {
+                Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+            }
             MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
                 model.path = [.review(session.id)]
             }

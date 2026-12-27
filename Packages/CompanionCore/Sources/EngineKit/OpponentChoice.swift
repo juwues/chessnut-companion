@@ -17,6 +17,14 @@ public struct OpponentChoice: Hashable, Sendable, Codable {
     public var scale: StrengthScale { engine == .maia ? .maia : .stockfish }
     public var elo: Int? { scale.clamped(wish) }
 
+    /// Kann diese Engine die gewünschte Stärke nicht spielen, wird der Gegner stärker oder schwächer als zuvor.
+    public enum Adjustment: Hashable, Sendable { case stronger(from: Int), weaker(to: Int) }
+
+    public var adjustment: Adjustment? {
+        guard elo != wish else { return nil }
+        return if let wish, wish < scale.elo.lowerBound { .stronger(from: scale.elo.lowerBound) } else { .weaker(to: scale.elo.upperBound) }
+    }
+
     public var config: OpponentConfig {
         switch engine {
         case .maia: .maia(maiaModel, elo: elo ?? scale.elo.upperBound)
