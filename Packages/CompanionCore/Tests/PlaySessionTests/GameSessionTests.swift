@@ -92,6 +92,9 @@ private actor ScriptedOpponent: MoveProvider {
         session.start()
         session.resign()
         #expect(session.phase == .over(.win(.black, .resignation)))
+        #expect(!session.canTakeBack)
+        session.takeBack()
+        #expect(session.record.outcome == .win(.black, .resignation))
         #expect(session.record.isFinished)
     }
 
@@ -231,10 +234,13 @@ private actor ScriptedOpponent: MoveProvider {
         try await archive.save(old)
         try await archive.save(new)
         try Data("kaputt".utf8).write(to: folder.appendingPathComponent("x.json"))
-        #expect(await archive.all() == [new, old])
+        #expect(await archive.load().games == [new, old])
+        #expect(await archive.load().unreadable.map(\.file.lastPathComponent) == ["x.json"])
         #expect(try old.game().outcome == .win(.white, .resignation))
         try await archive.delete(new.id)
-        #expect(await archive.all() == [old])
+        #expect(await archive.load().games == [old])
+        // Schon weg ist kein Fehler.
+        try await archive.delete(new.id)
     }
 
     @Test func pgnNamesPlayers() throws {

@@ -6,6 +6,11 @@ struct GamesView: View {
 
     var body: some View {
         List {
+            if let unreadable {
+                Text(unreadable)
+                    .foregroundStyle(Color.inkMuted)
+                    .listRowBackground(Color.surface)
+            }
             ForEach(months, id: \.title) { month in
                 Section {
                     ForEach(month.records) { record in
@@ -32,7 +37,15 @@ struct GamesView: View {
             }
         }
         .overlay {
-            if model.games.isEmpty { Text("Noch keine Partie").foregroundStyle(Color.inkMuted) }
+            if model.games.isEmpty, unreadable == nil { Text("Noch keine Partie").foregroundStyle(Color.inkMuted) }
+        }
+    }
+
+    private var unreadable: String? {
+        switch model.unreadableGames {
+        case 0: nil
+        case 1: "Eine gespeicherte Partie lässt sich nicht öffnen. Ihre Datei bleibt auf dem iPhone."
+        case let count: "\(count) gespeicherte Partien lassen sich nicht öffnen. Ihre Dateien bleiben auf dem iPhone."
         }
     }
 

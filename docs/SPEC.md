@@ -84,7 +84,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 ## 6. Lichess
 
 **L1** Freiwillige Anmeldung mit OAuth2 PKCE, ohne Client-Secret, Rücksprung über `io.github.juwues.chessnutcompanion://lichess`. Einzige Berechtigung ist `board:play` zum Spielen. Wer sich vorher nur zum Speichern angemeldet hat, stimmt vor der ersten Online-Partie einmal neu zu. `state` wird geprüft.
-**L2** Beendete Partien werden als PGN über `POST /api/import` abgelegt (automatisch, abschaltbar). Fehlgeschlagene Uploads werden vorgemerkt und später nachgeholt; keine Partie wird doppelt importiert. 429: 60 s Pause.
+**L2** Beendete Partien werden als PGN über `POST /api/import` abgelegt (automatisch, abschaltbar). Fehlgeschlagene Uploads werden vorgemerkt und später nachgeholt; keine Partie wird doppelt importiert. Eine Vormerkung gilt nur für das Konto, unter dem sie entstand, und verschwindet, wenn die Partie gelöscht wird. 401 beendet die Anmeldung, 403 betrifft nur die eine Anfrage. 429: 60 s Pause.
 **L3** Abmelden widerruft das Token.
 **L4 Online spielen** über die Board API: Standardschach mit Uhr, gegen Freunde ab Blitz (Bedenkzeit plus 40 Aufschläge ab 3 Minuten), gegen Zufallsgegner ab Schnellschach (ab 8 Minuten). Kein Fernschach, kein Bullet, keine Varianten, kein Chat.
 **L5 Gegner finden** (`OnlineLobby`): einen Namen herausfordern, eine Herausforderung annehmen oder suchen. Die Suche beginnt von vorn, wenn sie bei Lichess abläuft. Verlässt der Nutzer den Bildschirm, wird alles zurückgezogen. Neue Partien kommen aus dem Ereignisstrom; geht dort etwas verloren, aus der Liste der laufenden Partien.
