@@ -9,6 +9,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Vorlesen").exists)
         shoot("11-einstellungen")
         openSettingsPage(app, "Computer-Gegner")
         XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))

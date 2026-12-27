@@ -21,7 +21,7 @@ import Testing
     func finish() { done?.resume(); done = nil }
 }
 
-/// Spec P13: Vorlesen.
+/// Spec P17: Vorlesen.
 @MainActor @Suite struct NarratorTests {
     private let speech = FakeSpeech()
     private let id = UUID()

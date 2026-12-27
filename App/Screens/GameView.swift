@@ -277,7 +277,7 @@ struct GameView: View {
 
     /// `nil`, solange nichts vorgelesen wird. Beim Aufbauen hat der letzte Zug noch nichts zu bedeuten.
     private var narration: Narration? {
-        let parts = model.readAloud.intersection(session.readable)
+        let parts = model.settings.readAloud.intersection(session.readable)
         return !parts.isEmpty && session.phase != .settingUp && !model.hub.isSettingUp ? session.narration.only(parts) : nil
     }
 
@@ -560,7 +560,7 @@ struct GameView: View {
             if session.hasCoach {
                 tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
             }
-            if model.isAtBoard, !session.readable.isEmpty { readAloud }
+            if !session.readable.isEmpty { readAloud }
         }
         .animation(.easeOut(duration: 0.15), value: coachOffersTakeBack)
         // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.

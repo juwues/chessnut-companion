@@ -89,8 +89,7 @@ final class AppSettings: Observable {
     @Setting("review.highlightsOnly") var highlightsOnly = true
     @Setting("board.blink") var blinksOpponentMove = false
     @Setting("board.tones") var playsBoardTones = false
-    /// Gilt nur, solange ein Brett verbunden ist.
-    @Setting("board.spoken") var readAloud: ReadAloud = []
+    @Setting("spoken") var readAloud: ReadAloud = []
     /// Partien, die nach dem Laden auf dem Brett geblieben sind.
     @Setting("board.keptGames") var keptOnBoard = 0
     @Setting("board.remember") var remembersBoard = false
@@ -129,7 +128,7 @@ final class AppSettings: Observable {
         if !isStored("online.way"), read("online.strangers") == true { onlineWay = .seek }
         // Früher gab es nur an und aus.
         if !isStored("coach.two"), read("coach.live.two") == true { coachForTwo = .both }
-        if !isStored("board.spoken"), read("board.readAloud") == true { readAloud = .all }
+        if !isStored("spoken"), read("board.readAloud") == true { readAloud = .all }
     }
 
     private func isStored(_ key: String) -> Bool { defaults.data(forKey: key) != nil }
