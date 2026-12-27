@@ -16,6 +16,7 @@ final class AppModel {
     let library: ModelLibrary
     let coachAccount: CoachAccount
     let gameLibrary: GameLibrary
+    let narrator: Narrator
     var path: [Route] = []
     private(set) var session: GameSession?
     private(set) var isSigningIn = false
@@ -54,8 +55,9 @@ final class AppModel {
     }
 
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach)? = nil,
-         lichess: (any HTTPClient & HTTPLineClient)? = nil) {
+         lichess: (any HTTPClient & HTTPLineClient)? = nil, speech: (any SpeechOutput)? = nil) {
         self.settings = settings
+        narrator = Narrator(output: speech ?? SpeechService())
         isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
         hub.keptGames = settings.keptOnBoard
@@ -99,6 +101,16 @@ final class AppModel {
         settings.remembersBoard = false
         hub.disconnect()
     }
+
+    /// Gespielt wird am echten Brett, das iPhone liegt daneben. Ein Abbruch der Verbindung ändert daran nichts.
+    var isAtBoard: Bool {
+        switch hub.state {
+        case .connected, .reconnecting: true
+        default: false
+        }
+    }
+
+    var isReadingAloud: Bool { settings.readsAloud && isAtBoard }
 
     func applyBoardOptions() {
         hub.showsLegalTargets = settings.showsLegalTargets
