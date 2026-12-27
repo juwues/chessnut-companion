@@ -80,10 +80,13 @@ struct BoardReading {
     func finding(hasMatched: Bool, isShared: Bool) -> Finding? {
         let legal = game.legalMoves
         if let done = finished(legal) { return done }
-        if isShared, hasMatched, let move = answeredMove(legal) { return .move(move) }
+        // Die Figur in der Hand geht vor: Könnte der Gegner auf einem ihrer Zielfelder schlagen, sähe ihr leeres Feld
+        // sonst so aus, als hätte sie dorthin gezogen und würde gerade geschlagen.
+        let inHand = hasMatched ? lift(legal) : nil
+        if isShared, hasMatched, inHand == nil, let move = answeredMove(legal) { return .move(move) }
         if let open = unfinishedSquares(legal) { return .unfinished(open.sorted()) }
-        guard hasMatched, let lift = lift(legal) else { return nil }
-        switch lift {
+        guard let inHand else { return nil }
+        switch inHand {
         case .piece(let square): return .lifted(square, targets: Set(legal.filter { $0.from == square }.map(\.to)).sorted())
         case .victimOnly: return .victimLifted
         }
