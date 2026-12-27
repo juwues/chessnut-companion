@@ -103,6 +103,7 @@ struct BoardStatusRow: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -116,7 +117,9 @@ struct BoardStatusRow: View {
     }
 
     private var status: some View {
-        HStack(spacing: 12) {
+        let isStacked = typeSize.isAccessibilitySize
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: alignment.horizontal, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             VStack(alignment: alignment.horizontal, spacing: 2) {
                 Text(name ?? model.hub.state.text).font(.headline)
                 if name != nil { Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted) }
@@ -128,9 +131,13 @@ struct BoardStatusRow: View {
             }
             .multilineTextAlignment(alignment == .center ? .center : .leading)
             .accessibilityElement(children: .combine)
-            if alignment != .center { Spacer() }
-            if model.hub.state.isBusy { ProgressView() }
-            if let button { button.buttonStyle(.compact) }
+            if alignment != .center, !isStacked { Spacer() }
+            if model.hub.state.isBusy || button != nil {
+                HStack(spacing: 12) {
+                    if model.hub.state.isBusy { ProgressView() }
+                    if let button { button.buttonStyle(.compact) }
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: alignment)
     }
@@ -149,16 +156,12 @@ struct BoardStatusRow: View {
 
     private var button: Button<Text>? {
         switch model.hub.state {
-        case .scanning, .connecting:
-            Button("Abbrechen") {
-                model.settings.remembersBoard = false
-                model.hub.disconnect()
-            }
+        case .scanning, .connecting, .reconnecting, .bluetoothOff: Button("Abbrechen") { model.disconnectBoard() }
         case .unauthorized:
             Button("Erlauben") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
-        case .disconnected, .bluetoothOff, .connected, .reconnecting: nil
+        case .disconnected, .connected: nil
         }
     }
 }
@@ -168,10 +171,7 @@ struct ConnectBoardButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Brett verbinden") {
-            model.settings.remembersBoard = true
-            model.hub.connect()
-        }
+        Button("Brett verbinden") { model.connectBoard() }
     }
 }
 
