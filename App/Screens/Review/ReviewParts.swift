@@ -317,6 +317,9 @@ struct QuestionSection: View {
 extension AnyTransition {
     /// Antwort unter einer angetippten Frage. Erst wenn die Fragen darunter Platz gemacht haben, sonst liegen beide übereinander.
     static var answer: AnyTransition { .opacity.animation(.easeOut(duration: 0.2).delay(0.25)) }
+
+    /// Ein Satz löst an derselben Stelle einen anderen ab. Der alte weicht sofort, sonst wären kurz beide unleserlich übereinander.
+    static var sentence: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)), removal: .identity) }
 }
 
 extension View {

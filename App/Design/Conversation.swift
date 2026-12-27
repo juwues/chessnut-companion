@@ -84,10 +84,11 @@ struct SuggestionPill: View {
             Text(text)
                 .foregroundStyle(isAsked ? .white : Color.action)
                 .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(minHeight: 44)
+                // Zuletzt, sonst schrumpfte der Rahmen in einer langen Karte auf die Mindesthöhe.
+                .fixedSize(horizontal: false, vertical: true)
                 .background(isAsked ? Color.active : Color.action.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(PressStyle())

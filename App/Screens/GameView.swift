@@ -584,7 +584,7 @@ struct MoveStrip: View {
             HStack(spacing: 6) {
                 ForEach(Array(game.moves.enumerated()), id: \.offset) { index, move in
                     if index == 0 || move.side == .white {
-                        Text("\(move.number).").foregroundStyle(Color.inkMuted).padding(.leading, index == 0 ? 0 : 6)
+                        Text(move.side == .white ? "\(move.number)." : "\(move.number)…").foregroundStyle(Color.inkMuted).padding(.leading, index == 0 ? 0 : 6)
                     }
                     Text(GermanNotation.display(move.san))
                         .fontWeight(index == game.moves.count - 1 ? .semibold : .regular)

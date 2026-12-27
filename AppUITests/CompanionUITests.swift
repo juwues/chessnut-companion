@@ -755,6 +755,9 @@ final class CompanionUITests: XCTestCase {
         waitForPiece(app, "g1", "weißer König")
         sleep(2)
         shoot("115-fehler-erklaert")
+        // Auch wenn die Karte länger ist als der Bildschirm, bleibt der Text in der Blase.
+        let asked = app.buttons["Du: Was ging bei meinem Zug schief?"], title = app.staticTexts["Springer nicht gewonnen"]
+        XCTAssertGreaterThan(title.frame.minY - asked.frame.maxY, 24)
 
         // Beim nächsten Fehler liegt die Karte wieder unten.
         goToExercise(app)

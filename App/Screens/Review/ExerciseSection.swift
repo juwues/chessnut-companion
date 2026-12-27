@@ -21,7 +21,7 @@ struct ExerciseSection: View {
             }
             CoachBubble(mood: isChecking ? .thinking : .concerned, former: former) {
                 // Übereinander, sonst schöbe der alte Satz den neuen beim Überblenden nach unten.
-                ZStack(alignment: .topLeading) { CoachParagraphs(text).id(text).transition(.opacity) }
+                ZStack(alignment: .topLeading) { CoachParagraphs(text).id(text).transition(.sentence) }
                     // Beim Prüfen bleibt die Blase gleich hoch, sonst sprängen die Antworten kurz weg und wieder zurück.
                     .opacity(isChecking ? 0 : 1)
                     .overlay(alignment: .topLeading) { if isChecking { ThinkingDots() } }
@@ -29,9 +29,9 @@ struct ExerciseSection: View {
             VStack(alignment: .trailing, spacing: 8) {
                 SuggestedReplies {
                     if exercise.isRejected {
-                        SuggestionPill(text: "Noch ein Versuch") { exercise.retry() }
+                        SuggestionPill(text: "Noch ein Versuch") { exercise.retry() }.transition(.sentence)
                     } else if exercise.hint == nil {
-                        SuggestionPill(text: "Gib mir einen Tipp") { exercise.showHint() }
+                        SuggestionPill(text: "Gib mir einen Tipp") { exercise.showHint() }.transition(.sentence)
                     }
                     SuggestionPill(text: "Zeig die Lösung") { exercise.reveal() }
                 }
@@ -52,7 +52,13 @@ struct ExerciseSection: View {
         }
     }
 
-    private var isChecking: Bool { if case .checking = exercise.state { true } else { false } }
+    /// Auch noch, wenn er gelöst hat: Bis die Auflösung diese Seite verdeckt, soll der alte Satz nicht wieder aufblitzen.
+    private var isChecking: Bool {
+        switch exercise.state {
+        case .checking, .solved: true
+        case .searching, .wrong, .unchecked, .revealed: false
+        }
+    }
 
     private var offersBoard: Bool { model.hub.state.isConnected && !exercise.isOnBoard && exercise.state == .searching }
 
