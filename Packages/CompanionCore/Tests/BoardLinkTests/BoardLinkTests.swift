@@ -144,6 +144,20 @@ private struct Rig {
 private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
 
 @Suite struct SynchronizerTests {
+    /// Sonst gälte das Aufbauen als fertig, während die Hand noch über dem Brett ist, und die Uhr liefe schon.
+    @Test func setupEndsOnlyWhenTheBoardRests() {
+        var rig = Rig(start: false)
+        rig.play("e2e4")
+        rig.sync.beginSetup()
+        rig.board = rig.game.placement
+        rig.send()
+        rig.wait(.milliseconds(50))
+        rig.lift("g8")
+        #expect(!rig.sync.hasMatched && rig.status == .mismatch([sq("g8")]))
+        rig.place("n", "g8")
+        #expect(rig.sync.hasMatched && rig.status == .inSync)
+    }
+
     @Test func startsInSync() {
         let rig = Rig()
         #expect(rig.status == .inSync && rig.leds.isEmpty && rig.moves.isEmpty)
