@@ -205,4 +205,13 @@ extension Collection<GameRecord> {
 
     /// Lädt zum Weiterspielen ein, solange danach keine andere Partie gespielt wurde.
     public var current: GameRecord? { played.first.flatMap { $0.isInterrupted ? $0 : nil } }
+
+    /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen.
+    public var unplayed: [GameRecord] { filter { !$0.isFinished && !$0.isInterrupted } }
+
+    /// Lichess-Namen der Freunde, zuletzt herausgeforderte zuerst.
+    public var friends: [String] {
+        var seen: Set<String> = []
+        return played.compactMap(\.online).filter { $0.isFriend && !$0.isGuest && seen.insert($0.opponentName).inserted }.map(\.opponentName)
+    }
 }

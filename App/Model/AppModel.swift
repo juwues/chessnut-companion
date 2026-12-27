@@ -15,8 +15,8 @@ final class AppModel {
     let hub: BoardHub
     let library: ModelLibrary
     let coachAccount: CoachAccount
+    let gameLibrary: GameLibrary
     var path: [Route] = []
-    private(set) var records: [GameRecord] = []
     private(set) var session: GameSession?
     private(set) var isSigningIn = false
     var lichessProblem: String?
@@ -24,17 +24,11 @@ final class AppModel {
     private(set) var canPlayOnline = false
     /// Gesetzt, solange „Online“ in „Neue Partie“ offen ist.
     private(set) var lobby: OnlineLobby?
-    /// Eine Partie ließ sich nicht speichern. Kommt erst wieder, wenn es dazwischen geklappt hat.
-    var isSavingProblemShown = false
-    /// So viele gespeicherte Partien lassen sich nicht lesen. Ihre Dateien bleiben liegen.
-    private(set) var unreadableGames = 0
     var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
 
     /// Gesetzt, solange das Fenster „Partien vom Brett“ offen ist.
     var boardImport: BoardImport?
 
-    private let archive: GameArchive
-    private let recordings: RecordingArchive
     private let uploads: UploadQueue
     private let stockfish: LazyStockfish
     private let maia: MaiaService
@@ -43,10 +37,6 @@ final class AppModel {
     /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
     @ObservationIgnored private var openReview: ReviewSession?
     @ObservationIgnored private let login = LichessLogin()
-    @ObservationIgnored private var isSavingFailing = false
-    @ObservationIgnored private let changes: AsyncStream<Change>.Continuation
-
-    private enum Change: Sendable { case save(GameRecord), delete(UUID) }
 
     var onGameStart: (@MainActor () -> Void)?
 
@@ -75,42 +65,19 @@ final class AppModel {
             guard let url = store.url(for: EngineAssets.maia(model)) else { throw EngineError.notAvailable("Maia") }
             return try OnnxMaiaInference(modelURL: url)
         }
-        let archive = GameArchive(directory: directory.appending(path: "Games"))
-        self.archive = archive
-        let recordings = RecordingArchive(directory: directory.appending(path: "Recordings"))
-        self.recordings = recordings
-        let uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
-        self.uploads = uploads
+        gameLibrary = GameLibrary(archive: GameArchive(directory: directory.appending(path: "Games")),
+                                  recordings: RecordingArchive(directory: directory.appending(path: "Recordings")))
+        uploads = UploadQueue(fileURL: directory.appending(path: "uploads.json"))
         coachOverride = coach
         lichessOverride = lichess
         self.coachAccount = coachAccount
         canPlayOnline = lichess != nil || (settings.lichessName != nil && Self.lichessToken?.canPlay == true)
-        // Ein Strom statt einzelner Tasks, damit ältere Stände nie neuere überschreiben und Gelöschtes gelöscht bleibt.
-        let (stream, continuation) = AsyncStream.makeStream(of: Change.self)
-        changes = continuation
-        Task { [weak self] in
-            for await change in stream {
-                switch change {
-                case .save(let record):
-                    do {
-                        try await archive.save(record)
-                        self?.isSavingFailing = false
-                    } catch { self?.savingFailed(error) }
-                case .delete(let id):
-                    do { try await archive.delete(id) } catch { Log.failure("Partie löschen", error) }
-                    do { try await uploads.remove(gameID: id) } catch { Log.failure("Vormerkung löschen", error) }
-                    await recordings.forget(game: id)
-                }
-            }
-        }
+        gameLibrary.onFailure = { Log.failure($0, $1) }
+        gameLibrary.onChange = { [weak self] in self?.uploadIfFinished($0) }
     }
 
     func load() async {
-        let stored = await archive.load()
-        let known = Set(records.map(\.id))
-        records += stored.games.filter { !known.contains($0.id) }
-        unreadableGames = stored.unreadable.count
-        for (file, error) in stored.unreadable { Log.failure("Partie \(file.lastPathComponent) lesen", error) }
+        await gameLibrary.load()
         applyBoardOptions()
         if settings.remembersBoard { hub.connect() }
         syncUploads()
@@ -124,14 +91,13 @@ final class AppModel {
 
     // MARK: - Partien
 
-    var currentGame: GameRecord? { records.current }
+    var currentGame: GameRecord? { gameLibrary.records.current }
     /// Beendete und unterbrochene Partien.
-    var games: [GameRecord] { records.played }
+    var games: [GameRecord] { gameLibrary.records.played }
 
     /// `opponent`: `nil` für eine Partie zu zweit.
     func startGame(_ opponent: OpponentConfig?, side: Side, timeControl: TimeControl? = nil) {
-        // Wer alle Züge zurückgenommen hat, hat nichts, was man fortsetzen könnte.
-        for record in records where !record.isFinished && !record.isInterrupted { delete(record.id) }
+        for record in gameLibrary.records.unplayed { delete(record.id) }
         open(GameRecord(opponent: opponent, playerSide: side, timeControl: timeControl))
     }
 
@@ -157,9 +123,10 @@ final class AppModel {
             try GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
                             isLiveCoachOn: { [settings] in $0 ? settings.liveCoachForTwo : settings.liveCoach }, board: hub,
                             online: online, thinkTime: ThinkTime(pace: settings.opponentPace),
-                            onChange: { [weak self] in self?.save($0) })
+                            onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }
-        new.onAbort = { [weak self] in self?.forget(record.id) }
+        // Abgebrochen, ohne dass beide gezogen haben. Der Bildschirm der Partie bleibt offen.
+        new.onAbort = { [gameLibrary] in gameLibrary.delete(record.id) }
         session = new
         // Wer aus der Liste einsteigt, kommt auch dorthin zurück.
         path = path.contains(.games) ? [.games, .game] : [.game]
@@ -172,11 +139,11 @@ final class AppModel {
     /// Dieselbe Auswertung für alle ihre Bildschirme, bis eine andere Partie geöffnet wird.
     func review(for id: UUID) -> ReviewSession? {
         if let openReview, openReview.record.id == id { return openReview }
-        guard let record = records.first(where: { $0.id == id }) else { return nil }
+        guard let record = gameLibrary[id] else { return nil }
         openReview?.cancel()
         openReview = Log.attempt("Auswertung öffnen") {
-            try ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach) { [weak self] in
-                self?.save($0)
+            try ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach) { [gameLibrary] in
+                gameLibrary.apply($0)
             }
         }
         openReview?.tour.highlightsOnly = settings.highlightsOnly
@@ -189,57 +156,21 @@ final class AppModel {
     }
 
     func delete(_ id: UUID) {
-        // Sonst legte eine noch laufende Auswertung die Partie wieder an.
         if openReview?.record.id == id { closeReview() }
         if session?.id == id {
             session?.pause()
             session = nil
         }
-        records.removeAll { $0.id == id }
-        changes.yield(.delete(id))
-    }
-
-    /// Abgebrochen, ohne dass beide gezogen haben. Der Bildschirm der Partie bleibt offen.
-    private func forget(_ id: UUID) {
-        records.removeAll { $0.id == id }
-        changes.yield(.delete(id))
-    }
-
-    private func save(_ record: GameRecord) {
-        var merged = record
-        let index = records.firstIndex { $0.id == record.id }
-        if let index {
-            // Upload und Auswertung schreiben unabhängig voneinander.
-            merged.lichessURL = record.lichessURL ?? records[index].lichessURL
-            merged.review = record.review ?? records[index].review
-            merged.report = record.report ?? records[index].report
-            merged.opponentReport = record.opponentReport ?? records[index].opponentReport
-            records[index] = merged
-        } else {
-            records.insert(merged, at: 0)
+        gameLibrary.delete(id)
+        Task {
+            do { try await uploads.remove(gameID: id) } catch { Log.failure("Vormerkung löschen", error) }
         }
-        changes.yield(.save(merged))
-        if merged.outcome != nil, merged.lichessURL == nil, settings.lichessName != nil, settings.uploadsToLichess { upload(merged) }
-    }
-
-    private func savingFailed(_ error: any Error) {
-        Log.failure("Partie speichern", error)
-        // Sonst stünde die Meldung nach jedem Zug wieder da.
-        if !isSavingFailing { isSavingProblemShown = true }
-        isSavingFailing = true
     }
 
     // MARK: - Partien vom Brett
 
     func showImport() {
-        boardImport = BoardImport(hub: hub) { [weak self, archive, recordings] recording, games in
-            if await recordings.contains(recording) { return false }
-            for game in games { try await archive.save(game) }
-            // Zuletzt, damit ein Abbruch eher eine Partie doppelt lädt als eine verliert.
-            try await recordings.save(recording, games: games.map(\.id), importedAt: Date())
-            games.forEach { self?.save($0) }
-            return true
-        }
+        boardImport = BoardImport(hub: hub) { [gameLibrary] in try await gameLibrary.add($1, from: $0) }
     }
 
     func importGames(includingOlder: Bool) {
@@ -303,8 +234,9 @@ final class AppModel {
         lichessProblem = "Lichess hat die Anmeldung beendet. Melde dich neu an."
     }
 
-    func upload(_ record: GameRecord) {
-        guard let name = settings.lichessName, let pgn = Log.attempt("PGN schreiben", { try record.pgn(playerName: name) }) else { return }
+    private func uploadIfFinished(_ record: GameRecord) {
+        guard record.outcome != nil, record.lichessURL == nil, settings.uploadsToLichess, let name = settings.lichessName,
+              let pgn = Log.attempt("PGN schreiben", { try record.pgn(playerName: name) }) else { return }
         Task {
             do { try await uploads.enqueue(gameID: record.id, pgn: pgn, account: name) } catch { Log.failure("Partie für Lichess vormerken", error) }
             await processUploads()
@@ -318,11 +250,7 @@ final class AppModel {
         for upload in await uploads.process(using: LichessClient(token: token.accessToken), account: name) {
             if case .failure(let error) = upload.result { Log.failure("Partie bei Lichess ablegen", error) }
             switch upload.result {
-            case .success(let imported):
-                if let index = records.firstIndex(where: { $0.id == upload.gameID }) {
-                    records[index].lichessURL = imported.url
-                    changes.yield(.save(records[index]))
-                }
+            case .success(let imported): gameLibrary.update(upload.gameID) { $0.lichessURL = imported.url }
             // Inzwischen kann jemand anderes angemeldet sein.
             case .failure(.unauthorized): if settings.lichessName == name { lichessRejected() }
             case .failure: break
@@ -339,12 +267,6 @@ final class AppModel {
         return LichessClient(token: token.accessToken, http: http, streaming: http)
     }
 
-    /// Zuletzt herausgeforderte zuerst.
-    var onlineFriends: [String] {
-        var seen: Set<String> = []
-        return records.played.compactMap(\.online).filter { $0.isFriend && !$0.isGuest && seen.insert($0.opponentName).inserted }.map(\.opponentName)
-    }
-
     func openLobby() {
         guard lobby == nil, let client = lichessClient, let name = settings.lichessName else { return }
         let new = OnlineLobby(client: client, userName: name) { [weak self] in self?.startOnline($0, side: $1) }
@@ -359,7 +281,7 @@ final class AppModel {
 
     private func startOnline(_ game: OnlineGame, side: Side) {
         // Vielleicht wurde sie hier schon begonnen und dann verlassen.
-        open(records.first { $0.online?.id == game.id } ?? GameRecord(online: game, playerSide: side))
+        open(gameLibrary.records.first { $0.online?.id == game.id } ?? GameRecord(online: game, playerSide: side))
     }
 
     private func challengeAgain(_ online: OnlineGame, _ record: GameRecord) {
@@ -378,6 +300,6 @@ final class AppModel {
     }
 
     #if DEBUG
-    func seed(_ records: [GameRecord]) { for record in records.reversed() { save(record) } }
+    func seed(_ records: [GameRecord]) { for record in records.reversed() { gameLibrary.add(record) } }
     #endif
 }
