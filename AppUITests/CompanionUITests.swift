@@ -751,11 +751,11 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("sprinter")
-        shoot("80-coach-einladungscode")
+        shoot("90-coach-einladungscode")
         connect.tap()
         XCTAssertTrue(app.alerts.buttons["Nicht erlauben"].waitForExistence(timeout: 5))
         sleep(1)
-        shoot("81-coach-einwilligung")
+        shoot("91-coach-einwilligung")
         app.alerts.buttons["Nicht erlauben"].tap()
         XCTAssertTrue(connect.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Verbunden"].exists)
@@ -764,7 +764,8 @@ final class CompanionUITests: XCTestCase {
         app.alerts.buttons["Erlauben"].tap()
         let refused = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dieser Code ist nicht gültig'")).firstMatch
         XCTAssertTrue(refused.waitForExistence(timeout: 5))
-        shoot("82-coach-code-falsch")
+        XCTAssertLessThan(refused.frame.maxY, connect.frame.minY, "Der Fehler steht direkt beim Feld")
+        shoot("92-coach-code-falsch")
         field.tap()
         // Der Tipp setzt die Marke irgendwo ins Wort, deshalb erst ans Ende.
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
@@ -774,13 +775,13 @@ final class CompanionUITests: XCTestCase {
         app.alerts.buttons["Erlauben"].tap()
         XCTAssertTrue(app.buttons["Trennen"].waitForExistence(timeout: 5))
         XCTAssertFalse(refused.exists)
-        shoot("83-coach-code-verbunden")
+        shoot("93-coach-code-verbunden")
         app.buttons["Trennen"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         app.buttons["Eigenen Claude-Schlüssel verwenden"].tap()
         XCTAssertTrue(app.secureTextFields["Claude-API-Schlüssel"].waitForExistence(timeout: 5))
         XCTAssertFalse(field.exists)
-        shoot("84-coach-eigener-schluessel")
+        shoot("94-coach-eigener-schluessel")
     }
 
     /// Ist das Tageslimit erreicht, geht es mit den kurzen Texten weiter, und der Coach sagt, warum.
@@ -799,7 +800,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(note).firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(button(app, "Was wäre besser?").isEnabled)
         sleep(1)
-        shoot("85-tageslimit-partie")
+        shoot("95-tageslimit-partie")
         app.terminate()
 
         app = launch("-tageslimit")
@@ -809,7 +810,7 @@ final class CompanionUITests: XCTestCase {
         // Heute bringt ein zweiter Versuch nichts.
         XCTAssertFalse(app.buttons["Noch einmal"].exists)
         XCTAssertTrue(app.buttons["Erstes Highlight"].isEnabled)
-        shoot("86-tageslimit-auswertung")
+        shoot("96-tageslimit-auswertung")
     }
 
     /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.

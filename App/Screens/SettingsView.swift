@@ -108,6 +108,8 @@ struct CoachSettingsView: View {
     /// Womit der Nutzer sich verbinden würde.
     private var offered: CoachAccess { usesOwnKey || !model.coachAccount.offersInvitation ? .claude : .invitation }
 
+    private var canConnect: Bool { !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var body: some View {
         @Bindable var settings = model.settings
         let account = model.coachAccount
@@ -120,11 +122,14 @@ struct CoachSettingsView: View {
                 if let access = account.access {
                     LabeledContent(access.title, value: "Verbunden")
                     Button("Trennen", role: .destructive, action: disconnect).buttonStyle(.compact)
+                    if let problem { problemText(problem) }
                 } else {
                     field
+                    if let problem { problemText(problem) }
                     Button(account.isConnecting ? "Code wird geprüft" : "Verbinden") { asksForConsent = true }
                         .buttonStyle(.compact)
-                        .disabled(account.isConnecting || secret.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(account.isConnecting || !canConnect)
+                        .fullSeparator()
                     if account.offersInvitation {
                         Button(usesOwnKey ? "Einladungscode verwenden" : "Eigenen Claude-Schlüssel verwenden") {
                             usesOwnKey.toggle()
@@ -135,7 +140,6 @@ struct CoachSettingsView: View {
                         .disabled(account.isConnecting)
                     }
                 }
-                if let problem { Text(problem).foregroundStyle(Color.inkMuted) }
             } header: { SettingsHeader("Erweiterte Intelligenz") } footer: {
                 SettingsNote(note(account.access ?? offered))
             }
@@ -161,8 +165,12 @@ struct CoachSettingsView: View {
         }
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
+        .submitLabel(.go)
+        .onSubmit { if canConnect { asksForConsent = true } }
         .disabled(model.coachAccount.isConnecting)
     }
+
+    private func problemText(_ text: String) -> some View { Text(text).foregroundStyle(Color.inkMuted) }
 
     private func note(_ access: CoachAccess) -> String {
         let purpose = "Die KI erklärt kniffligere Stellungen, bespricht ganze Partien und beantwortet Fragen zu einzelnen Zügen."
