@@ -305,7 +305,7 @@ struct PersonTile<Face: View>: View {
     @ViewBuilder var face: Face
 
     /// Wächst mit der Schrift, damit Namen auch groß lesbar bleiben.
-    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 76
+    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 72
 
     var body: some View {
         Button(action: action) {

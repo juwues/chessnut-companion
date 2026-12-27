@@ -93,7 +93,7 @@ private struct OpponentRow: View {
     var body: some View {
         let chosen = model.settings.onlineFriend
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
                 PersonTile(name: "Zufall", isSelected: chosen == nil) { model.settings.playsStrangers = true } face: { Image(systemName: "shuffle") }
                 ForEach(friends, id: \.self) { friend in
                     PersonTile(name: friend, isSelected: chosen == friend) { choose(friend) } face: { Text(friend.prefix(1).uppercased()) }
@@ -126,7 +126,7 @@ private struct OpponentRow: View {
 
     /// Ein neu eingetippter Name steht vorn, bekannte behalten ihren Platz.
     private var friends: [String] {
-        let recent = Array(model.onlineFriends.prefix(6)), last = model.settings.friendName
+        let recent = Array(model.gameLibrary.records.friends.prefix(6)), last = model.settings.friendName
         return last.isEmpty || recent.contains(last) ? recent : [last] + recent
     }
 

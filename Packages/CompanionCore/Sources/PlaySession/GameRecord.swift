@@ -237,4 +237,13 @@ extension Collection<GameRecord> {
 
     /// „Im Wechsel“: die andere Farbe als in der letzten Partie gegen den Computer, zum Einstieg Weiß.
     public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil }?.playerSide.opposite ?? .white }
+
+    /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen.
+    public var unplayed: [GameRecord] { filter { !$0.isFinished && !$0.isInterrupted } }
+
+    /// Lichess-Namen der Freunde, zuletzt herausgeforderte zuerst.
+    public var friends: [String] {
+        var seen: Set<String> = []
+        return played.compactMap(\.online).filter { $0.isFriend && !$0.isGuest && seen.insert($0.opponentName).inserted }.map(\.opponentName)
+    }
 }

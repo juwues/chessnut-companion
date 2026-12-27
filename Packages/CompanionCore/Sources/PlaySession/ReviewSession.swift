@@ -52,15 +52,16 @@ public final class ReviewSession {
     private let isDecidedOnBoard: Bool
     private let reviewer: GameReviewer
     private let coach: (any ChessCoach)?
-    private let onChange: @MainActor (GameRecord) -> Void
+    private let onChange: @MainActor (GameChange) -> Void
     @ObservationIgnored private var comments: [Int: CoachMessage] = [:]
     @ObservationIgnored private var advice: [Int: String] = [:]
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Coach-Texte und Rückfragen aus der gezeigten Sicht.
     @ObservationIgnored private var reportTasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var localReportTask: Task<Void, Never>?
 
     public init(record: GameRecord, reviewer: GameReviewer, coach: (any ChessCoach)?,
-                onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws {
+                onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         let game = try record.game()
         var record = record
         if let review = record.review {
@@ -101,11 +102,12 @@ public final class ReviewSession {
 
     public func enter(_ outcome: GameOutcome) {
         guard canEnterOutcome else { return }
-        record.outcome = outcome
+        change { $0.outcome = outcome }
         game.restore(outcome: outcome)
         prepareTour()
-        onChange(record)
     }
+
+    private func change(_ edit: @escaping (inout GameRecord) -> Void) { onChange(.applying(to: &record, edit)) }
 
     private func prepareTour() {
         guard let review = record.review else { return }
@@ -115,10 +117,12 @@ public final class ReviewSession {
         // Die Motivsuche spielt viele Varianten durch und würde den Hauptthread spürbar aufhalten.
         let game = game, side = side
         let work = Task.detached(priority: .userInitiated) { LocalCoach.report(for: game, review: review, player: side) }
-        reportTasks.append(Task { [weak self] in
+        // Ein älterer Durchlauf kann später fertig werden und brächte den alten Text zurück.
+        localReportTask?.cancel()
+        localReportTask = Task { [weak self] in
             let report = await work.value
             if !Task.isCancelled { self?.localReport = report }
-        })
+        }
     }
 
     /// Zug, der zur gezeigten Stellung geführt hat.
@@ -187,10 +191,9 @@ public final class ReviewSession {
             do {
                 let review = try await reviewer.review(game, playerElo: elo) { progress.yield($0) }
                 guard let self, !Task.isCancelled else { return }
-                self.record.review = review
+                self.change { $0.review = review }
                 self.prepareTour()
                 self.state = .done
-                self.onChange(self.record)
             } catch {
                 self?.state = Task.isCancelled ? .idle : .failed
             }
@@ -206,9 +209,8 @@ public final class ReviewSession {
             do {
                 let report = try await coach.report(for: game, review: review, player: side, playerElo: elo)
                 guard let self, !Task.isCancelled else { return }
-                self.record[reportFor: side] = report
+                self.change { $0[reportFor: side] = report }
                 self.reportState = .done
-                self.onChange(self.record)
             } catch {
                 guard !Task.isCancelled else { return }
                 self?.reportState = .failed(error as? CoachError ?? .unusableAnswer)
@@ -238,6 +240,7 @@ public final class ReviewSession {
     public func cancel() {
         (tasks + reportTasks).forEach { $0.cancel() }
         (tasks, reportTasks) = ([], [])
+        localReportTask?.cancel()
         if reportState == .loading { reportState = .idle }
     }
 }
