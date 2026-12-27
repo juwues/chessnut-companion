@@ -95,6 +95,8 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var lichessURL: URL?
     /// Fehlt bei Partien, die mit der App gespielt wurden.
     public private(set) var origin: BoardOrigin?
+    /// `true`, wenn die Startstellung vom Brett kam. Fehlt sonst.
+    private var setUpOnBoard: Bool?
     /// Fehlt bei Partien, die nicht über Lichess gespielt werden.
     public private(set) var online: OnlineGame?
 
@@ -117,9 +119,26 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         self.init(opponent: opponent, playerSide: side, startFEN: position.fen)
     }
 
+    /// Beginnt mit den Figuren, die schon auf dem Brett standen. Was davor geschah, weiß niemand.
+    public init(fromBoard position: ChessGame, opponent: OpponentConfig?, playerSide: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil) {
+        self.init(opponent: opponent, playerSide: playerSide, names: names, startFEN: position.fen, timeControl: timeControl)
+        setUpOnBoard = startsFromPosition ? true : nil
+    }
+
+    /// Noch einmal ab derselben Startstellung, mit denselben Spielern und Farben.
+    public init(repeating record: GameRecord) {
+        self.init(opponent: record.opponent, playerSide: record.playerSide, names: record.names, startFEN: record.startFEN,
+                  timeControl: record.clock?.control)
+        setUpOnBoard = record.setUpOnBoard
+    }
+
+    /// Begann mit der App, aber nicht in der Grundstellung.
+    public var startsFromPosition: Bool { startFEN != ChessGame.standardFEN && !isImported }
+    public var isFromBoard: Bool { setUpOnBoard == true }
+
     /// Zugnummer, mit der die Partie begann, wenn sie aus einer Auswertung weitergespielt wurde.
     public var continuedFrom: Int? {
-        guard startFEN != ChessGame.standardFEN, !isImported else { return nil }
+        guard startsFromPosition, !isFromBoard else { return nil }
         return startFEN.split(separator: " ").last.flatMap { Int($0) }
     }
 
@@ -247,8 +266,8 @@ extension Collection<GameRecord> {
     public var current: GameRecord? { played.first.flatMap { $0.isInterrupted ? $0 : nil } }
 
     /// „Im Wechsel“: die andere Farbe als in der letzten Partie gegen den Computer, zum Einstieg Weiß.
-    /// Aus einer Auswertung weitergespielt zählt nicht, dort gab es keine Farbwahl.
-    public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil && $0.continuedFrom == nil }?.playerSide.opposite ?? .white }
+    /// Ab einer Stellung gespielt zählt nicht, dort hängt die Farbe an der Stellung.
+    public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil && !$0.startsFromPosition }?.playerSide.opposite ?? .white }
 
     /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen.
     public var unplayed: [GameRecord] { filter { !$0.isFinished && !$0.isInterrupted } }

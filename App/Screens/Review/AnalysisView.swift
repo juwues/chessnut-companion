@@ -77,7 +77,7 @@ struct AnalysisView: View {
                 }
             }
         } else {
-            Text(session.record.continuedFrom == nil ? "Grundstellung" : "Ausgangsstellung").font(.body.weight(.semibold))
+            Text(session.record.startsFromPosition ? "Ausgangsstellung" : "Grundstellung").font(.body.weight(.semibold))
         }
     }
 

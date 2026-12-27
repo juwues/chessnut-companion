@@ -294,16 +294,3 @@ public struct BoardSynchronizer: Sendable {
         if direct > 0, other == 0 || (other <= 4 && direct >= other + 8) { isFlipped.toggle() }
     }
 }
-
-extension Square {
-    /// Dasselbe Feld bei um 180° gedrehtem Brett.
-    public var rotated: Square { Square.allCases[63 - index] }
-}
-
-extension Placement {
-    public var rotated: Placement {
-        var result = Placement.empty
-        for (square, piece) in pieces { result[square.rotated] = piece }
-        return result
-    }
-}

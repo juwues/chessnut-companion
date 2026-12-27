@@ -407,7 +407,7 @@ struct GameView: View {
 
     /// Wer schon gezogen hat, ist in der Partie und braucht keine Erinnerung mehr.
     private var reminder: Resolution? {
-        guard !session.isTwoPlayer, session.record.continuedFrom == nil, !showsClockHint,
+        guard !session.isTwoPlayer, !session.record.startsFromPosition, !showsClockHint,
               !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
         return model.progress.resolution()
     }
@@ -525,7 +525,7 @@ struct GameView: View {
 
     private var rematchTitle: String {
         if let online = session.record.online { return "Revanche gegen \(online.opponentName)" }
-        if session.record.continuedFrom != nil { return "Noch einmal ab dieser Stellung" }
+        if session.record.startsFromPosition { return "Noch einmal ab dieser Stellung" }
         return session.isTwoPlayer ? "Revanche mit getauschten Farben" : "Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")"
     }
 

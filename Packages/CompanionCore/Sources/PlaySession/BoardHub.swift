@@ -34,6 +34,8 @@ public final class BoardHub {
     public private(set) var placement: Placement?
     /// Figuren stehen um 180° gedreht zur Beschriftung des Bretts. Bleibt auch nach der Partie bekannt.
     public private(set) var isRotated = false
+    /// Gesehen oder vom Nutzer gesagt, also nicht nur an den Bauern geschätzt.
+    @ObservationIgnored private var isRotationKnown = false
     public private(set) var status: BoardSyncStatus = .inSync
     /// Eine begonnene Partie steht nach dem Verbinden oder Öffnen noch nicht auf dem Brett. Bis dahin zählen Züge dort nicht.
     public private(set) var isSettingUp = false
@@ -211,6 +213,8 @@ public final class BoardHub {
                 apply(synchronizer.reset())
             }
             if !wasConnected, new.isConnected {
+                // Inzwischen kann es anders herum stehen.
+                isRotationKnown = false
                 // Nach einem Abbruch kann am Brett schon weitergezogen worden sein. Mehr als vier Felder ändert ein Zug nie.
                 setupTolerance = isReturning && !isSettingUp ? 4 : 0
                 guard attached != nil else { return }
@@ -261,7 +265,10 @@ public final class BoardHub {
         announce(after: before)
         updateBlinking()
         scheduleTick()
-        if synchronizer.hasMatched { endSetup() }
+        if synchronizer.hasMatched {
+            isRotationKnown = true
+            endSetup()
+        }
         for move in moves { onMove?(move) }
     }
 
@@ -334,9 +341,21 @@ public final class BoardHub {
         }
     }
 
-    /// Ohne Partie hilft nur die Grundstellung; alles andere lässt die bekannte Drehung stehen.
+    /// Der Nutzer sieht das Brett auf dem Bildschirm falsch herum. Während einer Partie klärt das der Abgleich.
+    public func turn() {
+        guard attached == nil else { return }
+        isRotated.toggle()
+        isRotationKnown = true
+    }
+
+    /// Ohne Partie ist nur die Grundstellung eindeutig. Sonst helfen die Bauern, solange niemand es besser weiß.
     private func detectRotation(_ placement: Placement) {
         let direct = placement.differences(to: .start).count, turned = placement.rotated.differences(to: .start).count
-        if min(direct, turned) <= 4 { isRotated = turned < direct }
+        if min(direct, turned) <= 4 {
+            isRotated = turned < direct
+            isRotationKnown = true
+        } else if !isRotationKnown, let isUpsideDown = placement.isUpsideDown {
+            isRotated = isUpsideDown
+        }
     }
 }
