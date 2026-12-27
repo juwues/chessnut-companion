@@ -63,8 +63,10 @@ class UITestCase: XCTestCase {
     func connectBoard(_ app: XCUIApplication, shot: String? = nil) {
         tapConnectBoard(app)
         let window = app.navigationBars["Brett verbinden"]
-        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        // Das simulierte Brett ist sofort gefunden, dann ist das Fenster vielleicht schon wieder zu.
+        let isShown = window.waitForExistence(timeout: 3)
         if let shot {
+            XCTAssertTrue(isShown)
             sleep(1)
             shoot(shot)
         }
