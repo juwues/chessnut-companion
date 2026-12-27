@@ -32,7 +32,12 @@ struct HomeView: View {
                         NewGameButtons(kinds: [.twoPlayer, .online])
                     }
                 }
-                if !model.games.isEmpty { recentGames }
+                if !model.games.isEmpty {
+                    recentGames
+                } else if model.settings.lichessName != nil {
+                    // Sonst führt der Weg dorthin über die Partieliste, die es hier noch nicht gibt.
+                    Button("Partien von Lichess laden") { model.showLichessGames() }.buttonStyle(.quiet)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

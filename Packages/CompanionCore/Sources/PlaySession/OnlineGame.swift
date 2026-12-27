@@ -30,6 +30,36 @@ public struct OnlineGame: Codable, Hashable, Sendable {
     public var url: URL? { URL(string: "https://lichess.org/\(id)") }
 }
 
+extension GameRecord {
+    /// Beendete Partie, die ohne die App bei Lichess gespielt wurde. `user`: Name des Kontos, aus dessen Sicht sie erzählt wird.
+    /// `nil`, wenn er nicht mitgespielt hat oder die App solche Partien nicht kennt.
+    public init?(_ archived: LichessArchivedGame, user: String) {
+        let sides: [(side: Side, player: LichessPlayer, other: LichessPlayer)] = [(.white, archived.white, archived.black), (.black, archived.black, archived.white)]
+        guard archived.isUsable, let seat = sides.first(where: { $0.player.id == user.lowercased() }),
+              let game = try? ChessGame(refereed: archived.moves) else { return nil }
+        self.init(online: OnlineGame(id: archived.id, opponentName: seat.other.name, isGuest: seat.other.id == nil, opponentRating: seat.other.rating,
+                                     isRated: archived.isRated, isFriend: archived.isFriend), playerSide: seat.side)
+        startedAt = archived.startedAt
+        lastMoveAt = archived.lastMoveAt
+        moves = game.moves.map(\.move)
+        outcome = archived.outcome(of: game)
+        clock = GameClock(archived)
+    }
+}
+
+extension GameClock {
+    /// Endstand der Uhren. `nil`, wenn die App diese Bedenkzeit nicht darstellen kann.
+    init?(_ archived: LichessArchivedGame) {
+        guard let initial = archived.clockInitial, initial > 0, initial % 60 == 0, archived.clocks.count > 1 else { return nil }
+        // Weiß steht an den geraden Stellen.
+        func left(_ side: Side) -> Duration {
+            let last = archived.clocks.count - 1
+            return .milliseconds(archived.clocks[last % 2 == (side == .white ? 0 : 1) ? last : last - 1] * 10)
+        }
+        self.init(control: TimeControl(minutes: initial / 60, increment: archived.clockIncrement), whiteLeft: left(.white), blackLeft: left(.black))
+    }
+}
+
 extension TimeControl {
     /// Lichess rechnet mit 40 Zügen, um das Tempo einer Partie einzuordnen.
     private var estimatedSeconds: Int { minutes * 60 + 40 * increment }

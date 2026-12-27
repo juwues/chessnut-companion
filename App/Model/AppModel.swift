@@ -28,6 +28,9 @@ final class AppModel {
 
     /// Gesetzt, solange das Fenster „Partien vom Brett“ offen ist.
     var boardImport: BoardImport?
+    var isShowingLichessGames = false
+    /// Fehlt, solange niemand bei Lichess angemeldet ist.
+    private(set) var lichessGames: LichessGames?
 
     private let uploads: UploadQueue
     private let stockfish: LazyStockfish
@@ -140,7 +143,7 @@ final class AppModel {
     private func open(_ record: GameRecord) {
         var online: OnlinePlay?
         if let game = record.online {
-            guard let client = lichessClient else {
+            guard canPlayOnline, let client = lichessClient else {
                 lichessProblem = "Melde dich bei Lichess an, um weiterzuspielen."
                 return showOnline()
             }
@@ -207,6 +210,25 @@ final class AppModel {
     func importGames(includingOlder: Bool) {
         guard let boardImport else { return }
         Task { await boardImport.run(includingOlder: includingOlder) }
+    }
+
+    // MARK: - Partien von Lichess
+
+    func showLichessGames() {
+        lichessGames = nil
+        isShowingLichessGames = true
+    }
+
+    /// Beim ersten Mal die neuesten Partien, danach ältere.
+    func loadLichessGames() async {
+        if lichessGames == nil, let client = lichessClient, let name = settings.lichessName {
+            lichessGames = LichessGames(client: client, userName: name, library: gameLibrary)
+        }
+        guard let games = lichessGames else { return }
+        await games.load()
+        guard games.problem == .signedOut, games === lichessGames else { return }
+        lichessGames = nil
+        lichessRejected()
     }
 
     // MARK: - Maia-Modelle
@@ -291,15 +313,16 @@ final class AppModel {
 
     // MARK: - Online
 
+    /// Zum Spielen braucht die Anmeldung zusätzlich `canPlayOnline`.
     private var lichessClient: LichessClient? {
         if let lichessOverride { return LichessClient(token: "demo", http: lichessOverride, streaming: lichessOverride) }
-        guard canPlayOnline, let token = Self.lichessToken else { return nil }
+        guard let token = Self.lichessToken else { return nil }
         let http = URLSessionHTTPClient()
         return LichessClient(token: token.accessToken, http: http, streaming: http)
     }
 
     func openLobby() {
-        guard lobby == nil, let client = lichessClient, let name = settings.lichessName else { return }
+        guard lobby == nil, canPlayOnline, let client = lichessClient, let name = settings.lichessName else { return }
         let new = OnlineLobby(client: client, userName: name) { [weak self] in self?.startOnline($0, side: $1) }
         lobby = new
         new.open()
@@ -316,7 +339,7 @@ final class AppModel {
     }
 
     private func challengeAgain(_ online: OnlineGame, _ record: GameRecord) {
-        settings.playsStrangers = false
+        settings.onlineWay = .name
         settings.friendName = online.opponentName
         let control = record.clock?.control ?? settings.onlineTimeControl
         showOnline()

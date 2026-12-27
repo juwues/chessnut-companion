@@ -9,6 +9,8 @@ public final class OnlineLobby {
     public enum Wait: Equatable, Sendable {
         case stranger
         case friend(String)
+        /// Wer den Link zuerst annimmt, spielt mit. `nil`, solange Lichess ihn noch erstellt.
+        case invitation(URL?)
         /// Eine Herausforderung ist angenommen, die Partie beginnt gleich.
         case start(String)
     }
@@ -17,6 +19,8 @@ public final class OnlineLobby {
         /// `reason`: Schlüssel von Lichess, etwa „later“.
         case declined(String, reason: String?)
         case unanswered(String)
+        /// Niemand hat den Link rechtzeitig angenommen.
+        case expired
         /// Den Namen gibt es nicht, oder er nimmt keine Herausforderungen an.
         case refused(String)
         case offline
@@ -36,6 +40,8 @@ public final class OnlineLobby {
     private let userID: String
     private let retryDelay: Duration
     private let onStart: @MainActor (OnlineGame, Side) -> Void
+    /// So lange gilt ein Link. Länger wartet kaum jemand mit offener App.
+    private let invitationLifetime: Duration
     /// Partien, die schon vor der Suche liefen.
     @ObservationIgnored private var known: Set<String> = []
     @ObservationIgnored private var listening: Task<Void, Never>?
@@ -44,10 +50,12 @@ public final class OnlineLobby {
     @ObservationIgnored private var declineReasons: [String: String] = [:]
 
     /// `userName`: eigener Name bei Lichess. `onStart` meldet die gefundene Partie genau einmal.
-    public init(client: LichessClient, userName: String, retryDelay: Duration = .seconds(1), onStart: @escaping @MainActor (OnlineGame, Side) -> Void) {
+    public init(client: LichessClient, userName: String, retryDelay: Duration = .seconds(1), invitationLifetime: Duration = .seconds(3600),
+                onStart: @escaping @MainActor (OnlineGame, Side) -> Void) {
         self.client = client
         userID = userName.lowercased()
         self.retryDelay = retryDelay
+        self.invitationLifetime = invitationLifetime
         self.onStart = onStart
     }
 
@@ -128,6 +136,24 @@ public final class OnlineLobby {
         }
     }
 
+    /// Erstellt einen Link für jemanden, dessen Lichess-Namen man nicht kennt oder der keinen hat.
+    public func invite(_ control: TimeControl, isRated: Bool, side: Side?) {
+        begin(.invitation(nil)) { [client, invitationLifetime] lobby in
+            let invitation = try await client.invite(minutes: control.minutes, increment: control.increment, isRated: isRated, side: side,
+                                                     until: Date(timeIntervalSinceNow: invitationLifetime / .seconds(1)))
+            guard !Task.isCancelled else {
+                // Der Nutzer hat inzwischen abgebrochen, und `cancel` kannte die Einladung noch nicht.
+                Task { try? await client.cancel(challenge: invitation.id) }
+                return
+            }
+            lobby.challengeID = invitation.id
+            lobby.wait = .invitation(invitation.url)
+            // Den Beginn meldet der Ereignisstrom, nach einer Unterbrechung auch nachträglich.
+            try await Task.sleep(for: invitationLifetime)
+            lobby.stop(.expired)
+        }
+    }
+
     public func accept(_ challenge: LichessChallenge) {
         begin(.start(challenge.challenger?.name ?? "deinen Gegner")) { [client] lobby in
             do { try await client.accept(challenge: challenge.id) } catch LichessError.server(400..<500) {
@@ -151,7 +177,8 @@ public final class OnlineLobby {
     }
 
     public func cancel() {
-        if let challengeID, case .friend = wait { Task { [client] in try? await client.cancel(challenge: challengeID) } }
+        // Ist sie schon angenommen, zählt die Partie.
+        if let challengeID, wait != nil, !isStarting { Task { [client] in try? await client.cancel(challenge: challengeID) } }
         stop(nil)
     }
 
@@ -172,6 +199,8 @@ public final class OnlineLobby {
             }
         }
     }
+
+    private var isStarting: Bool { if case .start = wait { true } else { false } }
 
     private static func notice(for error: any Error) -> Notice? {
         switch error as? LichessError {
@@ -211,8 +240,11 @@ public final class OnlineLobby {
 
     /// Eine Partie, die zu einer eigenen Herausforderung gehört, trägt deren Kennung.
     private func isExpected(_ start: LichessGameStart) -> Bool {
-        guard case .friend = wait, let challengeID else { return true }
-        return start.id == challengeID
+        switch wait {
+        case .friend: challengeID == nil || start.id == challengeID
+        case .invitation: start.id == challengeID
+        case .stranger, .start, nil: true
+        }
     }
 
     /// Der Ereignisstrom ist meist schneller. Ging dort etwas verloren, findet sich die Partie hier.

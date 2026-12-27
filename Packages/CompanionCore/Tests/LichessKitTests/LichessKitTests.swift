@@ -134,6 +134,52 @@ private func query(_ url: URL) -> [String: String] {
     }
 }
 
+/// So wie sie `/api/games/user` liefert.
+private func archived(_ id: String, _ more: String = #""status":"resign","winner":"white""#, variant: String = "standard", moves: String = "e4 e5 Nf3") -> String {
+    #"{"id":"\#(id)","rated":true,"variant":"\#(variant)","speed":"blitz","perf":"blitz","createdAt":1796156195394,"lastMoveAt":1796156580174,"source":"lobby","players":{"white":{"user":{"name":"Anna","title":"LM","id":"anna"},"rating":1550},"black":{"aiLevel":3}},"moves":"\#(moves)","clock":{"initial":300,"increment":3,"totalTime":420},"clocks":[30003,30003,29000],\#(more)}"#
+}
+
+@Suite struct ArchiveTests {
+    @Test func readsGames() async throws {
+        let http = FakeHTTP([.status(200, [archived("a"), "kaputt", archived("b", #""status":"aborted""#), archived("c", variant: "chess960"),
+                                          archived("d", #""status":"mate","winner":"black","initialFen":"8/8""#), archived("e", moves: "")].joined(separator: "\n") + "\n")])
+        let games = try await LichessClient(token: "t", http: http).games(of: "Anna", before: Date(timeIntervalSince1970: 1_796_156_195.394), count: 20)
+        #expect(games.map(\.id) == ["a", "b", "c", "d", "e"] && games.filter(\.isUsable).map(\.id) == ["a"])
+        #expect(games[0].white == LichessPlayer(id: "anna", name: "Anna", rating: 1550) && games[0].black.name == "Stockfish, Stufe 3" && games[0].black.id == nil)
+        #expect(games[0].moves == ["e4", "e5", "Nf3"] && games[0].clockInitial == 300 && games[0].clocks.last == 29000 && games[0].isRated && !games[0].isFriend)
+        #expect(games[0].outcome(of: ChessGame()) == .win(.white, .resignation))
+        let request = http.requests[0]
+        #expect(request.url?.absoluteString == "https://lichess.org/api/games/user/Anna?max=20&clocks=true&until=1796156195393")
+        #expect(request.value(forHTTPHeaderField: "Accept") == "application/x-ndjson")
+    }
+
+    @Test func emptyAndUnreadable() async throws {
+        #expect(try await LichessClient(token: "t", http: FakeHTTP([.status(200, "")])).games(of: "anna", count: 5).isEmpty)
+        await #expect(throws: LichessError.invalidResponse) { try await LichessClient(token: "t", http: FakeHTTP([.status(200, "<html>")])).games(of: "anna", count: 5) }
+    }
+}
+
+@Suite struct InvitationTests {
+    /// Erstellt wird ohne Token, weil Lichess sonst eine weitere Berechtigung verlangt. Erst das Annehmen macht sie zur eigenen.
+    @Test func createsAnonymouslyThenJoins() async throws {
+        let http = FakeHTTP([.status(200, #"{"id":"XEGK1xcK","url":"https://lichess.org/game/XEGK1xcK","challenger":null,"open":{}}"#), .status(200, #"{"ok":true}"#)])
+        let invitation = try await LichessClient(token: "t", http: http)
+            .invite(minutes: 10, increment: 5, isRated: false, side: .black, until: Date(timeIntervalSince1970: 100))
+        #expect(invitation == LichessInvitation(id: "XEGK1xcK", url: URL(string: "https://lichess.org/game/XEGK1xcK")!))
+        let (create, join) = (http.requests[0], http.requests[1])
+        #expect(create.url?.path == "/api/challenge/open" && create.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(body(create) == "clock.limit=600&clock.increment=5&rated=false&expiresAt=100000")
+        #expect(join.url?.absoluteString == "https://lichess.org/api/challenge/XEGK1xcK/accept?color=black" && join.httpMethod == "POST")
+        #expect(join.value(forHTTPHeaderField: "Authorization") == "Bearer t")
+    }
+
+    @Test func guestsHaveNoName() throws {
+        func name(_ json: String) throws -> String { try JSONDecoder().decode(LichessPlayer.self, from: Data(json.utf8)).name }
+        #expect(try name(#"{"id":null,"username":"Anonymous"}"#) == "Gast")
+        #expect(try name(#"{"id":"anonymous","username":"Anonymous"}"#) == "Anonymous")
+    }
+}
+
 @Suite struct QueueTests {
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("queue-\(UUID().uuidString)/q.json")
     private let clock = Clock()

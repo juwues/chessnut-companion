@@ -73,6 +73,16 @@ public struct ChessGame: Sendable {
         self.isRefereed = isRefereed
     }
 
+    /// Spielt eine Partie nach, die ein Server geleitet hat, Züge in englischer Kurzschreibweise.
+    public init(refereed moves: [String]) throws {
+        self.init()
+        isRefereed = true
+        for san in moves {
+            guard let move = move(san: san) else { throw ChessGameError.illegalMove(san) }
+            try play(move)
+        }
+    }
+
     /// ChessKit bewertet beim Laden einer Stellung die falsche Seite (die gerade nicht am Zug ist).
     /// Mit vertauschtem Zugrecht liefert es genau den Zustand, den wir brauchen.
     private static func initialState(fen: String) -> Board.State {
@@ -231,7 +241,10 @@ public struct ChessGame: Sendable {
     /// Findet den legalen Zug zu einer englischen SAN-Angabe wie `Nf3`.
     public func move(san: String) -> ChessMove? {
         func plain(_ text: String) -> String { text.filter { !"+#!?".contains($0) } }
-        return legalMoves.first { self.san(forLine: [$0.uci]).first.map(plain) == plain(san) }
+        let wanted = plain(san)
+        // Jede Kurzschreibweise zu berechnen ist teuer. Meist bleiben nach dem Zielfeld nur ein oder zwei Züge übrig.
+        let target = Square(String(wanted.prefix { $0 != "=" }.suffix(2)))
+        return legalMoves.first { (target == nil || $0.to == target) && self.san(forLine: [$0.uci]).first.map(plain) == wanted }
     }
 }
 
