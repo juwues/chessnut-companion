@@ -13,17 +13,29 @@ public actor GameArchive {
         try encoder.encode(record).write(to: url(record.id), options: .atomic)
     }
 
-    /// Neueste zuerst.
-    public func all() -> [GameRecord] {
+    public struct Contents: Sendable {
+        /// Neueste zuerst.
+        public var games: [GameRecord] = []
+        /// Bleiben liegen, damit eine spätere Fassung sie vielleicht wieder lesen kann.
+        public var unreadable: [(file: URL, error: any Error)] = []
+    }
+
+    public func load() -> Contents {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "json" }
-            .compactMap { try? decoder.decode(GameRecord.self, from: Data(contentsOf: $0)) }
-            .sorted { $0.startedAt > $1.startedAt }
+        var contents = Contents()
+        for file in files where file.pathExtension == "json" {
+            do { try contents.games.append(decoder.decode(GameRecord.self, from: Data(contentsOf: file))) } catch { contents.unreadable.append((file, error)) }
+        }
+        contents.games.sort { $0.startedAt > $1.startedAt }
+        return contents
     }
 
-    public func delete(_ id: UUID) throws { try FileManager.default.removeItem(at: url(id)) }
+    public func delete(_ id: UUID) throws {
+        guard FileManager.default.fileExists(atPath: url(id).path) else { return }
+        try FileManager.default.removeItem(at: url(id))
+    }
 
     private func url(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).json") }
 }

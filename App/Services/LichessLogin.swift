@@ -1,5 +1,6 @@
 import AuthenticationServices
 import LichessKit
+import Synchronization
 import UIKit
 
 /// Lichess-Anmeldung im System-Anmeldefenster.
@@ -25,21 +26,23 @@ final class LichessLogin {
             self.anchor = nil
         }
         return try await withCheckedThrowingContinuation { continuation in
+            // Startet das Fenster nicht, kann das System trotzdem noch zurückrufen.
+            let answer = Answer(continuation)
             // @Sendable: Der Rückruf darf nicht an den MainActor gebunden sein.
             let completion: @Sendable (URL?, (any Error)?) -> Void = { callback, error in
                 if let callback {
-                    continuation.resume(returning: callback)
+                    answer.give(.success(callback))
                 } else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
-                    continuation.resume(throwing: LichessError.cancelled)
+                    answer.give(.failure(LichessError.cancelled))
                 } else {
-                    continuation.resume(throwing: LichessError.invalidResponse)
+                    answer.give(.failure(error ?? LichessError.invalidResponse))
                 }
             }
             let session = ASWebAuthenticationSession(
                 url: url, callback: .customScheme(LichessOAuth.callbackScheme), completionHandler: completion)
             session.presentationContextProvider = anchor
             self.session = session
-            if !session.start() { continuation.resume(throwing: LichessError.invalidResponse) }
+            if !session.start() { answer.give(.failure(LichessError.invalidResponse)) }
         }
     }
 
@@ -47,6 +50,21 @@ final class LichessLogin {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
         return scene?.keyWindow ?? scene?.windows.first
+    }
+}
+
+/// Gibt nur die erste Antwort weiter, eine zweite brächte die App zum Absturz.
+private final class Answer: Sendable {
+    private let continuation: Mutex<CheckedContinuation<URL, any Error>?>
+
+    init(_ continuation: CheckedContinuation<URL, any Error>) { self.continuation = Mutex(continuation) }
+
+    func give(_ result: Result<URL, any Error>) {
+        let waiting = continuation.withLock { continuation in
+            defer { continuation = nil }
+            return continuation
+        }
+        waiting?.resume(with: result)
     }
 }
 
