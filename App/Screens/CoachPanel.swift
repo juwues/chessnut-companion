@@ -76,14 +76,7 @@ struct CoachPanel: View {
         if let outage = talk.outage {
             Text(outage.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
         }
-        if talk.isWaiting {
-            Image(systemName: "ellipsis")
-                .font(.title2.weight(.bold))
-                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
-                .foregroundStyle(Color.inkMuted)
-                .frame(minHeight: 24)
-                .accessibilityLabel("Coach überlegt")
-        }
+        if talk.isWaiting { ThinkingDots() }
     }
 
     /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs.

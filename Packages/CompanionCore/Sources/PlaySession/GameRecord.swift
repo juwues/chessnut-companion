@@ -112,6 +112,17 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         clock = GameClock(control: timeControl)
     }
 
+    /// Spielt aus einer Stellung der Auswertung gegen den Computer weiter. Eine eigene Partie: Die Züge davor gehören der alten.
+    public init(continuing position: ChessGame, as side: Side, against opponent: OpponentConfig) {
+        self.init(opponent: opponent, playerSide: side, startFEN: position.fen)
+    }
+
+    /// Zugnummer, mit der die Partie begann, wenn sie aus einer Auswertung weitergespielt wurde.
+    public var continuedFrom: Int? {
+        guard startFEN != ChessGame.standardFEN, !isImported else { return nil }
+        return startFEN.split(separator: " ").last.flatMap { Int($0) }
+    }
+
     /// Partie gegen einen Menschen über Lichess.
     public init(online: OnlineGame, playerSide: Side) {
         self.init(opponent: nil, playerSide: playerSide)
@@ -236,7 +247,8 @@ extension Collection<GameRecord> {
     public var current: GameRecord? { played.first.flatMap { $0.isInterrupted ? $0 : nil } }
 
     /// „Im Wechsel“: die andere Farbe als in der letzten Partie gegen den Computer, zum Einstieg Weiß.
-    public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil }?.playerSide.opposite ?? .white }
+    /// Aus einer Auswertung weitergespielt zählt nicht, dort gab es keine Farbwahl.
+    public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil && $0.continuedFrom == nil }?.playerSide.opposite ?? .white }
 
     /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen.
     public var unplayed: [GameRecord] { filter { !$0.isFinished && !$0.isInterrupted } }

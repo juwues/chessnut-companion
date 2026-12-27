@@ -132,6 +132,8 @@ struct CoachBubble<Content: View>: View {
             .padding(.vertical, 14)
             // Mindestens so hoch wie die Figur, sonst säße der Zipfel bei einer Zeile in der Rundung.
             .frame(minHeight: 44)
+            // Ist die Karte länger als der Bildschirm, schrumpfte der Rahmen sonst auf die Mindesthöhe, und der Text liefe aus der Blase.
+            .fixedSize(horizontal: false, vertical: true)
             .background { SpeechBubble(tail: tail).softSurface() }
     }
 }
