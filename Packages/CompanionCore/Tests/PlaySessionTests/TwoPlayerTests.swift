@@ -55,7 +55,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
                                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws -> GameSession {
     let record = GameRecord(opponent: opponent, playerSide: side, moves: moves.map { ChessMove(uci: $0)! })
     let session = try GameSession(record: record, opponent: computer, analyzer: analyzer, isLiveCoachOn: { _ in liveCoach }, board: board,
-                                  thinkTime: .none, nudgePatience: .seconds(60), onChange: onChange)
+                                  thinkTime: .none, nudgePatience: .seconds(60), onChange: { onChange($0.record) })
     session.start()
     return session
 }
