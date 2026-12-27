@@ -124,7 +124,7 @@ private func query(_ url: URL) -> [String: String] {
 
     @Test func errors() async {
         let cases: [(FakeHTTP.Reply, LichessError)] = [
-            (.status(401, ""), .unauthorized), (.status(429, ""), .rateLimited), (.status(503, ""), .server(503)),
+            (.status(401, ""), .unauthorized), (.status(403, ""), .server(403)), (.status(429, ""), .rateLimited), (.status(503, ""), .server(503)),
             (.status(200, "<html>"), .invalidResponse), (.failure(.notConnectedToInternet), .offline),
             (.failure(.cancelled), .cancelled),
         ]
@@ -144,31 +144,31 @@ private func query(_ url: URL) -> [String: String] {
     @Test func importsOnceAcrossRestarts() async throws {
         let id = UUID()
         let first = queue()
-        #expect(try await first.enqueue(gameID: id, pgn: "1. e4"))
-        #expect(try await !first.enqueue(gameID: id, pgn: "1. e4"))
+        #expect(try await first.enqueue(gameID: id, pgn: "1. e4", account: "anna"))
+        #expect(try await !first.enqueue(gameID: id, pgn: "1. e4", account: "anna"))
         let http = FakeHTTP([imported])
-        let results = await queue().process(using: client(http))
+        let results = await queue().process(using: client(http), account: "anna")
         #expect(results.map(\.gameID) == [id])
         #expect((try? results.first?.result.get().id) == "abc")
         let third = queue()
-        #expect(try await !third.enqueue(gameID: id, pgn: "1. e4"))
-        #expect(await third.process(using: client(http)).isEmpty)
+        #expect(try await !third.enqueue(gameID: id, pgn: "1. e4", account: "anna"))
+        #expect(await third.process(using: client(http), account: "anna").isEmpty)
         #expect(await third.pendingGameIDs.isEmpty)
         #expect(http.requests.count == 1)
     }
 
     @Test func pausesAfterRateLimit() async throws {
         let queue = queue()
-        try await queue.enqueue(gameID: UUID(), pgn: "a")
-        try await queue.enqueue(gameID: UUID(), pgn: "b")
+        try await queue.enqueue(gameID: UUID(), pgn: "a", account: "anna")
+        try await queue.enqueue(gameID: UUID(), pgn: "b", account: "anna")
         let http = FakeHTTP([.status(429, "")])
-        #expect(await queue.process(using: client(http)).count == 1)
+        #expect(await queue.process(using: client(http), account: "anna").count == 1)
         clock.advance(59)
-        #expect(await self.queue().process(using: client(http)).isEmpty)
+        #expect(await self.queue().process(using: client(http), account: "anna").isEmpty)
         #expect(http.requests.count == 1)
         clock.advance(2)
         http.add(imported); http.add(imported)
-        #expect(await queue.process(using: client(http)).count == 2)
+        #expect(await queue.process(using: client(http), account: "anna").count == 2)
         #expect(await queue.pendingGameIDs.isEmpty)
     }
 
@@ -177,19 +177,47 @@ private func query(_ url: URL) -> [String: String] {
     private func keepsItems(reply: FakeHTTP.Reply, error: LichessError) async throws {
         let queue = queue()
         let ids = [UUID(), UUID()]
-        for id in ids { try await queue.enqueue(gameID: id, pgn: "a") }
-        let results = await queue.process(using: client(FakeHTTP([reply])))
+        for id in ids { try await queue.enqueue(gameID: id, pgn: "a", account: "anna") }
+        let results = await queue.process(using: client(FakeHTTP([reply])), account: "anna")
         #expect(results.count == 1)
         #expect(throws: error) { try results[0].result.get() }
         #expect(await self.queue().pendingGameIDs == ids)
     }
 
+    /// Was unter einem Konto vorgemerkt wurde, landet nie in einem anderen, wartet dort aber auch nicht im Weg.
+    @Test func waitsForItsAccount() async throws {
+        let mine = UUID(), other = UUID()
+        try await queue().enqueue(gameID: mine, pgn: "a", account: "anna")
+        let queue = queue()
+        try await queue.enqueue(gameID: other, pgn: "b", account: "bert")
+        #expect(await queue.process(using: client(FakeHTTP([imported])), account: "bert").map(\.gameID) == [other])
+        #expect(await queue.pendingGameIDs == [mine])
+        #expect(await queue.process(using: client(FakeHTTP([imported])), account: "anna").map(\.gameID) == [mine])
+    }
+
+    /// Dateien aus der Zeit, als die Vormerkung ihr Konto noch nicht kannte.
+    @Test func readsItemsWithoutAccount() async throws {
+        let id = UUID()
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"pending":[{"gameID":"\#(id.uuidString)","pgn":"a"}],"done":[]}"#.utf8).write(to: file)
+        #expect(await queue().process(using: client(FakeHTTP([imported])), account: "anna").map(\.gameID) == [id])
+    }
+
+    @Test func forgetsDeletedGames() async throws {
+        let id = UUID()
+        let queue = queue()
+        try await queue.enqueue(gameID: id, pgn: "a", account: "anna")
+        try await queue.remove(gameID: id)
+        #expect(await self.queue().pendingGameIDs.isEmpty)
+        #expect(await queue.process(using: client(FakeHTTP([imported])), account: "anna").isEmpty)
+    }
+
     @Test func dropsPermanentFailureAndContinues() async throws {
         let queue = queue()
         let bad = UUID(), good = UUID()
-        try await queue.enqueue(gameID: bad, pgn: "x")
-        try await queue.enqueue(gameID: good, pgn: "a")
-        let results = await queue.process(using: client(FakeHTTP([.status(400, ""), imported])))
+        try await queue.enqueue(gameID: bad, pgn: "x", account: "anna")
+        try await queue.enqueue(gameID: good, pgn: "a", account: "anna")
+        let results = await queue.process(using: client(FakeHTTP([.status(400, ""), imported])), account: "anna")
         #expect(results.map(\.gameID) == [bad, good])
         #expect(throws: LichessError.server(400)) { try results[0].result.get() }
         #expect(await queue.pendingGameIDs.isEmpty)
