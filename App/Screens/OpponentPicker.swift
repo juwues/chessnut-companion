@@ -10,7 +10,7 @@ struct StrengthPicker: View {
     @Binding var choice: OpponentChoice
     @State private var isTyping = false
     @State private var typed = ""
-    /// Erklärt, warum eine eingegebene Zahl angepasst wurde.
+    /// Erklärt, warum eine eingegebene Zahl oder nach einem Wechsel der Engine die Stärke angepasst wurde.
     @State private var correction: String?
 
     private var scale: StrengthScale { choice.scale }
@@ -24,12 +24,15 @@ struct StrengthPicker: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
-            Text(correction ?? level.effect)
-                .font(.subheadline)
-                .foregroundStyle(Color.inkMuted)
-                .multilineTextAlignment(.center)
-                // Platz für zwei Zeilen, damit der Regler beim Ziehen nicht springt.
-                .lineLimit(2, reservesSpace: true)
+            ZStack(alignment: .top) {
+                // Platz für den längsten Satz, damit der Regler beim Ziehen nicht springt, egal wie groß die Schrift ist.
+                ForEach(StrengthLevel.allCases, id: \.self) { Text($0.effect).hidden() }
+                Text(correction ?? level.effect)
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color.inkMuted)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             Button(eloText) {
                 typed = elo.map(String.init) ?? ""
                 isTyping = true
@@ -39,7 +42,7 @@ struct StrengthPicker: View {
             .accessibilityHint("Zahl genau eingeben")
             slider.padding(.top, 8)
         }
-        .onChange(of: choice.engine) { correction = nil }
+        .onChange(of: choice.engine) { correction = choice.adjustmentText }
         .alert("Elo eingeben", isPresented: $isTyping) {
             TextField("Elo", text: $typed).keyboardType(.numberPad)
             Button("Abbrechen", role: .cancel) {}

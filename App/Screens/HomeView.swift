@@ -28,7 +28,7 @@ struct HomeView: View {
                         NewGameButtons(kinds: [.computer, .twoPlayer, .online])
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
-                                subtitle: "Gegen Computer, \(model.settings.opponent.strength)") { model.path.append(.newGame(.computer)) }
+                                subtitle: "Computer, \(model.settings.opponent.title)") { model.path.append(.newGame(.computer)) }
                         NewGameButtons(kinds: [.twoPlayer, .online])
                     }
                 }
@@ -254,6 +254,8 @@ struct GameRow: View {
     private var detail: String {
         let date = record.lastPlayedAt.formatted(.dateTime.day().month(.abbreviated))
         let count = (record.moves.count + 1) / 2
-        return "\(date), \(count) \(count == 1 ? "Zug" : "Züge")"
+        let moves = "\(count) \(count == 1 ? "Zug" : "Züge")"
+        // Den Gegner nennt der Titel in Worten, die Zahl steht nur leise dabei.
+        return [date, moves, record.opponent?.elo.map { "Elo \($0)" }].compactMap(\.self).joined(separator: ", ")
     }
 }

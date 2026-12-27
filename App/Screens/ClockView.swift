@@ -38,8 +38,8 @@ struct ClockView: View {
     // MARK: - Zeile darunter
 
     @ViewBuilder private var message: some View {
-        if let outcome = session.game.outcome {
-            line("\(status), \(outcome.reason)")
+        if let text = session.record.resultText {
+            line("\(status): \(text)")
         } else if let instruction {
             line(instruction).foregroundStyle(Color.led)
         } else if session.online?.offer != nil {

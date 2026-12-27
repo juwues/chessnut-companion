@@ -138,11 +138,11 @@ final class CompanionUITests: XCTestCase {
         let guided = app.buttons["Mit dem Coach durchgehen"]
         XCTAssertTrue(guided.waitForExistence(timeout: 10))
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
-        XCTAssertTrue(app.staticTexts["Gewonnen, Aufgabe"].exists)
+        XCTAssertTrue(app.staticTexts["Gewonnen: Schwarz hat nach drei Zügen aufgegeben"].exists)
         sleep(1)
         shoot("57-auswertung-weiss")
         app.buttons["Schwarz"].tap()
-        XCTAssertTrue(app.staticTexts["Verloren, Aufgabe"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Verloren: Schwarz hat nach drei Zügen aufgegeben"].waitForExistence(timeout: 5))
         shoot("58-auswertung-schwarz")
         app.swipeUp()
         sleep(1)
@@ -376,7 +376,7 @@ final class CompanionUITests: XCTestCase {
         shoot("83-ergebnis-offen")
         enter.tap()
         app.buttons["Weiß gewinnt"].tap()
-        XCTAssertTrue(app.staticTexts["Gewonnen, ohne Matt"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Gewonnen: Die Partie endete nach'")).firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         shoot("84-ergebnis-eingetragen")
         app.navigationBars.buttons.firstMatch.tap()
@@ -461,7 +461,7 @@ final class CompanionUITests: XCTestCase {
     }
 
     private func openReview(_ app: XCUIApplication) {
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Menschlich, Elo 1500' AND label CONTAINS 'Verloren'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Hobbyspieler' AND label CONTAINS 'Elo 1500' AND label CONTAINS 'Verloren'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
         // Ganz unten gehört der Rand dem System, ein Tipp auf eine halb sichtbare Zeile ginge ins Leere.
         for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
@@ -746,6 +746,8 @@ final class CompanionUITests: XCTestCase {
         // Stockfish beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
         chooseEngine(app, "Stockfish")
         XCTAssertTrue(button(app, "Elo 1320").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Stockfish beginnt erst bei Elo 1320. Dein Gegner wird dadurch stärker."].exists)
+        shoot("37-staerke-angesagt")
         chooseEngine(app, "Maia 3")
         XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
         chooseEngine(app, "Stockfish")
@@ -877,6 +879,12 @@ final class CompanionUITests: XCTestCase {
         // Ohne eigenes Zutun passt alles für Gelegenheitsspieler.
         XCTAssertTrue(button(app, "Ab und zu").isSelected)
         XCTAssertTrue(button(app, "Maia 3").isSelected)
+        // Wer noch lernt, sieht am Brett auch die Zielfelder, bis er sich anders entscheidet.
+        let targets = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hebst du eine Figur an'")).firstMatch
+        button(app, "Ich lerne noch").tap()
+        XCTAssertTrue(targets.waitForExistence(timeout: 5))
+        button(app, "Ab und zu").tap()
+        XCTAssertTrue(targets.waitForNonExistence(timeout: 5))
         // Den Knopf hat auch die Startseite. Wäre ihr Inhalt dahinter nicht ausgeblendet, gäbe es ihn hier doppelt und der Test bräche ab.
         app.buttons["Brett verbinden"].tap()
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].firstMatch.waitForExistence(timeout: 5))
@@ -1050,7 +1058,7 @@ final class CompanionUITests: XCTestCase {
         XCTAssertTrue(clock(app, "white").waitForExistence(timeout: rotation))
         sleep(1)
         shoot("74-hell-uhr-knapp")
-        XCTAssertTrue(app.staticTexts["Verloren, Zeit abgelaufen"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["Verloren: Deine Zeit ist nach einem Zug abgelaufen"].waitForExistence(timeout: 40))
         shoot("75-hell-uhr-abgelaufen")
         app.buttons["Zum Brett"].tap()
         waitForStatus(app, "Verloren", timeout: rotation)
