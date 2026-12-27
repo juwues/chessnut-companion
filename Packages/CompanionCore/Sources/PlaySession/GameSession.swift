@@ -67,6 +67,7 @@ public final class GameSession: Identifiable {
     @ObservationIgnored private var thinking: Task<Void, Never>?
     @ObservationIgnored private var talking: Task<Void, Never>?
     @ObservationIgnored private var isRefining = false
+    @ObservationIgnored private var knownOutage: CoachError?
     @ObservationIgnored private var isInBackground = false
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var evaluations: [(position: EnginePosition, task: Task<PositionEvaluation?, Never>)] = []
@@ -321,10 +322,15 @@ public final class GameSession: Identifiable {
             self?.talk?.reveal()
             guard !local.isConcrete, let coach = self?.coach else { return }
             self?.isRefining = true
-            let refined = try? await coach.hints(following: local.set.question, for: game, evaluation: evaluation, player: side, playerElo: elo)
-            guard !Task.isCancelled, let self else { return }
-            if let refined { self.talk?.upcoming = [refined.idea, refined.solution] }
-            self.finishRefining()
+            do {
+                let refined = try await coach.hints(following: local.set.question, for: game, evaluation: evaluation, player: side, playerElo: elo)
+                guard !Task.isCancelled else { return }
+                self?.talk?.upcoming = [refined.idea, refined.solution]
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.explainOutage(error)
+            }
+            self?.finishRefining()
         }
     }
 
@@ -360,10 +366,15 @@ public final class GameSession: Identifiable {
         self.talk?.isWaiting = true
         let facts = mistake.facts, elo = record.referenceElo
         talking = Task { [weak self] in
-            let message = try? await coach.explain(facts, playerElo: elo)
-            guard !Task.isCancelled, let self else { return }
-            if let message { self.talk?.messages.append(message) }
-            self.talk?.isWaiting = false
+            do {
+                let message = try await coach.explain(facts, playerElo: elo)
+                guard !Task.isCancelled else { return }
+                self?.talk?.messages.append(message)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.explainOutage(error)
+            }
+            self?.talk?.isWaiting = false
         }
     }
 
@@ -384,6 +395,13 @@ public final class GameSession: Identifiable {
     private func finishRefining() {
         isRefining = false
         if talk?.isWaiting == true { talk?.reveal() }
+    }
+
+    /// Einmal je Partie und Grund genügt, sonst stünde der Satz unter jedem Tipp.
+    private func explainOutage(_ error: any Error) {
+        guard let error = error as? CoachError, error.isOutage, error != knownOutage else { return }
+        knownOutage = error
+        talk?.outage = error
     }
 
     private func failHint() {

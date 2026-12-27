@@ -1,0 +1,5 @@
+// Rechnername der Funktion hinter dem Einladungscode, ohne https://. Leer heißt: nur eigener Claude-Schlüssel.
+// Das Repo ist öffentlich, deshalb steht der echte Wert in Config/Local.xcconfig (von Git ausgenommen)
+// oder kommt beim Bauen dazu: xcodebuild … COACH_HOST=…
+COACH_HOST =
+#include? "Local.xcconfig"

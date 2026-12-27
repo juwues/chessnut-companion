@@ -16,7 +16,7 @@ Die App macht aus einem elektronischen Schachbrett einen Trainingspartner: Gegne
 
 ## Positioning
 
-Alles Wesentliche läuft auf dem Gerät: Stockfish, Maia 3 und die Coach-Texte. Ein eigener Claude-Schlüssel ergänzt ausführlichere Erklärungen und Antworten auf feste Fragen, ist aber nie Voraussetzung.
+Alles Wesentliche läuft auf dem Gerät: Stockfish, Maia 3 und die Coach-Texte. Eine KI, erreichbar über einen Einladungscode oder den eigenen Claude-Schlüssel, ergänzt ausführlichere Erklärungen und Antworten auf feste Fragen, ist aber nie Voraussetzung.
 
 ## Operating Context
 

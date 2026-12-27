@@ -763,6 +763,78 @@ final class CompanionUITests: XCTestCase {
         shoot("46-coach-verbunden")
     }
 
+    /// Ein Einladungscode genügt. Ohne Zustimmung und mit falschem Code bleibt der Coach getrennt.
+    func testInvitationCode() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Coach")
+        let field = app.textFields["Einladungscode"], connect = app.buttons["Verbinden"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("sprinter")
+        shoot("90-coach-einladungscode")
+        connect.tap()
+        XCTAssertTrue(app.alerts.buttons["Nicht erlauben"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("91-coach-einwilligung")
+        app.alerts.buttons["Nicht erlauben"].tap()
+        XCTAssertTrue(connect.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Verbunden"].exists)
+        connect.tap()
+        XCTAssertTrue(app.alerts.buttons["Erlauben"].waitForExistence(timeout: 5))
+        app.alerts.buttons["Erlauben"].tap()
+        let refused = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dieser Code ist nicht gültig'")).firstMatch
+        XCTAssertTrue(refused.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(refused.frame.maxY, connect.frame.minY, "Der Fehler steht direkt beim Feld")
+        shoot("92-coach-code-falsch")
+        field.tap()
+        // Der Tipp setzt die Marke irgendwo ins Wort, deshalb erst ans Ende.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "springer")
+        connect.tap()
+        XCTAssertTrue(app.alerts.buttons["Erlauben"].waitForExistence(timeout: 5))
+        app.alerts.buttons["Erlauben"].tap()
+        XCTAssertTrue(app.buttons["Trennen"].waitForExistence(timeout: 5))
+        XCTAssertFalse(refused.exists)
+        shoot("93-coach-code-verbunden")
+        app.buttons["Trennen"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        app.buttons["Eigenen Claude-Schlüssel verwenden"].tap()
+        XCTAssertTrue(app.secureTextFields["Claude-API-Schlüssel"].waitForExistence(timeout: 5))
+        XCTAssertFalse(field.exists)
+        shoot("94-coach-eigener-schluessel")
+    }
+
+    /// Ist das Tageslimit erreicht, geht es mit den kurzen Texten weiter, und der Coach sagt, warum.
+    func testDailyLimit() throws {
+        let note = NSPredicate(format: "label CONTAINS 'Tageslimit ist erreicht'")
+        // g4 öffnet den König, ohne dass sofort etwas verloren geht: Hier würde der Coach die KI fragen.
+        var app = launch("-tageslimit", "-partie", "e2e4,e7e5")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "g2")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        nudge.tap()
+        XCTAssertTrue(app.staticTexts.matching(note).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(button(app, "Was wäre besser?").isEnabled)
+        sleep(1)
+        shoot("95-tageslimit-partie")
+        app.terminate()
+
+        app = launch("-tageslimit")
+        openReview(app)
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        XCTAssertTrue(app.staticTexts.matching(note).firstMatch.waitForExistence(timeout: 10))
+        // Heute bringt ein zweiter Versuch nichts.
+        XCTAssertFalse(app.buttons["Noch einmal"].exists)
+        XCTAssertTrue(app.buttons["Erstes Highlight"].isEnabled)
+        shoot("96-tageslimit-auswertung")
+    }
+
     /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.
     func testStrength() throws {
         let app = launch()
