@@ -311,7 +311,8 @@ final class CompanionUITests: XCTestCase {
         var app = launch("-online")
         openGames(app)
         loadGames(app, from: "Von Lichess", shot: "94-partien-laden")
-        XCTAssertTrue(app.staticTexts["Welche Partie möchtest du auswerten?"].waitForExistence(timeout: 20))
+        let question = app.staticTexts["Welche Partie möchtest du auswerten?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
         sleep(1)
         shoot("95-partien-von-lichess")
         let older = app.buttons["Ältere Partien laden"]
@@ -320,7 +321,8 @@ final class CompanionUITests: XCTestCase {
         shoot("96-partien-von-lichess-unten")
         older.tap()
         XCTAssertTrue(older.waitForNonExistence(timeout: 20))
-        for _ in 0..<8 { app.swipeDown(velocity: .fast) }
+        // Nur bis zum Anfang: Ein Wisch darüber hinaus schließt das Fenster.
+        for _ in 0..<12 where !question.isHittable { app.swipeDown() }
         let newest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'anna_b' AND label CONTAINS '17 Züge'"))
         try XCTUnwrap(newest.allElementsBoundByIndex.first { $0.isHittable }).tap()
         let guided = app.buttons["Mit dem Coach durchgehen"]
