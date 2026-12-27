@@ -89,17 +89,47 @@ import Testing
         narrator.follow(Narration(game: UUID(), ply: 0, move: nil, coach: []))
         #expect(speech.spoken.count == 1)
     }
+
+    /// Nur noch Züge: Der Coach verstummt mitten im Satz, der nächste Zug kommt trotzdem.
+    @Test func leavingOutTheCoachSilencesHim() async {
+        let narrator = Narrator(output: speech)
+        let talking = now(3, coach: ["Achtung."])
+        narrator.follow(talking.only(.all))
+        await eventually("Coach") { speech.isSpeaking }
+        narrator.follow(talking.only(.moves))
+        #expect(speech.stops == 1)
+        narrator.follow(now(4, "Läufer nach g4", coach: ["Tipp."]).only(.moves))
+        await eventually("Zug") { speech.spoken == ["Achtung.", "Läufer nach g4"] }
+    }
+}
+
+@Suite struct ReadAloudTests {
+    @Test func offersFourVariants() {
+        #expect(ReadAloud.all.choices == [[], .coach, .moves, .all])
+        #expect(ReadAloud.moves.choices == [[], .moves])
+    }
+
+    /// Online geht es nur um Züge. Was für den Coach gilt, bleibt für die nächste Partie gegen den Computer erhalten.
+    @Test func choosingKeepsWhatIsNotOffered() {
+        #expect(ReadAloud.all.choosing([], of: .moves) == .coach)
+        #expect(ReadAloud.coach.choosing(.moves, of: .moves) == .all)
+        #expect(ReadAloud.all.choosing(.coach, of: .all) == .coach)
+    }
 }
 
 private struct NoOpponent: MoveProvider {
     func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove { throw EngineError.failed("niemand da") }
 }
 
+private struct NoAnalyzer: PositionAnalyzer {
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation { throw EngineError.failed("niemand da") }
+}
+
 @MainActor @Suite struct NarrationTests {
-    private func session(_ moves: String, side: Side = .white, isTwoPlayer: Bool = false) throws -> GameSession {
+    private func session(_ moves: String, side: Side = .white, isTwoPlayer: Bool = false, hasCoach: Bool = false) throws -> GameSession {
         let record = GameRecord(opponent: isTwoPlayer ? nil : .maia(.small, elo: 1500), playerSide: side,
                                 moves: moves.split(separator: " ").map { ChessMove(uci: String($0))! })
-        return try GameSession(record: record, opponent: NoOpponent())
+        return try GameSession(record: record, opponent: NoOpponent(), analyzer: hasCoach ? NoAnalyzer() : nil)
     }
 
     @Test func namesOnlyMovesTheUserHasToMake() throws {
@@ -109,5 +139,13 @@ private struct NoOpponent: MoveProvider {
         #expect(try session("e2e4 d7d5 e4d5", side: .black).narration.move == "Bauer von e4 schlägt den Bauern auf d5")
         #expect(try session("e2e4 f7f6 d1h5", side: .black).narration.move == "Dame von d1 nach h5, Schach")
         #expect(try session("f2f3 e7e5 g2g4 d8h4").narration.move == "Dame von d8 nach h4, Schachmatt")
+    }
+
+    /// Zur Wahl steht nur, was in dieser Partie etwas bewirkt.
+    @Test func knowsWhatThereIsToRead() throws {
+        #expect(try session("").readable == .moves, "Hier gibt es keinen Coach")
+        #expect(try session("", hasCoach: true).readable == .all)
+        #expect(try session("", isTwoPlayer: true, hasCoach: true).readable == .coach)
+        #expect(try session("e2e4 e7e5").narration.only(.coach).move == nil)
     }
 }

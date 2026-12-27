@@ -118,7 +118,7 @@ final class AppModel {
         }
     }
 
-    var isReadingAloud: Bool { settings.readsAloud && isAtBoard }
+    var readAloud: ReadAloud { isAtBoard ? settings.readAloud : [] }
 
     // MARK: - Partien
 

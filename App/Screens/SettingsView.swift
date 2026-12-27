@@ -60,7 +60,9 @@ struct BoardSettingsView: View {
                 Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
                 Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
                 Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
-                Toggle("Züge und Coach vorlesen", isOn: $settings.readsAloud)
+                Picker("Vorlesen", selection: $settings.readAloud) {
+                    ForEach(ReadAloud.all.choices, id: \.self) { Text($0.title()).tag($0) }
+                }
             } footer: {
                 SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht. Vorgelesen wird am Brett, auch wenn das iPhone stumm ist.")
             }
