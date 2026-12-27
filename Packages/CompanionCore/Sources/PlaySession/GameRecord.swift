@@ -247,7 +247,8 @@ extension Collection<GameRecord> {
     public var current: GameRecord? { played.first.flatMap { $0.isInterrupted ? $0 : nil } }
 
     /// „Im Wechsel“: die andere Farbe als in der letzten Partie gegen den Computer, zum Einstieg Weiß.
-    public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil }?.playerSide.opposite ?? .white }
+    /// Aus einer Auswertung weitergespielt zählt nicht, dort gab es keine Farbwahl.
+    public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil && $0.continuedFrom == nil }?.playerSide.opposite ?? .white }
 
     /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen.
     public var unplayed: [GameRecord] { filter { !$0.isFinished && !$0.isInterrupted } }

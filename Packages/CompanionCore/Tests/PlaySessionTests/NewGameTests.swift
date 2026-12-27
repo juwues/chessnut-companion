@@ -27,6 +27,14 @@ private func played(_ opponent: OpponentConfig?, _ side: Side, day: Double, move
         let games = [played(maia, .white, day: 1), played(nil, .black, day: 2), played(maia, .black, day: 3, moves: [])]
         #expect(games.nextSideAgainstComputer == .black)
     }
+
+    /// Aus einer Auswertung heraus gab es keine Farbwahl.
+    @Test func ignoresContinuedGames() throws {
+        var continued = GameRecord(continuing: try ChessGame(moves: opening), as: .black, against: maia)
+        continued.moves = [ChessMove(uci: "g1f3")!]
+        #expect([played(maia, .white, day: 1), continued].nextSideAgainstComputer == .black)
+        #expect([continued].nextSideAgainstComputer == .white)
+    }
 }
 
 @Suite struct PlayerNamesTests {
