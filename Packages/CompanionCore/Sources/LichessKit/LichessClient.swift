@@ -23,6 +23,20 @@ public struct LichessClient: Sendable {
         return try LichessHTTP.decode(LichessImport.self, from: await LichessHTTP.send(request, with: http))
     }
 
+    /// Beendete Partien eines Kontos, zuletzt begonnene zuerst. `before`: nur solche, die davor begannen.
+    public func games(of user: String, before: Date? = nil, count: Int) async throws -> [LichessArchivedGame] {
+        // Kein Filter nach Tempo oder Variante: Dafür fragt Lichess den Suchindex, und dort fehlen die neuesten Partien noch.
+        var query = [("max", "\(count)"), ("clocks", "true")]
+        if let before { query.append(("until", "\(Int((before.timeIntervalSince1970 * 1000).rounded()) - 1)")) }
+        var request = try LichessHTTP.request("api/games/user/\(user)", token: token, query: query)
+        request.setValue("application/x-ndjson", forHTTPHeaderField: "Accept")
+        let lines = try await LichessHTTP.send(request, with: http).split(separator: UInt8(ascii: "\n"))
+        let games = lines.compactMap { try? JSONDecoder().decode(LichessArchivedGame.self, from: Data($0)) }
+        // Eine einzelne unlesbare Partie fehlt einfach. Ist es jede, stimmt etwas mit der Antwort nicht.
+        guard !games.isEmpty || lines.isEmpty else { throw LichessError.invalidResponse }
+        return games
+    }
+
     // MARK: - Partie finden
 
     /// Meldet zuerst alles, was schon offen ist, dann jede Neuigkeit. Je Anmeldung gibt es nur einen solchen Strom, der neueste gewinnt.
@@ -49,6 +63,21 @@ public struct LichessClient: Sendable {
             ("clock.limit", "\(minutes * 60)"), ("clock.increment", "\(increment)"), ("rated", "\(isRated)"),
             ("color", side?.rawValue ?? "random"), ("keepAliveStream", "true"),
         ]) { try? JSONDecoder().decode(LichessChallengeUpdate.self, from: $0) }
+    }
+
+    /// Erstellt einen Link, über den irgendjemand gegen dich antritt, auch ohne Konto.
+    /// `side`: eigene Farbe, `nil` überlässt sie dem Los.
+    public func invite(minutes: Int, increment: Int, isRated: Bool, side: Side?, until: Date) async throws -> LichessInvitation {
+        // Ohne Token: Angemeldet verlangte Lichess dafür eine weitere Berechtigung.
+        let request = try LichessHTTP.request("api/challenge/open", method: "POST", form: [
+            ("clock.limit", "\(minutes * 60)"), ("clock.increment", "\(increment)"), ("rated", "\(isRated)"),
+            ("expiresAt", "\(Int(until.timeIntervalSince1970 * 1000))"),
+        ])
+        let invitation = try LichessHTTP.decode(LichessInvitation.self, from: await LichessHTTP.send(request, with: http))
+        // Wer zuerst annimmt, gilt als Herausforderer. Damit gehört sie dir und lässt sich auch zurückziehen.
+        let query = side.map { [("color", $0.rawValue)] } ?? []
+        _ = try await LichessHTTP.send(LichessHTTP.request("api/challenge/\(invitation.id)/accept", method: "POST", token: token, query: query), with: http)
+        return invitation
     }
 
     public func accept(challenge id: String) async throws { try await post("api/challenge/\(id)/accept") }

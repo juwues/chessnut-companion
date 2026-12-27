@@ -22,7 +22,8 @@ extension LichessPlayer: Decodable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decodeIfPresent(String.self, forKey: .id)
         // Je nach Endpunkt heißt das Feld anders, bei Gästen fehlt es.
-        name = try container.decodeIfPresent(String.self, forKey: .name) ?? container.decodeIfPresent(String.self, forKey: .username) ?? "Gast"
+        let name = try container.decodeIfPresent(String.self, forKey: .name) ?? container.decodeIfPresent(String.self, forKey: .username)
+        self.name = if let name, id != nil || name != "Anonymous" { name } else { "Gast" }
         rating = try container.decodeIfPresent(Int.self, forKey: .rating)
     }
 }
@@ -176,13 +177,24 @@ public struct LichessGameState: Decodable, Hashable, Sendable {
         takebackOffers = try sides(.wtakeback, .btakeback)
     }
 
-    public var isRunning: Bool { status == "created" || status == "started" }
-    /// Beendet, bevor beide gezogen haben. Solche Partien zählen nicht.
-    public var isAborted: Bool { status == "aborted" || (status == "noStart" && winner == nil) }
+    private var ending: LichessEnding { LichessEnding(status: status, winner: winner) }
+    public var isRunning: Bool { ending.isRunning }
+    public var isAborted: Bool { ending.isAborted }
+    /// Ergebnis der Partie. `game` ist die Endstellung. `nil`, solange sie läuft oder wenn sie abgebrochen wurde.
+    public func outcome(of game: ChessGame) -> GameOutcome? { ending.outcome(of: game) }
+}
 
-    /// Ergebnis der Partie. `game` ist die Endstellung, denn Lichess nennt den Grund für ein Remis nicht.
-    /// `nil`, solange sie läuft oder wenn sie abgebrochen wurde.
-    public func outcome(of game: ChessGame) -> GameOutcome? {
+/// Wie eine Partie bei Lichess ausging.
+struct LichessEnding {
+    var status: String
+    var winner: Side?
+
+    var isRunning: Bool { status == "created" || status == "started" }
+    /// Beendet, bevor beide gezogen haben. Solche Partien zählen nicht.
+    var isAborted: Bool { status == "aborted" || (status == "noStart" && winner == nil) }
+
+    /// `game` ist die Endstellung, denn Lichess nennt den Grund für ein Remis nicht.
+    func outcome(of game: ChessGame) -> GameOutcome? {
         guard !isRunning, !isAborted else { return nil }
         guard let winner else {
             return switch status {
@@ -240,4 +252,75 @@ public enum LichessGameUpdate: Hashable, Sendable, Decodable {
             throw DecodingError.dataCorruptedError(forKey: .type, in: container, debugDescription: "Unbekannte Meldung: \(other)")
         }
     }
+}
+
+/// Eine beendete Partie aus der Liste eines Kontos.
+public struct LichessArchivedGame: Decodable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var white: LichessPlayer
+    public var black: LichessPlayer
+    public var startedAt: Date
+    public var lastMoveAt: Date
+    public var isRated: Bool
+    /// Direkt herausgefordert statt über die Suche gefunden.
+    public var isFriend: Bool
+    /// Standardschach aus der Grundstellung, mit Zügen und nicht abgebrochen.
+    public var isUsable: Bool
+    /// In englischer Kurzschreibweise.
+    public var moves: [String]
+    /// Sekunden. `nil` ohne Uhr.
+    public var clockInitial: Int?
+    public var clockIncrement: Int
+    /// Restzeit nach jedem Halbzug in Hundertstelsekunden.
+    public var clocks: [Int]
+    private var status: String
+    private var winner: Side?
+
+    private struct Clock: Decodable { var initial: Int?; var increment: Int? }
+    private struct Players: Decodable { var white: Seat; var black: Seat }
+    private struct Seat: Decodable {
+        var user: LichessPlayer?
+        var rating: Int?
+        var aiLevel: Int?
+
+        var player: LichessPlayer {
+            if let user { return LichessPlayer(id: user.id, name: user.name, rating: rating) }
+            return LichessPlayer(id: nil, name: aiLevel.map { "Stockfish, Stufe \($0)" } ?? "Gast")
+        }
+    }
+    private enum CodingKeys: String, CodingKey {
+        case id, players, createdAt, lastMoveAt, rated, source, variant, initialFen, moves, clock, clocks, status, winner
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func date(_ key: CodingKeys) throws -> Date { Date(timeIntervalSince1970: try container.decode(Double.self, forKey: key) / 1000) }
+        id = try container.decode(String.self, forKey: .id)
+        let players = try container.decode(Players.self, forKey: .players)
+        white = players.white.player
+        black = players.black.player
+        startedAt = try date(.createdAt)
+        lastMoveAt = try date(.lastMoveAt)
+        isRated = try container.decodeIfPresent(Bool.self, forKey: .rated) ?? false
+        isFriend = try container.decodeIfPresent(String.self, forKey: .source) == "friend"
+        moves = try container.decodeIfPresent(String.self, forKey: .moves)?.split(separator: " ").map(String.init) ?? []
+        let clock = try container.decodeIfPresent(Clock.self, forKey: .clock)
+        clockInitial = clock?.initial
+        clockIncrement = clock?.increment ?? 0
+        clocks = try container.decodeIfPresent([Int].self, forKey: .clocks) ?? []
+        status = try container.decode(String.self, forKey: .status)
+        winner = try container.decodeIfPresent(Side.self, forKey: .winner)
+        let isStandard = try container.decode(String.self, forKey: .variant) == "standard" && !container.contains(.initialFen)
+        let ending = LichessEnding(status: status, winner: winner)
+        isUsable = isStandard && !moves.isEmpty && !ending.isRunning && !ending.isAborted
+    }
+
+    /// `game` ist die Endstellung.
+    public func outcome(of game: ChessGame) -> GameOutcome? { LichessEnding(status: status, winner: winner).outcome(of: game) }
+}
+
+/// Offene Herausforderung mit einem Link, den jeder annehmen kann.
+public struct LichessInvitation: Decodable, Hashable, Sendable {
+    public var id: String
+    public var url: URL
 }

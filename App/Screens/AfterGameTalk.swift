@@ -6,17 +6,18 @@ import SwiftUI
 
 /// Was der Coach gleich nach der Partie über mehrere Partien hinweg zu sagen hat. Oft ist das nichts.
 struct AfterGameTalk: View {
-    /// Stand aus der Bibliothek, dort kommt die Auswertung an.
     var record: GameRecord
+    var progress: PlayerProgress
     @Binding var nextOpponent: OpponentConfig?
 
-    @Environment(AppModel.self) private var model
+    var hasContent: Bool { strength != nil || resolution != nil }
+
+    private var strength: StrengthAdvice? { progress.strengthAdvice(after: record) }
+    private var resolution: Resolution? { record.countsForProgress ? progress.resolution(before: record) : nil }
 
     var body: some View {
-        if let advice = model.progress.strengthAdvice(after: record) { StrengthQuestion(advice: advice, nextOpponent: $nextOpponent) }
-        if record.countsForProgress, let resolution = model.progress.resolution(before: record) {
-            ResolutionSection(advice: resolution.advice, balance: model.progress.balance(of: record))
-        }
+        if let strength { StrengthQuestion(advice: strength, nextOpponent: $nextOpponent) }
+        if let resolution { ResolutionSection(advice: resolution.advice, balance: progress.balance(of: record)) }
     }
 }
 

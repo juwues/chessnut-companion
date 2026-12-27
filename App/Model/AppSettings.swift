@@ -33,6 +33,8 @@ enum SideChoice: String, CaseIterable, Codable {
     }
 }
 
+enum OnlineWay: String, Codable { case seek, link, name }
+
 enum Appearance: String, CaseIterable, Codable {
     case dark, light, system
 
@@ -62,8 +64,8 @@ final class AppSettings {
         get { opponentChoice.config }
         set { opponentChoice = OpponentChoice(newValue) }
     }
-    /// Online zuletzt gegen jemanden aus der Suche statt gegen einen Freund.
-    var playsStrangers: Bool { didSet { store(playsStrangers, "online.strangers") } }
+    /// Wie du online zuletzt zu deinem Gegner gekommen bist.
+    var onlineWay: OnlineWay { didSet { store(onlineWay, "online.way") } }
     /// Zuletzt herausgefordert.
     var friendName: String { didSet { store(friendName, "online.friend") } }
     /// Farbe gegen einen Freund, bei der Suche lost Lichess immer.
@@ -110,7 +112,8 @@ final class AppSettings {
         var earlier = OpponentChoice(read("game.opponent", .maia(.small, elo: 1200)))
         earlier.engine = .maia
         opponentChoice = read("game.opponentChoice", earlier)
-        playsStrangers = read("online.strangers", false)
+        // Früher gab es nur die Suche und Namen.
+        onlineWay = read("online.way", read("online.strangers", false) ? .seek : .name)
         friendName = read("online.friend", "")
         onlineSide = read("online.side", .random)
         onlineTimeControl = read("online.timeControl", .onlineStandard)

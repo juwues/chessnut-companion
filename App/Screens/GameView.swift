@@ -108,7 +108,7 @@ struct GameView: View {
     /// Spricht der Coach, macht das Brett Platz. Sonst läge gerade die Figur außerhalb des Bildes, um die es geht.
     private var boardWidth: CGFloat? {
         guard viewport != .zero else { return nil }
-        guard session.talk != nil else { return widestBoard }
+        guard session.talk != nil else { return hasAfterword ? smallestBoard : widestBoard }
         return min(widestBoard, max(smallestBoard, roomForBoard))
     }
 
@@ -125,7 +125,9 @@ struct GameView: View {
                     .id("top")
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
-                          legalMoves: legalMoves, onMove: move)
+                          legalMoves: legalMoves,
+                          // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
+                          onMove: session.isEnded ? nil : move)
                     .boardFrame()
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
@@ -401,12 +403,28 @@ struct GameView: View {
         }
     }
 
+    /// Stand aus der Bibliothek, dort kommt die Auswertung an.
+    private var record: GameRecord { model.gameLibrary[session.id] ?? session.record }
+
+    private var hasAfterword: Bool {
+        guard case .over = session.phase else { return false }
+        return AfterGameTalk(record: record, progress: model.progress, nextOpponent: $nextOpponent).hasContent
+    }
+
+    private var evaluate: some View {
+        MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
+            model.path = [.review(session.id)]
+        }
+    }
+
     private var result: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let text = session.record.resultText {
                 Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
             }
-            AfterGameTalk(record: model.gameLibrary[session.id] ?? session.record, nextOpponent: $nextOpponent)
+            // In der Leiste nähme sie bei sehr großer Schrift dem Text den Platz.
+            if typeSize.isAccessibilitySize { evaluate }
+            AfterGameTalk(record: record, progress: model.progress, nextOpponent: $nextOpponent)
             if session.record.online?.isGuest != true {
                 Button(rematchTitle) { model.rematch(of: session.record, against: nextOpponent) }.buttonStyle(.secondary)
             }
@@ -433,12 +451,12 @@ struct GameView: View {
             skipSetup
         } else if case .over = session.phase {
             // Bleibt in Reichweite, auch wenn der Coach nach der Partie noch etwas zu sagen hat.
-            MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
-                model.path = [.review(session.id)]
+            if !typeSize.isAccessibilitySize {
+                evaluate
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .bottomBar()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .bottomBar()
         } else if !session.isEnded {
             tools
         }

@@ -3,6 +3,7 @@ import BoardLink
 import ChessDomain
 import Coach
 import EngineKit
+import Foundation
 import PlaySession
 
 extension Opening {
@@ -177,9 +178,17 @@ extension OnlineLobby.Wait {
         switch self {
         case .stranger: "Suche Gegner"
         case .friend(let name): "Warte auf \(name)"
+        case .invitation(nil): "Der Link wird erstellt"
+        case .invitation: "Warte auf deinen Gegner"
         case .start: "Die Partie beginnt gleich"
         }
     }
+
+    var detail: String {
+        if case .invitation(_?) = self { "Der Link gilt eine Stunde. Gehst du zurück, verfällt er." } else { "Lass die App offen." }
+    }
+
+    var link: URL? { if case .invitation(let link) = self { link } else { nil } }
 }
 
 extension OnlineLobby.Notice {
@@ -187,6 +196,7 @@ extension OnlineLobby.Notice {
         switch self {
         case .declined(let name, let reason): (["\(name) hat abgelehnt."] + [Self.wish(reason)].compactMap(\.self)).joined(separator: " ")
         case .unanswered(let name): "\(name) hat nicht geantwortet."
+        case .expired: "Niemand hat den Link angenommen. Erstell einen neuen."
         case .refused(let name): "Lichess konnte „\(name)“ nicht herausfordern. Stimmt der Name?"
         case .offline: "Keine Verbindung zu Lichess."
         case .signedOut: "Lichess hat die Anmeldung beendet. Melde dich neu an."
