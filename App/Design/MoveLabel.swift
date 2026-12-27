@@ -5,6 +5,8 @@ import SwiftUI
 struct PieceTile: View {
     var piece: Piece
     var size: CGFloat = 36
+    /// So weit reicht das Feld links unter ein anderes, die Figur bleibt daneben ganz zu sehen.
+    var tucked: CGFloat = 0
 
     var body: some View {
         Image(piece.imageName)
@@ -12,6 +14,7 @@ struct PieceTile: View {
             .scaledToFit()
             .padding(size * 0.08)
             .frame(width: size, height: size)
+            .padding(.leading, tucked)
             .boardSquare(size * 0.28)
             .accessibilityHidden(true)
     }
@@ -30,11 +33,11 @@ struct MoveLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            HStack(spacing: -8) {
-                PieceTile(piece: wording.piece)
+            HStack(spacing: -Self.overlap) {
+                PieceTile(piece: wording.piece, size: Self.tile).zIndex(1)
                 if let captured = wording.captured {
-                    PieceTile(piece: Piece(wording.piece.side.opposite, captured), size: 28)
-                        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.ground, lineWidth: 2) }
+                    PieceTile(piece: Piece(wording.piece.side.opposite, captured), size: 28, tucked: Self.overlap)
+                        .mask { besideTheCapturer }
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -49,6 +52,22 @@ struct MoveLabel: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private static let tile: CGFloat = 36
+    private static let overlap: CGFloat = 8
+    private static let gap: CGFloat = 2
+
+    /// Der Spalt zur schlagenden Figur ist ausgeschnitten statt übermalt, so passt er auf jeden Grund.
+    private var besideTheCapturer: some View {
+        Rectangle()
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: Self.tile * 0.28 + Self.gap, style: .continuous)
+                    .frame(width: Self.tile + 2 * Self.gap, height: Self.tile + 2 * Self.gap)
+                    .offset(x: Self.overlap - Self.tile - Self.gap)
+                    .blendMode(.destinationOut)
+            }
+            .compositingGroup()
     }
 
     private var ending: String { wording.isCheckmate ? ", Schachmatt" : wording.isCheck ? ", Schach" : "" }
