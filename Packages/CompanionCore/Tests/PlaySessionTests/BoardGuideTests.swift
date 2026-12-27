@@ -44,6 +44,58 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
     }
 }
 
+/// Spec P13: Überschrift, die man auf Armlänge liest, und ein Satz dazu.
+@Suite struct BoardTaskTests {
+    private func task(_ moves: [String]) throws -> BoardTask? {
+        let moves = moves.map { ChessMove(uci: $0)! }
+        return BoardGuide.task(for: .executeOpponentMove(moves.last!), game: try ChessGame(moves: moves))
+    }
+
+    private func task(_ uci: String, fen: String) throws -> BoardTask? {
+        var game = try #require(ChessGame(fen: fen))
+        let move = try #require(ChessMove(uci: uci))
+        try game.play(move)
+        return BoardGuide.task(for: .executeOpponentMove(move), game: game)
+    }
+
+    @Test func opponentMoves() throws {
+        #expect(try task(["e2e4", "e7e5"]) == BoardTask("Bauer e7 nach e5", "Zieh ihn nach, die Felder leuchten."))
+        #expect(try task(["e2e4", "e7e5", "d1h5"]) == BoardTask("Dame d1 nach h5", "Zieh sie nach, die Felder leuchten."))
+        #expect(try task(["e2e4", "d7d5", "e4d5"]) == BoardTask("Bauer e4 schlägt d5", "Nimm den Bauern auf d5 vom Brett. Die Felder leuchten."))
+        #expect(try task(["e2e4", "f7f6", "d1h5"]) == BoardTask("Dame d1 nach h5", "Das ist Schach. Zieh sie nach, die Felder leuchten."))
+        #expect(try task(["f2f3", "e7e5", "g2g4", "d8h4"]) == BoardTask("Dame d8 nach h4", "Das ist Schachmatt. Zieh sie nach, die Felder leuchten."))
+    }
+
+    @Test func specialMoves() throws {
+        #expect(try task("e8g8", fen: "4k2r/8/8/8/8/8/8/4K3 b k - 0 1") == BoardTask("Kurze Rochade", "König nach g8, Turm nach f8. Die Felder leuchten."))
+        #expect(try task("e1c1", fen: "4k3/8/8/8/8/8/8/R3K3 w Q - 0 1") == BoardTask("Lange Rochade", "König nach c1, Turm nach d1. Die Felder leuchten."))
+        #expect(try task("e5d6", fen: "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1") == BoardTask("Bauer e5 schlägt d6", "Nimm den Bauern auf d5 vom Brett. Die Felder leuchten."))
+        #expect(try task("a7a8q", fen: "8/P6k/8/8/8/8/7K/8 w - - 0 1") == BoardTask("Bauer a7 nach a8", "Tausch ihn dort gegen eine Dame. Die Felder leuchten."))
+        #expect(try task("a7b8n", fen: "1r6/P6k/8/8/8/8/7K/8 w - - 0 1") == BoardTask("Bauer a7 schlägt b8", "Nimm den Turm auf b8 vom Brett und tausch den Bauern gegen einen Springer."))
+    }
+
+    @Test func corrections() throws {
+        let start = ChessGame()
+        #expect(BoardGuide.task(for: .mismatch(sq("d1")), game: start) == BoardTask("Auf d1 gehört die weiße Dame", "Das Feld leuchtet."))
+        #expect(BoardGuide.task(for: .mismatch(sq("e4", "g8")), game: start) == BoardTask("Auf g8 gehört der schwarze Springer", "Ein weiteres Feld stimmt auch nicht. Beide leuchten."))
+        #expect(BoardGuide.task(for: .mismatch(sq("e4", "g8", "h8")), game: start)?.detail == "2 weitere Felder stimmen auch nicht. Alle leuchten.")
+        #expect(BoardGuide.task(for: .mismatch(sq("e4")), game: start) == BoardTask("e4 muss leer sein", "Das Feld leuchtet."))
+        #expect(BoardGuide.task(for: .mismatch(sq("e4", "e5")), game: start) == BoardTask("e4, e5 müssen leer sein", "Die Felder leuchten."))
+        #expect(BoardGuide.task(for: .mismatch(Array(Square.allCases.prefix(8))), game: start) == BoardTask("Stell die Grundstellung auf", "Leuchtende Felder stimmen noch nicht."))
+        #expect(BoardGuide.task(for: .inSync, game: start) == nil)
+        let check = try #require(ChessGame(fen: "r3k2r/8/8/8/1b6/8/8/R3K2R w KQkq - 0 1"))
+        #expect(BoardGuide.task(for: .mismatch(sq("e1", "f1", "g1", "h1")), game: check)
+            == BoardTask("Rochade geht nicht", "Im Schach darfst du nicht rochieren. Stell den König zurück auf e1 und den Turm auf h1."))
+    }
+
+    @Test func setup() throws {
+        let game = try game("e2e4", "e7e5")
+        #expect(BoardGuide.setupTask(for: .inSync, on: .start, game: game) == BoardTask("Stell die Figuren auf", "Noch 4 Felder stimmen nicht, sie leuchten."))
+        #expect(BoardGuide.setupTask(for: .inSync, on: nil, game: game) == BoardTask("Stell die Figuren auf", "Leuchtende Felder stimmen noch nicht."))
+        #expect(BoardGuide.setupTask(for: .mismatch(sq("e4")), on: nil, game: game).title == "Auf e4 gehört der weiße Bauer")
+    }
+}
+
 @Suite struct PieceTrackerTests {
     @Test func movedPieceKeepsIdentity() throws {
         var tracker = PieceTracker(.start)

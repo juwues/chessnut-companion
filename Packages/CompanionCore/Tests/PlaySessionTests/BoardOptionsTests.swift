@@ -101,4 +101,70 @@ import Testing
         #expect(hub.litSquares.isEmpty)
         await eventually("LEDs aus") { board.leds == .off }
     }
+
+    // MARK: - Tipp (B3)
+
+    /// Grundstellung, Weiß ist am Zug.
+    private func usersTurn(showsTargets: Bool = false, placement: Placement = .start) async throws -> (SimulatedBoard, BoardHub) {
+        let board = SimulatedBoard(placement: placement)
+        let hub = BoardHub(connection: board)
+        hub.showsLegalTargets = showsTargets
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        hub.attach(ChessGame(), playerSide: .white) { _ in }
+        try await Task.sleep(for: .milliseconds(400))
+        return (board, hub)
+    }
+
+    private let advice = ChessMove(uci: "e2e4")!
+    private let advised: Set<Square> = [Square("e2")!, Square("e4")!]
+
+    @Test func hintLightsUpUntilItIsGone() async throws {
+        let (board, hub) = try await usersTurn()
+        hub.advise(advice)
+        await eventually("Tipp leuchtet") { board.leds.squares == advised }
+        #expect(hub.litSquares == advised && hub.isShowingAdvice)
+        hub.advise(nil)
+        await eventually("LEDs aus") { board.leds == .off }
+        #expect(hub.litSquares.isEmpty && !hub.isShowingAdvice)
+    }
+
+    @Test func hintFollowsARotatedBoard() async throws {
+        let (board, hub) = try await usersTurn(placement: Placement.start.rotated)
+        hub.advise(advice)
+        await eventually("Tipp leuchtet") { board.leds.squares == Set(advised.map(\.rotated)) }
+        #expect(hub.litSquares == advised)
+    }
+
+    /// Mit der gezeigten Figur in der Hand sucht man ihr Zielfeld, nicht alle möglichen.
+    @Test func hintBeatsLegalTargetsOfItsOwnPiece() async throws {
+        let (board, hub) = try await usersTurn(showsTargets: true)
+        hub.advise(advice)
+        board.lift(Square("e2")!)
+        await eventually("angehoben") { if case .lifted = hub.status { true } else { false } }
+        #expect(hub.litSquares == advised)
+        board.place(Piece(.white, .pawn), on: Square("e2")!)
+        await eventually("steht wieder") { hub.status == .inSync }
+        board.lift(Square("g1")!)
+        await eventually("andere Figur") { hub.litSquares == [Square("f3")!, Square("h3")!] }
+    }
+
+    @Test func wrongSquaresComeFirst() async throws {
+        let (board, hub) = try await usersTurn()
+        hub.advise(advice)
+        board.set(.empty)
+        await eventually("Abweichung") { if case .mismatch = hub.status { true } else { false } }
+        #expect(!hub.isShowingAdvice && !hub.litSquares.isEmpty && hub.litSquares != advised)
+        board.set(.start)
+        await eventually("Tipp wieder da") { board.leds.squares == advised }
+    }
+
+    @Test func detachingForgetsTheHint() async throws {
+        let (board, hub) = try await usersTurn()
+        hub.advise(advice)
+        await eventually("Tipp leuchtet") { board.leds.squares == advised }
+        hub.detach()
+        await eventually("LEDs aus") { board.leds == .off }
+        #expect(!hub.isShowingAdvice)
+    }
 }
