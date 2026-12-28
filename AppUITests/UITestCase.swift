@@ -54,10 +54,10 @@ class UITestCase: XCTestCase {
         waitForPiece(app, to, piece)
     }
 
-    /// Denselben Knopf hat verdeckt auch die Startseite.
+    /// Je nach Überschrift heißt der Knopf „Physisches Brett verbinden“ oder „Brett verbinden“. Verdeckt hat ihn auch die Startseite.
     func tapConnectBoard(_ app: XCUIApplication) {
-        let button = app.buttons.matching(NSPredicate(format: "label == 'Physisches Brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
-        guard let button else { return XCTFail("„Physisches Brett verbinden“ ist nicht zu sehen") }
+        let button = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
+        guard let button else { return XCTFail("„Brett verbinden“ ist nicht zu sehen") }
         button.tap()
     }
 

@@ -29,8 +29,9 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(targets.waitForExistence(timeout: 5))
         button(app, "Ab und zu").tap()
         XCTAssertTrue(targets.waitForNonExistence(timeout: 5))
-        // Den Knopf hat auch die Startseite. Wäre ihr Inhalt dahinter nicht ausgeblendet, gäbe es ihn hier doppelt.
-        XCTAssertEqual(app.buttons.matching(identifier: "Physisches Brett verbinden").count, 1)
+        // Den Knopf hat mit vollem Namen auch die Startseite. Ihr Inhalt dahinter muss ausgeblendet sein.
+        XCTAssertTrue(app.buttons["Brett verbinden"].exists)
+        XCTAssertFalse(app.buttons["Physisches Brett verbinden"].exists)
         connectBoard(app)
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].firstMatch.waitForExistence(timeout: 5))
         button(app, "Ich lerne noch").tap()

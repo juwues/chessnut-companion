@@ -157,7 +157,7 @@ final class BoardTests: UITestCase {
         sleep(1)
         shoot("100-brett-verbinden-menue")
         button(app, "Physisches Brett verbinden").tap()
-        XCTAssertTrue(app.staticTexts["Suche dein physisches Brett"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
         sleep(1)
         shoot("101-brett-suche")
         XCTAssertTrue(app.staticTexts["Chessnut Simulator ist verbunden"].waitForExistence(timeout: 15))
@@ -191,7 +191,7 @@ final class BoardTests: UITestCase {
         waitForStatus(app, "Dein Zug", timeout: 15)
         play(app, "e2", "e4", "weißer Bauer")
         waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
-        let search = app.staticTexts["Suche dein physisches Brett"]
+        let search = app.staticTexts["Suche dein Brett"]
         for isCancelled in [true, false] {
             button(app, "Mehr").tap()
             XCTAssertTrue(button(app, "Physisches Brett verbinden").waitForExistence(timeout: 5))
@@ -223,7 +223,7 @@ final class BoardTests: UITestCase {
         button(app, "Mehr").tap()
         XCTAssertTrue(button(app, "Physisches Brett verbinden").waitForExistence(timeout: 5))
         button(app, "Physisches Brett verbinden").tap()
-        XCTAssertTrue(app.staticTexts["Suche dein physisches Brett"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
         sleep(1)
         shoot("108-brett-suche-grosse-schrift")
         waitForStatus(app, "Brett aufstellen", timeout: 20)
@@ -354,7 +354,7 @@ final class BoardTests: UITestCase {
         sleep(1)
         shoot("118-hell-zu-zweit-ohne-brett")
         tapConnectBoard(app)
-        let search = app.staticTexts["Suche dein physisches Brett"], failure = app.staticTexts["Kein physisches Brett gefunden"]
+        let search = app.staticTexts["Suche dein Brett"], failure = app.staticTexts["Kein Brett gefunden"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         sleep(1)
         shoot("119-hell-brett-suche")
