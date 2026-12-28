@@ -219,6 +219,22 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         #expect(text(9).isEmpty)
     }
 
+    /// Ein guter Zug, zu dem es einen etwas besseren gab: „Besser“ steht nie ohne den Grund, der Zug selbst bleibt der Antwort auf die Frage vorbehalten.
+    @Test(arguments: [("a2a3", "e2e4", ["e4", "e5"], "gewonnen."), ("e2e4", "d2d4", ["d4", "d5"], "zeigt sich erst einige Züge später.")])
+    func refinementSaysWhy(played: String, best: String, bestLine: [String], reason: String) throws {
+        let game = try ChessGame(moves: line(played))
+        let move = ReviewedMove(ply: 0, side: .white, san: String(played.suffix(2)), move: game.moves[0].move, scoreBefore: .centipawns(30), scoreAfter: .centipawns(5),
+                                winBefore: 53, winAfter: 50.5, judgement: .good, bestMove: line(best)[0], bestLine: bestLine)
+        let review = GameReview(moves: [move], accuracyWhite: 90, accuracyBlack: 90)
+        let text = try #require(LocalCoach.report(for: game, review: review, player: .white).moments.first).message.text
+        #expect(text.contains("Ein anderer Zug wäre aber noch etwas besser gewesen. "))
+        #expect(text.hasSuffix(reason))
+        #expect(!text.contains(String(best.suffix(2))))
+        let comment = LocalCoach.comment(on: 0, of: review, in: game, player: .white).text
+        #expect(comment.contains("Noch etwas besser wäre es gewesen, ") && comment.contains(String(best.suffix(2))))
+        #expect(!(text + comment).contains("genau"))
+    }
+
     /// Fazit, Überschriften und Übung stehen ohne Brett da.
     @Test func reportIsReadableWithoutBoard() throws {
         let (review, game) = try review()
