@@ -15,7 +15,7 @@ from mathutils import Vector
 from PIL import Image
 
 TURN, TILT = math.radians(32), math.radians(38)
-PIXELS = 72  # je Feld: 24 pt bei dreifacher Auflösung
+PIXELS = 100  # je Feld, reicht bei dreifacher Auflösung für Felder bis 33 pt
 BOARD, PIECE = (13, 8.6), 2.4  # Bildgrößen in Feldern
 TARGET = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Table"
 

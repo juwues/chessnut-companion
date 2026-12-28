@@ -37,7 +37,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 - Bei Abweichung leuchten genau die falschen Felder.
 - Optional (Einstellung, Standard aus): Beim Anheben einer eigenen Figur leuchten ihre legalen Zielfelder.
 - Zeigt der Coach die Lösung eines Tipps, leuchten Start- und Zielfeld (`BoardHub.advise`), bis der Tipp geschlossen oder gezogen ist. Abweichungen und Gegnerzug gehen vor. Mit einer anderen Figur in der Hand leuchten deren Zielfelder, falls eingeschaltet.
-- Steht das Brett um 180° gedreht, wird das an der Stellung erkannt; Stellung und LEDs werden umgerechnet. Auch die Startseite zeigt es dann richtig herum und weist auf die unpassenden Randkoordinaten hin.
+- Steht das Brett um 180° gedreht, wird das an der Stellung erkannt; Stellung und LEDs werden umgerechnet. Die Startseite weist dann auf die unpassenden Randkoordinaten hin.
 - Zu zweit gelten die Züge beider Seiten. Antwortet der andere, bevor das Brett zur Ruhe kommt, werden beide Züge nacheinander gemeldet; drei Halbzüge auf einmal werden nicht geraten. Fehlen nur Figuren und erklärt das ein Zug, den jemand gerade ausführt, gilt noch nichts als gezogen.
 - Wer seinen Zug auf dem Brett zurückstellt, bevor der Gegner gezogen hat, nimmt ihn zurück, auch beim Hinweis des Live-Coachs. Dafür muss das Brett den Zug schon gezeigt haben und genau wie davor stehen, samt geschlagener Figur. Online gilt es als Abweichung, dort muss der Gegner zustimmen (L8), nach dem Ende der Partie ebenso.
 - Nach Verbindungsabbruch wird die Stellung neu abgeglichen, nie blind ein Zug übernommen, der zwei Halbzüge überspringt.
