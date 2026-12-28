@@ -264,7 +264,7 @@ struct AskedQuestion: Equatable {
     var topic: Topic
 }
 
-/// Das Gespräch zum gezeigten Zug: oben, was der Nutzer gefragt hat, je mit Antwort, darunter in einer Reihe, was er noch fragen kann.
+/// Das Gespräch zum gezeigten Zug: oben, was der Nutzer gefragt hat, je mit Antwort, darunter in einer Reihe, was er noch fragen kann, und zuletzt „Ab hier weiterspielen“.
 struct QuestionSection<Own: View>: View {
     var session: ReviewSession
     /// Stellung, zu der die Fragen gehören.
@@ -275,8 +275,10 @@ struct QuestionSection<Own: View>: View {
     var asked: [AskedQuestion.Topic]
     /// Zuletzt angetippte Frage. Nur ihrer Antwort fährt die Karte nach.
     @Binding var newest: AskedQuestion?
-    /// Lage der neuesten Frage samt Antwort auf der Karte.
+    /// Lage der neuesten Frage auf der Karte, samt Antwort und allem darunter.
     @Binding var answerFrame: CGRect?
+    /// Stellung auf dem Brett, ab der sich weiterspielen lässt.
+    var stand: BoardScene.Stand
     var onAsk: (AskedQuestion.Topic) -> Void
     /// Antwort auf eine der eigenen Fragen.
     @ViewBuilder var ownAnswer: (AskedQuestion.Topic) -> Own
@@ -284,29 +286,54 @@ struct QuestionSection<Own: View>: View {
     @AccessibilityFocusState private var spoken: AskedQuestion.Topic?
     @Namespace private var questions
 
+    /// Verbindet den angetippten Knopf mit seiner Nachricht. Die Runde gehört dazu, sonst wanderten auch die übrigen Knöpfe.
+    private struct Match: Hashable {
+        var topic: AskedQuestion.Topic
+        var round: Int
+    }
+
     var body: some View {
         let open = (own + session.questions(at: ply).map { .coach($0) }).filter { !asked.contains($0) }
         VStack(alignment: .leading, spacing: 16) {
-            ForEach(asked, id: \.self) { topic in
-                VStack(alignment: .leading, spacing: 16) {
-                    UserBubble(text: topic.text)
-                        .matchedGeometryEffect(id: topic, in: questions, properties: .position, anchor: .trailing)
-                        .accessibilityFocused($spoken, equals: topic)
-                        // Der angetippte Knopf ist weg. VoiceOver liest bei der Nachricht weiter, die Antwort folgt darauf.
-                        .onAppear { if newest?.topic == topic { spoken = topic } }
-                    answer(to: topic).transition(.answer)
-                }
-                .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: ply, topic: topic))
-                .padding(.bottom, 8)
+            ForEach(Array(asked.enumerated()), id: \.element) { round, topic in
+                // Nicht in einem gemeinsamen Stapel, sonst erschienen beide nur zusammen.
+                UserBubble(text: topic.text)
+                    .matchedGeometryEffect(id: Match(topic: topic, round: round), in: questions, properties: .position, anchor: .trailing)
+                    .accessibilityFocused($spoken, equals: topic)
+                    // Der angetippte Knopf ist weg. VoiceOver liest bei der Nachricht weiter, die Antwort folgt darauf.
+                    .onAppear { if newest?.topic == topic { spoken = topic } }
+                    .anchorPreference(key: NewestQuestion.self, value: .bounds) { newest == AskedQuestion(ply: ply, topic: topic) ? $0 : nil }
+                    // Sofort deckend: Der Knopf wird zur Nachricht und rückt nur noch an seinen Platz.
+                    .transition(.identity)
+                VStack(alignment: .leading, spacing: 0) { answer(to: topic) }
+                    .padding(.bottom, 8)
+                    .transition(.answer)
             }
-            if !open.isEmpty {
-                SuggestedQuestions {
-                    ForEach(open, id: \.self) { topic in
-                        SuggestionPill(text: topic.text) { ask(topic) }
-                            .matchedGeometryEffect(id: topic, in: questions, properties: .position, anchor: .trailing)
+            // Was als Nächstes möglich ist, weicht sofort und kommt mit der Antwort wieder. Sonst schöbe es sich quer über sie nach unten.
+            VStack(alignment: .leading, spacing: 16) {
+                if !open.isEmpty {
+                    SuggestedQuestions {
+                        ForEach(open, id: \.self) { topic in
+                            SuggestionPill(text: topic.text) { ask(topic) }
+                                .matchedGeometryEffect(id: Match(topic: topic, round: asked.count), in: questions, properties: .position, anchor: .trailing)
+                        }
                     }
                 }
+                ContinueButton(session: session, stand: stand).onUserSide()
             }
+            .id(asked.count)
+            .transition(.asymmetric(insertion: .answer, removal: .identity))
+        }
+        // Bis zum Ende des Gesprächs: Mit der Antwort sind auch die nächsten Fragen zu sehen.
+        .backgroundPreferenceValue(NewestQuestion.self) { anchor in
+            GeometryReader { proxy in
+                if let anchor {
+                    Color.clear
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .drawerText) } action: { answerFrame = $0 }
+                        .padding(.top, max(0, proxy[anchor].minY))
+                }
+            }
+            .transaction { $0.animation = nil }
         }
         .animation(reduceMotion ? nil : .page, value: session.answers)
     }
@@ -361,13 +388,10 @@ extension AnyTransition {
     static var sentence: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)), removal: .identity) }
 }
 
-extension View {
-    /// Meldet die Lage auf der Karte. Wer nicht mehr gemeint ist, schweigt, statt die Lage der neueren Antwort zu löschen.
-    func reportsFrame(to frame: Binding<CGRect?>, when isNewest: Bool) -> some View {
-        onGeometryChange(for: CGRect?.self) { isNewest ? $0.frame(in: .drawerText) : nil } action: { value in
-            if let value { frame.wrappedValue = value }
-        }
-    }
+/// Lage der zuletzt angetippten Frage.
+private struct NewestQuestion: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
 extension ReviewTour {

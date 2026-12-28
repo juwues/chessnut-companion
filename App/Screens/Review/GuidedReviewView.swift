@@ -23,7 +23,7 @@ struct GuidedReviewView: View {
     /// Vom Nutzer umgeschaltet. Sonst zeigt das Brett, wovon zuletzt die Rede war.
     @State private var chosen: ReviewSession.Showing?
     @State private var newest: AskedQuestion?
-    /// Lage der neuesten Frage samt Antwort auf der Karte.
+    /// Lage der neuesten Frage auf der Karte, samt Antwort und allem darunter.
     @State private var answerFrame: CGRect?
 
     /// Eine Seite des Rundgangs, festgehalten beim Betreten. So beschreibt die alte Seite beim Überblenden weiter ihren
@@ -232,8 +232,8 @@ struct GuidedReviewView: View {
         conversation(about: [.flaw])
     }
 
-    @ViewBuilder private func conversation(about own: [AskedQuestion.Topic]) -> some View {
-        QuestionSection(session: session, ply: page.ply, own: own, asked: asked, newest: $newest, answerFrame: $answerFrame) { topic in
+    private func conversation(about own: [AskedQuestion.Topic]) -> some View {
+        QuestionSection(session: session, ply: page.ply, own: own, asked: asked, newest: $newest, answerFrame: $answerFrame, stand: scene.stand) { topic in
             if !asked.contains(topic) { asked.append(topic) }
             // Die übrigen Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
             chosen = topic == .better ? .better : .played
@@ -249,7 +249,6 @@ struct GuidedReviewView: View {
             case .coach: EmptyView()
             }
         }
-        ContinueButton(session: session, stand: scene.stand).onUserSide()
     }
 
     /// Wechselt zwischen dem gespielten und dem besseren Zug. Hat der Nutzer einen anderen guten gefunden, kommt vorher noch der stärkste.

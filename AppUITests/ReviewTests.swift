@@ -28,6 +28,8 @@ final class ReviewTests: UITestCase {
         // Zu einem starken Zug gibt es keinen besseren, dann weiter zum nächsten Highlight.
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
         XCTAssertTrue(better.exists)
+        // Rechts daneben steht beim letzten Highlight „Zum Abschluss“.
+        let bar = app.buttons["Zurück"], closing = app.buttons["Zum Abschluss"]
         sleep(1)
         shoot("10-coach-highlight")
         // Alle Fragen stehen in einer Reihe, die sich seitlich rollen lässt. Weiterspielen ist keine Frage und steht darunter.
@@ -37,7 +39,7 @@ final class ReviewTests: UITestCase {
         XCTAssertGreaterThan(onward.frame.minY, better.frame.maxY)
         XCTAssertGreaterThanOrEqual(better.frame.minX, 0)
         XCTAssertLessThan(plan.frame.minX, app.frame.maxX - 24, "Angeschnitten verrät die nächste Frage, dass es mehr gibt")
-        if onward.frame.maxY < next.frame.minY {
+        if onward.frame.maxY < bar.frame.minY {
             better.swipeLeft()
             sleep(1)
             XCTAssertLessThanOrEqual(point.frame.maxX, app.frame.maxX)
@@ -62,7 +64,7 @@ final class ReviewTests: UITestCase {
         sleep(2)
         shoot("10b-coach-besserer-zug")
         // Die Karte fährt so weit hoch, dass die ganze Antwort über der Leiste steht.
-        XCTAssertLessThan(toggle.frame.maxY, next.frame.minY - 16)
+        XCTAssertLessThan(toggle.frame.maxY, bar.frame.minY - 16)
         toggle.tap()
         XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
         // Die übrigen Fragen stehen darunter. Schreiben kann man dem Coach nicht.
@@ -70,7 +72,7 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(point.exists)
         XCTAssertFalse(better.exists)
         XCTAssertLessThan(app.staticTexts["Du: Was wäre besser gewesen?"].frame.maxY, plan.frame.minY)
-        for _ in 0..<4 where point.frame.maxY > next.frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where point.frame.maxY > bar.frame.minY - 16 { app.swipeUp(velocity: .slow) }
         shoot("10d-coach-fragen")
         for _ in 0..<3 where point.frame.maxX > app.frame.maxX { plan.swipeLeft() }
         point.tap()
@@ -78,7 +80,7 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(reply.waitForExistence(timeout: 5))
         sleep(2)
         shoot("10e-coach-antwort")
-        XCTAssertLessThan(reply.frame.maxY, next.frame.minY - 16)
+        XCTAssertLessThan(reply.frame.maxY, bar.frame.minY - 16)
         XCTAssertFalse(point.exists, "Die Frage ist jetzt die Nachricht des Nutzers")
         // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
         func ask(isRaised: Bool) {
@@ -86,11 +88,11 @@ final class ReviewTests: UITestCase {
             better.tap()
             XCTAssertTrue(toggle.waitForExistence(timeout: 5))
             sleep(1)
-            XCTAssertLessThan(toggle.frame.maxY, app.buttons["Zurück"].frame.minY - 16)
+            XCTAssertLessThan(toggle.frame.maxY, bar.frame.minY - 16)
         }
         // Einmal hin und zurück, dann ist die Frage wieder offen. Vielleicht folgen nur noch Fehler zum Selbstlösen,
         // das kann von Auswertung zu Auswertung wechseln.
-        next.tap()
+        (next.exists ? next : closing).tap()
         sleep(1)
         app.buttons["Zurück"].tap()
         XCTAssertTrue(better.waitForExistence(timeout: 5))
@@ -109,7 +111,7 @@ final class ReviewTests: UITestCase {
             ask(isRaised: isRaised)
             isRaised = true
         }
-        app.buttons["Zum Abschluss"].tap()
+        closing.tap()
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("10c-coach-ende")
@@ -124,11 +126,6 @@ final class ReviewTests: UITestCase {
             XCTAssertTrue(app.buttons[first].waitForExistence(timeout: 5), way)
             app.navigationBars.buttons.firstMatch.tap()
         }
-    }
-
-    /// Steht in der Reihe zwischen „Was wäre besser gewesen?“ und „Worauf kommt es jetzt an?“. Welche es ist, hängt davon ab, wie schwach der Zug war.
-    private func secondQuestion(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label IN %@", ["Was hat mein Gegner jetzt vor?", "Woran hätte ich das erkannt?"])).firstMatch
     }
 
     /// Fehlversuch, neuer Versuch, Lösung, Nachfrage, dann ab hier gegen den Computer weiterspielen und zurück an dieselbe Stelle.

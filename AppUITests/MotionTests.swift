@@ -28,7 +28,7 @@ final class MotionTests: UITestCase {
         if next.exists { next.tap(); sleep(2) }
         // Unter der Leiste gilt die Frage noch als antippbar, der Tipp träfe aber „Zum Abschluss“.
         if point.exists, point.frame.maxY < back.frame.minY {
-            for _ in 0..<3 where point.frame.maxX > app.frame.maxX { point.swipeLeft() }
+            for _ in 0..<3 where point.frame.maxX > app.frame.maxX { secondQuestion(app).swipeLeft() }
             point.tap()
             sleep(3)
         }
