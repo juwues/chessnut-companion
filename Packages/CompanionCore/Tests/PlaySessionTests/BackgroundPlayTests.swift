@@ -135,6 +135,10 @@ private struct QueenLoss: PositionAnalyzer {
         #expect(session.liveGame.isFromCoach && session.liveGame.detail == session.talk?.teaser)
         await eventually("Antwort") { session.game.moves.count == 4 }
         #expect(!session.isBusy)
+        await eventually("Zug des Gegners leuchtet") { if case .executeOpponentMove = hub.status { true } else { false } }
+        move("c8g4")
+        await eventually("nachgezogen") { hub.status == .inSync }
+        #expect(session.talk != nil && !session.liveGame.isFromCoach)
         session.pause()
     }
 

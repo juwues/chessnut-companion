@@ -60,7 +60,8 @@ extension GameSession {
             return LiveGame(title: "Brett getrennt", detail: "Es wird neu verbunden.", piece: nil, players: players)
         }
         let task = boardTask
-        if task == nil, let talk, talk.kind == .mistake, let teaser = talk.teaser {
+        // In der App bleibt der Hinweis stehen. Hier zählt er nur bis zum nächsten Zug, sonst meldete er sich nach der Antwort noch einmal.
+        if task == nil, let talk, talk.kind == .mistake, talk.ply == game.moves.count, let teaser = talk.teaser {
             // Zu zweit muss klar sein, wer gemeint ist.
             return LiveGame(title: statusText, detail: isTwoPlayer ? "Für \(name(of: talk.side)): \(teaser)" : teaser, piece: concernedPiece,
                             players: players, isFromCoach: true)
