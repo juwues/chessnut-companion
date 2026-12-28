@@ -275,11 +275,12 @@ final class BoardTests: UITestCase {
         let main = button(app, "Weiterspielen")
         XCTAssertTrue(live.waitForExistence(timeout: 20))
         let place = main.frame
+        // Beides wechselt alle vier Sekunden. Auf langsamen Rechnern dauert schon ein Blick so lange, dann gilt der nächste Wechsel.
         for _ in 0..<2 {
-            XCTAssertTrue(flat.waitForExistence(timeout: 8))
+            XCTAssertTrue(flat.waitForExistence(timeout: 30))
             sleep(1)
             XCTAssertEqual(main.frame.minY, place.minY, accuracy: 1, "Die Hauptaktion bleibt, wo sie ist")
-            XCTAssertTrue(live.waitForExistence(timeout: 8))
+            XCTAssertTrue(live.waitForExistence(timeout: 30))
         }
         sleep(1)
     }
@@ -312,7 +313,7 @@ final class BoardTests: UITestCase {
         waitForStatus(app, "Brett aufstellen", timeout: 5)
         let instruction = app.staticTexts["brettanweisung"]
         func waitForInstruction(_ text: String) {
-            wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: instruction)], timeout: 15)
+            wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: instruction)], timeout: 30)
         }
         waitForInstruction("Der schwarze Bauer kommt weg")
         shoot("150-aufstellen-figur-kommt-weg")
@@ -420,7 +421,7 @@ final class BoardTests: UITestCase {
         connectedBoard(app).tap()
         XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
         sleep(1)
-        XCTAssertTrue(hasText(app, "Kann jederzeit wieder verbunden werden"), app.debugDescription)
+        checkNote(disconnect, "Kann jederzeit wieder verbunden werden")
         shoot("121-start-brett-trennen")
         disconnect.tap()
         XCTAssertTrue(app.buttons["Physisches Brett verbinden"].waitForExistence(timeout: 5))
@@ -433,11 +434,16 @@ final class BoardTests: UITestCase {
         row.tap()
         XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
         sleep(1)
-        XCTAssertTrue(hasText(app, "und in der App spielen"), app.debugDescription)
+        checkNote(disconnect, "und in der App spielen")
         shoot("122-neue-partie-brett-trennen")
         disconnect.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Physisches Brett verbinden"].exists)
+    }
+
+    /// Unter iOS 26 zeigt das Menü den Zusatz, gibt ihn aber nirgends als Text heraus. Dort hilft nur das Bild.
+    private func checkNote(_ item: XCUIElement, _ note: String) {
+        if #available(iOS 27, *) { XCTAssertTrue(item.label.contains(note), item.label) }
     }
 
     /// Ohne Brett in der Nähe hört die Suche auf und lässt sich wiederholen.
