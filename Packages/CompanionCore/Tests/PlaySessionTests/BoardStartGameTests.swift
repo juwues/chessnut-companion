@@ -30,6 +30,29 @@ private struct Computer: MoveProvider {
         Issue.record("Zeit abgelaufen: \(what)")
     }
 
+    @Test func asksOnlyIfTheBoardShowsSomethingOfItsOwn() throws {
+        func offers(_ placement: String, _ records: [GameRecord] = []) throws -> Bool { try records.offersStart(from: #require(Placement(fen: placement))) }
+        #expect([GameRecord]().offersStart(from: position))
+        #expect(![GameRecord]().offersStart(from: .start))
+        // Dame Vorgabe
+        #expect(try offers("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR"))
+        #expect(try offers("P3k3/8/8/8/8/8/3q4/4K3"))
+        #expect(try !offers("8/8/8/8/8/8/8/8"))
+        #expect(try !offers("rnbqkbnr/pppppppp/8/8/8/8/8/8"))
+        #expect(try !offers("R5k1/5ppp/8/8/8/8/8/6K1"))
+    }
+
+    @Test func remainsOfTheLastGameAreNoPosition() throws {
+        let moves = ["e2e4", "e7e5", "g1f3", "b8c6"].compactMap { ChessMove(uci: $0) }
+        let records = [GameRecord(opponent: maia, playerSide: .white, moves: moves, outcome: .win(.black, .resignation))]
+        var game = try records[0].game()
+        #expect(!records.offersStart(from: game.placement))
+        game.undo(2)
+        #expect(!records.offersStart(from: game.placement))
+        game.undo()
+        #expect(records.offersStart(from: game.placement))
+    }
+
     @Test func startsWithoutSettingUpAndTakesMovesFromTheBoard() async throws {
         let (board, hub) = await connect(position)
         let start = try #require(hub.livePlacement?.startableGames().first)

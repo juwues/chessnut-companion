@@ -42,16 +42,11 @@ struct ComputerGameView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var choice: OpponentChoice
-    /// Stellung vom Brett, mit der die Partie beginnt.
-    private let start: ChessGame?
-    /// Deine Farbe in dieser Stellung. Vorgewählt ist, wer am Zug ist.
-    @State private var positionSide: Side
+    @State private var isAskingForPosition = false
+    /// Deine Farbe in dieser Partie, wenn sie auf der Stellung vom Brett beginnt.
+    @State private var positionSide = Side.white
 
-    init(settings: AppSettings, start: ChessGame? = nil) {
-        _choice = State(initialValue: settings.opponentChoice)
-        _positionSide = State(initialValue: start?.sideToMove ?? .white)
-        self.start = start
-    }
+    init(settings: AppSettings) { _choice = State(initialValue: settings.opponentChoice) }
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -62,43 +57,45 @@ struct ComputerGameView: View {
                 StrengthPicker(choice: $choice)
             }
             OptionList {
-                if start != nil {
-                    ChoiceRow(title: "Deine Farbe", options: Side.allCases, selection: $positionSide) { $0.title }
-                } else {
-                    ChoiceRow(title: "Deine Farbe", options: SideChoice.allCases, selection: $settings.side) { $0.title } menuTitle: {
-                        $0 == .alternating ? "\($0.title), diesmal \(model.nextSide.title)" : $0.title
-                    }
+                ChoiceRow(title: "Deine Farbe", options: SideChoice.allCases, selection: $settings.side) { $0.title } menuTitle: {
+                    $0 == .alternating ? "\($0.title), diesmal \(model.nextSide.title)" : $0.title
                 }
                 TimeControlRow(selection: $settings.timeControl)
                 EngineRow(choice: $choice)
                 ToggleRow(title: "Live-Coach", isOn: $settings.liveCoach)
             }
         } bar: {
-            MainBar(piece: Piece(side ?? .white, .knight), title: start == nil ? "Partie starten" : "Ab hier starten", subtitle: startHint, action: play)
+            MainBar(piece: Piece(side ?? .white, .knight), title: "Partie starten", subtitle: startHint, action: start)
+        }
+        .sheet(isPresented: $isAskingForPosition) {
+            BoardPositionSheet(ownSide: $positionSide) { play(positionSide, from: $0) }
         }
     }
 
     /// `nil`, wenn die Farbe erst beim Start gelost wird.
-    private var side: Side? { start == nil ? model.settings.side.fixed(next: model.nextSide) : positionSide }
+    private var side: Side? { model.settings.side.fixed(next: model.nextSide) }
 
-    private var startHint: String {
-        side.map { $0 == start?.sideToMove ?? .white ? "Du beginnst mit \($0.title)" : "Dein Gegner beginnt" } ?? "Farbe wird gelost"
+    private var startHint: String { side.map { $0 == .white ? "Du beginnst mit Weiß" : "Dein Gegner beginnt" } ?? "Farbe wird gelost" }
+
+    private func start() {
+        let side = side ?? (Bool.random() ? .white : .black)
+        guard model.offersBoardPosition else { return play(side) }
+        positionSide = side
+        isAskingForPosition = true
     }
 
-    private func play() {
+    private func play(_ side: Side, from position: ChessGame? = nil) {
         // Die Engine gilt nur für diese Partie, die Stärke auch für die nächste.
         model.settings.opponentChoice.wish = choice.wish
-        model.startGame(choice.config, side: side ?? (Bool.random() ? .white : .black), timeControl: model.settings.timeControl, from: start)
+        model.startGame(choice.config, side: side, timeControl: model.settings.timeControl, from: position)
     }
 }
 
 // MARK: - Zu zweit
 
 struct TwoPlayerGameView: View {
-    /// Stellung vom Brett, mit der die Partie beginnt.
-    var start: ChessGame?
-
     @Environment(AppModel.self) private var model
+    @State private var isAskingForPosition = false
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -112,13 +109,16 @@ struct TwoPlayerGameView: View {
                 }
             }
         } bar: {
-            MainBar(piece: Piece(first, .knight), title: start == nil ? "Partie starten" : "Ab hier starten", subtitle: "\(names?[first] ?? first.title) beginnt") {
-                model.startGame(nil, side: model.settings.sideForTwo, names: names, timeControl: model.settings.timeControl, from: start)
+            MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: "\(names?[.white] ?? "Weiß") beginnt") {
+                if model.offersBoardPosition { isAskingForPosition = true } else { play() }
             }
         }
+        .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
     }
 
-    private var first: Side { start?.sideToMove ?? .white }
+    private func play(from position: ChessGame? = nil) {
+        model.startGame(nil, side: model.settings.sideForTwo, names: names, timeControl: model.settings.timeControl, from: position)
+    }
 
     private var names: PlayerNames? {
         let settings = model.settings

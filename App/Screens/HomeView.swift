@@ -19,7 +19,6 @@ struct HomeView: View {
                     VStack(spacing: 8) {
                         BoardStatusRow(alignment: .center)
                         StoredGamesButton()
-                        BoardPositionButton()
                     }
                 }
                 VStack(spacing: 8) {
