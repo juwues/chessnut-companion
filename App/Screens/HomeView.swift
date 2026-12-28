@@ -214,10 +214,14 @@ struct GameRow: View {
             if showsMark { GameMark(record: record) }
             VStack(alignment: .leading, spacing: 2) {
                 // Das Ergebnis steht neben dem Titel, damit die Zeilen darunter die ganze Breite haben.
-                // Darunter rückt es, wo sonst ein Wort mitten durchbräche, etwa „Gelegenheitsspieler“ neben „Unterbrochen“.
+                // „Gelegenheitsspieler“ passt auf kleinen iPhones nur etwas kleiner neben „Unterbrochen“. Reicht auch das nicht,
+                // rückt das Ergebnis darunter, sonst bräche ein Wort mitten durch.
                 ViewThatFits(in: .horizontal) {
-                    if !isStacked { HStack(alignment: .firstTextBaseline, spacing: 8) { heading } }
-                    VStack(alignment: .leading, spacing: 2) { heading }
+                    if !isStacked {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { heading(.body) }
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { heading(.callout) }
+                    }
+                    VStack(alignment: .leading, spacing: 2) { heading(.body) }
                 }
                 if let recognition { Text(recognition).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 // Umbrochen wird nur zwischen den Angaben, nicht zwischen „Elo“ und der Zahl.
@@ -233,8 +237,8 @@ struct GameRow: View {
         .accessibilityLabel(([record.title, record.spokenMark, result ?? "Ergebnis offen", recognition].compactMap(\.self) + details).joined(separator: ", "))
     }
 
-    @ViewBuilder private var heading: some View {
-        Text(record.title).font(.body.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+    @ViewBuilder private func heading(_ font: Font) -> some View {
+        Text(record.title).font(font.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
         if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
     }
 

@@ -99,6 +99,8 @@ struct GameLink: View {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.inkMuted)
+                        // Die Zeile bringt rechts schon ihren Rand mit. Der Pfeil gehört näher an den Text als an die Kante.
+                        .padding(.leading, -8)
                         .padding(.trailing, 16)
                         .accessibilityHidden(true)
                 }
