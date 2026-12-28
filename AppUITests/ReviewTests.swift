@@ -277,9 +277,10 @@ final class ReviewTests: UITestCase {
         let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade, ' AND NOT label CONTAINS 'gespielt'")).firstMatch
         XCTAssertTrue(castling.waitForExistence(timeout: 5))
         for _ in 0..<20 where castling.frame.maxY > next.frame.minY - 40 { scroll(app, by: -120) }
+        // Vor dem Tippen gemessen: Kommen gerade Zeilen dazu, liest der Test sonst einen Zwischenstand, den der Bildschirm nie zeigt.
+        let place = castling.frame.minY
         castling.tap()
         XCTAssertTrue(castling.isSelected)
-        let place = castling.frame.minY
         sleep(3)
         shoot("20-analyse-tabelle")
         // Auch wenn darüber neue Zeilen dazukommen, bleibt die Tabelle stehen.
