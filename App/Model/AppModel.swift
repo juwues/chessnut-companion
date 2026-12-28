@@ -118,8 +118,6 @@ final class AppModel {
         }
     }
 
-    var isReadingAloud: Bool { settings.readsAloud && isAtBoard }
-
     // MARK: - Partien
 
     var currentGame: GameRecord? { gameLibrary.records.current }
