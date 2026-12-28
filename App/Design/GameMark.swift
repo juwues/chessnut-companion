@@ -9,12 +9,14 @@ struct GameMark: View {
     var record: GameRecord
 
     @ScaledMetric(relativeTo: .body) private var size = GameMark.size
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Image(systemName: record.markSymbol)
             .font(.system(size: size * 0.67))
             .foregroundStyle(Color.inkMuted)
-            .frame(width: size, height: size)
+            // Über dem Text beginnt es bündig mit ihm, davor stehen alle Symbole mittig untereinander.
+            .frame(width: typeSize.isAccessibilitySize ? nil : size, height: size)
             .accessibilityHidden(true)
     }
 }
