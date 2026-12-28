@@ -209,7 +209,7 @@ private struct SetupPage: View {
                 }
                 .multilineTextAlignment(.center)
                 VStack(spacing: 12) {
-                    SetupPanel(title: "Dein Brett", text: "Schalte es ein und leg es neben dein iPhone.") {
+                    SetupPanel(title: "Dein physisches Brett", text: "Schalte es ein und leg es neben dein iPhone.") {
                         BoardStatusRow()
                     }
                     level
