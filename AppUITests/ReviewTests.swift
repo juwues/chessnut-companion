@@ -257,11 +257,31 @@ final class ReviewTests: UITestCase {
         let played = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bauer nach d6, gespielt, Bewertung' AND label CONTAINS 'der Spieler'")).firstMatch
         XCTAssertTrue(played.waitForExistence(timeout: 30))
         XCTAssertTrue(played.isSelected)
-        // Fester Teil und die ersten Züge zur Wahl passen ohne Rollen auf den kleinsten Bildschirm.
+        // Brett, Verlauf und die ersten Züge zur Wahl passen ohne Rollen auf den kleinsten Bildschirm.
         shoot("18-analyse")
-        scroll(app, by: -140)
+
+        // Auch wer auf dem Brett ansetzt, rollt die Seite. Dabei wird es kleiner und bleibt stehen.
+        let field = app.descendants(matching: .any)["feld-e4"], enlarge = app.buttons["Großes Brett zeigen"]
+        let size = field.frame.width, line = app.staticTexts["So könnte es weitergehen"]
+        let start = line.frame.minY
+        XCTAssertFalse(enlarge.exists)
+        scroll(app, by: -240, from: app.descendants(matching: .any)["feld-e6"])
+        XCTAssertTrue(enlarge.waitForExistence(timeout: 5))
         sleep(1)
         shoot("18b-analyse-zuege-zur-wahl")
+        XCTAssertLessThan(line.frame.minY, start - 160)
+        XCTAssertEqual(field.frame.width, size / 2, accuracy: 3)
+        XCTAssertGreaterThan(field.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        // Weiterblättern lässt die Seite, wo sie ist.
+        back.tap()
+        next.tap()
+        XCTAssertTrue(played.waitForExistence(timeout: 5))
+        XCTAssertTrue(enlarge.exists)
+        enlarge.tap()
+        XCTAssertTrue(enlarge.waitForNonExistence(timeout: 5))
+        sleep(1)
+        XCTAssertEqual(field.frame.width, size, accuracy: 1)
+        scroll(app, by: -100)
 
         // Ein anderer Zug: Das Brett zeigt ihn, die Partie bleibt, wo sie war.
         let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bewertung' AND label CONTAINS 'der Spieler' AND NOT label CONTAINS 'gespielt'")).firstMatch
@@ -277,8 +297,10 @@ final class ReviewTests: UITestCase {
         // Gezogen werden darf erst, wenn der Zug auf dem Brett zu Ende gespielt ist.
         sleep(1)
 
-        // Eigene Züge auf dem Brett, zwei vor und zwei zurück.
-        play(app, "b1", "c3", "weißer Springer")
+        // Eigene Züge auf dem Brett, zwei vor und zwei zurück. Eine eigene Figur zieht der Finger, statt zu rollen.
+        let knight = app.descendants(matching: .any)["feld-b1"]
+        knight.press(forDuration: 0.05, thenDragTo: app.descendants(matching: .any)["feld-c3"])
+        waitForPiece(app, "c3", "weißer Springer")
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         sleep(1)
         play(app, "b8", "c6", "schwarzer Springer")
@@ -291,7 +313,7 @@ final class ReviewTests: UITestCase {
         waitForPiece(app, "b1", "weißer Springer")
         XCTAssertTrue(next.waitForExistence(timeout: 5))
 
-        // Die Tabelle rollt unter Brett und Verlauf, die Leiste bleibt frei.
+        // Die Tabelle rollt unter dem kleinen Brett durch, die Leiste bleibt frei.
         // Derselbe Zug steht nach dem Antippen auch unter den Zügen zur Wahl, dort mit „gespielt“.
         let castling = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lange Rochade, ' AND NOT label CONTAINS 'gespielt'")).firstMatch
         XCTAssertTrue(castling.waitForExistence(timeout: 5))
@@ -305,9 +327,18 @@ final class ReviewTests: UITestCase {
         // Auch wenn darüber neue Zeilen dazukommen, bleibt die Tabelle stehen.
         XCTAssertEqual(castling.frame.minY, place, accuracy: 2)
         waitForPiece(app, "c1", "weißer König")
+        // Beim Weiterblättern rollt sie mit.
+        let reply = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Turm nach d8, ' AND NOT label CONTAINS 'gespielt'")).firstMatch
+        for _ in 0..<5 { next.tap() }
+        for _ in 0..<4 { back.tap() }
+        sleep(3)
+        shoot("20a-analyse-tabelle-weiter")
+        XCTAssertTrue(reply.isSelected)
+        XCTAssertGreaterThan(reply.frame.minY, enlarge.frame.maxY)
+        XCTAssertLessThan(reply.frame.maxY, next.frame.minY)
         let highlights = app.switches["Nur Highlights"]
-        // Antippbar meldet sich der Schalter schon, wenn er noch halb unter dem Verlauf steckt.
-        for _ in 0..<20 where highlights.frame.minY < app.frame.height * 0.64 { scroll(app, by: 80) }
+        // Antippbar meldet sich der Schalter schon, wenn er noch halb unter dem kleinen Brett steckt.
+        for _ in 0..<20 where highlights.frame.minY < app.frame.height * 0.45 { scroll(app, by: 80) }
         highlights.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(next.waitForNonExistence(timeout: 5))
         XCTAssertFalse(castling.exists)
@@ -323,11 +354,32 @@ final class ReviewTests: UITestCase {
         shoot("20c-analyse-ende")
         restart.tap()
         XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+        XCTAssertTrue(enlarge.waitForNonExistence(timeout: 5))
+        sleep(1)
+
+        // Auch senkrecht auf dem Verlauf und auf einer fremden Figur rollt die Seite.
+        let graph = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Deine Gewinnchance' AND value CONTAINS 'Prozent'")).firstMatch
+        for start in [graph, app.descendants(matching: .any)["feld-e7"]] {
+            scroll(app, by: -200, from: start)
+            XCTAssertTrue(enlarge.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Erstes Highlight"].exists)
+            enlarge.tap()
+            XCTAssertTrue(enlarge.waitForNonExistence(timeout: 5))
+            sleep(1)
+        }
+        // Waagerecht wählt der Finger dort einen Zug, und die Seite bleibt stehen.
+        let top = graph.frame.minY
+        graph.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: graph.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(graph.frame.minY, top, accuracy: 1)
+        sleep(1)
+        shoot("20d-analyse-verlauf-gestrichen")
     }
 
-    /// Rollt den Teil unter dem Verlauf um eine feste Strecke, ohne Schwung.
-    private func scroll(_ app: XCUIApplication, by distance: CGFloat) {
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: distance < 0 ? 0.82 : 0.64))
+    /// Rollt die Analyse um eine feste Strecke, ohne Schwung.
+    private func scroll(_ app: XCUIApplication, by distance: CGFloat, from start: XCUIElement? = nil) {
+        let from = start?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) ?? app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: distance < 0 ? 0.82 : 0.64))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
@@ -347,6 +399,10 @@ final class ReviewTests: UITestCase {
             sleep(1)
             shoot(name)
         }
+        // Auch ein langer Zug hat neben dem kleinen Brett Platz.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bauer schlägt den Springer auf c3, ' AND NOT label CONTAINS 'gespielt'")).firstMatch.tap()
+        sleep(2)
+        shoot("23d-gross-analyse-langer-zug")
     }
 
     /// Hell bei normaler Schrift, der häufigste Fall.
