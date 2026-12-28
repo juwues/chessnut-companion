@@ -139,7 +139,7 @@ struct GameView: View {
     /// So breit wie Überschrift und Knöpfe. Kleiner nur, damit beide Wege ohne Rollen zu sehen sind und der Coach darunter mit
     /// seinen ersten Zeilen hervorschaut.
     private var finalBoardWidth: CGFloat {
-        let room = viewport.height - headlineHeight - nextStepsHeight - 44 - (hasAfterword ? 88 : 0)
+        let room = viewport.height - headlineHeight - nextStepsHeight - 44 - (hasAfterword ? 80 : 0)
         return min(viewport.width - 32, max(fullWidth * 0.5, room))
     }
 
