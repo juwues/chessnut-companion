@@ -1,4 +1,3 @@
-import ChessDomain
 import SwiftUI
 
 @main
@@ -40,9 +39,7 @@ extension CompanionApp {
 enum GameKind: Hashable { case computer, twoPlayer, online }
 
 enum Route: Hashable {
-    /// `from`: Startstellung als FEN, `nil` für die Grundstellung. Online gibt es nur die.
-    case newGame(GameKind, from: String? = nil)
-    case boardPosition
+    case newGame(GameKind)
     case game, games, settings, boardSettings, opponentSettings, coachSettings
     case review(UUID), analysis(UUID), guidedReview(UUID)
 
@@ -50,7 +47,7 @@ enum Route: Hashable {
     var reviewedGame: UUID? {
         switch self {
         case .review(let id), .analysis(let id), .guidedReview(let id): id
-        case .newGame, .boardPosition, .game, .games, .settings, .boardSettings, .opponentSettings, .coachSettings: nil
+        case .newGame, .game, .games, .settings, .boardSettings, .opponentSettings, .coachSettings: nil
         }
     }
 }
@@ -68,10 +65,9 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { route in
                     Group {
                         switch route {
-                        case .newGame(.computer, let fen): ComputerGameView(settings: model.settings, start: fen.flatMap(ChessGame.init(fen:)))
-                        case .newGame(.twoPlayer, let fen): TwoPlayerGameView(start: fen.flatMap(ChessGame.init(fen:)))
-                        case .newGame(.online, _): OnlineGameView()
-                        case .boardPosition: BoardPositionView()
+                        case .newGame(.computer): ComputerGameView(settings: model.settings)
+                        case .newGame(.twoPlayer): TwoPlayerGameView()
+                        case .newGame(.online): OnlineGameView()
                         case .game:
                             if let session = model.session { GameView(session: session).id(session.id) }
                         case .games: GamesView()

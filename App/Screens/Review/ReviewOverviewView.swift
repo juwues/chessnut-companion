@@ -128,7 +128,7 @@ struct ReviewOverviewView: View {
             rows.append(("Übergabe", lines.joined(separator: "\n")))
         }
         if let number = record.continuedFrom { rows.append(("Begonnen", "ab Zug \(number) einer anderen Partie")) }
-        if record.isFromBoard { rows.append(("Begonnen", "ab einer Stellung vom Brett")) }
+        if record.isFromBoard { rows.append(("Begonnen", "ab einer Stellung vom physischen Brett")) }
         if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz")) }
         rows.append((record.isImported ? "Vom Brett geladen" : "Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
         return rows

@@ -122,6 +122,8 @@ final class AppModel {
     var currentGame: GameRecord? { gameLibrary.records.current }
     /// Deine Farbe, wenn sie von Partie zu Partie wechselt.
     var nextSide: Side { gameLibrary.records.nextSideAgainstComputer }
+    /// Auf dem Brett stehen schon Figuren, mit denen eine neue Partie beginnen könnte.
+    var offersBoardPosition: Bool { hub.state.isConnected && hub.livePlacement.map(gameLibrary.records.offersStart(from:)) ?? false }
     /// Beendete und unterbrochene Partien.
     var games: [GameRecord] { gameLibrary.records.played }
 

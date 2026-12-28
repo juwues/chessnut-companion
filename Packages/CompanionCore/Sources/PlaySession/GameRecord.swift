@@ -269,6 +269,23 @@ extension Collection<GameRecord> {
     /// Ab einer Stellung gespielt zählt nicht, dort hängt die Farbe an der Stellung.
     public var nextSideAgainstComputer: Side { played.first { $0.opponent != nil && !$0.startsFromPosition }?.playerSide.opposite ?? .white }
 
+    /// Ob diese Figuren auf dem Brett eine eigene Stellung sind, mit der eine neue Partie beginnen könnte. Die Reste der letzten Partie
+    /// sind keine, auch wenn deren letzte zwei Züge am Brett niemand mehr ausgeführt hat.
+    public func offersStart(from placement: Placement) -> Bool {
+        guard placement != .start else { return false }
+        do throws(PlacementProblem) { _ = try placement.startableGames() } catch {
+            switch error {
+            // Mitten im Aufbauen oder nach dem Matt gibt es nichts zu beginnen.
+            case .missingKing, .extraKing, .over: return false
+            // Was hier noch nicht stimmt, lässt sich am Brett ändern.
+            case .pawnOnEdge, .tooManyPieces, .bothInCheck: break
+            }
+        }
+        guard let last = played.first, var game = try? last.game() else { return true }
+        for _ in 0..<2 where game.placement != placement && !game.moves.isEmpty { game.undo() }
+        return game.placement != placement
+    }
+
     /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen.
     public var unplayed: [GameRecord] { filter { !$0.isFinished && !$0.isInterrupted } }
 

@@ -27,7 +27,8 @@ extension PlacementProblem {
         switch self {
         case .missingKing: "Stell ihn auf dein Brett, dann kann es losgehen."
         case .extraKing: "Nimm einen davon vom Brett."
-        case .pawnOnEdge: "Tausch ihn gegen die Figur, in die er umgewandelt wurde."
+        // Ob er dort angekommen ist oder nur verrutscht, weiß das Brett nicht.
+        case .pawnOnEdge: "Tausch ihn gegen eine andere Figur oder stell ihn auf ein anderes Feld."
         case .tooManyPieces: "Mehr als 16 je Farbe gibt es in keiner Partie."
         case .bothInCheck: "Das kommt in keiner Partie vor. Stell eine Figur um."
         case .over: "Stell die Figuren so auf, dass es noch weitergehen kann."
