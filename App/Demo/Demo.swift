@@ -12,7 +12,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -24,6 +24,7 @@ struct Demo {
     var hasStoredGames = false
     var isDisconnected = false
     var hasNoBoard = false
+    var isFlaky = false
     var hasBrokenGame = false
     var hasTrap = false
     var hasHistory = false
@@ -48,7 +49,7 @@ struct Demo {
         return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
                     isOverLimit: arguments.contains("-tageslimit"),
-                    hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasNoBoard: arguments.contains("-ohne-brett"), hasBrokenGame: arguments.contains("-unlesbar"),
+                    hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasNoBoard: arguments.contains("-ohne-brett"), isFlaky: arguments.contains("-wackelkontakt"), hasBrokenGame: arguments.contains("-unlesbar"),
                     hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft, placement: placement)
     }
@@ -57,7 +58,7 @@ struct Demo {
         let defaults = UserDefaults(suiteName: "demo") ?? .standard
         defaults.removePersistentDomain(forName: "demo")
         let settings = AppSettings(defaults: defaults)
-        settings.remembersBoard = (!boardMoves.isEmpty || hasStoredGames || placement != nil) && !isDisconnected
+        settings.remembersBoard = (!boardMoves.isEmpty || hasStoredGames || placement != nil || isFlaky) && !isDisconnected
         settings.hasSeenIntro = !showsIntro
         if isLight { settings.appearance = .light }
         let board = SimulatedBoard(placement: placement ?? .start, recordings: hasStoredGames ? Self.recordings : [], searchTime: hasNoBoard ? .seconds(3600) : isDisconnected ? .seconds(8) : .zero)
@@ -83,6 +84,15 @@ struct Demo {
                 for move in boardMoves {
                     repeat { guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return } } while !model.hub.state.isConnected
                     board.move(from: move.from, to: move.to)
+                }
+            }
+        }
+        if isFlaky {
+            Task {
+                while (try? await Task.sleep(for: .seconds(4))) != nil {
+                    board.loseConnection()
+                    guard (try? await Task.sleep(for: .seconds(4))) != nil else { return }
+                    await board.connect()
                 }
             }
         }
