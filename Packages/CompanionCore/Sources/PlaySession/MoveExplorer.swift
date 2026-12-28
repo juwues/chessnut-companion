@@ -1,0 +1,284 @@
+import Analysis
+import ChessDomain
+import EngineKit
+import Observation
+
+/// Zugwahl an einer Stelle der Partie: was Stockfish spielt, was Menschen spielen, und eigene Versuche neben der Partie.
+/// Ohne Umweg zeigt er die Stellung, an der der Rundgang (`ReviewTour`) steht.
+@MainActor @Observable
+public final class MoveExplorer {
+    /// Ein Zug, der an der Stelle des gezeigten möglich war.
+    public struct Candidate: Hashable, Sendable, Identifiable {
+        public let move: ChessMove
+        public let wording: MoveWording
+        /// Bewertung danach, aus Sicht des Nutzers. `nil`, solange gerechnet wird.
+        public let score: Score?
+        /// Wie wahrscheinlich ein Mensch dieser Stärke so zieht (0...1).
+        public let likelihood: Double?
+        public let isPlayed: Bool
+        public let isShown: Bool
+        public var id: ChessMove { move }
+    }
+
+    /// Züge des Umwegs und wie es danach weitergehen könnte.
+    public struct Line: Equatable, Sendable {
+        public let moves: [PlayedMove]
+        /// Index des gezeigten Zugs. `nil`, solange die Partie selbst zu sehen ist.
+        public let current: Int?
+    }
+
+    private struct Detour {
+        /// Alle Züge ab der Ausgangsstellung, auch die der Partie.
+        var path: [ChessMove]
+        /// Rest der Variante, der der Nutzer gerade folgt. Neu gerechnet, wechselte sie ihm unter den Fingern.
+        var ahead: [ChessMove]
+    }
+
+    /// Alles aus Sicht der Seite am Zug.
+    private struct Findings {
+        var lines: [EngineLine] = []
+        /// Züge außerhalb von `lines`, einzeln gerechnet. `pv` beginnt mit der Antwort.
+        var others: [ChessMove: EngineLine] = [:]
+        var likelihoods: [ChessMove: Double]?
+        var favourite: ChessMove? { likelihoods?.max { ($0.value, $1.key.uci) < ($1.value, $0.key.uci) }?.key }
+    }
+
+    private let session: ReviewSession
+    private let gameMoves: [ChessMove]
+    private var detour: Detour?
+    /// Nach den Zügen, die zur Stellung führen.
+    private var findings: [[ChessMove]: Findings] = [:]
+    @ObservationIgnored private var positions: [[ChessMove]: ChessGame] = [:]
+
+    public init(session: ReviewSession) {
+        self.session = session
+        gameMoves = session.game.moves.map(\.move)
+    }
+
+    // MARK: - Wo der Nutzer steht
+
+    public var isOffGame: Bool { detour != nil }
+
+    /// Züge bis zur gezeigten Stellung.
+    public var path: [ChessMove] { detour?.path ?? Array(gameMoves.prefix(session.ply)) }
+
+    public var position: ChessGame { position(after: path) }
+
+    /// Dieselbe Stellung in der Zählung von `ReviewSession.position(at:_:)`.
+    public var place: (ply: Int, showing: ReviewSession.Showing) {
+        guard let detour else { return (session.ply, .played) }
+        let shared = shared(detour.path)
+        return (shared + 1, .line(Array(detour.path[shared...])))
+    }
+
+    // MARK: - Bewegen
+
+    public func play(_ move: ChessMove) {
+        guard position.isLegal(move) else { return }
+        let ahead = ahead
+        go(to: path + [move], ahead: ahead.first == move ? Array(ahead.dropFirst()) : [])
+    }
+
+    /// Zeigt einen anderen Zug an der Stelle des gezeigten.
+    public func show(_ candidate: Candidate) {
+        guard !candidate.isShown, !path.isEmpty else { return }
+        go(to: path.dropLast() + [candidate.move], ahead: [])
+    }
+
+    /// Springt zu einem Zug aus `line`.
+    public func follow(to index: Int) {
+        let base = detour.map { shared($0.path) } ?? path.count
+        let moves = path[base...] + ahead
+        guard index >= 0, index < moves.count else { return }
+        go(to: path.prefix(base) + moves.prefix(index + 1), ahead: Array(moves.dropFirst(index + 1)))
+    }
+
+    /// Einen ausprobierten Zug zurück. Vor dem ersten geht es dahin, wo der Umweg begann.
+    public func goBack() {
+        guard let detour, let last = detour.path.last else { return }
+        if detour.path.count - shared(detour.path) == 1 { returnToGame() } else { go(to: detour.path.dropLast(), ahead: [last] + detour.ahead) }
+    }
+
+    public func returnToGame() { detour = nil }
+
+    private func go(to path: some Collection<ChessMove>, ahead: [ChessMove]) {
+        let path = Array(path)
+        if shared(path) == path.count {
+            // Wer die Partie nachspielt, macht keinen Umweg.
+            detour = nil
+            session.tour.show(ply: path.count)
+        } else {
+            detour = Detour(path: path, ahead: ahead)
+        }
+    }
+
+    // MARK: - Was dazu zu sagen ist
+
+    /// Bewertung der gezeigten Stellung aus Sicht des Nutzers.
+    public var score: Score? {
+        guard detour == nil else { return candidates.first(where: \.isShown)?.score }
+        guard let moves = session.record.review?.moves else { return nil }
+        let white = moves.indices.contains(session.ply - 1) ? moves[session.ply - 1].scoreAfter : moves.first?.scoreBefore
+        return session.side == .white ? white : white?.negated
+    }
+
+    /// Gewinnchance des Nutzers in der gezeigten Stellung, 0...100.
+    public var winChance: Double? { score.map(WinProbability.percent(for:)) }
+
+    /// Gewinnchance nach dem Zug, der in der Partie an der Stelle des ausprobierten stand.
+    public var playedWinChance: Double? {
+        guard let detour, shared(detour.path) == detour.path.count - 1, let played = candidates.first(where: \.isPlayed) else { return nil }
+        return played.score.map(WinProbability.percent(for:))
+    }
+
+    /// Züge zur Wahl, der beste zuerst. Vor dem ersten Zug leer.
+    public var candidates: [Candidate] {
+        guard let shown = path.last else { return [] }
+        let before = Array(path.dropLast()), position = position(after: before), known = findings[before] ?? Findings()
+        let reviewed = reviewed(after: before)
+
+        var scores: [ChessMove: Score] = [:]
+        for line in known.lines { if let move = line.firstMove { scores[move] = line.score } }
+        for (move, line) in known.others { scores[move] = line.score }
+        if let reviewed {
+            let isWhite = reviewed.side == .white
+            // Bis die eigene Suche fertig ist, genügt, was die Auswertung schon weiß.
+            if known.lines.isEmpty, let best = reviewed.bestMove { scores[best] = isWhite ? reviewed.scoreBefore : reviewed.scoreBefore.negated }
+            // Zum gespielten Zug steht überall dieselbe Zahl.
+            scores[reviewed.move] = Self.own(isWhite ? reviewed.scoreAfter : reviewed.scoreAfter.negated, mates: reviewed.san.hasSuffix("#"))
+        }
+        let moves = Set(scores.keys).union([shown, known.favourite, reviewed?.move].compactMap(\.self))
+        func rank(_ move: ChessMove) -> Int {
+            // Als bester eingestuft, bleibt er auch vorn, wenn die zweite Suche knapp anders ausgeht.
+            if reviewed?.move == move, reviewed?.judgement == .best { return .max }
+            return scores[move]?.rank ?? .min
+        }
+        return moves.sorted { (rank($0), $1.uci) > (rank($1), $0.uci) }.compactMap { move in
+            guard let wording = MoveWording(move, in: position) else { return nil }
+            let score = scores[move]
+            return Candidate(move: move, wording: wording, score: position.sideToMove == session.side ? score : score?.negated,
+                             likelihood: known.likelihoods.map { $0[move] ?? 0 } ?? (reviewed?.move == move ? reviewed?.humanLikelihood : nil),
+                             isPlayed: reviewed?.move == move, isShown: move == shown)
+        }
+    }
+
+    public var line: Line {
+        let base = detour.map { shared($0.path) } ?? path.count
+        var game = position(after: Array(path.prefix(base)))
+        let start = game.moves.count
+        for move in path[base...] + ahead { guard (try? game.play(move)) != nil else { break } }
+        return Line(moves: Array(game.moves[start...]), current: isOffGame ? path.count - base - 1 : nil)
+    }
+
+    /// Wie es weitergehen könnte: die beste Folge nach dem gezeigten Zug.
+    private var ahead: [ChessMove] {
+        if let detour, !detour.ahead.isEmpty { return detour.ahead }
+        let limit = 6
+        if detour == nil, let next = reviewed(after: path) {
+            var game = position
+            return next.bestLine.prefix(limit).compactMap { san in
+                guard let move = game.move(san: san), (try? game.play(move)) != nil else { return nil }
+                return move
+            }
+        }
+        guard let shown = path.last, let known = findings[Array(path.dropLast())] else { return [] }
+        let replies = known.others[shown]?.pv ?? known.lines.first { $0.firstMove == shown }.map { Array($0.pv.dropFirst()) } ?? []
+        return replies.prefix(limit).compactMap(ChessMove.init(uci:))
+    }
+
+    /// Rechnet nach, was zur gezeigten Stellung noch fehlt. Beim Weiterblättern bricht der Aufrufer ab.
+    public func look() async {
+        let before = Array(path.dropLast())
+        guard let shown = path.last else { return }
+        var known = findings[before] ?? Findings()
+        let position = position(after: before)
+        if known.lines.isEmpty {
+            // Wer über den Verlauf streicht, soll nicht für jede Stellung eine Suche auslösen.
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil,
+                  let evaluation = try? await session.reviewer.evaluate(position, lines: 3), !Task.isCancelled else { return }
+            known.lines = evaluation.lines
+            findings[before] = known
+        }
+        if needsSearch(shown, after: before, known) {
+            guard let line = await search(shown, from: position) else { return }
+            known.others[shown] = line
+            findings[before] = known
+        }
+        if known.likelihoods == nil, let likelihoods = await session.reviewer.likelihoods(in: position, elo: session.record.referenceElo) {
+            guard !Task.isCancelled else { return }
+            known.likelihoods = likelihoods
+            findings[before] = known
+        }
+        if let favourite = known.favourite, reviewed(after: before)?.move != favourite, needsSearch(favourite, after: before, known),
+           let line = await search(favourite, from: position) {
+            known.others[favourite] = line
+            findings[before] = known
+        }
+    }
+
+    private func needsSearch(_ move: ChessMove, after before: [ChessMove], _ known: Findings) -> Bool {
+        if known.others[move] != nil || known.lines.contains(where: { $0.firstMove == move }) { return false }
+        // Zur Partie kennt die Auswertung Bewertung und Fortsetzung, nur nicht, wie es nach dem letzten Zug weiterginge.
+        return reviewed(after: before)?.move != move || before.count == gameMoves.count - 1
+    }
+
+    private func search(_ move: ChessMove, from position: ChessGame) async -> EngineLine? {
+        var next = position
+        guard let played = try? next.play(move), let reply = try? await session.reviewer.evaluate(next).best, !Task.isCancelled else { return nil }
+        return EngineLine(score: Self.own(reply.score.negated, mates: played.san.hasSuffix("#")), pv: reply.pv, depth: reply.depth)
+    }
+
+    /// Nach dem Zug gezählt, fehlt beim Matt der Zug selbst. Davor gezählt, wie in `lines`, gehört er dazu.
+    private static func own(_ after: Score, mates: Bool) -> Score {
+        if mates { return .mate(1) }
+        if case .mate(let moves) = after, moves > 0 { return .mate(moves + 1) }
+        return after
+    }
+
+    private func reviewed(after path: [ChessMove]) -> ReviewedMove? {
+        guard let moves = session.record.review?.moves, moves.indices.contains(path.count), shared(path) == path.count else { return nil }
+        return moves[path.count]
+    }
+
+    private func shared(_ path: [ChessMove]) -> Int { zip(path, gameMoves).prefix { $0 == $1 }.count }
+
+    private func position(after path: [ChessMove]) -> ChessGame {
+        if let known = positions[path] { return known }
+        // Aufgabe und Vereinbarung gehören zur Partie, nicht zur Stellung: Auch vom Ende aus lässt sich weiterprobieren.
+        let game = (try? ChessGame(startFEN: session.game.startFEN, moves: path, isRefereed: session.game.isRefereed)) ?? session.game
+        positions[path] = game
+        return game
+    }
+}
+
+private extension EngineLine {
+    var firstMove: ChessMove? { pv.first.flatMap(ChessMove.init(uci:)) }
+}
+
+extension Score {
+    /// Größer ist besser, ein schnelles Matt besser als ein spätes.
+    fileprivate var rank: Int {
+        switch self {
+        case .centipawns(let value): value
+        case .mate(let moves): moves > 0 ? 1_000_000 - moves : -1_000_000 - moves
+        }
+    }
+
+    /// In Bauern: „+1,3“, „−0,6“, bei erzwungenem Matt die Zahl der Züge: „+M3“
+    public var text: String {
+        switch self {
+        case .centipawns(let value):
+            let tenths = Int((Double(value) / 10).rounded())
+            return "\(tenths > 0 ? "+" : tenths < 0 ? "−" : "")\(abs(tenths) / 10),\(abs(tenths) % 10)"
+        case .mate(let moves): return "\(moves > 0 ? "+" : "−")M\(abs(moves))"
+        }
+    }
+
+    /// `person`: aus wessen Sicht bewertet wird, „dich“ oder ein Name.
+    public func spokenText(for person: String) -> String {
+        switch self {
+        case .centipawns: text
+        case .mate(let moves): "Matt in \(abs(moves)) \(moves > 0 ? "für" : "gegen") \(person)"
+        }
+    }
+}

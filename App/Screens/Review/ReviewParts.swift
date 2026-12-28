@@ -14,7 +14,10 @@ struct BoardScene: Hashable {
         var showing = ReviewSession.Showing.played
 
         /// Lage vor dem Zug, der hierher geführt hat.
-        var before: Stand { Stand(ply: max(0, ply - 1)) }
+        var before: Stand {
+            if case .line(let moves) = showing, moves.count > 1 { return Stand(ply: ply, showing: .line(moves.dropLast())) }
+            return Stand(ply: max(0, ply - 1))
+        }
     }
 
     var stand: Stand
@@ -56,7 +59,7 @@ extension ReviewSession {
         return switch stand.showing {
         case .played: game.moves[stand.ply - 1].move
         case .better: betterMove(at: stand.ply)
-        case .attempt(let move): move
+        case .line(let moves): moves.last
         }
     }
 }
@@ -102,12 +105,19 @@ struct ReviewBoard: View {
 
     private func make(_ move: ChessMove) {
         // Sofort, sonst spränge eine gezogene Figur erst zurück.
-        shown = BoardScene.Stand(ply: target.ply + 1, showing: .attempt(move))
+        shown = if case .line(let moves) = target.showing {
+            BoardScene.Stand(ply: target.ply, showing: .line(moves + [move]))
+        } else {
+            BoardScene.Stand(ply: target.ply + 1, showing: .attempt(move))
+        }
         onMove?(move)
     }
 
+    private func fen(_ stand: BoardScene.Stand) -> String { session.position(at: stand.ply, stand.showing).fen }
+
     private func play(to target: BoardScene.Stand) async {
-        guard shown != target, !reduceMotion else {
+        // Wer selbst den Zug aus der Partie macht, landet in derselben Stellung, nur unter anderem Namen.
+        guard !reduceMotion, shown.map({ fen($0) }) != fen(target) else {
             shown = target
             isSettled = true
             return
@@ -160,71 +170,61 @@ struct MoveHeading: View {
     }
 }
 
-/// Untere Leiste beider Analysen: weiter und zurück, in der vollständigen dazu der Schalter für die Schrittweite.
+/// Untere Leiste beider Analysen: links zurück, rechts die Hauptaktion.
+struct StepBar<Main: View>: View {
+    var back: () -> Void
+    var canGoBack = true
+    @ViewBuilder var main: Main
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button("Zurück", action: back)
+                .buttonStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .containerRelativeFrame(.horizontal) { width, _ in width * 0.3 }
+                .disabled(!canGoBack)
+            main
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .bottomBar()
+    }
+}
+
+/// Weiter und zurück auf dem Weg durch die Partie.
 struct TourControls: View {
-    @Bindable var session: ReviewSession
-    /// Der Coach bespricht nur Highlights, dort gibt es nichts umzuschalten.
-    var offersEveryMove = false
+    var session: ReviewSession
+    /// Nach dem letzten Zug folgt noch eine eigene Seite.
+    var hasClosingPage = false
     /// Hauptknopf am Ende des Wegs.
     var finishTitle: String
     var finish: () -> Void
     /// Nach jedem Tipp auf einen der beiden Knöpfe.
     var onStep: () -> Void = {}
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         let tour = session.tour
-        VStack(spacing: 8) {
-            if offersEveryMove {
-                HStack {
-                    Text(progress)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.inkMuted)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Spacer()
-                    Toggle("Nur Highlights", isOn: $session.tour.highlightsOnly).font(.subheadline).fixedSize()
+        StepBar(back: { session.tour.goBack(); onStep() }, canGoBack: tour.previous != nil) {
+            // Ohne eigene Seite am Ende führte ein weiterer Schritt vom letzten Zug nirgendwohin.
+            if tour.next == nil || !hasClosingPage && tour.next == .end && tour.ply == tour.moveCount {
+                Button(finishTitle, action: finish).buttonStyle(.primary)
+            } else {
+                Button { session.tour.advance(); onStep() } label: {
+                    // Zwei überblendete Beschriftungen wären kurz unleserlich.
+                    Text(nextTitle).contentTransition(.identity).transaction { $0.animation = nil }
                 }
-                .frame(minHeight: 44)
-            }
-            HStack(spacing: 8) {
-                Button("Zurück") { session.tour.goBack(); onStep() }
-                    .buttonStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .containerRelativeFrame(.horizontal) { width, _ in width * 0.3 }
-                    .disabled(tour.previous == nil)
-                if tour.next == nil {
-                    Button(finishTitle, action: finish).buttonStyle(.primary)
-                } else {
-                    Button { session.tour.advance(); onStep() } label: {
-                        // Zwei überblendete Beschriftungen wären kurz unleserlich.
-                        Text(nextTitle).contentTransition(.identity).transaction { $0.animation = nil }
-                    }
-                    .buttonStyle(.primary)
-                }
+                .buttonStyle(.primary)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .bottomBar()
-        .onChange(of: tour.highlightsOnly) { _, value in if offersEveryMove { model.settings.highlightsOnly = value } }
         .sensoryFeedback(.selection, trigger: tour.stop)
     }
 
     private var nextTitle: String {
         let tour = session.tour
-        if tour.next == .end { return "Zum Abschluss" }
+        if tour.next == .end { return hasClosingPage ? "Zum Abschluss" : "Zur Schlussstellung" }
         let isFirst = tour.stop == .start
         return tour.highlightsOnly ? (isFirst ? "Erstes Highlight" : "Nächstes Highlight") : (isFirst ? "Erster Zug" : "Nächster Zug")
-    }
-
-    private var progress: String {
-        let tour = session.tour
-        if tour.highlightsOnly { return tour.highlightProgress ?? "" }
-        guard case .move(let index) = tour.stop else { return "" }
-        return "Zug \(session.game.moves[index].number)"
     }
 }
 
