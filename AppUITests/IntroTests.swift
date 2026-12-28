@@ -17,7 +17,7 @@ final class IntroTests: UITestCase {
             // Blättern geht mit dem Knopf und durch Wischen.
             if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
         }
-        XCTAssertTrue(app.staticTexts["Richte es dir ein"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Für dein erstes Spiel"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("31-einfuehrung-einrichten")
         // Ohne eigenes Zutun passt alles für Gelegenheitsspieler.
@@ -29,11 +29,6 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(targets.waitForExistence(timeout: 5))
         button(app, "Ab und zu").tap()
         XCTAssertTrue(targets.waitForNonExistence(timeout: 5))
-        // Den Knopf hat mit vollem Namen auch die Startseite. Ihr Inhalt dahinter muss ausgeblendet sein.
-        XCTAssertTrue(app.buttons["Brett verbinden"].exists)
-        XCTAssertFalse(app.buttons["Physisches Brett verbinden"].exists)
-        connectBoard(app)
-        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 5))
         button(app, "Ich lerne noch").tap()
         XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")
         sleep(1)
@@ -47,6 +42,18 @@ final class IntroTests: UITestCase {
         app.swipeUp()
         sleep(1)
         shoot("33-einfuehrung-unten")
+        // Zuletzt das Brett. Wer keins hat, lässt den Schritt aus.
+        button(app, "Weiter").tap()
+        XCTAssertTrue(app.staticTexts["Hast du ein physisches Brett?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Ohne Brett weiter"].exists)
+        // Den Knopf hat mit vollem Namen auch die Startseite. Ihr Inhalt dahinter muss ausgeblendet sein.
+        XCTAssertFalse(app.buttons["Physisches Brett verbinden"].exists)
+        sleep(1)
+        shoot("35-einfuehrung-brett")
+        connectBoard(app)
+        XCTAssertTrue(app.staticTexts["Dein Brett ist verbunden"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("35-einfuehrung-brett-verbunden")
         // „Fertig“ schließt nur, die Partie beginnt wie sonst auf der Startseite.
         try finishIntro(app)
         button(app, "Neue Partie").tap()
@@ -73,9 +80,12 @@ final class IntroTests: UITestCase {
         shoot("30-hell-gross-einfuehrung")
         for _ in 0..<5 { button(app, "Weiter").tap(); sleep(1) }
         shoot("31-hell-gross-einrichten")
-        button(app, "Fertig").tap()
+        button(app, "Weiter").tap()
+        sleep(1)
+        shoot("35-hell-gross-brett")
+        app.buttons["Ohne Brett weiter"].tap()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Fertig"].exists)
+        XCTAssertFalse(app.buttons["Ohne Brett weiter"].exists)
     }
 
     /// Hell bei normaler Schrift. Herunterziehen schließt das Fenster nicht, nur der Knopf.
@@ -89,11 +99,14 @@ final class IntroTests: UITestCase {
         }
         sleep(1)
         shoot("31-hell-einrichten")
-        let title = app.staticTexts["Richte es dir ein"]
-        try title.press(forDuration: 0.1, thenDragTo: mainFinish(app))
+        let title = app.staticTexts["Für dein erstes Spiel"]
+        title.press(forDuration: 0.1, thenDragTo: button(app, "Weiter"))
         sleep(1)
         XCTAssertTrue(title.exists)
-        button(app, "Fertig").tap()
+        button(app, "Weiter").tap()
+        sleep(1)
+        shoot("35-hell-brett")
+        app.buttons["Ohne Brett weiter"].tap()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
         XCTAssertFalse(title.exists)
     }

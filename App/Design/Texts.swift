@@ -9,6 +9,12 @@ extension Side {
     var title: String { self == .white ? "Weiß" : "Schwarz" }
 }
 
+/// Was es nur in dieser App gibt, erklärt überall derselbe Satz, direkt beim Bedienelement.
+enum Explanation {
+    static let liveCoach = "Meldet sich zur Unterstützung, wenn ein Zug schwach war."
+    static let lichess = "Spiele online und synchronisiere deine Partien"
+}
+
 extension PlacementProblem {
     var title: String {
         switch self {
@@ -194,12 +200,12 @@ extension GameRecord {
 
     var kind: GameKind { online != nil ? .online : opponent != nil ? .computer : .twoPlayer }
 
-    /// Für `GameMark`. Vom Brett geladene tragen dasselbe Schachbrett wie der Weg „Partien laden“.
+    /// Für `GameMark`. Vom Brett importierte tragen dasselbe Schachbrett wie der Weg „Importieren“.
     var markSymbol: String { isImported ? "checkerboard.rectangle" : kind.symbol }
 
     /// `GameMark` in Worten, für VoiceOver. `nil`, wo es schon der Titel sagt.
     var spokenMark: String? {
-        if isImported { return "vom Brett geladen" }
+        if isImported { return "vom Brett importiert" }
         return switch kind {
         case .computer: "Computer"
         case .online: "online"
@@ -224,10 +230,10 @@ extension LichessAccount.Problem {
 extension OnlineLobby.Wait {
     var text: String {
         switch self {
-        case .stranger: "Suche Gegner"
-        case .friend(let name): "Warte auf \(name)"
+        case .stranger: "Gegner wird gesucht"
+        case .friend(let name): "Warten auf \(name)"
         case .invitation(nil): "Der Link wird erstellt"
-        case .invitation: "Warte auf deinen Gegner"
+        case .invitation: "Warten auf deinen Gegner"
         case .start: "Die Partie beginnt gleich"
         }
     }
@@ -312,7 +318,7 @@ extension NearbyInvitation.Problem {
 
     var text: String {
         switch self {
-        case .notAnInvitation: "Scanne den Code, den dein Mitspieler unter „Mitspieler einladen“ zeigt."
+        case .notAnInvitation: "Scanne den Code, den das andere iPhone unter „Einladen“ zeigt."
         case .differentVersion: NearbyPlay.Problem.differentVersion.text
         }
     }

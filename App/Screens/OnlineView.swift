@@ -35,7 +35,9 @@ struct OnlineGameView: View {
     private var invitation: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Spiel über Lichess").font(.headline)
-            Text("Du forderst Freunde heraus oder findest einen Gegner in deiner Stärke. Der andere braucht weder diese App noch ein elektronisches Brett.")
+            Text("Du forderst Freunde heraus oder findest einen Gegner in deiner Stärke.")
+                .foregroundStyle(Color.inkMuted)
+            Text("Mitspielende benötigen weder diese App noch ein elektronisches Brett.")
                 .foregroundStyle(Color.inkMuted)
             if model.lichess.name != nil {
                 Text("Du bist schon angemeldet, aber nur zum Speichern deiner Partien. Stimm bei Lichess einmal zu, damit die App deine Züge schicken darf.")
@@ -213,7 +215,7 @@ struct OnlineStart: View {
     var body: some View {
         if !model.lichess.canPlay {
             MainBar(piece: Piece(.white, .knight), title: model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden",
-                    subtitle: "Ein kostenloses Konto genügt", symbol: "chevron.right") { model.signInToLichess() }
+                    subtitle: "Ein kostenloses Konto genügt", symbol: "person.crop.circle") { model.signInToLichess() }
                 .disabled(model.lichess.isSigningIn)
         } else if let wait = model.lobby?.wait {
             // Neben dem Knopf bliebe bei sehr großer Schrift nur Platz für einzelne Silben.
@@ -285,7 +287,7 @@ struct OnlinePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let problem = online.problem { RemoteNote(text: problem.text) }
-            if online.isSynced, !online.isConnected, online.problem == nil { RemoteNote(text: "Verbindung zu Lichess verloren, verbinde neu. Deine Uhr läuft weiter.") }
+            if online.isSynced, !online.isConnected, online.problem == nil { RemoteNote(text: "Verbindung zu Lichess verloren, wird wiederhergestellt. Deine Uhr läuft weiter.") }
             RemoteOffers(remote: online, name: name)
             if online.isOpponentGone {
                 if online.canClaimWin {

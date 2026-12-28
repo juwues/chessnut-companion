@@ -4,6 +4,7 @@ import SwiftUI
 struct DetailSection: View {
     var rows: [(title: String, value: String)]
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width = CGFloat.infinity
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -20,7 +21,11 @@ struct DetailSection: View {
                             }
                             .accessibilityElement(children: .combine)
                         } else {
-                            LabeledContent(row.title) { Text(row.value).foregroundStyle(Color.ink).multilineTextAlignment(.trailing) }
+                            LabeledContent(row.title) {
+                                Text(row.value).foregroundStyle(Color.ink).multilineTextAlignment(.trailing)
+                                    // Sonst reichte ein langer Wert bis an die Bezeichnung heran.
+                                    .frame(maxWidth: width * 2 / 3, alignment: .trailing)
+                            }
                         }
                     }
                     .foregroundStyle(Color.inkMuted)
@@ -28,6 +33,7 @@ struct DetailSection: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .panel()
