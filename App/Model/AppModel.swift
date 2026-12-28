@@ -8,6 +8,7 @@ import Foundation
 import LichessKit
 import Observation
 import PlaySession
+import UIKit
 
 @MainActor @Observable
 final class AppModel {
@@ -25,6 +26,8 @@ final class AppModel {
     private(set) var lobby: OnlineLobby?
     var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
 
+    /// Gesetzt, solange sich zwei iPhones für eine Partie suchen.
+    var pairing: NearbyPairing?
     /// Gesetzt, solange das Fenster „Partien vom Brett“ offen ist.
     var boardImport: BoardImport?
     var isShowingLichessGames = false
@@ -34,8 +37,11 @@ final class AppModel {
     private let stockfish: LazyStockfish
     private let maia: MaiaService
     private let coachOverride: (any ChessCoach)?
+    private let makeNearbyLink: @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink
     /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
     @ObservationIgnored private var openReview: ReviewSession?
+    /// Wartet noch auf das andere iPhone. Beim Schließen des Fensters ist `pairing` schon leer.
+    @ObservationIgnored private var seeking: NearbyPlay?
     /// Läuft ohne eigenen Bildschirm. Wer dieselbe Partie öffnet, übernimmt sie mitten im Rechnen.
     @ObservationIgnored private var backgroundReview: ReviewSession?
     @ObservationIgnored private let loginWindow = LichessLoginWindow()
@@ -57,7 +63,8 @@ final class AppModel {
 
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach)? = nil,
          lichessStore: any LichessCredentialStore, lichessHTTP: any HTTPClient & HTTPLineClient = URLSessionHTTPClient(),
-         speech: (any SpeechOutput)? = nil) {
+         speech: (any SpeechOutput)? = nil,
+         nearbyLink: @escaping @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink = { NearbyNetworkLink(invitation: $0, isHost: $1) }) {
         self.settings = settings
         narrator = Narrator(output: speech ?? SpeechService())
         isShowingIntro = !settings.hasSeenIntro
@@ -78,6 +85,7 @@ final class AppModel {
                                  uploads: UploadQueue(fileURL: directory.appending(path: "uploads.json")), library: gameLibrary)
         progress = PlayerProgress(library: gameLibrary)
         coachOverride = coach
+        makeNearbyLink = nearbyLink
         self.coachAccount = coachAccount
         gameLibrary.onFailure = { Log.failure($0, $1) }
         gameLibrary.onChange = { [weak self] record in
@@ -138,9 +146,10 @@ final class AppModel {
         start(GameRecord(continuing: position, as: side, against: opponent))
     }
 
-    private func start(_ record: GameRecord) {
+    /// `nearby`: Verbindung zum zweiten iPhone, wenn sie schon steht.
+    private func start(_ record: GameRecord, over nearby: NearbyPlay? = nil) {
         for record in gameLibrary.records.unplayed { delete(record.id) }
-        open(record)
+        open(record, over: nearby)
     }
 
     func resume(_ record: GameRecord) { open(record) }
@@ -153,14 +162,19 @@ final class AppModel {
         startGame(opponent ?? record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
     }
 
-    private func open(_ record: GameRecord) {
-        var online: OnlinePlay?
+    private func open(_ record: GameRecord, over nearby: NearbyPlay? = nil) {
+        var remote: (any RemotePlay)?
         if let game = record.online {
             guard lichess.canPlay, let client = lichess.client else {
                 lichess.askToResume()
                 return showOnline()
             }
-            online = OnlinePlay(game: game, side: record.playerSide, client: client)
+            remote = OnlinePlay(game: game, side: record.playerSide, client: client)
+        } else if let game = record.nearby {
+            guard let play = nearby ?? makeNearbyPlay(game, moves: record.moves) else { return }
+            play.onPartner = nil
+            play.onRematch = { [weak self] in self?.startNearbyRematch(game, $0) }
+            remote = play
         }
         // Gegner und Live-Coach brauchen die Rechenzeit. Nachgeholt wird sie nach dieser Partie.
         stopBackgroundReview()
@@ -171,7 +185,7 @@ final class AppModel {
                             isLiveCoachOn: { [settings] record, side in
                                 record.isTwoPlayer ? settings.coachForTwo.includes(side, ownSide: record.playerSide) : settings.liveCoach
                             }, board: hub,
-                            online: online, thinkTime: ThinkTime(pace: settings.opponentPace),
+                            remote: remote, thinkTime: ThinkTime(pace: settings.opponentPace),
                             onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }
         // Abgebrochen, ohne dass beide gezogen haben. Der Bildschirm der Partie bleibt offen.
@@ -303,6 +317,69 @@ final class AppModel {
 
     func signInToLichess() { Task { await lichess.signIn(show: loginWindow.show) } }
 
+    // MARK: - Zwei iPhones
+
+    /// Zeigt den Code, den der andere scannt.
+    func inviteNearby() {
+        let side = settings.invitingSide.fixed() ?? (Bool.random() ? .white : .black)
+        guard let play = seekPartner(NearbyInvitation(hostSide: side), isHost: true) else { return }
+        pairing = NearbyPairing(play)
+    }
+
+    func scanNearby() { pairing = NearbyPairing() }
+
+    /// Aus dem eigenen Scanner oder der Kamera-App.
+    func joinNearby(_ url: URL) {
+        let invitation: NearbyInvitation
+        do throws(NearbyInvitation.Problem) { invitation = try NearbyInvitation(url: url) } catch {
+            // Aus der Kamera-App geöffnet, soll der Grund auch zu sehen sein. Andere Adressen gehen hier niemanden etwas an.
+            if pairing == nil, error == .differentVersion { scanNearby() }
+            pairing?.reject(error)
+            return
+        }
+        // Der Scanner meldet denselben Code vielleicht mehrmals, und die Kamera-App kann ihn auch später noch einmal öffnen.
+        guard pairing?.play == nil, session?.nearby?.invitation != invitation else { return }
+        if let known = gameLibrary.records.first(where: { $0.nearby?.invitation == invitation && !$0.isFinished }) { return open(known) }
+        guard let play = seekPartner(invitation, isHost: false) else { return }
+        if pairing == nil { pairing = NearbyPairing(play) } else { pairing?.join(play) }
+    }
+
+    func stopPairing() {
+        // Hat es geklappt, gehört die Verbindung jetzt der Partie.
+        if let seeking, seeking !== session?.nearby { seeking.disconnect() }
+        seeking = nil
+        UIApplication.shared.isIdleTimerDisabled = path.last == .game
+    }
+
+    /// Der andere kommt nicht zurück: Ab jetzt spielen beide an diesem iPhone.
+    func playOnOneDevice(_ record: GameRecord) {
+        session?.pause()
+        gameLibrary.update(record.id) { [settings] in $0.playOnOneDevice(ownName: settings.ownName) }
+        if let record = gameLibrary[record.id] { open(record) }
+    }
+
+    private func seekPartner(_ invitation: NearbyInvitation, isHost: Bool) -> NearbyPlay? {
+        guard let play = makeNearbyPlay(NearbyGame(invitation: invitation, isHost: isHost, partnerName: nil)) else { return nil }
+        play.onPartner = { [weak self, weak play] in
+            guard let self, let play else { return }
+            self.start(GameRecord(nearby: play.nearbyGame), over: play)
+            self.pairing = nil
+        }
+        seeking = play
+        play.connect()
+        return play
+    }
+
+    private func makeNearbyPlay(_ game: NearbyGame, moves: [ChessMove] = []) -> NearbyPlay? {
+        Log.attempt("Partie an zwei iPhones") {
+            try NearbyPlay(game, moves: moves, ownName: settings.ownName, link: makeNearbyLink(game.invitation, game.isHost))
+        }
+    }
+
+    private func startNearbyRematch(_ game: NearbyGame, _ invitation: NearbyInvitation) {
+        start(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: game.isHost, partnerName: game.partnerName)))
+    }
+
     // MARK: - Online
 
     func openLobby() {
@@ -336,6 +413,7 @@ final class AppModel {
     }
 
     #if DEBUG
+    func pairNearby(_ invitation: NearbyInvitation, isHost: Bool) { pairing = seekPartner(invitation, isHost: isHost).map { NearbyPairing($0) } }
     func seed(_ records: [GameRecord]) { for record in records.reversed() { gameLibrary.add(record) } }
     #endif
 }

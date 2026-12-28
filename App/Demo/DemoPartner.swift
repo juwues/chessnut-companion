@@ -1,0 +1,75 @@
+#if DEBUG
+import ChessDomain
+import Foundation
+import PlaySession
+
+/// Sitzt für UI-Tests am zweiten iPhone. Antwortet mit einfachen Zügen, bietet nach dem dritten Remis an und nimmt jeden Vorschlag an.
+@MainActor
+final class DemoPartner {
+    /// Hält den Mitspieler am Leben, solange die App läuft. Für die Revanche kommt ein neuer.
+    private static var current: DemoPartner?
+    private static let replies = ["e7e5", "b8c6", "g8f6", "e2e4", "g1f3", "b1c3"].compactMap { ChessMove(uci: $0) }
+
+    private let play: NearbyPlay
+    private let side: Side
+    private var isLeaving: Bool
+    private var game = ChessGame()
+    private var hasOfferedDraw = false
+
+    static func link(for invitation: NearbyInvitation, isHost: Bool, isLeaving: Bool) -> any NearbyLink {
+        let ends = SimulatedNearbyLink.pair()
+        let seat = NearbyGame(invitation: invitation, isHost: !isHost, partnerName: nil)
+        current = try? DemoPartner(seat, link: isHost ? ends.guest : ends.host, isLeaving: isLeaving)
+        return isHost ? ends.host : ends.guest
+    }
+
+    private init(_ seat: NearbyGame, link: SimulatedNearbyLink, isLeaving: Bool) throws {
+        play = try NearbyPlay(seat, ownName: "Anna", link: link)
+        side = seat.side
+        self.isLeaving = isLeaving
+        play.onSnapshot = { [weak self] snapshot in
+            guard let self, let game = try? ChessGame(moves: snapshot.moves) else { return }
+            self.game = game
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                self?.act()
+            }
+        }
+        Task { [play] in
+            // Lang genug für ein Bild vom Code.
+            try? await Task.sleep(for: .seconds(3))
+            play.connect()
+        }
+    }
+
+    private func act() {
+        guard play.isConnected else { return }
+        if play.offer != nil { return play.answer(true) }
+        let own = game.moves.count { $0.side == side }
+        if isLeaving, own == 1 { return leave() }
+        guard game.sideToMove == side else {
+            if own == 3, !hasOfferedDraw {
+                hasOfferedDraw = true
+                play.ask(for: .draw)
+            }
+            return
+        }
+        guard let move = Self.replies.first(where: game.isLegal) ?? game.legalMoves.first, (try? game.play(move)) != nil else { return }
+        play.send(move, ply: game.moves.count - 1)
+        // Lädt der Mitspieler ein, meldet sich nach seinem eigenen Zug niemand mehr.
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            act()
+        }
+    }
+
+    private func leave() {
+        isLeaving = false
+        play.disconnect()
+        Task { [play] in
+            try? await Task.sleep(for: .seconds(12))
+            play.connect()
+        }
+    }
+}
+#endif
