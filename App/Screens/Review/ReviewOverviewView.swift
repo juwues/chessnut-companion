@@ -117,7 +117,7 @@ struct ReviewOverviewView: View {
     }
 
     private var details: [(title: String, value: String)] {
-        var rows = [record.opponent.map { ("Gegner", $0.title + ($0.elo.map { ", Elo \($0)" } ?? "")) } ?? ("Partie", "zu zweit")]
+        var rows = record.opponent.map { [("Gegner", "Computer"), ("Stärke", $0.strength)] } ?? [("Partie", "zu zweit")]
         if let online = record.online {
             rows = [("Gegner", online.opponentName + (online.opponentRating.map { ", Wertung \($0)" } ?? "")),
                     ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]

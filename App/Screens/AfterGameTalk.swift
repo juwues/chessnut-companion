@@ -58,8 +58,7 @@ struct StrengthQuestion: View {
     private let no = "So lassen"
 
     private var agreed: String {
-        let next = advice.choice.config
-        return "Abgemacht. Dein nächster Gegner: \(next.title)\(next.elo.map { ", Elo \($0)" } ?? "")."
+        "Abgemacht. Der Computer spielt jetzt auf dieser Stufe: \(advice.choice.config.strength)."
     }
 
     private func decide(_ isAccepted: Bool) {
