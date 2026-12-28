@@ -66,7 +66,10 @@ struct IntroView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
-            .overlay(alignment: .topTrailing) { closeButton.padding(.horizontal, 16).padding(.top, 8) }
+            .overlay(alignment: .topTrailing) {
+                // Mit Brett ist nichts mehr zu überspringen, unten steht „Fertig“.
+                if page.next != nil || offersConnection { closeButton.padding(.horizontal, 16).padding(.top, 8) }
+            }
             footer
         }
         .background(Color.ground)
@@ -83,13 +86,7 @@ struct IntroView: View {
             .animation(nil, value: page)
             // Der Filz hinter den Bildern ist immer dunkel.
             .modifier(OnFelt(isOn: page != .setup))
-            // Mit Brett ist nichts mehr zu überspringen, unten steht „Fertig“.
-            .opacity(canSkip ? 1 : 0)
-            .disabled(!canSkip)
-            .accessibilityHidden(!canSkip)
     }
-
-    private var canSkip: Bool { page.next != nil || offersConnection }
 
     /// Auf der letzten Seite ist das Verbinden die Hauptaktion, bis es geklappt hat.
     private var offersConnection: Bool { page == .connect && !model.hub.state.isConnected }

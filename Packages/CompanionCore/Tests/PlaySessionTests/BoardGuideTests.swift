@@ -90,8 +90,8 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
     @Test func corrections() throws {
         let start = ChessGame()
         #expect(BoardGuide.task(for: .mismatch(sq("d1")), game: start) == BoardTask("Auf d1 gehört die weiße Dame", "Das Feld leuchtet."))
-        #expect(BoardGuide.task(for: .mismatch(sq("e4", "g8")), game: start) == BoardTask("Auf g8 gehört der schwarze Springer", "Ein weiteres Feld stimmt auch nicht. Beide leuchten."))
-        #expect(BoardGuide.task(for: .mismatch(sq("e4", "g8", "h8")), game: start)?.detail == "2 weitere Felder stimmen auch nicht. Alle leuchten.")
+        #expect(BoardGuide.task(for: .mismatch(sq("e4", "g8")), game: start) == BoardTask("Auf g8 gehört der schwarze Springer", "Ein weiteres Feld leuchtet auch."))
+        #expect(BoardGuide.task(for: .mismatch(sq("e4", "g8", "h8")), game: start)?.detail == "2 weitere Felder leuchten auch.")
         #expect(BoardGuide.task(for: .mismatch(sq("e4")), game: start) == BoardTask("e4 muss leer sein", "Das Feld leuchtet."))
         #expect(BoardGuide.task(for: .mismatch(sq("e4", "e5")), game: start) == BoardTask("e4, e5 müssen leer sein", "Die Felder leuchten."))
         #expect(BoardGuide.task(for: .mismatch(Array(Square.allCases.prefix(8))), game: start) == BoardTask("Stell die Grundstellung auf", "Leuchtende Felder stimmen noch nicht."))
