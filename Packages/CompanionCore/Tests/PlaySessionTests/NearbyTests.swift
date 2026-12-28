@@ -1,0 +1,361 @@
+import BoardLink
+import ChessDomain
+import EngineKit
+import Foundation
+import Testing
+@testable import PlaySession
+
+private struct NoEngine: MoveProvider {
+    func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove { throw EngineError.noLegalMove }
+}
+
+/// Ein iPhone mit seiner Seite der Partie.
+@MainActor private final class Phone {
+    let play: NearbyPlay
+    let session: GameSession
+    private(set) var saved: GameRecord?
+    private(set) var next: NearbyInvitation?
+
+    init(_ record: GameRecord, name: String, link: SimulatedNearbyLink, board: BoardHub? = nil, heartbeat: Duration = .seconds(60)) throws {
+        play = try NearbyPlay(record.nearby!, moves: record.moves, ownName: name, link: link, heartbeat: heartbeat)
+        var save: (GameRecord) -> Void = { _ in }
+        session = try GameSession(record: record, opponent: NoEngine(), board: board, remote: play) { save($0.record) }
+        save = { [weak self] in self?.saved = $0 }
+        play.onRematch = { [weak self] in self?.next = $0 }
+        session.start()
+    }
+
+    @discardableResult func move(_ uci: String) -> Bool { session.play(ChessMove(uci: uci)!) }
+    var moves: [String] { session.game.uciMoves }
+}
+
+/// Zwei iPhones, die sich jederzeit verlieren, wiederfinden und neu starten können. Das einladende spielt Weiß.
+@MainActor private final class Room {
+    let invitation = NearbyInvitation(hostSide: .white)
+    private(set) var host: Phone
+    private(set) var guest: Phone
+    private(set) var hostLink: SimulatedNearbyLink
+    private(set) var guestLink: SimulatedNearbyLink
+
+    /// `heartbeat`: Nur wo es um Lebenszeichen geht kurz, sonst rissen sie auf einem ausgelasteten Rechner von selbst ab.
+    init(guestBoard: BoardHub? = nil, heartbeat: Duration = .seconds(60)) async throws {
+        (hostLink, guestLink) = SimulatedNearbyLink.pair()
+        host = try Phone(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: true, partnerName: "Anna")), name: "Julius", link: hostLink, heartbeat: heartbeat)
+        guest = try Phone(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: false, partnerName: "Julius")), name: "Anna", link: guestLink, board: guestBoard, heartbeat: heartbeat)
+        await connected()
+    }
+
+    func connected() async {
+        await eventually("verbunden") { host.play.isConnected && guest.play.isConnected }
+    }
+
+    func bothHave(_ moves: String) async {
+        let moves = moves.split(separator: " ").map(String.init)
+        await eventually("\(moves), sind \(host.moves) und \(guest.moves)") { host.moves == moves && guest.moves == moves }
+    }
+
+    func play(_ moves: String) async {
+        for (index, move) in moves.split(separator: " ").enumerated() {
+            let phone = index % 2 == 0 ? host : guest
+            await eventually("\(move) möglich") { phone.move(String(move)) }
+        }
+        await bothHave(moves)
+    }
+
+    /// Beide Apps werden beendet und mit dem geöffnet, was sie gespeichert hatten.
+    func restart() throws {
+        host.session.pause()
+        guest.session.pause()
+        (hostLink, guestLink) = SimulatedNearbyLink.pair()
+        host = try Phone(#require(host.saved), name: "Julius", link: hostLink)
+        guest = try Phone(#require(guest.saved), name: "Anna", link: guestLink)
+    }
+}
+
+@MainActor @Suite struct NearbyTests {
+    @Test func movesGoBackAndForth() async throws {
+        let room = try await Room()
+        #expect(room.host.session.phase == .playerToMove && room.guest.session.phase == .opponentThinking)
+        #expect(!room.guest.move("e7e5"))
+        await room.play("e2e4 e7e5 g1f3")
+        #expect(room.guest.session.phase == .playerToMove && room.guest.session.playerSide == .black)
+        #expect(room.host.session.name(of: .black) == "Anna" && room.guest.session.name(of: .white) == "Julius")
+        #expect(room.guest.session.name(of: .black) == "Du")
+        #expect(room.host.saved?.moves.count == 3 && room.guest.saved?.moves.count == 3)
+    }
+
+    /// An zwei iPhones sähe nur einer die Hilfe.
+    @Test func noHelpAndNoHandover() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        let session = room.host.session
+        #expect(!session.hasCoach && !session.canTakeBack && !session.canHandOver && !session.canAbort && !session.isTwoPlayer)
+        session.takeBack()
+        session.agreeDraw()
+        #expect(session.game.moves.count == 2 && !session.isEnded)
+    }
+
+    @Test func checkmateEndsBothGames() async throws {
+        let room = try await Room()
+        await room.play("f2f3 e7e5 g2g4 d8h4")
+        let mate = GameOutcome.win(.black, .checkmate)
+        #expect(room.host.session.phase == .over(mate) && room.guest.session.phase == .over(mate))
+        await eventually("angekommen") { room.host.play.isDelivered && room.guest.play.isDelivered }
+        #expect(room.host.saved?.outcome == mate && room.guest.saved?.outcome == mate)
+        #expect(room.guest.saved?.resultTitle == "Gewonnen gegen Julius")
+    }
+
+    @Test func eitherSideCanResign() async throws {
+        for hostResigns in [true, false] {
+            let room = try await Room()
+            await room.play("e2e4")
+            (hostResigns ? room.host : room.guest).session.resign()
+            let outcome = GameOutcome.win(hostResigns ? .black : .white, .resignation)
+            await eventually("aufgegeben") { room.host.saved?.outcome == outcome && room.guest.saved?.outcome == outcome }
+        }
+    }
+
+    // MARK: - Vorschläge
+
+    @Test func drawNeedsBoth() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.guest.play.ask(for: .draw)
+        await eventually("Angebot") { room.host.play.offer == .draw && room.guest.play.asked == .draw }
+        room.host.play.answer(false)
+        await eventually("abgelehnt") { room.guest.play.asked == nil }
+        #expect(!room.host.session.isEnded)
+        room.host.play.ask(for: .draw)
+        await eventually("Angebot") { room.guest.play.offer == .draw }
+        room.guest.play.answer(true)
+        await eventually("Remis") { room.host.session.phase == .over(.draw(.agreement)) && room.guest.session.phase == .over(.draw(.agreement)) }
+    }
+
+    @Test func movingDeclinesTheOffer() async throws {
+        let room = try await Room()
+        await room.play("e2e4")
+        room.host.play.ask(for: .draw)
+        await eventually("Angebot") { room.guest.play.offer == .draw }
+        room.guest.move("e7e5")
+        await eventually("erledigt") { room.host.play.asked == nil && room.guest.play.offer == nil }
+        #expect(!room.host.session.isEnded)
+    }
+
+    /// Wollen beide dasselbe, muss niemand antworten.
+    @Test func crossingOffersAgree() async throws {
+        let room = try await Room()
+        await room.play("e2e4")
+        room.host.play.ask(for: .draw)
+        room.guest.play.ask(for: .draw)
+        await eventually("Remis") { room.host.session.isEnded && room.guest.session.isEnded }
+    }
+
+    @Test func takeBackGoesToWhoeverAsked() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5 g1f3")
+        // Der Gegner hat schon geantwortet, also gehen beide Züge zurück.
+        room.guest.play.ask(for: .takeback)
+        await eventually("Bitte") { room.host.play.offer == .takeback }
+        room.host.play.answer(true)
+        await room.bothHave("e2e4")
+        #expect(room.guest.session.phase == .playerToMove)
+        room.host.play.ask(for: .takeback)
+        await eventually("Bitte") { room.guest.play.offer == .takeback }
+        room.guest.play.answer(true)
+        await room.bothHave("")
+        #expect(room.host.session.phase == .playerToMove)
+    }
+
+    @Test func nothingToTakeBack() async throws {
+        let room = try await Room()
+        await room.play("e2e4")
+        room.guest.play.ask(for: .takeback)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(room.host.play.offer == nil && room.guest.play.asked == nil)
+    }
+
+    @Test func rematchSwapsColorsAndGetsItsOwnKey() async throws {
+        let room = try await Room()
+        await room.play("e2e4")
+        room.guest.play.ask(for: .rematch)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(room.host.play.offer == nil)
+        room.guest.session.resign()
+        await eventually("zu Ende") { room.guest.session.isEnded }
+        room.guest.play.ask(for: .rematch)
+        await eventually("Vorschlag") { room.host.play.offer == .rematch }
+        room.host.play.answer(true)
+        room.host.session.pause()
+        await eventually("Revanche") { room.host.next != nil && room.host.next == room.guest.next }
+        let next = try #require(room.host.next)
+        #expect(next.hostSide == .black && next.id != room.invitation.id && next.key != room.invitation.key)
+    }
+
+    // MARK: - Unterbrechungen
+
+    /// Jeder kann seinen nächsten Zug auch ohne Verbindung machen.
+    @Test func movesWaitForTheConnection() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.hostLink.isReachable = false
+        await eventually("getrennt") { !room.host.play.isConnected && !room.guest.play.isConnected }
+        #expect(room.host.move("g1f3") && !room.host.play.isDelivered)
+        room.hostLink.isReachable = true
+        await room.bothHave("e2e4 e7e5 g1f3")
+        room.hostLink.isReachable = false
+        await eventually("getrennt") { !room.guest.play.isConnected }
+        #expect(room.guest.move("b8c6") && !room.guest.play.isDelivered)
+        room.hostLink.isReachable = true
+        await room.bothHave("e2e4 e7e5 g1f3 b8c6")
+        await eventually("bestätigt") { room.host.play.isDelivered && room.guest.play.isDelivered }
+    }
+
+    /// Die Verbindung ist tot, ohne dass es jemand meldet, etwa weil ein iPhone gesperrt ist.
+    @Test func silenceCountsAsDisconnected() async throws {
+        let room = try await Room(heartbeat: .milliseconds(150))
+        await room.play("e2e4")
+        room.guestLink.losesMessages = true
+        room.guest.move("e7e5")
+        #expect(!room.guest.play.isDelivered)
+        // Nur eine neue Verbindung bringt den Zug noch hinüber.
+        await room.bothHave("e2e4 e7e5")
+    }
+
+    @Test func leavingTheAppDisconnectsAtOnce() async throws {
+        let room = try await Room()
+        await room.play("e2e4")
+        room.guest.session.setInBackground(true)
+        await eventually("getrennt") { !room.host.play.isConnected }
+        #expect(room.host.session.clock.running == nil)
+        room.guest.session.setInBackground(false)
+        await room.connected()
+        room.guest.move("e7e5")
+        await room.bothHave("e2e4 e7e5")
+    }
+
+    @Test func gameSurvivesARestartOfBothApps() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5 g1f3")
+        try room.restart()
+        await room.connected()
+        await room.bothHave("e2e4 e7e5 g1f3")
+        #expect(room.guest.move("b8c6"))
+        await room.bothHave("e2e4 e7e5 g1f3 b8c6")
+    }
+
+    @Test func undeliveredMoveSurvivesARestart() async throws {
+        let room = try await Room()
+        await room.play("e2e4")
+        room.guestLink.losesMessages = true
+        room.guest.move("e7e5")
+        try room.restart()
+        #expect(room.guest.moves == ["e2e4", "e7e5"] && room.host.moves == ["e2e4"])
+        await room.bothHave("e2e4 e7e5")
+    }
+
+    /// Der zurückgenommene Zug darf nicht wiederkommen, nur weil die Nachricht darüber verloren ging.
+    @Test func takenBackMoveStaysGone() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.guest.play.ask(for: .takeback)
+        await eventually("Bitte") { room.host.play.offer == .takeback }
+        room.hostLink.losesMessages = true
+        room.host.play.answer(true)
+        #expect(room.host.moves == ["e2e4"] && room.guest.moves == ["e2e4", "e7e5"])
+        try room.restart()
+        await room.bothHave("e2e4")
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(room.host.moves == ["e2e4"])
+    }
+
+    @Test func lonelyPlayerCanGoOnAlone() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        var record = try #require(room.guest.saved)
+        record.playOnOneDevice(ownName: "Anna")
+        #expect(record.isTwoPlayer && record.isInterrupted && record.playerSide == .black)
+        #expect(record.name(of: .white) == "Julius" && record.name(of: .black) == "Anna")
+    }
+
+    /// Doppelte, überholte und regelwidrige Nachrichten ändern nichts.
+    @Test func hostIgnoresWhatDoesNotFit() async throws {
+        let (link, other) = SimulatedNearbyLink.pair()
+        let invitation = NearbyInvitation(hostSide: .white)
+        let host = try Phone(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: true, partnerName: nil)), name: "", link: link)
+        other.open()
+        func push(_ message: NearbyMessage) throws { other.send(try JSONEncoder().encode(message)) }
+        try push(.move(ChessMove(uci: "e2e4")!, ply: 0, takebacks: 0))
+        try push(.hello(version: NearbyInvitation.version, name: "  Ein sehr langer Name, der nirgends hinpasst "))
+        await eventually("verbunden") { host.play.isConnected }
+        #expect(host.play.partnerName == "Ein sehr langer Name")
+        // Weiß gehört dem anderen.
+        try push(.move(ChessMove(uci: "e2e4")!, ply: 0, takebacks: 0))
+        host.move("d2d4")
+        for ply in [1, 1, 0, 2] { try push(.move(ChessMove(uci: "d7d5")!, ply: ply, takebacks: 0)) }
+        try push(.move(ChessMove(uci: "d7d5")!, ply: 1, takebacks: 3))
+        try push(.answer(.draw, isAccepted: true))
+        try push(.answer(.rematch, isAccepted: true))
+        other.send(Data("{}".utf8))
+        await eventually("Antwort") { host.moves.count == 2 }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(host.moves == ["d2d4", "d7d5"] && !host.session.isEnded && host.next == nil)
+    }
+
+    @Test func otherVersionIsNamedInsteadOfPlayed() async throws {
+        let (link, other) = SimulatedNearbyLink.pair()
+        let host = try Phone(GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: true, partnerName: nil)), name: "", link: link)
+        other.open()
+        other.send(try JSONEncoder().encode(NearbyMessage.hello(version: 99, name: nil)))
+        await eventually("erkannt") { host.play.problem == .differentVersion }
+        #expect(!host.play.isConnected)
+    }
+
+    // MARK: - Physisches Brett
+
+    @Test func boardOfOnePhonePlaysAgainstTheOther() async throws {
+        let board = SimulatedBoard(), hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("Brett") { hub.state.isConnected && hub.placement != nil }
+        let room = try await Room(guestBoard: hub)
+        await room.play("e2e4")
+        await eventually("Zug leuchtet") { hub.litSquares == [Square("e2")!, Square("e4")!] }
+        board.move(from: Square("e2")!, to: Square("e4")!)
+        await eventually("nachgezogen") { hub.status == .inSync && hub.litSquares.isEmpty }
+        board.move(from: Square("e7")!, to: Square("e5")!)
+        await eventually("vom Brett") { room.host.moves == ["e2e4", "e7e5"] }
+        // Zurückstellen nimmt nichts zurück, der andere müsste zustimmen.
+        board.move(from: Square("e5")!, to: Square("e7")!)
+        try await Task.sleep(for: .seconds(1))
+        #expect(room.host.moves == ["e2e4", "e7e5"])
+    }
+
+    // MARK: - Einladung
+
+    @Test func invitationSurvivesTheCode() throws {
+        for _ in 0..<50 {
+            let invitation = NearbyInvitation(hostSide: .black)
+            #expect(try NearbyInvitation(url: invitation.url) == invitation)
+            #expect(invitation.url.absoluteString.count < 180)
+        }
+    }
+
+    @Test func foreignCodesAreRecognized() throws {
+        let good = NearbyInvitation(hostSide: .white).url.absoluteString
+        for text in ["https://lichess.org", "io.github.juwues.chessnutcompanion://lichess?code=1", "io.github.juwues.chessnutcompanion://partie",
+                     good.replacing("k=", with: "k=x"), good.replacing("f=white", with: "f=rot")] {
+            #expect(throws: NearbyInvitation.Problem.notAnInvitation) { try NearbyInvitation(url: URL(string: text)!) }
+        }
+        #expect(throws: NearbyInvitation.Problem.differentVersion) { try NearbyInvitation(url: URL(string: good.replacing("v=1", with: "v=2"))!) }
+    }
+
+    @Test func recordRemembersThePartnerButNoKeyLeavesTheDevice() throws {
+        var record = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: false, partnerName: "Julius"))
+        #expect(record.playerSide == .black && record.isInterrupted && [record].unplayed == [record])
+        record.moves = [ChessMove(uci: "e2e4")!]
+        #expect([record].unplayed.isEmpty)
+        #expect(try JSONDecoder().decode(GameRecord.self, from: JSONEncoder().encode(record)) == record)
+        let pgn = try record.pgn(playerName: "anna_b")
+        #expect(pgn.contains("[White \"Julius\"]") && pgn.contains("[Black \"anna_b\"]"))
+        #expect(!pgn.contains(record.nearby!.invitation.serviceName))
+    }
+}

@@ -34,11 +34,12 @@ struct IntroModal: View {
     private var appearance: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)) }
 }
 
-/// Erst was die App kann, zum Schluss das Wichtigste zum Einrichten.
+/// Erst was die App kann, dann das Wichtigste zum Einrichten, zuletzt das Brett für alle, die eins haben.
 struct IntroView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isSearchingBoard) private var isSearching
     @State private var page = IntroPage.board
 
     /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
@@ -54,8 +55,10 @@ struct IntroView: View {
                         Group {
                             if let feature = item.feature {
                                 FeaturePage(feature: feature, pictureHeight: height) { IntroPicture(page: item, isActive: page == item) }
-                            } else {
+                            } else if item == .setup {
                                 SetupPage()
+                            } else {
+                                ConnectPage(pictureHeight: height)
                             }
                         }
                         .tag(item)
@@ -72,21 +75,28 @@ struct IntroView: View {
     }
 
     private var closeButton: some View {
-        Button { model.isShowingIntro = false } label: { SwitchingLabel(page.next == nil ? "Fertig" : "Intro überspringen") }
+        Button { model.isShowingIntro = false } label: {
+            SwitchingLabel(page.next != nil ? "Intro überspringen" : offersConnection ? "Ohne Brett weiter" : "Fertig")
+        }
             .buttonStyle(.compact)
             // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.
             .animation(nil, value: page)
             // Der Filz hinter den Bildern ist immer dunkel.
-            .modifier(OnFelt(isOn: page.feature != nil))
+            .modifier(OnFelt(isOn: page != .setup))
     }
+
+    /// Auf der letzten Seite ist das Verbinden die Hauptaktion, bis es geklappt hat.
+    private var offersConnection: Bool { page == .connect && !model.hub.state.isConnected }
 
     private var footer: some View {
         VStack(spacing: 16) {
             PageDots(page: $page)
             Button {
-                if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else { model.isShowingIntro = false }
+                if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } }
+                else if offersConnection { isSearching.wrappedValue = true }
+                else { model.isShowingIntro = false }
             } label: {
-                SwitchingLabel(page.next == nil ? "Fertig" : "Weiter")
+                SwitchingLabel(page.next != nil ? "Weiter" : offersConnection ? "Brett verbinden" : "Fertig")
             }
             .buttonStyle(.primary)
             .frame(maxWidth: 560)
@@ -106,19 +116,19 @@ struct IntroView: View {
 }
 
 enum IntroPage: Int, CaseIterable {
-    case board, opponents, coach, review, together, setup
+    case board, opponents, coach, review, together, setup, connect
 
     var next: IntroPage? { IntroPage(rawValue: rawValue + 1) }
 
-    /// `nil` auf der letzten Seite, dort wird eingerichtet.
+    /// `nil`, wo eingerichtet wird.
     var feature: (title: String, text: String)? {
         switch self {
-        case .board: ("Spiel am echten Brett", "Chessnut Boards sind unterstützt. Du kannst auch direkt in der App spielen oder bei Bedarf wechseln.")
-        case .opponents: ("Gegner, die zu dir passen", "Vom Anfänger bis zum Großmeister ist alles dabei. Auf Wunsch spielen sie wie Menschen und machen auch mal Fehler.")
+        case .board: ("Spiel am echten Brett", "Mit einem Chessnut Board oder alternativ in der App.")
+        case .opponents: ("Gegner, die zu dir passen", "Vom Anfänger bis zum Großmeister ist alles dabei. Auf Wunsch verhalten sie sich menschlich und machen auch mal Fehler.")
         case .coach: ("Ein Coach, der mitdenkt", "Er meldet sich selbstständig nach schwachen Zügen und erklärt, was besser wäre. Kommst du nicht weiter, gibt er dir einen Tipp.")
-        case .review: ("Aus jeder Partie lernen", "Der Coach geht die wichtigsten Züge mit dir durch. Auch Partien, die du ohne App am Brett gespielt hast, kannst du laden.")
-        case .together: ("Zu zweit, mit Schachuhr", "Spielt gemeinsam an einem Brett. Leg dein iPhone quer, und es wird zur großen Schachuhr.")
-        case .setup: nil
+        case .review: ("Aus jeder Partie lernen", "Der Coach bespricht die wichtigsten Züge mit dir. Auch Partien, die du ohne App am Brett gespielt hast, kannst du importieren.")
+        case .together: ("Zu zweit, mit Schachuhr", "Spielt gemeinsam an einem Brett. Leg dein Gerät quer, und es wird zur großen Schachuhr.")
+        case .setup, .connect: nil
         }
     }
 }
@@ -156,6 +166,20 @@ private struct PageDots: View {
         .accessibilityLabel("Seite \(page.rawValue + 1) von \(IntroPage.allCases.count)")
         .accessibilityAdjustableAction { direction in
             if let target = IntroPage(rawValue: page.rawValue + (direction == .increment ? 1 : -1)) { page = target }
+        }
+    }
+}
+
+/// Letzter Schritt, den man auslassen kann: Viele spielen ohne Brett.
+private struct ConnectPage: View {
+    var pictureHeight: CGFloat
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let isConnected = model.hub.state.isConnected
+        FeaturePage(feature: isConnected ? ("Dein Brett ist verbunden", "Du kannst jetzt darauf spielen.")
+            : ("Hast du ein physisches Brett?", "Schalte es ein und leg es neben dein Gerät."), pictureHeight: pictureHeight) {
+            IntroPicture(page: .connect, isActive: true)
         }
     }
 }
@@ -212,17 +236,14 @@ private struct SetupPage: View {
             // So eng, dass die dritte Fläche auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
                 VStack(spacing: 4) {
-                    IntroTitle("Richte es dir ein")
+                    IntroTitle("Für dein erstes Spiel")
                     Text("Alles lässt sich später ändern.").foregroundStyle(Color.inkMuted)
                 }
                 .multilineTextAlignment(.center)
                 VStack(spacing: 12) {
-                    SetupPanel(title: "Dein physisches Brett", text: "Schalte es ein und leg es neben dein iPhone.") {
-                        BoardStatusRow()
-                    }
                     level
                     engine
-                    SetupPanel(text: "Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen.") {
+                    SetupPanel(text: Explanation.liveCoach) {
                         Toggle("Live-Coach", isOn: $settings.liveCoach).font(.headline)
                     }
                     lichess
@@ -285,7 +306,7 @@ private struct SetupPage: View {
 
     private var engine: some View {
         let choice = model.settings.opponentChoice
-        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Für eine einzelne Partie kannst du später wechseln.") {
+        return SetupPanel(title: "Wie soll dein Gegner spielen?") {
             VStack(spacing: 8) {
                 ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
                     ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
@@ -295,7 +316,7 @@ private struct SetupPage: View {
                                 Spacer(minLength: 8)
                                 if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted) }
                             }
-                            Text("\(item.detail) \(Self.effect(of: item))").font(.subheadline).foregroundStyle(Color.inkMuted)
+                            Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
                         }
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -314,16 +335,8 @@ private struct SetupPage: View {
         }
     }
 
-    /// Wie sich eine Partie gegen diese Engine anfühlt.
-    private static func effect(of engine: OpponentChoice.Engine) -> String {
-        switch engine {
-        case .maia: "Das kommt einer Partie gegen einen echten Menschen am nächsten."
-        case .stockfish: "Dazwischen findet er fast immer den besten Zug."
-        }
-    }
-
     private var lichess: some View {
-        SetupPanel(title: "Lichess", text: model.lichess.problem?.text ?? "Speichert deine beendeten Partien in deinem Konto dort und bringt dich online mit anderen zusammen.") {
+        SetupPanel(title: "Lichess", text: model.lichess.problem?.text ?? Explanation.lichess) {
             if let name = model.lichess.name {
                 Text("Angemeldet als \(name)").fixedSize(horizontal: false, vertical: true)
             } else {
@@ -339,7 +352,7 @@ private struct SetupPage: View {
 /// Ein Thema: worum es geht, wozu es gut ist, und das Bedienelement. Ohne Titel trägt ihn das Bedienelement selbst und steht oben.
 private struct SetupPanel<Control: View>: View {
     var title: String?
-    var text: String
+    var text: String?
     @ViewBuilder var control: Control
 
     var body: some View {
@@ -360,5 +373,7 @@ private struct SetupPanel<Control: View>: View {
         .panel()
     }
 
-    private var explanation: some View { Text(text).font(.subheadline).foregroundStyle(Color.inkMuted) }
+    @ViewBuilder private var explanation: some View {
+        if let text { Text(text).font(.subheadline).foregroundStyle(Color.inkMuted) }
+    }
 }

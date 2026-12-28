@@ -41,12 +41,14 @@ enum GameKind: Hashable { case computer, twoPlayer, online }
 enum Route: Hashable {
     case newGame(GameKind)
     case game, games, settings, boardSettings, opponentSettings, coachSettings
-    case review(UUID), analysis(UUID), guidedReview(UUID)
+    /// `closes`: direkt vom Ende der Partie aus geöffnet. Darunter liegt die Startseite, nicht die Partie.
+    case review(UUID, closes: Bool = false)
+    case analysis(UUID), guidedReview(UUID)
 
     /// Übersicht und beide Analysen teilen sich eine Auswertung.
     var reviewedGame: UUID? {
         switch self {
-        case .review(let id), .analysis(let id), .guidedReview(let id): id
+        case .review(let id, _), .analysis(let id), .guidedReview(let id): id
         case .newGame, .game, .games, .settings, .boardSettings, .opponentSettings, .coachSettings: nil
         }
     }
@@ -75,8 +77,13 @@ struct RootView: View {
                         case .boardSettings: BoardSettingsView()
                         case .opponentSettings: OpponentSettingsView()
                         case .coachSettings: CoachSettingsView()
-                        case .review(let id):
-                            if let review = model.review(for: id) { ReviewOverviewView(session: review) }
+                        case .review(let id, let closes):
+                            // Aus der Partiensammlung gelesen: Wer von hier weiterspielt, findet beim Zurückgehen den neuen Stand.
+                            if let record = model.gameLibrary[id], !record.isFinished {
+                                InterruptedGameView(record: record)
+                            } else if let review = model.review(for: id) {
+                                ReviewOverviewView(session: review, closes: closes)
+                            }
                         case .analysis(let id):
                             if let review = model.review(for: id) { AnalysisView(session: review) }
                         case .guidedReview(let id):
@@ -95,12 +102,17 @@ struct RootView: View {
         .boardSearchWindow()
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
+            // Von hier fortgesetzt und dann abgebrochen: Die Seite gehörte zu einer Partie, die es nicht mehr gibt.
+            if let id = path.last?.reviewedGame, model.gameLibrary[id] == nil { model.path.removeAll { $0.reviewedGame == id } }
         }
         .alert("Partie nicht gespeichert", isPresented: $gameLibrary.isSavingProblemShown) {
             Button("OK") {}
         } message: {
-            Text("Vielleicht ist auf dem iPhone kein Platz mehr frei. Die App versucht es später noch einmal.")
+            Text("Vielleicht ist auf deinem Gerät kein Platz mehr frei. Die App versucht es später noch einmal.")
         }
+        .sheet(item: $model.pairing, onDismiss: { model.stopPairing() }) { NearbyPairingView(pairing: $0) }
+        // Die Kamera-App hat eine Einladung gescannt.
+        .onOpenURL { model.joinNearby($0) }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
         .sheet(isPresented: $model.isShowingLichessGames) { LichessGamesView() }
     }

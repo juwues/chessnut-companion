@@ -19,7 +19,11 @@ public enum BoardGuide {
         switch status {
         case .inSync, .lifted: nil
         case .executeOpponentMove(let move): executeText(move, game: game)
-        case .mismatch(let squares): forbiddenCastling(squares, game: game).map { "\($0.reason) \($0.remedy)" } ?? mismatchText(squares, game: game)
+        case .mismatch(let squares):
+            forbiddenCastling(squares, game: game).map { "\($0.reason) \($0.remedy)" }
+                ?? missingRook(squares, game: game).map { "Zur Rochade fehlt noch der Turm: \($0.from) nach \($0.to)" }
+                ?? mismatchText(squares, game: game)
+        case .placing(let piece, _, let goal): goal.map { belongs(piece, on: $0) } ?? "\(named(piece)) kommt weg"
         }
     }
 
@@ -29,6 +33,9 @@ public enum BoardGuide {
         case .inSync, .lifted: nil
         case .executeOpponentMove(let move): executeTask(move, game: game)
         case .mismatch(let squares): mismatchTask(squares, game: game)
+        case .placing(let piece, _, let goal?): BoardTask(belongs(piece, on: goal), "Das Feld blinkt.")
+        case .placing(let piece, _, nil):
+            BoardTask("\(named(piece)) kommt weg", "Leg \(piece.kind == .queen ? "sie" : "ihn") neben das Brett.")
         }
     }
 
@@ -36,14 +43,14 @@ public enum BoardGuide {
     public static func setupText(for status: BoardSyncStatus, on board: Placement?, game: ChessGame) -> String {
         let wrong = board?.differences(to: game.placement).count ?? 0
         // Eine einzelne Figur lässt sich nennen, sonst zeigen die Felder, was fehlt.
-        if wrong > 2 { return "Stell die gezeigte Stellung auf, noch \(wrong) Felder" }
+        if wrong > 2, !status.isPlacing { return "Stell die gezeigte Stellung auf, noch \(wrong) Felder" }
         return text(for: status, game: game) ?? "Stell die gezeigte Stellung auf"
     }
 
     public static func setupTask(for status: BoardSyncStatus, on board: Placement?, game: ChessGame) -> BoardTask {
         let wrong = board?.differences(to: game.placement).count ?? 0
         let title = "Stell die Figuren auf"
-        if wrong > 2 { return BoardTask(title, "Noch \(wrong) Felder stimmen nicht, sie leuchten.") }
+        if wrong > 2, !status.isPlacing { return BoardTask(title, "Noch \(wrong) Felder stimmen nicht, sie leuchten.") }
         return task(for: status, game: game) ?? BoardTask(title, unsettled)
     }
 
@@ -78,6 +85,7 @@ public enum BoardGuide {
 
     private static func mismatchTask(_ squares: [Square], game: ChessGame) -> BoardTask {
         if let castling = forbiddenCastling(squares, game: game) { return BoardTask("Rochade geht nicht", "\(castling.shortReason) \(castling.remedy)") }
+        if let rook = missingRook(squares, game: game) { return BoardTask("Turm \(rook.from) nach \(rook.to)", "Dann ist die Rochade fertig. Die Felder leuchten.") }
         if squares.count > 6 { return BoardTask(mismatchText(squares, game: game), unsettled) }
         guard let missing = missingPiece(squares, game: game) else {
             return BoardTask(mismatchText(squares, game: game), squares.count == 1 ? "Das Feld leuchtet." : "Die Felder leuchten.")
@@ -102,6 +110,18 @@ public enum BoardGuide {
         // Das Startfeld bleibt drin: Am echten Brett sucht man die Figur, die man bewegen soll.
         let verb = MoveWording(played).captured.map { "schlägt \($0.germanAccusative) auf" } ?? "zieht nach"
         return "\(piece.kind.germanName) \(move.from) \(verb) \(move.to)"
+    }
+
+    /// Der König hat schon rochiert, nur der Turm fehlt noch.
+    private static func missingRook(_ squares: [Square], game: ChessGame) -> (from: Square, to: Square)? {
+        let rank = game.sideToMove == .white ? 0 : 7
+        guard let kingHome = Square(file: 4, rank: rank), game.placement[kingHome] == Piece(game.sideToMove, .king) else { return nil }
+        for file in [6, 2] {
+            guard let castling = castlingSquares(kingTo: file, rank: rank), Set(squares) == [castling.rookHome, castling.crossed],
+                  game.isLegal(ChessMove(from: kingHome, to: castling.kingTarget)) else { continue }
+            return (castling.rookHome, castling.crossed)
+        }
+        return nil
     }
 
     /// Steht statt der Ausgangsfelder das Rochadebild auf dem Brett, hat der Nutzer rochiert. Nur bei verbotener Rochade.
@@ -151,8 +171,14 @@ public enum BoardGuide {
     private static func missingPiece(_ squares: [Square], game: ChessGame) -> String? {
         let expected = game.placement
         guard let square = squares.first(where: { expected[$0] != nil }), let piece = expected[square] else { return nil }
-        return "Auf \(square) gehört \(piece.kind == .queen ? "die" : "der") \(weak(piece))"
+        return belongs(piece, on: square)
     }
+
+    private static func belongs(_ piece: Piece, on square: Square) -> String {
+        "Auf \(square) gehört \(piece.kind == .queen ? "die" : "der") \(weak(piece))"
+    }
+
+    private static func named(_ piece: Piece) -> String { "\(piece.kind == .queen ? "Die" : "Der") \(weak(piece))" }
 
     private static func weak(_ piece: Piece) -> String {
         (piece.side == .white ? "weiße " : "schwarze ") + piece.kind.germanName
@@ -161,4 +187,8 @@ public enum BoardGuide {
     private static func accusative(_ kind: PieceKind, article: String) -> String {
         article + (kind == .queen ? "e " : "en ") + kind.germanName
     }
+}
+
+private extension BoardSyncStatus {
+    var isPlacing: Bool { if case .placing = self { true } else { false } }
 }

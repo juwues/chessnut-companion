@@ -18,7 +18,7 @@ final class ReviewTests: UITestCase {
         sleep(1)
         XCTAssertTrue(app.staticTexts["Details"].exists)
         shoot("08b-auswertung-details")
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         // Es geht sofort mit dem ersten Highlight los.
         let next = app.buttons["Nächstes Highlight"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
@@ -98,10 +98,12 @@ final class ReviewTests: UITestCase {
         shoot("10c-coach-ende")
         app.buttons["Fertig"].tap()
         // Beide Wege öffnen sich zuverlässig und beginnen jedes Mal wieder vorn.
-        for (way, first) in [("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach durchgehen", "Nächstes Highlight"),
-                             ("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach durchgehen", "Nächstes Highlight")] {
-            XCTAssertTrue(app.buttons[way].waitForExistence(timeout: 5))
-            app.buttons[way].tap()
+        for (way, first) in [("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach besprechen", "Nächstes Highlight"),
+                             ("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach besprechen", "Nächstes Highlight")] {
+            let link = app.buttons[way]
+            XCTAssertTrue(link.waitForExistence(timeout: 5))
+            if way == "Vollständige Analyse" { reveal(link, in: app, velocity: .slow) } else { for _ in 0..<4 where !link.isHittable { app.swipeDown() } }
+            link.tap()
             XCTAssertTrue(app.buttons[first].waitForExistence(timeout: 5), way)
             app.navigationBars.buttons.firstMatch.tap()
         }
@@ -111,10 +113,11 @@ final class ReviewTests: UITestCase {
     func testSolveMistakes() throws {
         let app = launch("-falle")
         openReview(app)
-        let outlook = NSPredicate(format: "label CONTAINS 'einen Fehler' AND label CONTAINS 'eine verpasste Chance'")
-        XCTAssertTrue(app.staticTexts.matching(outlook).firstMatch.exists)
+        let coach = app.buttons["Mit dem Coach besprechen"], agenda = coach.value as? String ?? ""
+        XCTAssertTrue(agenda.hasPrefix("Besprochen werden ein Fehler") && agenda.contains("eine verpasste Chance"), agenda)
+        XCTAssertLessThan(coach.frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         shoot("110-fehler-uebersicht")
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         let solution = app.buttons["Zeig die Lösung"], hint = app.buttons["Gib mir einen Tipp"], again = app.buttons["Noch ein Versuch"]
         goToExercise(app)
         XCTAssertFalse(app.buttons["Ab hier weiterspielen"].exists)
@@ -201,7 +204,7 @@ final class ReviewTests: UITestCase {
     func testSolveMistakeOnBoardWithLargeText() throws {
         let app = launch("-falle", "-hell", "-boardMoves", "e2e4", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openReview(app)
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         goToExercise(app)
         sleep(2)
         shoot("122-hell-fehler-suchen")
@@ -219,7 +222,7 @@ final class ReviewTests: UITestCase {
     func testFullAnalysis() throws {
         let app = launch()
         openReview(app)
-        app.buttons["Vollständige Analyse"].tap()
+        openFullAnalysis(app)
         let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Zurück"], home = app.buttons["Zur Partie"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         sleep(1)
@@ -313,7 +316,7 @@ final class ReviewTests: UITestCase {
     func testFullAnalysisWithLargeText() throws {
         let app = launch("-falle", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openReview(app)
-        app.buttons["Vollständige Analyse"].tap()
+        openFullAnalysis(app)
         let next = app.buttons["Nächster Zug"]
         XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
         app.buttons["Erster Zug"].tap()
@@ -337,7 +340,8 @@ final class ReviewTests: UITestCase {
         app.swipeUp()
         sleep(1)
         shoot("41b-hell-uebersicht-gescrollt")
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        explainOpening(app, shot: "41c-hell-eroeffnung")
+        app.buttons["Mit dem Coach besprechen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         burst("42-uebergang")
         sleep(2)
@@ -350,7 +354,7 @@ final class ReviewTests: UITestCase {
         shoot("44-hell-coach-besser")
         XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY - 16)
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Vollständige Analyse"].tap()
+        openFullAnalysis(app)
         XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
         app.buttons["Erster Zug"].tap()
         for _ in 0..<6 { app.buttons["Nächster Zug"].tap() }
@@ -361,6 +365,21 @@ final class ReviewTests: UITestCase {
         shoot("45b-hell-analyse-tabelle")
     }
 
+    /// Das Fenster spielt die Züge der Eröffnung vor und steht dann still.
+    private func explainOpening(_ app: XCUIApplication, shot: String) {
+        let row = button(app, "Eröffnung")
+        for _ in 0..<8 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        shoot("\(shot)-zeile")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Philidor-Verteidigung"].waitForExistence(timeout: 5))
+        shoot("\(shot)-anfang")
+        XCTAssertTrue(app.staticTexts["1. e4 e5 2. Sf3 d6"].exists)
+        sleep(4)
+        shoot(shot)
+        app.buttons["Schließen"].tap()
+        XCTAssertTrue(app.staticTexts["Philidor-Verteidigung"].waitForNonExistence(timeout: 5))
+    }
+
     /// Hell und mit sehr großer Schrift bleibt die Auswertung lesbar und bedienbar.
     func testReviewLightWithLargeText() throws {
         let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
@@ -368,7 +387,8 @@ final class ReviewTests: UITestCase {
         shoot("21-hell-uebersicht")
         app.swipeUp()
         shoot("21b-hell-vergleich")
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        explainOpening(app, shot: "21c-hell-eroeffnung")
+        app.buttons["Mit dem Coach besprechen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         sleep(2)
         shoot("22-hell-highlight")
@@ -398,7 +418,7 @@ final class ReviewTests: UITestCase {
 
         app = launch("-tageslimit")
         openReview(app)
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         // Beim Durchgehen lenkt der Ausfall nicht ab, am Ende erklärt er die kurzen Texte.
         let next = app.buttons["Nächstes Highlight"], end = app.buttons["Zum Abschluss"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
@@ -440,11 +460,21 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(interrupted.count, 2)
         shoot("39-partien-unterbrochen")
-        // Die ältere der beiden: Auf d5 steht der schwarze Bauer.
+        // Die ältere der beiden: Auf d5 steht der schwarze Bauer. Wie bei jeder Partie kommt erst ihre Seite.
         interrupted.element(boundBy: 1).tap()
+        XCTAssertTrue(app.navigationBars["Partiedetails"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Unterbrochene Partie gegen den Computer"].exists)
+        XCTAssertTrue(app.staticTexts["Zug 2, du bist dran"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Letzte Stellung"].exists)
+        XCTAssertFalse(app.buttons["Mit dem Coach besprechen"].exists)
+        sleep(1)
+        shoot("39-partiedetails-unterbrochen")
+        app.buttons["Weiterspielen"].tap()
         waitForStatus(app, "Dein Zug")
         waitForPiece(app, "d5", "schwarzer Bauer")
         waitForPiece(app, "e4", "weißer Bauer")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Weiterspielen"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
         interrupted.element(boundBy: 1).swipeLeft()
@@ -455,6 +485,37 @@ final class ReviewTests: UITestCase {
         app.buttons["Löschen"].tap()
         let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: interrupted)
         XCTAssertEqual(XCTWaiter.wait(for: [one], timeout: 5), .completed)
+        // Die andere auf ihrer Seite, nach Rückfrage. Danach steht wieder die Liste da.
+        interrupted.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Weiterspielen"].waitForExistence(timeout: 5))
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Partie teilen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("40b-partiedetails-menue")
+        button(app, "Partie löschen").tap()
+        app.alerts.buttons["Löschen"].tap()
+        XCTAssertTrue(app.navigationBars["Partien"].waitForExistence(timeout: 5))
+        XCTAssertTrue(interrupted.firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    /// Von der Seite aus zu Ende gespielt: Beim Zurückgehen steht dort die Auswertung statt „Weiterspielen“.
+    func testFinishingAnInterruptedGame() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Unterbrochen'")).firstMatch
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        for _ in 0..<3 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Zug 2, du bist dran"].waitForExistence(timeout: 5))
+        app.buttons["Weiterspielen"].tap()
+        waitForStatus(app, "Dein Zug")
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        XCTAssertTrue(button(app, "Partie auswerten").waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Verloren gegen den Computer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Weiterspielen"].exists)
+        waitForReview(app, timeout: 60)
     }
 
     /// Eine beschädigte Datei fällt auf, statt dass die Partie einfach fehlt.

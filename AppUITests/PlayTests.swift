@@ -16,8 +16,8 @@ final class PlayTests: UITestCase {
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "e2")
-        // Vorlesen geht auch ohne Brett.
-        XCTAssertEqual(app.buttons["Vorlesen"].value as? String, "Nichts")
+        // Ansagen geht auch ohne Brett.
+        XCTAssertEqual(app.buttons["Ansagen"].value as? String, "Nichts")
         shoot("03-figur-gewaehlt")
         tapSquare(app, "e4")
         waitForPiece(app, "e4", "weißer Bauer")
@@ -51,6 +51,9 @@ final class PlayTests: UITestCase {
         button(app, "Aufgeben").tap()
         app.alerts.buttons["Aufgeben"].tap()
         waitForStatus(app, "Verloren", timeout: 5)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Du hast nach'")).firstMatch.exists)
+        assertNextStepsAreVisible(app, rematch: "Revanche mit Schwarz")
+        sleep(1)
         shoot("05-ergebnis")
     }
 
@@ -186,19 +189,19 @@ final class PlayTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
         shoot("130-nach-der-partie")
         // Die Auswertung läuft von selbst.
-        XCTAssertTrue(app.staticTexts["In dieser Partie hast du kein Matt zugelassen."].waitForExistence(timeout: 90))
+        let balance = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In dieser Partie hast du kein Matt zugelassen. In den vier Partien davor'")).firstMatch
+        XCTAssertTrue(balance.waitForExistence(timeout: 90))
         app.swipeUp()
         sleep(1)
         shoot("131-vorsatz-mit-bilanz")
-        app.swipeDown()
         button(app, "Ja, etwas schwerer").tap()
         let reply = app.staticTexts["Abgemacht. Der Computer spielt jetzt auf dieser Stufe: Hobbyspieler, Elo 1600."]
         XCTAssertTrue(reply.waitForExistence(timeout: 5))
         sleep(1)
-        XCTAssertLessThanOrEqual(reply.frame.maxY, button(app, "Partie auswerten").frame.minY)
+        XCTAssertLessThanOrEqual(reply.frame.maxY, app.frame.maxY)
         shoot("132-staerke-vereinbart")
         let rematch = button(app, "Revanche mit Schwarz")
-        reveal(rematch, in: app, velocity: .slow)
+        for _ in 0..<3 where !rematch.isHittable { app.swipeDown(velocity: .slow) }
         rematch.tap()
         waitForStatus(app, "Dein Zug")
         app.navigationBars.buttons.firstMatch.tap()
@@ -214,6 +217,24 @@ final class PlayTests: UITestCase {
         app.swipeUp(velocity: .slow)
         sleep(1)
         shoot("135-eigener-schnitt-2")
+    }
+
+    /// Nach dem Ende bleibt das Ergebnis stehen, auch wenn am Brett schon abgeräumt wird.
+    func testResultOnBoard() throws {
+        let moves = "e2e4,e7e5,f1c4,b8c6,d1h5,g8f6"
+        let app = launch("-hell", "-verlauf", "-partie", moves, "-boardMoves", moves + ",h5f7,a2a5,b2b5,c2c5")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Gewonnen")
+        XCTAssertTrue(app.staticTexts["Du hast in vier Zügen mattgesetzt"].exists)
+        assertNextStepsAreVisible(app, rematch: "Revanche mit Schwarz")
+        sleep(7)
+        waitForStatus(app, "Gewonnen", timeout: 1)
+        XCTAssertFalse(app.staticTexts["brettanweisung"].exists)
+        shoot("138-hell-ergebnis-am-brett-1")
+        app.swipeUp()
+        sleep(1)
+        shoot("138-hell-ergebnis-am-brett-2")
     }
 
     /// Vor dem ersten eigenen Zug erinnert der Coach an den Vorsatz, danach nicht mehr.
@@ -244,13 +265,23 @@ final class PlayTests: UITestCase {
             app.swipeUp()
         }
         button(app, "Partie auswerten").tap()
-        XCTAssertTrue(app.buttons["Mit dem Coach durchgehen"].waitForExistence(timeout: 5))
+        waitForReview(app)
         sleep(1)
         for step in 1...3 {
             app.swipeUp()
             sleep(1)
             shoot("137-hell-schnitt-\(step)")
         }
+    }
+
+    /// Auswerten oder noch einmal spielen: Beides steht ohne Rollen da.
+    private func assertNextStepsAreVisible(_ app: XCUIApplication, rematch title: String) {
+        let evaluate = button(app, "Partie auswerten"), rematch = button(app, title)
+        XCTAssertTrue(rematch.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(evaluate.isHittable && rematch.isHittable)
+        XCTAssertLessThan(evaluate.frame.maxY, rematch.frame.minY)
+        XCTAssertLessThan(rematch.frame.maxY, app.frame.maxY - 34)
     }
 
     private func winWithMate(_ app: XCUIApplication) {

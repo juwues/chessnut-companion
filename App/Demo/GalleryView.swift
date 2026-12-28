@@ -58,7 +58,7 @@ struct GalleryView: View {
                         }
                     }
                 }
-                ResolutionSection(advice: "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann.")
+                ResolutionBubble(advice: "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann.")
                 OptionList {
                     ChoiceRow(title: "Zeile mit Menü", options: ["Maia 3", "Stockfish"], selection: $engine) { $0 }
                     ToggleRow(title: "Zeile mit Schalter", detail: "Mit kurzer Erklärung", isOn: $isOn)
@@ -78,10 +78,7 @@ struct GalleryView: View {
                 VStack(spacing: 0) {
                     let records = Demo.eachKind
                     ForEach(records) { record in
-                        HStack(spacing: 0) {
-                            GameRow(record: record)
-                            if record.isInterrupted { ResumeMark().padding(.trailing, 16) }
-                        }
+                        GameRow(record: record)
                         if record.id != records.last?.id { GameDivider() }
                     }
                 }

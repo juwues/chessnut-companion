@@ -157,12 +157,14 @@ public final class BoardHub {
     // MARK: - Aufbauen
 
     private func checkSetup(tolerance: Int) {
-        // Die Grundstellung baut jeder von selbst auf, jede andere muss man gezeigt bekommen.
-        guard let target = attached?.game, target.placement != .start || !target.moves.isEmpty, !target.isOver, let placement else { return }
+        guard let target = attached?.game, !target.isOver, let placement else { return }
         let wrong = min(placement.differences(to: target.placement).count, placement.rotated.differences(to: target.placement).count)
-        guard wrong > tolerance else { return }
-        isSettingUp = true
+        // Die Grundstellung kennt jeder, dafür hält die Partie nicht an. Bis vier Felder kann es schon der erste Zug sein.
+        let isStart = target.placement == .start && target.moves.isEmpty
+        guard wrong > (isStart ? 4 : tolerance) else { return }
         synchronizer.beginSetup()
+        guard !isStart else { return }
+        isSettingUp = true
         onSetup?(true)
     }
 
@@ -276,8 +278,9 @@ public final class BoardHub {
             isRotationKnown = true
             endSetup()
         }
-        for move in moves { onMove?(move) }
+        // Wird aus einem Turmzug nachträglich eine Rochade, geht erst der Turmzug zurück.
         if isTakenBack { onTakeBack?() }
+        for move in moves { onMove?(move) }
     }
 
     private func light(isForced: Bool = false) {
@@ -287,7 +290,7 @@ public final class BoardHub {
             case .inSync: [move.from, move.to]
             // Mit einer anderen Figur in der Hand gelten deren Zielfelder, wenn sie leuchten sollen.
             case .lifted(let square, _) where square == move.from || guided.isEmpty: [move.from, move.to]
-            case .lifted, .executeOpponentMove, .mismatch: nil
+            case .lifted, .executeOpponentMove, .mismatch, .placing: nil
             }
         }
         let wanted = advised ?? guided
@@ -305,7 +308,9 @@ public final class BoardHub {
             // Beim Fortsetzen einer Partie steht der Zug oft schon da, der Abgleich weiß es nur noch nicht.
             let target = attached.game.placement
             if placement != target, placement?.rotated != target { play(.opponentMove) }
-        case (.mismatch, .mismatch): break
+        // Die Figur in der Hand wird nicht gebraucht.
+        case (_, .placing(_, _, on: nil)) where before != status: play(.attention)
+        case (.mismatch, .mismatch), (.placing, .mismatch): break
         case (_, .mismatch): play(.attention)
         default: break
         }
@@ -313,7 +318,13 @@ public final class BoardHub {
 
     private func updateBlinking() {
         var wanted: LEDPattern?
-        if options.blinksOpponentMove, state.isConnected, case .executeOpponentMove = status {
+        let blinks = switch status {
+        // Blinken heißt: Hierhin gehört, was du in der Hand hast.
+        case .placing(_, _, let goal): goal != nil
+        case .executeOpponentMove: options.blinksOpponentMove
+        case .inSync, .lifted, .mismatch: false
+        }
+        if blinks, state.isConnected {
             wanted = LEDPattern(synchronizer.isFlipped ? Set(litSquares.map(\.rotated)) : litSquares)
         }
         guard wanted != blinking else { return }
@@ -349,20 +360,20 @@ public final class BoardHub {
         }
     }
 
-    /// Der Nutzer sieht das Brett auf dem Bildschirm falsch herum. Während einer Partie klärt das der Abgleich.
+    /// Der Nutzer sagt, dass Weiß von der anderen Seite spielt (`Placement.couldBeTurned`). Während einer Partie klärt das der Abgleich.
     public func turn() {
         guard attached == nil else { return }
         isRotated.toggle()
         isRotationKnown = true
     }
 
-    /// Ohne Partie ist nur die Grundstellung eindeutig. Sonst helfen die Bauern, solange niemand es besser weiß.
+    /// Ohne Partie ist nur die Grundstellung eindeutig. Sonst helfen die Bauern: Sind sie klar, gelten sie immer, sonst nur, solange niemand es besser weiß.
     private func detectRotation(_ placement: Placement) {
         let direct = placement.differences(to: .start).count, turned = placement.rotated.differences(to: .start).count
         if min(direct, turned) <= 4 {
             isRotated = turned < direct
             isRotationKnown = true
-        } else if !isRotationKnown, let isUpsideDown = placement.isUpsideDown {
+        } else if !isRotationKnown || placement.showsDirection, let isUpsideDown = placement.isUpsideDown {
             isRotated = isUpsideDown
         }
     }

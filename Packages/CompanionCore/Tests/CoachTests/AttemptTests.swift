@@ -79,16 +79,38 @@ import Testing
         #expect(idea.annotation.arrows.isEmpty)
     }
 
-    @Test func outlookCountsInWords() {
-        func outlook(_ kinds: Highlight.Kind..., errors: Int = 0) -> String {
-            LocalCoach.outlook(kinds.enumerated().map { Highlight(ply: $0, kind: $1) }, errors: errors)
+    @Test func agendaCountsInWords() {
+        func agenda(_ kinds: Highlight.Kind..., errors: Int = 0) -> String? {
+            LocalCoach.agenda(kinds.enumerated().map { Highlight(ply: $0, kind: $1) }, errors: errors)
         }
-        #expect(outlook(.mistake, .strength, .mistake) == "Ich zeige dir zwei Fehler und einen starken Zug.")
-        #expect(outlook(.missedChance, .refinement, .mistake) == "Ich zeige dir einen Fehler, eine verpasste Chance und eine kleine Verbesserung.")
+        #expect(agenda(.mistake, .refinement, .mistake, .refinement) == "Besprochen werden zwei Fehler und zwei kleinere Verbesserungen")
+        #expect(agenda(.missedChance, .strength, .mistake) == "Besprochen werden ein Fehler, eine verpasste Chance und ein starker Zug")
+        #expect(agenda(.mistake) == "Besprochen wird ein Fehler")
+        #expect(agenda(.refinement) == "Besprochen wird eine kleinere Verbesserung")
         // Die Tabelle darunter zählt alle Fehler, auch die ohne eigenes Highlight.
-        #expect(outlook(.mistake, .strength, .mistake, errors: 3) == "Ich zeige dir die zwei wichtigsten Fehler und einen starken Zug.")
-        #expect(outlook(.mistake, errors: 2) == "Ich zeige dir den wichtigsten Fehler.")
-        #expect(outlook(.mistake, .missedChance, errors: 2) == "Ich zeige dir einen Fehler und eine verpasste Chance.")
-        #expect(outlook() == "Mir ist kein Zug aufgefallen, über den wir sprechen müssten.")
+        #expect(agenda(.mistake, .strength, .mistake, errors: 3) == "Besprochen werden die zwei wichtigsten Fehler und ein starker Zug")
+        #expect(agenda(.mistake, errors: 2) == "Besprochen wird der wichtigste Fehler")
+        #expect(agenda() == nil)
+    }
+
+    /// Vor der Aufgabe steht der Grund, ohne den besseren Zug zu nennen.
+    @Test func flawDoesNotNameTheMove() throws {
+        let flaw = try #require(LocalCoach.flaw(of: 2, in: review, game: game))
+        #expect(!flaw.isEmpty && !flaw.contains("d5") && !flaw.contains("schlagen"), "\(flaw)")
+    }
+
+    /// Der Grund sagt, dass der Springer in Gefahr ist. Der Tipp muss danach noch weiterhelfen.
+    @Test func hintGoesBeyondTheFlaw() throws {
+        let game = try ChessGame(startFEN: "4k3/8/8/3p4/4N3/8/P7/4K3 w - - 0 1", moves: [ChessMove(uci: "a2a3")!, ChessMove(uci: "d5e4")!])
+        func reviewed(_ ply: Int, _ best: String, _ line: [String], _ before: Int, _ after: Int, _ judgement: MoveJudgement) -> ReviewedMove {
+            ReviewedMove(ply: ply, side: game.moves[ply].side, san: game.moves[ply].san, move: game.moves[ply].move, scoreBefore: .centipawns(before),
+                         scoreAfter: .centipawns(after), winBefore: 80, winAfter: 40, judgement: judgement, bestMove: ChessMove(uci: best), bestLine: line)
+        }
+        let review = GameReview(moves: [reviewed(0, "e4c3", ["Nc3"], 300, -100, .blunder), reviewed(1, "d5e4", ["dxe4"], -100, -100, .best)],
+                                accuracyWhite: 50, accuracyBlack: 100)
+        #expect(LocalCoach.flaw(of: 0, in: review, game: game) == "Danach kann dein Gegner deinen Springer schlagen.")
+        var position = game
+        position.undo(2)
+        #expect(LocalCoach.idea(for: 0, of: review, in: game, position: position)?.text == "Dein Springer muss dort weg. Such ihm ein sicheres Feld.")
     }
 }

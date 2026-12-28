@@ -4,9 +4,11 @@ import Coach
 import PlaySession
 import SwiftUI
 
-/// Einstieg in die Auswertung: welche Partie das ist, was der Coach dazu sagt, Vergleich mit dem Gegner, dann einer von zwei Wegen.
+/// Einstieg in die Auswertung: welche Partie das ist, was der Coach dazu sagt, Vergleich mit dem Gegner. Wo es genauer wird, geht es von dort weiter.
 struct ReviewOverviewView: View {
     var session: ReviewSession
+    /// Die Partie davor ist vorbei: Von hier geht es nicht zurück, sondern zur Startseite.
+    var closes = false
     @Environment(AppModel.self) private var model
     /// Der Coach hat hier eben noch gerechnet und geht aus dem Überlegen in sein Fazit über.
     @State private var hasSeenAnalysis = false
@@ -26,7 +28,11 @@ struct ReviewOverviewView: View {
                     ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
                                     ownName: record.name(of: first), otherName: record.name(of: first.opposite),
                                     usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
-                    DetailSection(rows: details)
+                    // Jeder Weg steht bei dem, was er vertieft: das Gespräch beim Coach, die Analyse bei den Zahlen.
+                    if session.state == .done {
+                        NavigationLink("Vollständige Analyse", value: Route.analysis(record.id)).buttonStyle(.secondary).transition(.page)
+                    }
+                    GameDetails(record: record)
                 }
             }
             .padding([.horizontal, .bottom], 16)
@@ -34,12 +40,19 @@ struct ReviewOverviewView: View {
             .padding(.top, 4)
             .animation(.page, value: session.state == .done)
         }
-        .safeAreaBar(edge: .bottom, spacing: 0) { ways }
         .screen()
         .navigationTitle("Partiedetails")
         // Der Titel rollt mit dem Inhalt weg.
         .navigationBarTitleDisplayMode(.large)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { share } }
+        .navigationBarBackButtonHidden(closes)
+        .toolbar {
+            if closes {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Schließen", systemImage: "xmark", role: .close) { model.path = [] }.tint(Color.ink)
+                }
+            }
+        }
+        .gameMenu(for: record)
         .onAppear { session.startReview() }
     }
 
@@ -59,7 +72,7 @@ struct ReviewOverviewView: View {
     private var viewpoint: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Der Coach spricht mit").font(.headline)
-            SegmentedChoice(options: Side.allCases, selection: Binding { session.side } set: { session.look(from: $0) }) { record.name(of: $0) }
+            SegmentedChoice(options: Side.allCases, selection: Binding { session.side } set: { session.look(from: $0) }) { record.name(of: $0) } piece: { Piece($0, .king) }
         }
     }
 
@@ -80,8 +93,20 @@ struct ReviewOverviewView: View {
             }
         case .done:
             if let verdict = session.verdict {
-                CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                    CoachParagraphs("\(verdict.text)\n\n\(LocalCoach.outlook(session.highlights, errors: record.review?.stats(for: side).errors ?? 0))")
+                let agenda = LocalCoach.agenda(session.highlights, errors: record.review?.stats(for: side).errors ?? 0)
+                VStack(spacing: 16) {
+                    CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
+                        CoachParagraphs(agenda == nil ? "\(verdict.text)\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : verdict.text)
+                    }
+                    NavigationLink(value: Route.guidedReview(record.id)) {
+                        VStack(spacing: 2) {
+                            Text("Mit dem Coach besprechen")
+                            if let agenda { Text(agenda).font(.subheadline).opacity(0.75) }
+                        }
+                    }
+                    .buttonStyle(.primary)
+                    .accessibilityLabel("Mit dem Coach besprechen")
+                    .accessibilityValue(agenda ?? "")
                 }
                 .background(Color.ground)
                 .compositingGroup()
@@ -91,12 +116,10 @@ struct ReviewOverviewView: View {
         }
     }
 
-    private var lichessURL: URL? { record.lichessURL ?? model.gameLibrary[record.id]?.lichessURL }
-
     /// Was die Aufzeichnung des Bretts offenlässt.
     @ViewBuilder private var boardNote: some View {
         // Bei Lichess lässt sich das Ergebnis nicht mehr ändern.
-        let asksForOutcome = session.canEnterOutcome && lichessURL == nil
+        let asksForOutcome = session.canEnterOutcome && model.lichessURL(of: record) == nil
         if asksForOutcome || record.origin?.isCutShort == true {
             VStack(alignment: .leading, spacing: 12) {
                 if record.origin?.isCutShort == true {
@@ -115,47 +138,6 @@ struct ReviewOverviewView: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var details: [(title: String, value: String)] {
-        var rows = record.opponent.map { [("Gegner", "Computer"), ("Stärke", $0.strength)] } ?? [("Partie", "zu zweit")]
-        if let online = record.online {
-            rows = [("Gegner", online.opponentName + (online.opponentRating.map { ", Wertung \($0)" } ?? "")),
-                    ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]
-        }
-        if let opening = model.progress[record.id]?.opening { rows.append(("Eröffnung", opening.text(of: record.moves.count))) }
-        if let engine = record.opponent?.engine { rows.append(("Engine", engine)) }
-        if let handovers = record.handovers {
-            let lines = handovers.enumerated().map { index, handover in
-                let later = handovers[(index + 1)...].first { $0.side == handover.side }
-                return handover.text(next: later.map(\.previous) ?? (record.isHuman(handover.side) ? nil : record.opponent))
-            }
-            rows.append(("Übergabe", lines.joined(separator: "\n")))
-        }
-        if let number = record.continuedFrom { rows.append(("Begonnen", "ab Zug \(number) einer anderen Partie")) }
-        if record.isFromBoard { rows.append(("Begonnen", "ab einer Stellung vom physischen Brett")) }
-        if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz")) }
-        rows.append((record.isImported ? "Vom Brett geladen" : "Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
-        return rows
-    }
-
-    private var ways: some View {
-        VStack(spacing: 8) {
-            NavigationLink("Mit dem Coach durchgehen", value: Route.guidedReview(record.id)).buttonStyle(.primary)
-            NavigationLink("Vollständige Analyse", value: Route.analysis(record.id)).buttonStyle(.secondary)
-        }
-        .disabled(session.state != .done)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .bottomBar()
-    }
-
-    @ViewBuilder private var share: some View {
-        if let url = lichessURL {
-            Link("Lichess", destination: url)
-        } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
-            ShareLink(item: pgn).accessibilityLabel("Partie teilen")
         }
     }
 }
@@ -198,7 +180,7 @@ private struct ComparisonTable: View {
         var rows = [
             Row(title: "Genauigkeit", own: percent(own.accuracy), other: percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded(),
                 usual: usual.map { percent($0.accuracy) }),
-            Row(title: "Bester Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded(),
+            Row(title: "Besten Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded(),
                 usual: usual.map { percent($0.bestMoveShare) }),
             Row(title: "Fehler", own: "\(own.errors)", other: "\(other.errors)", lead: Double(other.errors - own.errors),
                 usual: usual.map { $0.errors.formatted(.number.precision(.fractionLength(0...1))) }),

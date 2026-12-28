@@ -37,10 +37,10 @@ struct HandoverView: View {
             }
             .screen()
             .safeAreaBar(edge: .bottom) {
-                MainBar(piece: Piece(.black, .knight), title: "Computer übernimmt", subtitle: "Ab dieser Stellung", action: handOver).padding(16)
+                MainBar(piece: Piece(.black, .knight), title: "Übergeben", subtitle: "Ab dieser Stellung", action: handOver).padding(16)
             }
             .ignoresSafeArea(.keyboard)
-            .navigationTitle("Computer spielt weiter")
+            .navigationTitle("An Computer übergeben")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }

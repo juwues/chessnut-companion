@@ -61,6 +61,9 @@ class UITestCase: XCTestCase {
         button.tap()
     }
 
+    /// Status auf der Startseite, solange ein Brett verbunden ist. Antippen öffnet das Menü mit „Brett trennen“.
+    func connectedBoard(_ app: XCUIApplication) -> XCUIElement { button(app, "Chessnut Simulator, Verbunden") }
+
     /// Bis das Brett verbunden ist und sich das Fenster von selbst geschlossen hat.
     func connectBoard(_ app: XCUIApplication, shot: String? = nil) {
         tapConnectBoard(app)
@@ -97,11 +100,20 @@ class UITestCase: XCTestCase {
         // Ganz unten gehört der Rand dem System, ein Tipp auf eine halb sichtbare Zeile ginge ins Leere.
         for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         row.tap()
-        let guided = app.buttons["Mit dem Coach durchgehen"]
-        XCTAssertTrue(guided.waitForExistence(timeout: 10))
-        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)
-        wait(for: [ready], timeout: 180)
+        waitForReview(app)
         sleep(1)
+    }
+
+    /// Der Knopf des Coachs erscheint erst mit seinem Fazit.
+    func waitForReview(_ app: XCUIApplication, timeout: TimeInterval = 180) {
+        XCTAssertTrue(app.buttons["Mit dem Coach besprechen"].waitForExistence(timeout: timeout))
+    }
+
+    /// Steht unter den Vergleichswerten, auf kleinen iPhones erst nach dem Rollen.
+    func openFullAnalysis(_ app: XCUIApplication) {
+        let link = app.buttons["Vollständige Analyse"]
+        reveal(link, in: app, swipes: 8, velocity: .slow)
+        link.tap()
     }
 
     /// Vor und zwischen den Fehlern kann eine kleine Verbesserung liegen, das kann von Auswertung zu Auswertung wechseln.
@@ -122,7 +134,7 @@ class UITestCase: XCTestCase {
 
     func finishIntro(_ app: XCUIApplication) throws {
         try mainFinish(app).tap()
-        XCTAssertTrue(app.staticTexts["Richte es dir ein"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Dein Brett ist verbunden"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
     }
 
@@ -132,7 +144,7 @@ class UITestCase: XCTestCase {
     }
 
     func loadGames(_ app: XCUIApplication, from source: String, shot: String? = nil) {
-        app.buttons["Partien laden"].tap()
+        app.buttons["Importieren"].tap()
         XCTAssertTrue(app.buttons[source].waitForExistence(timeout: 5))
         if let shot {
             sleep(1)

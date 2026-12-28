@@ -21,18 +21,6 @@ struct GameMark: View {
     }
 }
 
-/// Eine unterbrochene Partie geht beim Antippen weiter, statt die Auswertung zu öffnen.
-struct ResumeMark: View {
-    var body: some View {
-        Image(systemName: "play.fill")
-            .font(.system(size: 13, weight: .bold))
-            .foregroundStyle(Color.action)
-            .frame(width: 32, height: 32)
-            .background(Color.action.opacity(0.14), in: .circle)
-            .accessibilityHidden(true)
-    }
-}
-
 /// Trennt Partien untereinander und beginnt dort, wo der Text beginnt.
 struct GameDivider: View {
     var showsMark = true

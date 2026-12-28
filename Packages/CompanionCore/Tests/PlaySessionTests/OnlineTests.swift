@@ -37,7 +37,7 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         record.moves = moves.map { ChessMove(uci: $0)! }
         let online = OnlinePlay(game: record.online!, side: side, client: server.client, retryDelay: .milliseconds(10))
         var save: (GameRecord) -> Void = { _ in }
-        session = try GameSession(record: record, opponent: helper, analyzer: helper, isLiveCoachOn: { _, _ in true }, board: board, online: online) { save($0.record) }
+        session = try GameSession(record: record, opponent: helper, analyzer: helper, isLiveCoachOn: { _, _ in true }, board: board, remote: online) { save($0.record) }
         save = { [weak self] in self?.saved = $0 }
         session.start()
     }

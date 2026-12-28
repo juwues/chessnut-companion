@@ -33,7 +33,7 @@ struct LichessGamesView: View {
 
     @ViewBuilder private var content: some View {
         if name == nil {
-            WindowMessage("Werte deine Lichess-Partien aus", "Melde dich an, dann siehst du hier, was du dort gespielt hast. Der Coach bespricht jede davon wie eine Partie in der App.")
+            WindowMessage("Werte deine Lichess-Partien aus", "Melde dich an, dann siehst du hier, was du dort gespielt hast. Coach-Besprechungen sind genauso möglich wie bei Partien in der App.")
             if let problem = model.lichess.problem { Text(problem.text).padding(.top, 16) }
         } else if !found.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
@@ -50,7 +50,7 @@ struct LichessGamesView: View {
             // Mit Zusatz, falls dort nur Varianten liegen.
             WindowMessage("Keine Partie gefunden", "Unter „\(name ?? "")“ liegt bei Lichess keine beendete Partie im Standardschach.")
         } else {
-            ProgressView("Partien werden geladen").frame(maxWidth: .infinity).padding(.top, 48)
+            ProgressView("Partien werden gesucht").frame(maxWidth: .infinity).padding(.top, 48)
         }
     }
 
@@ -58,9 +58,9 @@ struct LichessGamesView: View {
         if let games {
             if let problem = games.problem { Text(problem.text) }
             if games.isLoading {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 56).accessibilityLabel("Partien werden geladen")
+                ProgressView().frame(maxWidth: .infinity, minHeight: 56).accessibilityLabel("Partien werden gesucht")
             } else if games.hasOlder {
-                Button(games.problem == nil ? "Ältere Partien laden" : "Noch einmal versuchen", action: load).buttonStyle(.secondary)
+                Button(games.problem == nil ? "Ältere Partien anzeigen" : "Noch einmal versuchen", action: load).buttonStyle(.secondary)
             }
         }
     }

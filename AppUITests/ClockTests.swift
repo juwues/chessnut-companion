@@ -37,7 +37,7 @@ final class ClockTests: UITestCase {
         XCUIDevice.shared.orientation = .portrait
         // Weg für die Ausrichtungssperre.
         button(app, "Mehr").tap()
-        app.buttons["Große Uhr"].tap()
+        app.buttons["Große Schachuhr"].tap()
         XCTAssertTrue(clock(app, "white").waitForExistence(timeout: rotation))
         XCUIDevice.shared.orientation = .landscapeLeft
         XCUIDevice.shared.orientation = .portrait
@@ -87,7 +87,7 @@ final class ClockTests: UITestCase {
     /// Bedenkzeit wählen, am Brett spielen, der Gegnerzug steht als Anweisung neben der Uhr.
     func testClockWithBoard() throws {
         let app = launch("-boardMoves", "e2e4")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Neue Partie").tap()
         let limit = button(app, "Bedenkzeit")
         XCTAssertTrue(limit.waitForExistence(timeout: 5))

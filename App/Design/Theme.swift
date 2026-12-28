@@ -40,12 +40,17 @@ extension ShapeStyle where Self == LinearGradient {
 extension Animation {
     /// Alles, was zu einem Seitenwechsel gehört, bewegt sich mit dieser einen Kurve und wirkt so als eine Einheit.
     static let page = Animation.smooth(duration: 0.35)
+    /// Nur für `TurningBoard`, das seine Kurven selbst mitbringt. Länger, weil sich ein ganzes Brett dreht.
+    static let turn = Animation.linear(duration: 0.65)
 }
 
 extension AnyTransition {
     /// Die neue Seite blendet deckend über der alten ein, die erst danach verschwindet. Sonst wäre auf halbem Weg alles
     /// durchsichtig, auch was auf beiden Seiten gleich ist. Braucht einen Grund, `compositingGroup()` und die höhere Ebene.
     @MainActor static let page = AnyTransition.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeIn(duration: 0.15).delay(0.2)))
+    /// Für Inhalt ohne eigenen Grund an derselben Stelle, etwa zwei Texte: Erst geht der alte, dann kommt der neue.
+    @MainActor static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.15)),
+                                                          removal: .opacity.animation(.easeIn(duration: 0.12)))
 }
 
 extension Piece {
@@ -83,7 +88,8 @@ extension MoveJudgement {
     }
 }
 
-/// Die eine Hauptaktion eines Bildschirms: gewölbter Balken, links die Figur, rechts das Startzeichen.
+/// Die eine Hauptaktion eines Bildschirms: gewölbter Balken, links die Figur, rechts das Zeichen dafür, was passiert.
+/// Das Dreieck nur, wo etwas beginnt.
 struct MainBar: View {
     var piece: Piece?
     var title: String

@@ -31,11 +31,14 @@ struct HomeView: View {
                     recentGames
                 } else if model.lichess.name != nil {
                     // Sonst führt der Weg dorthin über die Partieliste, die es hier noch nicht gibt.
-                    Button("Partien von Lichess laden") { model.showLichessGames() }.buttonStyle(.quiet)
+                    Button("Partien von Lichess importieren") { model.showLichessGames() }.buttonStyle(.quiet)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            // Kommt oder geht mit dem Brett eine Zeile, rückt der Rest ruhig nach.
+            .animation(.page, value: model.hub.state.isConnected)
+            .animation(.page, value: model.hub.newGames > 0)
         }
         .safeAreaBar(edge: .top, spacing: 0) { header }
         .screen()
@@ -90,31 +93,21 @@ private struct HomeBoard: View {
     /// Kommt erst kurz nach dem Verbinden. Bis dahin bleibt das flache Brett, sonst spränge die Stellung.
     var live: Placement?
 
-    var body: some View {
-        let placement = (try? game?.game().placement) ?? .start, bottom = game?.playerSide ?? .white
-        ZStack {
-            // Hält die Höhe: Das Brett verbindet sich oft kurz nach dem Start, da darf die Hauptaktion nicht unter dem Finger wegrutschen.
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .containerRelativeFrame(.horizontal) { width, _ in Self.side(width) }
-            if let live {
-                TableBoard(placement: live, bottom: bottom)
-                    // So breit wie die Knöpfe darunter, denn schräg wirkt es kleiner.
-                    .containerRelativeFrame(.horizontal) { width, _ in min(width - 32, Self.side(width) * 1.2) }
-                    .transition(.page)
-            } else {
-                BoardView(placement: placement, bottom: bottom, lastMove: game?.moves.last)
-                    .boardFrame()
-                    .containerRelativeFrame(.horizontal) { width, _ in Self.side(width) }
-                    .transition(.page)
-            }
-        }
-        .animation(.page, value: live == nil)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
-    }
+    /// Reißt die Verbindung ab, ist die Stellung sofort weg, das Bild braucht sie aber noch, bis es gewechselt hat.
+    @State private var lastLive: Placement?
 
-    private static func side(_ width: CGFloat) -> CGFloat { min(width * 0.8, 440) }
+    var body: some View {
+        let placement = (try? game?.game().placement) ?? .start
+        // Beide Bretter nehmen gleich viel Höhe ein. Das physische kann jederzeit kommen und gehen, da darf die Hauptaktion nicht unter
+        // dem Finger wegrutschen.
+        TurningBoard(progress: live == nil ? 0 : 1, flat: placement, onTable: live ?? lastLive ?? placement, bottom: game?.playerSide ?? .white,
+                     lastMove: game?.moves.last)
+            .animation(.turn, value: live == nil)
+            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
+            .onChange(of: live, initial: true) { _, new in if let new { lastLive = new } }
+    }
 }
 
 /// Wege zu einer neuen Partie, nebeneinander und leiser als die Hauptaktion.
@@ -168,6 +161,8 @@ struct BoardStatusRow: View {
     var alignment = Alignment.leading
     /// Der volle Name nur, wo nicht schon eine Überschrift sagt, welches Brett gemeint ist.
     var connectTitle = "Brett verbinden"
+    /// Aus, wo „Trennen“ schon als eigener Knopf danebensteht.
+    var hasMenu = true
 
     @Environment(AppModel.self) private var model
 
@@ -175,8 +170,11 @@ struct BoardStatusRow: View {
         Group {
             if case .connected(let name) = model.hub.state {
                 VStack(alignment: alignment.horizontal, spacing: 2) {
-                    Text(name).font(.headline)
-                    ConnectedLabel(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                    if hasMenu {
+                        ConnectedBoardMenu(name: name) { status(name) }.accessibilityLabel("\(name), \(detail)")
+                    } else {
+                        status(name).accessibilityElement(children: .combine)
+                    }
                     if model.hub.isRotated {
                         Text("Brett steht gedreht. Die LEDs stimmen, die Koordinaten am Rand nicht.")
                             .font(.subheadline).foregroundStyle(Color.inkMuted)
@@ -184,13 +182,28 @@ struct BoardStatusRow: View {
                     }
                 }
                 .multilineTextAlignment(alignment == .center ? .center : .leading)
-                .accessibilityElement(children: .combine)
+                .transition(.swap)
             } else {
-                ConnectBoardButton(title: connectTitle).buttonStyle(.compact)
+                ConnectBoardButton(title: connectTitle).buttonStyle(.compact).transition(.swap)
             }
         }
-        .frame(maxWidth: .infinity, alignment: alignment)
+        // So hoch wie der Knopf, damit beim Trennen nichts verrutscht.
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: alignment)
         .animation(.page, value: model.hub.state)
+    }
+
+    private func status(_ name: String) -> some View {
+        VStack(alignment: alignment.horizontal, spacing: 2) {
+            Text(name).font(.headline).foregroundStyle(Color.ink)
+            HStack(spacing: 6) {
+                ConnectedLabel(detail)
+                if hasMenu { MenuChevron() }
+            }
+            .font(.subheadline)
+            .foregroundStyle(hasMenu ? Color.action : Color.inkMuted)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 
     private var detail: String {
@@ -210,14 +223,18 @@ struct GameRow: View {
     var body: some View {
         let isStacked = typeSize.isAccessibilitySize
         let row = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        let heading = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         row {
             if showsMark { GameMark(record: record) }
             VStack(alignment: .leading, spacing: 2) {
                 // Das Ergebnis steht neben dem Titel, damit die Zeilen darunter die ganze Breite haben.
-                heading {
-                    Text(record.title).font(.body.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
-                    if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
+                // „Gelegenheitsspieler“ passt auf kleinen iPhones nur etwas kleiner und enger neben „Unterbrochen“. Reicht auch das nicht,
+                // rückt das Ergebnis darunter, sonst bräche ein Wort mitten durch.
+                ViewThatFits(in: .horizontal) {
+                    if !isStacked {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) { heading(.body) }
+                        HStack(alignment: .firstTextBaseline, spacing: 4) { heading(.callout, tracking: -0.2) }
+                    }
+                    VStack(alignment: .leading, spacing: 2) { heading(.body) }
                 }
                 if let recognition { Text(recognition).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 // Umbrochen wird nur zwischen den Angaben, nicht zwischen „Elo“ und der Zahl.
@@ -230,20 +247,21 @@ struct GameRow: View {
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([record.title, record.spokenMark, result ?? missingResult, recognition].compactMap(\.self) + details).joined(separator: ", "))
+        .accessibilityLabel(([record.title, record.spokenMark, result ?? "Ergebnis offen", recognition].compactMap(\.self) + details).joined(separator: ", "))
+    }
+
+    @ViewBuilder private func heading(_ font: Font, tracking: CGFloat = 0) -> some View {
+        Text(record.title).font(font.weight(.medium)).tracking(tracking).frame(maxWidth: .infinity, alignment: .leading)
+        if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
     }
 
     private var recognition: String? { model.progress[record.id]?.recognition(in: record) }
 
-    private var result: String? { record.isTwoPlayer ? record.neutralResult : record.outcome?.title(for: record.playerSide) }
-    private var isWon: Bool { !record.isTwoPlayer && record.outcome?.winner == record.playerSide }
-
-    /// Zu sehen ist hier nichts oder `ResumeMark`.
-    private var missingResult: String {
-        if record.isImported { return "Ergebnis offen" }
-        // Online ging sie vielleicht ohne die App weiter.
-        return record.online == nil ? "Unterbrochen" : "Offen"
+    private var result: String? {
+        if record.isInterrupted { return "Unterbrochen" }
+        return record.isTwoPlayer ? record.neutralResult : record.outcome?.title(for: record.playerSide)
     }
+    private var isWon: Bool { !record.isTwoPlayer && record.outcome?.winner == record.playerSide }
 
     private var details: [String] {
         let date = record.lastPlayedAt.formatted(.dateTime.day().month(.abbreviated))

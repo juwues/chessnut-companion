@@ -3,23 +3,27 @@ enum GameMode: Sendable {
     case computer
     /// Zwei Menschen am selben Brett.
     case shared
+    /// Zwei Menschen an zwei iPhones im selben Raum, siehe `NearbyPlay`.
+    case nearby
     /// Über Lichess. Züge, Uhr und Ergebnis führt der Server.
     case online
 
-    /// Coach, Tipp und jede Engine-Suche. Lichess verbietet sie.
-    var allowsHelp: Bool { self != .online }
-    /// Online braucht das Zurücknehmen die Zustimmung des Gegners, siehe `OnlinePlay.ask`.
-    var allowsTakeBack: Bool { self != .online }
-    var allowsHandover: Bool { self != .online }
+    /// Der Gegner sitzt an einem anderen Gerät, siehe `RemotePlay`.
+    var isRemote: Bool { self == .nearby || self == .online }
+    /// Coach, Tipp und jede Engine-Suche. Lichess verbietet sie, und an zwei iPhones sähe nur einer die Hilfe.
+    var allowsHelp: Bool { !isRemote }
+    /// Mit dem Gegner an einem anderen Gerät braucht das Zurücknehmen dessen Zustimmung, siehe `RemotePlay.ask`.
+    var allowsTakeBack: Bool { !isRemote }
+    var allowsHandover: Bool { !isRemote }
     /// Remis können nur zwei Menschen am selben Brett sofort vereinbaren.
     var allowsAgreedDraw: Bool { self == .shared }
     /// Folgenlos abbrechen, solange nicht beide gezogen haben.
     var allowsAbort: Bool { self == .online }
     /// Die Uhr lässt sich anhalten: von Hand, im Hintergrund und solange jemand das Brett aufbaut.
-    var isClockLocal: Bool { self != .online }
+    var isClockLocal: Bool { !isRemote }
 }
 
 extension GameRecord {
     /// Kann sich durch eine Übergabe mitten in der Partie ändern.
-    var mode: GameMode { online != nil ? .online : isTwoPlayer ? .shared : .computer }
+    var mode: GameMode { online != nil ? .online : nearby != nil ? .nearby : isTwoPlayer ? .shared : .computer }
 }

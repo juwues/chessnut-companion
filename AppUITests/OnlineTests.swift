@@ -16,7 +16,7 @@ final class OnlineTests: UITestCase {
         sleep(1)
         shoot("70-online-freund")
         button(app, "ben herausfordern").tap()
-        XCTAssertTrue(app.staticTexts["Warte auf ben"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Warten auf ben"].waitForExistence(timeout: 5))
         shoot("71-online-warten")
         XCTAssertTrue(app.descendants(matching: .any)["online-meldung"].waitForExistence(timeout: 10))
         sleep(1)
@@ -38,7 +38,7 @@ final class OnlineTests: UITestCase {
         XCTAssertFalse(app.switches["Live-Coach"].exists)
         sleep(1)
         shoot("75-online-menue")
-        button(app, "Große Uhr").tap()
+        button(app, "Große Schachuhr").tap()
         XCTAssertTrue(button(app, "Zum Brett").waitForExistence(timeout: 30))
         XCTAssertFalse(button(app, "Anhalten").exists)
         sleep(1)
@@ -56,11 +56,27 @@ final class OnlineTests: UITestCase {
         XCTAssertTrue(button(app, "Revanche gegen anna_b").exists)
         shoot("78-online-ergebnis")
         button(app, "Partie auswerten").tap()
-        let guided = app.buttons["Mit dem Coach durchgehen"]
-        XCTAssertTrue(guided.waitForExistence(timeout: 10))
-        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        waitForReview(app)
         sleep(1)
         shoot("79-online-auswertung")
+        // Die Partie ist vorbei: Von hier geht es nicht zu ihr zurück, sondern zur Startseite.
+        app.buttons["Schließen"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'anna_b' AND label CONTAINS 'Remis'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        reveal(row, in: app)
+        row.tap()
+        waitForReview(app)
+        XCTAssertFalse(app.buttons["Schließen"].exists)
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "In Lichess öffnen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("79b-partiedetails-menue")
+        button(app, "Partie löschen").tap()
+        XCTAssertTrue(app.alerts.staticTexts["Bei Lichess bleibt sie erhalten."].waitForExistence(timeout: 5))
+        shoot("79c-partie-loeschen")
+        app.alerts.buttons["Löschen"].tap()
+        XCTAssertTrue(app.navigationBars["Partiedetails"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
     }
 
     /// Tippt einen Namen ein, der noch nicht in der Reihe steht.
@@ -84,7 +100,7 @@ final class OnlineTests: UITestCase {
         sleep(1)
         shoot("80-online-zufallsgegner")
         button(app, "Gegner suchen").tap()
-        XCTAssertTrue(app.staticTexts["Suche Gegner"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Gegner wird gesucht"].waitForExistence(timeout: 5))
         shoot("81-online-suche")
         waitForStatus(app, "Dein Zug", timeout: 15)
         button(app, "Abbrechen").tap()
@@ -179,7 +195,7 @@ final class OnlineTests: UITestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 20))
         sleep(1)
         shoot("95-partien-von-lichess")
-        let older = app.buttons["Ältere Partien laden"]
+        let older = app.buttons["Ältere Partien anzeigen"]
         reveal(older, in: app, swipes: 8)
         sleep(1)
         shoot("96-partien-von-lichess-unten")
@@ -189,9 +205,7 @@ final class OnlineTests: UITestCase {
         for _ in 0..<12 where !question.isHittable { app.swipeDown() }
         let newest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'anna_b' AND label CONTAINS '17 Züge'"))
         try XCTUnwrap(newest.allElementsBoundByIndex.first { $0.isHittable }).tap()
-        let guided = app.buttons["Mit dem Coach durchgehen"]
-        XCTAssertTrue(guided.waitForExistence(timeout: 10))
-        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        waitForReview(app)
         sleep(1)
         shoot("97-lichess-auswertung")
         app.navigationBars.buttons.firstMatch.tap()
@@ -213,6 +227,6 @@ final class OnlineTests: UITestCase {
         let all = app.buttons["Alle"]
         for _ in 0..<4 where !all.exists || all.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         all.tap()
-        XCTAssertTrue(app.buttons["Partien laden"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Importieren"].waitForExistence(timeout: 5))
     }
 }

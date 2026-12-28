@@ -9,7 +9,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
-        XCTAssertTrue(button(app, "Vorlesen").exists)
+        XCTAssertTrue(button(app, "Ansagen").exists)
         shoot("11-einstellungen")
         openSettingsPage(app, "Physisches Brett")
         XCTAssertTrue(app.buttons["Brett verbinden"].exists)
@@ -133,7 +133,7 @@ final class SettingsTests: UITestCase {
             XCTAssertTrue(app.switches["Schalter an"].exists)
             shoot("21-galerie-\(name)-unten")
             for _ in 0..<3 { app.swipeUp() }
-            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Zu zweit, vom Brett geladen, Ergebnis offen'")).firstMatch.exists)
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Zu zweit, vom Brett importiert, Ergebnis offen'")).firstMatch.exists)
             sleep(1)
             shoot("22-galerie-\(name)-partien")
         }

@@ -17,6 +17,16 @@ import Testing
         #expect(Resolution.guardKing.tally(1) == "In dieser Partie hast du einmal ein Matt zugelassen.")
         #expect(Resolution.seeChances.tally(12) == "In dieser Partie hast du 12-mal eine große Chance ausgelassen.")
     }
+
+    @Test(arguments: [
+        (1, [1, 1, 0, 0], "In dieser Partie hast du einmal eine große Chance ausgelassen. In den vier Partien davor war es zusammen zweimal."),
+        (0, [0, 0, 1], "In dieser Partie hast du keine große Chance ausgelassen. In den drei Partien davor war es einmal."),
+        (2, [0, 0, 0, 0], "In dieser Partie hast du zweimal eine große Chance ausgelassen. In den vier Partien davor kein einziges Mal."),
+        (0, [0, 0, 0], "In dieser Partie hast du keine große Chance ausgelassen. In den drei Partien davor auch nicht."),
+    ])
+    func tallyComparesWithTheGamesBefore(count: Int, before: [Int], text: String) {
+        #expect(Resolution.seeChances.tally(count, before: before) == text)
+    }
 }
 
 @Suite struct DecisiveMomentTests {

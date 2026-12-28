@@ -1,12 +1,12 @@
 import XCTest
 
-/// Mit simuliertem Brett: ziehen, verbinden, trennen, Partien laden.
+/// Mit simuliertem Brett: ziehen, verbinden, trennen, Partien importieren.
 @MainActor
 final class BoardTests: UITestCase {
     /// Zug kommt vom Brett, der Gegnerzug leuchtet und wird angesagt.
     func testPlayOnBoard() throws {
         let app = launch("-boardMoves", "e2e4")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.descendants(matching: .any)["Stellung auf deinem Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("06-start-verbunden")
@@ -22,21 +22,34 @@ final class BoardTests: UITestCase {
     /// Neue Partie gegen den Computer mit den Figuren, die schon auf dem Brett stehen. Schwarz ist am Zug, der Nutzer spielt Schwarz.
     func testStartFromBoardPosition() throws {
         let app = startWithPosition("Neue Partie", "r4rk1/pp3ppp/2p5/3pP3/3P4/2N5/PP3PPP/R4RK1", "-boardMoves", "f7f6")
-        XCTAssertTrue(app.staticTexts["Wer ist am Zug?"].exists)
         let color = app.buttons.matching(NSPredicate(format: "label IN {'Deine Farbe, Weiß', 'Deine Farbe, Schwarz'}")).firstMatch
-        XCTAssertTrue(color.exists)
+        XCTAssertTrue(app.staticTexts["Wer ist am Zug?"].exists)
+        XCTAssertFalse(app.buttons["Stellung umdrehen"].exists)
         sleep(1)
         shoot("140-stellung-gegen-computer")
         let start = button(app, "Ab hier starten")
         XCTAssertLessThanOrEqual(color.frame.maxY, start.frame.minY, "Alles soll ohne Rollen zu sehen sein")
+        // Wechselt deine Farbe, dreht sich das Brett mit.
+        let sides = color.label.hasSuffix("Weiß") ? ["Weiß", "Schwarz"] : ["Schwarz", "Weiß"]
+        XCTAssertTrue(boardShowing(app, sides[0]).exists)
+        color.tap()
+        // Der Eintrag im Menü liegt über der gleichnamigen Auswahl darüber.
+        let items = app.buttons.matching(NSPredicate(format: "label == %@", sides[1]))
+        XCTAssertTrue(items.element(boundBy: 1).waitForExistence(timeout: 5))
+        items.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssertTrue(boardShowing(app, sides[1]).waitForExistence(timeout: 5))
+
+        // Wer die Farbe schon davor wählt, findet sie hier wieder.
+        app.buttons["Abbrechen"].tap()
+        XCTAssertTrue(app.navigationBars["Aufstellung"].waitForNonExistence(timeout: 5))
+        button(app, "Deine Farbe").tap()
+        XCTAssertTrue(app.buttons["Schwarz"].waitForExistence(timeout: 5))
         app.buttons["Schwarz"].tap()
-        if color.label == "Deine Farbe, Weiß" {
-            color.tap()
-            // Der Eintrag im Menü liegt über der gleichnamigen Auswahl darüber.
-            let items = app.buttons.matching(NSPredicate(format: "label == 'Schwarz'"))
-            XCTAssertTrue(items.element(boundBy: 1).waitForExistence(timeout: 5))
-            items.allElementsBoundByIndex.last { $0.isHittable }?.tap()
-        }
+        XCTAssertTrue(app.buttons["Deine Farbe, Schwarz"].waitForExistence(timeout: 5))
+        app.buttons["Mit Brettstellung weiter"].tap()
+        XCTAssertTrue(boardShowing(app, "Schwarz").waitForExistence(timeout: 5))
+        XCTAssertEqual(color.label, "Deine Farbe, Schwarz")
+        app.buttons["Schwarz"].tap()
         XCTAssertTrue(button(app, "Ab hier starten, Du beginnst mit Schwarz").waitForExistence(timeout: 5))
         sleep(1)
         shoot("141-stellung-schwarz-am-zug")
@@ -57,9 +70,7 @@ final class BoardTests: UITestCase {
         // Wer abbricht, ist wieder bei der Vorbereitung.
         app.buttons["Abbrechen"].tap()
         XCTAssertTrue(app.navigationBars["Aufstellung"].waitForNonExistence(timeout: 5))
-        button(app, "Partie starten").tap()
-        XCTAssertTrue(app.buttons["Mit Grundstellung starten"].waitForExistence(timeout: 5))
-        app.buttons["Mit Grundstellung starten"].tap()
+        button(app, "Mit Grundstellung starten").tap()
         waitForPiece(app, "e2", "weißer Bauer", timeout: 10)
     }
 
@@ -68,12 +79,21 @@ final class BoardTests: UITestCase {
         let app = startWithPosition("Zu zweit", "P3k3/8/8/8/8/8/3q4/4K3", "-hell")
         XCTAssertTrue(app.staticTexts["stellungsproblem"].waitForExistence(timeout: 5))
         XCTAssertFalse(button(app, "Ab hier starten").isEnabled)
-        XCTAssertTrue(app.buttons["Mit Grundstellung starten"].isEnabled)
         sleep(1)
         shoot("144-hell-stellung-passt-nicht")
-        // Gedreht steht der Bauer immer noch am Rand.
-        app.buttons["Bild drehen"].tap()
-        XCTAssertTrue(app.staticTexts["stellungsproblem"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Stellung umdrehen"].exists, "Umgedreht stünde der Bauer immer noch am Rand")
+    }
+
+    /// Lassen die Bauern offen, von welcher Seite Weiß spielt, sagt es der Nutzer.
+    func testTurnUnclearBoardPosition() throws {
+        let app = startWithPosition("Zu zweit", "4k3/8/2p5/8/8/5P2/4K3/7R")
+        let turn = app.buttons["Stellung umdrehen"]
+        XCTAssertTrue(turn.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("147-stellung-richtung-offen")
+        turn.tap()
+        button(app, "Ab hier starten").tap()
+        waitForPiece(app, "c6", "weißer Bauer", timeout: 10)
     }
 
     func testBoardPositionWithLargeText() throws {
@@ -83,9 +103,6 @@ final class BoardTests: UITestCase {
         XCTAssertLessThanOrEqual(reason.frame.maxY, button(app, "Ab hier starten").frame.minY, "Die Frage soll ohne Rollen zu sehen sein")
         sleep(1)
         shoot("145-stellung-grosse-schrift")
-        app.swipeUp()
-        sleep(1)
-        shoot("146-stellung-grosse-schrift-unten")
     }
 
     /// Startet eine Partie, während auf dem Brett schon eine andere Stellung steht.
@@ -94,26 +111,37 @@ final class BoardTests: UITestCase {
         let board = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stellung auf deinem'")).firstMatch
         XCTAssertTrue(board.waitForExistence(timeout: 20), "Das Brett ist nicht verbunden")
         button(app, way).tap()
-        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
-        button(app, "Partie starten").tap()
+        let position = app.buttons["Mit Brettstellung weiter"]
+        XCTAssertTrue(position.waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Mit Grundstellung starten").exists)
+        sleep(1)
+        shoot("148-wahl-\(way == "Zu zweit" ? "zu-zweit" : "gegen-computer")")
+        if way == "Neue Partie" {
+            XCTAssertLessThanOrEqual(app.switches["Live-Coach"].frame.maxY, button(app, "Mit Grundstellung starten").frame.minY, "Alles soll ohne Rollen zu sehen sein")
+        }
+        position.tap()
         XCTAssertTrue(app.navigationBars["Aufstellung"].waitForExistence(timeout: 5))
         return app
+    }
+
+    private func boardShowing(_ app: XCUIApplication, _ bottom: String) -> XCUIElement {
+        app.descendants(matching: .any)["Stellung auf deinem physischen Brett, \(bottom) unten"]
     }
 
     /// Am Brett steht groß, was zu tun ist, und die Lösung eines Tipps leuchtet dort.
     func testHintOnBoard() throws {
         let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Brett aufstellen", timeout: 5)
         waitForStatus(app, "Dein Zug")
-        let readAloud = app.buttons["Vorlesen"]
+        let readAloud = app.buttons["Ansagen"]
         XCTAssertEqual(readAloud.value as? String, "Nichts")
         readAloud.tap()
         XCTAssertTrue(app.buttons["Nur Züge"].waitForExistence(timeout: 5))
         for choice in ["Nichts", "Nur Coach", "Züge und Coach"] { XCTAssertTrue(app.buttons[choice].exists, choice) }
         sleep(1)
-        shoot("115-am-brett-vorlesen")
+        shoot("115-am-brett-ansagen")
         app.buttons["Nur Coach"].tap()
         XCTAssertTrue(app.buttons["Nur Coach"].waitForNonExistence(timeout: 5))
         XCTAssertEqual(readAloud.value as? String, "Nur Coach")
@@ -136,7 +164,7 @@ final class BoardTests: UITestCase {
     /// Dg4 kommt vom Brett: Der Coach meldet sich auch neben der großen Überschrift.
     func testLiveCoachOnBoard() throws {
         let app = launch("-hell", "-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Weiterspielen").tap()
         let nudge = app.buttons["coach-meldung"]
         XCTAssertTrue(nudge.waitForExistence(timeout: 40))
@@ -155,11 +183,11 @@ final class BoardTests: UITestCase {
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Dein Zug")
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Physisches Brett verbinden").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Zu physischem Brett wechseln").waitForExistence(timeout: 5))
         sleep(1)
         shoot("100-brett-verbinden-menue")
-        button(app, "Physisches Brett verbinden").tap()
-        XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
+        button(app, "Zu physischem Brett wechseln").tap()
+        XCTAssertTrue(app.staticTexts["Brett wird gesucht"].waitForExistence(timeout: 4))
         sleep(1)
         shoot("101-brett-suche")
         XCTAssertTrue(app.staticTexts["Chessnut Simulator ist verbunden"].waitForExistence(timeout: 15))
@@ -174,10 +202,10 @@ final class BoardTests: UITestCase {
         waitForPiece(app, "d5", "weißer Bauer", timeout: 10)
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Physisches Brett trennen").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Zum Bildschirm wechseln").waitForExistence(timeout: 5))
         sleep(1)
         shoot("103-brett-trennen-menue")
-        button(app, "Physisches Brett trennen").tap()
+        button(app, "Zum Bildschirm wechseln").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForNonExistence(timeout: 5))
         play(app, "b1", "c3", "weißer Springer")
         waitForStatus(app, "Dein Zug")
@@ -193,11 +221,11 @@ final class BoardTests: UITestCase {
         waitForStatus(app, "Dein Zug", timeout: 15)
         play(app, "e2", "e4", "weißer Bauer")
         waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
-        let search = app.staticTexts["Suche dein Brett"]
+        let search = app.staticTexts["Brett wird gesucht"]
         for isCancelled in [true, false] {
             button(app, "Mehr").tap()
-            XCTAssertTrue(button(app, "Physisches Brett verbinden").waitForExistence(timeout: 5))
-            button(app, "Physisches Brett verbinden").tap()
+            XCTAssertTrue(button(app, "Zu physischem Brett wechseln").waitForExistence(timeout: 5))
+            button(app, "Zu physischem Brett wechseln").tap()
             XCTAssertTrue(search.waitForExistence(timeout: 4))
             guard isCancelled else { break }
             app.navigationBars["Physisches Brett"].buttons["Abbrechen"].tap()
@@ -223,9 +251,9 @@ final class BoardTests: UITestCase {
         resume.tap()
         waitForStatus(app, "Dein Zug")
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Physisches Brett verbinden").waitForExistence(timeout: 5))
-        button(app, "Physisches Brett verbinden").tap()
-        XCTAssertTrue(app.staticTexts["Suche dein Brett"].waitForExistence(timeout: 4))
+        XCTAssertTrue(button(app, "Zu physischem Brett wechseln").waitForExistence(timeout: 5))
+        button(app, "Zu physischem Brett wechseln").tap()
+        XCTAssertTrue(app.staticTexts["Brett wird gesucht"].waitForExistence(timeout: 4))
         sleep(1)
         shoot("108-brett-suche-grosse-schrift")
         waitForStatus(app, "Brett aufstellen", timeout: 20)
@@ -240,10 +268,26 @@ final class BoardTests: UITestCase {
         waitForStatus(app, "Dein Zug", timeout: 5)
     }
 
+    /// Das Brett geht auf der Startseite aus und wieder an. Wird für ci.yml auch gefilmt.
+    func testBoardComesAndGoes() throws {
+        let app = launch("-wackelkontakt", "-partie", "e2e4,d7d5")
+        let live = app.descendants(matching: .any)["Stellung auf deinem Brett"], flat = app.descendants(matching: .any)["Letzte Stellung"]
+        let main = button(app, "Weiterspielen")
+        XCTAssertTrue(live.waitForExistence(timeout: 20))
+        let place = main.frame
+        for _ in 0..<2 {
+            XCTAssertTrue(flat.waitForExistence(timeout: 8))
+            sleep(1)
+            XCTAssertEqual(main.frame.minY, place.minY, accuracy: 1, "Die Hauptaktion bleibt, wo sie ist")
+            XCTAssertTrue(live.waitForExistence(timeout: 8))
+        }
+        sleep(1)
+    }
+
     /// Mit Brett geht es erst weiter, wenn die Figuren wieder stehen. Das simulierte Brett holt die Züge nach.
     func testResumeRestoresTheBoard() throws {
         let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "b1c3,c3b1,e2e4,d7d5")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         // Die Startseite zeigt, was wirklich auf dem Brett steht: noch die Grundstellung.
         XCTAssertTrue(app.descendants(matching: .any)["Stellung auf deinem Brett"].waitForExistence(timeout: 5))
         sleep(1)
@@ -257,37 +301,52 @@ final class BoardTests: UITestCase {
         shoot("42-brett-steht")
     }
 
-    /// Zwei ohne App gespielte Partien laden, auswerten und das Ergebnis nachtragen.
+    /// Beim Aufbauen sagt die App zu jeder angehobenen Figur, wohin sie gehört oder dass sie wegkommt.
+    func testPieceInHandWhileSettingUp() throws {
+        let app = launch("-partie", "e2e4,d7d5,e4d5", "-brettstellung", "rnbqkb1r/ppp1pppp/3p4/3P4/6n1/8/PPPP1PPP/RNBQKBNR", "-angehoben", "d6,g4")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Brett aufstellen", timeout: 5)
+        let instruction = app.staticTexts["brettanweisung"]
+        func waitForInstruction(_ text: String) {
+            wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: instruction)], timeout: 15)
+        }
+        waitForInstruction("Der schwarze Bauer kommt weg")
+        shoot("150-aufstellen-figur-kommt-weg")
+        waitForInstruction("Auf g8 gehört der schwarze Springer")
+        sleep(1)
+        shoot("151-aufstellen-figur-in-der-hand")
+    }
+
+    /// Zwei ohne App gespielte Partien importieren, auswerten und das Ergebnis nachtragen.
     func testLoadGamesFromBoard() throws {
         let app = launch("-speicher")
-        let offer = app.buttons["2 Partien vom Brett laden"]
+        let offer = app.buttons["2 Partien vom Brett importieren"]
         XCTAssertTrue(offer.waitForExistence(timeout: 20))
         shoot("80-start-partien-auf-dem-brett")
         offer.tap()
         // Zuerst nur die neueste, auf dem Brett bleibt alles liegen.
-        let newest = app.buttons["Neueste Partie laden"]
+        let newest = app.buttons["Neueste Partie importieren"]
         XCTAssertTrue(newest.waitForExistence(timeout: 5))
         sleep(1)
         shoot("81-partien-vom-brett")
         newest.tap()
-        XCTAssertTrue(app.staticTexts["Eine Partie geladen"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Eine Partie importiert"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("81-neueste-geladen")
-        app.switches["Ältere Partien laden"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        let older = app.buttons["Ältere Partien laden"]
+        app.switches["Ältere Partien importieren"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let older = app.buttons["Ältere Partien importieren"]
         XCTAssertTrue(older.waitForExistence(timeout: 5))
         sleep(1)
         shoot("81-aeltere-laden")
         older.tap()
-        XCTAssertTrue(app.staticTexts["2 Partien geladen"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["2 Partien importiert"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("82-partien-geladen")
         // Dieselbe Zeile steht verdeckt auch auf der Startseite.
-        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zu zweit, vom Brett geladen' AND label CONTAINS 'Ergebnis offen'"))
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zu zweit, vom Brett importiert' AND label CONTAINS 'Ergebnis offen'"))
         try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable }).tap()
-        let guided = app.buttons["Mit dem Coach durchgehen"]
-        XCTAssertTrue(guided.waitForExistence(timeout: 10))
-        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        waitForReview(app)
         XCTAssertTrue(app.staticTexts["Ergebnis offen"].exists)
         let enter = app.buttons["Ergebnis eintragen"]
         XCTAssertTrue(enter.exists)
@@ -306,7 +365,7 @@ final class BoardTests: UITestCase {
         shoot("85-start-nach-dem-laden")
         app.swipeUp()
         app.buttons["Alle"].tap()
-        XCTAssertTrue(app.buttons["Partien laden"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Importieren"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("86-partieliste")
         loadGames(app, from: "Vom physischen Brett")
@@ -322,7 +381,7 @@ final class BoardTests: UITestCase {
         let all = app.buttons["Alle"]
         for _ in 0..<4 where !all.exists || all.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         all.tap()
-        XCTAssertTrue(app.buttons["Partien laden"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Importieren"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("88-hell-partieliste-gross")
         loadGames(app, from: "Vom physischen Brett")
@@ -345,10 +404,37 @@ final class BoardTests: UITestCase {
         connectBoard(app, shot: "116-neue-partie-brett-suche")
         let row = app.descendants(matching: .any)["Physisches Brett, Chessnut Simulator verbunden"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        XCTAssertLessThan(row.frame.height, 55, "Der Name des Bretts soll in eine Zeile passen")
+        XCTAssertLessThan(row.frame.height, 55, "Der Status des Bretts soll in eine Zeile passen")
         shoot("117-neue-partie-mit-brett")
         button(app, "Partie starten").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+    }
+
+    /// Wo der Status des Bretts steht, lässt es sich auch trennen, und es kommt nicht von selbst wieder.
+    func testDisconnectWhereTheBoardIsShown() throws {
+        let app = launch("-boardMoves", "e2e4"), disconnect = button(app, "Brett trennen")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        connectedBoard(app).tap()
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(disconnect.label.contains("Kann jederzeit wieder verbunden werden"), disconnect.label)
+        shoot("121-start-brett-trennen")
+        disconnect.tap()
+        XCTAssertTrue(app.buttons["Physisches Brett verbinden"].waitForExistence(timeout: 5))
+        XCTAssertFalse(connectedBoard(app).waitForExistence(timeout: 5), "Ein getrenntes Brett bleibt getrennt")
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.navigationBars["Gegen Computer"].waitForExistence(timeout: 5))
+        connectBoard(app)
+        let row = app.buttons["Physisches Brett, Chessnut Simulator verbunden"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(disconnect.label.contains("und in der App spielen"), disconnect.label)
+        shoot("122-neue-partie-brett-trennen")
+        disconnect.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Physisches Brett verbinden"].exists)
     }
 
     /// Ohne Brett in der Nähe hört die Suche auf und lässt sich wiederholen.
@@ -360,7 +446,7 @@ final class BoardTests: UITestCase {
         sleep(1)
         shoot("118-hell-zu-zweit-ohne-brett")
         tapConnectBoard(app)
-        let search = app.staticTexts["Suche dein Brett"], failure = app.staticTexts["Kein Brett gefunden"]
+        let search = app.staticTexts["Brett wird gesucht"], failure = app.staticTexts["Kein Brett gefunden"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         sleep(1)
         shoot("119-hell-brett-suche")
