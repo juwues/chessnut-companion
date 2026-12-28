@@ -13,6 +13,7 @@ extension Side {
 enum Explanation {
     static let liveCoach = "Meldet sich zur Unterstützung, wenn ein Zug schwach war."
     static let lichess = "Spiele online und synchronisiere deine Partien"
+    static let chessCom = "Werte Partien aus, die du dort gespielt hast"
 }
 
 extension PlacementProblem {
@@ -210,6 +211,15 @@ extension GameRecord {
 
     /// Zu zweit schauen beide auf denselben Bildschirm.
     var neutralResult: String? { outcome.map { $0.winner.map { "\(name(of: $0)) gewinnt" } ?? "Remis" } }
+}
+
+extension ChessPlatform {
+    var title: String {
+        switch self {
+        case .lichess: "Lichess"
+        case .chessCom: "Chess.com"
+        }
+    }
 }
 
 extension LichessAccount.Problem {

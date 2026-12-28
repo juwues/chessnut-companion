@@ -97,6 +97,8 @@ final class AppSettings: Observable {
     @Setting("board.keptGames") var keptOnBoard = 0
     @Setting("board.remember") var remembersBoard = false
     @Setting("lichess.upload") var uploadsToLichess = true
+    /// Öffentlicher Name bei Chess.com, ein Zugang gehört nicht dazu.
+    @Setting("chesscom.name") var chessComName: String? = nil
     @Setting("app.appearance") var appearance = Appearance.dark
     /// Meldet sich nach schwachen Zügen von selbst.
     @Setting("coach.live") var liveCoach = true

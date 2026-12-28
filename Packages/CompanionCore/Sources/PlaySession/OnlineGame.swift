@@ -1,8 +1,15 @@
+import ChessComKit
 import ChessDomain
 import Foundation
 import LichessKit
 
-/// Woran die App eine Partie bei Lichess wiedererkennt und was sie über den Gegner weiß.
+/// Wo eine Online-Partie gespielt wurde.
+public enum ChessPlatform: String, Codable, CaseIterable, Identifiable, Sendable {
+    case lichess, chessCom
+    public var id: Self { self }
+}
+
+/// Woran die App eine Partie bei einer Schachplattform wiedererkennt und was sie über den Gegner weiß.
 public struct OnlineGame: Codable, Hashable, Sendable {
     public var id: String
     public var opponentName: String
@@ -12,9 +19,14 @@ public struct OnlineGame: Codable, Hashable, Sendable {
     public var isRated: Bool
     /// Direkt herausgefordert statt über die Suche gefunden.
     public var isFriend: Bool
+    /// Fehlt bei Partien von Lichess, auch bei allen aus der Zeit, als es nur Lichess gab.
+    private var site: ChessPlatform?
+    public var platform: ChessPlatform { site ?? .lichess }
 
-    public init(id: String, opponentName: String, isGuest: Bool = false, opponentRating: Int? = nil, isRated: Bool = false, isFriend: Bool = false) {
+    public init(id: String, opponentName: String, isGuest: Bool = false, opponentRating: Int? = nil, isRated: Bool = false, isFriend: Bool = false,
+                platform: ChessPlatform = .lichess) {
         self.id = id
+        site = platform == .lichess ? nil : platform
         self.opponentName = opponentName
         self.isGuest = isGuest
         self.opponentRating = opponentRating
@@ -27,7 +39,12 @@ public struct OnlineGame: Codable, Hashable, Sendable {
                   isRated: start.isRated, isFriend: start.isFriend)
     }
 
-    public var url: URL? { URL(string: "https://lichess.org/\(id)") }
+    public var url: URL? {
+        switch platform {
+        case .lichess: URL(string: "https://lichess.org/\(id)")
+        case .chessCom: URL(string: "https://www.chess.com/game/\(id)")
+        }
+    }
 }
 
 extension GameRecord {
@@ -43,20 +60,32 @@ extension GameRecord {
         lastMoveAt = archived.lastMoveAt
         moves = game.moves.map(\.move)
         outcome = archived.outcome(of: game)
-        clock = GameClock(archived)
+        clock = GameClock(initial: archived.clockInitial, increment: archived.clockIncrement, left: archived.clocks.map { .milliseconds($0 * 10) })
+    }
+
+    /// Beendete Partie von Chess.com. `user`: Name des Kontos, aus dessen Sicht sie erzählt wird.
+    /// `nil`, wenn er nicht mitgespielt hat oder die App solche Partien nicht kennt.
+    public init?(_ archived: ChessComGame, user: String) {
+        let name = user.lowercased(), side = archived.white.username.lowercased() == name ? Side.white : .black
+        let (own, other) = side == .white ? (archived.white, archived.black) : (archived.black, archived.white)
+        guard archived.isUsable, own.username.lowercased() == name, let game = try? ChessGame(refereed: archived.moves) else { return nil }
+        self.init(online: OnlineGame(id: archived.id, opponentName: other.username, opponentRating: other.rating, isRated: archived.isRated, platform: .chessCom),
+                  playerSide: side)
+        startedAt = archived.startedAt
+        lastMoveAt = archived.endedAt
+        moves = game.moves.map(\.move)
+        outcome = archived.outcome
+        clock = GameClock(initial: archived.clockInitial, increment: archived.clockIncrement, left: archived.clocks)
     }
 }
 
 extension GameClock {
-    /// Endstand der Uhren. `nil`, wenn die App diese Bedenkzeit nicht darstellen kann.
-    init?(_ archived: LichessArchivedGame) {
-        guard let initial = archived.clockInitial, initial > 0, initial % 60 == 0, archived.clocks.count > 1 else { return nil }
+    /// Endstand der Uhren. `left`: Restzeit nach jedem Halbzug. `nil`, wenn die App diese Bedenkzeit nicht darstellen kann.
+    init?(initial: Int?, increment: Int, left: [Duration]) {
+        guard let initial, initial > 0, initial % 60 == 0, left.count > 1 else { return nil }
         // Weiß steht an den geraden Stellen.
-        func left(_ side: Side) -> Duration {
-            let last = archived.clocks.count - 1
-            return .milliseconds(archived.clocks[last % 2 == (side == .white ? 0 : 1) ? last : last - 1] * 10)
-        }
-        self.init(control: TimeControl(minutes: initial / 60, increment: archived.clockIncrement), whiteLeft: left(.white), blackLeft: left(.black))
+        let last = left.count - 1, (white, black) = last % 2 == 0 ? (last, last - 1) : (last - 1, last)
+        self.init(control: TimeControl(minutes: initial / 60, increment: increment), whiteLeft: left[white], blackLeft: left[black])
     }
 }
 
