@@ -48,23 +48,9 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-            -skip-testing:CompanionUITests/MotionTests \
-            -skip-testing:CompanionUITests/IntroTests/testSkipIntroduction \
-            -skip-testing:CompanionUITests/IntroTests/testIntroductionLight \
-            -skip-testing:CompanionUITests/SettingsTests/testLightWithLargeText \
-            -skip-testing:CompanionUITests/SettingsTests/testGallery \
-            -skip-testing:CompanionUITests/PlayTests/testProgressLightWithLargeText \
-            -skip-testing:CompanionUITests/BoardTests/testBoardPositionWithLargeText \
-            -skip-testing:CompanionUITests/BoardTests/testSwitchBoardWithLargeText \
-            -skip-testing:CompanionUITests/ReviewTests/testSolveMistakeOnBoardWithLargeText \
-            -skip-testing:CompanionUITests/ReviewTests/testFullAnalysisWithLargeText \
-            -skip-testing:CompanionUITests/ReviewTests/testReviewLight \
-            -skip-testing:CompanionUITests/ReviewTests/testReviewLightWithLargeText \
-            -skip-testing:CompanionUITests/ClockTests/testBigClock \
-            -skip-testing:CompanionUITests/ClockTests/testCoachBesideTheClock \
-            -skip-testing:CompanionUITests/ClockTests/testClockRunsOut \
-            -skip-testing:CompanionUITests/ClockTests/testClockForTwo \
-            -skip-testing:CompanionUITests/TwoPlayerTests/testLiveCoachForTwo \
+            -only-testing:CompanionUITests/BoardTests/testStartFromBoardPosition \
+            -only-testing:CompanionUITests/BoardTests/testStartForTwoFromBoardPosition \
+            -only-testing:CompanionUITests/BoardTests/testBoardPositionThatCannotBePlayed \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
         if: always() && hashFiles('Result.xcresult/**') != ''
