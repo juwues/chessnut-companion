@@ -97,7 +97,7 @@ struct ComputerGameView: View {
                 }
                 TimeControlRow(selection: $settings.timeControl)
                 EngineRow(choice: $choice)
-                ToggleRow(title: "Live-Coach", isOn: $settings.liveCoach)
+                ToggleRow(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach)
             }
         } bar: {
             StartBar(piece: Piece(side ?? .white, .knight), hint: startHint, offersPosition: $offersPosition) { play(drawnSide) } useBoardPosition: {
@@ -138,7 +138,7 @@ struct TwoPlayerGameView: View {
             if settings.usesTwoPhones { twoPhones } else { onePhone }
         } bar: {
             if settings.usesTwoPhones {
-                MainBar(piece: Piece(.white, .knight), title: "Mitspieler einladen", subtitle: "Zeigt deinen QR-Code", symbol: "qrcode") { model.inviteNearby() }
+                MainBar(piece: Piece(.white, .knight), title: "Einladen", subtitle: "Zeigt deinen QR-Code", symbol: "qrcode") { model.inviteNearby() }
                 Button("Code scannen") { model.scanNearby() }.buttonStyle(.secondary)
             } else {
                 StartBar(piece: Piece(.white, .knight), hint: "\(names?[.white] ?? "Weiß") beginnt", offersPosition: $offersPosition) { play() } useBoardPosition: { isAskingForPosition = true }
@@ -153,7 +153,7 @@ struct TwoPlayerGameView: View {
         OptionList {
             BoardRow()
             TimeControlRow(selection: $settings.timeControl)
-            ChoiceRow(title: "Live-Coach", options: CoachAudience.allCases, selection: $settings.coachForTwo,
+            ChoiceRow(title: "Live-Coach", detail: Explanation.liveCoach, options: CoachAudience.allCases, selection: $settings.coachForTwo,
                       menuNote: "Meldungen sind für euch beide zu sehen") {
                 $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? $0.title }
             }
@@ -214,7 +214,7 @@ struct TwoPlayerGameView: View {
     private func field(_ side: Side) -> some View {
         @Bindable var settings = model.settings
         let isOwn = side == settings.sideForTwo
-        let prompt = isOwn ? "Dein Name" : "Mitspieler"
+        let prompt = isOwn ? "Dein Name" : "Dein Gegenüber"
         return HStack(spacing: 12) {
             PieceTile(piece: Piece(side, .king), size: 44)
             NameField(prompt: prompt, text: isOwn ? $settings.ownName : $settings.partnerName, contentType: isOwn ? .givenName : nil)

@@ -24,23 +24,23 @@ final class TwoPlayerTests: UITestCase {
         button(app, "Schließen").tap()
 
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Computer spielt weiter").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "An Computer übergeben").waitForExistence(timeout: 5))
         sleep(1)
         shoot("52-zu-zweit-menue")
-        button(app, "Computer spielt weiter").tap()
-        XCTAssertTrue(button(app, "Computer übernimmt").waitForExistence(timeout: 5))
+        button(app, "An Computer übergeben").tap()
+        XCTAssertTrue(button(app, "Übergeben").waitForExistence(timeout: 5))
         sleep(1)
         shoot("53-computer-uebernimmt")
-        button(app, "Computer übernimmt").tap()
+        button(app, "Übergeben").tap()
         waitForStatus(app, "Dein Zug", timeout: 5)
         play(app, "b1", "c3", "weißer Springer")
         waitForStatus(app, "Dein Zug")
 
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Mensch spielt weiter").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "An Mensch übergeben").waitForExistence(timeout: 5))
         sleep(1)
         shoot("54-mensch-uebernimmt")
-        button(app, "Mensch spielt weiter").tap()
+        button(app, "An Mensch übergeben").tap()
         waitForStatus(app, "Weiß ist am Zug", timeout: 5)
         play(app, "a2", "a3", "weißer Bauer")
         waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
@@ -55,9 +55,7 @@ final class TwoPlayerTests: UITestCase {
         shoot("56-zu-zweit-ergebnis")
 
         button(app, "Partie auswerten").tap()
-        let guided = app.buttons["Mit dem Coach durchgehen"]
-        XCTAssertTrue(guided.waitForExistence(timeout: 10))
-        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        waitForReview(app)
         // Der Anfang der Seite gilt für beide und bleibt beim Umschalten stehen.
         let title = app.staticTexts["Weiß gewinnt"]
         XCTAssertTrue(title.exists)
@@ -133,7 +131,7 @@ final class TwoPlayerTests: UITestCase {
         XCTAssertTrue(own.waitForExistence(timeout: 5))
         own.tap()
         own.typeText("Anna\n")
-        let partner = app.textFields["Mitspieler, Schwarz"]
+        let partner = app.textFields["Dein Gegenüber, Schwarz"]
         partner.tap()
         partner.typeText("Ben\n")
         XCTAssertTrue(button(app, "Partie starten, Anna beginnt").waitForExistence(timeout: 5))

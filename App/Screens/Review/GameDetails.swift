@@ -32,7 +32,7 @@ struct GameDetails: View {
         if record.isFromBoard { rows.append(("Begonnen", "ab einer Stellung vom physischen Brett")) }
         if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide.title)) }
         let date = record.isInterrupted ? record.lastPlayedAt : record.startedAt
-        rows.append((record.isImported ? "Vom Brett geladen" : record.isInterrupted ? "Zuletzt gespielt" : "Gespielt am",
+        rows.append((record.isImported ? "Vom Brett importiert" : record.isInterrupted ? "Zuletzt gespielt" : "Gespielt am",
                      date.formatted(.dateTime.day().month(.wide).year())))
         return rows
     }

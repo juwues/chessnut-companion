@@ -43,6 +43,9 @@ private final class MemoryStore: CoachSecretStore {
         #expect(request.url?.absoluteString == "https://coach.example")
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "x-pilot-code") == "geheim")
+        // Sonst setzte iOS App-Name, Systemversion und Sprachen des Geräts ein.
+        #expect(request.value(forHTTPHeaderField: "user-agent") == "coach")
+        #expect(request.value(forHTTPHeaderField: "accept-language") == "de")
         #expect(Set(body.keys) == ["task", "facts"])
         #expect(body["task"] as? String == "hints")
         #expect((body["facts"] as? String)?.contains("Was fehlt noch?") == true)

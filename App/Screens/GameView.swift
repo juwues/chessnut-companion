@@ -223,7 +223,7 @@ struct GameView: View {
                         .disabled(remote.asked != nil || !remote.isConnected)
                     }
                     // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
-                    if !session.isEnded { Button("Große Uhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
+                    if !session.isEnded { Button("Große Schachuhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
                     Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     if !session.isEnded, session.remote == nil {
                         Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
@@ -298,7 +298,7 @@ struct GameView: View {
     /// Nach dem Ende sagt die Überschrift, wer gewonnen hat und wie.
     private var showsPlayers: Bool { !session.isEnded && (!model.isAtBoard || session.clock.control != nil || session.remote != nil) }
 
-    /// `nil`, solange nichts vorgelesen wird. Beim Aufbauen hat der letzte Zug noch nichts zu bedeuten.
+    /// `nil`, solange nichts angesagt wird. Beim Aufbauen hat der letzte Zug noch nichts zu bedeuten.
     private var narration: Narration? {
         let parts = model.settings.readAloud.intersection(session.readable)
         return !parts.isEmpty && session.phase != .settingUp && !model.hub.isSettingUp ? session.narration.only(parts) : nil
@@ -309,14 +309,14 @@ struct GameView: View {
     @ViewBuilder private var handover: some View {
         if session.isTwoPlayer {
             Button { isHandingOver = true } label: {
-                Text("Computer spielt weiter")
-                Text("für Weiß oder Schwarz")
+                Text("An Computer übergeben")
+                Text("Er spielt eine Seite weiter")
                 Image(systemName: GameKind.computer.symbol)
             }
         } else {
             Button { session.letHumanTakeOver() } label: {
-                Text("Mensch spielt weiter")
-                Text("anstelle des Computers")
+                Text("An Mensch übergeben")
+                Text("Ihr spielt zu zweit weiter")
                 Image(systemName: "person.2")
             }
         }
@@ -327,13 +327,13 @@ struct GameView: View {
         switch model.hub.state {
         case .connected, .reconnecting:
             Button { model.disconnectBoard() } label: {
-                Text("Physisches Brett trennen")
+                Text("Zum Bildschirm wechseln")
                 Text("und in der App weiterspielen")
                 Image(systemName: "iphone")
             }
         default:
             Button { isSearching.wrappedValue = true } label: {
-                Text("Physisches Brett verbinden")
+                Text("Zu physischem Brett wechseln")
                 Text("und dort weiterspielen")
                 Image(systemName: "checkerboard.rectangle")
             }
@@ -369,7 +369,7 @@ struct GameView: View {
             (session.game.checkedKing == nil ? "" : "Schach, ") + "\(session.name(of: session.game.sideToMove)) ist am Zug"
         case .playerToMove: session.game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
         case .opponentThinking: session.remote == nil ? "Gegner denkt" : "Gegner ist am Zug"
-        case .connecting: "Verbinde mit Lichess"
+        case .connecting: "Lichess wird verbunden"
         case .aborted: "Partie abgebrochen"
         case .coachInterrupts: isTalkOpen ? "Gegner wartet auf dich" : "Gegner wartet kurz"
         case .opponentFailed: "Gegner antwortet nicht"
@@ -480,7 +480,7 @@ struct GameView: View {
         if case .reconnecting = model.hub.state {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                Text("Physisches Brett getrennt, verbinde neu").font(.subheadline).foregroundStyle(Color.led)
+                Text("Physisches Brett getrennt, wird neu verbunden").font(.subheadline).foregroundStyle(Color.led)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Beim Aufstellen steht dieser Weg schon in der Leiste unten.
                 if !session.isEnded, session.phase != .settingUp { Button("Ohne Brett weiter") { model.disconnectBoard() }.buttonStyle(.compact) }
@@ -501,7 +501,7 @@ struct GameView: View {
     }
 
     private var evaluate: some View {
-        MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
+        MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "magnifyingglass") {
             model.path = [.review(session.id)]
         }
     }
@@ -533,7 +533,7 @@ struct GameView: View {
     }
 
     private var aborted: some View {
-        MainBar(piece: Piece(.white, .knight), title: "Neue Partie", symbol: "chevron.right") { model.path = [.newGame(.online)] }
+        MainBar(piece: Piece(.white, .knight), title: "Neue Partie") { model.path = [.newGame(.online)] }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { nextStepsHeight = $0 }
     }
 
@@ -582,7 +582,7 @@ struct GameView: View {
     private var readAloud: some View {
         let settings = model.settings, offered = session.readable
         let selection = Binding { settings.readAloud.intersection(offered) } set: { settings.readAloud = settings.readAloud.choosing($0, of: offered) }
-        return ToolMenu(title: "Vorlesen", symbol: selection.wrappedValue.isEmpty ? "speaker.slash" : "speaker.wave.2",
+        return ToolMenu(title: "Ansagen", symbol: selection.wrappedValue.isEmpty ? "speaker.slash" : "speaker.wave.2",
                         options: offered.choices, selection: selection) { $0.title(of: offered) }
     }
 

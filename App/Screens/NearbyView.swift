@@ -48,7 +48,7 @@ private struct InvitationCode: View {
         if let problem = play.problem {
             NearbyProblem(problem: problem)
         } else {
-            WindowMessage("Lass deinen Mitspieler scannen", "Er öffnet „Zu zweit“, wählt „Zwei iPhones“ und tippt auf „Code scannen“. Danach geht es sofort los.")
+            WindowMessage("Lass deinen Code scannen", "Dafür auf dem anderen iPhone „Zu zweit“ öffnen, „Zwei iPhones“ wählen und auf „Code scannen“ tippen. Danach geht es sofort los.")
                 .fixedSize(horizontal: false, vertical: true)
             Text("Ihr braucht kein Internet, aber beide iPhones müssen WLAN eingeschaltet haben.")
                 .font(.footnote)
@@ -100,7 +100,7 @@ private struct JoiningMessage: View {
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 22))
                     .overlay { ProgressView().controlSize(.large) }
-                WindowMessage("Verbinde mit deinem Mitspieler", isSlow
+                WindowMessage("iPhones werden verbunden", isSlow
                     ? "Das dauert länger als sonst. Zeigt das andere iPhone den Code noch, und ist WLAN auf beiden eingeschaltet?"
                     : "Lasst die App auf beiden iPhones offen.")
                     .fixedSize(horizontal: false, vertical: true)
@@ -149,7 +149,7 @@ private struct CodeScanner: View {
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 22))
                     .accessibilityLabel("Kamera")
-                WindowMessage(pairing.problem?.title ?? "Scanne den Code", pairing.problem?.text ?? "Dein Mitspieler öffnet „Zu zweit“, wählt „Zwei iPhones“ und tippt auf „Mitspieler einladen“.")
+                WindowMessage(pairing.problem?.title ?? "Scanne den Code", pairing.problem?.text ?? "Dafür auf dem anderen iPhone „Zu zweit“ öffnen, „Zwei iPhones“ wählen und auf „Einladen“ tippen.")
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

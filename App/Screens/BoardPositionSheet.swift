@@ -102,7 +102,7 @@ struct BoardPositionSheet: View {
                 if let reason = start.reason {
                     Text(reason).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
                 } else {
-                    SegmentedChoice(options: Side.allCases, selection: $side) { $0.title }
+                    SegmentedChoice(options: Side.allCases, selection: $side) { $0.title } piece: { Piece($0, .king) }
                 }
             }
         case .failure(let problem):

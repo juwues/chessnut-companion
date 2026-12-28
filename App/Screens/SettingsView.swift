@@ -20,33 +20,38 @@ struct SettingsView: View {
             }
 
             Section {
-                Picker("Vorlesen", selection: $settings.readAloud) {
+                Picker("Ansagen", selection: $settings.readAloud) {
                     ForEach(ReadAloud.all.choices, id: \.self) { Text($0.title()).tag($0) }
                 }
             } footer: {
-                SettingsNote("Liest während der Partie die Züge deines Gegners und die Hinweise des Coachs vor, auch wenn das iPhone stumm ist.")
+                SettingsNote("Sagt während der Partie die Züge deines Gegners und die Hinweise des Coachs an, auch wenn das iPhone auf stumm geschaltet ist.")
             }
 
             Section {
-                if let name = model.lichess.name {
-                    LabeledContent("Angemeldet als", value: name)
-                    Toggle("Partien dort speichern", isOn: $settings.uploadsToLichess)
-                    Button("Abmelden") { model.lichess.signOut() }.buttonStyle(.compact)
-                } else {
-                    Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
-                        .buttonStyle(.compact)
-                        .disabled(model.lichess.isSigningIn)
+                VStack(alignment: .leading, spacing: 8) {
+                    if let name = model.lichess.name {
+                        SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)") {
+                            Button("Abmelden") { model.lichess.signOut() }.accessibilityLabel("Bei Lichess abmelden")
+                        }
+                        ToggleRow(title: "Beendete Partien dort speichern", isOn: $settings.uploadsToLichess)
+                    } else {
+                        SettingsEntry(title: "Lichess", detail: Explanation.lichess) {
+                            Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Anmelden") { model.signInToLichess() }
+                                .accessibilityLabel(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden")
+                                .disabled(model.lichess.isSigningIn)
+                        }
+                    }
+                    if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
                 }
-                if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
-            } header: { SettingsHeader("Lichess") } footer: {
-                SettingsNote("Beendete Partien landen als importierte Partien in deinem Konto.")
-            }
+            } header: { SettingsHeader("Schachplattformen") }
 
             Section {
                 Picker("Darstellung", selection: $settings.appearance) {
                     ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                Button("Einführung ansehen") { model.isShowingIntro = true }.buttonStyle(.compact)
+                SettingsEntry(title: "Einführung") {
+                    Button("Ansehen") { model.isShowingIntro = true }.accessibilityLabel("Einführung ansehen")
+                }
                 NavigationLink("Lizenzen") { LicensesView() }
             }
         }
@@ -61,21 +66,33 @@ struct BoardSettingsView: View {
         @Bindable var settings = model.settings
         SettingsPage(title: "Physisches Brett") {
             Section {
-                BoardStatusRow(hasMenu: false).fullSeparator()
                 if model.hub.state.isConnected {
-                    BoardTestButton().buttonStyle(.compact).fullSeparator()
-                    Button("Trennen") { model.disconnectBoard() }.buttonStyle(.compact)
+                    VStack(alignment: .leading, spacing: 8) {
+                        BoardStatusRow(hasMenu: false)
+                        // Zuerst nebeneinander. Reicht die Breite nicht, bräche sonst die Beschriftung um.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { connectedActions }.fixedSize()
+                            VStack(alignment: .leading, spacing: 8) { connectedActions }
+                        }
+                        .buttonStyle(.compact)
+                    }
+                    .padding(.vertical, 4)
+                } else {
+                    SettingsEntry(title: "Nicht verbunden") { ConnectBoardButton(title: "Verbinden").accessibilityLabel("Brett verbinden") }
                 }
             }
 
             Section {
-                Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
-                Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
-                Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
-            } footer: {
-                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
+                ToggleRow(title: "Zielfelder leuchten lassen", detail: "Sobald du eine Figur anhebst", isOn: $settings.showsLegalTargets)
+                ToggleRow(title: "Gegnerzug blinken lassen", detail: "Bis du ihn auf dem Brett nachgezogen hast", isOn: $settings.blinksOpponentMove)
+                ToggleRow(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht", isOn: $settings.playsBoardTones)
             }
         }
+    }
+
+    @ViewBuilder private var connectedActions: some View {
+        BoardTestButton()
+        Button("Trennen") { model.disconnectBoard() }
     }
 }
 
@@ -89,7 +106,7 @@ struct OpponentSettingsView: View {
             Section {
                 SettingsChoice(title: "Engine", options: OpponentChoice.Engine.allCases, selection: $settings.opponentChoice.engine) { ($0.title, $0.detail) }
             } header: { SettingsHeader("Engine") } footer: {
-                SettingsNote("Gilt für neue Partien. Beim Start kannst du für eine einzelne Partie wechseln.")
+                SettingsNote("Die Vorauswahl für neue Partien.")
             }
 
             Section {
@@ -132,22 +149,22 @@ struct CoachSettingsView: View {
         @Bindable var settings = model.settings
         let account = model.coachAccount
         SettingsPage(title: "Coach") {
-            Section { Toggle("Live-Coach", isOn: $settings.liveCoach) } footer: {
-                SettingsNote("Meldet sich kurz, wenn ein Zug schwach war. Du kannst ihn dann zurücknehmen oder einfach weiterspielen. Für Partien zu zweit schaltest du ihn beim Start der Partie ein.")
-            }
+            Section { ToggleRow(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach) }
 
             Section {
                 if let access = account.access {
-                    LabeledContent(access.title, value: "Verbunden")
-                    Button("Trennen", role: .destructive, action: disconnect).buttonStyle(.compact)
-                    if let problem { problemText(problem) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        SettingsEntry(title: access.title, detail: "Verbunden") { Button("Trennen", role: .destructive, action: disconnect) }
+                        if let problem { problemText(problem) }
+                    }
                 } else {
-                    field
-                    if let problem { problemText(problem) }
-                    Button(account.isConnecting ? "Code wird geprüft" : "Verbinden") { asksForConsent = true }
-                        .buttonStyle(.compact)
-                        .disabled(account.isConnecting || !canConnect)
-                        .fullSeparator()
+                    VStack(alignment: .leading, spacing: 8) {
+                        field.frame(minHeight: 44)
+                        if let problem { problemText(problem) }
+                        Button(account.isConnecting ? "Code wird geprüft" : "Verbinden") { asksForConsent = true }
+                            .buttonStyle(.compact)
+                            .disabled(account.isConnecting || !canConnect)
+                    }
                     if account.offersInvitation {
                         Button(usesOwnKey ? "Einladungscode verwenden" : "Eigenen Claude-Schlüssel verwenden") {
                             usesOwnKey.toggle()
@@ -167,7 +184,7 @@ struct CoachSettingsView: View {
             Button("Nicht erlauben", role: .cancel) {}
             Button("Erlauben") { connect() }
         } message: {
-            Text("Stellungen, Züge und Bewertungen deiner Partien und deine Spielstärke gehen dann an \(offered.recipient). Namen sind nicht dabei.")
+            Text("Stellungen, Züge und Bewertungen deiner Partien und deine Spielstärke gehen dann an \(offered.recipient). Namen und Angaben zu deinem Gerät sind nicht dabei.")
         }
     }
 
@@ -191,10 +208,10 @@ struct CoachSettingsView: View {
     private func problemText(_ text: String) -> some View { Text(text).foregroundStyle(Color.inkMuted) }
 
     private func note(_ access: CoachAccess) -> String {
-        let purpose = "Die KI erklärt kniffligere Stellungen, bespricht ganze Partien und beantwortet Fragen zu einzelnen Zügen."
+        let purpose = "Der Coach erklärt damit auch kniffligere Stellungen und beantwortet deine Fragen."
         return switch access {
-        case .invitation: "\(purpose) Mit einem Einladungscode geht das ohne eigenes Konto, mit einer begrenzten Zahl von Antworten am Tag."
-        case .claude: "\(purpose) Dein Schlüssel bleibt in der Keychain dieses Geräts, Anfragen rechnet Anthropic über dein Konto ab."
+        case .invitation: "\(purpose) Der Einladungscode ersetzt ein eigenes Konto, die Zahl der Antworten am Tag ist begrenzt."
+        case .claude: "\(purpose) Dein Schlüssel bleibt auf diesem iPhone, Anfragen rechnet Anthropic über dein Konto ab."
         }
     }
 
@@ -259,6 +276,23 @@ private struct SettingsChoice<Value: Hashable>: View {
         }
         .pickerStyle(.inline)
         .labelsHidden()
+    }
+}
+
+/// Links, worum es geht, rechts die Aktion mit einem Wort.
+private struct SettingsEntry<Action: View>: View {
+    var title: String
+    var detail: String?
+    @ViewBuilder var action: Action
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            RowLabel(title: title, detail: detail).frame(maxWidth: .infinity, alignment: .leading)
+            action.buttonStyle(.compact).fixedSize()
+        }
     }
 }
 
@@ -346,9 +380,4 @@ struct LicensesView: View {
         .navigationTitle("Lizenzen")
         .navigationBarTitleDisplayMode(.inline)
     }
-}
-
-private extension View {
-    /// Knöpfe haben Innenabstand, ohne das begänne die Trennlinie erst an ihrer Beschriftung.
-    func fullSeparator() -> some View { alignmentGuide(.listRowSeparatorLeading) { _ in 0 } }
 }

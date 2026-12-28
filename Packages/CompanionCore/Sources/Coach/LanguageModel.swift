@@ -53,6 +53,10 @@ protocol LanguageModel: Sendable {
 extension HTTPClient {
     /// Übersetzt, was schon vor einer Antwort scheitert, in `CoachError`.
     func sendToCoach(_ request: URLRequest) async throws -> HTTPResponse {
+        // Ohne eigene Angaben schickt iOS App-Name, Systemversion und die Sprachen des Geräts mit. Das hat der Nutzer nicht erlaubt.
+        var request = request
+        request.setValue("coach", forHTTPHeaderField: "user-agent")
+        request.setValue("de", forHTTPHeaderField: "accept-language")
         do {
             return try await send(request)
         } catch let error as URLError {

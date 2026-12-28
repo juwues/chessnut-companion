@@ -17,7 +17,7 @@ final class NearbyTests: UITestCase {
         XCTAssertTrue(app.buttons["Deine Farbe, Weiß"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("110-zwei-iphones")
-        button(app, "Mitspieler einladen").tap()
+        button(app, "Einladen").tap()
         XCTAssertTrue(app.descendants(matching: .any)["einladung"].waitForExistence(timeout: 5))
         shoot("111-einladen")
 
@@ -67,7 +67,7 @@ final class NearbyTests: UITestCase {
         let app = launch("-mitspieler", "-abbruch")
         XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
         app.open(try XCTUnwrap(URL(string: "io.github.juwues.chessnutcompanion://partie?v=1&i=11111111-2222-4333-8444-555555555555&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&f=white")))
-        XCTAssertTrue(app.staticTexts["Verbinde mit deinem Mitspieler"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["iPhones werden verbunden"].waitForExistence(timeout: 5))
         shoot("116-beitreten")
         waitForPiece(app, "e4", "weißer Bauer", timeout: 15)
         waitForStatus(app, "Dein Zug", timeout: 5)
@@ -89,7 +89,7 @@ final class NearbyTests: UITestCase {
         sleep(1)
         shoot("119-hell-ohne-kamera")
         app.buttons["Abbrechen"].tap()
-        button(app, "Mitspieler einladen").tap()
+        button(app, "Einladen").tap()
         XCTAssertTrue(app.descendants(matching: .any)["einladung"].waitForExistence(timeout: 5))
         shoot("120-hell-einladen")
         // Die Farbe ist gelost, der andere geht nach seinem ersten Zug.
@@ -114,6 +114,6 @@ final class NearbyTests: UITestCase {
         start.tap()
         XCTAssertTrue(app.buttons["Zwei iPhones"].waitForExistence(timeout: 5))
         app.buttons["Zwei iPhones"].tap()
-        XCTAssertTrue(button(app, "Mitspieler einladen").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Einladen").waitForExistence(timeout: 5))
     }
 }

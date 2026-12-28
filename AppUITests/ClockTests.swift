@@ -37,7 +37,7 @@ final class ClockTests: UITestCase {
         XCUIDevice.shared.orientation = .portrait
         // Weg für die Ausrichtungssperre.
         button(app, "Mehr").tap()
-        app.buttons["Große Uhr"].tap()
+        app.buttons["Große Schachuhr"].tap()
         XCTAssertTrue(clock(app, "white").waitForExistence(timeout: rotation))
         XCUIDevice.shared.orientation = .landscapeLeft
         XCUIDevice.shared.orientation = .portrait

@@ -37,8 +37,23 @@ struct IntroPicture: View {
         case .coach: CoachPicture()
         case .review: ReviewPicture(isActive: isActive)
         case .together: ClockPicture()
+        case .connect: ConnectPicture()
         case .setup: EmptyView()
         }
+    }
+}
+
+/// Das Brett auf dem Tisch, wie im Fenster, das es sucht: Farbe bekommt es erst verbunden, dann mit seiner echten Stellung.
+private struct ConnectPicture: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let isConnected = model.hub.state.isConnected
+        TableBoard(placement: isConnected ? model.hub.livePlacement ?? .start : .start)
+            .frame(width: 300)
+            .saturation(isConnected ? 1 : 0)
+            .animation(.page, value: isConnected)
+            .padding(.bottom, 40)
     }
 }
 
