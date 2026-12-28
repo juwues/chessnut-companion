@@ -255,7 +255,8 @@ private struct DeviceChoice: View {
     private func tile(_ title: String, usesTwo: Bool, @ViewBuilder picture: () -> some View) -> some View {
         ChoiceTile(isSelected: usesTwoPhones == usesTwo) { usesTwoPhones = usesTwo } content: {
             VStack(spacing: 8) {
-                if showsPicture { HStack(spacing: 8) { picture() }.accessibilityHidden(true) }
+                // Bei sehr großer Schrift braucht der Text den Platz.
+                if showsPicture, !typeSize.isAccessibilitySize { HStack(spacing: 8) { picture() }.accessibilityHidden(true) }
                 Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
             }
             .padding(12)
