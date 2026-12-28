@@ -122,12 +122,14 @@ public enum LocalCoach {
         return CoachMessage(text: CoachText.join([statement, reason(facts, voice)]), annotation: arrow(best, .good))
     }
 
+    private static let smallDifference = "Der Unterschied ist klein und zeigt sich erst einige Züge später."
+
     /// Warum der beste Zug mehr gebracht hätte. Ohne belegbaren Grund steht hier die Folge, nichts Erfundenes.
     static func reason(_ facts: MoveFacts, _ voice: Voice) -> String {
         let reasons = Purpose.advantages(facts, voice)
         guard let best = facts.best.first, !reasons.isEmpty else {
             let before = Int(facts.winBefore.rounded()), after = Int(facts.winAfter.rounded())
-            guard before - after >= 3 else { return "Der Unterschied ist klein und zeigt sich erst einige Züge später." }
+            guard before - after >= 3 else { return smallDifference }
             let whose = voice.isPlayer ? "Deine Gewinnchance" : "Seine Gewinnchance"
             return "Der Vorteil zeigt sich erst einige Züge später. \(whose) wäre bei \(before) % geblieben, jetzt sind es \(after) %."
         }
@@ -274,10 +276,15 @@ public enum LocalCoach {
 
     /// Ein guter, aber nicht bester Zug: Nur bei spürbarem Abstand lohnt der Hinweis auf die Alternative.
     private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove, isHighlight: Bool) -> String {
-        // Bei Highlights steht der bessere Zug samt Grund schon daneben.
-        if isHighlight { return CoachText.join([text, "Es ging aber noch etwas genauer."]) }
-        guard move.winLoss >= 2, let best = facts.best.first, let phrase = MovePhrase(best, in: facts.before) else { return text }
-        return CoachText.join([text, "Noch etwas genauer wäre es gewesen, \(phrase.toInfinitive).", reason(facts, Voice(isPlayer: true))])
+        guard let best = facts.best.first, best != facts.move else { return text }
+        let voice = Voice(isPlayer: true)
+        // Welcher Zug das war, fragt der Nutzer im Gespräch selbst. Was er gebracht hätte, muss er vorher wissen, sonst bleibt „besser“ leer.
+        if isHighlight {
+            let gain = Purpose.advantages(facts, voice).first.map { Purpose.missed($0, voice, variant: MovePhrase.variant(best, of: 2)) }
+            return CoachText.join([text, "Ein anderer Zug wäre aber noch etwas besser gewesen. \(gain ?? smallDifference)"])
+        }
+        guard move.winLoss >= 2, let phrase = MovePhrase(best, in: facts.before) else { return text }
+        return CoachText.join([text, "Noch etwas besser wäre es gewesen, \(phrase.toInfinitive).", reason(facts, voice)])
     }
 
     static func facts(_ ply: Int, _ review: GameReview, _ game: ChessGame) -> MoveFacts? {

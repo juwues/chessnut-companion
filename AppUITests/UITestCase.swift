@@ -116,6 +116,11 @@ class UITestCase: XCTestCase {
         link.tap()
     }
 
+    /// Steht in der Reihe zwischen „Was wäre besser gewesen?“ und „Worauf kommt es jetzt an?“. Welche es ist, hängt davon ab, wie schwach der Zug war.
+    func secondQuestion(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["Was hat mein Gegner jetzt vor?", "Woran hätte ich das erkannt?"])).firstMatch
+    }
+
     /// Vor und zwischen den Fehlern kann eine kleine Verbesserung liegen, das kann von Auswertung zu Auswertung wechseln.
     func goToExercise(_ app: XCUIApplication) {
         let solution = app.buttons["Zeig die Lösung"]
