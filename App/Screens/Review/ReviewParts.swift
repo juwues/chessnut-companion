@@ -160,12 +160,12 @@ struct MoveHeading: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var caption: String {
+    var caption: String {
         if let highlight { return highlight.kind.title }
         return "\(session.record.name(of: move.side)): \(move.judgement.title)"
     }
 
-    private var color: Color {
+    var color: Color {
         highlight?.kind.color ?? move.judgement.color ?? .inkMuted
     }
 }
