@@ -240,7 +240,7 @@ private struct SearchPicture: View {
     var body: some View {
         let isConnected = shown != nil
         ZStack {
-            TableBoard(placement: shown ?? .start).id(isConnected).zIndex(isConnected ? 1 : 0).transition(.page)
+            TableBoard(placement: shown ?? .start).frame(width: 290).id(isConnected).zIndex(isConnected ? 1 : 0).transition(.page)
         }
         .saturation(isConnected ? 1 : 0)
         .opacity(isDimmed ? 0.5 : 1)

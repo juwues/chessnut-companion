@@ -10,12 +10,7 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 16) {
-                    BoardView(placement: placement, bottom: isLive ? .white : shown?.playerSide ?? .white, lastMove: isLive ? nil : shown?.moves.last,
-                              lit: model.hub.litSquares)
-                        .boardFrame()
-                        .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : "Letzte Stellung")
+                    HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
                     VStack(spacing: 8) {
                         BoardStatusRow(alignment: .center, connectTitle: "Physisches Brett verbinden")
                         StoredGamesButton()
@@ -65,14 +60,6 @@ struct HomeView: View {
         .accessibilityHidden(model.isShowingIntro)
     }
 
-    private var shown: GameRecord? { model.games.first }
-    private var isLive: Bool { model.hub.state.isConnected && model.hub.livePlacement != nil }
-
-    private var placement: Placement {
-        if isLive, let live = model.hub.livePlacement { return live }
-        return (try? shown?.game().placement) ?? .start
-    }
-
     private var recentGames: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -94,6 +81,40 @@ struct HomeView: View {
             .panel()
         }
     }
+}
+
+/// Womit es bei der Hauptaktion losgeht: die Stellung der Partie zum Weiterspielen, sonst die Grundstellung.
+/// Mit physischem Brett stattdessen das Brett auf dem Tisch, wie es gerade dasteht.
+private struct HomeBoard: View {
+    var game: GameRecord?
+    /// Kommt erst kurz nach dem Verbinden. Bis dahin bleibt das flache Brett, sonst spränge die Stellung.
+    var live: Placement?
+
+    var body: some View {
+        let placement = (try? game?.game().placement) ?? .start, bottom = game?.playerSide ?? .white
+        ZStack {
+            // Hält die Höhe: Das Brett verbindet sich oft kurz nach dem Start, da darf die Hauptaktion nicht unter dem Finger wegrutschen.
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .containerRelativeFrame(.horizontal) { width, _ in Self.side(width) }
+            if let live {
+                TableBoard(placement: live, bottom: bottom)
+                    // So breit wie die Knöpfe darunter, denn schräg wirkt es kleiner.
+                    .containerRelativeFrame(.horizontal) { width, _ in min(width - 32, Self.side(width) * 1.2) }
+                    .transition(.page)
+            } else {
+                BoardView(placement: placement, bottom: bottom, lastMove: game?.moves.last)
+                    .boardFrame()
+                    .containerRelativeFrame(.horizontal) { width, _ in Self.side(width) }
+                    .transition(.page)
+            }
+        }
+        .animation(.page, value: live == nil)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
+    }
+
+    private static func side(_ width: CGFloat) -> CGFloat { min(width * 0.8, 440) }
 }
 
 /// Wege zu einer neuen Partie, nebeneinander und leiser als die Hauptaktion.

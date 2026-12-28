@@ -15,8 +15,8 @@ from mathutils import Vector
 from PIL import Image
 
 TURN, TILT = math.radians(32), math.radians(38)
-PIXELS = 72  # je Feld: 24 pt bei dreifacher Auflösung
-BOARD, PIECE = (13, 8.6), 2.4  # Bildgrößen in Feldern
+PIXELS = 100  # je Feld, reicht bei dreifacher Auflösung für Felder bis 33 pt
+BOARD, PIECE = (13, 8.6), 3.6  # Bildgrößen in Feldern
 TARGET = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Table"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -282,6 +282,6 @@ for side, paint in (("w", WHITE), ("b", BLACK)):
                 if thing.type in ("MESH", "CURVE"):
                     thing.parent = pivot
             pivot.rotation_euler = (0, 0, TURN + math.radians(-25))
-        bpy.ops.mesh.primitive_circle_add(radius=1.1, vertices=64, fill_type="NGON")
+        bpy.ops.mesh.primitive_circle_add(radius=2.5, vertices=64, fill_type="NGON")
         bpy.context.object.is_shadow_catcher = True
         trim_shadow(shoot(f"table-{side}{kind}", PIECE, PIECE, lift=0.5))

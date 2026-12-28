@@ -2,12 +2,15 @@ import ChessDomain
 import SwiftUI
 
 /// Das Brett, wie es auf dem Tisch steht: schräg von oben, mit stehenden Figuren.
-/// Steht für das physische Brett, das auf dem Bildschirm zeigt `BoardView`.
+/// Steht für das physische Brett, das auf dem Bildschirm zeigt `BoardView`. Füllt die Breite, die es bekommt.
 struct TableBoard: View {
     var placement: Placement
+    var bottom: Side = .white
 
-    /// Breite eines Felds. Dafür sind die Bilder aus `scripts/table-board.py` gerechnet, auch Winkel und Bildgrößen kommen von dort.
-    private static let field = 24.0
+    /// Größen in Feldern. Höher als das Brett, damit auch ein König auf der letzten Reihe ganz zu sehen ist.
+    private static let extent = CGSize(width: 12.1, height: 9.6)
+    /// Bildgrößen in Feldern und Winkel wie in `scripts/table-board.py`.
+    private static let boardImage = CGSize(width: 13, height: 8.6), pieceImage = CGSize(width: 3.6, height: 3.6)
     private static let turn = Angle.degrees(32).radians
     private static let tilt = Angle.degrees(38).radians
 
@@ -16,25 +19,30 @@ struct TableBoard: View {
 
     var body: some View {
         Canvas { context, size in
-            let middle = CGPoint(x: size.width / 2, y: size.height / 2)
-            context.draw(Image("table-board"), at: middle)
+            let field = size.width / Self.extent.width
+            // `x` und `y` in Feldern, gemessen von der Mitte des Bretts.
+            func draw(_ name: String, _ image: CGSize, x: Double, y: Double) {
+                let rect = CGRect(x: size.width / 2 + (x - image.width / 2) * field, y: size.height / 2 + (y - image.height / 2) * field,
+                                  width: image.width * field, height: image.height * field)
+                context.draw(Image(name).interpolation(.high), in: rect)
+            }
+            draw("table-board", Self.boardImage, x: 0, y: 0)
             // Von hinten nach vorn, damit die vorderen Figuren die hinteren verdecken.
-            let pieces = placement.pieces.map { (point: Self.point($0.square), image: Image("table-" + $0.piece.imageName)) }
+            let pieces = placement.pieces.map { (point: Self.point(bottom == .white ? $0.square : $0.square.rotated), name: "table-" + $0.piece.imageName) }
             for piece in pieces.sorted(by: { $0.point.y < $1.point.y }) {
                 // Die Bildmitte liegt ein halbes Feld über dem Fuß der Figur.
-                context.draw(piece.image, at: CGPoint(x: middle.x + piece.point.x, y: middle.y + piece.point.y - Self.field / 2))
+                draw(piece.name, Self.pieceImage, x: piece.point.x, y: piece.point.y - 0.5)
             }
         }
-        // Höher als das Brett, damit auch ein König auf der letzten Reihe ganz zu sehen ist.
-        .frame(width: 13 * Self.field, height: 9.6 * Self.field)
+        .aspectRatio(Self.extent, contentMode: .fit)
         .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
     }
 
-    /// Mitte des Felds, gemessen von der Mitte des Bretts.
+    /// Mitte des Felds in Feldern, gemessen von der Mitte des Bretts.
     private static func point(_ square: Square) -> CGPoint {
         let file = Double(square.file) - 3.5, rank = Double(square.rank) - 3.5
         let right = file * cos(turn) + rank * sin(turn)
         let down = (file * sin(turn) - rank * cos(turn)) * flatness
-        return CGPoint(x: right * field, y: down * field)
+        return CGPoint(x: right, y: down)
     }
 }
