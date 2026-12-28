@@ -88,6 +88,14 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
             == BoardTask("Rochade geht nicht", "Im Schach darfst du nicht rochieren. Stell den König zurück auf e1 und den Turm auf h1."))
     }
 
+    /// König zuerst: Was fehlt, ist der Turm auf seinem neuen Feld, nicht auf dem alten.
+    @Test func castlingStillNeedsTheRook() throws {
+        let game = try #require(ChessGame(fen: "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"))
+        #expect(BoardGuide.task(for: .mismatch(sq("f1", "h1")), game: game) == BoardTask("Turm h1 nach f1", "Dann ist die Rochade fertig. Die Felder leuchten."))
+        #expect(BoardGuide.text(for: .mismatch(sq("a1", "d1")), game: game) == "Zur Rochade fehlt noch der Turm: a1 nach d1")
+        #expect(BoardGuide.task(for: .mismatch(sq("h1")), game: game) == BoardTask("Auf h1 gehört der weiße Turm", "Das Feld leuchtet."))
+    }
+
     @Test func setup() throws {
         let game = try game("e2e4", "e7e5")
         #expect(BoardGuide.setupTask(for: .inSync, on: .start, game: game) == BoardTask("Stell die Figuren auf", "Noch 4 Felder stimmen nicht, sie leuchten."))
