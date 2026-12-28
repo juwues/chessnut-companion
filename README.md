@@ -3,7 +3,7 @@
 iOS-Schach-App auf Deutsch für das Chessnut Go. Du spielst am echten Brett gegen Stockfish oder Maia-3, die LEDs zeigen den Gegnerzug, danach geht die App die Partie mit dir durch.
 
 - Gegner: Stockfish (1320 bis volle Stärke) und Maia-3 (600 bis 2600, zieht wie ein Mensch dieser Stärke)
-- Partien, die du ohne App am Brett gespielt hast, lassen sich laden und auswerten
+- Partien, die du ohne App am Brett gespielt hast, lassen sich importieren und auswerten
 - Ohne Brett ist alles auch auf dem Bildschirm spielbar, verbinden und trennen geht auch mitten in der Partie
 - Auswertung mit Stockfish, auf Wunsch ausführlicher erklärt von einer KI (mit Einladungscode oder eigenem Claude-Schlüssel)
 - Auf Wunsch landen beendete Partien in deinem Lichess-Konto

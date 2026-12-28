@@ -18,7 +18,7 @@ final class ReviewTests: UITestCase {
         sleep(1)
         XCTAssertTrue(app.staticTexts["Details"].exists)
         shoot("08b-auswertung-details")
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         // Es geht sofort mit dem ersten Highlight los.
         let next = app.buttons["Nächstes Highlight"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
@@ -98,10 +98,12 @@ final class ReviewTests: UITestCase {
         shoot("10c-coach-ende")
         app.buttons["Fertig"].tap()
         // Beide Wege öffnen sich zuverlässig und beginnen jedes Mal wieder vorn.
-        for (way, first) in [("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach durchgehen", "Nächstes Highlight"),
-                             ("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach durchgehen", "Nächstes Highlight")] {
-            XCTAssertTrue(app.buttons[way].waitForExistence(timeout: 5))
-            app.buttons[way].tap()
+        for (way, first) in [("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach besprechen", "Nächstes Highlight"),
+                             ("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach besprechen", "Nächstes Highlight")] {
+            let link = app.buttons[way]
+            XCTAssertTrue(link.waitForExistence(timeout: 5))
+            if way == "Vollständige Analyse" { reveal(link, in: app, velocity: .slow) } else { for _ in 0..<4 where !link.isHittable { app.swipeDown() } }
+            link.tap()
             XCTAssertTrue(app.buttons[first].waitForExistence(timeout: 5), way)
             app.navigationBars.buttons.firstMatch.tap()
         }
@@ -111,10 +113,11 @@ final class ReviewTests: UITestCase {
     func testSolveMistakes() throws {
         let app = launch("-falle")
         openReview(app)
-        let outlook = NSPredicate(format: "label CONTAINS 'einen Fehler' AND label CONTAINS 'eine verpasste Chance'")
-        XCTAssertTrue(app.staticTexts.matching(outlook).firstMatch.exists)
+        let coach = app.buttons["Mit dem Coach besprechen"], agenda = coach.value as? String ?? ""
+        XCTAssertTrue(agenda.hasPrefix("Besprochen werden ein Fehler") && agenda.contains("eine verpasste Chance"), agenda)
+        XCTAssertLessThan(coach.frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         shoot("110-fehler-uebersicht")
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         let solution = app.buttons["Zeig die Lösung"], hint = app.buttons["Gib mir einen Tipp"], again = app.buttons["Noch ein Versuch"]
         goToExercise(app)
         XCTAssertFalse(app.buttons["Ab hier weiterspielen"].exists)
@@ -201,7 +204,7 @@ final class ReviewTests: UITestCase {
     func testSolveMistakeOnBoardWithLargeText() throws {
         let app = launch("-falle", "-hell", "-boardMoves", "e2e4", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openReview(app)
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         goToExercise(app)
         sleep(2)
         shoot("122-hell-fehler-suchen")
@@ -219,7 +222,7 @@ final class ReviewTests: UITestCase {
     func testFullAnalysis() throws {
         let app = launch()
         openReview(app)
-        app.buttons["Vollständige Analyse"].tap()
+        openFullAnalysis(app)
         let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Zurück"], home = app.buttons["Zur Partie"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         sleep(1)
@@ -312,7 +315,7 @@ final class ReviewTests: UITestCase {
     func testFullAnalysisWithLargeText() throws {
         let app = launch("-falle", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openReview(app)
-        app.buttons["Vollständige Analyse"].tap()
+        openFullAnalysis(app)
         let next = app.buttons["Nächster Zug"]
         XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
         app.buttons["Erster Zug"].tap()
@@ -336,7 +339,7 @@ final class ReviewTests: UITestCase {
         app.swipeUp()
         sleep(1)
         shoot("41b-hell-uebersicht-gescrollt")
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         burst("42-uebergang")
         sleep(2)
@@ -349,7 +352,7 @@ final class ReviewTests: UITestCase {
         shoot("44-hell-coach-besser")
         XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY - 16)
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Vollständige Analyse"].tap()
+        openFullAnalysis(app)
         XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
         app.buttons["Erster Zug"].tap()
         for _ in 0..<6 { app.buttons["Nächster Zug"].tap() }
@@ -367,7 +370,7 @@ final class ReviewTests: UITestCase {
         shoot("21-hell-uebersicht")
         app.swipeUp()
         shoot("21b-hell-vergleich")
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         sleep(2)
         shoot("22-hell-highlight")
@@ -397,7 +400,7 @@ final class ReviewTests: UITestCase {
 
         app = launch("-tageslimit")
         openReview(app)
-        app.buttons["Mit dem Coach durchgehen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         // Beim Durchgehen lenkt der Ausfall nicht ab, am Ende erklärt er die kurzen Texte.
         let next = app.buttons["Nächstes Highlight"], end = app.buttons["Zum Abschluss"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
@@ -445,7 +448,7 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Unterbrochene Partie gegen den Computer"].exists)
         XCTAssertTrue(app.staticTexts["Zug 2, du bist dran"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["Letzte Stellung"].exists)
-        XCTAssertFalse(app.buttons["Mit dem Coach durchgehen"].exists)
+        XCTAssertFalse(app.buttons["Mit dem Coach besprechen"].exists)
         sleep(1)
         shoot("39-partiedetails-unterbrochen")
         app.buttons["Weiterspielen"].tap()
@@ -494,9 +497,7 @@ final class ReviewTests: UITestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Verloren gegen den Computer"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Weiterspielen"].exists)
-        let coach = app.buttons["Mit dem Coach durchgehen"]
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: coach)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed)
+        waitForReview(app, timeout: 60)
     }
 
     /// Eine beschädigte Datei fällt auf, statt dass die Partie einfach fehlt.

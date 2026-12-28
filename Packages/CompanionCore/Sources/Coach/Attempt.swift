@@ -12,15 +12,16 @@ public struct Attempt: Hashable, Sendable {
 }
 
 extension LocalCoach {
-    /// Was den Nutzer beim Durchgehen erwartet: „Ich zeige dir zwei Fehler und einen starken Zug.“
+    /// Was der Coach mit dem Nutzer bespricht, als Unterzeile seines Knopfs: „Besprochen werden zwei Fehler und ein starker Zug“.
+    /// `nil`, wenn es nichts zu besprechen gibt.
     /// `errors`: alle Fehler der Seite. Sind es mehr als gezeigt werden, sagt der Satz das, sonst widerspräche er der Tabelle darunter.
-    public static func outlook(_ highlights: [Highlight], errors: Int) -> String {
+    public static func agenda(_ highlights: [Highlight], errors: Int) -> String? {
         let hasMore = errors > highlights.count { [.mistake, .missedChance].contains($0.kind) }
         let groups: [(kind: Highlight.Kind, one: String, many: String)] = [
-            (.mistake, hasMore ? "den wichtigsten Fehler" : "einen Fehler", hasMore ? "wichtigsten Fehler" : "Fehler"),
+            (.mistake, hasMore ? "der wichtigste Fehler" : "ein Fehler", hasMore ? "wichtigsten Fehler" : "Fehler"),
             (.missedChance, "eine verpasste Chance", "verpasste Chancen"),
-            (.strength, "einen starken Zug", "starke Züge"),
-            (.refinement, "eine kleine Verbesserung", "kleine Verbesserungen"),
+            (.strength, "ein starker Zug", "starke Züge"),
+            (.refinement, "eine kleinere Verbesserung", "kleinere Verbesserungen"),
         ]
         // Bis zwölf schreibt man Zahlen im Fließtext aus, mehr als sechs Highlights gibt es nie.
         let words = ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs"]
@@ -30,13 +31,45 @@ extension LocalCoach {
             let number = words.indices.contains(count) ? words[count] : "\(count)"
             return count == 1 ? group.one : "\(hasMore && group.kind == .mistake ? "die " : "")\(number) \(group.many)"
         }
-        return parts.isEmpty ? "Mir ist kein Zug aufgefallen, über den wir sprechen müssten." : "Ich zeige dir \(German.list(parts))."
+        guard !parts.isEmpty else { return nil }
+        return "Besprochen \(highlights.count == 1 ? "wird" : "werden") \(German.list(parts))"
+    }
+
+    /// Warum der Coach den Zug anspricht, bevor der Nutzer selbst einen besseren sucht. Verrät weder die Lösung noch, was erst der Tipp sagt.
+    public static func flaw(of ply: Int, in review: GameReview, game: ChessGame) -> String? {
+        guard let facts = facts(ply, review, game) else { return nil }
+        if case .mate(let count) = facts.scoreAfter, (-Motif.longestMate...0).contains(count) {
+            return "Danach kann dein Gegner \(abs(count) <= 1 ? "sofort" : "in \(abs(count)) Zügen") matt setzen."
+        }
+        if case .mate(let count) = facts.scoreBefore, (1...Motif.longestMate).contains(count) {
+            return "Damit lässt du eine Chance gegen den gegnerischen König liegen."
+        }
+        switch facts.loss {
+        case .wins(let kind, _, let isImmediate): return "Danach kann dein Gegner \(German.own("dein", kind, .accusative)) \(isImmediate ? "schlagen" : "gewinnen")."
+        case .fork: return "Danach kann dein Gegner zwei Ziele gleichzeitig angreifen."
+        case .promotes: return "Danach ist ein Bauer deines Gegners nicht mehr aufzuhalten."
+        case .mate, nil: break
+        }
+        switch Motif.find(facts.best, score: facts.scoreBefore, in: facts.before) {
+        case .wins, .fork: return "Damit lässt du dir eine Figur deines Gegners entgehen."
+        case .promotes: return "Damit lässt du eine große Chance liegen."
+        case .mate, nil: return problem(facts, Voice(isPlayer: true)).text
+        }
     }
 
     /// Idee hinter dem besseren Zug, ohne ihn zu nennen (C4, Stufe 2).
     /// `position`: Stellung vor dem Zug samt Vorgeschichte, sonst bliebe ein Zurückschlagen unerkannt.
     public static func idea(for ply: Int, of review: GameReview, in game: ChessGame, position: ChessGame) -> CoachMessage? {
         guard let facts = facts(ply, review, game), !facts.best.isEmpty else { return nil }
+        // Dass die Figur in Gefahr ist, sagt schon `flaw`. Der Tipp verrät, wie man sie rettet.
+        if case .wins(let lost, _, _) = facts.loss {
+            let it = German.pronoun(lost, .accusative)
+            switch Purpose.find(facts.best, score: facts.scoreBefore, in: facts.before) {
+            case .rescues(lost): return CoachMessage(text: "\(German.capitalized(German.own("dein", lost, .nominative))) muss dort weg. Such \(German.pronoun(lost, .dative)) ein sicheres Feld.")
+            case .guards(lost): return CoachMessage(text: "\(German.capitalized(German.own("dein", lost, .nominative))) kann stehen bleiben. Eine andere Figur kann \(it) schützen.")
+            default: break
+            }
+        }
         let line = EngineLine(score: facts.scoreBefore, pv: facts.best.map(\.uci), depth: 0)
         return hints(for: position, evaluation: PositionEvaluation(lines: [line])).set.idea
     }

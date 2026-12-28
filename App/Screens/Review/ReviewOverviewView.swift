@@ -4,7 +4,7 @@ import Coach
 import PlaySession
 import SwiftUI
 
-/// Einstieg in die Auswertung: welche Partie das ist, was der Coach dazu sagt, Vergleich mit dem Gegner, dann einer von zwei Wegen.
+/// Einstieg in die Auswertung: welche Partie das ist, was der Coach dazu sagt, Vergleich mit dem Gegner. Wo es genauer wird, geht es von dort weiter.
 struct ReviewOverviewView: View {
     var session: ReviewSession
     /// Die Partie davor ist vorbei: Von hier geht es nicht zurück, sondern zur Startseite.
@@ -28,6 +28,10 @@ struct ReviewOverviewView: View {
                     ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
                                     ownName: record.name(of: first), otherName: record.name(of: first.opposite),
                                     usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
+                    // Jeder Weg steht bei dem, was er vertieft: das Gespräch beim Coach, die Analyse bei den Zahlen.
+                    if session.state == .done {
+                        NavigationLink("Vollständige Analyse", value: Route.analysis(record.id)).buttonStyle(.secondary).transition(.page)
+                    }
                     GameDetails(record: record)
                 }
             }
@@ -36,7 +40,6 @@ struct ReviewOverviewView: View {
             .padding(.top, 4)
             .animation(.page, value: session.state == .done)
         }
-        .safeAreaBar(edge: .bottom, spacing: 0) { ways }
         .screen()
         .navigationTitle("Partiedetails")
         // Der Titel rollt mit dem Inhalt weg.
@@ -69,7 +72,7 @@ struct ReviewOverviewView: View {
     private var viewpoint: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Der Coach spricht mit").font(.headline)
-            SegmentedChoice(options: Side.allCases, selection: Binding { session.side } set: { session.look(from: $0) }) { record.name(of: $0) }
+            SegmentedChoice(options: Side.allCases, selection: Binding { session.side } set: { session.look(from: $0) }) { record.name(of: $0) } piece: { Piece($0, .king) }
         }
     }
 
@@ -90,8 +93,20 @@ struct ReviewOverviewView: View {
             }
         case .done:
             if let verdict = session.verdict {
-                CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                    CoachParagraphs("\(verdict.text)\n\n\(LocalCoach.outlook(session.highlights, errors: record.review?.stats(for: side).errors ?? 0))")
+                let agenda = LocalCoach.agenda(session.highlights, errors: record.review?.stats(for: side).errors ?? 0)
+                VStack(spacing: 16) {
+                    CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
+                        CoachParagraphs(agenda == nil ? "\(verdict.text)\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : verdict.text)
+                    }
+                    NavigationLink(value: Route.guidedReview(record.id)) {
+                        VStack(spacing: 2) {
+                            Text("Mit dem Coach besprechen")
+                            if let agenda { Text(agenda).font(.subheadline).opacity(0.75) }
+                        }
+                    }
+                    .buttonStyle(.primary)
+                    .accessibilityLabel("Mit dem Coach besprechen")
+                    .accessibilityValue(agenda ?? "")
                 }
                 .background(Color.ground)
                 .compositingGroup()
@@ -124,17 +139,6 @@ struct ReviewOverviewView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private var ways: some View {
-        VStack(spacing: 8) {
-            NavigationLink("Mit dem Coach durchgehen", value: Route.guidedReview(record.id)).buttonStyle(.primary)
-            NavigationLink("Vollständige Analyse", value: Route.analysis(record.id)).buttonStyle(.secondary)
-        }
-        .disabled(session.state != .done)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .bottomBar()
     }
 }
 
@@ -176,7 +180,7 @@ private struct ComparisonTable: View {
         var rows = [
             Row(title: "Genauigkeit", own: percent(own.accuracy), other: percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded(),
                 usual: usual.map { percent($0.accuracy) }),
-            Row(title: "Bester Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded(),
+            Row(title: "Besten Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded(),
                 usual: usual.map { percent($0.bestMoveShare) }),
             Row(title: "Fehler", own: "\(own.errors)", other: "\(other.errors)", lead: Double(other.errors - own.errors),
                 usual: usual.map { $0.errors.formatted(.number.precision(.fractionLength(0...1))) }),

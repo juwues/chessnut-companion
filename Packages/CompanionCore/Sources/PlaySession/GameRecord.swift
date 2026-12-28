@@ -50,13 +50,14 @@ public struct PlayerNames: Codable, Hashable, Sendable {
 
     /// `nil`, wenn kein Name übrig bleibt. Überlange werden gekürzt, sie stehen auch in der Kopfleiste und in Listen.
     public init?(white: String, black: String) {
-        func tidy(_ name: String) -> String? {
-            let short = name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20).trimmingCharacters(in: .whitespaces)
-            return short.isEmpty ? nil : short
-        }
-        self.white = tidy(white)
-        self.black = tidy(black)
+        self.white = Self.tidy(white)
+        self.black = Self.tidy(black)
         if self.white == nil, self.black == nil { return nil }
+    }
+
+    static func tidy(_ name: String) -> String? {
+        let short = name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20).trimmingCharacters(in: .whitespaces)
+        return short.isEmpty ? nil : short
     }
 
     public subscript(side: Side) -> String? { side == .white ? white : black }
@@ -75,7 +76,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var startedAt: Date
     /// Zeitpunkt des letzten Zugs. Fehlt bei Partien aus älteren Fassungen.
     public var lastMoveAt: Date?
-    /// Wer gegen `playerSide` spielt. `nil`: ebenfalls ein Mensch, am selben Brett oder online.
+    /// Wer gegen `playerSide` spielt. `nil`: ebenfalls ein Mensch, am selben Brett, am zweiten iPhone oder online.
     public private(set) var opponent: OpponentConfig?
     /// Aus dieser Sicht erzählt die App die Partie. Hier sitzt immer ein Mensch.
     public private(set) var playerSide: Side
@@ -99,6 +100,8 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     private var setUpOnBoard: Bool?
     /// Fehlt bei Partien, die nicht über Lichess gespielt werden.
     public private(set) var online: OnlineGame?
+    /// Fehlt bei Partien, die nicht an zwei iPhones gespielt werden.
+    public internal(set) var nearby: NearbyGame?
 
     public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig?, playerSide: Side, names: PlayerNames? = nil,
                 startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil,
@@ -150,6 +153,20 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         lichessURL = online.url
     }
 
+    /// Partie an zwei iPhones, aus Sicht dessen, der dieses hier hält.
+    public init(nearby: NearbyGame) {
+        self.init(opponent: nil, playerSide: nearby.side)
+        self.nearby = nearby
+    }
+
+    /// Der andere kommt nicht zurück: Ab jetzt ist es eine Partie zu zweit an diesem iPhone.
+    public mutating func playOnOneDevice(ownName: String) {
+        guard let nearby else { return }
+        let partner = nearby.partnerName ?? ""
+        names = playerSide == .white ? PlayerNames(white: ownName, black: partner) : PlayerNames(white: partner, black: ownName)
+        self.nearby = nil
+    }
+
     /// Zwei Menschen haben ohne App gespielt. Steht am Ende kein Matt oder Patt, bleibt das Ergebnis offen.
     public init(_ recorded: RecordedGame, importedAt: Date) {
         self.init(startedAt: importedAt, opponent: nil, playerSide: .white, startFEN: recorded.startFEN, moves: recorded.moves)
@@ -163,17 +180,20 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     /// Aus dem Brettspeicher kommt nur, was zu Ende gespielt ist, auch wenn das Ergebnis fehlt.
     public var isFinished: Bool { outcome != nil || isImported }
     /// Angefangen, aber nicht zu Ende gespielt.
-    public var isInterrupted: Bool { !isFinished && (!moves.isEmpty || online != nil) }
+    public var isInterrupted: Bool { !isFinished && (!moves.isEmpty || mode.isRemote) }
     public var lastPlayedAt: Date { lastMoveAt ?? startedAt }
 
     /// Zwei Menschen am selben Brett.
-    public var isTwoPlayer: Bool { opponent == nil && online == nil }
+    public var isTwoPlayer: Bool { opponent == nil && online == nil && nearby == nil }
     public func isHuman(_ side: Side) -> Bool { side == playerSide || isTwoPlayer }
+
+    /// Name des Menschen am anderen Gerät, soweit bekannt.
+    public var remoteName: String? { online?.opponentName ?? nearby?.partnerName }
 
     /// Zu zweit schauen beide auf denselben Bildschirm, „Du“ wäre dort nicht eindeutig.
     public func name(of side: Side) -> String {
         if isTwoPlayer { return names?[side] ?? (side == .white ? "Weiß" : "Schwarz") }
-        return side == playerSide ? "Du" : online?.opponentName ?? "Gegner"
+        return side == playerSide ? "Du" : remoteName ?? "Gegner"
     }
 
     /// Richtwert für Erklärungen. Wie stark ein Mensch am selben Brett spielt, weiß die App nicht.
@@ -252,7 +272,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     private func players(of side: Side, _ playerName: String) -> String {
         let owner = handovers?.first?.playerSide ?? playerSide
         let holders = (handovers ?? []).filter { $0.side == side }.map(\.previous) + [isHuman(side) ? nil : opponent]
-        return holders.map { $0?.displayName ?? (side == owner ? playerName : online?.opponentName ?? names?[side] ?? "Mitspieler") }.joined(separator: ", ")
+        return holders.map { $0?.displayName ?? (side == owner ? playerName : remoteName ?? names?[side] ?? "Mitspieler") }.joined(separator: ", ")
     }
 }
 
@@ -286,8 +306,8 @@ extension Collection<GameRecord> {
         return game.placement != placement
     }
 
-    /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen.
-    public var unplayed: [GameRecord] { filter { !$0.isFinished && !$0.isInterrupted } }
+    /// Ohne Zug, etwa weil alle zurückgenommen sind. Daran gibt es nichts fortzusetzen, sobald eine andere Partie beginnt.
+    public var unplayed: [GameRecord] { filter { !$0.isFinished && $0.moves.isEmpty && $0.online == nil } }
 
     /// Lichess-Namen der Freunde, zuletzt herausgeforderte zuerst.
     public var friends: [String] {
