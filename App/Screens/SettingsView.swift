@@ -16,6 +16,14 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker("Vorlesen", selection: $settings.readAloud) {
+                    ForEach(ReadAloud.all.choices, id: \.self) { Text($0.title()).tag($0) }
+                }
+            } footer: {
+                SettingsNote("Liest während der Partie die Züge deines Gegners und die Hinweise des Coachs vor, auch wenn das iPhone stumm ist.")
+            }
+
+            Section {
                 if let name = model.lichess.name {
                     LabeledContent("Angemeldet als", value: name)
                     Toggle("Partien dort speichern", isOn: $settings.uploadsToLichess)
@@ -60,9 +68,8 @@ struct BoardSettingsView: View {
                 Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
                 Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
                 Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
-                Toggle("Züge und Coach vorlesen", isOn: $settings.readsAloud)
             } footer: {
-                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht. Vorgelesen wird am Brett, auch wenn das iPhone stumm ist.")
+                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
             }
         }
     }

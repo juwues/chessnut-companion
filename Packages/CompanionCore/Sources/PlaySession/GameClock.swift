@@ -135,8 +135,14 @@ extension GameClock: Codable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         control = try container.decodeIfPresent(TimeControl.self, forKey: .control)
-        white = .seconds(try container.decode(Double.self, forKey: .white))
-        black = .seconds(try container.decode(Double.self, forKey: .black))
+        white = Self.duration(try container.decode(Double.self, forKey: .white))
+        black = Self.duration(try container.decode(Double.self, forKey: .black))
+    }
+
+    /// Auf Nanosekunden gerundet wie gemessen, sonst weicht die gelesene Uhr um winzige Bruchteile von der gespeicherten ab.
+    private static func duration(_ seconds: Double) -> Duration {
+        let whole = seconds.rounded(.down)
+        return .seconds(whole) + .nanoseconds(Int64(((seconds - whole) * 1_000_000_000).rounded()))
     }
 
     public func encode(to encoder: any Encoder) throws {

@@ -99,7 +99,7 @@ final class TwoPlayerTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Für Weiß"].exists)
         sleep(1)
         shoot("61-hell-zu-zweit-live-coach")
-        XCTAssertLessThanOrEqual(button(app, "Hinweis schließen").frame.maxY, app.buttons["Drehen"].frame.minY)
+        XCTAssertLessThanOrEqual(button(app, "Hinweis schließen").frame.maxY, button(app, "Tipp").frame.minY)
         // Schwarz darf trotzdem sofort ziehen.
         waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
         play(app, "c8", "g4", "schwarzer Läufer")
