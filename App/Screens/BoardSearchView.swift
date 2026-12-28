@@ -189,9 +189,9 @@ struct BoardSearchView: View {
     private var text: String {
         switch search.phase {
         case .searching:
-            isClockRunningOnline ? "Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter." : "Leg dein iPhone neben das Brett. Meist dauert es nur ein paar Sekunden."
+            isClockRunningOnline ? "Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter." : "Leg dein Gerät neben das Brett. Meist dauert es nur ein paar Sekunden."
         case .bluetoothOff: "Schalte es im Kontrollzentrum ein, dann geht die Suche von selbst weiter."
-        case .unauthorized: "Erlaube Bluetooth in den iPhone-Einstellungen, damit die App dein Brett findet."
+        case .unauthorized: "Erlaube Bluetooth in den Einstellungen deines Geräts, damit die App dein Brett findet."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
         // Den Akku meldet das Brett erst etwas später, der Text soll in der kurzen Zeit nicht mehr wechseln.
         case .connected: "Du kannst jetzt darauf spielen."

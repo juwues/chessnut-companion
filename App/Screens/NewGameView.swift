@@ -134,7 +134,8 @@ struct TwoPlayerGameView: View {
     var body: some View {
         @Bindable var settings = model.settings
         NewGameScreen(title: "Zu zweit") {
-            SegmentedChoice(options: [false, true], selection: $settings.usesTwoPhones) { $0 ? "Zwei iPhones" : "Ein iPhone" }
+            // Zwei Startknöpfe nehmen den Platz des Bildes, damit die Liste darüber ohne Rollen zu sehen bleibt.
+            DeviceChoice(usesTwoPhones: $settings.usesTwoPhones, showsPicture: settings.usesTwoPhones || !offersPosition)
             if settings.usesTwoPhones { twoPhones } else { onePhone }
         } bar: {
             if settings.usesTwoPhones {
@@ -174,7 +175,7 @@ struct TwoPlayerGameView: View {
                 BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide, menuNote: "Gilt, wenn du einlädst") { $0.title }
             }
-            Text("Coach und Tipps sind an zwei iPhones aus, sonst hätte einer von euch einen Vorteil. Auswerten könnt ihr danach beide.")
+            Text("Coach und Tipps sind dabei aus, sonst hätte einer von euch einen Vorteil. Auswerten könnt ihr danach beide.")
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -226,6 +227,47 @@ struct TwoPlayerGameView: View {
         .padding(.vertical, 10)
         .outlined()
     }
+}
+
+/// Sitzen beide vor einem Bildschirm oder jeder vor seinem? Im Bild ist jeder Rahmen ein Gerät.
+private struct DeviceChoice: View {
+    @Binding var usesTwoPhones: Bool
+    var showsPicture: Bool
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            tile("Zusammen an diesem Gerät", usesTwo: false) { device { king(.white); king(.black) } }
+            tile("Jeder am eigenen Gerät", usesTwo: true) {
+                device { king(.white) }
+                device { king(.black) }
+            }
+        }
+        // Beide gleich hoch, auch wenn ein Text eine Zeile mehr braucht.
+        .fixedSize(horizontal: false, vertical: true)
+        .sensoryFeedback(.selection, trigger: usesTwoPhones)
+    }
+
+    private func tile(_ title: String, usesTwo: Bool, @ViewBuilder picture: () -> some View) -> some View {
+        ChoiceTile(isSelected: usesTwoPhones == usesTwo) { usesTwoPhones = usesTwo } content: {
+            VStack(spacing: 8) {
+                if showsPicture { HStack(spacing: 8) { picture() }.accessibilityHidden(true) }
+                Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+        }
+    }
+
+    private func device(@ViewBuilder kings: () -> some View) -> some View {
+        HStack(spacing: 2) { kings() }
+            .padding(4)
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.inkMuted, lineWidth: 1.5) }
+    }
+
+    private func king(_ side: Side) -> some View { PieceTile(piece: Piece(side, .king), size: 24) }
 }
 
 private struct NameField: View {
