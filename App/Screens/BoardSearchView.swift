@@ -40,6 +40,8 @@ struct ConnectBoardButton: View {
 /// damit sich nichts aus Versehen trennt.
 struct ConnectedBoardMenu<Label: View>: View {
     var name: String
+    /// Was das Trennen hier bedeutet: Vor einer Partie geht es in der App weiter, sonst zählt, dass nichts verloren ist.
+    var note = "Kann jederzeit wieder verbunden werden"
     @ViewBuilder var label: Label
 
     @Environment(AppModel.self) private var model
@@ -49,7 +51,7 @@ struct ConnectedBoardMenu<Label: View>: View {
             Section(name) {
                 Button { model.disconnectBoard() } label: {
                     Text("Brett trennen")
-                    Text("bis du es wieder verbindest")
+                    Text(note)
                 }
             }
         } label: { label }
@@ -66,7 +68,7 @@ struct BoardRow: View {
 
     var body: some View {
         if case .connected(let name) = model.hub.state {
-            ConnectedBoardMenu(name: name) {
+            ConnectedBoardMenu(name: name, note: "und in der App spielen") {
                 line {
                     HStack(spacing: 6) {
                         ConnectedLabel("Verbunden")

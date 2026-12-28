@@ -141,7 +141,7 @@ struct GameView: View {
     /// So breit wie Überschrift und Knöpfe. Kleiner nur, damit beide Wege ohne Rollen zu sehen sind und der Coach darunter mit
     /// seinen ersten Zeilen hervorschaut.
     private var finalBoardWidth: CGFloat {
-        let room = viewport.height - headlineHeight - nextStepsHeight - 44 - (hasAfterword ? 80 : 0)
+        let room = viewport.height - headlineHeight - nextStepsHeight - 32 - (hasAfterword ? 80 : 0)
         return min(viewport.width - 32, max(fullWidth * 0.5, room))
     }
 
@@ -151,7 +151,8 @@ struct GameView: View {
             VStack(spacing: 8) {
                 VStack(spacing: 8) {
                     if showsHeadline {
-                        headline.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeadline = $0 }
+                        // Titel und Satz gehören zusammen, darunter beginnt etwas Neues.
+                        headline.padding(.bottom, 16).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeadline = $0 }
                             // Beim Schließen des Coachs gleitet das Brett nach unten, sie muss mit. Beim Öffnen rückt beides sofort hoch.
                             .animation(reduceMotion || session.talk != nil ? nil : .page, value: session.talk == nil)
                     }
@@ -172,11 +173,9 @@ struct GameView: View {
                     .boardFrame()
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
-                    // Ergebnis und Satz gehören zusammen, das Brett ist etwas Eigenes.
-                    .padding(.top, session.isEnded ? 8 : 0)
                     .animation(reduceMotion ? nil : .page, value: boardWidth)
                 if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16) }
-                below.padding(.horizontal, 16).padding(.top, 4)
+                below.padding(.horizontal, 16).padding(.top, session.isEnded ? 8 : 4)
             }
             .padding(.vertical, 4)
             // Samt Abstand, sonst rollt die Überschrift ein Stück unter die Kopfleiste und wird unscharf.
@@ -399,11 +398,14 @@ struct GameView: View {
                 } else if showsClockHint {
                     clockHint
                 }
-                Group {
-                    if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
-                    if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
+                // Eine leere Gruppe bekäme im Stapel trotzdem ihren Abstand.
+                if session.remote != nil {
+                    Group {
+                        if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
+                        if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                 CoachPanel(session: session, reminder: reminder)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")

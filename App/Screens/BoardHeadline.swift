@@ -13,15 +13,16 @@ struct BoardHeadline: View {
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
 
     var body: some View {
+        // Ohne Abstand zwischen Titel und Satz: Die große Zeile bringt selbst genug Luft mit.
         ZStack(alignment: .bottomLeading) {
             if reservesSpace {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 0) {
                     line("Bauer\nnach")
                     Text("Zuletzt").font(.title3)
                 }
                 .hidden()
             }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 0) {
                 line(title)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier(isTask ? "brettanweisung" : "status")
