@@ -114,6 +114,6 @@ struct RootView: View {
         // Die Kamera-App hat eine Einladung gescannt.
         .onOpenURL { model.joinNearby($0) }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
-        .sheet(isPresented: $model.isShowingLichessGames) { LichessGamesView() }
+        .sheet(item: $model.importPlatform) { AccountGamesView(platform: $0) }
     }
 }
