@@ -45,7 +45,8 @@ extension GameRecord {
         switch outcome {
         case .win(_, .checkmate): "Matt \(after)"
         case .win(_, .timeout): "Zeit \(after) abgelaufen"
-        case .win(let side, .resignation) where isYou(side.opposite): "\(after.prefix(1).uppercased())\(after.dropFirst()) aufgegeben"
+        case .win(let side, .resignation) where isYou(side.opposite): "\(after.capitalizedStart) aufgegeben"
+        case .draw(.agreement): "\(after.capitalizedStart) vereinbart"
         default: resultText
         }
     }
@@ -82,4 +83,8 @@ extension GameRecord {
         let words = ["zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
         return words.indices.contains(count - 2) ? words[count - 2] : "\(count)"
     }
+}
+
+extension String {
+    fileprivate var capitalizedStart: String { prefix(1).uppercased() + dropFirst() }
 }

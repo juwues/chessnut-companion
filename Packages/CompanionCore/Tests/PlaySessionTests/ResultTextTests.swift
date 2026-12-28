@@ -46,6 +46,7 @@ import Testing
         #expect(try record(.win(.white, .resignation)).endingText == "Dein Gegner hat nach zwei Zügen aufgegeben")
         #expect(try record(.win(.white, .resignation), opponent: nil).endingText == "Schwarz hat nach zwei Zügen aufgegeben")
         #expect(try record(.draw(.stalemate), plies: 80).endingText == "Patt nach 40 Zügen")
+        #expect(try record(.draw(.agreement)).endingText == "Nach zwei Zügen vereinbart")
         #expect(try record(nil).endingText == nil)
     }
 
