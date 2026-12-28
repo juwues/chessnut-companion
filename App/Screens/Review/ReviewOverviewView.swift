@@ -4,7 +4,7 @@ import Coach
 import PlaySession
 import SwiftUI
 
-/// Einstieg in die Auswertung: Fazit, Vergleich mit dem Gegner, dann einer von zwei Wegen.
+/// Einstieg in die Auswertung: welche Partie das ist, was der Coach dazu sagt, Vergleich mit dem Gegner, dann einer von zwei Wegen.
 struct ReviewOverviewView: View {
     var session: ReviewSession
     @Environment(AppModel.self) private var model
@@ -17,9 +17,9 @@ struct ReviewOverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                identity
                 if record.isTwoPlayer { viewpoint }
                 statement
-                if record.isImported { boardNote }
                 if let review = record.review {
                     // Zu zweit bleibt Weiß links, sonst tauschten beim Umschalten die Spalten.
                     let first = record.isTwoPlayer ? .white : side
@@ -34,11 +34,23 @@ struct ReviewOverviewView: View {
         }
         .safeAreaBar(edge: .bottom, spacing: 0) { ways }
         .screen()
-        .navigationTitle("Auswertung")
+        .navigationTitle("Partiedetails")
         // Der Titel rollt mit dem Inhalt weg.
         .navigationBarTitleDisplayMode(.large)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { share } }
         .onAppear { session.startReview() }
+    }
+
+    /// Steht vom ersten Moment an da, auch solange der Coach noch rechnet.
+    private var identity: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(record.resultTitle).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                if let text = record.resultText { Text(text).foregroundStyle(Color.inkMuted) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if record.isImported { boardNote }
+        }
     }
 
     /// Zu zweit gehört die Auswertung beiden. „Du“ meint in allen Texten, wer hier gewählt ist.
@@ -53,24 +65,21 @@ struct ReviewOverviewView: View {
         switch session.state {
         case .idle, .running:
             let progress = if case .running(let value) = session.state { value } else { 0.0 }
-            CoachBubble(style: .large, mood: .thinking, title: result) {
-                Text("Ich sehe mir jeden Zug an. Das dauert nur einen Moment.").fixedSize(horizontal: false, vertical: true)
+            CoachBubble(style: .large, mood: .thinking, title: "Ich sehe mir jeden Zug an") {
+                Text("Das dauert nur einen Moment.").fixedSize(horizontal: false, vertical: true)
                 ProgressView(value: progress).tint(Color.active).accessibilityLabel("Fortschritt")
             }
             .transition(.page)
             .onAppear { hasSeenAnalysis = true }
         case .failed:
-            CoachBubble(style: .large, mood: .concerned, title: result) {
+            CoachBubble(style: .large, mood: .concerned, title: "Das hat nicht geklappt") {
                 Text("Die Auswertung ist abgebrochen.")
                 Button("Noch einmal") { session.startReview() }.buttonStyle(.compact)
             }
         case .done:
             if let verdict = session.verdict {
-                VStack(alignment: .leading, spacing: 12) {
-                    CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                        CoachParagraphs("\(verdict.text)\n\n\(LocalCoach.outlook(session.highlights, errors: record.review?.stats(for: side).errors ?? 0))")
-                    }
-                    Text(result).font(.subheadline).foregroundStyle(Color.inkMuted)
+                CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
+                    CoachParagraphs("\(verdict.text)\n\n\(LocalCoach.outlook(session.highlights, errors: record.review?.stats(for: side).errors ?? 0))")
                 }
                 .background(Color.ground)
                 .compositingGroup()
@@ -78,11 +87,6 @@ struct ReviewOverviewView: View {
                 .transition(.page)
             }
         }
-    }
-
-    private var result: String {
-        guard let outcome = record.outcome else { return record.isImported ? "Ergebnis offen" : "Partie" }
-        return [outcome.title(for: side), record.resultText].compactMap(\.self).joined(separator: ": ")
     }
 
     private var lichessURL: URL? { record.lichessURL ?? model.gameLibrary[record.id]?.lichessURL }

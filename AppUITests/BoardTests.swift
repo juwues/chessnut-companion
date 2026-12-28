@@ -201,13 +201,15 @@ final class BoardTests: UITestCase {
         let guided = app.buttons["Mit dem Coach durchgehen"]
         XCTAssertTrue(guided.waitForExistence(timeout: 10))
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        XCTAssertTrue(app.staticTexts["Ergebnis offen"].exists)
         let enter = app.buttons["Ergebnis eintragen"]
         XCTAssertTrue(enter.exists)
         sleep(1)
         shoot("83-ergebnis-offen")
         enter.tap()
         app.buttons["Weiß gewinnt"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Gewonnen: Die Partie endete nach'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Weiß gewinnt"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Die Partie endete nach'")).firstMatch.exists)
         sleep(1)
         shoot("84-ergebnis-eingetragen")
         app.navigationBars.buttons.firstMatch.tap()

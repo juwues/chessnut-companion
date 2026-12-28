@@ -108,6 +108,6 @@ struct GameLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityHint(record.isInterrupted ? "Partie fortsetzen" : "Auswertung öffnen")
+        .accessibilityHint(record.isInterrupted ? "Partie fortsetzen" : "Partiedetails öffnen")
     }
 }

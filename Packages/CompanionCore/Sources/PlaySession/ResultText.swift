@@ -1,6 +1,18 @@
 import ChessDomain
 
 extension GameRecord {
+    /// Welche Partie das ist, in einer Zeile: „Verloren gegen den Computer“. Zu zweit aus keiner der beiden Sichten.
+    public var resultTitle: String {
+        guard let outcome else { return "Ergebnis offen" }
+        guard isTwoPlayer else {
+            let result = outcome.winner.map { $0 == playerSide ? "Gewonnen" : "Verloren" } ?? "Remis"
+            return "\(result) gegen \(online?.opponentName ?? "den Computer")"
+        }
+        guard let winner = outcome.winner else { return names == nil ? "Remis" : "Remis zwischen \(name(of: .white)) und \(name(of: .black))" }
+        // „Weiß gewinnt gegen Schwarz“ sagt nichts Neues.
+        return names == nil ? "\(name(of: winner)) gewinnt" : "\(name(of: winner)) gewinnt gegen \(name(of: winner.opposite))"
+    }
+
     /// Wie die Partie ausging, als ganzer Satz ohne Punkt: „Du hast nach einem Zug aufgegeben“.
     /// Ein Stichwort wie „Aufgabe“ liest sich neben dem Ergebnis wie eine Übungsaufgabe.
     public var resultText: String? {
@@ -26,15 +38,12 @@ extension GameRecord {
     private func isYou(_ side: Side) -> Bool { !isTwoPlayer && side == playerSide }
 
     /// Mit dem passenden Hilfsverb, weil „du“ anders gebeugt wird.
-    private func subject(_ side: Side) -> String { isYou(side) ? "Du hast" : "\(opponentName ?? name(of: side)) hat" }
+    private func subject(_ side: Side) -> String { isYou(side) ? "Du hast" : "\(isTwoPlayer ? name(of: side) : "Dein Gegner") hat" }
 
     private func time(of side: Side) -> String {
         if isYou(side) { return "Deine Zeit" }
-        return isTwoPlayer || online != nil ? "Die Zeit von \(name(of: side))" : "Die Zeit deines Gegners"
+        return isTwoPlayer ? "Die Zeit von \(name(of: side))" : "Die Zeit deines Gegners"
     }
-
-    /// Im Satz braucht der Computer ein Fürwort. Alle anderen haben einen Namen.
-    private var opponentName: String? { opponent == nil ? nil : "Dein Gegner" }
 
     /// Bis zwölf schreibt man Zahlen im Fließtext aus.
     private static func inWords(_ count: Int) -> String {

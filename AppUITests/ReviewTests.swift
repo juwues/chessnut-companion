@@ -7,6 +7,12 @@ final class ReviewTests: UITestCase {
     func testGuidedReview() throws {
         let app = launch()
         openReview(app)
+        // Erst welche Partie das ist, dann spricht der Coach.
+        XCTAssertTrue(app.navigationBars["Partiedetails"].exists)
+        let title = app.staticTexts["Verloren gegen den Computer"], text = app.staticTexts["Dein Gegner hat dich in 17 Zügen mattgesetzt"]
+        XCTAssertTrue(title.exists)
+        XCTAssertLessThan(title.frame.maxY, text.frame.minY)
+        XCTAssertLessThan(text.frame.maxY, app.otherElements["Coach"].firstMatch.frame.minY)
         shoot("08-auswertung-uebersicht")
         app.swipeUp()
         sleep(1)
