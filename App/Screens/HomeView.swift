@@ -241,7 +241,8 @@ struct GameRow: View {
                     if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
                 }
                 if let recognition { Text(recognition).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-                Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                // Umbrochen wird nur zwischen den Angaben, nicht zwischen „Elo“ und der Zahl.
+                Text(details.map { $0.replacing(" ", with: "\u{00A0}") }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -250,7 +251,7 @@ struct GameRow: View {
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([record.title, record.spokenMark, result ?? missingResult, recognition, detail].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel(([record.title, record.spokenMark, result ?? missingResult, recognition].compactMap(\.self) + details).joined(separator: ", "))
     }
 
     private var recognition: String? { model.progress[record.id]?.recognition(in: record) }
@@ -265,11 +266,11 @@ struct GameRow: View {
         return record.online == nil ? "Unterbrochen" : "Offen"
     }
 
-    private var detail: String {
+    private var details: [String] {
         let date = record.lastPlayedAt.formatted(.dateTime.day().month(.abbreviated))
         let count = (record.moves.count + 1) / 2
         let moves = "\(count) \(count == 1 ? "Zug" : "Züge")"
         // Den Gegner nennt der Titel in Worten, die Zahl steht nur leise dabei.
-        return [date, moves, record.opponent?.elo.map { "Elo \($0)" }].compactMap(\.self).joined(separator: ", ")
+        return [date, moves, record.opponent?.elo.map { "Elo \($0)" }].compactMap(\.self)
     }
 }
