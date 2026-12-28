@@ -45,12 +45,32 @@ extension Placement {
     /// Ob die Figuren um 180° gedreht zur Beschriftung stehen, geschätzt an den Bauern: Weiße kommen von unten, schwarze von oben.
     /// `nil`, wenn sie zu wenig verraten.
     public var isUpsideDown: Bool? {
-        func height(_ side: Side) -> Double? {
-            let ranks = pieces.filter { $0.piece == Piece(side, .pawn) }.map(\.square.rank)
-            return ranks.count < 2 ? nil : Double(ranks.reduce(0, +)) / Double(ranks.count)
-        }
-        guard let white = height(.white), let black = height(.black), abs(white - black) >= 1 else { return nil }
-        return white > black
+        guard let gap = pawnGap, abs(gap) >= 1 else { return nil }
+        return gap < 0
+    }
+
+    /// Die Bauern lassen keinen vernünftigen Zweifel. Je weniger es sind, desto weiter müssen sie auseinanderstehen.
+    public var showsDirection: Bool {
+        guard let gap = pawnGap else { return false }
+        let fewest = Side.allCases.map { pawnRanks($0).count }.min() ?? 0
+        return abs(gap) * Double(fewest) >= 6
+    }
+
+    /// Umgedreht begänne eine andere, ebenso mögliche Partie, und die Bauern klären nicht, welche gemeint ist.
+    /// Ohne Bauern ist es gleich, wie herum gespielt wird.
+    public var couldBeTurned: Bool {
+        guard !showsDirection, Side.allCases.contains(where: { !pawnRanks($0).isEmpty }) else { return false }
+        return (try? rotated.startableGames()) != nil
+    }
+
+    private func pawnRanks(_ side: Side) -> [Int] { pieces.filter { $0.piece == Piece(side, .pawn) }.map(\.square.rank) }
+
+    /// So viele Reihen stehen die schwarzen Bauern im Mittel über den weißen. `nil` bei weniger als zwei auf einer Seite.
+    private var pawnGap: Double? {
+        let ranks = [Side.black, .white].map(pawnRanks)
+        guard ranks.allSatisfy({ $0.count >= 2 }) else { return nil }
+        let heights = ranks.map { Double($0.reduce(0, +)) / Double($0.count) }
+        return heights[0] - heights[1]
     }
 }
 
