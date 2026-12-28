@@ -139,7 +139,7 @@ struct GameView: View {
     /// So breit wie Überschrift und Knöpfe. Kleiner nur, damit beide Wege ohne Rollen zu sehen sind und der Coach darunter mit
     /// seinen ersten Zeilen hervorschaut.
     private var finalBoardWidth: CGFloat {
-        let room = viewport.height - headlineHeight - nextStepsHeight - 36 - (hasAfterword ? 88 : 0)
+        let room = viewport.height - headlineHeight - nextStepsHeight - 44 - (hasAfterword ? 88 : 0)
         return min(viewport.width - 32, max(fullWidth * 0.5, room))
     }
 
@@ -162,7 +162,6 @@ struct GameView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .id("top")
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
                           checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
                           legalMoves: legalMoves,
@@ -171,11 +170,15 @@ struct GameView: View {
                     .boardFrame()
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
+                    // Ergebnis und Satz gehören zusammen, das Brett ist etwas Eigenes.
+                    .padding(.top, session.isEnded ? 8 : 0)
                     .animation(reduceMotion ? nil : .page, value: boardWidth)
                 if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16) }
                 below.padding(.horizontal, 16).padding(.top, 4)
             }
             .padding(.vertical, 4)
+            // Samt Abstand, sonst rollt die Überschrift ein Stück unter die Kopfleiste und wird unscharf.
+            .id("top")
             .animation(reduceMotion ? nil : .page, value: session.isEnded)
         }
         .scrollBounceBehavior(.basedOnSize)
