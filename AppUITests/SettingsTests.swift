@@ -9,6 +9,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Vorlesen").exists)
         shoot("11-einstellungen")
         openSettingsPage(app, "Computer-Gegner")
         XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
@@ -118,6 +119,10 @@ final class SettingsTests: UITestCase {
             // Der Coach nimmt seine Miene erst kurz nach dem Erscheinen an.
             sleep(1)
             shoot("20-galerie-\(name)")
+            let action = app.buttons["Hauptaktion"]
+            for _ in 0..<5 where !action.isHittable { app.swipeUp(velocity: .slow) }
+            sleep(1)
+            shoot("20-galerie-\(name)-zuege")
             app.swipeUp(velocity: .slow)
             app.swipeUp(velocity: .slow)
             XCTAssertTrue(app.switches["Schalter an"].exists)

@@ -62,6 +62,14 @@ import Testing
         #expect(loaded.reading(.white, now: at(500)) == .seconds(570))
     }
 
+    /// Gemessen wird in Nanosekunden, und keine davon darf beim Lesen kippen.
+    @Test func savingKeepsEveryNanosecond() throws {
+        for used in stride(from: 1, to: 9_000_000_000_000, by: 4_321_987_653) as StrideTo<Int64> {
+            let clock = GameClock(white: .nanoseconds(used), black: .nanoseconds(used / 1_000_003))
+            #expect(try JSONDecoder().decode(GameClock.self, from: JSONEncoder().encode(clock)) == clock)
+        }
+    }
+
     @Test func lowTimeDependsOnTheLimit() {
         var clock = GameClock(control: TimeControl(minutes: 5))
         clock.run(.white, now: start)

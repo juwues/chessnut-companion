@@ -208,9 +208,7 @@ struct GameView: View {
                     }
                     // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
                     if !session.isEnded { Button("Große Uhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
-                    if session.isEnded || session.phase == .settingUp {
-                        Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
-                    }
+                    Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
                     if !session.isEnded, session.online == nil {
                         Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
                             .disabled(session.game.moves.isEmpty)
@@ -279,20 +277,8 @@ struct GameView: View {
 
     /// `nil`, solange nichts vorgelesen wird. Beim Aufbauen hat der letzte Zug noch nichts zu bedeuten.
     private var narration: Narration? {
-        model.isReadingAloud && session.phase != .settingUp && !model.hub.isSettingUp ? session.narration : nil
-    }
-
-    /// Der Schalter steht auch in den Einstellungen und weicht deshalb dem Coach, dem Hinweis auf die Uhr, dem Aufstellen und sehr großer Schrift.
-    private var offersReadAloud: Bool {
-        model.isAtBoard && !session.isEnded && session.talk == nil && !showsClockHint && session.phase != .settingUp && !model.hub.isSettingUp && !typeSize.isAccessibilitySize
-    }
-
-    private var readAloud: some View {
-        @Bindable var settings = model.settings
-        return Toggle(session.online == nil ? "Züge und Coach vorlesen" : "Züge vorlesen", isOn: $settings.readsAloud)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .panel()
+        let parts = model.settings.readAloud.intersection(session.readable)
+        return !parts.isEmpty && session.phase != .settingUp && !model.hub.isSettingUp ? session.narration.only(parts) : nil
     }
 
     // MARK: - Spieler
@@ -399,7 +385,6 @@ struct GameView: View {
                     .id("coach")
             }
             moves
-            if offersReadAloud { readAloud }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
@@ -575,7 +560,7 @@ struct GameView: View {
             if session.hasCoach {
                 tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
             }
-            tool("Drehen", "arrow.up.arrow.down", isEnabled: true) { isFlipped.toggle() }
+            if !session.readable.isEmpty { readAloud }
         }
         .animation(.easeOut(duration: 0.15), value: coachOffersTakeBack)
         // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
@@ -583,6 +568,13 @@ struct GameView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .bottomBar()
+    }
+
+    private var readAloud: some View {
+        let settings = model.settings, offered = session.readable
+        let selection = Binding { settings.readAloud.intersection(offered) } set: { settings.readAloud = settings.readAloud.choosing($0, of: offered) }
+        return ToolMenu(title: "Vorlesen", symbol: selection.wrappedValue.isEmpty ? "speaker.slash" : "speaker.wave.2",
+                        options: offered.choices, selection: selection) { $0.title(of: offered) }
     }
 
     private var coachOffersTakeBack: Bool { isTalkOpen && session.talk?.kind == .mistake }

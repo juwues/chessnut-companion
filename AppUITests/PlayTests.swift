@@ -14,10 +14,20 @@ final class PlayTests: UITestCase {
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "e2")
+        // Vorlesen geht auch ohne Brett.
+        XCTAssertEqual(app.buttons["Vorlesen"].value as? String, "Nichts")
         shoot("03-figur-gewaehlt")
         tapSquare(app, "e4")
         waitForPiece(app, "e4", "weißer Bauer")
         waitForStatus(app, "Dein Zug")
+        // Schwarz unten und wieder zurück.
+        let corner = app.descendants(matching: .any)["feld-a1"], home = corner.frame
+        for isBack in [false, true] {
+            button(app, "Mehr").tap()
+            button(app, "Brett drehen").tap()
+            let turned = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { (corner.frame == home) == isBack } }, evaluatedWith: nil)
+            wait(for: [turned], timeout: 5)
+        }
         button(app, "Tipp").tap()
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         button(app, "Mehr verraten").tap()
@@ -63,7 +73,7 @@ final class PlayTests: UITestCase {
         shoot("23-live-coach-offen")
         // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
         XCTAssertGreaterThanOrEqual(app.staticTexts["Gegner"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
-        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, app.buttons["Drehen"].frame.minY)
+        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
         // Zurücknehmen bietet jetzt der Coach an, nicht noch einmal die Leiste.
         XCTAssertTrue(app.buttons["Zug zurücknehmen"].exists)
         XCTAssertTrue(app.buttons["Zurücknehmen"].waitForNonExistence(timeout: 2))
