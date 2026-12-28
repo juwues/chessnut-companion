@@ -108,6 +108,9 @@ struct RootView: View {
         } message: {
             Text("Vielleicht ist auf dem iPhone kein Platz mehr frei. Die App versucht es später noch einmal.")
         }
+        .sheet(item: $model.pairing, onDismiss: { model.stopPairing() }) { NearbyPairingView(pairing: $0) }
+        // Die Kamera-App hat eine Einladung gescannt.
+        .onOpenURL { model.joinNearby($0) }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
         .sheet(isPresented: $model.isShowingLichessGames) { LichessGamesView() }
     }

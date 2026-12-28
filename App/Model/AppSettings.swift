@@ -10,8 +10,8 @@ enum SideChoice: String, CaseIterable, Codable {
     case alternating
     case white, black, random
 
-    /// Bei Lichess lost der Server, einen Wechsel kennt er nicht.
-    static let online: [SideChoice] = [.random, .white, .black]
+    /// Gegen einen Menschen am anderen Gerät. Bei Lichess lost der Server, einen Wechsel kennt er nicht.
+    static let remote: [SideChoice] = [.random, .white, .black]
 
     var title: String {
         switch self {
@@ -81,6 +81,9 @@ final class AppSettings: Observable {
     @Setting("two.ownName") var ownName = ""
     @Setting("two.partnerName") var partnerName = ""
     @Setting("two.side") var sideForTwo = Side.white
+    /// Zu zweit an zwei iPhones, und die Farbe dessen, der dazu einlädt.
+    @Setting("two.phones") var usesTwoPhones = false
+    @Setting("two.invitingSide") var invitingSide = SideChoice.random
     @Setting("game.pace") var opponentPace = OpponentPace.natural
     /// Schachuhr für neue Partien, `nil` ohne Limit.
     @Setting("game.timeControl") var timeControl: TimeControl? = nil

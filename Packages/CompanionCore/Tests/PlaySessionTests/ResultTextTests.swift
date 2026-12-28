@@ -76,6 +76,16 @@ import Testing
         #expect(record.standText == "Zug 1, dein Gegner ist dran")
     }
 
+    @Test func interruptedGameAtTwoPhonesNamesThePartner() throws {
+        let invitation = NearbyInvitation(hostSide: .white)
+        var record = GameRecord(nearby: NearbyGame(invitation: invitation, isHost: false, partnerName: "Anna"))
+        record.moves = [try #require(ChessMove(uci: "e2e4")), try #require(ChessMove(uci: "e7e5"))]
+        #expect(record.resultTitle == "Unterbrochene Partie gegen Anna")
+        #expect(record.standText == "Zug 2, dein Gegner ist dran")
+        record = GameRecord(nearby: NearbyGame(invitation: invitation, isHost: false, partnerName: nil))
+        #expect(record.resultTitle == "Unterbrochene Partie gegen deinen Mitspieler")
+    }
+
     /// Zu zweit gilt der Titel für beide, egal, mit wem der Coach gerade spricht.
     @Test func titleForTwoIsNeutral() throws {
         #expect(try record(.win(.black, .resignation), opponent: nil).resultTitle == "Schwarz gewinnt")

@@ -186,11 +186,11 @@ extension GameRecord {
     var progress: String {
         let move = "Zug \(moves.count / 2 + 1)"
         if opponent != nil { return "\(move) gegen Computer" }
-        return online.map { "\(move) gegen \($0.opponentName)" } ?? "\(move) zu zweit"
+        return remoteName.map { "\(move) gegen \($0)" } ?? "\(move) zu zweit"
     }
 
     /// So heißt die Partie in Listen. Woher sie kommt, zeigt `GameMark`.
-    var title: String { online?.opponentName ?? opponent?.title ?? (names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
+    var title: String { remoteName ?? opponent?.title ?? (names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
 
     var kind: GameKind { online != nil ? .online : opponent != nil ? .computer : .twoPlayer }
 
@@ -203,7 +203,7 @@ extension GameRecord {
         return switch kind {
         case .computer: "Computer"
         case .online: "online"
-        case .twoPlayer: names == nil ? nil : "zu zweit"
+        case .twoPlayer: names == nil && remoteName == nil ? nil : "zu zweit"
         }
     }
 
@@ -263,6 +263,57 @@ extension OnlineLobby.Notice {
         case "rated": "Eine gewertete Partie wäre lieber."
         case "casual": "Eine ungewertete Partie wäre lieber."
         default: nil
+        }
+    }
+}
+
+extension RemoteOffer {
+    func text(from name: String) -> String {
+        switch self {
+        case .draw: "\(name) bietet Remis an"
+        case .takeback: "\(name) möchte einen Zug zurücknehmen"
+        case .rematch: "\(name) möchte eine Revanche"
+        }
+    }
+
+    /// Was du gerade vorgeschlagen hast.
+    var confirmation: String {
+        switch self {
+        case .draw: "Du hast Remis angeboten."
+        case .takeback: "Du hast darum gebeten, einen Zug zurückzunehmen."
+        case .rematch: "Du hast eine Revanche vorgeschlagen."
+        }
+    }
+}
+
+extension NearbyPlay.Problem {
+    var title: String {
+        switch self {
+        case .differentVersion: "Eure Apps passen nicht zusammen"
+        case .notAllowed: "Die App darf das andere iPhone nicht suchen"
+        }
+    }
+
+    var text: String {
+        switch self {
+        case .differentVersion: "Auf einem der beiden iPhones ist die App älter. Aktualisiert sie auf beiden."
+        case .notAllowed: "Erlaube ihr in den Einstellungen den Zugriff auf das lokale Netzwerk."
+        }
+    }
+}
+
+extension NearbyInvitation.Problem {
+    var title: String {
+        switch self {
+        case .notAnInvitation: "Das ist keine Einladung"
+        case .differentVersion: NearbyPlay.Problem.differentVersion.title
+        }
+    }
+
+    var text: String {
+        switch self {
+        case .notAnInvitation: "Scanne den Code, den dein Mitspieler unter „Mitspieler einladen“ zeigt."
+        case .differentVersion: NearbyPlay.Problem.differentVersion.text
         }
     }
 }
