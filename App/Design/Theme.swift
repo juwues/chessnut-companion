@@ -11,7 +11,6 @@ extension Color {
     static let stage = Color("Stage")
     static let ink = Color("Ink")
     static let inkMuted = Color("InkMuted")
-    static let led = Color("Led")
     static let hairline = Color("Hairline")
 
     static let lightSquare = Color(red: 0xE9 / 255, green: 0xE4 / 255, blue: 0xD4 / 255)

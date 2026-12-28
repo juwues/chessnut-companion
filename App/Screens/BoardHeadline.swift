@@ -7,31 +7,28 @@ struct BoardHeadline: View {
     var detail: String?
     /// Am Brett ist etwas zu tun.
     var isTask: Bool
-    /// Der Satz darunter sagt, was gerade leuchtet.
-    var isDetailLit = false
     /// Hält Platz für zwei Zeilen frei, damit das Brett darunter nicht bei jedem Zug springt. Kurze Überschriften stehen unten, direkt am Brett.
     var reservesSpace: Bool
 
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 44
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             if reservesSpace {
                 VStack(alignment: .leading, spacing: 4) {
                     line("Bauer\nnach")
-                    Text("Zuletzt").font(.body)
+                    Text("Zuletzt").font(.title3)
                 }
                 .hidden()
             }
             VStack(alignment: .leading, spacing: 4) {
                 line(title)
-                    .foregroundStyle(isTask ? Color.led : Color.ink)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier(isTask ? "brettanweisung" : "status")
                 if let detail {
                     Text(detail)
-                        .font(.body)
-                        .foregroundStyle(isDetailLit ? Color.led : Color.inkMuted)
+                        .font(.title3)
+                        .foregroundStyle(Color.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

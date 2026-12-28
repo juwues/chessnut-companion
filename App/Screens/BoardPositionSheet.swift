@@ -107,7 +107,7 @@ struct BoardPositionSheet: View {
             }
         case .failure(let problem):
             VStack(alignment: .leading, spacing: 8) {
-                Text(problem.title).font(.title2.weight(.semibold)).foregroundStyle(Color.led)
+                Text(problem.title).font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("stellungsproblem")
                 Text(problem.remedy).foregroundStyle(Color.inkMuted)

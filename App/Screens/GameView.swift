@@ -264,7 +264,7 @@ struct GameView: View {
     private var headline: some View {
         let task = boardTask
         return BoardHeadline(title: task?.title ?? turnText, detail: task?.detail ?? headlineDetail, isTask: task != nil,
-                             isDetailLit: model.hub.isShowingAdvice, reservesSpace: session.talk == nil && !session.isEnded)
+                             reservesSpace: session.talk == nil && !session.isEnded)
     }
 
     private var headlineDetail: String? {
@@ -297,6 +297,8 @@ struct GameView: View {
     /// Am echten Brett sieht man die geschlagenen Figuren und weiß, wer mitspielt. Nur die Uhr und der Gegner am anderen Gerät fehlen dort.
     /// Nach dem Ende sagt die Überschrift, wer gewonnen hat und wie.
     private var showsPlayers: Bool { !session.isEnded && (!model.isAtBoard || session.clock.control != nil || session.remote != nil) }
+
+    private var isSettingUp: Bool { session.phase == .settingUp || model.hub.state.isConnected && model.hub.isSettingUp }
 
     /// `nil`, solange nichts angesagt wird. Beim Aufbauen hat der letzte Zug noch nichts zu bedeuten.
     private var narration: Narration? {
@@ -392,7 +394,7 @@ struct GameView: View {
                     Button("Noch einmal") { session.retryOpponent() }.buttonStyle(.compact)
                 }
             default:
-                if session.online != nil, model.hub.state.isConnected, model.hub.isSettingUp {
+                if session.online != nil, isSettingUp {
                     note("Deine Uhr läuft beim Aufstellen weiter.")
                 } else if showsClockHint {
                     clockHint
@@ -406,8 +408,8 @@ struct GameView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
             }
-            // Danach steht die ganze Zugfolge in der Auswertung.
-            if !session.isEnded { moves }
+            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung.
+            if !session.isEnded, !isSettingUp { moves }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
@@ -480,7 +482,7 @@ struct GameView: View {
         if case .reconnecting = model.hub.state {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                Text("Physisches Brett getrennt, wird neu verbunden").font(.subheadline).foregroundStyle(Color.led)
+                Text("Physisches Brett getrennt, wird neu verbunden").font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Beim Aufstellen steht dieser Weg schon in der Leiste unten.
                 if !session.isEnded, session.phase != .settingUp { Button("Ohne Brett weiter") { model.disconnectBoard() }.buttonStyle(.compact) }

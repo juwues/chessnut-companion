@@ -111,8 +111,8 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
 
     @Test func setup() throws {
         let game = try game("e2e4", "e7e5")
-        #expect(BoardGuide.setupTask(for: .inSync, on: .start, game: game) == BoardTask("Stell die Figuren auf", "Noch 4 Felder stimmen nicht, sie leuchten."))
-        #expect(BoardGuide.setupTask(for: .inSync, on: nil, game: game) == BoardTask("Stell die Figuren auf", "Leuchtende Felder stimmen noch nicht."))
+        #expect(BoardGuide.setupTask(for: .inSync, on: .start, game: game) == BoardTask("Noch 4 Felder stimmen nicht", "Sie leuchten auf deinem Brett."))
+        #expect(BoardGuide.setupTask(for: .inSync, on: nil, game: game) == BoardTask("Stell die gezeigte Stellung auf", "Leuchtende Felder stimmen noch nicht."))
         #expect(BoardGuide.setupTask(for: .mismatch(sq("e4")), on: nil, game: game).title == "Auf e4 gehört der weiße Bauer")
     }
 }
