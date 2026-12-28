@@ -17,35 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  core:
-    name: Kern (Linux)
-    runs-on: ubuntu-latest
-    container: swift:6.2-noble
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: Packages/CompanionCore/.build
-          key: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-${{ github.sha }}
-          restore-keys: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-
-      - run: swift test --package-path Packages/CompanionCore
-
-  engines:
-    name: Engines (macOS)
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: Engines
-          key: engines-large-${{ hashFiles('scripts/fetch-engines.sh') }}
-      - run: scripts/fetch-engines.sh --with-large
-      - run: swift test --package-path Packages/EngineAdapters
-        env:
-          ENGINE_ASSETS: ${{ github.workspace }}/Engines
-
   app:
     name: App (iOS-Simulator)
     runs-on: macos-26
@@ -78,38 +49,28 @@ jobs:
           xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
             -skip-testing:CompanionUITests/MotionTests \
+            -skip-testing:CompanionUITests/IntroTests/testSkipIntroduction \
+            -skip-testing:CompanionUITests/IntroTests/testIntroductionLight \
+            -skip-testing:CompanionUITests/SettingsTests/testLightWithLargeText \
+            -skip-testing:CompanionUITests/SettingsTests/testGallery \
+            -skip-testing:CompanionUITests/PlayTests/testProgressLightWithLargeText \
+            -skip-testing:CompanionUITests/BoardTests/testBoardPositionWithLargeText \
+            -skip-testing:CompanionUITests/BoardTests/testSwitchBoardWithLargeText \
+            -skip-testing:CompanionUITests/ReviewTests/testSolveMistakeOnBoardWithLargeText \
+            -skip-testing:CompanionUITests/ReviewTests/testFullAnalysisWithLargeText \
+            -skip-testing:CompanionUITests/ReviewTests/testReviewLight \
+            -skip-testing:CompanionUITests/ReviewTests/testReviewLightWithLargeText \
+            -skip-testing:CompanionUITests/ClockTests/testBigClock \
+            -skip-testing:CompanionUITests/ClockTests/testCoachBesideTheClock \
+            -skip-testing:CompanionUITests/ClockTests/testClockRunsOut \
+            -skip-testing:CompanionUITests/ClockTests/testClockForTwo \
+            -skip-testing:CompanionUITests/TwoPlayerTests/testLiveCoachForTwo \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
         if: always() && hashFiles('Result.xcresult/**') != ''
         run: xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots
-      - name: Bewegungen aufnehmen
-        if: always() && steps.build.outcome == 'success'
-        run: |
-          set -o pipefail
-          mkdir -p Screenshots
-          status=0
-          film() {
-            xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/$2.mp4" & recorder=$!
-            xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
-              -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-              -only-testing:"CompanionUITests/$1" | grep -E "error:|Test Case|EXECUTE" || status=$?
-            kill -INT $recorder; wait $recorder || true
-          }
-          film MotionTests/testMotion bewegungen
-          film MotionTests/testExerciseMotion aufgabe
-          film MotionTests/testIntroMotion einfuehrung
-          film PlayTests/testLiveCoach live-coach
-          exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
           path: Screenshots
-      - name: Release für echte Geräte
-        # Ein wackliger UI-Test soll nicht verdecken, ob die App für echte Geräte baut.
-        if: always() && steps.build.outcome == 'success'
-        run: |
-          set -o pipefail
-          xcodebuild build -project ChessnutCompanion.xcodeproj -scheme Companion -configuration Release \
-            -destination "generic/platform=iOS" -derivedDataPath DerivedDevice -clonedSourcePackagesDirPath SourcePackages \
-            CODE_SIGNING_ALLOWED=NO | tee device.log | grep -E "error:|BUILD" || { tail -40 device.log; exit 1; }

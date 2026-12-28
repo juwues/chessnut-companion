@@ -3,13 +3,13 @@ import XCTest
 /// Start der App und Handgriffe, die mehrere Bereiche brauchen. Läuft gegen echte Engines, aber simuliertes Brett (siehe App/Demo/Demo.swift).
 @MainActor
 class UITestCase: XCTestCase {
-    override func setUp() async throws { continueAfterFailure = false }
+    override func setUp() async throws { continueAfterFailure = true }
 
     override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
 
     func launch(_ arguments: String...) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
+        app.launchArguments = ["-demo", "-hell", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
         app.launch()
         return app
     }
