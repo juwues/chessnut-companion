@@ -36,6 +36,38 @@ struct NewGameQuestion<Content: View>: View {
     }
 }
 
+/// Startet die Partie. Steht auf dem Brett schon eine andere Stellung, kann es auch mit ihr weitergehen (P16).
+private struct StartBar: View {
+    var piece: Piece
+    var hint: String
+    var start: () -> Void
+    var useBoardPosition: () -> Void
+
+    @Environment(AppModel.self) private var model
+    @State private var offersPosition = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            MainBar(piece: piece, title: offersPosition ? "Mit Grundstellung starten" : "Partie starten", subtitle: hint, action: start)
+            if offersPosition {
+                Button("Mit Brettstellung weiter", action: useBoardPosition).buttonStyle(.secondary).transition(.opacity)
+            }
+        }
+        .onAppear {
+            // Die Wahl steht schon da, wenn der Bildschirm kommt.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { offersPosition = model.offersBoardPosition }
+        }
+        .task(id: model.hub.livePlacement) {
+            // Beim Aufbauen kommt der Knopf erst, wenn die Figuren ruhig stehen.
+            if !offersPosition { try? await Task.sleep(for: .seconds(1)) }
+            guard !Task.isCancelled else { return }
+            withAnimation(.page) { offersPosition = model.offersBoardPosition }
+        }
+    }
+}
+
 // MARK: - Gegen Computer
 
 struct ComputerGameView: View {
@@ -66,7 +98,10 @@ struct ComputerGameView: View {
                 ToggleRow(title: "Live-Coach", isOn: $settings.liveCoach)
             }
         } bar: {
-            MainBar(piece: Piece(side ?? .white, .knight), title: "Partie starten", subtitle: startHint, action: start)
+            StartBar(piece: Piece(side ?? .white, .knight), hint: startHint) { play(drawnSide) } useBoardPosition: {
+                positionSide = drawnSide
+                isAskingForPosition = true
+            }
         }
         .sheet(isPresented: $isAskingForPosition) {
             BoardPositionSheet(ownSide: $positionSide) { play(positionSide, from: $0) }
@@ -78,12 +113,7 @@ struct ComputerGameView: View {
 
     private var startHint: String { side.map { $0 == .white ? "Du beginnst mit Weiß" : "Dein Gegner beginnt" } ?? "Farbe wird gelost" }
 
-    private func start() {
-        let side = side ?? (Bool.random() ? .white : .black)
-        guard model.offersBoardPosition else { return play(side) }
-        positionSide = side
-        isAskingForPosition = true
-    }
+    private var drawnSide: Side { side ?? (Bool.random() ? .white : .black) }
 
     private func play(_ side: Side, from position: ChessGame? = nil) {
         // Die Engine gilt nur für diese Partie, die Stärke auch für die nächste.
@@ -111,9 +141,7 @@ struct TwoPlayerGameView: View {
                 }
             }
         } bar: {
-            MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: "\(names?[.white] ?? "Weiß") beginnt") {
-                if model.offersBoardPosition { isAskingForPosition = true } else { play() }
-            }
+            StartBar(piece: Piece(.white, .knight), hint: "\(names?[.white] ?? "Weiß") beginnt") { play() } useBoardPosition: { isAskingForPosition = true }
         }
         .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
     }
