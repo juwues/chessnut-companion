@@ -10,7 +10,7 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 16) {
-                    HomeBoard(game: model.currentGame, isOnTable: model.hub.state.isConnected, live: model.hub.livePlacement)
+                    HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
                     VStack(spacing: 8) {
                         BoardStatusRow(alignment: .center)
                         StoredGamesButton()
@@ -87,8 +87,7 @@ struct HomeView: View {
 /// Mit physischem Brett stattdessen das Brett auf dem Tisch, wie es gerade dasteht.
 private struct HomeBoard: View {
     var game: GameRecord?
-    var isOnTable: Bool
-    /// Kommt erst kurz nach dem Verbinden.
+    /// Kommt erst kurz nach dem Verbinden. Bis dahin bleibt das flache Brett, sonst spränge die Stellung.
     var live: Placement?
 
     var body: some View {
@@ -98,8 +97,8 @@ private struct HomeBoard: View {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .containerRelativeFrame(.horizontal) { width, _ in Self.side(width) }
-            if isOnTable {
-                TableBoard(placement: live ?? placement, bottom: bottom)
+            if let live {
+                TableBoard(placement: live, bottom: bottom)
                     // So breit wie die Knöpfe darunter, denn schräg wirkt es kleiner.
                     .containerRelativeFrame(.horizontal) { width, _ in min(width - 32, Self.side(width) * 1.2) }
                     .transition(.page)
@@ -110,9 +109,9 @@ private struct HomeBoard: View {
                     .transition(.page)
             }
         }
-        .animation(.page, value: isOnTable)
+        .animation(.page, value: live == nil)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isOnTable && live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
+        .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
     }
 
     private static func side(_ width: CGFloat) -> CGFloat { min(width * 0.8, 440) }

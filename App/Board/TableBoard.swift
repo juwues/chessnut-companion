@@ -10,7 +10,7 @@ struct TableBoard: View {
     /// Größen in Feldern. Höher als das Brett, damit auch ein König auf der letzten Reihe ganz zu sehen ist.
     private static let extent = CGSize(width: 12.1, height: 9.6)
     /// Bildgrößen in Feldern und Winkel wie in `scripts/table-board.py`.
-    private static let boardImage = CGSize(width: 13, height: 8.6), pieceImage = CGSize(width: 2.4, height: 2.4)
+    private static let boardImage = CGSize(width: 13, height: 8.6), pieceImage = CGSize(width: 3.6, height: 3.6)
     private static let turn = Angle.degrees(32).radians
     private static let tilt = Angle.degrees(38).radians
 
