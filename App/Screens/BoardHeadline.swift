@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Am echten Brett liegt das iPhone daneben. Hier steht so groß, dass man es im Vorbeischauen liest, was zu tun oder wer dran ist.
+/// Nach der Partie trägt sie das Ergebnis, mit und ohne Brett.
 struct BoardHeadline: View {
     var title: String
     var detail: String?

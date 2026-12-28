@@ -98,7 +98,8 @@ import Testing
         await progress.update()
         let balance = try #require(progress.balance(of: shown))
         #expect(balance.resolution == .guardPieces && balance.counts == [0, 1, 1, 1, 0])
-        #expect(balance.text == "In dieser Partie hast du keine Figur in Gefahr gebracht.")
+        #expect(balance.isKept)
+        #expect(balance.text == "In dieser Partie hast du keine Figur in Gefahr gebracht. In den vier Partien davor war es zusammen dreimal.")
         // Spätere Partien ändern nicht mehr, was zu dieser gesagt wurde.
         for day in 6..<12 { try play(day: day) }
         await progress.update()
