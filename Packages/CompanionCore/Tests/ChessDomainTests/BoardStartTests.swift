@@ -60,4 +60,19 @@ import Testing
         #expect(try #require(Placement(fen: "4k3/8/8/8/8/8/4R3/4K3")).isUpsideDown == nil)
         #expect(try #require(Placement(fen: "4k3/P7/8/8/8/8/7p/4K3")).isUpsideDown == nil)
     }
+
+    /// Nur wenn die Bauern es offenlassen und es für die Partie etwas ändert, muss der Nutzer etwas dazu sagen.
+    @Test(arguments: [
+        ("r4rk1/pp3ppp/2p5/3pP3/3P4/2N5/PP3PPP/R4RK1", false),
+        ("4k3/6pp/8/8/8/8/PP6/4K3", false),
+        ("4k3/8/2p5/8/8/5P2/4K3/7R", true),
+        ("4k3/8/5pp1/2p2P2/2P3P1/8/8/4K3", true),
+        ("4k3/8/8/8/8/8/4R3/4K3", false),
+        ("P3k3/8/8/8/8/8/3q4/4K3", false),
+    ])
+    func fewPawnsLeaveTheDirectionOpen(_ fen: String, _ isOpen: Bool) throws {
+        let placement = try #require(Placement(fen: fen))
+        #expect(placement.couldBeTurned == isOpen)
+        #expect(placement.rotated.couldBeTurned == isOpen)
+    }
 }

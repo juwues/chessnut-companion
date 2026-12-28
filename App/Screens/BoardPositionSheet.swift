@@ -2,14 +2,13 @@ import ChessDomain
 import PlaySession
 import SwiftUI
 
-/// Fragt beim Start einer Partie nach, wenn auf dem Brett schon eine andere Stellung steht (P16). Die Partie beginnt erst mit der Antwort.
+/// Fragt, was für eine Partie mit der Stellung auf dem Brett noch fehlt (P16). Sie beginnt erst mit der Antwort.
 struct BoardPositionSheet: View {
     /// Deine Farbe gegen den Computer. Zu zweit `nil`.
     var ownSide: Binding<Side>?
     /// Zu zweit können die Seiten Namen haben.
     var name: (Side) -> String = { $0.title }
-    /// Ohne Partie geht es mit der Grundstellung los.
-    var begin: (ChessGame?) -> Void
+    var begin: (ChessGame) -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -25,13 +24,7 @@ struct BoardPositionSheet: View {
             ScrollView {
                 VStack(spacing: 24) {
                     if let placement, let start {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Auf deinem physischen Brett steht nicht die Grundstellung.")
-                                .foregroundStyle(Color.inkMuted)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if !typeSize.isAccessibilitySize { board(placement) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if !typeSize.isAccessibilitySize { board(placement) }
                         question(start)
                         if let ownSide {
                             OptionList { ChoiceRow(title: "Deine Farbe", options: Side.allCases, selection: ownSide) { $0.title } }
@@ -47,11 +40,10 @@ struct BoardPositionSheet: View {
             }
             .screen()
             .safeAreaBar(edge: .bottom) {
-                VStack(spacing: 8) {
-                    MainBar(piece: Piece(ownSide?.wrappedValue ?? game?.sideToMove ?? .white, .knight), title: "Ab hier starten", subtitle: hint(game)) { answer(game) }
-                        .disabled(game == nil)
-                    Button("Mit Grundstellung starten") { answer(nil) }.buttonStyle(.secondary)
+                MainBar(piece: Piece(ownSide?.wrappedValue ?? game?.sideToMove ?? .white, .knight), title: "Ab hier starten", subtitle: hint(game)) {
+                    if let game { answer(game) }
                 }
+                .disabled(game == nil)
                 .padding(16)
                 .bottomBar()
             }
@@ -59,26 +51,37 @@ struct BoardPositionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                if placement != nil {
-                    // Ohne Grundstellung ist nur geschätzt, wie herum das Brett steht.
-                    ToolbarItem(placement: .primaryAction) { Button("Bild drehen", systemImage: "arrow.up.arrow.down") { model.hub.turn() }.labelStyle(.iconOnly) }
-                }
             }
         }
-        // Wer die Figuren inzwischen aufgebaut hat, hat die Frage damit beantwortet.
-        .onChange(of: placement) { _, new in if new == .start { answer(nil) } }
+        // Mit der Grundstellung gibt es hier nichts mehr zu fragen.
+        .onChange(of: placement) { _, new in if new == .start { dismiss() } }
     }
 
     private func board(_ placement: Placement) -> some View {
-        BoardView(placement: placement)
-            .boardFrame()
-            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.55, 360) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Stellung auf deinem physischen Brett")
-            .frame(maxWidth: .infinity)
+        let bottom = ownSide?.wrappedValue ?? model.settings.sideForTwo
+        return VStack(spacing: 12) {
+            // Wie in der Partie danach: deine Farbe unten.
+            ZStack { BoardView(placement: placement, bottom: bottom).id(bottom).transition(.opacity) }
+                .animation(.page, value: bottom)
+                .boardFrame()
+                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.55, 360) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Stellung auf deinem physischen Brett, \(bottom.title) unten")
+            if placement.couldBeTurned {
+                VStack(spacing: 4) {
+                    Text("Bei so wenigen Bauern ist nicht sicher, von welcher Seite Weiß spielt.")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkMuted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Stellung umdrehen") { model.hub.turn() }.buttonStyle(.quiet)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
-    private func answer(_ game: ChessGame?) {
+    private func answer(_ game: ChessGame) {
         // Während das Fenster zugeht, meldet das Brett weiter Änderungen.
         guard !isAnswered else { return }
         isAnswered = true
