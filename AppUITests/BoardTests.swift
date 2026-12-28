@@ -54,7 +54,7 @@ final class BoardTests: UITestCase {
         shoot("143-stellung-zu-zweit")
         // Wer abbricht, ist wieder bei der Vorbereitung.
         app.buttons["Abbrechen"].tap()
-        XCTAssertTrue(app.navigationBars["Physisches Brett"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Aufstellung"].waitForNonExistence(timeout: 5))
         button(app, "Partie starten").tap()
         XCTAssertTrue(app.buttons["Mit Grundstellung starten"].waitForExistence(timeout: 5))
         app.buttons["Mit Grundstellung starten"].tap()
@@ -76,7 +76,9 @@ final class BoardTests: UITestCase {
 
     func testBoardPositionWithLargeText() throws {
         let app = startWithPosition("Zu zweit", "4k3/8/8/8/8/8/3q4/4K3", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
-        XCTAssertTrue(app.staticTexts["Weiß steht im Schach und ist deshalb am Zug."].waitForExistence(timeout: 5))
+        let reason = app.staticTexts["Weiß steht im Schach und ist deshalb am Zug."]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(reason.frame.maxY, button(app, "Ab hier starten").frame.minY, "Die Frage soll ohne Rollen zu sehen sein")
         sleep(1)
         shoot("145-stellung-grosse-schrift")
         app.swipeUp()
@@ -94,7 +96,7 @@ final class BoardTests: UITestCase {
         button(app, way).tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         button(app, "Partie starten").tap()
-        XCTAssertTrue(app.navigationBars["Physisches Brett"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Aufstellung"].waitForExistence(timeout: 5))
         return app
     }
 

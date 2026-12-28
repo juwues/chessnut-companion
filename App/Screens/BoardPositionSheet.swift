@@ -13,6 +13,7 @@ struct BoardPositionSheet: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var side = Side.white
     @State private var isAnswered = false
 
@@ -25,20 +26,18 @@ struct BoardPositionSheet: View {
                 VStack(spacing: 24) {
                     if let placement, let start {
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("Auf deinem Brett steht nicht die Grundstellung. Du kannst auch so beginnen.")
+                            Text("Auf deinem physischen Brett steht nicht die Grundstellung.")
                                 .foregroundStyle(Color.inkMuted)
                                 .fixedSize(horizontal: false, vertical: true)
-                            BoardView(placement: placement)
-                                .boardFrame()
-                                .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.55, 360) }
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("Stellung auf deinem physischen Brett")
-                                .frame(maxWidth: .infinity)
+                            if !typeSize.isAccessibilitySize { board(placement) }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         question(start)
                         if let ownSide {
                             OptionList { ChoiceRow(title: "Deine Farbe", options: Side.allCases, selection: ownSide) { $0.title } }
                         }
+                        // Bei sehr großer Schrift stünde die Frage sonst unsichtbar unter dem Rand.
+                        if typeSize.isAccessibilitySize { board(placement) }
                     } else {
                         WindowMessage("Dein physisches Brett ist nicht verbunden", "Sobald es wieder da ist, siehst du hier deine Figuren.")
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -56,18 +55,27 @@ struct BoardPositionSheet: View {
                 .padding(16)
                 .bottomBar()
             }
-            .navigationTitle("Physisches Brett")
+            .navigationTitle("Aufstellung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 if placement != nil {
                     // Ohne Grundstellung ist nur geschätzt, wie herum das Brett steht.
-                    ToolbarItem(placement: .primaryAction) { Button("Drehen") { model.hub.turn() }.accessibilityLabel("Bild drehen") }
+                    ToolbarItem(placement: .primaryAction) { Button("Bild drehen", systemImage: "arrow.up.arrow.down") { model.hub.turn() }.labelStyle(.iconOnly) }
                 }
             }
         }
         // Wer die Figuren inzwischen aufgebaut hat, hat die Frage damit beantwortet.
         .onChange(of: placement) { _, new in if new == .start { answer(nil) } }
+    }
+
+    private func board(_ placement: Placement) -> some View {
+        BoardView(placement: placement)
+            .boardFrame()
+            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.55, 360) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Stellung auf deinem physischen Brett")
+            .frame(maxWidth: .infinity)
     }
 
     private func answer(_ game: ChessGame?) {
