@@ -115,7 +115,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     // Erst wenn die neue Seite steht: Vorher fehlt dem Inhalt vielleicht noch Höhe, und die Fahrt begänne mit einem Satz.
                     pending = isRaised && !isPlayable ? new.travel : nil
                     if pending == nil { scroll(to: 0) } else { startPending() }
-                } else if let answer = new.answer, answer.height != old.answer?.height {
+                } else if let answer = new.answer, abs(answer.height - (old.answer?.height ?? 0)) > 1 {
+                    // Beim Rollen schwankt die Höhe um Bruchteile. Ohne Spielraum begänne die Fahrt dabei immer wieder von vorn.
                     // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
                     pending = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))

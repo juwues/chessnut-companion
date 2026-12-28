@@ -254,8 +254,11 @@ struct GuidedReviewView: View {
     /// Wechselt zwischen dem gespielten und dem besseren Zug. Hat der Nutzer einen anderen guten gefunden, kommt vorher noch der stärkste.
     private var boardSwitch: some View {
         let isOther = if case .line(let moves) = showing { moves.last != page.exercise?.best } else { false }
-        return Button(isOther ? "Stärksten Zug zeigen" : showing == .played ? "Besseren Zug zeigen" : "Gespielten Zug zeigen") {
+        return Button {
             chosen = isOther || showing == .played ? .better : .played
+        } label: {
+            // Beim Fragen wechselt die Beschriftung mit. Überblendet stünden beide kurz unleserlich übereinander.
+            Text(isOther ? "Stärksten Zug zeigen" : showing == .played ? "Besseren Zug zeigen" : "Gespielten Zug zeigen").contentTransition(.identity)
         }
         .buttonStyle(.compact)
         .onUserSide()
