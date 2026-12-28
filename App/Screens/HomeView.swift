@@ -210,14 +210,14 @@ struct GameRow: View {
     var body: some View {
         let isStacked = typeSize.isAccessibilitySize
         let row = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        let heading = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         row {
             if showsMark { GameMark(record: record) }
             VStack(alignment: .leading, spacing: 2) {
                 // Das Ergebnis steht neben dem Titel, damit die Zeilen darunter die ganze Breite haben.
-                heading {
-                    Text(record.title).font(.body.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
-                    if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
+                // Darunter rückt es, wo sonst ein Wort mitten durchbräche, etwa „Gelegenheitsspieler“ neben „Unterbrochen“.
+                ViewThatFits(in: .horizontal) {
+                    if !isStacked { HStack(alignment: .firstTextBaseline, spacing: 8) { heading } }
+                    VStack(alignment: .leading, spacing: 2) { heading }
                 }
                 if let recognition { Text(recognition).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 // Umbrochen wird nur zwischen den Angaben, nicht zwischen „Elo“ und der Zahl.
@@ -230,20 +230,21 @@ struct GameRow: View {
         .padding(.vertical, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(([record.title, record.spokenMark, result ?? missingResult, recognition].compactMap(\.self) + details).joined(separator: ", "))
+        .accessibilityLabel(([record.title, record.spokenMark, result ?? "Ergebnis offen", recognition].compactMap(\.self) + details).joined(separator: ", "))
+    }
+
+    @ViewBuilder private var heading: some View {
+        Text(record.title).font(.body.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+        if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
     }
 
     private var recognition: String? { model.progress[record.id]?.recognition(in: record) }
 
-    private var result: String? { record.isTwoPlayer ? record.neutralResult : record.outcome?.title(for: record.playerSide) }
-    private var isWon: Bool { !record.isTwoPlayer && record.outcome?.winner == record.playerSide }
-
-    /// Zu sehen ist hier nichts oder `ResumeMark`.
-    private var missingResult: String {
-        if record.isImported { return "Ergebnis offen" }
-        // Online ging sie vielleicht ohne die App weiter.
-        return record.online == nil ? "Unterbrochen" : "Offen"
+    private var result: String? {
+        if record.isInterrupted { return "Unterbrochen" }
+        return record.isTwoPlayer ? record.neutralResult : record.outcome?.title(for: record.playerSide)
     }
+    private var isWon: Bool { !record.isTwoPlayer && record.outcome?.winner == record.playerSide }
 
     private var details: [String] {
         let date = record.lastPlayedAt.formatted(.dateTime.day().month(.abbreviated))

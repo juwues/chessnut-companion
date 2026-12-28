@@ -78,7 +78,7 @@ struct LoadedGames: View {
     }
 }
 
-/// Zeile einer Partie. Eine beendete öffnet die Auswertung, eine unterbrochene geht am Brett weiter.
+/// Zeile einer Partie. Sie öffnet immer deren Seite, auch bei einer unterbrochenen.
 struct GameLink: View {
     var record: GameRecord
     var showsMark = true
@@ -91,13 +91,11 @@ struct GameLink: View {
     var body: some View {
         Button {
             onOpen()
-            if record.isInterrupted { model.resume(record) } else { model.path.append(.review(record.id)) }
+            model.path.append(.review(record.id))
         } label: {
             HStack(spacing: 0) {
                 GameRow(record: record, showsMark: showsMark)
-                if record.isInterrupted {
-                    ResumeMark().padding(.trailing, 16)
-                } else if showsChevron {
+                if showsChevron {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.inkMuted)
@@ -108,6 +106,6 @@ struct GameLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityHint(record.isInterrupted ? "Partie fortsetzen" : "Partiedetails öffnen")
+        .accessibilityHint("Partiedetails öffnen")
     }
 }

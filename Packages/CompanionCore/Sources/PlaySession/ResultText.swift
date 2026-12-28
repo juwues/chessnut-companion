@@ -3,6 +3,10 @@ import ChessDomain
 extension GameRecord {
     /// Welche Partie das ist, in einer Zeile: „Verloren gegen den Computer“. Zu zweit aus keiner der beiden Sichten.
     public var resultTitle: String {
+        if isInterrupted {
+            guard isTwoPlayer else { return "Unterbrochene Partie gegen \(online?.opponentName ?? "den Computer")" }
+            return names == nil ? "Unterbrochene Partie" : "Unterbrochene Partie zwischen \(name(of: .white)) und \(name(of: .black))"
+        }
         guard let outcome else { return "Ergebnis offen" }
         guard isTwoPlayer else {
             let result = outcome.winner.map { $0 == playerSide ? "Gewonnen" : "Verloren" } ?? "Remis"
@@ -33,6 +37,13 @@ extension GameRecord {
         case .draw(.agreement): return "Ihr habt euch \(after) auf Remis geeinigt"
         case .draw(.timeout): return "Zeit \(after) abgelaufen, aber zu wenig Figuren für ein Matt"
         }
+    }
+
+    /// Wo eine unterbrochene Partie steht: „Zug 7, du bist dran“.
+    public var standText: String? {
+        guard isInterrupted, let side = try? game().sideToMove else { return nil }
+        let turn = isYou(side) ? "du bist" : "\(isTwoPlayer ? name(of: side) : online == nil ? "der Computer" : "dein Gegner") ist"
+        return "Zug \(moves.count / 2 + 1), \(turn) dran"
     }
 
     private func isYou(_ side: Side) -> Bool { !isTwoPlayer && side == playerSide }
