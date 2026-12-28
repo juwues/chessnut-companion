@@ -396,11 +396,14 @@ struct GameView: View {
                 } else if showsClockHint {
                     clockHint
                 }
-                Group {
-                    if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
-                    if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
+                // Eine leere Gruppe bekäme im Stapel trotzdem ihren Abstand.
+                if session.remote != nil {
+                    Group {
+                        if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
+                        if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                 CoachPanel(session: session, reminder: reminder)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
