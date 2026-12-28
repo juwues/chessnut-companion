@@ -88,7 +88,7 @@ private func read(_ games: String...) async throws -> [ChessComGame] {
 
     @Test func otherChessIsNotUsable() async throws {
         let position = #"[SetUp "1"]\#n[FEN "8/8/4k3/8/8/4K3/4P3/8 w - - 0 1"]\#n"#
-        let games = try await read(game(1, rules: "chess960"), game(2, header: position), game(3, moves: "1-0"), game(4, kind: "daily"))
+        let games = try await read(game(1, rules: "chess960"), game(2, header: position), game(3, moves: "1-0"), game(4, kind: "daily"), game(5, white: "aborted", black: "aborted"))
         #expect(games.filter(\.isUsable).map(\.id) == ["daily/4"])
     }
 

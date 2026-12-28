@@ -112,7 +112,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **X1 Nur beendete Partien** (`ChessComKit`): Die öffentliche Schnittstelle (`api.chess.com/pub`) liefert Partien zum Lesen und nimmt keine Züge an. Gespielt wird online deshalb nur über Lichess. Zugänge für elektronische Bretter vergibt Chess.com auf Antrag; bis dahin zeigt die App keinen Weg dorthin. Die Webseite in der App fernzusteuern ist kein Ersatz: Das bricht mit jeder Änderung dort und ist mit den Regeln zu Hilfsprogrammen nicht geklärt.
 **X2 Name statt Anmeldung** (`ChessComAccount`): Es genügt der eigene Name, geprüft über das Profil und auf dem Gerät gemerkt. Gibt es das Konto nicht mehr, vergisst ihn die App und fragt neu.
-**X3 Partien** (`ChessComHistory`): Chess.com liefert ganze Monate. Geladen wird nacheinander und erst, wenn eine Seite sie braucht. Gezeigt, abgelegt und ausgewertet wird wie in L10, mit `OnlineGame.platform`. Zu Lichess werden sie nicht hochgeladen, und niemand daraus gilt als Freund zum Herausfordern.
+**X3 Partien** (`ChessComHistory`): Chess.com liefert ganze Monate. Geladen wird nacheinander und erst, wenn eine Seite sie braucht. Abgebrochene Partien fehlen. Gezeigt, abgelegt und ausgewertet wird wie in L10, mit `OnlineGame.platform`. Zu Lichess werden sie nicht hochgeladen, und niemand daraus gilt als Freund zum Herausfordern.
 
 ## 7. Spielablauf (PlaySession)
 

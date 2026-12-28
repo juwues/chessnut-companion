@@ -19,7 +19,7 @@ public struct ChessComGame: Decodable, Hashable, Sendable, Identifiable {
     public var startedAt: Date
     public var endedAt: Date
     public var isRated: Bool
-    /// Standardschach aus der Grundstellung mit mindestens einem Zug.
+    /// Standardschach aus der Grundstellung, mit Zügen und nicht abgebrochen.
     public var isUsable: Bool
     /// In englischer Kurzschreibweise.
     public var moves: [String]
@@ -53,7 +53,7 @@ public struct ChessComGame: Decodable, Hashable, Sendable, Identifiable {
         clockIncrement = control.dropFirst().first.flatMap(\.self) ?? 0
         let start = try container.decodeIfPresent(String.self, forKey: .initialSetup) ?? ""
         isUsable = try container.decode(String.self, forKey: .rules) == "chess" && (start.isEmpty || start == ChessGame.standardFEN)
-            && text.tags["FEN"].map { $0 == ChessGame.standardFEN } ?? true && !moves.isEmpty
+            && text.tags["FEN"].map { $0 == ChessGame.standardFEN } ?? true && !moves.isEmpty && white.result != "aborted"
     }
 
     public var outcome: GameOutcome {
@@ -97,13 +97,14 @@ struct PGNText {
                 body += line + " "
             }
         }
-        while let start = body.firstIndex(of: "{") {
-            read(body[..<start])
-            let end = body[start...].firstIndex(of: "}") ?? body.index(before: body.endIndex)
-            if let clock = Self.clock(in: body[start...end]) { clocks.append(clock) }
-            body = String(body[body.index(after: end)...])
+        var rest = body[...]
+        while let start = rest.firstIndex(of: "{") {
+            read(rest[..<start])
+            let end = rest[start...].firstIndex(of: "}") ?? rest.index(before: rest.endIndex)
+            if let clock = Self.clock(in: rest[start...end]) { clocks.append(clock) }
+            rest = rest[rest.index(after: end)...]
         }
-        read(body[...])
+        read(rest)
         if clocks.count != moves.count { clocks = [] }
     }
 

@@ -73,6 +73,8 @@ public struct ChessComClient: Sendable {
         guard Self.isName(player), let host = Self.host else { throw ChessComError.unknownPlayer }
         var request = URLRequest(url: path.reduce(host.appendingPathComponent(player.lowercased())) { $0.appendingPathComponent($1) })
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        // Chess.com weist Anfragen ab, die nicht sagen, von welcher App sie kommen.
+        request.setValue("ChessnutCompanion/1.0", forHTTPHeaderField: "User-Agent")
         let response: HTTPResponse
         do { response = try await http.send(request) } catch {
             throw error is CancellationError || (error as? URLError)?.code == .cancelled ? ChessComError.cancelled : .offline
