@@ -132,15 +132,10 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
     }
 
-    func finishIntro(_ app: XCUIApplication) throws {
-        try mainFinish(app).tap()
+    func finishIntro(_ app: XCUIApplication) {
+        app.buttons["Fertig"].tap()
         XCTAssertTrue(app.staticTexts["Dein Brett ist verbunden"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
-    }
-
-    /// „Fertig“ steht auf der letzten Seite zweimal, oben rechts klein und unten als Hauptknopf.
-    func mainFinish(_ app: XCUIApplication) throws -> XCUIElement {
-        try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == %@", "Fertig")).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY })
     }
 
     func loadGames(_ app: XCUIApplication, from source: String, shot: String? = nil) {

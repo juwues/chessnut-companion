@@ -12,7 +12,7 @@ struct NewGameScreen<Content: View, Bar: View>: View {
     @ViewBuilder var bar: Bar
 
     var body: some View {
-        ScrollView { VStack(spacing: 24) { content }.padding(16) }
+        ScrollView { VStack(spacing: 16) { content }.padding(16) }
             .screen()
             .safeAreaBar(edge: .bottom) { VStack { bar }.padding(16).bottomBar() }
             // Die Tastatur gehört zum Eingabefeld. Sonst schöbe sie die Hauptaktion direkt darunter.
@@ -87,7 +87,7 @@ struct ComputerGameView: View {
         NewGameScreen(title: "Gegen Computer") {
             VStack(spacing: 12) {
                 // Bei sehr großer Schrift oder zwei Knöpfen zählt der Platz für die Wörter.
-                if !typeSize.isAccessibilitySize, !offersPosition { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 52).transition(.opacity) }
+                if !typeSize.isAccessibilitySize, !offersPosition { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 44).transition(.opacity) }
                 StrengthPicker(choice: $choice)
             }
             OptionList {

@@ -55,7 +55,7 @@ final class IntroTests: UITestCase {
         sleep(1)
         shoot("35-einfuehrung-brett-verbunden")
         // „Fertig“ schließt nur, die Partie beginnt wie sonst auf der Startseite.
-        try finishIntro(app)
+        finishIntro(app)
         button(app, "Neue Partie").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         // Engine und Stärke aus der Einführung sind übernommen.

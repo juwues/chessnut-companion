@@ -76,7 +76,7 @@ public struct SideStats: Hashable, Sendable {
     public var moves: Int
     public var bestMoves: Int
     public var inaccuracies: Int
-    /// Fehler und Patzer zusammen.
+    /// Fehler und Patzer zusammen, gezählt wie in `GameReview.errors(of:)`. Sonst nennt die Tabelle einen Fehler, über den der Coach nicht spricht.
     public var errors: Int
     /// Fehler der Gegenseite, auf die noch geantwortet werden konnte, und wie viele davon der Vorteil hielt.
     public var chances: Int
@@ -92,7 +92,7 @@ extension GameReview {
             moves: own.count,
             bestMoves: count(.best, for: side),
             inaccuracies: count(.inaccuracy, for: side),
-            errors: count(.mistake, for: side) + count(.blunder, for: side),
+            errors: errors(of: side).count,
             chances: answers.count,
             chancesUsed: answers.count { [.best, .good].contains($0.judgement) }
         )

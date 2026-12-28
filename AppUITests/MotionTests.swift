@@ -99,7 +99,7 @@ final class MotionTests: UITestCase {
         sleep(2)
         connectBoard(app)
         sleep(2)
-        try finishIntro(app)
+        finishIntro(app)
         sleep(2)
     }
 }

@@ -124,6 +124,13 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
         #expect(white.chancesUsed == 1)
         #expect(review.stats(for: .black).errors == 3)
     }
+
+    /// Die Tabelle zählt nur Fehler, über die der Coach auch spricht.
+    @Test func lostPositionHasNoErrors() {
+        let review = review(moves([(.blunder, 3, 0), (.best, 100, 100)]))
+        #expect(review.stats(for: .white).errors == 0)
+        #expect(review.highlights(for: .white).isEmpty)
+    }
 }
 
 @Suite struct VerdictTests {
