@@ -287,7 +287,7 @@ struct GameView: View {
             Button { isHandingOver = true } label: {
                 Text("Computer spielt weiter")
                 Text("für Weiß oder Schwarz")
-                Image(systemName: "desktopcomputer")
+                Image(systemName: GameKind.computer.symbol)
             }
         } else {
             Button { session.letHumanTakeOver() } label: {
