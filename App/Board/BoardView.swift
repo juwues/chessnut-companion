@@ -48,7 +48,7 @@ struct BoardView: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height), cell = side / 8
             ZStack(alignment: .topLeading) {
-                Resizing(side: side) { layers($0) }
+                layers(cell).modifier(Resizing(side: side))
                 fields(cell)
             }
             .frame(width: side, height: side, alignment: .topLeading)
@@ -73,23 +73,21 @@ struct BoardView: View {
 
     // MARK: - Ebenen
 
-    /// Alles Sichtbare, gezeichnet für die Größe, die das Brett in diesem Moment hat.
-    private func layers(_ side: CGFloat) -> some View {
+    /// Alles Sichtbare. Die Größe kommt aus `boardSide`, `cell` zählt nur für den Finger.
+    private func layers(_ cell: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            ground
+            ground.modifier(BoardLayer())
             // Blendet mit den Figuren, sonst wäre der nächste Zug markiert, bevor die Stellung wechselt.
             // Die Animation hängt am festen Stapel: Mit `.id` entsteht der Inhalt neu und kennt selbst keinen Wechsel.
-            ZStack { trace.id(lastMove).transition(.opacity) }
+            ZStack(alignment: .topLeading) { trace.modifier(BoardLayer()).id(lastMove).transition(.opacity) }
                 .animation(.page, value: lastMove)
                 .zIndex(0.5)
-            pieces(side / 8)
-            ZStack { AnnotationLayer(annotation: annotation, bottom: bottom).id(annotation).transition(.opacity) }
+            pieces(cell)
+            ZStack(alignment: .topLeading) { AnnotationLayer(annotation: annotation, bottom: bottom).modifier(BoardLayer()).id(annotation).transition(.opacity) }
                 .animation(.easeOut(duration: 0.2), value: annotation)
                 .allowsHitTesting(false)
                 .zIndex(3)
         }
-        .frame(width: side, height: side)
-        .clipShape(.rect(cornerRadius: 6))
     }
 
     private var ground: some View {
@@ -152,11 +150,11 @@ struct BoardView: View {
     private func pieces(_ cell: CGFloat) -> some View {
         ForEach(tracker.tokens) { token in
             let isDragged = drag?.id == token.id
-            let center = isDragged ? (drag?.location ?? .zero) : rect(token.square, cell).center
+            let finger = isDragged ? drag?.location : nil
             Image(token.piece.imageName)
                 .resizable()
                 .scaleEffect(isDragged ? 1.35 : 1)
-                .modifier(PiecePlace(center: CGPoint(x: center.x / max(cell, 1), y: center.y / max(cell, 1)), cell: cell))
+                .modifier(PiecePlace(center: finger.map { CGPoint(x: $0.x / cell, y: $0.y / cell) } ?? rect(token.square, 1).center))
                 // Über dem Grund: Verschwindende Figuren rutschen sonst darunter und sind sofort weg, statt auszublenden.
                 .zIndex(isDragged ? 2 : 1)
                 .transition(.opacity)
@@ -235,28 +233,50 @@ struct BoardView: View {
     }
 }
 
-/// Gibt dem Inhalt in jedem Bild die Größe, die gerade zu sehen ist, statt gleich die am Ende. SwiftUI bewegt sonst jede Ebene
-/// einzeln dorthin, und eine neue Figur oder ein neuer Pfeil säße neben seinem Feld, solange das Brett noch wächst oder schrumpft.
-private struct Resizing<Content: View>: View, Animatable {
+extension EnvironmentValues {
+    /// Größe, die das Brett in diesem Moment hat, auch mitten in der Bewegung.
+    @Entry fileprivate var boardSide: CGFloat = 0
+}
+
+/// Hält alle Ebenen zusammen, während das Brett wächst oder schrumpft. SwiftUI bewegt sonst jede für sich zur neuen Größe,
+/// und was unterwegs dazukommt, säße gleich am Ziel, neben seinem Feld.
+/// Über die Umgebung, weil nur sie auch Figuren und Pfeile erreicht, die gerade ausblenden. Deren Werte ändern sich sonst nicht mehr.
+private struct Resizing: ViewModifier, Animatable {
     var side: CGFloat
-    @ViewBuilder var content: (CGFloat) -> Content
 
     nonisolated var animatableData: CGFloat {
         get { side }
         set { side = newValue }
     }
 
-    var body: some View { content(side) }
+    func body(content: Content) -> some View {
+        content
+            .environment(\.boardSide, side)
+            .frame(width: side, height: side, alignment: .topLeading)
+            .clipShape(.rect(cornerRadius: 6))
+    }
 }
 
-/// Platz einer Figur in Feldern. So gleitet sie über das Brett, auch während es seine Größe ändert.
-@Animatable
-private struct PiecePlace: ViewModifier {
+/// Ebene, die das ganze Brett bedeckt.
+private struct BoardLayer: ViewModifier {
+    @Environment(\.boardSide) private var side
+
+    func body(content: Content) -> some View { content.frame(width: side, height: side) }
+}
+
+/// Platz einer Figur, gemessen in Feldern. So gleitet sie über das Brett, auch während es seine Größe ändert.
+private struct PiecePlace: ViewModifier, Animatable {
     var center: CGPoint
-    @AnimatableIgnored var cell: CGFloat
+
+    @Environment(\.boardSide) private var side
+
+    nonisolated var animatableData: CGPoint.AnimatableData {
+        get { center.animatableData }
+        set { center.animatableData = newValue }
+    }
 
     func body(content: Content) -> some View {
-        content.frame(width: cell, height: cell).position(x: center.x * cell, y: center.y * cell)
+        content.frame(width: side / 8, height: side / 8).position(x: center.x * side / 8, y: center.y * side / 8)
     }
 }
 
