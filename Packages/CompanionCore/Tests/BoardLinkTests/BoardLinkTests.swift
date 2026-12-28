@@ -517,10 +517,103 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         quick.move("e1", "g1")
         #expect(quick.moves == ["e1g1"])
 
-        // Ein ruhender Turm ist für sich ein legaler Zug und wird so gewertet.
-        var slow = Rig(fen: castleFEN)
-        slow.move("h1", "f1")
-        #expect(slow.moves == ["h1f1"])
+        // Ein ruhender Turm wartet erst auf den König.
+        var steady = Rig(fen: castleFEN)
+        steady.move("h1", "f1")
+        steady.wait(.seconds(1))
+        #expect(steady.moves.isEmpty && steady.status == .inSync)
+        steady.move("e1", "g1")
+        #expect(steady.moves == ["e1g1"])
+    }
+
+    @Test(arguments: [("h1", "f1"), ("a1", "d1")])
+    func rookBesideTheKingCountsAfterAWhile(from: String, to: String) {
+        var rig = Rig(fen: castleFEN)
+        rig.move(from, to)
+        rig.wait(.milliseconds(1500))
+        #expect(rig.moves.isEmpty)
+        rig.wait(.milliseconds(500))
+        #expect(rig.moves == [from + to])
+    }
+
+    /// Gewartet wird nur, wo wirklich eine Rochade daraus werden kann.
+    @Test(arguments: [
+        ("r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w - - 0 1", "h1", "f1"),
+        (castleFEN, "h1", "g1"),
+        ("4k3/8/8/1b6/8/8/8/4K2R w K - 0 1", "h1", "f1"),
+    ])
+    func otherRookMovesCountAtOnce(fen: String, from: String, to: String) {
+        var rig = Rig(fen: fen)
+        rig.move(from, to)
+        #expect(rig.moves == [from + to])
+    }
+
+    @Test func kingInHandHoldsTheRookMoveBack() {
+        var rig = Rig(fen: castleFEN, targets: true)
+        rig.move("h1", "f1")
+        rig.lift("e1"); rig.rest()
+        #expect(rig.moves.isEmpty)
+        #expect(rig.status == .lifted(sq("e1"), targets: [sq("g1")]) && rig.leds == squares("g1"))
+        // Doch nur ein Turmzug.
+        rig.place("K", "e1"); rig.rest()
+        #expect(rig.moves == ["h1f1"])
+    }
+
+    /// Zu zweit darf der andere sofort antworten, dann war es ein Turmzug.
+    @Test func quickReplySettlesTheRookMove() {
+        var rig = Rig(fen: castleFEN, player: nil)
+        rig.move("h1", "f1"); rig.move("e7", "e5")
+        #expect(rig.moves == ["h1f1"])
+    }
+
+    /// Der Turmzug steht schon in der Partie, dann erst kommt der König.
+    @Test(arguments: [("h1", "f1", "g1"), ("a1", "d1", "c1")], [Side.white, nil])
+    func lateKingTurnsTheRookMoveIntoCastling(squares: (rook: String, rookTo: String, kingTo: String), player: Side?) throws {
+        var rig = Rig(fen: castleFEN, player: player)
+        rig.sync.allowsTakeBack = true
+        let before = rig.game
+        rig.move(squares.rook, squares.rookTo); rig.rest()
+        rig.play(squares.rook + squares.rookTo)
+        rig.lift("e1"); rig.rest()
+        #expect(rig.status == .lifted(sq("e1"), targets: [sq(squares.kingTo)]))
+        rig.place("K", squares.kingTo)
+        #expect(rig.takeBacks == 1 && rig.moves.last == "e1" + squares.kingTo)
+        rig.game = before
+        rig.update()
+        rig.play("e1" + squares.kingTo)
+        rig.rest()
+        #expect(rig.takeBacks == 1 && rig.moves.count == 2 && rig.status == .inSync && rig.leds.isEmpty)
+    }
+
+    /// Die Antwort des Computers steht schon in der Partie, aber noch nicht auf dem Brett.
+    @Test func lateKingAlsoOvertakesTheReply() {
+        var rig = Rig(fen: castleFEN)
+        rig.sync.allowsTakeBack = true
+        rig.move("h1", "f1"); rig.rest()
+        rig.play("h1f1"); rig.play("e7e5")
+        rig.move("e1", "g1")
+        #expect(rig.takeBacks == 1 && rig.moves == ["h1f1", "e1g1"])
+    }
+
+    @Test func puttingTheRookBackStillTakesItBack() {
+        var rig = Rig(fen: castleFEN, player: nil)
+        rig.sync.allowsTakeBack = true
+        rig.move("h1", "f1"); rig.rest()
+        rig.play("h1f1")
+        rig.move("f1", "h1")
+        #expect(rig.takeBacks == 1 && rig.moves == ["h1f1"])
+    }
+
+    /// Online ist der Turmzug schon gesendet. Und wo keine Rochade erlaubt war, wird auch nachträglich keine daraus.
+    @Test(arguments: [(castleFEN, false), ("r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w - - 0 1", true)])
+    func lateKingIsAMismatchOtherwise(fen: String, allowsTakeBack: Bool) {
+        var rig = Rig(fen: fen)
+        rig.sync.allowsTakeBack = allowsTakeBack
+        rig.move("h1", "f1"); rig.rest()
+        rig.play("h1f1")
+        rig.move("e1", "g1"); rig.rest()
+        #expect(rig.takeBacks == 0 && rig.moves == ["h1f1"])
+        #expect(rig.status == .mismatch([sq("e1"), sq("g1")]))
     }
 
     @Test func opponentCastlingLightsKingAndRook() {

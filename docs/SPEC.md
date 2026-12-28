@@ -30,7 +30,8 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 **B3 Synchronisation** (`BoardSynchronizer`, reine Logik, Zeit wird hineingereicht):
 
 - Stellungen gelten erst nach 300 ms Ruhe.
-- Am Zug ist der Nutzer: Entspricht das Brett genau einem legalen Zug, wird er gemeldet. Rochade erst, wenn König und Turm stehen. En passant erst, wenn der geschlagene Bauer weg ist. Umwandlung nach der tatsächlich gesetzten Figur.
+- Am Zug ist der Nutzer: Entspricht das Brett genau einem legalen Zug, wird er gemeldet. Rochade erst, wenn König und Turm stehen, egal in welcher Reihenfolge. En passant erst, wenn der geschlagene Bauer weg ist. Umwandlung nach der tatsächlich gesetzten Figur.
+- Ein Turm, der neben den König zieht, kann der Anfang einer Rochade sein. Ist sie erlaubt, zählt er erst nach 2 s Ruhe als Turmzug, und mit dem König in der Hand wartet das Brett ohne Frist. Steht der Turmzug schon in der Partie, ersetzt ihn die Rochade, sobald der König steht, gegen den Computer samt dessen Antwort, solange sie auf dem Brett fehlt. Online geht das nicht, dort ist der Turmzug gesendet.
 - Bleibt nach einer Umwandlung ein Bauer auf dem Feld (Ersatzdame fehlt), gilt nach 1,5 s Dame, und der Bauer zählt dort weiter als Dame.
 - Fehlende Figuren während eines Zugs sind kein Fehler. Eine Abweichung wird erst nach 1,5 s Ruhe gemeldet.
 - Nach dem Gegnerzug leuchten Start- und Zielfeld (Rochade: König- und Turmfelder), bis er nachgezogen ist. Danach gehen die LEDs aus.
