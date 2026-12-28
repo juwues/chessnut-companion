@@ -128,9 +128,10 @@ final class AppModel {
     /// Beendete und unterbrochene Partien.
     var games: [GameRecord] { gameLibrary.records.played }
 
-    /// `opponent`: `nil` für eine Partie zu zweit, nur dort gibt es Namen.
-    func startGame(_ opponent: OpponentConfig?, side: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil) {
-        start(GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
+    /// `opponent`: `nil` für eine Partie zu zweit, nur dort gibt es Namen. `position`: Stellung vom Brett, sonst die Grundstellung.
+    func startGame(_ opponent: OpponentConfig?, side: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil, from position: ChessGame? = nil) {
+        start(position.map { GameRecord(fromBoard: $0, opponent: opponent, playerSide: side, names: names, timeControl: timeControl) }
+            ?? GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
     }
 
     /// Aus einer Stellung der Auswertung gegen den Computer.
@@ -149,9 +150,7 @@ final class AppModel {
     func rematch(of record: GameRecord, against opponent: OpponentConfig? = nil) {
         if let online = record.online { return challengeAgain(online, record) }
         // Getauscht säße man in der Stellung auf der anderen Seite, das wäre eine andere Aufgabe.
-        if record.continuedFrom != nil {
-            return start(GameRecord(opponent: record.opponent, playerSide: record.playerSide, startFEN: record.startFEN, timeControl: record.clock?.control))
-        }
+        if record.startsFromPosition { return start(GameRecord(repeating: record)) }
         startGame(opponent ?? record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
     }
 

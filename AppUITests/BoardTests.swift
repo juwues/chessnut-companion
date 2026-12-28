@@ -17,6 +17,65 @@ final class BoardTests: UITestCase {
         shoot("07-brett-leuchtet")
     }
 
+    /// Neue Partie mit den Figuren, die schon auf dem Brett stehen. Schwarz ist am Zug, der Nutzer spielt Schwarz.
+    func testStartFromBoardPosition() throws {
+        let app = launch("-brettstellung", "r4rk1/pp3ppp/2p5/3pP3/3P4/2N5/PP3PPP/R4RK1", "-boardMoves", "f7f6")
+        let offer = app.buttons["Ab dieser Stellung spielen"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("120-start-stellung-auf-dem-brett")
+        offer.tap()
+        XCTAssertTrue(app.staticTexts["Wer ist am Zug?"].waitForExistence(timeout: 5))
+        app.buttons["Schwarz"].tap()
+        sleep(1)
+        shoot("121-stellung-vom-brett")
+        XCTAssertTrue(app.buttons["Bild drehen"].isHittable)
+        XCTAssertLessThanOrEqual(app.buttons["Schwarz"].frame.maxY, button(app, "Gegen Computer").frame.minY, "Alles soll ohne Rollen zu sehen sein")
+        app.buttons["Zu zweit"].tap()
+        XCTAssertTrue(app.staticTexts["Schwarz beginnt"].waitForExistence(timeout: 5) || button(app, "Partie starten, Schwarz beginnt").exists)
+        sleep(1)
+        shoot("122-stellung-zu-zweit")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Gegen Computer").waitForExistence(timeout: 5))
+        button(app, "Gegen Computer").tap()
+        XCTAssertTrue(app.buttons["Deine Farbe, Schwarz"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("123-stellung-gegen-computer")
+        button(app, "Partie starten").tap()
+        waitForPiece(app, "f6", "schwarzer Bauer", timeout: 10)
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+        waitForStatus(app, "Gegner hat gezogen", timeout: 2)
+        sleep(1)
+        shoot("124-partie-ab-stellung")
+    }
+
+    /// Passt etwas nicht, steht da, was am Brett zu ändern ist.
+    func testBoardPositionThatCannotBePlayed() throws {
+        let app = launch("-hell", "-brettstellung", "P3k3/8/8/8/8/8/3q4/4K3")
+        XCTAssertTrue(app.buttons["Ab dieser Stellung spielen"].waitForExistence(timeout: 20))
+        app.buttons["Ab dieser Stellung spielen"].tap()
+        XCTAssertTrue(app.staticTexts["stellungsproblem"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Zu zweit"].isEnabled)
+        sleep(1)
+        shoot("125-hell-stellung-passt-nicht")
+        // Gedreht steht der Bauer immer noch am Rand.
+        app.buttons["Bild drehen"].tap()
+        XCTAssertTrue(app.staticTexts["stellungsproblem"].waitForExistence(timeout: 5))
+    }
+
+    func testBoardPositionWithLargeText() throws {
+        let app = launch("-brettstellung", "4k3/8/8/8/8/8/3q4/4K3", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let offer = app.buttons["Ab dieser Stellung spielen"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 20))
+        offer.tap()
+        XCTAssertTrue(app.staticTexts["Weiß steht im Schach und ist deshalb am Zug."].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("126-stellung-grosse-schrift")
+        app.swipeUp()
+        sleep(1)
+        shoot("127-stellung-grosse-schrift-unten")
+    }
+
     /// Am Brett steht groß, was zu tun ist, und die Lösung eines Tipps leuchtet dort.
     func testHintOnBoard() throws {
         let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5")

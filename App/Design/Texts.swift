@@ -6,6 +6,36 @@ import EngineKit
 import Foundation
 import PlaySession
 
+extension Side {
+    var title: String { self == .white ? "Weiß" : "Schwarz" }
+}
+
+extension PlacementProblem {
+    var title: String {
+        switch self {
+        case .missingKing(let side): "Der \(side == .white ? "weiße" : "schwarze") König fehlt"
+        case .extraKing(let side): "Zwei \(side == .white ? "weiße" : "schwarze") Könige"
+        case .pawnOnEdge(let square): "Auf \(square) kann kein Bauer stehen"
+        case .tooManyPieces(let side): "Zu viele \(side == .white ? "weiße" : "schwarze") Figuren"
+        case .bothInCheck: "Beide Könige stehen im Schach"
+        case .over(.win(let side, _)): "\(side.opposite.title) ist schon matt"
+        case .over(.draw): "Hier ist es schon remis"
+        }
+    }
+
+    /// Was am Brett zu tun ist.
+    var remedy: String {
+        switch self {
+        case .missingKing: "Stell ihn auf dein Brett, dann kann es losgehen."
+        case .extraKing: "Nimm einen davon vom Brett."
+        case .pawnOnEdge: "Tausch ihn gegen die Figur, in die er umgewandelt wurde."
+        case .tooManyPieces: "Mehr als 16 je Farbe gibt es in keiner Partie."
+        case .bothInCheck: "Das kommt in keiner Partie vor. Stell eine Figur um."
+        case .over: "Stell die Figuren so auf, dass es noch weitergehen kann."
+        }
+    }
+}
+
 extension Opening {
     /// `moveCount`: Halbzüge der ganzen Partie.
     func text(of moveCount: Int) -> String {

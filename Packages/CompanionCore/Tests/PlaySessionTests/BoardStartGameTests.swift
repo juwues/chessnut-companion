@@ -1,0 +1,104 @@
+import BoardLink
+import ChessDomain
+import EngineKit
+import Foundation
+import Testing
+@testable import PlaySession
+
+private struct Computer: MoveProvider {
+    var reply = "e7e5"
+    func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove { ChessMove(uci: reply)! }
+}
+
+/// P16: neue Partie mit den Figuren, die schon auf dem Brett stehen.
+@MainActor @Suite struct BoardStartGameTests {
+    private let maia = OpponentConfig.maia(.small, elo: 1200)
+    private let position = Placement(fen: "r4rk1/pp3ppp/2p5/3pP3/3P4/2N5/PP3PPP/R4RK1")!
+
+    private func connect(_ placement: Placement) async -> (SimulatedBoard, BoardHub) {
+        let board = SimulatedBoard(placement: placement), hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.state.isConnected && hub.placement != nil }
+        return (board, hub)
+    }
+
+    private func eventually(_ what: String, _ condition: () -> Bool) async {
+        for _ in 0..<500 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("Zeit abgelaufen: \(what)")
+    }
+
+    @Test func startsWithoutSettingUpAndTakesMovesFromTheBoard() async throws {
+        let (board, hub) = await connect(position)
+        let start = try #require(hub.livePlacement?.startableGames().first)
+        let session = try GameSession(record: GameRecord(fromBoard: start, opponent: maia, playerSide: .white), opponent: Computer(reply: "f7f6"), board: hub)
+        session.start()
+        #expect(session.phase == .playerToMove && !hub.isSettingUp)
+        try await Task.sleep(for: .milliseconds(400))
+        board.move(from: Square("c3")!, to: Square("e2")!)
+        await eventually("Zug und Antwort") { session.game.uciMoves == ["c3e2", "f7f6"] }
+    }
+
+    @Test func computerBeginsIfItIsToMove() async throws {
+        let (_, hub) = await connect(position)
+        let start = try #require(position.startableGames().last)
+        let session = try GameSession(record: GameRecord(fromBoard: start, opponent: maia, playerSide: .white), opponent: Computer(reply: "f7f6"), board: hub)
+        session.start()
+        await eventually("Zug des Computers") { session.game.uciMoves == ["f7f6"] && hub.litSquares == [Square("f7")!, Square("f6")!] }
+    }
+
+    @Test func turnedBoardIsRecognizedByItsPawns() async throws {
+        let (board, hub) = await connect(position.rotated)
+        #expect(hub.isRotated && hub.livePlacement == position)
+        let start = try #require(hub.livePlacement?.startableGames().first)
+        let session = try GameSession(record: GameRecord(fromBoard: start, opponent: maia, playerSide: .white), opponent: Computer(reply: "f7f6"), board: hub)
+        session.start()
+        #expect(!hub.isSettingUp)
+        try await Task.sleep(for: .milliseconds(400))
+        board.move(from: Square("c3")!.rotated, to: Square("e2")!.rotated)
+        await eventually("Zug am gedrehten Brett") { session.game.uciMoves.first == "c3e2" && hub.isRotated }
+    }
+
+    /// Was der Nutzer sagt, wiegt mehr als die Bauern, bis wieder die Grundstellung steht.
+    @Test func turningByHandHolds() async throws {
+        let (board, hub) = await connect(position)
+        #expect(!hub.isRotated)
+        hub.turn()
+        #expect(hub.livePlacement == position.rotated)
+        board.lift(Square("c3")!)
+        await eventually("Figur abgehoben") { hub.placement?[Square("c3")!] == nil }
+        #expect(hub.isRotated)
+        board.set(.start)
+        await eventually("Grundstellung") { !hub.isRotated }
+    }
+
+    @Test func recordKnowsWhereItsStartCameFrom() throws {
+        let start = try #require(position.startableGames().last)
+        let names = PlayerNames(white: "Anna", black: "Ben")
+        var record = GameRecord(fromBoard: start, opponent: nil, playerSide: .black, names: names, timeControl: TimeControl(minutes: 5))
+        #expect(record.startsFromPosition && record.isFromBoard && record.continuedFrom == nil)
+        #expect(record.startFEN == start.fen)
+        record.moves = [ChessMove(uci: "f7f6")!]
+        let decoded = try JSONDecoder().decode(GameRecord.self, from: JSONEncoder().encode(record))
+        #expect(decoded == record)
+
+        let again = GameRecord(repeating: record)
+        #expect(again.id != record.id && again.moves.isEmpty && again.startFEN == record.startFEN && again.isFromBoard)
+        #expect(again.playerSide == .black && again.names == names && again.clock?.control == TimeControl(minutes: 5))
+    }
+
+    /// Wer die Figuren in der Grundstellung stehen lässt, spielt eine ganz normale Partie.
+    @Test func startPositionIsAnOrdinaryGame() throws {
+        let start = try #require(Placement.start.startableGames().first)
+        let record = GameRecord(fromBoard: start, opponent: maia, playerSide: .white)
+        #expect(!record.startsFromPosition && !record.isFromBoard)
+    }
+
+    @Test func doesNotCountForAlternatingSides() throws {
+        var record = GameRecord(fromBoard: try #require(position.startableGames().first), opponent: maia, playerSide: .white)
+        record.moves = [ChessMove(uci: "c3e2")!]
+        #expect([record].nextSideAgainstComputer == .white)
+    }
+}
