@@ -78,10 +78,7 @@ struct GalleryView: View {
                 VStack(spacing: 0) {
                     let records = Demo.eachKind
                     ForEach(records) { record in
-                        HStack(spacing: 0) {
-                            GameRow(record: record)
-                            if record.isInterrupted { ResumeMark().padding(.trailing, 16) }
-                        }
+                        GameRow(record: record)
                         if record.id != records.last?.id { GameDivider() }
                     }
                 }
