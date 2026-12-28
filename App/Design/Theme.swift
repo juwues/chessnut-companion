@@ -168,18 +168,8 @@ extension View {
         background(Color.surface, in: .rect(cornerRadius: radius, style: .continuous))
     }
 
-    /// Unterlage für eine Leiste am unteren Rand: Der Inhalt läuft darüber aus und scheint nicht durch die Knöpfe.
-    func bottomBar() -> some View {
-        background {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom).frame(height: 16)
-                Color.ground
-            }
-            .padding(.top, -16)
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-        }
-    }
+    /// Leiste am unteren Rand, in `safeAreaBar`: durchsichtig wie die Kopfleiste. Die Unschärfe darunter kommt von `.screen()`.
+    func bottomBar() -> some View { environment(\.isInBar, true) }
 
     /// Feld eines Schachbretts als Unterlage für Figuren.
     func boardSquare(_ radius: CGFloat = 12) -> some View {
@@ -197,6 +187,11 @@ extension View {
             // Kopf- und Fußleiste bleiben durchsichtig, der Inhalt läuft darunter weich aus.
             .scrollEdgeEffectStyle(.soft, for: .vertical)
     }
+}
+
+extension EnvironmentValues {
+    /// Unter dem Knopf läuft Inhalt durch.
+    @Entry var isInBar = false
 }
 
 extension Shape {

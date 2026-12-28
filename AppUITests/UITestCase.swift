@@ -7,7 +7,9 @@ class UITestCase: XCTestCase {
 
     override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
 
-    func launch(_ arguments: String...) -> XCUIApplication {
+    func launch(_ arguments: String...) -> XCUIApplication { launch(arguments) }
+
+    func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
         app.launch()
