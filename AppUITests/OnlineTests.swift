@@ -180,7 +180,7 @@ final class OnlineTests: UITestCase {
         sleep(1)
         shoot("95-partien-von-lichess")
         let older = app.buttons["Ältere Partien laden"]
-        for _ in 0..<8 where !older.exists || !older.isHittable { app.swipeUp() }
+        reveal(older, in: app, swipes: 8)
         sleep(1)
         shoot("96-partien-von-lichess-unten")
         older.tap()
