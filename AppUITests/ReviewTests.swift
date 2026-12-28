@@ -214,7 +214,7 @@ final class ReviewTests: UITestCase {
         let app = launch()
         openReview(app)
         app.buttons["Vollständige Analyse"].tap()
-        let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Zurück"], home = app.buttons["Zurück zur Partie"]
+        let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Zurück"], home = app.buttons["Zur Partie"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         sleep(1)
         shoot("17-analyse-anfang")

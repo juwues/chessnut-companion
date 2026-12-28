@@ -130,7 +130,7 @@ struct AnalysisView: View {
     @ViewBuilder private var controls: some View {
         if explorer.isOffGame {
             StepBar(back: { explorer.goBack() }) {
-                Button("Zurück zur Partie") { explorer.returnToGame() }.buttonStyle(.primary)
+                Button("Zur Partie") { explorer.returnToGame() }.buttonStyle(.primary)
             }
             .sensoryFeedback(.selection, trigger: explorer.path)
         } else {
@@ -177,11 +177,16 @@ private struct CandidateTable: View {
             }
             // Zeilen und Hintergrund sollen über den Rand ragen, nicht der Text.
             .padding(.horizontal, -8)
-            Text("Bewertung von Stockfish in Bauern, Plus ist gut für \(name ?? "dich"). Die Prozente schätzt Maia: So oft ziehen Spieler mit Elo \(elo) so.")
+            Text(explanation)
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var explanation: String {
+        let hasMate = candidates.contains { if case .mate = $0.score { true } else { false } }
+        return "Bewertung von Stockfish in Bauern, Plus ist gut für \(name ?? "dich").\(hasMate ? " M steht für Matt in so vielen Zügen." : "") Die Prozente schätzt Maia: So oft ziehen Spieler mit Elo \(elo) so."
     }
 
     private var header: some View {
@@ -191,7 +196,7 @@ private struct CandidateTable: View {
             if !typeSize.isAccessibilitySize {
                 Group {
                     Text("Bewertung").frame(width: 80, alignment: .trailing)
-                    Text("Elo \(elo)").frame(width: 72, alignment: .trailing)
+                    Text("Elo \(String(elo))").frame(width: 72, alignment: .trailing)
                 }
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
@@ -348,13 +353,23 @@ private struct MoveTable: View {
 private struct JudgementTable: View {
     var session: ReviewSession
     var review: GameReview
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Bei sehr großer Schrift bräche die Überschrift neben den Namen mitten im Wort um.
+        let isLarge = typeSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: 8) {
+            if isLarge { Text("Einstufungen").font(.headline) }
+            table(isTitled: !isLarge)
+        }
+    }
+
+    private func table(isTitled: Bool) -> some View {
         // Zu zweit bleibt Weiß links, wie in der Übersicht.
-        let first = session.record.isTwoPlayer ? .white : session.side
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 0) {
+        let first = session.record.isTwoPlayer ? Side.white : session.side
+        return Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 0) {
             GridRow {
-                Text("Einstufungen").font(.headline)
+                Text(isTitled ? "Einstufungen" : "").font(.headline)
                 Text(session.record.name(of: first)).gridColumnAlignment(.trailing)
                 Text(session.record.name(of: first.opposite)).gridColumnAlignment(.trailing)
             }
