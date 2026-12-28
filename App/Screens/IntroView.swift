@@ -93,7 +93,15 @@ struct IntroView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .bottomBar()
+        // Deckend: Das Fenster schwebt schon selbst, seine Seiten enden über den Knöpfen.
+        .background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                Color.ground
+            }
+            .padding(.top, -16)
+            .allowsHitTesting(false)
+        }
     }
 }
 

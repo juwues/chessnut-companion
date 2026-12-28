@@ -27,12 +27,16 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// Weitere Aktionen, volle Breite.
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isInBar) private var isInBar
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         configuration.label
             .font(.headline)
             .wideLabel()
-            .tinted(configuration.role, in: .rect(cornerRadius: 20, style: .continuous))
+            .tinted(configuration.role, in: shape)
+            // Die Tönung allein ließe in einer Leiste den Inhalt durch die Beschriftung scheinen.
+            .background(isInBar ? Color.ground : .clear, in: shape)
             .pressable(configuration.isPressed, isEnabled)
     }
 }
