@@ -49,7 +49,7 @@ struct ConnectedBoardMenu<Label: View>: View {
             Section(name) {
                 Button { model.disconnectBoard() } label: {
                     Text("Brett trennen")
-                    Text("bis du es wieder verbindest")
+                    Text("und in der App spielen")
                 }
             }
         } label: { label }
