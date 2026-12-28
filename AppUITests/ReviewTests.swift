@@ -282,7 +282,7 @@ final class ReviewTests: UITestCase {
         highlights.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(next.waitForNonExistence(timeout: 5))
         XCTAssertFalse(castling.exists)
-        app.swipeUp()
+        scroll(app, by: -100)
         sleep(1)
         shoot("20b-analyse-nur-highlights")
         // Am Ende geht es von vorn los.

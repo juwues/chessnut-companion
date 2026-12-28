@@ -471,7 +471,8 @@ private struct WinGraph: View {
     private var marks: [(Int, Color)] {
         let kinds = Dictionary(highlights.map { ($0.ply, $0.kind.color) }) { first, _ in first }
         return review.moves.compactMap { move in
-            if let color = kinds[move.ply] { return (move.ply, color) }
+            // Ein Fehler hat dieselbe Farbe wie sein Zeichen in der Tabelle.
+            if let color = kinds[move.ply] { return (move.ply, move.judgement.color ?? color) }
             return move.side == player && [.mistake, .blunder].contains(move.judgement) ? (move.ply, move.judgement.color ?? .ink) : nil
         }
     }
