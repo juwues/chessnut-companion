@@ -633,6 +633,17 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         #expect(rig.status == .inSync && rig.leds.isEmpty)
     }
 
+    /// Auch wer beim Aufbauen oder mit einer Abweichung aufgibt, räumt danach nur noch ab.
+    @Test(arguments: [true, false])
+    func clearingTheBoardAfterResigningNeedsNoGuidance(whileSettingUp: Bool) {
+        var rig = whileSettingUp ? settingUp("rnbqkbnr/pppppppp/8/8/3N4/8/PPPPPPPP/RNBQKB1R") : Rig()
+        if !whileSettingUp { rig.move("g1", "d4"); rig.rest() }
+        #expect(rig.leds == squares("g1", "d4"))
+        rig.game.resign(.white); rig.update()
+        rig.lift("d4")
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+    }
+
     /// Übergibt jemand mitten in der Partie, gilt sofort die neue Aufteilung.
     @Test func handoverChangesWhoMayMove() {
         var rig = Rig(player: .white)

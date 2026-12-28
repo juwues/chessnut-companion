@@ -207,9 +207,10 @@ public struct BoardSynchronizer: Sendable {
         return outputs
     }
 
-    /// Es stimmt etwas nicht, und das Brett zeigt es schon.
+    /// Es stimmt etwas nicht, und das Brett zeigt es schon. Nach der Partie räumt man nur noch ab.
     private var isCorrecting: Bool {
-        switch status {
+        guard game?.isOver != true else { return false }
+        return switch status {
         case .mismatch, .placing: true
         case .inSync, .lifted, .executeOpponentMove: phase == .settingUp
         }
