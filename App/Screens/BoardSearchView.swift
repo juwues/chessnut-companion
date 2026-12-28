@@ -80,13 +80,14 @@ struct BoardSearchView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    SearchPicture(phase: search.phase, placement: model.hub.livePlacement ?? .start)
+                    SearchPicture(phase: search.phase, placement: model.hub.livePlacement)
                     VStack(alignment: .leading, spacing: 24) {
                         WindowMessage(title, text)
                         if !tips.isEmpty { tipList }
                     }
                     .id(search.phase)
-                    .transition(.opacity)
+                    // Nacheinander, sonst lägen zwei Texte übereinander.
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.15)), removal: .opacity.animation(.easeIn(duration: 0.12))))
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 560, alignment: .leading)
@@ -142,7 +143,8 @@ struct BoardSearchView: View {
         case .bluetoothOff: "Schalte es im Kontrollzentrum ein, dann geht die Suche von selbst weiter."
         case .unauthorized: "Erlaube Bluetooth in den iPhone-Einstellungen, damit die App dein Brett findet."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
-        case .connected: model.hub.battery.map { "Akku \($0.percent) %" + ($0.isCharging ? ", lädt" : "") } ?? "Du kannst jetzt darauf spielen."
+        // Den Akku meldet das Brett erst etwas später, der Text soll in der kurzen Zeit nicht mehr wechseln.
+        case .connected: "Du kannst jetzt darauf spielen."
         }
     }
 
@@ -198,24 +200,37 @@ struct BoardSearchView: View {
 /// Grau und mit Ringen, solange gesucht wird. Verbunden bekommt das Brett Farbe und zeigt, was wirklich darauf steht.
 private struct SearchPicture: View {
     var phase: BoardSearch.Phase
-    var placement: Placement
+    /// Kommt erst kurz nach dem Verbinden.
+    var placement: Placement?
 
-    private var isConnected: Bool { if case .connected = phase { true } else { false } }
+    private var shown: Placement? { if case .connected = phase { placement } else { nil } }
+
+    private var isDimmed: Bool {
+        switch phase {
+        case .searching, .connected: false
+        case .bluetoothOff, .unauthorized, .notFound: true
+        }
+    }
 
     var body: some View {
-        BoardView(placement: isConnected ? placement : .start)
-            .boardFrame()
-            .frame(width: 240, height: 240)
-            // Verkleinert gezeichnet, damit Rahmen und Figuren im selben Verhältnis stehen wie überall.
-            .scaleEffect(0.64)
-            .frame(width: 154, height: 154)
-            .saturation(isConnected ? 1 : 0)
-            .opacity(isConnected || phase == .searching ? 1 : 0.5)
-            .background { if phase == .searching { SearchRings().transition(.opacity) } }
-            .frame(maxWidth: .infinity, minHeight: 240)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .dynamicTypeSize(.large)
+        let isConnected = shown != nil
+        ZStack {
+            // Als neues Brett darüber, sonst zögen die Figuren von der Grundstellung aus los.
+            BoardView(placement: shown ?? .start).id(isConnected).zIndex(isConnected ? 1 : 0).transition(.page)
+        }
+        .boardFrame()
+        .frame(width: 240, height: 240)
+        // Verkleinert gezeichnet, damit Rahmen und Figuren im selben Verhältnis stehen wie überall.
+        .scaleEffect(0.64)
+        .frame(width: 154, height: 154)
+        .saturation(isConnected ? 1 : 0)
+        .opacity(isDimmed ? 0.5 : 1)
+        .animation(.page, value: isConnected)
+        .background { if phase == .searching { SearchRings().transition(.opacity) } }
+        .frame(maxWidth: .infinity, minHeight: 240)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .dynamicTypeSize(.large)
     }
 }
 
@@ -241,6 +256,7 @@ private struct SearchRings: View {
         return RoundedRectangle(cornerRadius: 12 + distance, style: .continuous)
             .stroke(Color.action, lineWidth: 2)
             .padding(-distance)
-            .opacity(0.8 * (1 - progress))
+            // Kommt weich am Brettrand hervor.
+            .opacity(0.8 * min(1, progress * 10) * (1 - progress))
     }
 }
