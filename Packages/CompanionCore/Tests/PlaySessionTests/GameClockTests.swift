@@ -157,12 +157,14 @@ private struct Replies: MoveProvider {
         #expect(session.clock.running == .black)
         try play("e7e5", in: session)
         #expect(session.clock.running == .white)
-        #expect(session.clock.reading(.black, now: .now) > .seconds(320))
+        // Die Grenzen sind genau das, was ohne den Zuschlag dieses Zuges höchstens übrig wäre.
+        // Engere Werte messen nur, wie schnell der Rechner ist.
+        #expect(session.clock.reading(.black, now: .now) > .seconds(300))
         try play("g1f3", in: session)
         session.letComputerTakeOver(.black, as: .maia(.small, elo: 1500))
         await eventually("Antwort") { session.game.moves.count == 4 }
         #expect(session.clock.running == .white)
-        #expect(session.clock.reading(.black, now: .now) > .seconds(350))
+        #expect(session.clock.reading(.black, now: .now) > .seconds(330))
         session.letHumanTakeOver()
         #expect(session.clock.running == .white)
     }

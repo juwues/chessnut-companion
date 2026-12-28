@@ -1,0 +1,134 @@
+import Analysis
+import ChessDomain
+import EngineKit
+import Testing
+@testable import PlaySession
+
+private func move(_ uci: String) -> ChessMove { ChessMove(uci: uci)! }
+
+/// Antwortet je Stellung mit festen Varianten und zählt mit.
+private actor ScriptedAnalyzer: PositionAnalyzer {
+    private(set) var asked: [(moves: String, lines: Int)] = []
+
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        let moves = position.moves.joined(separator: " ")
+        asked.append((moves, multiPV))
+        let lines: [EngineLine] = switch moves {
+        case "": [line(30, "e2e4 e7e5"), line(25, "d2d4"), line(20, "g1f3")]
+        case "f2f3 e7e5": [line(-60, "b1c3 g8f6 e2e4"), line(-70, "e2e4 g8f6"), line(-80, "d2d3")]
+        // Sicht von Schwarz: Matt in einem Zug.
+        case "f2f3 e7e5 g2g4": [EngineLine(score: .mate(1), pv: ["d8h4"], depth: 9)]
+        case "f2f3 e7e5 a2a3": [line(120, "d7d5 e2e3")]
+        default: [line(40, "")]
+        }
+        return PositionEvaluation(lines: Array(lines.prefix(multiPV)))
+    }
+
+    func forget() { asked = [] }
+    private nonisolated func line(_ score: Int, _ pv: String) -> EngineLine { EngineLine(score: .centipawns(score), pv: pv.split(separator: " ").map(String.init), depth: 9) }
+}
+
+private struct Crowd: HumanMovePredictor {
+    func probabilities(for position: EnginePosition, elo: Int) async throws -> [ChessMove: Double] { [move("a2a3"): 0.4, move("g2g4"): 0.1, move("e2e4"): 0.3] }
+}
+
+@MainActor @Suite struct MoveExplorerTests {
+    private let analyzer = ScriptedAnalyzer()
+
+    /// 1. f3 e5 2. g4 Dh4#, der Nutzer spielt Weiß.
+    private func explorer(side: Side = .white, moves: String = "f2f3 e7e5 g2g4 d8h4", at ply: Int) async throws -> (MoveExplorer, ReviewSession) {
+        let game = try ChessGame(moves: moves.split(separator: " ").map { move(String($0)) })
+        let reviewer = GameReviewer(analyzer: analyzer, predictor: Crowd())
+        var record = GameRecord(opponent: .maia(.small, elo: 1200), playerSide: side, moves: game.moves.map(\.move), outcome: .win(.black, game.isOver ? .checkmate : .resignation))
+        record.review = try await reviewer.review(game, playerElo: 1200) { _ in }
+        let session = try ReviewSession(record: record, reviewer: reviewer, coach: nil)
+        session.tour.show(ply: ply)
+        await analyzer.forget()
+        return (MoveExplorer(session: session), session)
+    }
+
+    @Test func comparesThePlayedMoveWithEngineAndPeople() async throws {
+        let (explorer, _) = try await explorer(at: 3)
+        // Sofort da: was die Auswertung schon weiß.
+        #expect(explorer.candidates.map(\.wording.notation) == ["Sc3", "g4"])
+        #expect(explorer.candidates.map { $0.score?.text } == ["−0,6", "−M1"])
+        await explorer.look()
+        let rows = explorer.candidates
+        #expect(rows.map(\.wording.notation) == ["Sc3", "e4", "d3", "a3", "g4"])
+        #expect(rows.map { $0.score?.text } == ["−0,6", "−0,7", "−0,8", "−1,2", "−M1"])
+        #expect(rows.map(\.likelihood) == [0, 0.3, 0, 0.4, 0.1])
+        #expect(rows.filter(\.isPlayed).map(\.id) == [move("g2g4")] && rows.last?.isShown == true)
+        // Der gespielte Zug ist schon bewertet, nur der beliebteste fehlte noch. Ein zweiter Blick kostet nichts.
+        #expect(await analyzer.asked.map(\.lines) == [3, 1])
+        await explorer.look()
+        #expect(await analyzer.asked.count == 2)
+    }
+
+    @Test func scoresAreSeenFromTheUsersSide() async throws {
+        let (explorer, session) = try await explorer(side: .black, at: 3)
+        #expect(explorer.score == .mate(1) && explorer.winChance == 100)
+        await explorer.look()
+        // Der Gegner zog. Sein bester Zug steht oben, auch wenn er für den Nutzer der schlechteste ist.
+        #expect(explorer.candidates.map { $0.score?.text } == ["+0,6", "+0,7", "+0,8", "+1,2", "+M1"])
+        session.tour.show(ply: 0)
+        #expect(explorer.score == .centipawns(-30) && explorer.candidates.isEmpty)
+        await explorer.look()
+    }
+
+    @Test func triesAnotherMoveAndReturns() async throws {
+        let (explorer, session) = try await explorer(at: 3)
+        await explorer.look()
+        explorer.show(explorer.candidates[0])
+        #expect(explorer.isOffGame && explorer.score?.text == "−0,6")
+        #expect(explorer.place.ply == 3 && explorer.place.showing == .line([move("b1c3")]))
+        #expect(session.position(at: explorer.place.ply, explorer.place.showing).fen == explorer.position.fen)
+        #expect(explorer.playedWinChance == 0)
+        #expect(explorer.candidates.first?.isShown == true && explorer.candidates.last?.isPlayed == true)
+        #expect(explorer.line.moves.map(\.san) == ["Nc3", "Nf6", "e4"] && explorer.line.current == 0)
+        // Der Variante folgen: Sie bleibt stehen, nur die Stelle wandert.
+        explorer.follow(to: 2)
+        #expect(explorer.line.moves.map(\.san) == ["Nc3", "Nf6", "e4"] && explorer.line.current == 2)
+        #expect(explorer.playedWinChance == nil)
+        explorer.goBack()
+        #expect(explorer.line.moves.map(\.san) == ["Nc3", "Nf6", "e4"] && explorer.line.current == 1)
+        explorer.goBack()
+        explorer.goBack()
+        #expect(!explorer.isOffGame && session.ply == 3)
+        explorer.goBack()
+        #expect(session.ply == 3)
+    }
+
+    @Test func ownMovesAreSearched() async throws {
+        let (explorer, session) = try await explorer(at: 2)
+        explorer.play(move("a2a3"))
+        #expect(explorer.isOffGame && explorer.score == nil && explorer.position.lastMove?.san == "a3")
+        await explorer.look()
+        #expect(explorer.score?.text == "−1,2")
+        #expect(explorer.line.moves.map(\.san) == ["a3", "d5", "e3"])
+        explorer.play(move("d7d5"))
+        #expect(explorer.line.moves.map(\.san) == ["a3", "d5", "e3"] && explorer.line.current == 1)
+        explorer.play(move("a1a5"))
+        #expect(explorer.path.count == 4, "Unerlaubte Züge ändern nichts")
+        explorer.returnToGame()
+        // Der Zug aus der Partie ist kein Umweg.
+        explorer.play(move("g2g4"))
+        #expect(!explorer.isOffGame && session.ply == 3)
+        #expect(explorer.line.moves.map(\.san) == ["Qh4#"] && explorer.line.current == nil)
+    }
+
+    /// Nach der Aufgabe lässt sich vom Ende aus weiterprobieren, und Stockfish zeigt, wie es ausgegangen wäre.
+    @Test func continuesAfterResignation() async throws {
+        let (explorer, _) = try await explorer(moves: "f2f3 e7e5 g2g4", at: 3)
+        #expect(explorer.line.moves.isEmpty)
+        await explorer.look()
+        #expect(explorer.line.moves.map(\.san) == ["Qh4#"])
+        explorer.follow(to: 0)
+        await explorer.look()
+        #expect(explorer.isOffGame && explorer.position.isOver && explorer.score == .mate(-1) && explorer.line.moves.count == 1)
+    }
+
+    @Test func scoreTexts() {
+        #expect([Score.centipawns(134), .centipawns(-4), .centipawns(-60), .centipawns(1005), .mate(3), .mate(-2)].map(\.text) == ["+1,3", "0,0", "−0,6", "+10,1", "+M3", "−M2"])
+        #expect(Score.mate(-2).spokenText(for: "dich") == "Matt in 2 gegen dich")
+    }
+}
