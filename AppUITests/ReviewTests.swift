@@ -277,7 +277,8 @@ final class ReviewTests: UITestCase {
         XCTAssertEqual(castling.frame.minY, place, accuracy: 2)
         waitForPiece(app, "c1", "weißer König")
         let highlights = app.switches["Nur Highlights"]
-        for _ in 0..<20 where !highlights.isHittable { scroll(app, by: 120) }
+        // Antippbar meldet sich der Schalter schon, wenn er noch halb unter dem Verlauf steckt.
+        for _ in 0..<20 where highlights.frame.minY < app.frame.height * 0.64 { scroll(app, by: 80) }
         highlights.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(next.waitForNonExistence(timeout: 5))
         XCTAssertFalse(castling.exists)
