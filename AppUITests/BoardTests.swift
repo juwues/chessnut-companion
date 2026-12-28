@@ -7,7 +7,7 @@ final class BoardTests: UITestCase {
     func testPlayOnBoard() throws {
         let app = launch("-boardMoves", "e2e4")
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
-        XCTAssertTrue(app.descendants(matching: .any)["Grundstellung"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Stellung auf deinem Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("06-start-verbunden")
         button(app, "Neue Partie").tap()
@@ -244,8 +244,8 @@ final class BoardTests: UITestCase {
     func testResumeRestoresTheBoard() throws {
         let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "b1c3,c3b1,e2e4,d7d5")
         XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
-        // Auf dem Brett steht noch die Grundstellung, die Startseite zeigt schon, wie es weitergeht.
-        XCTAssertTrue(app.descendants(matching: .any)["Letzte Stellung"].exists)
+        // Die Startseite zeigt, was wirklich auf dem Brett steht: noch die Grundstellung.
+        XCTAssertTrue(app.descendants(matching: .any)["Stellung auf deinem Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("41-start-weiterspielen-verbunden")
         button(app, "Weiterspielen").tap()

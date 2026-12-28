@@ -10,7 +10,7 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 16) {
-                    HomeBoard(game: model.currentGame, isOnTable: model.hub.state.isConnected)
+                    HomeBoard(game: model.currentGame, isOnTable: model.hub.state.isConnected, live: model.hub.livePlacement)
                     VStack(spacing: 8) {
                         BoardStatusRow(alignment: .center)
                         StoredGamesButton()
@@ -84,10 +84,12 @@ struct HomeView: View {
 }
 
 /// Womit es bei der Hauptaktion losgeht: die Stellung der Partie zum Weiterspielen, sonst die Grundstellung.
-/// Mit physischem Brett steht sie dort, also schräg auf dem Tisch.
+/// Mit physischem Brett stattdessen das Brett auf dem Tisch, wie es gerade dasteht.
 private struct HomeBoard: View {
     var game: GameRecord?
     var isOnTable: Bool
+    /// Kommt erst kurz nach dem Verbinden.
+    var live: Placement?
 
     var body: some View {
         let placement = (try? game?.game().placement) ?? .start, bottom = game?.playerSide ?? .white
@@ -97,7 +99,7 @@ private struct HomeBoard: View {
                 .aspectRatio(1, contentMode: .fit)
                 .containerRelativeFrame(.horizontal) { width, _ in Self.side(width) }
             if isOnTable {
-                TableBoard(placement: placement, bottom: bottom)
+                TableBoard(placement: live ?? placement, bottom: bottom)
                     // So breit wie die Knöpfe darunter, denn schräg wirkt es kleiner.
                     .containerRelativeFrame(.horizontal) { width, _ in min(width - 32, Self.side(width) * 1.2) }
                     .transition(.page)
@@ -110,7 +112,7 @@ private struct HomeBoard: View {
         }
         .animation(.page, value: isOnTable)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(game == nil ? "Grundstellung" : "Letzte Stellung")
+        .accessibilityLabel(isOnTable && live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
     }
 
     private static func side(_ width: CGFloat) -> CGFloat { min(width * 0.8, 440) }
