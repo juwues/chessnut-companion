@@ -32,6 +32,11 @@ class UITestCase: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
+    /// Der Zusatz eines Menüpunkts gehört ab iOS 27 zu dessen Beschriftung, unter iOS 26 nicht.
+    func hasText(_ app: XCUIApplication, _ text: String) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch.exists
+    }
+
     func tapSquare(_ app: XCUIApplication, _ name: String) {
         app.descendants(matching: .any)["feld-\(name)"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
