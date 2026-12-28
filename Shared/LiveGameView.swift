@@ -102,7 +102,8 @@ struct LiveTime: View {
         Text(isLong ? "0:00:00" : "00:00")
             .monospacedDigit()
             .hidden()
-            .overlay(alignment: .trailing) { text.monospacedDigit().multilineTextAlignment(.trailing) }
+            // Überschreitet sie bei angehaltener App die Stunde, werden die Ziffern kleiner statt abgeschnitten.
+            .overlay(alignment: .trailing) { text.monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.6) }
     }
 }
 
