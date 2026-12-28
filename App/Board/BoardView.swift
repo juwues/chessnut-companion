@@ -7,6 +7,9 @@ extension View {
     /// Holzrahmen, das Aussehen jedes Bretts in der App. Um ein kleines Brett wird er mit ihm schmaler.
     func boardFrame(rim: CGFloat = BoardFrame.rim) -> some View {
         padding(rim).background { BoardFrame(rim: rim) }
+            // Verschiebt sich das Brett, dann als Ganzes. Sonst stünde eine Figur, die unterwegs dazukommt, schon am Ziel.
+            // Die Größe hält `Resizing` zusammen, sie gibt diese Gruppe nicht weiter.
+            .geometryGroup()
     }
 }
 
@@ -47,25 +50,14 @@ struct BoardView: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height), cell = side / 8
             ZStack(alignment: .topLeading) {
-                ground
-                // Blendet mit den Figuren, sonst wäre der nächste Zug markiert, bevor die Stellung wechselt.
-                // Die Animation hängt am festen Stapel: Mit `.id` entsteht der Inhalt neu und kennt selbst keinen Wechsel.
-                ZStack { trace.id(lastMove).transition(.opacity) }
-                    .animation(.page, value: lastMove)
-                    .zIndex(0.5)
-                pieces(cell)
-                ZStack { AnnotationLayer(annotation: annotation, bottom: bottom).id(annotation).transition(.opacity) }
-                    .animation(.easeOut(duration: 0.2), value: annotation)
-                    .allowsHitTesting(false)
-                    .zIndex(3)
-                fields(cell).zIndex(4)
+                layers(cell).modifier(Resizing(side: side))
+                fields(cell)
             }
-            .frame(width: side, height: side)
+            .frame(width: side, height: side, alignment: .topLeading)
             .contentShape(Rectangle())
             .gesture(touch(cell), isEnabled: onMove != nil)
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: 6))
         .onAppear {
             // Das Brett kommt fertig aufgestellt mit seiner Seite, die Figuren blenden nicht erst ein.
             var transaction = Transaction()
@@ -83,7 +75,23 @@ struct BoardView: View {
 
     // MARK: - Ebenen
 
-    /// Rechnet mit der eigenen Größe: Wird das Brett kleiner, laufen die Felder so mit den Figuren mit, statt vorauszuspringen.
+    /// Alles Sichtbare. Die Größe kommt aus `boardSide`, `cell` zählt nur für den Finger.
+    private func layers(_ cell: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            ground.modifier(BoardLayer())
+            // Blendet mit den Figuren, sonst wäre der nächste Zug markiert, bevor die Stellung wechselt.
+            // Die Animation hängt am festen Stapel: Mit `.id` entsteht der Inhalt neu und kennt selbst keinen Wechsel.
+            ZStack(alignment: .topLeading) { trace.modifier(BoardLayer()).id(lastMove).transition(.opacity) }
+                .animation(.page, value: lastMove)
+                .zIndex(0.5)
+            pieces(cell)
+            ZStack(alignment: .topLeading) { AnnotationLayer(annotation: annotation, bottom: bottom).modifier(BoardLayer()).id(annotation).transition(.opacity) }
+                .animation(.easeOut(duration: 0.2), value: annotation)
+                .allowsHitTesting(false)
+                .zIndex(3)
+        }
+    }
+
     private var ground: some View {
         let targets = selected.map { legalMoves($0).map(\.to) } ?? []
         return Canvas { context, size in
@@ -146,11 +154,11 @@ struct BoardView: View {
     private func pieces(_ cell: CGFloat) -> some View {
         ForEach(tracker.tokens) { token in
             let isDragged = drag?.id == token.id
+            let finger = isDragged ? drag?.location : nil
             Image(token.piece.imageName)
                 .resizable()
-                .frame(width: cell, height: cell)
                 .scaleEffect(isDragged ? 1.35 : 1)
-                .position(isDragged ? (drag?.location ?? .zero) : rect(token.square, cell).center)
+                .modifier(PiecePlace(center: finger.map { CGPoint(x: $0.x / cell, y: $0.y / cell) } ?? rect(token.square, 1).center))
                 // Über dem Grund: Verschwindende Figuren rutschen sonst darunter und sind sofort weg, statt auszublenden.
                 .zIndex(isDragged ? 2 : 1)
                 .transition(.opacity)
@@ -226,6 +234,54 @@ struct BoardView: View {
         let column = Int(point.x / cell), row = Int(point.y / cell)
         guard column < 8, row < 8 else { return nil }
         return bottom == .white ? Square(file: column, rank: 7 - row) : Square(file: 7 - column, rank: row)
+    }
+}
+
+extension EnvironmentValues {
+    /// Größe, die das Brett in diesem Moment hat, auch mitten in der Bewegung.
+    @Entry fileprivate var boardSide: CGFloat = 0
+}
+
+/// Hält alle Ebenen zusammen, während das Brett wächst oder schrumpft. SwiftUI bewegt sonst jede für sich zur neuen Größe,
+/// und was unterwegs dazukommt, säße gleich am Ziel, neben seinem Feld.
+/// Über die Umgebung, weil nur sie auch Figuren und Pfeile erreicht, die gerade ausblenden. Deren Werte ändern sich sonst nicht mehr.
+private struct Resizing: ViewModifier, Animatable {
+    var side: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { side }
+        set { side = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.boardSide, side)
+            .frame(width: side, height: side, alignment: .topLeading)
+            .clipShape(.rect(cornerRadius: 6))
+    }
+}
+
+/// Ebene, die das ganze Brett bedeckt.
+private struct BoardLayer: ViewModifier {
+    @Environment(\.boardSide) private var side
+
+    // Mit fester Mitte: Eine ausblendende Ebene richtet niemand mehr aus, sie verrutschte sonst, sobald sich ihre Größe ändert.
+    func body(content: Content) -> some View { content.frame(width: side, height: side).position(x: side / 2, y: side / 2) }
+}
+
+/// Platz einer Figur, gemessen in Feldern. So gleitet sie über das Brett, auch während es seine Größe ändert.
+private struct PiecePlace: ViewModifier, Animatable {
+    var center: CGPoint
+
+    @Environment(\.boardSide) private var side
+
+    nonisolated var animatableData: CGPoint.AnimatableData {
+        get { center.animatableData }
+        set { center.animatableData = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(width: side / 8, height: side / 8).position(x: center.x * side / 8, y: center.y * side / 8)
     }
 }
 

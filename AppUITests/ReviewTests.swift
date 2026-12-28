@@ -17,12 +17,11 @@ final class ReviewTests: UITestCase {
         XCTAssertLessThan(max(board.frame.maxY, text.frame.maxY), app.otherElements["Coach"].firstMatch.frame.minY)
         XCTAssertLessThan(coach.frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         shoot("08-auswertung-uebersicht")
-        let place = board.frame.minY
         app.swipeUp()
         sleep(1)
         XCTAssertTrue(app.staticTexts["Details"].exists)
         // Das Brett rollt mit der Seite weg.
-        XCTAssertTrue(!board.exists || board.frame.minY < place - 100)
+        XCTAssertFalse(board.isHittable)
         shoot("08b-auswertung-details")
         app.buttons["Mit dem Coach besprechen"].tap()
         // Es geht sofort mit dem ersten Highlight los.
