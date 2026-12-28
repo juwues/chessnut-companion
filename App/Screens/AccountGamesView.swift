@@ -43,7 +43,7 @@ struct AccountGamesView: View {
                 if let problem = model.lichess.problem { Text(problem.text).padding(.top, 16) }
             case .chessCom:
                 VStack(alignment: .leading, spacing: 16) {
-                    WindowMessage("Werte deine Chess.com-Partien aus", "Dein Name bei Chess.com genügt, ein Passwort braucht es nicht. Beendete Partien sind dort öffentlich.")
+                    WindowMessage("Wie heißt du bei Chess.com?", "Dann siehst du hier deine Partien und kannst sie auswerten. Ein Passwort braucht es nicht, beendete Partien sind dort öffentlich.")
                     nameField
                     if let problem = model.chessCom.problem { Text(problem.text(platform)) }
                 }
