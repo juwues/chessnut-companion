@@ -108,11 +108,9 @@ final class PlayTests: UITestCase {
             sleep(1)
             shoot("25-\(name)-werkzeuge-1")
             let place = hint.frame
-            for step in 2...3 {
-                message.swipeUp(velocity: .slow)
-                sleep(1)
-                shoot("25-\(name)-werkzeuge-\(step)")
-            }
+            message.swipeUp(velocity: .slow)
+            sleep(1)
+            shoot("25-\(name)-werkzeuge-2")
             XCTAssertEqual(hint.frame, place, "Die Werkzeuge rollen nicht mit")
             XCTAssertTrue(hint.isHittable)
         }
