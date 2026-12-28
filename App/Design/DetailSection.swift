@@ -35,15 +35,23 @@ struct DetailSection: View {
             // Bei sehr großer Schrift bräche der Wert in einer schmalen Spalte Wort für Wort um.
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(row.title)
-                    value(row.value, isExplained)
+                    // Neben dem Wert nähme das Zeichen ihm die Breite, die lange Wörter hier brauchen.
+                    HStack(spacing: 6) {
+                        Text(row.title)
+                        if isExplained { infoSign }
+                    }
+                    Text(row.value).foregroundStyle(isExplained ? Color.action : .ink)
                 }
                 .accessibilityElement(children: .combine)
             } else {
                 LabeledContent(row.title) {
-                    value(row.value, isExplained).multilineTextAlignment(.trailing)
-                        // Sonst reichte ein langer Wert bis an die Bezeichnung heran.
-                        .frame(maxWidth: width * 2 / 3, alignment: .trailing)
+                    HStack(spacing: 6) {
+                        Text(row.value).multilineTextAlignment(.trailing)
+                        if isExplained { infoSign }
+                    }
+                    .foregroundStyle(isExplained ? Color.action : .ink)
+                    // Sonst reichte ein langer Wert bis an die Bezeichnung heran.
+                    .frame(maxWidth: width * 2 / 3, alignment: .trailing)
                 }
             }
         }
@@ -53,11 +61,7 @@ struct DetailSection: View {
         .contentShape(Rectangle())
     }
 
-    private func value(_ text: String, _ isExplained: Bool) -> some View {
-        HStack(spacing: 6) {
-            Text(text)
-            if isExplained { Image(systemName: "info.circle").font(.footnote.weight(.semibold)).accessibilityHidden(true) }
-        }
-        .foregroundStyle(isExplained ? Color.action : .ink)
+    private var infoSign: some View {
+        Image(systemName: "info.circle").font(.footnote.weight(.semibold)).foregroundStyle(Color.action).accessibilityHidden(true)
     }
 }

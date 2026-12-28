@@ -368,6 +368,7 @@ final class ReviewTests: UITestCase {
     private func explainOpening(_ app: XCUIApplication, shot: String) {
         let row = button(app, "Eröffnung")
         for _ in 0..<8 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        shoot("\(shot)-zeile")
         row.tap()
         XCTAssertTrue(app.staticTexts["Philidor-Verteidigung"].waitForExistence(timeout: 5))
         shoot("\(shot)-anfang")
