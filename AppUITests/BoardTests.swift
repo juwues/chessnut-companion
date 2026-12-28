@@ -295,6 +295,9 @@ final class BoardTests: UITestCase {
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Brett aufstellen", timeout: 5)
         XCTAssertTrue(button(app, "Auf dem Bildschirm weiterspielen").exists)
+        // „Brett aufstellen“ steht schon oben, die Überschrift sagt gleich, was fehlt.
+        let instruction = app.staticTexts["brettanweisung"]
+        wait(for: [expectation(for: NSPredicate(format: "label MATCHES %@", "Noch \\d+ Felder stimmen nicht"), evaluatedWith: instruction)], timeout: 5)
         shoot("41-brett-aufstellen")
         waitForStatus(app, "Dein Zug")
         XCTAssertFalse(app.staticTexts["brettanweisung"].exists)
