@@ -26,7 +26,7 @@ struct ReviewOverviewView: View {
                     ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
                                     ownName: record.name(of: first), otherName: record.name(of: first.opposite),
                                     usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
-                    DetailSection(rows: details)
+                    GameDetails(record: record)
                 }
             }
             .padding([.horizontal, .bottom], 16)
@@ -39,7 +39,7 @@ struct ReviewOverviewView: View {
         .navigationTitle("Partiedetails")
         // Der Titel rollt mit dem Inhalt weg.
         .navigationBarTitleDisplayMode(.large)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { share } }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareGameButton(record: record) } }
         .onAppear { session.startReview() }
     }
 
@@ -91,12 +91,10 @@ struct ReviewOverviewView: View {
         }
     }
 
-    private var lichessURL: URL? { record.lichessURL ?? model.gameLibrary[record.id]?.lichessURL }
-
     /// Was die Aufzeichnung des Bretts offenlässt.
     @ViewBuilder private var boardNote: some View {
         // Bei Lichess lässt sich das Ergebnis nicht mehr ändern.
-        let asksForOutcome = session.canEnterOutcome && lichessURL == nil
+        let asksForOutcome = session.canEnterOutcome && model.lichessURL(of: record) == nil
         if asksForOutcome || record.origin?.isCutShort == true {
             VStack(alignment: .leading, spacing: 12) {
                 if record.origin?.isCutShort == true {
@@ -118,32 +116,6 @@ struct ReviewOverviewView: View {
         }
     }
 
-    private var details: [(title: String, value: String)] {
-        var rows = record.opponent.map { [("Gegner", "Computer"), ("Stärke", $0.strength)] } ?? [("Partie", "zu zweit")]
-        if let online = record.online {
-            rows = [("Gegner", online.opponentName + (online.opponentRating.map { ", Wertung \($0)" } ?? "")),
-                    ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]
-        }
-        if let nearby = record.nearby {
-            rows = [("Partie", "an zwei iPhones")]
-            if let name = nearby.partnerName { rows.insert(("Gegner", name), at: 0) }
-        }
-        if let opening = model.progress[record.id]?.opening { rows.append(("Eröffnung", opening.text(of: record.moves.count))) }
-        if let engine = record.opponent?.engine { rows.append(("Engine", engine)) }
-        if let handovers = record.handovers {
-            let lines = handovers.enumerated().map { index, handover in
-                let later = handovers[(index + 1)...].first { $0.side == handover.side }
-                return handover.text(next: later.map(\.previous) ?? (record.isHuman(handover.side) ? nil : record.opponent))
-            }
-            rows.append(("Übergabe", lines.joined(separator: "\n")))
-        }
-        if let number = record.continuedFrom { rows.append(("Begonnen", "ab Zug \(number) einer anderen Partie")) }
-        if record.isFromBoard { rows.append(("Begonnen", "ab einer Stellung vom physischen Brett")) }
-        if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz")) }
-        rows.append((record.isImported ? "Vom Brett geladen" : "Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
-        return rows
-    }
-
     private var ways: some View {
         VStack(spacing: 8) {
             NavigationLink("Mit dem Coach durchgehen", value: Route.guidedReview(record.id)).buttonStyle(.primary)
@@ -153,14 +125,6 @@ struct ReviewOverviewView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .bottomBar()
-    }
-
-    @ViewBuilder private var share: some View {
-        if let url = lichessURL {
-            Link("Lichess", destination: url)
-        } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
-            ShareLink(item: pgn).accessibilityLabel("Partie teilen")
-        }
     }
 }
 

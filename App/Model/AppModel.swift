@@ -223,6 +223,9 @@ final class AppModel {
         }
     }
 
+    /// Eine Auswertung kennt nur den Stand, mit dem sie geöffnet wurde. Hochgeladen wird die Partie vielleicht erst danach.
+    func lichessURL(of record: GameRecord) -> URL? { record.lichessURL ?? gameLibrary[record.id]?.lichessURL }
+
     func closeReview() {
         openReview?.cancel()
         openReview = nil
@@ -253,8 +256,13 @@ final class AppModel {
     /// Erst mit der Auswertung gibt es eine Bilanz zum Vorsatz. Das Sprachmodell wird dafür nicht gefragt.
     private func reviewInBackground() {
         let device = ProcessInfo.processInfo
-        guard session?.isEnded != false, openReview == nil, !device.isLowPowerModeEnabled,
+        guard session?.isEnded != false, !device.isLowPowerModeEnabled,
               device.thermalState == .nominal || device.thermalState == .fair, let record = progress.awaitingReview else { return }
+        if let openReview {
+            // Wurde die Partie von ihrer Seite aus fortgesetzt, liegt die Auswertung schon unter ihr bereit.
+            if openReview.record.id == record.id { openReview.startReview() }
+            return
+        }
         if backgroundReview?.record.id == record.id { return }
         backgroundReview = makeReview(of: record)
         backgroundReview?.startReview()

@@ -3,10 +3,14 @@ import ChessDomain
 extension GameRecord {
     /// Welche Partie das ist, in einer Zeile: „Verloren gegen den Computer“. Zu zweit aus keiner der beiden Sichten.
     public var resultTitle: String {
+        if isInterrupted {
+            guard isTwoPlayer else { return "Unterbrochene Partie gegen \(opponentText)" }
+            return names == nil ? "Unterbrochene Partie" : "Unterbrochene Partie zwischen \(name(of: .white)) und \(name(of: .black))"
+        }
         guard let outcome else { return "Ergebnis offen" }
         guard isTwoPlayer else {
             let result = outcome.winner.map { $0 == playerSide ? "Gewonnen" : "Verloren" } ?? "Remis"
-            return "\(result) gegen \(remoteName ?? (nearby == nil ? "den Computer" : "deinen Mitspieler"))"
+            return "\(result) gegen \(opponentText)"
         }
         guard let winner = outcome.winner else { return names == nil ? "Remis" : "Remis zwischen \(name(of: .white)) und \(name(of: .black))" }
         // „Weiß gewinnt gegen Schwarz“ sagt nichts Neues.
@@ -34,6 +38,15 @@ extension GameRecord {
         case .draw(.timeout): return "Zeit \(after) abgelaufen, aber zu wenig Figuren für ein Matt"
         }
     }
+
+    /// Wo eine unterbrochene Partie steht: „Zug 7, du bist dran“.
+    public var standText: String? {
+        guard isInterrupted, let side = try? game().sideToMove else { return nil }
+        let turn = isYou(side) ? "du bist" : "\(isTwoPlayer ? name(of: side) : opponent == nil ? "dein Gegner" : "der Computer") ist"
+        return "Zug \(moves.count / 2 + 1), \(turn) dran"
+    }
+
+    private var opponentText: String { remoteName ?? (nearby == nil ? "den Computer" : "deinen Mitspieler") }
 
     private func isYou(_ side: Side) -> Bool { !isTwoPlayer && side == playerSide }
 
