@@ -29,7 +29,9 @@ struct ReviewOverviewView: View {
                     DetailSection(rows: details)
                 }
             }
-            .padding(16)
+            .padding([.horizontal, .bottom], 16)
+            // Das Ergebnis gehört zum Titel der Seite, nicht zum Coach darunter.
+            .padding(.top, 4)
             .animation(.page, value: session.state == .done)
         }
         .safeAreaBar(edge: .bottom, spacing: 0) { ways }
@@ -45,7 +47,7 @@ struct ReviewOverviewView: View {
     private var identity: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(record.resultTitle).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text(record.resultTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 if let text = record.resultText { Text(text).foregroundStyle(Color.inkMuted) }
             }
             .fixedSize(horizontal: false, vertical: true)

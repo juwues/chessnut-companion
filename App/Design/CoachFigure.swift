@@ -111,7 +111,7 @@ struct CoachBubble<Content: View>: View {
                     // Unten bündig, damit er bei mehrzeiliger Überschrift auf seiner Sprechblase sitzen bleibt.
                     HStack(alignment: .bottom, spacing: 14) {
                         CoachFigure(size: 72, mood: mood, former: former)
-                        if let title { heading(title).font(.title2.weight(.semibold)).frame(minHeight: 72) }
+                        if let title { heading(title).font(.title3.weight(.semibold)).frame(minHeight: 72) }
                     }
                     bubble(.top(34)) { content }
                 }
