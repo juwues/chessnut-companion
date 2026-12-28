@@ -96,6 +96,7 @@ struct RootView: View {
             }
             .animation(.page, value: model.isShowingIntro)
         }
+        .boardSearchWindow()
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
         }

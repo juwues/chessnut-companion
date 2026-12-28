@@ -58,10 +58,11 @@ struct ComputerGameView: View {
         NewGameScreen(title: "Gegen Computer") {
             VStack(spacing: 12) {
                 // Bei sehr großer Schrift zählt der Platz für die Wörter.
-                if !typeSize.isAccessibilitySize { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 64) }
+                if !typeSize.isAccessibilitySize { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 52) }
                 StrengthPicker(choice: $choice)
             }
             OptionList {
+                BoardRow()
                 if start != nil {
                     ChoiceRow(title: "Deine Farbe", options: Side.allCases, selection: $positionSide) { $0.title }
                 } else {
@@ -105,6 +106,7 @@ struct TwoPlayerGameView: View {
         NewGameScreen(title: "Zu zweit") {
             NewGameQuestion(text: "Wer spielt?") { players }
             OptionList {
+                BoardRow()
                 TimeControlRow(selection: $settings.timeControl)
                 ChoiceRow(title: "Live-Coach", options: CoachAudience.allCases, selection: $settings.coachForTwo,
                           menuNote: "Meldungen sind für euch beide zu sehen") {

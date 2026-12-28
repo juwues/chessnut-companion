@@ -1,0 +1,246 @@
+import BoardLink
+import ChessDomain
+import PlaySession
+import SwiftUI
+
+extension EnvironmentValues {
+    /// Auf `true` gesetzt öffnet sich das Fenster „Physisches Brett“.
+    @Entry var isSearchingBoard: Binding<Bool> = .constant(false)
+}
+
+extension View {
+    /// Zeigt hier das Fenster „Physisches Brett“. Gehört an die Wurzel und an jedes Fenster mit einem Knopf dafür,
+    /// denn über einem offenen Fenster kann nur dieses selbst das nächste öffnen.
+    func boardSearchWindow() -> some View { modifier(BoardSearchWindow()) }
+}
+
+private struct BoardSearchWindow: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.isSearchingBoard, $isShown)
+            .sheet(isPresented: $isShown) { BoardSearchView(search: model.makeBoardSearch()) }
+    }
+}
+
+/// Nennt bewusst kein Modell: Welches Brett es ist, zeigt sich erst beim Verbinden.
+struct ConnectBoardButton: View {
+    @Environment(\.isSearchingBoard) private var isSearching
+
+    var body: some View {
+        Button("Physisches Brett verbinden") { isSearching.wrappedValue = true }
+    }
+}
+
+/// Zeile in `OptionList`: Mancher denkt erst beim Einrichten der Partie an sein Brett.
+struct BoardRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.isSearchingBoard) private var isSearching
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if case .connected(let name) = model.hub.state {
+            line { Text(name).foregroundStyle(Color.inkMuted) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Physisches Brett, \(name) verbunden")
+        } else {
+            Button { isSearching.wrappedValue = true } label: { line { Text("Verbinden").foregroundStyle(Color.action) } }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Physisches Brett verbinden")
+        }
+    }
+
+    private func line(@ViewBuilder value: () -> some View) -> some View {
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Text("Physisches Brett").foregroundStyle(Color.ink)
+            if !isLarge { Spacer(minLength: 0) }
+            value()
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Sucht, solange es offen ist, und schließt sich, sobald das Brett verbunden ist.
+struct BoardSearchView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var search: BoardSearch
+    @ScaledMetric private var iconWidth: CGFloat = 28
+
+    init(search: BoardSearch) { _search = State(initialValue: search) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    SearchPicture(phase: search.phase, placement: model.hub.livePlacement ?? .start)
+                    VStack(alignment: .leading, spacing: 24) {
+                        WindowMessage(title, text)
+                        if !tips.isEmpty { tipList }
+                    }
+                    .id(search.phase)
+                    .transition(.opacity)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 560, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(16)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .screen()
+            .safeAreaBar(edge: .bottom, spacing: 0) { action }
+            .navigationTitle("Physisches Brett")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(isWaiting ? "Abbrechen" : "Schließen") { dismiss() } }
+            }
+            .animation(.page, value: search.phase)
+        }
+        .onAppear { search.start() }
+        .onDisappear { search.stop() }
+        .onChange(of: search.phase) { _, _ in AccessibilityNotification.Announcement(title).post() }
+        .task(id: search.phase) {
+            guard case .connected = search.phase else { return }
+            // Verbindet sich von jetzt an auch bei jedem Start der App.
+            model.settings.remembersBoard = true
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { dismiss() }
+        }
+        .sensoryFeedback(trigger: search.phase) { _, phase in
+            switch phase {
+            case .connected: .success
+            case .notFound: .warning
+            case .searching, .bluetoothOff, .unauthorized: nil
+            }
+        }
+    }
+
+    /// Es geht noch ohne Zutun in der App weiter.
+    private var isWaiting: Bool { search.phase == .searching || search.phase == .bluetoothOff }
+
+    private var title: String {
+        switch search.phase {
+        case .searching: "Suche dein physisches Brett"
+        case .bluetoothOff: "Bluetooth ist aus"
+        case .unauthorized: "Bluetooth ist für die App gesperrt"
+        case .notFound: "Kein physisches Brett gefunden"
+        case .connected(let name): "\(name) ist verbunden"
+        }
+    }
+
+    private var text: String {
+        switch search.phase {
+        case .searching:
+            isClockRunningOnline ? "Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter." : "Leg dein iPhone neben das Brett. Meist dauert es nur ein paar Sekunden."
+        case .bluetoothOff: "Schalte es im Kontrollzentrum ein, dann geht die Suche von selbst weiter."
+        case .unauthorized: "Erlaube Bluetooth in den iPhone-Einstellungen, damit die App dein Brett findet."
+        case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
+        case .connected: model.hub.battery.map { "Akku \($0.percent) %" + ($0.isCharging ? ", lädt" : "") } ?? "Du kannst jetzt darauf spielen."
+        }
+    }
+
+    private var isClockRunningOnline: Bool {
+        guard let session = model.session, model.path.last == .game else { return false }
+        return session.online != nil && !session.game.moves.isEmpty && !session.isEnded
+    }
+
+    /// Nach der Kurzanleitung des Chessnut Go: Ohne Verbindung geht Bluetooth am Brett nach einer Minute aus, obwohl es eingeschaltet bleibt.
+    private var tips: [(symbol: String, text: String)] {
+        switch search.phase {
+        case .searching: [
+            ("power", "Schalte das Brett ein: Halte die Einschalttaste etwa drei Sekunden gedrückt."),
+            ("dot.radiowaves.left.and.right", "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
+        ]
+        case .notFound: [
+            ("dot.radiowaves.left.and.right", "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
+            ("ipad.and.iphone", "Hängt das Brett noch an einer anderen App? Dann schalte es aus und wieder ein."),
+        ]
+        case .bluetoothOff, .unauthorized, .connected: []
+        }
+    }
+
+    private var tipList: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(tips, id: \.text) { tip in
+                Label {
+                    Text(tip.text)
+                } icon: {
+                    // Bernstein, weil es am echten Brett zu tun ist.
+                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.led).frame(width: iconWidth)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .panel()
+    }
+
+    @ViewBuilder private var action: some View {
+        switch search.phase {
+        case .notFound: Button("Noch einmal suchen") { search.start() }.windowAction()
+        case .unauthorized:
+            Button("Einstellungen öffnen") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            .windowAction()
+        case .searching, .bluetoothOff, .connected: EmptyView()
+        }
+    }
+}
+
+/// Grau und mit Ringen, solange gesucht wird. Verbunden bekommt das Brett Farbe und zeigt, was wirklich darauf steht.
+private struct SearchPicture: View {
+    var phase: BoardSearch.Phase
+    var placement: Placement
+
+    private var isConnected: Bool { if case .connected = phase { true } else { false } }
+
+    var body: some View {
+        BoardView(placement: isConnected ? placement : .start)
+            .boardFrame()
+            .frame(width: 240, height: 240)
+            // Verkleinert gezeichnet, damit Rahmen und Figuren im selben Verhältnis stehen wie überall.
+            .scaleEffect(0.64)
+            .frame(width: 154, height: 154)
+            .saturation(isConnected ? 1 : 0)
+            .opacity(isConnected || phase == .searching ? 1 : 0.5)
+            .background { if phase == .searching { SearchRings().transition(.opacity) } }
+            .frame(maxWidth: .infinity, minHeight: 240)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .dynamicTypeSize(.large)
+    }
+}
+
+/// Ringe in der Form des Bretts, die nach außen laufen und dabei verblassen.
+private struct SearchRings: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate / 3
+            ZStack {
+                ForEach(0..<3) { index in
+                    let share = Double(index) / 3
+                    ring(reduceMotion ? 0.25 + share : (time + share).truncatingRemainder(dividingBy: 1))
+                }
+            }
+        }
+    }
+
+    private func ring(_ progress: Double) -> some View {
+        // Läuft schnell los und wird langsamer.
+        let distance = 42 * (1 - (1 - progress) * (1 - progress))
+        return RoundedRectangle(cornerRadius: 12 + distance, style: .continuous)
+            .stroke(Color.action, lineWidth: 2)
+            .padding(-distance)
+            .opacity(0.8 * (1 - progress))
+    }
+}

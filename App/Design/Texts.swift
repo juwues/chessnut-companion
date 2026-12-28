@@ -1,5 +1,4 @@
 import Analysis
-import BoardLink
 import ChessDomain
 import Coach
 import EngineKit
@@ -99,27 +98,6 @@ extension CoachAccess {
         switch self {
         case .invitation: "ein KI-Modell bei Scaleway in Frankreich"
         case .claude: "Claude von Anthropic"
-        }
-    }
-}
-
-extension BoardConnectionState {
-    var text: String {
-        switch self {
-        case .disconnected: "Nicht verbunden"
-        case .bluetoothOff: "Bluetooth ist aus"
-        case .unauthorized: "Bluetooth ist für die App gesperrt"
-        case .scanning: "Suche dein Brett"
-        case .connecting: "Verbinde"
-        case .connected: "Verbunden"
-        case .reconnecting: "Verbindung verloren, verbinde neu"
-        }
-    }
-
-    var isBusy: Bool {
-        switch self {
-        case .scanning, .connecting, .reconnecting: true
-        default: false
         }
     }
 }
