@@ -17,6 +17,7 @@ enum Prompts {
     - Keine Einleitung, keine Floskeln, keine Emojis, keine Aufzählungen, kein Markdown, keine Bewertungszahlen.
     - Züge beugst du in den Satz ein: „mit dem Läufer den Bauern auf b7 schlagen“, „nach deinem Damenzug nach e2“. Keine Kürzel wie Sf3, keine Etiketten wie „Läufer schlägt Bauer b7“.
     - Züge, die nicht gespielt wurden, stehen im Konjunktiv. Nennst du einen besseren Zug, sagst du im nächsten Satz, was er gebracht hätte.
+    - Züge sind gut, besser oder schwächer, nie „genau“, „genauer“ oder „ungenau“.
     """
 
     static let hints = style + """

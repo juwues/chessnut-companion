@@ -75,9 +75,9 @@ extension GameReview {
         if own.chances >= 2, own.chancesUsed == own.chances { return "Die Fehler deines Gegners hast du alle genutzt." }
         if own.chances >= 2, own.chancesUsed * 2 < own.chances { return "Dein Gegner hat dir Chancen gelassen, die du öfter nutzen kannst." }
         if own.errors == 0 { return "Einen echten Fehler hast du dir nicht erlaubt." }
-        if own.accuracy >= other.accuracy + 5 { return "Insgesamt hast du genauer gespielt als dein Gegner." }
-        if own.accuracy <= other.accuracy - 5 { return "Insgesamt hat dein Gegner genauer gespielt." }
-        return "Insgesamt habt ihr ähnlich genau gespielt."
+        if own.accuracy >= other.accuracy + 5 { return "Insgesamt waren deine Züge besser als die deines Gegners." }
+        if own.accuracy <= other.accuracy - 5 { return "Insgesamt waren die Züge deines Gegners besser als deine." }
+        return "Insgesamt waren eure Züge ähnlich gut."
     }
 }
 

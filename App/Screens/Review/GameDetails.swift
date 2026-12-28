@@ -42,7 +42,7 @@ struct GameDetails: View {
         var rows = record.opponent.map { [("Gegner", "Computer"), ("Stärke", $0.strength)] } ?? [("Partie", "zu zweit")]
         if let online = record.online {
             rows = [("Gegner", online.opponentName + (online.opponentRating.map { ", Wertung \($0)" } ?? "")),
-                    ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]
+                    ("Partie", "über \(online.platform.title), \(online.isRated ? "gewertet" : "ungewertet")")]
         }
         if let nearby = record.nearby {
             rows = [("Partie", "an zwei Geräten")]
@@ -92,8 +92,8 @@ private struct GameMenu: ViewModifier {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        if let lichessURL {
-                            Link(destination: lichessURL) { Label("In Lichess öffnen", systemImage: "arrow.up.right.square") }
+                        if let webPage {
+                            Link(destination: webPage.url) { Label("In \(webPage.platform.title) öffnen", systemImage: "arrow.up.right.square") }
                         } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
                             ShareLink("Partie teilen", item: pgn)
                         }
@@ -110,11 +110,11 @@ private struct GameMenu: ViewModifier {
                 }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text(lichessURL == nil ? "Das lässt sich nicht rückgängig machen." : "Bei Lichess bleibt sie erhalten.")
+                Text(webPage.map { "Bei \($0.platform.title) bleibt sie erhalten." } ?? "Das lässt sich nicht rückgängig machen.")
             }
             // Erst wenn die Seite weg ist, sonst stünde sie beim Hinausgleiten leer da.
             .onDisappear { if isDeleted { model.delete(record.id) } }
     }
 
-    private var lichessURL: URL? { model.lichessURL(of: record) }
+    private var webPage: (platform: ChessPlatform, url: URL)? { model.webPage(of: record) }
 }

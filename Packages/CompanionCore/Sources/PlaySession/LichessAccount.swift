@@ -109,9 +109,9 @@ public final class LichessAccount {
 
     // MARK: - Partien ablegen
 
-    /// Merkt eine beendete Partie vor und legt sie ab, sobald es geht. Andere Partien und solche, die schon dort liegen, bleiben, wie sie sind.
+    /// Merkt eine beendete Partie vor und legt sie ab, sobald es geht. Andere Partien und solche, die schon dort oder bei Chess.com liegen, bleiben, wie sie sind.
     public func upload(_ record: GameRecord) {
-        guard record.outcome != nil, record.lichessURL == nil, let name else { return }
+        guard record.outcome != nil, record.webPage == nil, let name else { return }
         Task {
             do { try await uploads.enqueue(gameID: record.id, pgn: record.pgn(playerName: name), account: name) } catch {
                 onFailure?("Partie für Lichess vormerken", error)

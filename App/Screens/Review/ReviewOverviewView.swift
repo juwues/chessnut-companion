@@ -136,8 +136,8 @@ struct ReviewOverviewView: View {
 
     /// Was die Aufzeichnung des Bretts offenlässt.
     @ViewBuilder private var boardNote: some View {
-        // Bei Lichess lässt sich das Ergebnis nicht mehr ändern.
-        let asksForOutcome = session.canEnterOutcome && model.lichessURL(of: record) == nil
+        // Auf der Plattform lässt sich das Ergebnis nicht mehr ändern.
+        let asksForOutcome = session.canEnterOutcome && model.webPage(of: record) == nil
         if asksForOutcome || record.origin?.isCutShort == true {
             VStack(alignment: .leading, spacing: 12) {
                 if record.origin?.isCutShort == true {
