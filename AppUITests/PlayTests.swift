@@ -90,6 +90,32 @@ final class PlayTests: UITestCase {
         XCTAssertFalse(app.descendants(matching: .any)["coach-nachricht-1"].exists)
     }
 
+    /// Spricht der Coach länger, läuft sein Text unter den Werkzeugen durch, ohne sie unlesbar zu machen. Zum Ansehen, dunkel und hell.
+    func testToolsFloatAboveTheCoach() throws {
+        for (name, arguments) in [("dunkel", []), ("hell", ["-hell"])] {
+            let app = launch(["-partie", "e2e4,d7d5"] + arguments)
+            let resume = button(app, "Weiterspielen")
+            XCTAssertTrue(resume.waitForExistence(timeout: 20))
+            resume.tap()
+            waitForStatus(app, "Dein Zug")
+            tapSquare(app, "d1")
+            tapSquare(app, "g4")
+            XCTAssertTrue(app.buttons["coach-meldung"].waitForExistence(timeout: 30))
+            app.buttons["coach-meldung"].tap()
+            button(app, "Was wäre besser?").tap()
+            let message = app.descendants(matching: .any)["coach-nachricht-2"], hint = button(app, "Tipp")
+            XCTAssertTrue(message.waitForExistence(timeout: 5))
+            sleep(1)
+            shoot("25-\(name)-werkzeuge-1")
+            let place = hint.frame
+            message.swipeUp(velocity: .slow)
+            sleep(1)
+            shoot("25-\(name)-werkzeuge-2")
+            XCTAssertEqual(hint.frame, place, "Die Werkzeuge rollen nicht mit")
+            XCTAssertTrue(hint.isHittable)
+        }
+    }
+
     /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.
     func testStrength() throws {
         let app = launch()

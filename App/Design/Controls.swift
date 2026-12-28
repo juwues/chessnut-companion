@@ -15,12 +15,14 @@ struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         configuration.label
             .font(.headline)
             .wideLabel()
             .foregroundStyle(Color.ground)
-            .raised(.main, in: .rect(cornerRadius: 20, style: .continuous))
+            .raised(.main, in: shape)
             .pressable(configuration.isPressed, isEnabled)
+            .opaqueInBar(shape)
     }
 }
 
@@ -29,11 +31,13 @@ struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         configuration.label
             .font(.headline)
             .wideLabel()
-            .tinted(configuration.role, in: .rect(cornerRadius: 20, style: .continuous))
+            .tinted(configuration.role, in: shape)
             .pressable(configuration.isPressed, isEnabled)
+            .opaqueInBar(shape)
     }
 }
 
@@ -115,11 +119,21 @@ extension View {
             .frame(maxWidth: .infinity, minHeight: 56)
     }
 
+    /// In einer Leiste läuft Inhalt unter dem Knopf durch. Er darf weder durch die zarte Tönung scheinen noch durch einen blassen, gesperrten Knopf.
+    fileprivate func opaqueInBar(_ shape: some Shape) -> some View { modifier(BarBase(shape: shape)) }
+
     fileprivate func pressable(_ isPressed: Bool, _ isEnabled: Bool) -> some View {
         opacity(isEnabled ? (isPressed ? 0.75 : 1) : 0.4)
             .scaleEffect(isPressed ? 0.98 : 1)
             .animation(.spring(duration: 0.2), value: isPressed)
     }
+}
+
+private struct BarBase<S: Shape>: ViewModifier {
+    var shape: S
+    @Environment(\.isInBar) private var isInBar
+
+    func body(content: Content) -> some View { content.background(isInBar ? Color.ground : .clear, in: shape) }
 }
 
 /// Der Systemschalter in Grün: Mit der Textfarbe als Ton verschwände im Dunkeln der weiße Knopf.
@@ -138,7 +152,7 @@ struct ToolButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) { ToolLabel(title: title, symbol: symbol).opacity(isEnabled ? 1 : 0.4) }
+        Button(action: action) { ToolLabel(title: title, symbol: symbol) }
             .buttonStyle(PressStyle())
             .disabled(!isEnabled)
             .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
@@ -170,14 +184,17 @@ struct ToolMenu<Value: Hashable>: View {
 private struct ToolLabel: View {
     var title: String
     var symbol: String
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         VStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
             Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
         }
+        // Nur die Beschriftung wird blass. Verblasste das Glas mit, stünde der Text darunter lesbar im Knopf.
+        .opacity(isEnabled ? 1 : 0.4)
         .frame(maxWidth: .infinity, minHeight: 56)
-        .glassEffect(.regular.tint(Color.surface.opacity(0.6)).interactive(), in: .capsule)
+        .glassEffect(.regular.tint(Color.surface.opacity(0.8)).interactive(), in: .capsule)
     }
 }
 
