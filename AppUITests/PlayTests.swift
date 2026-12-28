@@ -160,7 +160,7 @@ final class PlayTests: UITestCase {
         XCTAssertLessThanOrEqual(reply.frame.maxY, button(app, "Partie auswerten").frame.minY)
         shoot("132-staerke-vereinbart")
         let rematch = button(app, "Revanche mit Schwarz")
-        for _ in 0..<4 where !rematch.isHittable { app.swipeUp(velocity: .slow) }
+        reveal(rematch, in: app, velocity: .slow)
         rematch.tap()
         waitForStatus(app, "Dein Zug")
         app.navigationBars.buttons.firstMatch.tap()

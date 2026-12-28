@@ -106,7 +106,11 @@ public final class GameSession: Identifiable {
             // Gleich anlegen, damit sich die Partie nach einem Abbruch der App wiederfindet.
             change { _ in }
         }
-        board?.attach(game, playerSide: boardSide, onSetup: { [weak self] in self?.setUpBoard($0) }) { [weak self] move in self?.play(move) }
+        // Online ist ein Zug bei Lichess schon gesendet, zurück geht er nur, wenn der Gegner zustimmt.
+        let onTakeBack = mode.allowsTakeBack ? { [weak self] () -> Void in self?.takeBack() } : nil
+        board?.attach(game, playerSide: boardSide, onSetup: { [weak self] in self?.setUpBoard($0) }, onTakeBack: onTakeBack) { [weak self] move in
+            self?.play(move)
+        }
         if phase != .settingUp { advance() }
         online?.connect()
     }

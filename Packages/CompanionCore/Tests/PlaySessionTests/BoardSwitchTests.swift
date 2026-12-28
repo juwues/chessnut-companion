@@ -136,8 +136,10 @@ private func placement(_ moves: String) throws -> Placement {
         await connect()
         await eventually("etwas leuchtet") { !board.leds.squares.isEmpty }
         move("e2e4")
-        try await Task.sleep(for: .milliseconds(500))
         let all = Set(["e2", "e4", "e7", "e5", "g1", "f3"].map { Square($0)! }), rest = all.subtracting([Square("e2")!, Square("e4")!])
+        // Auf einem ausgelasteten Rechner dauert das länger als die Ruhezeit.
+        await eventually("der Rest leuchtet") { board.leds.squares == rest }
+        try await Task.sleep(for: .milliseconds(500))
         #expect(board.ledPatterns.map(\.squares).filter { !$0.isEmpty } == [all, rest])
         session.pause()
     }

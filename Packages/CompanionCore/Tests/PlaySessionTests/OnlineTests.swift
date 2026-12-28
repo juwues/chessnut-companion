@@ -244,6 +244,22 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         await eventually("LEDs") { hub.litSquares == [Square("e7")!, Square("e5")!] }
     }
 
+    /// Lichess hat den Zug schon. Zurückstellen am Brett ändert ihn nicht und fragt auch nicht ungewollt beim Gegner nach.
+    @Test func puttingAMoveBackOnTheBoardIsAMismatch() async throws {
+        let board = SimulatedBoard(), hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("Brett") { hub.state.isConnected && hub.placement != nil }
+        let table = try Table(board: hub)
+        await table.reach(.playerToMove)
+        try await Task.sleep(for: .milliseconds(400))
+        board.move(from: Square("e2")!, to: Square("e4")!)
+        await eventually("Zug vom Brett") { table.session.game.uciMoves == ["e2e4"] && hub.status == .inSync }
+        board.move(from: Square("e4")!, to: Square("e2")!)
+        await eventually("Abweichung") { hub.status == .mismatch([Square("e2")!, Square("e4")!]) }
+        #expect(table.session.game.uciMoves == ["e2e4"])
+        #expect(!table.server.requests.contains { $0.contains("takeback") })
+    }
+
     @Test func signedOutAndUnplayable() async throws {
         let table = try Table(greeting: nil)
         table.server.answer(stream, 401)
