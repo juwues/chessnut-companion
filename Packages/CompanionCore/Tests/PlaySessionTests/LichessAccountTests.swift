@@ -106,6 +106,20 @@ private final class SlowImport: HTTPClient, HTTPLineClient {
         await eventually("abgelegt") { desk.library[game.id]?.lichessURL == link }
     }
 
+    /// Eine Partie von Chess.com landet nicht ungefragt bei Lichess.
+    @Test func leavesGamesFromOtherPlatforms() async {
+        let desk = Desk()
+        var other = GameRecord(online: OnlineGame(id: "live/1", opponentName: "Anna", platform: .chessCom), playerSide: .white)
+        other.outcome = .win(.white, .resignation)
+        desk.library.add(other)
+        desk.account.upload(other)
+        desk.lichess.reply("/api/import", imported)
+        let own = desk.finishedGame()
+        desk.account.upload(own)
+        await eventually("abgelegt") { desk.library[own.id]?.lichessURL == link }
+        #expect(desk.library[other.id]?.lichessURL == nil && desk.lichess.count("POST /api/import") == 1)
+    }
+
     @Test func agreeingAgainRevokesTheOldSignIn() async {
         let desk = Desk(scopes: nil)
         await desk.signIn(as: "Ich")

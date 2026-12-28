@@ -29,9 +29,11 @@ struct HomeView: View {
                 }
                 if !model.games.isEmpty {
                     recentGames
-                } else if model.lichess.name != nil {
+                } else {
                     // Sonst führt der Weg dorthin über die Partieliste, die es hier noch nicht gibt.
-                    Button("Partien von Lichess importieren") { model.showLichessGames() }.buttonStyle(.quiet)
+                    ForEach(ChessPlatform.allCases.filter { model.accountName($0) != nil }) { platform in
+                        Button("Partien von \(platform.title) importieren") { model.showGames(from: platform) }.buttonStyle(.quiet)
+                    }
                 }
             }
             .padding(.horizontal, 16)

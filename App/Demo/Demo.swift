@@ -87,7 +87,7 @@ struct Demo {
         let model = AppModel(settings: settings, board: board, directory: folder,
                              coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
                              coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil),
-                             lichessStore: DemoSignIn(isSignedIn: lichess != nil), lichessHTTP: lichessHTTP, speech: SilentSpeech(), nearbyLink: partner)
+                             lichessStore: DemoSignIn(isSignedIn: lichess != nil), lichessHTTP: lichessHTTP, chessComHTTP: DemoChessCom(), speech: SilentSpeech(), nearbyLink: partner)
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
