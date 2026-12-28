@@ -197,7 +197,7 @@ struct BoardSearchView: View {
     }
 }
 
-/// Grau und mit Ringen, solange gesucht wird. Verbunden bekommt das Brett Farbe und zeigt, was wirklich darauf steht.
+/// Grau und mit Kreisen, solange gesucht wird. Verbunden bekommt das Brett Farbe und zeigt, was wirklich darauf steht.
 private struct SearchPicture: View {
     var phase: BoardSearch.Phase
     /// Kommt erst kurz nach dem Verbinden.
@@ -215,48 +215,39 @@ private struct SearchPicture: View {
     var body: some View {
         let isConnected = shown != nil
         ZStack {
-            // Als neues Brett darüber, sonst zögen die Figuren von der Grundstellung aus los.
-            BoardView(placement: shown ?? .start).id(isConnected).zIndex(isConnected ? 1 : 0).transition(.page)
+            TableBoard(placement: shown ?? .start).id(isConnected).zIndex(isConnected ? 1 : 0).transition(.page)
         }
-        .boardFrame()
-        .frame(width: 240, height: 240)
-        // Verkleinert gezeichnet, damit Rahmen und Figuren im selben Verhältnis stehen wie überall.
-        .scaleEffect(0.64)
-        .frame(width: 154, height: 154)
         .saturation(isConnected ? 1 : 0)
         .opacity(isDimmed ? 0.5 : 1)
         .animation(.page, value: isConnected)
-        .background { if phase == .searching { SearchRings().transition(.opacity) } }
+        .background { if phase == .searching { SearchCircles().transition(.opacity) } }
         .frame(maxWidth: .infinity, minHeight: 240)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .dynamicTypeSize(.large)
     }
 }
 
-/// Ringe in der Form des Bretts, die nach außen laufen und dabei verblassen.
-private struct SearchRings: View {
+/// Konzentrische Kreise auf dem Tisch, die unter dem Brett hervorkommen und nach außen verblassen.
+private struct SearchCircles: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate / 3
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate / 6
             ZStack {
                 ForEach(0..<3) { index in
                     let share = Double(index) / 3
-                    ring(reduceMotion ? 0.25 + share : (time + share).truncatingRemainder(dividingBy: 1))
+                    circle(reduceMotion ? 0.2 + share : (time + share).truncatingRemainder(dividingBy: 1))
                 }
             }
         }
     }
 
-    private func ring(_ progress: Double) -> some View {
-        // Läuft schnell los und wird langsamer.
-        let distance = 42 * (1 - (1 - progress) * (1 - progress))
-        return RoundedRectangle(cornerRadius: 12 + distance, style: .continuous)
-            .stroke(Color.action, lineWidth: 2)
-            .padding(-distance)
-            // Kommt weich am Brettrand hervor.
-            .opacity(0.8 * min(1, progress * 10) * (1 - progress))
+    private func circle(_ progress: Double) -> some View {
+        let width = 2 * (120 + 85 * progress)
+        return Ellipse()
+            .stroke(Color.action, lineWidth: 1.25)
+            .frame(width: width, height: width * TableBoard.flatness)
+            .opacity(0.35 * min(1, progress * 5) * pow(1 - progress, 1.3))
     }
 }

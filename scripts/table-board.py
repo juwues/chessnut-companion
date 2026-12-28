@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Rendert das physische Brett und seine Figuren für `TableBoard`.
+
+Aufruf: pip install bpy numpy pillow && scripts/table-board.py
+Die Kamera hat keine Perspektive. Dadurch sieht eine Figur auf jedem Feld gleich aus, und zwölf Bilder genügen für jede Stellung.
+Winkel und Maßstab stehen auch in `TableBoard`.
+"""
+import json
+import math
+import pathlib
+
+import bpy
+import numpy as np
+from mathutils import Vector
+from PIL import Image
+
+TURN, TILT = math.radians(32), math.radians(38)
+PIXELS = 72  # je Feld: 24 pt bei dreifacher Auflösung
+BOARD, PIECE = (13, 8.6), 2.4  # Bildgrößen in Feldern
+TARGET = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Table"
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+
+# Material
+
+def color(hex):
+    parts = [int(hex[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts) + (1,)
+
+
+def material(hex, roughness, coat=0.0):
+    result = bpy.data.materials.new("m")
+    result.use_nodes = True
+    shader = result.node_tree.nodes["Principled BSDF"]
+    for name, value in {"Base Color": color(hex), "Roughness": roughness, "Coat Weight": coat, "Coat Roughness": 0.25}.items():
+        shader.inputs[name].default_value = value
+    return result
+
+
+def wood():
+    result = material("5C402B", 0.45, 0.3)
+    nodes, links = result.node_tree.nodes, result.node_tree.links
+    place, stretch = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeMapping")
+    grain, ramp = nodes.new("ShaderNodeTexNoise"), nodes.new("ShaderNodeValToRGB")
+    stretch.inputs["Scale"].default_value = (0.5, 7, 7)
+    grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 1.4, 5
+    for stop, position, hex in zip(ramp.color_ramp.elements, (0.3, 0.72), ("452E1E", "735138")):
+        stop.position, stop.color = position, color(hex)
+    links.new(place.outputs["Object"], stretch.inputs[0])
+    links.new(stretch.outputs[0], grain.inputs["Vector"])
+    links.new(grain.outputs["Fac"], ramp.inputs[0])
+    links.new(ramp.outputs[0], nodes["Principled BSDF"].inputs["Base Color"])
+    return result
+
+
+WHITE, BLACK = material("F1EADA", 0.42, 0.25), material("2B2A2B", 0.38, 0.35)
+LIGHT, DARK, WOOD = material("E9E4D4", 0.6), material("7A9270", 0.6), wood()
+
+
+# Grundformen
+
+def add(data, paint):
+    result = bpy.data.objects.new("o", data)
+    scene.collection.objects.link(result)
+    data.materials.append(paint)
+    return result
+
+
+def mesh(points, faces, paint, smooth=True):
+    data = bpy.data.meshes.new("d")
+    data.from_pydata(points, [], faces)
+    for face in data.polygons:
+        face.use_smooth = smooth
+    return add(data, paint)
+
+
+def lathe(profile, paint, steps=72):
+    """Dreht ein Profil aus (Radius, Höhe) um die Achse, wie an der Drechselbank."""
+    angles = [2 * math.pi * k / steps for k in range(steps)]
+    points = [(max(r, 0) * math.cos(a), max(r, 0) * math.sin(a), z) for r, z in profile for a in angles]
+    faces = [(i * steps + k, i * steps + (k + 1) % steps, (i + 1) * steps + (k + 1) % steps, (i + 1) * steps + k)
+             for i in range(len(profile) - 1) for k in range(steps)]
+    result = mesh(points, faces, paint)
+    result.modifiers.new("edges", "EDGE_SPLIT").split_angle = math.radians(50)
+    return result
+
+
+def sphere(x, y, z, radius, paint):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=24, radius=radius, location=(x, y, z))
+    result = bpy.context.object
+    result.data.materials.append(paint)
+    for face in result.data.polygons:
+        face.use_smooth = True
+    return result
+
+
+def box(center, size, paint, bevel):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=center)
+    result = bpy.context.object
+    result.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    result.data.materials.append(paint)
+    edges = result.modifiers.new("bevel", "BEVEL")
+    edges.width, edges.segments = bevel, 4
+    return result
+
+
+def arc(r, z, width, height, start, end, steps=8):
+    angles = [math.radians(start + (end - start) * i / steps) for i in range(steps + 1)]
+    return [(r + width * math.cos(a), z + height * math.sin(a)) for a in angles]
+
+
+def curve(a, b, c, steps=12):
+    return [tuple((1 - t) ** 2 * p + 2 * t * (1 - t) * q + t * t * r for p, q, r in zip(a, b, c)) for t in (i / steps for i in range(steps + 1))]
+
+
+def foot(r):
+    return [(0, 0), (r * 0.96, 0)] + arc(r * 0.93, 0.05, r * 0.07, 0.05, -90, 90, 6) + arc(r * 0.8, 0.145, r * 0.1, 0.055, -60, 90)
+
+
+def collar(r, z, height):
+    return arc(r - height * 0.8, z, height * 0.9, height, -90, 90)
+
+
+# Figuren, ein Feld ist eine Einheit breit
+
+def pawn(paint):
+    lathe(foot(0.29) + curve((0.2, 0.2), (0.11, 0.3), (0.1, 0.52)) + collar(0.19, 0.56, 0.035) + [(0.09, 0.6)], paint)
+    sphere(0, 0, 0.74, 0.165, paint)
+
+
+def rook(paint):
+    lathe(foot(0.33) + curve((0.25, 0.2), (0.18, 0.3), (0.175, 0.66)) + collar(0.25, 0.7, 0.035)
+          + [(0.235, 0.74), (0.25, 0.96), (0.17, 0.96), (0.17, 0.86), (0, 0.86)], paint)
+    steps = 8
+    for k in range(6):
+        angles = [math.pi * k / 3 - 0.34 + 0.68 * i / steps for i in range(steps + 1)]
+        points = [(r * math.cos(a), r * math.sin(a), z) for z in (0.955, 1.07) for r in (0.17, 0.25) for a in angles]
+        n = steps + 1
+        faces = [(0, n, 3 * n, 2 * n), (steps, n + steps, 3 * n + steps, 2 * n + steps)]
+        for i in range(steps):
+            faces += [(2 * n + i, 2 * n + i + 1, 3 * n + i + 1, 3 * n + i), (n + i, n + i + 1, 3 * n + i + 1, 3 * n + i), (i, i + 1, 2 * n + i + 1, 2 * n + i)]
+        mesh(points, faces, paint, smooth=False)
+
+
+def knight(paint):
+    lathe(foot(0.34) + [(0.26, 0.2), (0.24, 0.235), (0, 0.24)], paint)
+    outline = [(-.2, .22), (-.235, .45), (-.215, .72), (-.14, .95), (-.03, 1.1), (0, 1.235), (.055, 1.13), (.11, 1.09), (.17, 1), (.255, .86),
+               (.335, .745), (.325, .665), (.26, .625), (.205, .645), (.165, .7), (.075, .675), (.1, .56), (.175, .42), (.2, .22)]
+    data = bpy.data.curves.new("head", "CURVE")
+    data.dimensions, data.fill_mode = "2D", "BOTH"
+    data.extrude, data.bevel_depth, data.bevel_resolution, data.offset = 0.055, 0.062, 6, -0.05
+    spline = data.splines.new("BEZIER")
+    spline.bezier_points.add(len(outline) - 1)
+    for point, (x, z) in zip(spline.bezier_points, outline):
+        point.co = (x, z, 0)
+        point.handle_left_type = point.handle_right_type = "AUTO"
+    spline.use_cyclic_u, spline.resolution_u = True, 10
+    add(data, paint).rotation_euler = (math.pi / 2, 0, 0)
+    for side in (1, -1):
+        sphere(0.115, side * 0.118, 0.93, 0.028, paint)
+
+
+def bishop(paint):
+    head = lathe(foot(0.32) + curve((0.23, 0.2), (0.1, 0.34), (0.095, 0.76)) + collar(0.21, 0.8, 0.04) + collar(0.15, 0.86, 0.025) + [(0.1, 0.89)]
+                 + curve((0.1, 0.89), (0.26, 1.02), (0.13, 1.24), 14) + curve((0.13, 1.24), (0.07, 1.32), (0.035, 1.33), 6), paint)
+    notch = box((0.15, 0, 1.13), (0.3, 0.6, 0.04), paint, 0.001)
+    notch.rotation_euler, notch.hide_render = (0, math.radians(-50), 0), True
+    cut = head.modifiers.new("notch", "BOOLEAN")
+    cut.operation, cut.object = "DIFFERENCE", notch
+    head.modifiers.move(1, 0)
+    sphere(0, 0, 1.36, 0.055, paint)
+
+
+def queen(paint):
+    lathe(foot(0.36) + curve((0.27, 0.2), (0.12, 0.42), (0.115, 1)) + collar(0.24, 1.04, 0.04) + collar(0.17, 1.11, 0.03)
+          + curve((0.115, 1.14), (0.13, 1.3), (0.235, 1.45)) + curve((0.2, 1.45), (0.12, 1.47), (0, 1.52), 6), paint)
+    for k in range(9):
+        sphere(0.215 * math.cos(2 * math.pi * k / 9), 0.215 * math.sin(2 * math.pi * k / 9), 1.465, 0.042, paint)
+    sphere(0, 0, 1.56, 0.062, paint)
+
+
+def king(paint):
+    lathe(foot(0.37) + curve((0.28, 0.2), (0.13, 0.42), (0.125, 1.08)) + collar(0.25, 1.12, 0.04) + collar(0.18, 1.19, 0.03)
+          + curve((0.125, 1.22), (0.14, 1.34), (0.225, 1.5)) + curve((0.225, 1.5), (0.15, 1.58), (0.05, 1.59), 8) + [(0, 1.59)], paint)
+    box((0, 0, 1.71), (0.065, 0.06, 0.27), paint, 0.015)
+    box((0, 0, 1.73), (0.2, 0.075, 0.065), paint, 0.015)
+
+
+def board():
+    frame = box((0, 0, -0.21), (9, 9, 0.44), WOOD, 0.08)
+    corners = frame.modifiers.new("corners", "BEVEL")
+    corners.width, corners.segments, corners.limit_method = 0.5, 10, "WEIGHT"
+    frame.modifiers.move(1, 0)
+    weights = frame.data.attributes.new("bevel_weight_edge", "FLOAT", "EDGE")
+    for index, edge in enumerate(frame.data.edges):
+        a, b = (frame.data.vertices[v].co for v in edge.vertices)
+        weights.data[index].value = 1 if abs(a.z - b.z) > 0.1 else 0
+    for x in range(-4, 4):
+        for y in range(-4, 4):
+            mesh([(x, y, 0.012), (x + 1, y, 0.012), (x + 1, y + 1, 0.012), (x, y + 1, 0.012)], [(0, 1, 2, 3)], LIGHT if (x + y) % 2 else DARK, smooth=False)
+
+
+# Aufnahme
+
+def direction(turn, tilt):
+    return Vector((math.sin(turn) * math.cos(tilt), -math.cos(turn) * math.cos(tilt), math.sin(tilt)))
+
+
+def aim(thing, toward):
+    thing.rotation_euler = (-toward).to_track_quat("-Z", "Y").to_euler()
+
+
+def light_up():
+    scene.world = bpy.data.worlds.new("w")
+    scene.world.use_nodes = True
+    sky = scene.world.node_tree.nodes["Background"].inputs
+    # Zusammen so hell, dass die Felder die Farben aus `Theme` behalten.
+    sky[0].default_value, sky[1].default_value = (1, 1, 1, 1), 0.5
+    for turn, tilt, energy, softness in ((-125, 50, 1.9, 22), (60, 35, 0.3, 60)):
+        data = bpy.data.lights.new("s", "SUN")
+        data.energy, data.angle = energy, math.radians(softness)
+        sun = bpy.data.objects.new("s", data)
+        scene.collection.objects.link(sun)
+        aim(sun, direction(TURN + math.radians(turn), math.radians(tilt)))
+
+
+def shoot(name, width, height, lift=0.0):
+    data = bpy.data.cameras.new("c")
+    data.type, data.ortho_scale = "ORTHO", width
+    camera = scene.camera = bpy.data.objects.new("c", data)
+    scene.collection.objects.link(camera)
+    up = Vector((-math.sin(TURN) * math.sin(TILT), math.cos(TURN) * math.sin(TILT), math.cos(TILT)))
+    camera.location = up * lift + direction(TURN, TILT) * 40
+    aim(camera, direction(TURN, TILT))
+    folder = TARGET / f"{name}.imageset"
+    folder.mkdir(parents=True, exist_ok=True)
+    render = scene.render
+    render.engine, render.film_transparent = "CYCLES", True
+    render.resolution_x, render.resolution_y = round(width * PIXELS), round(height * PIXELS)
+    render.image_settings.color_mode = "RGBA"
+    render.filepath = str(folder / f"{name}.png")
+    scene.cycles.samples, scene.cycles.use_denoising = 96, True
+    scene.view_settings.view_transform = "Standard"
+    bpy.ops.render.render(write_still=True)
+    write(folder, {"images": [{"filename": f"{name}.png", "idiom": "universal", "scale": "3x"}]})
+    for thing in list(scene.collection.objects):
+        if thing.type != "LIGHT":
+            bpy.data.objects.remove(thing, do_unlink=True)
+    return folder / f"{name}.png"
+
+
+def write(folder, content):
+    (folder / "Contents.json").write_text(json.dumps(content | {"info": {"author": "xcode", "version": 1}}, indent=2) + "\n")
+
+
+def trim_shadow(path):
+    """Der Schattenfänger nimmt auch weit neben der Figur noch etwas Licht weg, das ergäbe einen sichtbaren Rand."""
+    pixels = np.array(Image.open(path))
+    alpha = pixels[..., 3].astype(float)
+    is_shadow = pixels[..., :3].max(-1) < 6
+    pixels[..., 3] = np.where(is_shadow, np.clip((alpha - 26) / (255 - 26) * 255, 0, 255), alpha).round()
+    pixels[pixels[..., 3] == 0] = 0
+    Image.fromarray(pixels).save(path, optimize=True)
+
+
+light_up()
+TARGET.mkdir(exist_ok=True)
+write(TARGET, {})
+board()
+shoot("table-board", *BOARD)
+for side, paint in (("w", WHITE), ("b", BLACK)):
+    for kind, make in (("P", pawn), ("N", knight), ("B", bishop), ("R", rook), ("Q", queen), ("K", king)):
+        make(paint)
+        if kind == "N":
+            # Schräg zur Kamera, von vorn wäre er nur ein schmaler Strich.
+            pivot = bpy.data.objects.new("pivot", None)
+            scene.collection.objects.link(pivot)
+            for thing in scene.collection.objects:
+                if thing.type in ("MESH", "CURVE"):
+                    thing.parent = pivot
+            pivot.rotation_euler = (0, 0, TURN + math.radians(-25))
+        bpy.ops.mesh.primitive_circle_add(radius=1.1, vertices=64, fill_type="NGON")
+        bpy.context.object.is_shadow_catcher = True
+        trim_shadow(shoot(f"table-{side}{kind}", PIECE, PIECE, lift=0.5))
