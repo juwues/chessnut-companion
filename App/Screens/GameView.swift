@@ -429,7 +429,7 @@ struct GameView: View {
     /// Einmalig. Wer das iPhone dreht oder „Verstanden“ tippt, kennt die große Uhr.
     private var clockHint: some View {
         HStack(spacing: 12) {
-            Text("Leg dein iPhone quer, dann zeigt es eine große Schachuhr.")
+            Text("Leg dein Gerät quer, dann zeigt es eine große Schachuhr.")
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -506,7 +506,7 @@ struct GameView: View {
 
     private var evaluate: some View {
         MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "magnifyingglass") {
-            model.path = [.review(session.id)]
+            model.path = [.review(session.id, closes: true)]
         }
     }
 

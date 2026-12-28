@@ -339,6 +339,7 @@ final class ReviewTests: UITestCase {
         app.swipeUp()
         sleep(1)
         shoot("41b-hell-uebersicht-gescrollt")
+        explainOpening(app, shot: "41c-hell-eroeffnung")
         app.buttons["Mit dem Coach besprechen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         burst("42-uebergang")
@@ -363,6 +364,21 @@ final class ReviewTests: UITestCase {
         shoot("45b-hell-analyse-tabelle")
     }
 
+    /// Das Fenster spielt die Züge der Eröffnung vor und steht dann still.
+    private func explainOpening(_ app: XCUIApplication, shot: String) {
+        let row = button(app, "Eröffnung")
+        for _ in 0..<8 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        shoot("\(shot)-zeile")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Philidor-Verteidigung"].waitForExistence(timeout: 5))
+        shoot("\(shot)-anfang")
+        XCTAssertTrue(app.staticTexts["1. e4 e5 2. Sf3 d6"].exists)
+        sleep(4)
+        shoot(shot)
+        app.buttons["Schließen"].tap()
+        XCTAssertTrue(app.staticTexts["Philidor-Verteidigung"].waitForNonExistence(timeout: 5))
+    }
+
     /// Hell und mit sehr großer Schrift bleibt die Auswertung lesbar und bedienbar.
     func testReviewLightWithLargeText() throws {
         let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
@@ -370,6 +386,7 @@ final class ReviewTests: UITestCase {
         shoot("21-hell-uebersicht")
         app.swipeUp()
         shoot("21b-hell-vergleich")
+        explainOpening(app, shot: "21c-hell-eroeffnung")
         app.buttons["Mit dem Coach besprechen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         sleep(2)
@@ -467,6 +484,17 @@ final class ReviewTests: UITestCase {
         app.buttons["Löschen"].tap()
         let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: interrupted)
         XCTAssertEqual(XCTWaiter.wait(for: [one], timeout: 5), .completed)
+        // Die andere auf ihrer Seite, nach Rückfrage. Danach steht wieder die Liste da.
+        interrupted.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Weiterspielen"].waitForExistence(timeout: 5))
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Partie teilen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("40b-partiedetails-menue")
+        button(app, "Partie löschen").tap()
+        app.alerts.buttons["Löschen"].tap()
+        XCTAssertTrue(app.navigationBars["Partien"].waitForExistence(timeout: 5))
+        XCTAssertTrue(interrupted.firstMatch.waitForNonExistence(timeout: 5))
     }
 
     /// Von der Seite aus zu Ende gespielt: Beim Zurückgehen steht dort die Auswertung statt „Weiterspielen“.

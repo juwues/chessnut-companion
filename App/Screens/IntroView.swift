@@ -133,7 +133,7 @@ enum IntroPage: Int, CaseIterable {
         case .opponents: ("Gegner, die zu dir passen", "Vom Anfänger bis zum Großmeister ist alles dabei. Auf Wunsch verhalten sie sich menschlich und machen auch mal Fehler.")
         case .coach: ("Ein Coach, der mitdenkt", "Er meldet sich selbstständig nach schwachen Zügen und erklärt, was besser wäre. Kommst du nicht weiter, gibt er dir einen Tipp.")
         case .review: ("Aus jeder Partie lernen", "Der Coach bespricht die wichtigsten Züge mit dir. Auch Partien, die du ohne App am Brett gespielt hast, kannst du importieren.")
-        case .together: ("Zu zweit, mit Schachuhr", "Spielt gemeinsam an einem Brett. Leg dein iPhone quer, und es wird zur großen Schachuhr.")
+        case .together: ("Zu zweit, mit Schachuhr", "Spielt gemeinsam an einem Brett. Leg dein Gerät quer, und es wird zur großen Schachuhr.")
         case .setup, .connect: nil
         }
     }
@@ -184,7 +184,7 @@ private struct ConnectPage: View {
     var body: some View {
         let isConnected = model.hub.state.isConnected
         FeaturePage(feature: isConnected ? ("Dein Brett ist verbunden", "Du kannst jetzt darauf spielen.")
-            : ("Hast du ein physisches Brett?", "Schalte es ein und leg es neben dein iPhone."), pictureHeight: pictureHeight) {
+            : ("Hast du ein physisches Brett?", "Schalte es ein und leg es neben dein Gerät."), pictureHeight: pictureHeight) {
             IntroPicture(page: .connect, isActive: true)
         }
     }

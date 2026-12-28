@@ -50,8 +50,8 @@ struct GamesView: View {
     private var unreadable: String? {
         switch model.gameLibrary.unreadable {
         case 0: nil
-        case 1: "Eine gespeicherte Partie lässt sich nicht öffnen. Ihre Datei bleibt auf dem iPhone."
-        case let count: "\(count) gespeicherte Partien lassen sich nicht öffnen. Ihre Dateien bleiben auf dem iPhone."
+        case 1: "Eine gespeicherte Partie lässt sich nicht öffnen. Ihre Datei bleibt auf deinem Gerät."
+        case let count: "\(count) gespeicherte Partien lassen sich nicht öffnen. Ihre Dateien bleiben auf deinem Gerät."
         }
     }
 
