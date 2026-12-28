@@ -74,7 +74,7 @@ struct ComputerGameView: View {
                 ToggleRow(title: "Live-Coach", isOn: $settings.liveCoach)
             }
         } bar: {
-            MainBar(piece: Piece(side ?? .white, .knight), title: "Partie starten", subtitle: startHint, action: play)
+            MainBar(piece: Piece(side ?? .white, .knight), title: start == nil ? "Partie starten" : "Ab hier starten", subtitle: startHint, action: play)
         }
     }
 
@@ -112,7 +112,7 @@ struct TwoPlayerGameView: View {
                 }
             }
         } bar: {
-            MainBar(piece: Piece(first, .knight), title: "Partie starten", subtitle: "\(names?[first] ?? first.title) beginnt") {
+            MainBar(piece: Piece(first, .knight), title: start == nil ? "Partie starten" : "Ab hier starten", subtitle: "\(names?[first] ?? first.title) beginnt") {
                 model.startGame(nil, side: model.settings.sideForTwo, names: names, timeControl: model.settings.timeControl, from: start)
             }
         }
