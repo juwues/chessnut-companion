@@ -14,7 +14,7 @@ struct NewGameScreen<Content: View, Bar: View>: View {
     var body: some View {
         ScrollView { VStack(spacing: 24) { content }.padding(16) }
             .screen()
-            .safeAreaBar(edge: .bottom) { VStack { bar }.padding(16) }
+            .safeAreaBar(edge: .bottom) { VStack { bar }.padding(16).bottomBar() }
             // Die Tastatur gehört zum Eingabefeld. Sonst schöbe sie die Hauptaktion direkt darunter.
             .ignoresSafeArea(.keyboard)
             .navigationTitle(title)
