@@ -59,6 +59,24 @@ final class OnlineTests: UITestCase {
         waitForReview(app)
         sleep(1)
         shoot("79-online-auswertung")
+        // Die Partie ist vorbei: Von hier geht es nicht zu ihr zurück, sondern zur Startseite.
+        app.buttons["Schließen"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'anna_b' AND label CONTAINS 'Remis'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        reveal(row, in: app)
+        row.tap()
+        waitForReview(app)
+        XCTAssertFalse(app.buttons["Schließen"].exists)
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "In Lichess öffnen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("79b-partiedetails-menue")
+        button(app, "Partie löschen").tap()
+        XCTAssertTrue(app.alerts.staticTexts["Bei Lichess bleibt sie erhalten."].waitForExistence(timeout: 5))
+        shoot("79c-partie-loeschen")
+        app.alerts.buttons["Löschen"].tap()
+        XCTAssertTrue(app.navigationBars["Partiedetails"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
     }
 
     /// Tippt einen Namen ein, der noch nicht in der Reihe steht.
