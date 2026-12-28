@@ -41,7 +41,7 @@ struct ClockView: View {
         if let text = session.record.resultText {
             line("\(status): \(text)")
         } else if let instruction {
-            line(instruction).foregroundStyle(Color.led)
+            line(instruction)
         } else if session.remote?.offer != nil {
             HStack(spacing: 16) {
                 line("Dein Gegner schlägt etwas vor")

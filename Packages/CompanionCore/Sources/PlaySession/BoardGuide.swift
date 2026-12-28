@@ -49,9 +49,9 @@ public enum BoardGuide {
 
     public static func setupTask(for status: BoardSyncStatus, on board: Placement?, game: ChessGame) -> BoardTask {
         let wrong = board?.differences(to: game.placement).count ?? 0
-        let title = "Stell die Figuren auf"
-        if wrong > 2, !status.isPlacing { return BoardTask(title, "Noch \(wrong) Felder stimmen nicht, sie leuchten.") }
-        return task(for: status, game: game) ?? BoardTask(title, unsettled)
+        // „Brett aufstellen“ steht schon in der Kopfleiste, deshalb sagt die Überschrift gleich, was fehlt.
+        if wrong > 2, !status.isPlacing { return BoardTask("Noch \(wrong) Felder stimmen nicht", "Sie leuchten auf deinem Brett.") }
+        return task(for: status, game: game) ?? BoardTask("Stell die gezeigte Stellung auf", unsettled)
     }
 
     private static let unsettled = "Leuchtende Felder stimmen noch nicht."
@@ -90,10 +90,11 @@ public enum BoardGuide {
         guard let missing = missingPiece(squares, game: game) else {
             return BoardTask(mismatchText(squares, game: game), squares.count == 1 ? "Das Feld leuchtet." : "Die Felder leuchten.")
         }
+        // Eine Zeile, sonst rückt das Brett beim Aufstellen hin und her.
         let detail = switch squares.count - 1 {
         case 0: "Das Feld leuchtet."
-        case 1: "Ein weiteres Feld stimmt auch nicht. Beide leuchten."
-        case let rest: "\(rest) weitere Felder stimmen auch nicht. Alle leuchten."
+        case 1: "Ein weiteres Feld leuchtet auch."
+        case let rest: "\(rest) weitere Felder leuchten auch."
         }
         return BoardTask(missing, detail)
     }

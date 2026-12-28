@@ -226,8 +226,7 @@ struct BoardSearchView: View {
                 Label {
                     Text(tip.text)
                 } icon: {
-                    // Bernstein, weil es am echten Brett zu tun ist.
-                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.led).frame(width: iconWidth)
+                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(width: iconWidth)
                 }
             }
         }

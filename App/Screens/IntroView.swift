@@ -66,7 +66,10 @@ struct IntroView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
-            .overlay(alignment: .topTrailing) { closeButton.padding(.horizontal, 16).padding(.top, 8) }
+            .overlay(alignment: .topTrailing) {
+                // Mit Brett ist nichts mehr zu überspringen, unten steht „Fertig“.
+                if page.next != nil || offersConnection { closeButton.padding(.horizontal, 16).padding(.top, 8) }
+            }
             footer
         }
         .background(Color.ground)
@@ -76,7 +79,7 @@ struct IntroView: View {
 
     private var closeButton: some View {
         Button { model.isShowingIntro = false } label: {
-            SwitchingLabel(page.next != nil ? "Intro überspringen" : offersConnection ? "Ohne Brett weiter" : "Fertig")
+            SwitchingLabel(page.next != nil ? "Intro überspringen" : "Ohne Brett weiter")
         }
             .buttonStyle(.compact)
             // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.

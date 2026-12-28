@@ -15,7 +15,6 @@ struct ExerciseSection: View {
             if let instruction {
                 Text(instruction)
                     .font(.headline)
-                    .foregroundStyle(Color.led)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("brettanweisung")
             }

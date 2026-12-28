@@ -71,7 +71,6 @@ struct GalleryView: View {
                     Text("Gut").foregroundStyle(Color.good)
                     Text("Fehler").foregroundStyle(Color.mistake)
                     Text("Patzer").foregroundStyle(Color.blunder)
-                    Text("Brett").foregroundStyle(Color.led)
                     Text("Leise").foregroundStyle(Color.inkMuted)
                 }
                 .font(.body.weight(.medium))
