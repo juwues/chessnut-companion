@@ -90,6 +90,8 @@ final class ReviewTests: UITestCase {
         // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
         func ask(isRaised: Bool) {
             XCTAssertEqual(card.label, isRaised ? "Ganzes Brett zeigen" : "Mehr Platz zum Lesen")
+            // Unter einer schon beantworteten Frage liegt die Reihe halb hinter der Leiste, der Tipp träfe „Nächstes Highlight“.
+            for _ in 0..<4 where better.frame.maxY > bar.frame.minY - 16 { app.swipeUp(velocity: .slow) }
             better.tap()
             XCTAssertTrue(toggle.waitForExistence(timeout: 5))
             sleep(1)
