@@ -73,6 +73,14 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(window.waitForNonExistence(timeout: 20))
     }
 
+    /// Rollt nach oben, bis das Element ganz zu sehen ist. Ganz unten gehört der Rand dem System: Dort gilt ein Element, das nur
+    /// ein Stück hervorschaut, schon als antippbar, der Tipp ginge aber ins Leere.
+    func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 4, velocity: XCUIGestureVelocity = .default) {
+        for _ in 0..<swipes where !element.exists || !element.isHittable || element.frame.maxY > app.frame.maxY - 40 {
+            app.swipeUp(velocity: velocity)
+        }
+    }
+
     func openOnline(_ app: XCUIApplication) {
         let online = app.buttons["Online"]
         XCTAssertTrue(online.waitForExistence(timeout: 20))
@@ -105,7 +113,7 @@ class UITestCase: XCTestCase {
         // Beim Brett steht der Status mit in der Zeile.
         let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        reveal(row, in: app)
         row.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
     }
