@@ -71,6 +71,8 @@ struct TurningBoard: View, Animatable {
 
     /// Schräg wirkt das Brett kleiner, deshalb ist es breiter. Auf dem iPhone schließt es so mit den Knöpfen darunter ab.
     private static let tableWidth = 1.14
+    /// So gut wie unsichtbar. Bei 0 zeichnet SwiftUI eine Ebene erst, wenn sie auftaucht, und die Drehung bliebe dafür kurz stehen.
+    private static let hidden = 0.002
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -86,16 +88,16 @@ struct TurningBoard: View, Animatable {
                 ZStack {
                     // Liegt immer darunter, damit nur die Figuren verblassen und nicht das Brett.
                     BoardView(placement: .empty, bottom: bottom)
-                    BoardView(placement: flat, bottom: bottom, lastMove: lastMove).opacity(reduceMotion ? 1 : 1 - share(0, 0.25))
+                    BoardView(placement: flat, bottom: bottom, lastMove: lastMove).opacity(max(Self.hidden, reduceMotion ? 1 : 1 - share(0, 0.25)))
                 }
                 .boardFrame()
                 .transformEffect(TableBoard.layDown(reduceMotion ? 0 : share(0.08, 0.72), field: (side - 2 * BoardFrame.rim) / 8, width: width,
                                                     around: CGPoint(x: side / 2, y: side / 2)))
                 // Verschwindet erst, wenn das Brett auf dem Tisch es ganz verdeckt.
-                .opacity(1 - (reduceMotion ? share(0, 0.45) : share(0.94, 1)))
+                .opacity(max(Self.hidden, 1 - (reduceMotion ? share(0, 0.45) : share(0.94, 1))))
                 TableBoard(placement: onTable, bottom: bottom)
                     .frame(width: width)
-                    .opacity(reduceMotion ? share(0.55, 1) : share(0.7, 0.94))
+                    .opacity(max(Self.hidden, reduceMotion ? share(0.55, 1) : share(0.7, 0.94)))
             }
             .frame(width: side, height: side)
         }
