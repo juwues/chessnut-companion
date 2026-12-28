@@ -87,7 +87,7 @@ final class ClockTests: UITestCase {
     /// Bedenkzeit wählen, am Brett spielen, der Gegnerzug steht als Anweisung neben der Uhr.
     func testClockWithBoard() throws {
         let app = launch("-boardMoves", "e2e4")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Neue Partie").tap()
         let limit = button(app, "Bedenkzeit")
         XCTAssertTrue(limit.waitForExistence(timeout: 5))

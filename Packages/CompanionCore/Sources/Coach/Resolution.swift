@@ -43,14 +43,22 @@ public enum Resolution: Sendable, Hashable, CaseIterable {
         }
     }
 
-    /// Bilanz einer Partie. Ob der Gegner den Fehler genutzt hat, sagt sie nicht.
-    public func tally(_ count: Int) -> String {
+    /// Bilanz einer Partie, verglichen mit denen davor. Ob der Gegner den Fehler genutzt hat, sagt sie nicht.
+    public func tally(_ count: Int, before: [Int] = []) -> String {
         let object = switch self {
         case .guardKing: (none: "kein Matt zugelassen", some: "ein Matt zugelassen")
         case .guardPieces: (none: "keine Figur in Gefahr gebracht", some: "eine Figur in Gefahr gebracht")
         case .seeChances: (none: "keine große Chance ausgelassen", some: "eine große Chance ausgelassen")
         }
-        if count == 0 { return "In dieser Partie hast du \(object.none)." }
-        return "In dieser Partie hast du \(German.times(count)) \(object.some)."
+        let now = count == 0 ? "In dieser Partie hast du \(object.none)." : "In dieser Partie hast du \(German.times(count)) \(object.some)."
+        guard before.count > 1 else { return now }
+        let words = [2: "zwei", 3: "drei", 4: "vier"], total = before.reduce(0, +)
+        let earlier = switch (total, count) {
+        case (0, 0): "auch nicht"
+        case (0, _): "kein einziges Mal"
+        case (1, _): "war es einmal"
+        default: "war es zusammen \(German.times(total))"
+        }
+        return "\(now) In den \(words[before.count] ?? "\(before.count)") Partien davor \(earlier)."
     }
 }

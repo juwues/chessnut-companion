@@ -619,6 +619,18 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         rig.play("a1a8")
         rig.move("a8", "a1"); rig.rest()
         #expect(rig.moves == ["a1a8"] && rig.takeBacks == 0)
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+    }
+
+    /// Das Matt des Gegners leuchtet, bis es dasteht oder jemand abräumt.
+    @Test func clearingTheBoardAfterMateIsNoMismatch() {
+        var rig = Rig(fen: "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", player: .black)
+        rig.play("a1a8")
+        #expect(rig.status == .executeOpponentMove(ChessMove(uci: "a1a8")!))
+        rig.move("a1", "a8")
+        #expect(rig.status == .inSync)
+        rig.lift("f7"); rig.lift("g7"); rig.rest()
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
     }
 
     /// Übergibt jemand mitten in der Partie, gilt sofort die neue Aufteilung.

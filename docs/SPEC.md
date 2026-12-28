@@ -146,7 +146,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **P13 Am echten Brett:** Solange ein Brett verbunden ist, auch während eines Abbruchs, liegt das iPhone daneben.
 
-- Was am Brett zu tun ist, steht groß da (`BoardGuide.task`): eine kurze Überschrift mit den Feldern, darunter ein Satz. Ist nichts zu tun, steht dort, wer dran ist, und der letzte Zug.
+- Was am Brett zu tun ist, steht groß da (`BoardGuide.task`): eine kurze Überschrift mit den Feldern, darunter ein Satz. Ist nichts zu tun, steht dort, wer dran ist, und der letzte Zug. Nach dem Ende steht dort das Ergebnis, und abgeräumte Figuren gelten nicht als Abweichung.
 
 **P17 Vorlesen** (`ReadAloud`: nichts, nur Coach, nur Züge oder beides; Standard nichts, in den Einstellungen und in der Partie umschaltbar, mit und ohne Brett): der Zug des Gegners mit Startfeld und alles, was der Coach sagt, auch Tipps, in der Reihenfolge, in der es erscheint (`Narrator`). Eigene Züge und Züge zu zweit nicht. In der Partie steht nur zur Wahl, was es dort gibt (`GameSession.readable`). Schließt man den Coach, verstummt er; ein Zug wird zu Ende gesagt. Es spricht die Stimme von iOS auf dem Gerät, auch bei stummgeschaltetem iPhone, und Musik wird so lange leiser.
 

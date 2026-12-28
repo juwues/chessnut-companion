@@ -315,6 +315,9 @@ public struct BoardSynchronizer: Sendable {
         } else if let pending, !isRested && phase != .settingUp || isOnlyReply {
             show(.executeOpponentMove(pending.move), guide(pending.played), into: &outputs)
             if !isRested { waitForRest() }
+        } else if game?.isOver == true {
+            // Jetzt räumt man ab oder stellt neu auf, daran ist nichts zu berichtigen.
+            show(.inSync, [], into: &outputs)
         } else if isRested || phase == .settingUp {
             show(.mismatch(wrong), Set(wrong), into: &outputs)
         } else {

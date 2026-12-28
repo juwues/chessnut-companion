@@ -36,6 +36,28 @@ struct ConnectBoardButton: View {
     }
 }
 
+/// Der Status des verbundenen Bretts ist zugleich der Weg, es zu trennen. Antippen öffnet erst das Menü,
+/// damit sich nichts aus Versehen trennt.
+struct ConnectedBoardMenu<Label: View>: View {
+    var name: String
+    @ViewBuilder var label: Label
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Menu {
+            Section(name) {
+                Button { model.disconnectBoard() } label: {
+                    Text("Brett trennen")
+                    Text("bis du es wieder verbindest")
+                }
+            }
+        } label: { label }
+            .menuStyle(.button)
+            .buttonStyle(PressStyle())
+    }
+}
+
 /// Zeile in `OptionList`: Mancher denkt erst beim Einrichten der Partie an sein Brett.
 struct BoardRow: View {
     @Environment(AppModel.self) private var model
@@ -44,9 +66,16 @@ struct BoardRow: View {
 
     var body: some View {
         if case .connected(let name) = model.hub.state {
-            line { ConnectedLabel(name).foregroundStyle(Color.inkMuted) }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Physisches Brett, \(name) verbunden")
+            ConnectedBoardMenu(name: name) {
+                line {
+                    HStack(spacing: 6) {
+                        ConnectedLabel("Verbunden")
+                        MenuChevron()
+                    }
+                    .foregroundStyle(Color.action)
+                }
+            }
+            .accessibilityLabel("Physisches Brett, \(name) verbunden")
         } else {
             Button { isSearching.wrappedValue = true } label: { line { Text("Verbinden").foregroundStyle(Color.action) } }
                 .buttonStyle(PressStyle())

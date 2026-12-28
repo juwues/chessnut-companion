@@ -114,7 +114,7 @@ final class TwoPlayerTests: UITestCase {
     /// Beide ziehen am Brett.
     func testTwoPlayersOnBoard() throws {
         let app = launch("-boardMoves", "e2e4,e7e5,g1f3")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Zu zweit").tap()
         button(app, "Partie starten").tap()
         waitForPiece(app, "f3", "weißer Springer", timeout: 20)

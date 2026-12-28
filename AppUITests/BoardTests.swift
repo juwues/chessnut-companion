@@ -6,7 +6,7 @@ final class BoardTests: UITestCase {
     /// Zug kommt vom Brett, der Gegnerzug leuchtet und wird angesagt.
     func testPlayOnBoard() throws {
         let app = launch("-boardMoves", "e2e4")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.descendants(matching: .any)["Stellung auf deinem Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("06-start-verbunden")
@@ -131,7 +131,7 @@ final class BoardTests: UITestCase {
     /// Am Brett steht groß, was zu tun ist, und die Lösung eines Tipps leuchtet dort.
     func testHintOnBoard() throws {
         let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Brett aufstellen", timeout: 5)
         waitForStatus(app, "Dein Zug")
@@ -164,7 +164,7 @@ final class BoardTests: UITestCase {
     /// Dg4 kommt vom Brett: Der Coach meldet sich auch neben der großen Überschrift.
     func testLiveCoachOnBoard() throws {
         let app = launch("-hell", "-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Weiterspielen").tap()
         let nudge = app.buttons["coach-meldung"]
         XCTAssertTrue(nudge.waitForExistence(timeout: 40))
@@ -287,7 +287,7 @@ final class BoardTests: UITestCase {
     /// Mit Brett geht es erst weiter, wenn die Figuren wieder stehen. Das simulierte Brett holt die Züge nach.
     func testResumeRestoresTheBoard() throws {
         let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "b1c3,c3b1,e2e4,d7d5")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         // Die Startseite zeigt, was wirklich auf dem Brett steht: noch die Grundstellung.
         XCTAssertTrue(app.descendants(matching: .any)["Stellung auf deinem Brett"].waitForExistence(timeout: 5))
         sleep(1)
@@ -406,10 +406,35 @@ final class BoardTests: UITestCase {
         connectBoard(app, shot: "116-neue-partie-brett-suche")
         let row = app.descendants(matching: .any)["Physisches Brett, Chessnut Simulator verbunden"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        XCTAssertLessThan(row.frame.height, 55, "Der Name des Bretts soll in eine Zeile passen")
+        XCTAssertLessThan(row.frame.height, 55, "Der Status des Bretts soll in eine Zeile passen")
         shoot("117-neue-partie-mit-brett")
         button(app, "Partie starten").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+    }
+
+    /// Wo der Status des Bretts steht, lässt es sich auch trennen, und es kommt nicht von selbst wieder.
+    func testDisconnectWhereTheBoardIsShown() throws {
+        let app = launch("-boardMoves", "e2e4"), disconnect = button(app, "Brett trennen")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        connectedBoard(app).tap()
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("121-start-brett-trennen")
+        disconnect.tap()
+        XCTAssertTrue(app.buttons["Physisches Brett verbinden"].waitForExistence(timeout: 5))
+        XCTAssertFalse(connectedBoard(app).waitForExistence(timeout: 5), "Ein getrenntes Brett bleibt getrennt")
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.navigationBars["Gegen Computer"].waitForExistence(timeout: 5))
+        connectBoard(app)
+        let row = app.buttons["Physisches Brett, Chessnut Simulator verbunden"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("122-neue-partie-brett-trennen")
+        disconnect.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Physisches Brett verbinden"].exists)
     }
 
     /// Ohne Brett in der Nähe hört die Suche auf und lässt sich wiederholen.
