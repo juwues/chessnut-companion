@@ -211,7 +211,7 @@ struct CoachSettingsView: View {
         let purpose = "Der Coach erklärt damit auch kniffligere Stellungen und beantwortet deine Fragen."
         return switch access {
         case .invitation: "\(purpose) Der Einladungscode ersetzt ein eigenes Konto, die Zahl der Antworten am Tag ist begrenzt."
-        case .claude: "\(purpose) Dein Schlüssel bleibt auf diesem iPhone, Anfragen rechnet Anthropic über dein Konto ab."
+        case .claude: "\(purpose) Dein Schlüssel bleibt auf diesem Gerät, Anfragen rechnet Anthropic über dein Konto ab."
         }
     }
 

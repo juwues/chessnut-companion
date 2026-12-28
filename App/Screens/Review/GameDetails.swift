@@ -26,7 +26,7 @@ struct GameDetails: View {
                     ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]
         }
         if let nearby = record.nearby {
-            rows = [("Partie", "an zwei iPhones")]
+            rows = [("Partie", "an zwei Geräten")]
             if let name = nearby.partnerName { rows.insert(("Gegner", name), at: 0) }
         }
         rows += timeLeft

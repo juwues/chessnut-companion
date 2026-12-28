@@ -48,9 +48,9 @@ private struct InvitationCode: View {
         if let problem = play.problem {
             NearbyProblem(problem: problem)
         } else {
-            WindowMessage("Lass deinen Code scannen", "Dafür auf dem anderen iPhone „Zu zweit“ öffnen, „Zwei iPhones“ wählen und auf „Code scannen“ tippen. Danach geht es sofort los.")
+            WindowMessage("Lass deinen Code scannen", "Dafür auf dem anderen Gerät „Zu zweit“ öffnen, „Jeder am eigenen Gerät“ wählen und auf „Code scannen“ tippen. Danach geht es sofort los.")
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Ihr braucht kein Internet, aber beide iPhones müssen WLAN eingeschaltet haben.")
+            Text("Ihr braucht kein Internet, aber beide Geräte müssen WLAN eingeschaltet haben.")
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -100,9 +100,9 @@ private struct JoiningMessage: View {
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 22))
                     .overlay { ProgressView().controlSize(.large) }
-                WindowMessage("iPhones werden verbunden", isSlow
-                    ? "Das dauert länger als sonst. Zeigt das andere iPhone den Code noch, und ist WLAN auf beiden eingeschaltet?"
-                    : "Lasst die App auf beiden iPhones offen.")
+                WindowMessage("Geräte werden verbunden", isSlow
+                    ? "Das dauert länger als sonst. Zeigt das andere Gerät den Code noch, und ist WLAN auf beiden eingeschaltet?"
+                    : "Lasst die App auf beiden Geräten offen.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             .task {
@@ -149,7 +149,7 @@ private struct CodeScanner: View {
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 22))
                     .accessibilityLabel("Kamera")
-                WindowMessage(pairing.problem?.title ?? "Scanne den Code", pairing.problem?.text ?? "Dafür auf dem anderen iPhone „Zu zweit“ öffnen, „Zwei iPhones“ wählen und auf „Einladen“ tippen.")
+                WindowMessage(pairing.problem?.title ?? "Scanne den Code", pairing.problem?.text ?? "Dafür auf dem anderen Gerät „Zu zweit“ öffnen, „Jeder am eigenen Gerät“ wählen und auf „Einladen“ tippen.")
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -277,11 +277,11 @@ struct NearbyPanel: View {
             try? await Task.sleep(for: .seconds(2))
             if !Task.isCancelled { isAway = true }
         }
-        .alert("An diesem iPhone weiterspielen?", isPresented: $isGoingOn) {
+        .alert("An diesem Gerät weiterspielen?", isPresented: $isGoingOn) {
             Button("Weiterspielen") { model.playOnOneDevice(session.record) }
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("Ihr spielt dann beide hier. Das andere iPhone kann nicht wieder einsteigen.")
+            Text("Ihr spielt dann beide hier. Das andere Gerät kann nicht wieder einsteigen.")
         }
     }
 }
