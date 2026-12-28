@@ -30,11 +30,12 @@ struct MoveLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            HStack(spacing: -8) {
-                PieceTile(piece: wording.piece)
+            HStack(alignment: .top, spacing: -Self.overlap) {
+                PieceTile(piece: wording.piece, size: Self.tile).zIndex(1)
                 if let captured = wording.captured {
                     PieceTile(piece: Piece(wording.piece.side.opposite, captured), size: 28)
-                        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.ground, lineWidth: 2) }
+                        .mask { besideTheCapturer }
+                        .padding(.top, Self.drop)
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -49,6 +50,24 @@ struct MoveLabel: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private static let tile: CGFloat = 36
+    /// Versetzt und nur an der Ecke verdeckt bleiben es erkennbar zwei Felder.
+    private static let overlap: CGFloat = 2
+    private static let drop: CGFloat = 16
+    private static let gap: CGFloat = 2
+
+    /// Der Spalt zur schlagenden Figur ist ausgeschnitten statt übermalt, so passt er auf jeden Grund.
+    private var besideTheCapturer: some View {
+        Rectangle()
+            .overlay(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: Self.tile * 0.28 + Self.gap, style: .continuous)
+                    .frame(width: Self.tile + 2 * Self.gap, height: Self.tile + 2 * Self.gap)
+                    .offset(x: Self.overlap - Self.tile - Self.gap, y: -Self.drop - Self.gap)
+                    .blendMode(.destinationOut)
+            }
+            .compositingGroup()
     }
 
     private var ending: String { wording.isCheckmate ? ", Schachmatt" : wording.isCheck ? ", Schach" : "" }

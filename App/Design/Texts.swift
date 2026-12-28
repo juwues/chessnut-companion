@@ -83,6 +83,18 @@ extension CoachAudience {
     }
 }
 
+extension ReadAloud {
+    /// `offered`: was in dieser Partie zur Wahl steht. Gibt es nur eins davon, klänge „nur“ falsch.
+    func title(of offered: ReadAloud = .all) -> String {
+        switch self {
+        case []: "Nichts"
+        case .coach: offered == .coach ? "Coach" : "Nur Coach"
+        case .moves: offered == .moves ? "Züge" : "Nur Züge"
+        default: "Züge und Coach"
+        }
+    }
+}
+
 extension OpponentPace {
     var title: String {
         switch self {

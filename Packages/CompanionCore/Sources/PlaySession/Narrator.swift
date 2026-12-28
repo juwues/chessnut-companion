@@ -1,6 +1,24 @@
 import ChessDomain
 import Foundation
 
+/// Was vorgelesen wird. Leer heißt: nichts.
+public struct ReadAloud: OptionSet, Codable, Hashable, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    /// Alles, was der Coach sagt, auch Tipps.
+    public static let coach = ReadAloud(rawValue: 1)
+    /// Züge, die der Nutzer am Brett nachziehen muss.
+    public static let moves = ReadAloud(rawValue: 2)
+    public static let all: ReadAloud = [.coach, .moves]
+
+    /// Alle Varianten, die sich daraus bilden lassen, von nichts bis alles.
+    public var choices: [ReadAloud] { (0...Self.all.rawValue).map(ReadAloud.init).filter { isSuperset(of: $0) } }
+
+    /// Ändert nur, was in dieser Partie zur Wahl steht.
+    public func choosing(_ choice: ReadAloud, of offered: ReadAloud) -> ReadAloud { subtracting(offered).union(choice) }
+}
+
 /// Was gerade vorzulesen wäre. Aus zwei Ständen ergibt sich, was neu dazugekommen ist.
 public struct Narration: Equatable, Sendable {
     let game: UUID
@@ -8,9 +26,16 @@ public struct Narration: Equatable, Sendable {
     /// Letzter Zug, wenn ihn der Nutzer am Brett nachziehen muss.
     let move: String?
     let coach: [String]
+
+    public func only(_ parts: ReadAloud) -> Narration {
+        Narration(game: game, ply: ply, move: parts.contains(.moves) ? move : nil, coach: parts.contains(.coach) ? coach : [])
+    }
 }
 
 extension GameSession {
+    /// Was es in dieser Partie überhaupt vorzulesen gibt: Online spricht kein Coach, zu zweit zieht jeder selbst.
+    public var readable: ReadAloud { [hasCoach ? .coach : [], isTwoPlayer ? [] : .moves] }
+
     public var narration: Narration {
         // Eigene Züge kommen vom Brett, die muss niemand hören. Zu zweit gilt das für beide.
         let move = game.lastMove.flatMap { isTwoPlayer || $0.side == playerSide ? nil : MoveWording($0).spoken }
