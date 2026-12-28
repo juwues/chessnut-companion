@@ -196,7 +196,7 @@ final class BoardTests: UITestCase {
         sleep(1)
         shoot("82-partien-geladen")
         // Dieselbe Zeile steht verdeckt auch auf der Startseite.
-        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Partie vom Brett' AND label CONTAINS 'Ergebnis offen'"))
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zu zweit, vom Brett geladen' AND label CONTAINS 'Ergebnis offen'"))
         try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable }).tap()
         let guided = app.buttons["Mit dem Coach durchgehen"]
         XCTAssertTrue(guided.waitForExistence(timeout: 10))
@@ -233,6 +233,9 @@ final class BoardTests: UITestCase {
         let all = app.buttons["Alle"]
         for _ in 0..<4 where !all.exists || all.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         all.tap()
+        XCTAssertTrue(app.buttons["Partien laden"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("88-hell-partieliste-gross")
         loadGames(app, from: "Vom physischen Brett")
         XCTAssertTrue(app.staticTexts["Verbinde zuerst dein physisches Brett"].waitForExistence(timeout: 5))
         sleep(1)
@@ -253,6 +256,7 @@ final class BoardTests: UITestCase {
         connectBoard(app, shot: "116-neue-partie-brett-suche")
         let row = app.descendants(matching: .any)["Physisches Brett, Chessnut Simulator verbunden"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertLessThan(row.frame.height, 55, "Der Name des Bretts soll in eine Zeile passen")
         shoot("117-neue-partie-mit-brett")
         button(app, "Partie starten").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))

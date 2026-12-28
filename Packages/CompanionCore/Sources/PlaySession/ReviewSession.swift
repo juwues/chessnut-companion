@@ -27,8 +27,10 @@ public final class ReviewSession {
     /// Was das Brett zu einem Zug zeigt.
     public enum Showing: Hashable, Sendable {
         case played, better
-        /// Ein Zug, den der Nutzer an derselben Stelle ausprobiert.
-        case attempt(ChessMove)
+        /// Züge, die der Nutzer an derselben Stelle stattdessen ausprobiert.
+        case line([ChessMove])
+
+        public static func attempt(_ move: ChessMove) -> Showing { .line([move]) }
     }
 
     public private(set) var record: GameRecord
@@ -55,7 +57,7 @@ public final class ReviewSession {
     public var modelReport: CoachReport? { record[reportFor: side].flatMap { $0.isUpToDate ? $0 : nil } }
 
     private let isDecidedOnBoard: Bool
-    private let reviewer: GameReviewer
+    let reviewer: GameReviewer
     private let coach: (any ChessCoach)?
     private let board: BoardHub?
     private let onChange: @MainActor (GameChange) -> Void
@@ -180,14 +182,14 @@ public final class ReviewSession {
         return text
     }
 
-    /// Stellung auf dem Brett. Ohne den besseren oder ausprobierten Zug bleibt es bei der gespielten.
+    /// Stellung auf dem Brett. Ohne den besseren oder ausprobierte Züge bleibt es bei der gespielten.
     public func position(at ply: Int, _ showing: Showing = .played) -> ChessGame {
-        let move: ChessMove? = switch showing {
-        case .played: nil
-        case .better: betterMove(at: ply)
-        case .attempt(let move): move
+        let moves: [ChessMove] = switch showing {
+        case .played: []
+        case .better: betterMove(at: ply).map { [$0] } ?? []
+        case .line(let moves): moves
         }
-        if let move, ply > 0, var position = ChessGame(fen: game.fen(atPly: ply - 1)), (try? position.play(move)) != nil { return position }
+        if !moves.isEmpty, ply > 0, var position = ChessGame(fen: game.fen(atPly: ply - 1)), (try? moves.forEach { try position.play($0) }) != nil { return position }
         return ChessGame(fen: game.fen(atPly: ply)) ?? game
     }
 
