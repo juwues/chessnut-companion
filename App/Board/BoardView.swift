@@ -261,7 +261,8 @@ private struct Resizing: ViewModifier, Animatable {
 private struct BoardLayer: ViewModifier {
     @Environment(\.boardSide) private var side
 
-    func body(content: Content) -> some View { content.frame(width: side, height: side) }
+    // Mit fester Mitte: Eine ausblendende Ebene richtet niemand mehr aus, sie verrutschte sonst, sobald sich ihre Größe ändert.
+    func body(content: Content) -> some View { content.frame(width: side, height: side).position(x: side / 2, y: side / 2) }
 }
 
 /// Platz einer Figur, gemessen in Feldern. So gleitet sie über das Brett, auch während es seine Größe ändert.
