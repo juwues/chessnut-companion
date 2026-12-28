@@ -66,6 +66,8 @@ struct BoardReading {
         case move(ChessMove)
         /// Umgewandelt, aber auf dem Zielfeld steht noch der Bauer.
         case promotionWithPawn(ChessMove)
+        /// Der Turm steht neben dem König: ein ganzer Zug oder der Anfang einer Rochade.
+        case rookBesideKing(ChessMove)
         /// Halb ausgeführte Rochade oder En passant: die Felder, an denen noch etwas zu tun ist.
         case unfinished([Square])
         case lifted(Square, targets: [Square])
@@ -95,6 +97,7 @@ struct BoardReading {
     func finding(hasMatched: Bool, isShared: Bool) -> Finding? {
         let legal = game.legalMoves
         if let done = finished(legal) { return done }
+        if let king = castlingKingInHand(legal) { return .lifted(king.from, targets: [king.to]) }
         // Die Figur in der Hand geht vor: Könnte der Gegner auf einem ihrer Zielfelder schlagen, sähe ihr leeres Feld
         // sonst so aus, als hätte sie dorthin gezogen und würde gerade geschlagen.
         let inHand = hasMatched ? lift(legal) : nil
@@ -111,10 +114,37 @@ struct BoardReading {
         for move in legal {
             guard let result = game.placement(after: move) else { continue }
             let expected = standIns.playing(move)
-            if expected.matches(board, result) { return .move(move) }
+            if expected.matches(board, result) { return castling(startingWith: move, legal) == nil ? .move(move) : .rookBesideKing(move) }
             if move.promotion == .queen, expected.adding(move.to).matches(board, result) { return .promotionWithPawn(move) }
         }
         return nil
+    }
+
+    /// Wie das Brett eine Rochade zeigt, die mit dem Turmzug `rook` begonnen hat: fertig oder mit dem König in der Hand.
+    /// Beides lässt sich nicht anders erklären, denn allein kommt der König nicht über den Turm.
+    func castling(completing rook: ChessMove) -> Finding? {
+        let legal = game.legalMoves
+        guard let castling = castling(startingWith: rook, legal) else { return nil }
+        if let king = castlingKingInHand([castling]) { return .lifted(king.from, targets: [king.to]) }
+        guard let result = game.placement(after: castling), standIns.playing(castling).matches(board, result) else { return nil }
+        return .move(castling)
+    }
+
+    private func castling(startingWith rook: ChessMove, _ legal: [ChessMove]) -> ChessMove? {
+        guard game.placement[rook.from]?.kind == .rook else { return nil }
+        return legal.first { move in game.placement.rookMove(forCastling: move).map { $0 == (rook.from, rook.to) } ?? false }
+    }
+
+    /// Der Turm steht schon auf seinem Rochadefeld, der König ist angehoben.
+    private func castlingKingInHand(_ legal: [ChessMove]) -> ChessMove? {
+        legal.first { move in
+            guard let rook = game.placement.rookMove(forCastling: move) else { return false }
+            var half = game.placement
+            half[rook.to] = half[rook.from]
+            half[rook.from] = nil
+            half[move.from] = nil
+            return standIns.matches(board, half)
+        }
     }
 
     private func unfinishedSquares(_ legal: [ChessMove]) -> [Square]? {

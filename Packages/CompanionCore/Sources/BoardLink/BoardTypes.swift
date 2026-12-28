@@ -93,5 +93,6 @@ public enum BoardSyncOutput: Hashable, Sendable {
     /// Nutzer hat einen legalen Zug vollständig ausgeführt.
     case playerMove(ChessMove)
     /// Nutzer hat seinen letzten Zug auf dem Brett zurückgestellt, bevor der Gegner gezogen hat.
+    /// Folgt darauf `playerMove`, tritt dieser Zug an seine Stelle: Aus dem Turmzug ist eine Rochade geworden.
     case takeBack
 }
