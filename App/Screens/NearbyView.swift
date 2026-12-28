@@ -200,20 +200,24 @@ struct RemoteOffers: View {
     var name: String
 
     var body: some View {
-        Group {
-            if let offer = remote.offer {
-                RemoteQuestion(text: "\(offer.text(from: name)).") {
-                    Button("Annehmen") { remote.answer(true) }
-                    Button("Ablehnen", role: .destructive) { remote.answer(false) }
-                }
+        if let offer = remote.offer {
+            RemoteQuestion(text: "\(offer.text(from: name)).") {
+                Button("Annehmen") { remote.answer(true) }
+                Button("Ablehnen", role: .destructive) { remote.answer(false) }
             }
-            if let asked = remote.asked { RemoteNote(text: asked.confirmation) }
         }
-        .animation(.page, value: remote.offer)
-        .sensoryFeedback(.impact(weight: .light), trigger: remote.offer) { _, new in new != nil }
-        .onChange(of: remote.offer) { _, offer in
-            if let offer { AccessibilityNotification.Announcement(offer.text(from: name)).post() }
-        }
+        if let asked = remote.asked { RemoteNote(text: asked.confirmation) }
+    }
+}
+
+extension View {
+    /// Für den Bereich um `RemoteOffers`, denn er steht auch da, solange niemand etwas vorschlägt.
+    func announcesOffers(of remote: any RemotePlay, from name: String) -> some View {
+        animation(.page, value: remote.offer)
+            .sensoryFeedback(.impact(weight: .light), trigger: remote.offer) { _, new in new != nil }
+            .onChange(of: remote.offer) { _, offer in
+                if let offer { AccessibilityNotification.Announcement(offer.text(from: name)).post() }
+            }
     }
 }
 
@@ -267,6 +271,7 @@ struct NearbyPanel: View {
             }
         }
         .animation(.page, value: isAway)
+        .announcesOffers(of: nearby, from: name)
         .task(id: nearby.isConnected) {
             guard !nearby.isConnected else { return isAway = false }
             try? await Task.sleep(for: .seconds(2))

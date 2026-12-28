@@ -295,5 +295,6 @@ struct OnlinePanel: View {
                 }
             }
         }
+        .announcesOffers(of: online, from: name)
     }
 }
