@@ -14,7 +14,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # In main läuft als Einziges alles. Bräche jede Übernahme den Lauf davor ab, käme dort selten einer ans Ende.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   selection:
