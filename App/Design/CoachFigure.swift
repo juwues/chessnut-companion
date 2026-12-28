@@ -93,6 +93,8 @@ struct CoachBubble<Content: View>: View {
     var former: CoachMood = .calm
     /// Bei `.large` neben der Figur, sonst als erste Zeile in der Blase.
     var title: String?
+    /// Solange nur `TypingIndicator` darin steht, bleibt die Blase klein.
+    var isTyping = false
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -127,7 +129,7 @@ struct CoachBubble<Content: View>: View {
 
     private func bubble(_ tail: SpeechBubble.Tail, @ViewBuilder _ inner: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 8, content: inner)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: isTyping ? nil : .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             // Mindestens so hoch wie die Figur, sonst säße der Zipfel bei einer Zeile in der Rundung.
@@ -135,6 +137,7 @@ struct CoachBubble<Content: View>: View {
             // Ist die Karte länger als der Bildschirm, schrumpfte der Rahmen sonst auf die Mindesthöhe, und der Text liefe aus der Blase.
             .fixedSize(horizontal: false, vertical: true)
             .background { SpeechBubble(tail: tail).softSurface() }
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

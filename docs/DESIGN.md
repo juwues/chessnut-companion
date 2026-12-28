@@ -61,7 +61,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Physisches Brett ist gerade verbunden | `ConnectedLabel`, während der Partie nicht: Dort meldet sich nur ein getrenntes Brett |
 | Schachbrett, immer im Holzrahmen | `BoardView` mit `.boardFrame()` |
 | Physisches Brett als Gegenstand auf dem Tisch | `TableBoard`, Bilder aus `scripts/table-board.py` |
-| Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
+| Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Frage `SuggestedQuestion`, Antwortknöpfe `.compact` mit `.onUserSide()` |
 | Werkzeug während der Partie | `ToolButton`, mit Auswahl `ToolMenu` |
 | Was am echten Brett zu tun ist, auf Armlänge lesbar | `BoardHeadline` |
@@ -98,6 +98,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Der Coach ändert seine Stimmung | Er kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue. Bleibt die Stimmung gleich, regt sich nichts |
 | Das Brett wird gesucht | Dünne, fast durchsichtige Kreise liegen auf dem Tisch, kommen langsam unter dem Brett hervor und verblassen. Mit „Bewegung reduzieren“ stehen sie |
 | Der Coach überlegt | Sein Blick wandert ab und zu, solange er rechnet oder auf eine Antwort wartet |
+| Der Coach schreibt | Drei Punkte heben sich nacheinander, wie in Chat-Apps. Steht noch nichts in der Blase, ist sie klein und wächst, sobald der Text da ist. Mit „Bewegung reduzieren“ werden die Punkte nur heller und dunkler |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |
 
 ## Bildschirme

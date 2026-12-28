@@ -82,7 +82,7 @@ struct CoachPanel: View {
         if let outage = talk.outage {
             Text(outage.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
         }
-        if talk.isWaiting { ThinkingDots() }
+        if talk.isWaiting { TypingIndicator().transition(.sentence) }
     }
 
     /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs.

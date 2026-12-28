@@ -19,17 +19,40 @@ struct CoachParagraphs: View {
     }
 }
 
-/// Die nächste Nachricht des Coachs ist unterwegs.
-struct ThinkingDots: View {
+/// Der Coach schreibt gerade: drei Punkte, die sich nacheinander heben, wie in Chat-Apps.
+struct TypingIndicator: View {
+    @State private var start = Date.now
+    @ScaledMetric private var size: CGFloat = 8
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Image(systemName: "ellipsis")
-            .font(.title2.weight(.bold))
-            .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
-            .foregroundStyle(Color.inkMuted)
-            .frame(minHeight: 24)
-            .accessibilityLabel("Coach überlegt")
+        // Nach der Uhr gezeichnet statt mit `repeatForever`: Das ergriffe auch die Lage der Punkte, wenn die Blase ringsum wächst.
+        TimelineView(.animation) { context in
+            let time = context.date.timeIntervalSince(start)
+            HStack(spacing: size * 0.6) {
+                ForEach(0..<3) { index in
+                    let lift = Self.lift(of: index, at: time)
+                    // Ohne Bewegung trägt die Helligkeit allein, dafür deutlicher.
+                    let rest = reduceMotion ? 0.3 : 0.7
+                    Circle()
+                        .fill(Color.inkMuted)
+                        .frame(width: size, height: size)
+                        .opacity(rest + (1 - rest) * lift)
+                        .offset(y: reduceMotion ? 0 : -size * 0.5 * lift)
+                }
+            }
+        }
+        .frame(minHeight: 24)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Coach schreibt")
+    }
+
+    /// 0 in Ruhe, 1 ganz oben. Nach jeder Welle ruhen kurz alle drei, sonst wirkt es gehetzt.
+    private static func lift(of index: Int, at time: TimeInterval) -> Double {
+        let elapsed = time - 0.16 * Double(index)
+        guard elapsed > 0 else { return 0 }
+        let phase = elapsed.truncatingRemainder(dividingBy: 1.3) / 0.6
+        return phase < 1 ? pow(sin(phase * .pi), 2) : 0
     }
 }
 
