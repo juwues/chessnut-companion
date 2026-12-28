@@ -161,6 +161,8 @@ struct BoardStatusRow: View {
     var alignment = Alignment.leading
     /// Der volle Name nur, wo nicht schon eine Überschrift sagt, welches Brett gemeint ist.
     var connectTitle = "Brett verbinden"
+    /// Aus, wo „Trennen“ schon als eigener Knopf danebensteht.
+    var hasMenu = true
 
     @Environment(AppModel.self) private var model
 
@@ -168,8 +170,11 @@ struct BoardStatusRow: View {
         Group {
             if case .connected(let name) = model.hub.state {
                 VStack(alignment: alignment.horizontal, spacing: 2) {
-                    Text(name).font(.headline)
-                    ConnectedLabel(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                    if hasMenu {
+                        ConnectedBoardMenu(name: name) { status(name) }.accessibilityLabel("\(name), \(detail)")
+                    } else {
+                        status(name).accessibilityElement(children: .combine)
+                    }
                     if model.hub.isRotated {
                         Text("Brett steht gedreht. Die LEDs stimmen, die Koordinaten am Rand nicht.")
                             .font(.subheadline).foregroundStyle(Color.inkMuted)
@@ -177,7 +182,6 @@ struct BoardStatusRow: View {
                     }
                 }
                 .multilineTextAlignment(alignment == .center ? .center : .leading)
-                .accessibilityElement(children: .combine)
                 .transition(.swap)
             } else {
                 ConnectBoardButton(title: connectTitle).buttonStyle(.compact).transition(.swap)
@@ -186,6 +190,20 @@ struct BoardStatusRow: View {
         // So hoch wie der Knopf, damit beim Trennen nichts verrutscht.
         .frame(maxWidth: .infinity, minHeight: 44, alignment: alignment)
         .animation(.page, value: model.hub.state)
+    }
+
+    private func status(_ name: String) -> some View {
+        VStack(alignment: alignment.horizontal, spacing: 2) {
+            Text(name).font(.headline).foregroundStyle(Color.ink)
+            HStack(spacing: 6) {
+                ConnectedLabel(detail)
+                if hasMenu { MenuChevron() }
+            }
+            .font(.subheadline)
+            .foregroundStyle(hasMenu ? Color.action : Color.inkMuted)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 
     private var detail: String {
