@@ -60,7 +60,7 @@ struct BoardImportView: View {
             }
         case .running(let game, let total):
             VStack(alignment: .leading, spacing: 16) {
-                WindowMessage(total == 1 ? "Die Partie wird geladen" : "Partie \(game) von \(total) wird geladen", "Lass das Brett so lange eingeschaltet.")
+                WindowMessage(total == 1 ? "Die Partie wird importiert" : "Partie \(game) von \(total) wird importiert", "Lass das Brett so lange eingeschaltet.")
                 ProgressView(value: Double(game - 1) + 0.5, total: Double(total)).tint(Color.active).accessibilityLabel("Fortschritt")
             }
         case .done:
@@ -73,14 +73,14 @@ struct BoardImportView: View {
             VStack(alignment: .leading, spacing: 16) {
                 WindowMessage("Das hat nicht ganz geklappt", problem.text)
                 if !run.games.isEmpty {
-                    Text("Schon geladen").font(.headline)
+                    Text("Schon importiert").font(.headline)
                     loadedGames
                 }
             }
         }
     }
 
-    /// Seit dem letzten Laden ist auf dem Brett nichts dazugekommen.
+    /// Seit dem letzten Import ist auf dem Brett nichts dazugekommen.
     private var isKnown: Bool { model.hub.newGames == 0 }
 
     private var storedTitle: String {
@@ -89,19 +89,19 @@ struct BoardImportView: View {
     }
 
     private var storedText: String {
-        if stored > 1, includesOlder { return "Sie kommen auf dein iPhone und lassen sich dort auswerten." }
-        if isKnown { return "Seit dem letzten Laden ist keine dazugekommen." }
-        return "\(stored == 1 ? "Sie" : "Die neueste") kommt auf dein iPhone und lässt sich dort auswerten. Auf dem Brett bleibt sie liegen."
+        if stored > 1, includesOlder { return "Sie kommen auf dein Gerät und lassen sich dort auswerten." }
+        if isKnown { return "Seit dem letzten Import ist keine dazugekommen." }
+        return "\(stored == 1 ? "Sie" : "Die neueste") kommt auf dein Gerät und lässt sich dort auswerten. Auf dem Brett bleibt sie liegen."
     }
 
     private var olderChoice: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Ältere Partien laden", isOn: $includesOlder)
+            Toggle("Ältere Partien importieren", isOn: $includesOlder)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .frame(minHeight: 52)
                 .panel()
-            Text("Dafür werden die jüngeren vom Brett gelöscht, denn es gibt immer nur die neueste her. Gelöscht wird erst, was auf deinem iPhone gespeichert ist.")
+            Text("Dafür werden die jüngeren vom Brett gelöscht, denn es gibt immer nur die neueste her. Gelöscht wird erst, was auf deinem Gerät gespeichert ist.")
                 .font(.subheadline)
                 .foregroundStyle(Color.inkMuted)
         }
@@ -118,14 +118,14 @@ struct BoardImportView: View {
     private var doneTitle: String {
         switch run.games.count {
         case 0: "Keine neue Partie"
-        case 1: "Eine Partie geladen"
-        default: "\(run.games.count) Partien geladen"
+        case 1: "Eine Partie importiert"
+        default: "\(run.games.count) Partien importiert"
         }
     }
 
     private var doneText: String? {
         let result = switch run.unreadable {
-        case 0 where run.games.isEmpty: "Die neueste ist schon auf deinem iPhone."
+        case 0 where run.games.isEmpty: "Die neueste ist schon auf deinem Gerät."
         case 0: run.games.count == 1 ? "Tipp sie an, um sie auszuwerten." : "Tipp eine an, um sie auszuwerten."
         case 1: "In einer Aufzeichnung war keine Partie zu erkennen."
         default: "In \(run.unreadable) Aufzeichnungen war keine Partie zu erkennen."
@@ -148,7 +148,7 @@ struct BoardImportView: View {
         case .idle where isConnected && stored > 0: bar(loadTitle) { load() }
         case .idle, .running: EmptyView()
         case .failed: bar("Noch einmal versuchen") { load() }
-        case .done where goesOn: bar("Ältere Partien laden") { load() }
+        case .done where goesOn: bar("Ältere Partien importieren") { load() }
         case .done: bar("Fertig") { dismiss() }
         }
     }
@@ -157,8 +157,8 @@ struct BoardImportView: View {
     private var goesOn: Bool { run.older > 0 && includesOlder }
 
     private var loadTitle: String {
-        if stored > 1 { return includesOlder ? "\(stored) Partien laden" : "Neueste Partie laden" }
-        return isKnown ? "Noch einmal laden" : "Partie laden"
+        if stored > 1 { return includesOlder ? "\(stored) Partien importieren" : "Neueste Partie importieren" }
+        return isKnown ? "Noch einmal importieren" : "Partie importieren"
     }
 
     private func load() { model.importGames(includingOlder: includesOlder) }
@@ -171,23 +171,23 @@ struct BoardImportView: View {
 private extension BoardImport.Problem {
     var text: String {
         switch self {
-        case .board(.notConnected): "Die Verbindung zum Brett ist weg. Was noch nicht geladen ist, liegt weiter auf dem Brett."
+        case .board(.notConnected): "Die Verbindung zum Brett ist weg. Was noch nicht importiert ist, liegt weiter auf dem Brett."
         case .board(.busy): "Das Brett ist noch beschäftigt. Versuch es gleich noch einmal."
         case .board(.noAnswer), .board(.incomplete): "Die Partie kam nicht vollständig an. Sie liegt weiter auf dem Brett."
-        case .board(.notDeleted): "Das Brett hat die geladene Partie nicht gelöscht. An ältere Partien kommt die App erst danach heran."
-        case .saving: "Auf dem iPhone ließ sich nichts speichern. Prüf, ob noch Platz frei ist. Die Partie liegt weiter auf dem Brett."
+        case .board(.notDeleted): "Das Brett hat die importierte Partie nicht gelöscht. An ältere Partien kommt die App erst danach heran."
+        case .saving: "Auf deinem Gerät ließ sich nichts speichern. Prüf, ob noch Platz frei ist. Die Partie liegt weiter auf dem Brett."
         }
     }
 }
 
-/// Führt zum Laden und erscheint nur, wenn auf dem Brett etwas Neues liegt.
+/// Führt zum Import und erscheint nur, wenn auf dem Brett etwas Neues liegt.
 struct StoredGamesButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let count = model.hub.newGames
         if count > 0 {
-            Button(count == 1 ? "Eine Partie vom Brett laden" : "\(count) Partien vom Brett laden") { model.showImport() }.buttonStyle(.compact)
+            Button(count == 1 ? "Eine Partie vom Brett importieren" : "\(count) Partien vom Brett importieren") { model.showImport() }.buttonStyle(.compact)
         }
     }
 }

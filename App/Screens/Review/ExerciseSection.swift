@@ -2,7 +2,7 @@ import Coach
 import PlaySession
 import SwiftUI
 
-/// Der Nutzer sucht den besseren Zug selbst (C15). Der Coach sagt immer nur einen Satz, damit unter dem Brett auch die Antworten Platz haben.
+/// Der Nutzer sucht den besseren Zug selbst (C15). Der Coach sagt nur kurz, warum der Zug schwach war, damit unter dem Brett auch die Antworten Platz haben.
 struct ExerciseSection: View {
     var exercise: Exercise
     /// Siehe `CoachFigure.former`.
@@ -50,7 +50,7 @@ struct ExerciseSection: View {
         switch exercise.state {
         case .wrong(_, let message): message.text
         case .unchecked: "Den Zug kann ich gerade nicht prüfen. Versuch es gleich noch einmal."
-        case .searching, .checking, .solved, .revealed: exercise.hint?.text ?? "Zieh selbst etwas Besseres."
+        case .searching, .checking, .solved, .revealed: exercise.hint?.text ?? [exercise.flaw, "Zieh selbst etwas Besseres."].compactMap(\.self).joined(separator: "\n\n")
         }
     }
 

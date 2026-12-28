@@ -22,6 +22,8 @@ public final class Exercise {
     /// Stellung vor dem Fehler, samt Vorgeschichte.
     public let position: ChessGame
     public let best: ChessMove
+    /// Warum der Zug aus der Partie schwach war, ohne die Lösung zu verraten.
+    public let flaw: String?
     public private(set) var state = State.searching
     public private(set) var hint: CoachMessage?
     /// Die Stellung wird gerade am echten Brett aufgebaut oder steht dort.
@@ -54,6 +56,7 @@ public final class Exercise {
         self.board = board
         self.best = best
         self.position = position
+        flaw = LocalCoach.flaw(of: ply, in: review, game: game)
     }
 
     public func legalMoves(from square: Square) -> [ChessMove] { state == .searching ? position.legalMoves(from: square) : [] }

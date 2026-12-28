@@ -83,7 +83,7 @@ import Testing
         #expect(record.resultTitle == "Unterbrochene Partie gegen Anna")
         #expect(record.standText == "Zug 2, dein Gegner ist dran")
         record = GameRecord(nearby: NearbyGame(invitation: invitation, isHost: false, partnerName: nil))
-        #expect(record.resultTitle == "Unterbrochene Partie gegen deinen Mitspieler")
+        #expect(record.resultTitle == "Unterbrochene Partie gegen dein Gegenüber")
     }
 
     /// Zu zweit gilt der Titel für beide, egal, mit wem der Coach gerade spricht.

@@ -88,7 +88,8 @@ extension MoveJudgement {
     }
 }
 
-/// Die eine Hauptaktion eines Bildschirms: gewölbter Balken, links die Figur, rechts das Startzeichen.
+/// Die eine Hauptaktion eines Bildschirms: gewölbter Balken, links die Figur, rechts das Zeichen dafür, was passiert.
+/// Das Dreieck nur, wo etwas beginnt.
 struct MainBar: View {
     var piece: Piece?
     var title: String

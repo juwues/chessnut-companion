@@ -97,7 +97,7 @@ struct ComputerGameView: View {
                 }
                 TimeControlRow(selection: $settings.timeControl)
                 EngineRow(choice: $choice)
-                ToggleRow(title: "Live-Coach", isOn: $settings.liveCoach)
+                ToggleRow(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach)
             }
         } bar: {
             StartBar(piece: Piece(side ?? .white, .knight), hint: startHint, offersPosition: $offersPosition) { play(drawnSide) } useBoardPosition: {
@@ -134,16 +134,19 @@ struct TwoPlayerGameView: View {
     var body: some View {
         @Bindable var settings = model.settings
         NewGameScreen(title: "Zu zweit") {
-            SegmentedChoice(options: [false, true], selection: $settings.usesTwoPhones) { $0 ? "Zwei iPhones" : "Ein iPhone" }
+            // Zwei Startknöpfe nehmen den Platz des Bildes, damit die Liste darüber ohne Rollen zu sehen bleibt.
+            DeviceChoice(usesTwoPhones: $settings.usesTwoPhones, showsPicture: !offersPosition)
             if settings.usesTwoPhones { twoPhones } else { onePhone }
         } bar: {
             if settings.usesTwoPhones {
-                MainBar(piece: Piece(.white, .knight), title: "Mitspieler einladen", subtitle: "Zeigt deinen QR-Code", symbol: "qrcode") { model.inviteNearby() }
+                MainBar(piece: Piece(.white, .knight), title: "Einladen", subtitle: "Zeigt deinen QR-Code", symbol: "qrcode") { model.inviteNearby() }
                 Button("Code scannen") { model.scanNearby() }.buttonStyle(.secondary)
             } else {
                 StartBar(piece: Piece(.white, .knight), hint: "\(names?[.white] ?? "Weiß") beginnt", offersPosition: $offersPosition) { play() } useBoardPosition: { isAskingForPosition = true }
             }
         }
+        // `StartBar` fehlt, wenn jeder sein Gerät hat. Beim Wechsel der Kachel soll deren Höhe trotzdem gleich bleiben.
+        .onAppear { offersPosition = model.offersBoardPosition }
         .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
     }
 
@@ -153,7 +156,7 @@ struct TwoPlayerGameView: View {
         OptionList {
             BoardRow()
             TimeControlRow(selection: $settings.timeControl)
-            ChoiceRow(title: "Live-Coach", options: CoachAudience.allCases, selection: $settings.coachForTwo,
+            ChoiceRow(title: "Live-Coach", detail: Explanation.liveCoach, options: CoachAudience.allCases, selection: $settings.coachForTwo,
                       menuNote: "Meldungen sind für euch beide zu sehen") {
                 $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? $0.title }
             }
@@ -174,7 +177,7 @@ struct TwoPlayerGameView: View {
                 BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide, menuNote: "Gilt, wenn du einlädst") { $0.title }
             }
-            Text("Coach und Tipps sind an zwei iPhones aus, sonst hätte einer von euch einen Vorteil. Auswerten könnt ihr danach beide.")
+            Text("Coach und Tipps sind dabei aus, sonst hätte einer von euch einen Vorteil. Auswerten könnt ihr danach beide.")
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -214,7 +217,7 @@ struct TwoPlayerGameView: View {
     private func field(_ side: Side) -> some View {
         @Bindable var settings = model.settings
         let isOwn = side == settings.sideForTwo
-        let prompt = isOwn ? "Dein Name" : "Mitspieler"
+        let prompt = isOwn ? "Dein Name" : "Dein Gegenüber"
         return HStack(spacing: 12) {
             PieceTile(piece: Piece(side, .king), size: 44)
             NameField(prompt: prompt, text: isOwn ? $settings.ownName : $settings.partnerName, contentType: isOwn ? .givenName : nil)
@@ -226,6 +229,48 @@ struct TwoPlayerGameView: View {
         .padding(.vertical, 10)
         .outlined()
     }
+}
+
+/// Sitzen beide vor einem Bildschirm oder jeder vor seinem? Im Bild ist jeder Rahmen ein Gerät.
+private struct DeviceChoice: View {
+    @Binding var usesTwoPhones: Bool
+    var showsPicture: Bool
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            tile("Zusammen an diesem Gerät", usesTwo: false) { device { king(.black); king(.white) } }
+            tile("Jeder am eigenen Gerät", usesTwo: true) {
+                device { king(.white) }
+                device { king(.black) }
+            }
+        }
+        // Beide gleich hoch, auch wenn ein Text eine Zeile mehr braucht.
+        .fixedSize(horizontal: false, vertical: true)
+        .sensoryFeedback(.selection, trigger: usesTwoPhones)
+    }
+
+    private func tile(_ title: String, usesTwo: Bool, @ViewBuilder picture: () -> some View) -> some View {
+        ChoiceTile(isSelected: usesTwoPhones == usesTwo) { usesTwoPhones = usesTwo } content: {
+            VStack(spacing: 8) {
+                // Bei sehr großer Schrift braucht der Text den Platz.
+                if showsPicture, !typeSize.isAccessibilitySize { HStack(spacing: 8) { picture() }.accessibilityHidden(true) }
+                Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+        }
+    }
+
+    private func device(@ViewBuilder kings: () -> some View) -> some View {
+        VStack(spacing: 2) { kings() }
+            .frame(width: 34, height: 56)
+            .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.inkMuted, lineWidth: 2) }
+    }
+
+    private func king(_ side: Side) -> some View { PieceTile(piece: Piece(side, .king), size: 22) }
 }
 
 private struct NameField: View {

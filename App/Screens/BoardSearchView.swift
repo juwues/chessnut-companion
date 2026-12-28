@@ -40,6 +40,8 @@ struct ConnectBoardButton: View {
 /// damit sich nichts aus Versehen trennt.
 struct ConnectedBoardMenu<Label: View>: View {
     var name: String
+    /// Was das Trennen hier bedeutet: Vor einer Partie geht es in der App weiter, sonst zählt, dass nichts verloren ist.
+    var note = "Kann jederzeit wieder verbunden werden"
     @ViewBuilder var label: Label
 
     @Environment(AppModel.self) private var model
@@ -49,7 +51,7 @@ struct ConnectedBoardMenu<Label: View>: View {
             Section(name) {
                 Button { model.disconnectBoard() } label: {
                     Text("Brett trennen")
-                    Text("bis du es wieder verbindest")
+                    Text(note)
                 }
             }
         } label: { label }
@@ -66,7 +68,7 @@ struct BoardRow: View {
 
     var body: some View {
         if case .connected(let name) = model.hub.state {
-            ConnectedBoardMenu(name: name) {
+            ConnectedBoardMenu(name: name, note: "und in der App spielen") {
                 line {
                     HStack(spacing: 6) {
                         ConnectedLabel("Verbunden")
@@ -178,7 +180,7 @@ struct BoardSearchView: View {
 
     private var title: String {
         switch search.phase {
-        case .searching: "Suche dein Brett"
+        case .searching: "Brett wird gesucht"
         case .bluetoothOff: "Bluetooth ist aus"
         case .unauthorized: "Bluetooth ist für die App gesperrt"
         case .notFound: "Kein Brett gefunden"
@@ -189,9 +191,9 @@ struct BoardSearchView: View {
     private var text: String {
         switch search.phase {
         case .searching:
-            isClockRunningOnline ? "Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter." : "Leg dein iPhone neben das Brett. Meist dauert es nur ein paar Sekunden."
+            isClockRunningOnline ? "Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter." : "Leg dein Gerät neben das Brett. Meist dauert es nur ein paar Sekunden."
         case .bluetoothOff: "Schalte es im Kontrollzentrum ein, dann geht die Suche von selbst weiter."
-        case .unauthorized: "Erlaube Bluetooth in den iPhone-Einstellungen, damit die App dein Brett findet."
+        case .unauthorized: "Erlaube Bluetooth in den Einstellungen deines Geräts, damit die App dein Brett findet."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
         // Den Akku meldet das Brett erst etwas später, der Text soll in der kurzen Zeit nicht mehr wechseln.
         case .connected: "Du kannst jetzt darauf spielen."

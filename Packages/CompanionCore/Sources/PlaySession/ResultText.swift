@@ -46,7 +46,7 @@ extension GameRecord {
         return "Zug \(moves.count / 2 + 1), \(turn) dran"
     }
 
-    private var opponentText: String { remoteName ?? (nearby == nil ? "den Computer" : "deinen Mitspieler") }
+    private var opponentText: String { remoteName ?? (nearby == nil ? "den Computer" : "dein Gegenüber") }
 
     private func isYou(_ side: Side) -> Bool { !isTwoPlayer && side == playerSide }
 

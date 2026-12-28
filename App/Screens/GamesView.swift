@@ -33,9 +33,12 @@ struct GamesView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("Partien laden", systemImage: "square.and.arrow.down") {
+                Menu {
                     Button("Vom physischen Brett", systemImage: "checkerboard.rectangle") { model.showImport() }
                     Button("Von Lichess", systemImage: "globe") { model.showLichessGames() }
+                } label: {
+                    // Das Symbol allein sagt nicht, was hier in die App kommt.
+                    Label("Importieren", systemImage: "square.and.arrow.down").labelStyle(.titleAndIcon)
                 }
             }
         }
@@ -47,8 +50,8 @@ struct GamesView: View {
     private var unreadable: String? {
         switch model.gameLibrary.unreadable {
         case 0: nil
-        case 1: "Eine gespeicherte Partie lässt sich nicht öffnen. Ihre Datei bleibt auf dem iPhone."
-        case let count: "\(count) gespeicherte Partien lassen sich nicht öffnen. Ihre Dateien bleiben auf dem iPhone."
+        case 1: "Eine gespeicherte Partie lässt sich nicht öffnen. Ihre Datei bleibt auf deinem Gerät."
+        case let count: "\(count) gespeicherte Partien lassen sich nicht öffnen. Ihre Dateien bleiben auf deinem Gerät."
         }
     }
 
@@ -62,7 +65,7 @@ struct GamesView: View {
     }
 }
 
-/// Geladene Partien in einem Fenster. Antippen schließt es und öffnet die Auswertung.
+/// Gefundene oder importierte Partien in einem Fenster. Antippen schließt es und öffnet die Auswertung.
 struct LoadedGames: View {
     var games: [GameRecord]
     var onOpen: (GameRecord) -> Void

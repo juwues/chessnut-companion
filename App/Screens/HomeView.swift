@@ -31,7 +31,7 @@ struct HomeView: View {
                     recentGames
                 } else if model.lichess.name != nil {
                     // Sonst führt der Weg dorthin über die Partieliste, die es hier noch nicht gibt.
-                    Button("Partien von Lichess laden") { model.showLichessGames() }.buttonStyle(.quiet)
+                    Button("Partien von Lichess importieren") { model.showLichessGames() }.buttonStyle(.quiet)
                 }
             }
             .padding(.horizontal, 16)

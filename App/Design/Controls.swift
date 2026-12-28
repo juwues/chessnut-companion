@@ -1,3 +1,4 @@
+import ChessDomain
 import SwiftUI
 
 // Bedienelemente der App. Regeln: docs/DESIGN.md, „Komponenten“.
@@ -281,9 +282,24 @@ struct MenuChevron: View {
     var body: some View { Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)) }
 }
 
-/// Zeile in `OptionList` mit dem Wert als Menü. Erklärungen stehen erst im Menü, wo man sie braucht.
+/// Worum es in einer Zeile geht, darunter leise ein Satz dazu.
+struct RowLabel: View {
+    var title: String
+    var detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            if let detail { Text(detail).font(.footnote).foregroundStyle(Color.inkMuted).multilineTextAlignment(.leading) }
+        }
+    }
+}
+
+/// Zeile in `OptionList` mit dem Wert als Menü. Was die einzelnen Werte bedeuten, steht erst im Menü, wo man es braucht.
 struct ChoiceRow<Value: Hashable>: View {
     var title: String
+    /// Nur für Begriffe, die es außerhalb dieser App nicht gibt.
+    var detail: String?
     var options: [Value]
     @Binding var selection: Value
     /// Leise über der Auswahl im Menü.
@@ -302,7 +318,7 @@ struct ChoiceRow<Value: Hashable>: View {
             if let menuNote { Section(menuNote) { picker } } else { picker }
         } label: {
             layout {
-                Text(title).foregroundStyle(Color.ink)
+                RowLabel(title: title, detail: detail).foregroundStyle(Color.ink)
                 if !isLarge { Spacer(minLength: 0) }
                 HStack(spacing: 6) {
                     Text(valueTitle(selection)).multilineTextAlignment(isLarge ? .leading : .trailing)
@@ -317,6 +333,7 @@ struct ChoiceRow<Value: Hashable>: View {
         .menuStyle(.button)
         .buttonStyle(PressStyle())
         .accessibilityLabel("\(title), \(valueTitle(selection))")
+        .accessibilityHint(detail ?? "")
     }
 
     private var picker: some View {
@@ -335,12 +352,7 @@ struct ToggleRow: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Color.inkMuted) }
-            }
-        }
+        Toggle(isOn: $isOn) { RowLabel(title: title, detail: detail) }
         .padding(.vertical, 8)
         .accessibilityLabel(title)
         .accessibilityHint(detail ?? "")
@@ -352,6 +364,8 @@ struct SegmentedChoice<Value: Hashable>: View {
     var options: [Value]
     @Binding var selection: Value
     var title: (Value) -> String
+    /// Steht vor dem Text und zeigt die Farbe einer Seite.
+    var piece: ((Value) -> Piece)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -362,14 +376,18 @@ struct SegmentedChoice<Value: Hashable>: View {
             ForEach(options, id: \.self) { option in
                 let isSelected = option == selection
                 Button { selection = option } label: {
-                    Text(title(option))
-                        .font(.subheadline.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 8)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(isSelected ? .white : Color.ink)
-                        .background { if isSelected { Color.clear.raised(.active, in: .rect(cornerRadius: 22)) } }
-                        .contentShape(.rect(cornerRadius: 22))
+                    HStack(spacing: 8) {
+                        if let piece { PieceTile(piece: piece(option), size: 30) }
+                        // Neben der Figur stehen Namen, die beliebig lang sein können.
+                        Text(title(option)).lineLimit(piece == nil ? nil : 1)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(isSelected ? .white : Color.ink)
+                    .background { if isSelected { Color.clear.raised(.active, in: .rect(cornerRadius: 22)) } }
+                    .contentShape(.rect(cornerRadius: 22))
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityAddTraits(isSelected ? .isSelected : [])

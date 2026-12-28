@@ -50,7 +50,7 @@ final class SpeechService: NSObject, SpeechOutput {
         Log.attempt("Tonausgabe freigeben") { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 
-    /// Auch bei stummgeschaltetem iPhone zu hören, denn das Vorlesen hat man eigens eingeschaltet. Musik wird so lange leiser.
+    /// Auch bei stummgeschaltetem iPhone zu hören, denn das Ansagen hat man eigens eingeschaltet. Musik wird so lange leiser.
     private func activate() {
         guard !hasSession else { return }
         let done: Void? = Log.attempt("Tonausgabe einschalten") {
