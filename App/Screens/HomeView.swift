@@ -89,7 +89,7 @@ struct HomeView: View {
                 ForEach(recent) { record in
                     GameLink(record: record)
                         .contextMenu { Button("Löschen", systemImage: "trash", role: .destructive) { model.delete(record.id) } }
-                    if record.id != recent.last?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                    if record.id != recent.last?.id { GameDivider() }
                 }
             }
             .panel()
@@ -133,7 +133,7 @@ extension GameKind {
         }
     }
 
-    fileprivate var symbol: String {
+    var symbol: String {
         switch self {
         case .computer: "desktopcomputer"
         case .twoPlayer: "person.2"
@@ -179,42 +179,47 @@ struct BoardStatusRow: View {
 
 struct GameRow: View {
     var record: GameRecord
+    /// Aus, wo alle Partien denselben Ursprung haben und der Titel des Fensters ihn nennt.
+    var showsMark = true
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
-        layout {
+        let isStacked = typeSize.isAccessibilitySize
+        let row = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        let heading = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        row {
+            if showsMark { GameMark(record: record) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(record.title).font(.body.weight(.medium))
-                if let recognition = model.progress[record.id]?.recognition(in: record) {
-                    Text(recognition).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                // Das Ergebnis steht neben dem Titel, damit die Zeilen darunter die ganze Breite haben.
+                heading {
+                    Text(record.title).font(.body.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+                    if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
                 }
+                if let recognition { Text(recognition).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Group {
-                if let outcome = record.outcome {
-                    if record.isTwoPlayer {
-                        Text(record.neutralResult ?? "").foregroundStyle(Color.inkMuted)
-                    } else {
-                        Text(outcome.title(for: record.playerSide))
-                            .foregroundStyle(outcome.winner == record.playerSide ? Color.good : Color.inkMuted)
-                    }
-                } else if record.isImported {
-                    Text("Ergebnis offen").foregroundStyle(Color.inkMuted)
-                } else {
-                    // Online ging sie vielleicht ohne die App weiter.
-                    Text(record.online == nil ? "Unterbrochen" : "Offen")
-                }
-            }
-            .font(.subheadline.weight(.medium))
         }
+        .multilineTextAlignment(.leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([record.title, record.spokenMark, result ?? missingResult, recognition, detail].compactMap(\.self).joined(separator: ", "))
+    }
+
+    private var recognition: String? { model.progress[record.id]?.recognition(in: record) }
+
+    private var result: String? { record.isTwoPlayer ? record.neutralResult : record.outcome?.title(for: record.playerSide) }
+    private var isWon: Bool { !record.isTwoPlayer && record.outcome?.winner == record.playerSide }
+
+    /// Zu sehen ist hier nichts oder `ResumeMark`.
+    private var missingResult: String {
+        if record.isImported { return "Ergebnis offen" }
+        // Online ging sie vielleicht ohne die App weiter.
+        return record.online == nil ? "Unterbrochen" : "Offen"
     }
 
     private var detail: String {
