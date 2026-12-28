@@ -105,7 +105,7 @@ struct TwoPlayerGameView: View {
             if settings.usesTwoPhones { twoPhones } else { onePhone }
         } bar: {
             if settings.usesTwoPhones {
-                MainBar(piece: Piece(.white, .knight), title: "Mitspieler einladen", subtitle: "Zeigt einen Code zum Scannen", symbol: "qrcode") { model.inviteNearby() }
+                MainBar(piece: Piece(.white, .knight), title: "Mitspieler einladen", subtitle: "Zeigt deinen QR-Code", symbol: "qrcode") { model.inviteNearby() }
                 Button("Code scannen") { model.scanNearby() }.buttonStyle(.secondary)
             } else {
                 MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: "\(names?[.white] ?? "Weiß") beginnt") {

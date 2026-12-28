@@ -22,6 +22,7 @@ struct GameView: View {
     @State private var measuredHeadline: CGFloat = 0
     @State private var coachHeight: CGFloat = 0
     @State private var belowHeight: CGFloat = 0
+    @State private var remoteHeight: CGFloat = 0
     /// Wer auf der großen Uhr links steht. Ohne Tausch der Nutzer.
     @State private var clockLeft: Side?
     @State private var scrolled = Scrolled.none
@@ -120,15 +121,18 @@ struct GameView: View {
     /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach, mit Überschrift darüber einer mehr.
     private var roomForBoard: CGFloat {
         // Zur Erinnerung vor dem ersten Zug gehört, was der Gegner gerade gezogen hat.
-        let below = session.talk != nil ? coachHeight : reminder != nil || model.isAtBoard && !session.isEnded ? belowHeight : 64
+        let below = session.talk != nil ? coachHeight : reminder != nil || model.isAtBoard && !session.isEnded ? belowHeight : max(64, roomForRemote)
         return viewport.height - headlineHeight - (showsPlayers ? 2 * rowHeight : 0) - (model.isAtBoard && showsPlayers ? 44 : 36) - below
     }
+
+    /// Was der Gegner vorschlägt oder ob er fehlt, soll ohne Rollen zu sehen sein.
+    private var roomForRemote: CGFloat { session.isEnded ? 0 : remoteHeight }
 
     /// Spricht der Coach, macht das Brett Platz. Sonst läge gerade die Figur außerhalb des Bildes, um die es geht.
     private var boardWidth: CGFloat? {
         guard viewport != .zero else { return nil }
         if hasAfterword { return smallestBoard }
-        guard session.talk != nil || reminder != nil || model.isAtBoard else { return widestBoard }
+        guard session.talk != nil || reminder != nil || model.isAtBoard || roomForRemote > 0 else { return widestBoard }
         return min(widestBoard, max(smallestBoard, roomForBoard))
     }
 
@@ -373,8 +377,11 @@ struct GameView: View {
                 } else if showsClockHint {
                     clockHint
                 }
-                if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
-                if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
+                Group {
+                    if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
+                    if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                 CoachPanel(session: session, reminder: reminder)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")

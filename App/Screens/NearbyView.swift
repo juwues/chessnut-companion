@@ -94,8 +94,12 @@ private struct JoiningMessage: View {
         if let problem = play.problem {
             NearbyProblem(problem: problem)
         } else {
-            VStack(alignment: .leading, spacing: 16) {
-                ProgressView()
+            VStack(alignment: .leading, spacing: 24) {
+                // Dort, wo eben noch die Kamera war.
+                Color.surface
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: 22))
+                    .overlay { ProgressView().controlSize(.large) }
                 WindowMessage("Verbinde mit deinem Mitspieler", isSlow
                     ? "Das dauert länger als sonst. Zeigt das andere iPhone den Code noch, und ist WLAN auf beiden eingeschaltet?"
                     : "Lasst die App auf beiden iPhones offen.")
@@ -136,7 +140,7 @@ private struct CodeScanner: View {
 
     var body: some View {
         Group {
-            if isAllowed == false || !DataScannerViewController.isSupported {
+            if isAllowed == false {
                 WindowMessage("Die App darf die Kamera nicht benutzen", "Erlaube es in den Einstellungen. Oder scanne den Code mit der Kamera-App, sie öffnet dann diese App.")
                     .fixedSize(horizontal: false, vertical: true)
                 SettingsButton()
@@ -149,7 +153,11 @@ private struct CodeScanner: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .task { isAllowed = await AVCaptureDevice.requestAccess(for: .video) }
+        .task {
+            // Ohne passende Kamera, etwa im Simulator, hilft auch die Erlaubnis nicht.
+            guard DataScannerViewController.isSupported else { return isAllowed = false }
+            isAllowed = await AVCaptureDevice.requestAccess(for: .video)
+        }
         .sensoryFeedback(.warning, trigger: pairing.problem) { _, new in new != nil }
         .onChange(of: pairing.problem) { _, new in if let new { AccessibilityNotification.Announcement(new.title).post() } }
     }
@@ -217,11 +225,13 @@ struct RemoteNote: View {
 
 struct RemoteQuestion<Buttons: View>: View {
     var text: String
+    var note: String?
     @ViewBuilder var buttons: Buttons
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            if let note { Text(note).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true) }
             AnswerButtons { buttons }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -249,10 +259,9 @@ struct NearbyPanel: View {
             } else if nearby.isConnected {
                 RemoteOffers(remote: nearby, name: name)
             } else if isAway, !session.isEnded {
-                RemoteQuestion(text: "Nicht mit \(name) verbunden") {
+                RemoteQuestion(text: "Nicht mit \(name) verbunden", note: "Es geht weiter, sobald ihr beide die App offen habt. Deinen nächsten Zug kannst du schon machen.") {
                     if !session.game.moves.isEmpty { Button("Hier zu zweit weiterspielen") { isGoingOn = true } }
                 }
-                RemoteNote(text: "Sobald ihr beide die App offen habt, geht es weiter. Deinen nächsten Zug kannst du schon machen.")
             } else if isAway, !nearby.isDelivered {
                 RemoteNote(text: "\(name) hat das Ende noch nicht bekommen. Lass die Partie offen, bis ihr wieder verbunden seid.")
             }
