@@ -58,11 +58,16 @@ final class TwoPlayerTests: UITestCase {
         let guided = app.buttons["Mit dem Coach durchgehen"]
         XCTAssertTrue(guided.waitForExistence(timeout: 10))
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
-        XCTAssertTrue(app.staticTexts["Gewonnen: Schwarz hat nach drei Zügen aufgegeben"].exists)
+        // Der Anfang der Seite gilt für beide und bleibt beim Umschalten stehen.
+        let title = app.staticTexts["Weiß gewinnt"]
+        XCTAssertTrue(title.exists)
+        XCTAssertTrue(app.staticTexts["Schwarz hat nach drei Zügen aufgegeben"].exists)
         sleep(1)
         shoot("57-auswertung-weiss")
         app.buttons["Schwarz"].tap()
-        XCTAssertTrue(app.staticTexts["Verloren: Schwarz hat nach drei Zügen aufgegeben"].waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(app.buttons["Schwarz"].isSelected)
+        XCTAssertTrue(title.exists)
         shoot("58-auswertung-schwarz")
         app.swipeUp()
         sleep(1)

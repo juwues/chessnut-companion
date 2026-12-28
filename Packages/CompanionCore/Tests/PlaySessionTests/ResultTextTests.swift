@@ -5,8 +5,12 @@ import Testing
 
 @Suite struct ResultTextTests {
     private func text(_ outcome: GameOutcome?, plies: Int, opponent: OpponentConfig? = .maia(.small, elo: 1200), names: PlayerNames? = nil) throws -> String? {
+        try record(outcome, plies: plies, opponent: opponent, names: names).resultText
+    }
+
+    private func record(_ outcome: GameOutcome?, plies: Int = 4, opponent: OpponentConfig? = .maia(.small, elo: 1200), names: PlayerNames? = nil) throws -> GameRecord {
         let shuffle = try ["g1f3", "g8f6", "f3g1", "f6g8"].map { try #require(ChessMove(uci: $0)) }
-        return GameRecord(opponent: opponent, playerSide: .white, names: names, moves: (0..<plies).map { shuffle[$0 % 4] }, outcome: outcome).resultText
+        return GameRecord(opponent: opponent, playerSide: .white, names: names, moves: (0..<plies).map { shuffle[$0 % 4] }, outcome: outcome)
     }
 
     @Test func tellsWhoGaveUp() throws {
@@ -33,4 +37,33 @@ import Testing
     }
 
     @Test func staysEmptyWhileOpen() throws { #expect(try text(nil, plies: 4) == nil) }
+
+    @Test func titleNamesResultAndOpponent() throws {
+        #expect(try record(.win(.white, .checkmate)).resultTitle == "Gewonnen gegen den Computer")
+        #expect(try record(.win(.black, .checkmate)).resultTitle == "Verloren gegen den Computer")
+        #expect(try record(.draw(.stalemate)).resultTitle == "Remis gegen den Computer")
+    }
+
+    /// Der Name steht schon im Titel, der Satz darunter wiederholt ihn nicht.
+    @Test func namesOnlineOpponentOnce() throws {
+        let online = OnlineGame(id: "1", opponentName: "anna_b")
+        let moves = try ["g1f3", "g8f6", "f3g1", "f6g8"].map { try #require(ChessMove(uci: $0)) }
+        var record = GameRecord(online: online, playerSide: .white)
+        record.moves = moves
+        record.outcome = .win(.black, .checkmate)
+        #expect(record.resultTitle == "Verloren gegen anna_b")
+        #expect(record.resultText == "Dein Gegner hat dich in zwei Zügen mattgesetzt")
+        record.outcome = .win(.white, .timeout)
+        #expect(record.resultText == "Die Zeit deines Gegners ist nach zwei Zügen abgelaufen")
+    }
+
+    /// Zu zweit gilt der Titel für beide, egal, mit wem der Coach gerade spricht.
+    @Test func titleForTwoIsNeutral() throws {
+        #expect(try record(.win(.black, .resignation), opponent: nil).resultTitle == "Schwarz gewinnt")
+        #expect(try record(.draw(.agreement), opponent: nil).resultTitle == "Remis")
+        #expect(try record(nil, opponent: nil).resultTitle == "Ergebnis offen")
+        let names = PlayerNames(white: "Anna", black: "Ben")
+        #expect(try record(.win(.black, .checkmate), opponent: nil, names: names).resultTitle == "Ben gewinnt gegen Anna")
+        #expect(try record(.draw(.agreement), opponent: nil, names: names).resultTitle == "Remis zwischen Anna und Ben")
+    }
 }
