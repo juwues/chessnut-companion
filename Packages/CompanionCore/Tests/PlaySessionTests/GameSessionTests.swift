@@ -118,6 +118,27 @@ private actor ScriptedOpponent: MoveProvider {
         #expect(session.phase == .playerToMove)
         session.pause()
     }
+
+    /// Turm zuerst, und der König kommt erst, als der Computer schon geantwortet hat.
+    @Test func lateCastlingReplacesTheRookMoveAndTheReply() async throws {
+        let opening = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"]
+        let board = SimulatedBoard(placement: try ChessGame(moves: opening.map { ChessMove(uci: $0)! }).placement)
+        let hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.state.isConnected && hub.placement != nil }
+        var saved: GameRecord?
+        let session = try session(ScriptedOpponent(["g8f6", "d7d6"]), moves: opening, board: hub) { saved = $0 }
+        session.start()
+        try await Task.sleep(for: .milliseconds(400))
+
+        board.move(from: Square("h1")!, to: Square("f1")!)
+        await eventually("Turmzug und Antwort") { session.game.uciMoves == opening + ["h1f1", "g8f6"] }
+        board.move(from: Square("e1")!, to: Square("g1")!)
+        await eventually("Rochade und neue Antwort") { session.game.uciMoves == opening + ["e1g1", "d7d6"] }
+        #expect(saved?.moves.count == 8)
+        #expect(hub.status == .executeOpponentMove(ChessMove(uci: "d7d6")!))
+        session.pause()
+    }
 }
 
 @MainActor @Suite struct ResumeTests {

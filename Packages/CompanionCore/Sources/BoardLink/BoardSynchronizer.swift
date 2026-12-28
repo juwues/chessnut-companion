@@ -18,6 +18,8 @@ public struct BoardSynchronizer: Sendable {
 
     private static let settleTime = Duration.milliseconds(300)
     private static let restTime = Duration.milliseconds(1500)
+    /// So lange kann nach dem Turm noch der König kommen, bevor es ein Turmzug ist.
+    private static let castlingTime = Duration.seconds(2)
 
     /// Wie weit Brett und aktuelle Stellung der Partie schon zusammengefunden haben.
     private enum Phase {
@@ -166,11 +168,20 @@ public struct BoardSynchronizer: Sendable {
             outputs.append(.takeBack)
             return outputs
         }
+        if let finding = lateCastling(board, game) {
+            if case .move(let castling) = finding {
+                show(.inSync, [], into: &outputs)
+                outputs += [.takeBack, .playerMove(castling)]
+            } else {
+                follow(finding, isRested, now: now, &outputs)
+            }
+            return outputs
+        }
         if canMove(in: game) {
             // Die Partie kennt den gemeldeten Zug noch nicht.
             if reported != nil { return outputs }
             if let finding = reading.finding(hasMatched: phase == .matched, isShared: playerSide == nil) {
-                follow(finding, isRested, &outputs)
+                follow(finding, isRested, now: now, &outputs)
                 return outputs
             }
         }
@@ -214,14 +225,36 @@ public struct BoardSynchronizer: Sendable {
         return standIns.matches(board, before)
     }
 
+    /// Der Turmzug steht schon in der Partie, und jetzt kommt der König dazu. Gegen den Computer kann auch dessen Antwort
+    /// schon in der Partie stehen, solange sie auf dem Brett fehlt.
+    private func lateCastling(_ board: Placement, _ game: ChessGame) -> BoardReading.Finding? {
+        guard allowsTakeBack, phase == .matched || phase == .following, !game.isOver else { return nil }
+        var earlier = game, standIns = standIns
+        if let playerSide, let reply = earlier.lastMove, reply.side != playerSide {
+            earlier.undo()
+            standIns.takeBack(reply.move)
+        }
+        guard let rook = earlier.lastMove else { return nil }
+        earlier.undo()
+        standIns.takeBack(rook.move)
+        return BoardReading(board: board, game: earlier, standIns: standIns).castling(completing: rook.move)
+    }
+
     private func canMove(in game: ChessGame) -> Bool {
         guard pending == nil, !game.isOver, playerSide == nil || playerSide == game.sideToMove else { return false }
         return phase == .following || phase == .matched
     }
 
-    private mutating func follow(_ finding: BoardReading.Finding, _ isRested: Bool, _ outputs: inout [BoardSyncOutput]) {
+    private mutating func follow(_ finding: BoardReading.Finding, _ isRested: Bool, now: ContinuousClock.Instant, _ outputs: inout [BoardSyncOutput]) {
         switch finding {
         case .move(let move): report(move, into: &outputs)
+        case .rookBesideKing(let move):
+            guard let lastChange, lastChange + Self.castlingTime <= now else {
+                show(.inSync, [], into: &outputs)
+                restDeadline = lastChange.map { $0 + Self.castlingTime }
+                return
+            }
+            report(move, into: &outputs)
         case .promotionWithPawn(let move):
             guard isRested else { return waitForRest() }
             standIns.insert(move.to)
