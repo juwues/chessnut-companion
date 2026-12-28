@@ -152,7 +152,11 @@ struct BoardStatusRow: View {
         Group {
             if case .connected(let name) = model.hub.state {
                 VStack(alignment: alignment.horizontal, spacing: 2) {
-                    Text(name).font(.headline)
+                    HStack(spacing: 6) {
+                        Text(name)
+                        ConnectedMark()
+                    }
+                    .font(.headline)
                     Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
                     if model.hub.isRotated {
                         Text("Brett steht gedreht. Die LEDs stimmen, die Koordinaten am Rand nicht.")
