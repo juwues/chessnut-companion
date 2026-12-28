@@ -57,11 +57,29 @@ import Testing
         #expect(record.resultText == "Die Zeit deines Gegners ist nach zwei Zügen abgelaufen")
     }
 
+    @Test func interruptedGameTellsWhereItStands() throws {
+        #expect(try record(nil).resultTitle == "Unterbrochene Partie gegen den Computer")
+        #expect(try record(nil).standText == "Zug 3, du bist dran")
+        #expect(try record(nil, plies: 3).standText == "Zug 2, der Computer ist dran")
+        #expect(try record(.draw(.stalemate)).standText == nil)
+        #expect(try record(nil, opponent: nil).resultTitle == "Unterbrochene Partie")
+        #expect(try record(nil, plies: 3, opponent: nil).standText == "Zug 2, Schwarz ist dran")
+        let names = PlayerNames(white: "Anna", black: "Ben")
+        #expect(try record(nil, opponent: nil, names: names).resultTitle == "Unterbrochene Partie zwischen Anna und Ben")
+        #expect(try record(nil, opponent: nil, names: names).standText == "Zug 3, Anna ist dran")
+    }
+
+    /// Online ist eine Partie schon vor dem ersten Zug angefangen.
+    @Test func interruptedOnlineGameNamesTheOpponent() throws {
+        let record = GameRecord(online: OnlineGame(id: "1", opponentName: "anna_b"), playerSide: .black)
+        #expect(record.resultTitle == "Unterbrochene Partie gegen anna_b")
+        #expect(record.standText == "Zug 1, dein Gegner ist dran")
+    }
+
     /// Zu zweit gilt der Titel für beide, egal, mit wem der Coach gerade spricht.
     @Test func titleForTwoIsNeutral() throws {
         #expect(try record(.win(.black, .resignation), opponent: nil).resultTitle == "Schwarz gewinnt")
         #expect(try record(.draw(.agreement), opponent: nil).resultTitle == "Remis")
-        #expect(try record(nil, opponent: nil).resultTitle == "Ergebnis offen")
         let names = PlayerNames(white: "Anna", black: "Ben")
         #expect(try record(.win(.black, .checkmate), opponent: nil, names: names).resultTitle == "Ben gewinnt gegen Anna")
         #expect(try record(.draw(.agreement), opponent: nil, names: names).resultTitle == "Remis zwischen Anna und Ben")

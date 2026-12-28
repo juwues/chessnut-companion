@@ -439,11 +439,21 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(interrupted.count, 2)
         shoot("39-partien-unterbrochen")
-        // Die ältere der beiden: Auf d5 steht der schwarze Bauer.
+        // Die ältere der beiden: Auf d5 steht der schwarze Bauer. Wie bei jeder Partie kommt erst ihre Seite.
         interrupted.element(boundBy: 1).tap()
+        XCTAssertTrue(app.navigationBars["Partiedetails"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Unterbrochene Partie gegen den Computer"].exists)
+        XCTAssertTrue(app.staticTexts["Zug 2, du bist dran"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Letzte Stellung"].exists)
+        XCTAssertFalse(app.buttons["Mit dem Coach durchgehen"].exists)
+        sleep(1)
+        shoot("39-partiedetails-unterbrochen")
+        app.buttons["Weiterspielen"].tap()
         waitForStatus(app, "Dein Zug")
         waitForPiece(app, "d5", "schwarzer Bauer")
         waitForPiece(app, "e4", "weißer Bauer")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Weiterspielen"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
         interrupted.element(boundBy: 1).swipeLeft()
@@ -454,6 +464,28 @@ final class ReviewTests: UITestCase {
         app.buttons["Löschen"].tap()
         let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: interrupted)
         XCTAssertEqual(XCTWaiter.wait(for: [one], timeout: 5), .completed)
+    }
+
+    /// Von der Seite aus zu Ende gespielt: Beim Zurückgehen steht dort die Auswertung statt „Weiterspielen“.
+    func testFinishingAnInterruptedGame() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Unterbrochen'")).firstMatch
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        for _ in 0..<3 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Zug 2, du bist dran"].waitForExistence(timeout: 5))
+        app.buttons["Weiterspielen"].tap()
+        waitForStatus(app, "Dein Zug")
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        XCTAssertTrue(button(app, "Partie auswerten").waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Verloren gegen den Computer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Weiterspielen"].exists)
+        let coach = app.buttons["Mit dem Coach durchgehen"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: coach)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed)
     }
 
     /// Eine beschädigte Datei fällt auf, statt dass die Partie einfach fehlt.

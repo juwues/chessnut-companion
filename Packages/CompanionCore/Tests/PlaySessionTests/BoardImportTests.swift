@@ -35,6 +35,7 @@ import Testing
         #expect(run.games == saved && saved.map(\.moves.count) == [4, 1, 4])
         #expect(board.recordings.count == 1, "Für die älteste muss nichts weichen")
         #expect(saved[0].outcome == .win(.black, .checkmate) && saved[1].outcome == nil)
+        #expect(saved[1].resultTitle == "Ergebnis offen" && saved[1].standText == nil, "Zu Ende gespielt, nur ohne Ergebnis")
         #expect(saved.allSatisfy { $0.isFinished && !$0.isInterrupted && $0.isTwoPlayer && $0.isImported })
         // Auch in der Liste steht die neueste oben.
         #expect(saved.reversed().played == saved)
