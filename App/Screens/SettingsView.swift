@@ -73,7 +73,7 @@ struct BoardSettingsView: View {
                 Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
                 Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
             } footer: {
-                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht.")
+                SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht oder beim Aufstellen übrig ist.")
             }
         }
     }
