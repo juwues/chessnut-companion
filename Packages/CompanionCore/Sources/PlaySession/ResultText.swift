@@ -6,7 +6,7 @@ extension GameRecord {
         guard let outcome else { return "Ergebnis offen" }
         guard isTwoPlayer else {
             let result = outcome.winner.map { $0 == playerSide ? "Gewonnen" : "Verloren" } ?? "Remis"
-            return "\(result) gegen \(online?.opponentName ?? "den Computer")"
+            return "\(result) gegen \(remoteName ?? (nearby == nil ? "den Computer" : "deinen Mitspieler"))"
         }
         guard let winner = outcome.winner else { return names == nil ? "Remis" : "Remis zwischen \(name(of: .white)) und \(name(of: .black))" }
         // „Weiß gewinnt gegen Schwarz“ sagt nichts Neues.

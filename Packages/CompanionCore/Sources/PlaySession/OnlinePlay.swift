@@ -6,24 +6,13 @@ import Observation
 /// Verbindung einer laufenden Partie zu Lichess. Lichess führt Züge, Uhr und Ergebnis.
 /// Der eigene Zug gilt als ausstehend, bis Lichess ihn bestätigt, und wird nach einem Abbruch nachgereicht.
 @MainActor @Observable
-public final class OnlinePlay {
-    public enum Offer: Sendable { case draw, takeback }
-
-    /// Stand der Partie, den ausstehenden eigenen Zug eingeschlossen.
-    struct Snapshot {
-        var moves: [ChessMove]
-        var state: LichessGameState
-        var control: TimeControl?
-    }
-
+public final class OnlinePlay: RemotePlay {
     public let game: OnlineGame
     public private(set) var isConnected = false
     /// Der Stand von Lichess war schon einmal da. Vorher lässt sich nicht ziehen.
     public private(set) var isSynced = false
-    /// Was der Gegner vorschlägt.
-    public private(set) var offer: Offer?
-    /// Was du vorgeschlagen hast.
-    public private(set) var asked: Offer?
+    public private(set) var offer: RemoteOffer?
+    public private(set) var asked: RemoteOffer?
     public private(set) var isOpponentGone = false
     /// Der Gegner ist lange genug weg.
     public private(set) var canClaimWin = false
@@ -34,7 +23,7 @@ public final class OnlinePlay {
     private let client: LichessClient
     private let side: Side
     private let retryDelay: Duration
-    @ObservationIgnored var onSnapshot: ((Snapshot) -> Void)?
+    @ObservationIgnored public var onSnapshot: ((RemoteSnapshot) -> Void)?
     @ObservationIgnored private var state: LichessGameState?
     @ObservationIgnored private var control: TimeControl?
     @ObservationIgnored private var pending: (move: ChessMove, ply: Int)?
@@ -54,10 +43,15 @@ public final class OnlinePlay {
         self.retryDelay = retryDelay
     }
 
+    /// Lichess lässt die Uhr laufen, auch wenn hier gerade niemand zuhört.
+    public var isTimeRunning: Bool { isSynced }
+    /// Darüber führt Lichess Buch.
+    public var takebacks: Int { 0 }
+
     // MARK: - Verbindung
 
     /// Verbindet neu, falls die Partie noch läuft. Nach einer Pause im Hintergrund ist die alte Verbindung meist tot, ohne es zu melden.
-    func connect() {
+    public func connect() {
         guard !isFinished else { return }
         isOpen = true
         listening?.cancel()
@@ -80,12 +74,16 @@ public final class OnlinePlay {
     }
 
     /// Hört auf zuzuhören. Die Partie läuft bei Lichess weiter.
-    func disconnect() {
+    public func disconnect() {
         isOpen = false
         listening?.cancel()
         // Ein Zug, der gerade unterwegs ist, soll noch ankommen. Wiederholt wird er danach nicht mehr.
         waiting?.cancel()
         isConnected = false
+    }
+
+    public func setInBackground(_ isInBackground: Bool) {
+        if !isInBackground { connect() }
     }
 
     /// Lohnt es sich, neu zu verbinden?
@@ -125,7 +123,7 @@ public final class OnlinePlay {
         state = new
         isSynced = true
         if new.isRunning {
-            func offer(_ side: Side) -> Offer? { new.drawOffers.contains(side) ? .draw : new.takebackOffers.contains(side) ? .takeback : nil }
+            func offer(_ side: Side) -> RemoteOffer? { new.drawOffers.contains(side) ? .draw : new.takebackOffers.contains(side) ? .takeback : nil }
             self.offer = offer(side.opposite)
             asked = offer(side)
         } else {
@@ -143,13 +141,13 @@ public final class OnlinePlay {
 
     private func publish() {
         guard let state else { return }
-        onSnapshot?(Snapshot(moves: state.moves + (pending.map { [$0.move] } ?? []), state: state, control: control))
+        let clock = control.map { GameClock(control: $0, whiteLeft: .milliseconds(state.whiteTime), blackLeft: .milliseconds(state.blackTime)) } ?? GameClock()
+        onSnapshot?(RemoteSnapshot(moves: state.moves + (pending.map { [$0.move] } ?? []), outcome: state.outcome(of:), isAborted: state.isAborted, clock: clock))
     }
 
     // MARK: - Züge
 
-    /// `ply`: Halbzüge vor diesem Zug.
-    func send(_ move: ChessMove, ply: Int) {
+    public func send(_ move: ChessMove, ply: Int) {
         pending = (move, ply)
         problem = nil
         // Wer zieht, lehnt ein Angebot damit ab.
@@ -191,7 +189,7 @@ public final class OnlinePlay {
     public func resign() { perform { try await $0.resign($1) } }
     public func claimVictory() { perform { try await $0.claimVictory($1) } }
 
-    public func ask(for offer: Offer) {
+    public func ask(for offer: RemoteOffer) {
         perform { offer == .draw ? try await $0.draw(true, in: $1) : try await $0.takeBack(true, in: $1) }
     }
 

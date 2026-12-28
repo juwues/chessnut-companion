@@ -1,0 +1,107 @@
+import ChessDomain
+import Foundation
+
+/// Was im QR-Code steht: woran sich beide iPhones finden und womit sie die Verbindung verschlüsseln. Gilt für genau eine Partie.
+public struct NearbyInvitation: Codable, Hashable, Sendable {
+    public enum Problem: Error { case notAnInvitation, differentVersion }
+
+    /// Steigt, sobald sich ältere und neuere Fassungen der App nicht mehr verstehen.
+    static let version = 1
+    static let scheme = "io.github.juwues.chessnutcompanion"
+    private static let host = "partie"
+
+    /// Zufällig, denn im selben Netz sieht ihn jeder. Der Name des iPhones hätte dort nichts zu suchen.
+    public let id: UUID
+    public let key: Data
+    /// Farbe des Einladenden.
+    public let hostSide: Side
+
+    public init(hostSide: Side) {
+        id = UUID()
+        key = Data((0..<32).map { _ in UInt8.random(in: .min ... .max) })
+        self.hostSide = hostSide
+    }
+
+    /// Name, unter dem das einladende iPhone im Netz zu finden ist.
+    public var serviceName: String { id.uuidString.lowercased() }
+
+    /// Auch die Kamera-App versteht sie und öffnet damit diese App.
+    public var url: URL {
+        var parts = URLComponents()
+        parts.scheme = Self.scheme
+        parts.host = Self.host
+        parts.queryItems = [
+            URLQueryItem(name: "v", value: "\(Self.version)"),
+            URLQueryItem(name: "i", value: serviceName),
+            URLQueryItem(name: "k", value: key.base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")),
+            URLQueryItem(name: "f", value: hostSide.rawValue),
+        ]
+        return parts.url!
+    }
+
+    public init(url: URL) throws(Problem) {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.scheme?.lowercased() == Self.scheme, parts.host == Self.host else {
+            throw .notAnInvitation
+        }
+        func value(_ name: String) -> String? { parts.queryItems?.first { $0.name == name }?.value }
+        guard let version = value("v").flatMap({ Int($0) }) else { throw .notAnInvitation }
+        guard version == Self.version else { throw .differentVersion }
+        guard let id = value("i").flatMap({ UUID(uuidString: $0) }), let hostSide = value("f").flatMap({ Side(rawValue: $0) }),
+              let text = value("k")?.replacing("-", with: "+").replacing("_", with: "/"),
+              let key = Data(base64Encoded: text + String(repeating: "=", count: (4 - text.count % 4) % 4)), key.count == 32 else {
+            throw .notAnInvitation
+        }
+        self.id = id
+        self.key = key
+        self.hostSide = hostSide
+    }
+}
+
+/// Woran die App eine Partie zwischen zwei iPhones wiedererkennt, um sie nach einer Unterbrechung fortzusetzen.
+public struct NearbyGame: Codable, Hashable, Sendable {
+    public let invitation: NearbyInvitation
+    /// Das einladende iPhone führt die Partie, bei Unklarheit gilt sein Stand.
+    public let isHost: Bool
+    /// `nil`, wenn der andere keinen Namen eingetragen hat.
+    public let partnerName: String?
+    /// So oft wurde etwas zurückgenommen. Ein Zug, der davor losgeschickt wurde, gilt danach nicht mehr.
+    var takebacks = 0
+
+    public init(invitation: NearbyInvitation, isHost: Bool, partnerName: String?) {
+        self.invitation = invitation
+        self.isHost = isHost
+        self.partnerName = partnerName
+    }
+
+    /// Eigene Farbe.
+    public var side: Side { isHost ? invitation.hostSide : invitation.hostSide.opposite }
+}
+
+/// Was sich die beiden iPhones schicken. `hello` muss jede künftige Fassung lesen können, sonst bleibt der Hinweis auf die Version aus.
+enum NearbyMessage: Codable, Equatable {
+    case hello(version: Int, name: String?)
+    /// Vom einladenden iPhone, immer der ganze Stand. So schadet es nicht, wenn etwas verloren geht oder doppelt ankommt.
+    case state(NearbyState)
+    /// Der Stand mit dieser Nummer ist angekommen.
+    case seen(Int)
+    case move(ChessMove, ply: Int, takebacks: Int)
+    case ask(RemoteOffer)
+    case answer(RemoteOffer, isAccepted: Bool)
+    case resign
+    /// Die Revanche ist angenommen und bekommt ihre eigene Verbindung.
+    case next(NearbyInvitation)
+    case ping
+}
+
+struct NearbyState: Codable, Equatable {
+    struct Proposal: Codable, Equatable {
+        var offer: RemoteOffer
+        var side: Side
+    }
+
+    var number: Int
+    var moves: [ChessMove]
+    var takebacks: Int
+    var outcome: GameOutcome?
+    var proposal: Proposal?
+}
