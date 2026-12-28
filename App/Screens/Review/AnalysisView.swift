@@ -3,8 +3,9 @@ import ChessDomain
 import EngineKit
 import PlaySession
 import SwiftUI
+import UIKit
 
-/// Vollständige Analyse: zum Nachschlagen und Ausprobieren. Brett und Verlauf stehen fest, darunter rollt, was dazu zu wissen ist.
+/// Vollständige Analyse: zum Nachschlagen und Ausprobieren. Die ganze Seite rollt, das Brett wird dabei kleiner und bleibt oben stehen.
 /// Hier spricht niemand. Erklärt wird in `GuidedReviewView`.
 struct AnalysisView: View {
     var session: ReviewSession
@@ -12,9 +13,11 @@ struct AnalysisView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var explorer: MoveExplorer
     @State private var position = ScrollPosition(edge: .top)
-    /// Der Zug wurde zuletzt in der Zugtabelle gewählt. Dann bleibt sie stehen, auch wenn der Inhalt darüber höher oder niedriger wird.
+    @State private var scroll = ScrollMemory()
+    /// Das Brett ist so klein, wie es wird.
+    @State private var isSmall = false
+    /// Der Nutzer liest in der Zugtabelle. Dann bleibt sie stehen, auch wenn der Inhalt darüber höher oder niedriger wird.
     @State private var isBrowsing = false
-    @State private var offset: CGFloat = 0
     @State private var hasStarted = false
 
     init(session: ReviewSession) {
@@ -23,23 +26,15 @@ struct AnalysisView: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            // Auch auf dem kleinsten iPhone bleibt darunter Platz für die Züge zur Wahl.
-            let share = typeSize.isAccessibilitySize ? 0.34 : 0.46
-            let side = max(0, min(proxy.size.width - 32, proxy.size.height * share, 460) - 2 * BoardFrame.rim)
-            VStack(spacing: 0) {
-                board.frame(width: side, height: side).boardFrame()
-                if let review = session.record.review {
-                    WinGraph(review: review, highlights: session.highlights, player: session.side, name: viewpoint,
-                             ply: session.ply, chance: explorer.winChance, score: explorer.score, isOver: explorer.position.isOver, select: browse)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                }
-                details
+        ScrollViewReader { reader in
+            GeometryReader { proxy in
+                // Auch auf dem kleinsten iPhone sind darunter schon ohne Rollen die ersten Züge zur Wahl zu sehen.
+                let share = typeSize.isAccessibilitySize ? 0.34 : 0.46
+                page(Stage(width: proxy.size.width, side: max(0, min(proxy.size.width - 32, proxy.size.height * share, 460))), height: proxy.size.height)
             }
-            .frame(maxWidth: .infinity)
+            .coordinateSpace(.named(Stage.space))
+            .safeAreaBar(edge: .bottom, spacing: 0) { controls { follow(reader) } }
         }
-        .safeAreaBar(edge: .bottom, spacing: 0) { controls }
         .screen()
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
@@ -58,43 +53,142 @@ struct AnalysisView: View {
     /// Zu zweit spricht niemand mit „du“.
     private var viewpoint: String? { session.record.isTwoPlayer ? session.record.name(of: session.side) : nil }
 
+    private func page(_ stage: Stage, height: CGFloat) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                header(stage).zIndex(1)
+                graph().padding(.horizontal, 16).padding(.bottom, 8)
+                details(stage, height: height)
+            }
+        }
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+            scroll.offset = offset
+            if isSmall != (offset >= stage.travel) { isSmall.toggle() }
+        }
+        .onScrollPhaseChange { last, phase in
+            // Eigene Fahrten sagen nichts darüber, was der Nutzer liest.
+            if phase == .idle { isBrowsing = scroll.isAtTable && (isBrowsing || last != .animating) }
+        }
+    }
+
+    // MARK: - Brett
+
+    private func header(_ stage: Stage) -> some View {
+        let side = max(0, stage.side - 2 * BoardFrame.rim)
+        return Color.clear
+            .frame(height: stage.side + Stage.gap)
+            // Deckt zu, was unter dem kleinen Brett durchrollt, bis hinauf hinter die Kopfleiste. Darunter läuft der Text weich aus.
+            .overlay(alignment: .bottom) {
+                Color.ground
+                    .frame(height: stage.side + Stage.gap + 200)
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 16).offset(y: 16).allowsHitTesting(false)
+                    }
+                    .frame(height: stage.side + Stage.gap, alignment: .bottom)
+                    .visualEffect { content, proxy in content.offset(y: max(0, stage.offset(proxy) - stage.travel)) }
+            }
+            .overlay(alignment: .topLeading) {
+                summary
+                    .frame(width: max(0, stage.width - stage.small - 44), height: stage.small)
+                    .padding(.leading, stage.small + 28)
+                    .visualEffect { content, proxy in
+                        // Erst wenn der große Verlauf darunter verschwunden ist, sonst stünde er kurz doppelt da.
+                        let offset = stage.offset(proxy)
+                        return content.offset(y: offset).opacity(min(max((offset - stage.travel - 40) / 40, 0), 1))
+                    }
+                    .allowsHitTesting(isSmall)
+                    .accessibilityHidden(!isSmall)
+            }
+            .overlay(alignment: .topLeading) {
+                board
+                    .frame(width: side, height: side)
+                    .boardFrame()
+                    .overlay { if isSmall { enlarge } }
+                    .visualEffect { content, proxy in
+                        let offset = stage.offset(proxy), share = stage.travel > 0 ? min(offset / stage.travel, 1) : 0
+                        return content
+                            .scaleEffect(1 - share * (1 - stage.scale), anchor: .topLeading)
+                            .offset(x: stage.inset + (16 - stage.inset) * share, y: offset)
+                    }
+            }
+    }
+
     private var board: some View {
         let place = explorer.place
         return ReviewBoard(session: session, scene: BoardScene(stand: .init(ply: place.ply, showing: place.showing)),
-                           legalMoves: { explorer.position.legalMoves(from: $0) }, onMove: { move in explore { $0.play(move) } })
+                           legalMoves: { explorer.position.legalMoves(from: $0) }, onMove: isSmall ? nil : { move in explore { $0.play(move) } })
+            .environment(\.isBoardOnPage, true)
     }
 
-    private var details: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 16) {
-                    shownMove
-                    if !explorer.candidates.isEmpty {
-                        CandidateTable(candidates: explorer.candidates, elo: session.record.referenceElo, name: viewpoint) { candidate in explore { $0.show(candidate) } }
+    /// Für den Finger sind die Felder des kleinen Bretts zu klein.
+    private var enlarge: some View {
+        Button(action: toTop) { Color.clear.contentShape(Rectangle()) }.accessibilityLabel("Großes Brett zeigen")
+    }
+
+    /// Steht neben dem kleinen Brett: welcher Zug, was er bewirkt.
+    private var summary: some View {
+        let shown = headline
+        return VStack(alignment: .leading, spacing: 4) {
+            if let caption = shown.caption { Text(caption).font(.footnote.weight(.semibold)).foregroundStyle(shown.color).lineLimit(1) }
+            Text(shown.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+            Spacer(minLength: 0)
+            graph(isNarrow: true)
+        }
+        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var headline: (caption: String?, color: Color, title: String) {
+        if explorer.isOffGame, let move = explorer.position.lastMove { return ("Ausprobiert", .inkMuted, MoveWording(move).text) }
+        guard let move = session.shownMove else { return (nil, .inkMuted, start) }
+        let heading = MoveHeading(session: session, move: move)
+        return (heading.caption, heading.color, MoveWording(session.game.moves[move.ply]).text)
+    }
+
+    private var start: String { session.record.startsFromPosition ? "Ausgangsstellung" : "Grundstellung" }
+
+    @ViewBuilder private func graph(isNarrow: Bool = false) -> some View {
+        if let review = session.record.review {
+            WinGraph(review: review, highlights: session.highlights, player: session.side, name: viewpoint, isNarrow: isNarrow,
+                     ply: session.ply, chance: explorer.winChance, score: explorer.score, isOver: explorer.position.isOver, select: browse)
+        }
+    }
+
+    // MARK: - Darunter
+
+    private func details(_ stage: Stage, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
+                shownMove
+                    .onGeometryChange(for: Covered.self) {
+                        Covered(height: $0.size.height, isCovered: $0.frame(in: .named(Stage.space)).maxY < stage.small + Stage.gap)
+                    } action: { old, new in
+                        if old.isCovered, !isBrowsing { hold(new.height - old.height) }
                     }
-                    if !explorer.line.moves.isEmpty {
-                        LineStrip(line: explorer.line) { index in explore { $0.follow(to: index) } }
-                    }
-                    ContinueButton(session: session, stand: .init(ply: explorer.place.ply, showing: explorer.place.showing))
+                if !explorer.candidates.isEmpty {
+                    CandidateTable(candidates: explorer.candidates, elo: session.record.referenceElo, name: viewpoint) { candidate in explore { $0.show(candidate) } }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { old, new in
-                    // Ohne Fahrt, sonst sähe man den Sprung, den sie ausgleicht.
-                    if isBrowsing, offset > 0 { position.scrollTo(y: max(0, offset + new - old)) }
+                if !explorer.line.moves.isEmpty {
+                    LineStrip(line: explorer.line) { index in explore { $0.follow(to: index) } }
                 }
-                if let review = session.record.review {
-                    MoveTable(session: session, review: review, ply: explorer.isOffGame ? nil : session.ply) { browse(to: $0, inTable: true) }
-                    JudgementTable(session: session, review: review)
-                }
+                ContinueButton(session: session, stand: .init(ply: explorer.place.ply, showing: explorer.place.showing))
             }
-            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { old, new in
+                if isBrowsing { hold(new - old) }
+            }
+            if let review = session.record.review {
+                MoveTable(session: session, review: review, ply: explorer.isOffGame ? nil : session.ply) { ply in
+                    isBrowsing = true
+                    browse(to: ply)
+                }
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .named(Stage.space)).minY < height / 2 } action: { scroll.isAtTable = $1 }
+                JudgementTable(session: session, review: review)
+            }
         }
-        .scrollPosition($position)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { offset = $1 }
-        // Der Text läuft unter dem Verlauf aus, statt abgeschnitten zu wirken.
-        .overlay(alignment: .top) {
-            LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false)
-        }
+        .padding(16)
     }
 
     @ViewBuilder private var shownMove: some View {
@@ -111,7 +205,7 @@ struct AnalysisView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Text(session.record.startsFromPosition ? "Ausgangsstellung" : "Grundstellung").font(.body.weight(.semibold))
+                Text(start).font(.body.weight(.semibold))
                 note("Zieh auf dem Brett, um eigene Züge auszuprobieren.")
             }
         }
@@ -127,37 +221,82 @@ struct AnalysisView: View {
 
     private func percent(_ value: Double) -> String { "\(Int(value.rounded()))" }
 
-    @ViewBuilder private var controls: some View {
+    @ViewBuilder private func controls(onStep: @escaping () -> Void) -> some View {
         if explorer.isOffGame {
             StepBar(back: { explorer.goBack() }) {
                 Button("Zur Partie") { explorer.returnToGame() }.buttonStyle(.primary)
             }
             .sensoryFeedback(.selection, trigger: explorer.path)
         } else {
-            TourControls(session: session, finishTitle: "Von vorn", finish: { session.tour.restart() }, onStep: toTop)
+            TourControls(session: session, finishTitle: "Von vorn", finish: { session.tour.restart(); toTop() }, onStep: onStep)
         }
     }
 
     // MARK: - Bewegen
 
-    /// Neben der Partie. Danach soll der Zug zu sehen sein, um den es geht.
+    /// Neben der Partie. Was es dazu zu sagen gibt, steht über der Zugtabelle.
     private func explore(_ step: (MoveExplorer) -> Void) {
         step(explorer)
-        toTop()
+        if isBrowsing { toTop() }
     }
 
     private func toTop() {
         isBrowsing = false
-        if offset > 0 { withAnimation(.page) { position.scrollTo(edge: .top) } }
+        if scroll.offset > 0 { withAnimation(.page) { position.scrollTo(edge: .top) } }
     }
 
-    private func browse(to ply: Int) { browse(to: ply, inTable: isBrowsing) }
-
-    private func browse(to ply: Int, inTable: Bool) {
-        isBrowsing = inTable
+    private func browse(to ply: Int) {
         explorer.returnToGame()
         session.tour.show(ply: ply)
     }
+
+    /// Wer beim Weiterblättern die Zugtabelle liest, behält dort den gezeigten Zug im Blick.
+    private func follow(_ reader: ScrollViewProxy) {
+        guard isBrowsing, session.ply > 0 else { return }
+        let row = MoveTable.Row(number: session.game.moves[session.ply - 1].number)
+        Task {
+            // Erst gleicht `hold` die neue Höhe darüber aus, sonst nähme es dieser Fahrt das Ziel.
+            try? await Task.sleep(for: .milliseconds(50))
+            withAnimation(.page) { reader.scrollTo(row, anchor: .center) }
+        }
+    }
+
+    /// Gleicht aus, was weiter oben höher oder niedriger geworden ist. Ohne Fahrt, sonst sähe man den Sprung.
+    private func hold(_ change: CGFloat) {
+        if scroll.offset > 0 { position.scrollTo(y: max(0, scroll.offset + change)) }
+    }
+}
+
+/// Maße des Bretts, das beim Rollen kleiner wird und oben stehen bleibt.
+private struct Stage {
+    static let space = "analyse"
+    static let gap: CGFloat = 8
+
+    var width: CGFloat
+    /// Brett samt Rahmen, solange oben nichts weggerollt ist.
+    var side: CGFloat
+
+    var small: CGFloat { min(side, max(side / 2, 150)) }
+    var scale: CGFloat { side > 0 ? small / side : 1 }
+    /// So weit rollt die Seite, bis das Brett klein ist. Seine Unterkante läuft bis dahin mit dem Inhalt mit.
+    var travel: CGFloat { side - small }
+    var inset: CGFloat { (width - side) / 2 }
+
+    /// Wie weit gerollt ist. Zieht man über den Anfang hinaus, folgt das Brett der Seite.
+    func offset(_ proxy: GeometryProxy) -> CGFloat { max(0, -proxy.frame(in: .named(Self.space)).minY) }
+}
+
+/// Lage der Seite. Kein Zustand der Ansicht, sonst entstünde sie beim Rollen in jedem Bild neu.
+@MainActor private final class ScrollMemory {
+    var offset: CGFloat = 0
+    /// Die Zugtabelle nimmt mindestens die untere Hälfte ein.
+    var isAtTable = false
+}
+
+private struct Covered: Equatable {
+    var height: CGFloat
+    /// Unter dem kleinen Brett durchgerollt.
+    var isCovered: Bool
 }
 
 /// Was an dieser Stelle möglich war: Stockfish bewertet, Maia schätzt, wie oft Menschen so ziehen. Antippen zeigt den Zug auf dem Brett.
@@ -284,6 +423,11 @@ private struct LineStrip: View {
 
 /// Alle Züge mit Einstufung, auf Wunsch nur die Highlights. Der Schalter gilt auch für die Knöpfe darunter.
 private struct MoveTable: View {
+    /// Ziel beim Mitrollen.
+    struct Row: Hashable {
+        var number: Int
+    }
+
     @Bindable var session: ReviewSession
     var review: GameReview
     /// Gezeigte Stellung, `nil` neben der Partie.
@@ -300,7 +444,7 @@ private struct MoveTable: View {
             Grid(horizontalSpacing: 4, verticalSpacing: 0) {
                 ForEach(rows, id: \.number) { row in
                     GridRow {
-                        Text("\(row.number).").foregroundStyle(Color.inkMuted).gridColumnAlignment(.trailing)
+                        Text("\(row.number).").foregroundStyle(Color.inkMuted).gridColumnAlignment(.trailing).id(Row(number: row.number))
                         cell(row.white)
                         cell(row.black)
                     }
@@ -349,7 +493,7 @@ private struct MoveTable: View {
     }
 }
 
-/// Wie oft jede Einstufung vorkam, beide Seiten nebeneinander.
+/// Wie oft jede Einstufung vorkam, beide Seiten nebeneinander. Was nie vorkam, fehlt.
 private struct JudgementTable: View {
     var session: ReviewSession
     var review: GameReview
@@ -375,7 +519,7 @@ private struct JudgementTable: View {
             }
             .font(.subheadline.weight(.semibold))
             .padding(.bottom, 8)
-            ForEach(MoveJudgement.allCases, id: \.self) { judgement in
+            ForEach(MoveJudgement.allCases.filter { review.count($0, for: .white) + review.count($0, for: .black) > 0 }, id: \.self) { judgement in
                 let own = review.count(judgement, for: first), other = review.count(judgement, for: first.opposite)
                 Divider().overlay(Color.hairline)
                 GridRow {
@@ -412,6 +556,8 @@ private struct WinGraph: View {
     var player: Side
     /// Zu zweit steht hier, um wen es geht.
     var name: String?
+    /// Neben dem kleinen Brett ist nur für einen Wert Platz.
+    var isNarrow = false
     var ply: Int
     /// Kann neben der Partie liegen, dann weicht der Wert vom Verlauf ab. `nil`, solange gerechnet wird.
     var chance: Double?
@@ -428,8 +574,8 @@ private struct WinGraph: View {
                 Text(title).foregroundStyle(Color.inkMuted)
                 Text(chance.map { "\(Int($0.rounded())) %" } ?? "…").fontWeight(.semibold)
                 Spacer(minLength: 8)
-                // Bei sehr großer Schrift reicht die Zeile nur für einen Wert. Der andere steht auch unter „Züge zur Wahl“.
-                if !isOver, !typeSize.isAccessibilitySize {
+                // Auch bei sehr großer Schrift reicht die Zeile nur für einen. Der andere steht ebenso unter „Züge zur Wahl“.
+                if !isOver, !isNarrow, !typeSize.isAccessibilitySize {
                     Text("Stockfish").foregroundStyle(Color.inkMuted)
                     Text(score?.text ?? "…").fontWeight(.semibold)
                 }
@@ -471,7 +617,7 @@ private struct WinGraph: View {
                 }
             }
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 4).onChanged { pick($0.location.x, size) })
+            .gesture(SidewaysPan { pick($0, size) })
             .onTapGesture { pick($0.x, size) }
         }
         .clipShape(.rect(cornerRadius: 12, style: .continuous))
@@ -495,4 +641,29 @@ private struct WinGraph: View {
     private func x(_ ply: Int, _ size: CGSize) -> CGFloat { size.width * CGFloat(ply) / CGFloat(max(review.moves.count, 1)) }
 
     private func pick(_ x: CGFloat, _ size: CGSize) { select(Int((x / size.width * CGFloat(review.moves.count)).rounded())) }
+}
+
+/// Waagerechtes Streichen. Beginnt der Finger senkrecht, rollt die Seite: Eine `DragGesture` ließe ihr das hier nicht.
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    var onChange: (CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        if recognizer.state == .began || recognizer.state == .changed { onChange(context.converter.localLocation.x) }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let speed = pan.velocity(in: pan.view)
+            return abs(speed.x) > abs(speed.y)
+        }
+    }
 }
