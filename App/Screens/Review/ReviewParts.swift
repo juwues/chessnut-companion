@@ -288,14 +288,21 @@ struct QuestionSection: View {
     }
 
     @ViewBuilder private func reply(_ answer: ReviewSession.Answer) -> some View {
+        let isTyping = answer.message == nil && answer.error == nil
         VStack(alignment: .leading, spacing: 16) {
-            CoachBubble(mood: answer.message == nil && answer.error == nil ? .thinking : .calm) {
-                if let message = answer.message {
-                    CoachParagraphs(message.text)
-                } else if let error = answer.error {
-                    Text(error.text).foregroundStyle(Color.inkMuted)
+            CoachBubble(mood: isTyping ? .thinking : .calm, isTyping: isTyping) {
+                if isTyping {
+                    TypingIndicator().transition(.sentence)
                 } else {
-                    ProgressView().controlSize(.small).accessibilityLabel("Coach denkt nach")
+                    Group {
+                        if let message = answer.message {
+                            CoachParagraphs(message.text)
+                        } else if let error = answer.error {
+                            Text(error.text).foregroundStyle(Color.inkMuted)
+                        }
+                    }
+                    // Der Text kommt erst, wenn die Blase für ihn breit genug ist.
+                    .transition(.asymmetric(insertion: .answer, removal: .identity))
                 }
             }
             if answer.error?.canRetry == true {

@@ -28,6 +28,7 @@ struct GalleryView: View {
                         CoachParagraphs("Besser wäre es gewesen, mit dem Läufer den Bauern auf b7 zu schlagen.\n\nDamit hättest du den Turm auf a8 angegriffen. Kurz darauf hättest du ihn gewonnen.")
                     }
                     Button("Gespielten Zug zeigen") {}.buttonStyle(.compact).onUserSide()
+                    CoachBubble(mood: .thinking, isTyping: true) { TypingIndicator() }
                 }
                 ForEach(Self.moves, id: \.self) { MoveLabel($0, detail: "Zug 14") }
                 // Auf einer Fläche muss der Spalt zwischen den Figuren deren Farbe zeigen.

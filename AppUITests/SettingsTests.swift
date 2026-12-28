@@ -121,6 +121,7 @@ final class SettingsTests: UITestCase {
             shoot("20-galerie-\(name)")
             let action = app.buttons["Hauptaktion"]
             for _ in 0..<5 where !action.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(app.descendants(matching: .any)["Coach schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
             app.swipeUp(velocity: .slow)
