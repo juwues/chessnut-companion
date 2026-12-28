@@ -34,17 +34,6 @@ struct ConnectBoardButton: View {
     }
 }
 
-/// Grünes Häkchen, überall dort, wo die App ein verbundenes Brett zeigt.
-struct ConnectedMark: View {
-    var body: some View {
-        Image(systemName: "checkmark.circle.fill")
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(Color.ground, Color.good)
-            // Dass es verbunden ist, steht immer auch in Worten dabei.
-            .accessibilityHidden(true)
-    }
-}
-
 /// Zeile in `OptionList`: Mancher denkt erst beim Einrichten der Partie an sein Brett.
 struct BoardRow: View {
     @Environment(AppModel.self) private var model
@@ -53,14 +42,9 @@ struct BoardRow: View {
 
     var body: some View {
         if case .connected(let name) = model.hub.state {
-            line {
-                HStack(spacing: 6) {
-                    Text(name).foregroundStyle(Color.inkMuted)
-                    ConnectedMark()
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Physisches Brett, \(name) verbunden")
+            line { Text(name).foregroundStyle(Color.inkMuted) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Physisches Brett, \(name) verbunden")
         } else {
             Button { isSearching.wrappedValue = true } label: { line { Text("Verbinden").foregroundStyle(Color.action) } }
                 .buttonStyle(PressStyle())
@@ -242,7 +226,9 @@ private struct SearchPicture: View {
         .overlay {
             if isFound {
                 // Sitzt vorn rechts auf dem Rand des Bretts, mit einem Saum in der Farbe des Fensters.
-                ConnectedMark()
+                Image(systemName: "checkmark.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color.ground, Color.good)
                     .font(.system(size: 38, weight: .semibold))
                     .background(Color.ground, in: Circle().inset(by: -4))
                     .offset(x: 100, y: 46)

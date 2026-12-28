@@ -58,7 +58,6 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Zug | `MoveLabel` (beim Schlagen liegt die schlagende Figur vorn, die geschlagene versetzt dahinter), im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
 | Brett verbinden | `ConnectBoardButton`, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
 | Schachbrett, immer im Holzrahmen | `BoardView` mit `.boardFrame()` |
-| Brett ist verbunden | `ConnectedMark`, grünes Häkchen neben seinem Namen und am Bild im Suchfenster |
 | Physisches Brett als Gegenstand auf dem Tisch | `TableBoard`, Bilder aus `scripts/table-board.py` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Frage `SuggestedQuestion`, Antwortknöpfe `.compact` mit `.onUserSide()` |
