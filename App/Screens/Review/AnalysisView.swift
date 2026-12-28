@@ -16,6 +16,8 @@ struct AnalysisView: View {
     @State private var scroll = ScrollMemory()
     /// Das Brett ist so klein, wie es wird.
     @State private var isSmall = false
+    /// Höhe des großen Verlaufs, wächst mit der Schrift.
+    @State private var graphHeight: CGFloat = 72
     /// Der Nutzer liest in der Zugtabelle. Dann bleibt sie stehen, auch wenn der Inhalt darüber höher oder niedriger wird.
     @State private var isBrowsing = false
     @State private var hasStarted = false
@@ -57,11 +59,15 @@ struct AnalysisView: View {
         ScrollView {
             VStack(spacing: 0) {
                 header(stage).zIndex(1)
-                graph().padding(.horizontal, 16).padding(.bottom, 8)
+                graph()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { graphHeight = $0 }
+                    .padding(.horizontal, 16).padding(.bottom, 8)
                 details(stage, height: height)
             }
         }
         .scrollPosition($position)
+        // Oben steht das Brett und deckt selbst zu, was darunter durchrollt. Der weiche Rand machte nur seine oberste Reihe unscharf.
+        .scrollEdgeEffectHidden(true, for: .top)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
             scroll.offset = offset
             if isSmall != (offset >= stage.travel) { isSmall.toggle() }
@@ -75,19 +81,26 @@ struct AnalysisView: View {
     // MARK: - Brett
 
     private func header(_ stage: Stage) -> some View {
-        let side = max(0, stage.side - 2 * BoardFrame.rim)
+        let side = max(0, stage.side - 2 * BoardFrame.rim), graphHeight = graphHeight
         return Color.clear
             .frame(height: stage.side + Stage.gap)
-            // Deckt zu, was unter dem kleinen Brett durchrollt, bis hinauf hinter die Kopfleiste. Darunter läuft der Text weich aus.
+            // Deckt zu, was unter dem kleinen Brett durchrollt, bis hinauf hinter die Kopfleiste.
             .overlay(alignment: .bottom) {
                 Color.ground
                     .frame(height: stage.side + Stage.gap + 200)
-                    .overlay(alignment: .bottom) {
-                        LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 16).offset(y: 16).allowsHitTesting(false)
-                    }
                     .frame(height: stage.side + Stage.gap, alignment: .bottom)
                     .visualEffect { content, proxy in content.offset(y: max(0, stage.offset(proxy) - stage.travel)) }
+            }
+            // Darunter läuft der Text weich aus, aber erst, wenn etwas durchrollt. Sonst läge der Auslauf auf der Zeile über dem Verlauf.
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 16).offset(y: 16)
+                    .frame(height: stage.side + Stage.gap, alignment: .bottom)
+                    .visualEffect { content, proxy in
+                        let hidden = max(0, stage.offset(proxy) - stage.travel)
+                        return content.offset(y: hidden).opacity(min(hidden / 16, 1))
+                    }
+                    .allowsHitTesting(false)
             }
             .overlay(alignment: .topLeading) {
                 summary
@@ -96,7 +109,7 @@ struct AnalysisView: View {
                     .visualEffect { content, proxy in
                         // Erst wenn der große Verlauf darunter verschwunden ist, sonst stünde er kurz doppelt da.
                         let offset = stage.offset(proxy)
-                        return content.offset(y: offset).opacity(min(max((offset - stage.travel - 40) / 40, 0), 1))
+                        return content.offset(y: offset).opacity(min(max((offset - stage.travel - graphHeight) / 24, 0), 1))
                     }
                     .allowsHitTesting(isSmall)
                     .accessibilityHidden(!isSmall)
@@ -134,9 +147,12 @@ struct AnalysisView: View {
             if let caption = shown.caption { Text(caption).font(.footnote.weight(.semibold)).foregroundStyle(shown.color).lineLimit(1) }
             Text(shown.title).font(.subheadline.weight(.semibold)).lineLimit(2)
             Spacer(minLength: 0)
-            graph(isNarrow: true)
+            // Behält seine Höhe, sonst schrumpft die Zeile darüber, obwohl Platz ist.
+            graph(isNarrow: true).fixedSize(horizontal: false, vertical: true)
         }
         .minimumScaleFactor(0.6)
+        // Neben dem Brett ist nur so viel Platz. Größer stünde hier „Bauer schlägt den…“, in voller Größe steht der Zug auf der Seite.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -571,7 +587,8 @@ private struct WinGraph: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                Text(title).foregroundStyle(Color.inkMuted)
+                // Wessen Gewinnchance es ist, steht am großen Verlauf. Hier reicht der Platz dafür nicht.
+                Text(isNarrow ? "Gewinnchance" : title).foregroundStyle(Color.inkMuted)
                 Text(chance.map { "\(Int($0.rounded())) %" } ?? "…").fontWeight(.semibold)
                 Spacer(minLength: 8)
                 // Auch bei sehr großer Schrift reicht die Zeile nur für einen. Der andere steht ebenso unter „Züge zur Wahl“.

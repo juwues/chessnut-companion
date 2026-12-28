@@ -335,6 +335,27 @@ final class ReviewTests: UITestCase {
         shoot("20c-analyse-ende")
         restart.tap()
         XCTAssertTrue(app.buttons["Erstes Highlight"].waitForExistence(timeout: 5))
+        XCTAssertTrue(enlarge.waitForNonExistence(timeout: 5))
+        sleep(1)
+
+        // Auch senkrecht auf dem Verlauf und auf einer fremden Figur rollt die Seite.
+        let graph = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Deine Gewinnchance' AND value CONTAINS 'Prozent'")).firstMatch
+        for start in [graph, app.descendants(matching: .any)["feld-e7"]] {
+            scroll(app, by: -200, from: start)
+            XCTAssertTrue(enlarge.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Erstes Highlight"].exists)
+            enlarge.tap()
+            XCTAssertTrue(enlarge.waitForNonExistence(timeout: 5))
+            sleep(1)
+        }
+        // Waagerecht wählt der Finger dort einen Zug, und die Seite bleibt stehen.
+        let top = graph.frame.minY
+        graph.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: graph.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(app.buttons["Erstes Highlight"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(graph.frame.minY, top, accuracy: 1)
+        sleep(1)
+        shoot("20d-analyse-verlauf-gestrichen")
     }
 
     /// Rollt die Analyse um eine feste Strecke, ohne Schwung.
@@ -359,6 +380,10 @@ final class ReviewTests: UITestCase {
             sleep(1)
             shoot(name)
         }
+        // Auch ein langer Zug hat neben dem kleinen Brett Platz.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bauer schlägt den Springer auf c3, ' AND NOT label CONTAINS 'gespielt'")).firstMatch.tap()
+        sleep(2)
+        shoot("23d-gross-analyse-langer-zug")
     }
 
     /// Hell bei normaler Schrift, der häufigste Fall.

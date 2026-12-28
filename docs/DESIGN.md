@@ -79,7 +79,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 **Sprache:** erst warum, dann was zu tun ist. Ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund. Was ein Knopf erst beantwortet, steht nicht schon im Text darüber.
 
-**Leisten** oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Deckend sind nur die Knöpfe darin, damit nichts durch ihre Beschriftung scheint. Titel von Listen und Übersichten rollen mit dem Inhalt weg.
+**Leisten** oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Deckend sind nur die Knöpfe darin, damit nichts durch ihre Beschriftung scheint. Titel von Listen und Übersichten rollen mit dem Inhalt weg. Ausnahme ist die vollständige Analyse: Unter der Kopfleiste steht dort das kleine Brett und deckt zu, was durchrollt, sonst wäre seine oberste Reihe unscharf.
 
 ## Bewegung
 
