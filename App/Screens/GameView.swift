@@ -496,7 +496,7 @@ struct GameView: View {
 
     private var evaluate: some View {
         MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "chevron.right") {
-            model.path = [.review(session.id)]
+            model.path = [.review(session.id, closes: true)]
         }
     }
 

@@ -40,6 +40,6 @@ struct InterruptedGameView: View {
         .screen()
         .navigationTitle("Partiedetails")
         .navigationBarTitleDisplayMode(.large)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareGameButton(record: record) } }
+        .gameMenu(for: record)
     }
 }

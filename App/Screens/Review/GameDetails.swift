@@ -42,15 +42,45 @@ struct GameDetails: View {
     }
 }
 
-struct ShareGameButton: View {
+extension View {
+    /// „Mehr“ auf der Seite einer Partie.
+    func gameMenu(for record: GameRecord) -> some View { modifier(GameMenu(record: record)) }
+}
+
+private struct GameMenu: ViewModifier {
     var record: GameRecord
     @Environment(AppModel.self) private var model
+    @State private var isAsking = false
+    @State private var isDeleted = false
 
-    var body: some View {
-        if let url = model.lichessURL(of: record) {
-            Link("Lichess", destination: url)
-        } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
-            ShareLink(item: pgn).accessibilityLabel("Partie teilen")
-        }
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if let lichessURL {
+                            Link(destination: lichessURL) { Label("In Lichess öffnen", systemImage: "arrow.up.right.square") }
+                        } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
+                            ShareLink("Partie teilen", item: pgn)
+                        }
+                        Button("Partie löschen", systemImage: "trash", role: .destructive) { isAsking = true }
+                    } label: { Image(systemName: "ellipsis") }
+                        .accessibilityLabel("Mehr")
+                        .tint(Color.ink)
+                }
+            }
+            .alert("Partie löschen?", isPresented: $isAsking) {
+                Button("Löschen", role: .destructive) {
+                    isDeleted = true
+                    model.path.removeAll { $0.reviewedGame == record.id }
+                }
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text(lichessURL == nil ? "Das lässt sich nicht rückgängig machen." : "Bei Lichess bleibt sie erhalten.")
+            }
+            // Erst wenn die Seite weg ist, sonst stünde sie beim Hinausgleiten leer da.
+            .onDisappear { if isDeleted { model.delete(record.id) } }
     }
+
+    private var lichessURL: URL? { model.lichessURL(of: record) }
 }

@@ -464,6 +464,17 @@ final class ReviewTests: UITestCase {
         app.buttons["Löschen"].tap()
         let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: interrupted)
         XCTAssertEqual(XCTWaiter.wait(for: [one], timeout: 5), .completed)
+        // Die andere auf ihrer Seite, nach Rückfrage. Danach steht wieder die Liste da.
+        interrupted.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Weiterspielen"].waitForExistence(timeout: 5))
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Partie teilen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("40b-partiedetails-menue")
+        button(app, "Partie löschen").tap()
+        app.alerts.buttons["Löschen"].tap()
+        XCTAssertTrue(app.navigationBars["Partien"].waitForExistence(timeout: 5))
+        XCTAssertTrue(interrupted.firstMatch.waitForNonExistence(timeout: 5))
     }
 
     /// Von der Seite aus zu Ende gespielt: Beim Zurückgehen steht dort die Auswertung statt „Weiterspielen“.

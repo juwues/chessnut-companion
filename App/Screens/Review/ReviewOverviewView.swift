@@ -7,6 +7,8 @@ import SwiftUI
 /// Einstieg in die Auswertung: welche Partie das ist, was der Coach dazu sagt, Vergleich mit dem Gegner, dann einer von zwei Wegen.
 struct ReviewOverviewView: View {
     var session: ReviewSession
+    /// Die Partie davor ist vorbei: Von hier geht es nicht zurück, sondern zur Startseite.
+    var closes = false
     @Environment(AppModel.self) private var model
     /// Der Coach hat hier eben noch gerechnet und geht aus dem Überlegen in sein Fazit über.
     @State private var hasSeenAnalysis = false
@@ -39,7 +41,15 @@ struct ReviewOverviewView: View {
         .navigationTitle("Partiedetails")
         // Der Titel rollt mit dem Inhalt weg.
         .navigationBarTitleDisplayMode(.large)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareGameButton(record: record) } }
+        .navigationBarBackButtonHidden(closes)
+        .toolbar {
+            if closes {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Schließen", systemImage: "xmark", role: .close) { model.path = [] }.tint(Color.ink)
+                }
+            }
+        }
+        .gameMenu(for: record)
         .onAppear { session.startReview() }
     }
 
