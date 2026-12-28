@@ -203,7 +203,7 @@ private struct CandidateTable: View {
 
     private func row(_ candidate: MoveExplorer.Candidate) -> some View {
         let score = candidate.score?.text ?? "…"
-        let share = candidate.likelihood.map { $0 < 0.01 ? "unter 1 %" : "\(Int(($0 * 100).rounded())) %" } ?? "…"
+        let share = candidate.likelihood.map { $0 < 0.01 ? "< 1 %" : "\(Int(($0 * 100).rounded())) %" } ?? "…"
         return Button { select(candidate) } label: {
             HStack(spacing: 8) {
                 PieceTile(piece: candidate.wording.piece, size: 26)
@@ -234,7 +234,7 @@ private struct CandidateTable: View {
         var parts = [candidate.wording.text]
         if candidate.isPlayed { parts.append("gespielt") }
         if let score = candidate.score { parts.append("Bewertung \(score.spokenText(for: name ?? "dich"))") }
-        if candidate.likelihood != nil { parts.append("ziehen \(share) der Spieler") }
+        if candidate.likelihood != nil { parts.append("ziehen \(share.replacing("<", with: "unter")) der Spieler") }
         return parts.joined(separator: ", ")
     }
 }
@@ -284,6 +284,7 @@ private struct MoveTable: View {
     /// Gezeigte Stellung, `nil` neben der Partie.
     var ply: Int?
     var select: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -320,11 +321,14 @@ private struct MoveTable: View {
             let isShown = ply == move.ply + 1
             Button { select(move.ply + 1) } label: {
                 HStack(spacing: 6) {
-                    PieceTile(piece: wording.piece, size: 26)
+                    // Bei sehr großer Schrift zählt die Breite für das Kürzel.
+                    if !typeSize.isAccessibilitySize { PieceTile(piece: wording.piece, size: 26) }
                     Text(wording.notation).foregroundStyle(Color.ink)
                     Text(move.judgement.glyph).fontWeight(.semibold).foregroundStyle(move.judgement.color ?? .clear)
                     Spacer(minLength: 0)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .marked(isShown)
@@ -399,6 +403,7 @@ private struct WinGraph: View {
     var score: Score?
     var isOver: Bool
     var select: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var title: String { name.map { "Gewinnchance für \($0)" } ?? "Deine Gewinnchance" }
 
@@ -408,7 +413,8 @@ private struct WinGraph: View {
                 Text(title).foregroundStyle(Color.inkMuted)
                 Text(chance.map { "\(Int($0.rounded())) %" } ?? "…").fontWeight(.semibold)
                 Spacer(minLength: 8)
-                if !isOver {
+                // Bei sehr großer Schrift reicht die Zeile nur für einen Wert. Der andere steht auch unter „Züge zur Wahl“.
+                if !isOver, !typeSize.isAccessibilitySize {
                     Text("Stockfish").foregroundStyle(Color.inkMuted)
                     Text(score?.text ?? "…").fontWeight(.semibold)
                 }
@@ -465,7 +471,8 @@ private struct WinGraph: View {
     private var marks: [(Int, Color)] {
         let kinds = Dictionary(highlights.map { ($0.ply, $0.kind.color) }) { first, _ in first }
         return review.moves.compactMap { move in
-            if let color = kinds[move.ply] { return (move.ply, color) }
+            // Ein Fehler hat dieselbe Farbe wie sein Zeichen in der Tabelle.
+            if let color = kinds[move.ply] { return (move.ply, move.judgement.color ?? color) }
             return move.side == player && [.mistake, .blunder].contains(move.judgement) ? (move.ply, move.judgement.color ?? .ink) : nil
         }
     }
