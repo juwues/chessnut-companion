@@ -135,9 +135,9 @@ public enum LocalCoach {
         return reasons.enumerated().map { Purpose.missed($1, voice, variant: variant, isSecond: $0 > 0) }.joined(separator: " ")
     }
 
-    private struct Problem { var lapse: Lapse; var title: String; var teaser: String; var text: String; var annotation: BoardAnnotation }
+    struct Problem { var lapse: Lapse; var title: String; var teaser: String; var text: String; var annotation: BoardAnnotation }
 
-    private static func problem(_ facts: MoveFacts, _ voice: Voice) -> Problem {
+    static func problem(_ facts: MoveFacts, _ voice: Voice) -> Problem {
         let board = facts.after.placement, before = facts.before.placement
         let me = facts.side
         let opponent = voice.isPlayer ? "dein Gegner" : "du"

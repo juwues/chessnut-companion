@@ -247,7 +247,7 @@ private func placement(_ moves: String) throws -> Placement {
         server.greet(stream, FakeLichess.full("e2e4 e7e5"))
         let record = GameRecord(online: OnlineGame(id: "g1", opponentName: "Anna"), playerSide: .white)
         let online = OnlinePlay(game: record.online!, side: .white, client: server.client, retryDelay: .milliseconds(10))
-        let session = try GameSession(record: record, opponent: PatientOpponent(), board: hub, online: online)
+        let session = try GameSession(record: record, opponent: PatientOpponent(), board: hub, remote: online)
         session.start()
         await eventually("dran") { session.phase == .playerToMove }
         await connect()

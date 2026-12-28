@@ -16,8 +16,8 @@ final class PlayTests: UITestCase {
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "e2")
-        // Vorlesen geht auch ohne Brett.
-        XCTAssertEqual(app.buttons["Vorlesen"].value as? String, "Nichts")
+        // Ansagen geht auch ohne Brett.
+        XCTAssertEqual(app.buttons["Ansagen"].value as? String, "Nichts")
         shoot("03-figur-gewaehlt")
         tapSquare(app, "e4")
         waitForPiece(app, "e4", "weißer Bauer")
@@ -265,7 +265,7 @@ final class PlayTests: UITestCase {
             app.swipeUp()
         }
         button(app, "Partie auswerten").tap()
-        XCTAssertTrue(app.buttons["Mit dem Coach durchgehen"].waitForExistence(timeout: 5))
+        waitForReview(app)
         sleep(1)
         for step in 1...3 {
             app.swipeUp()

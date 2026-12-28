@@ -178,7 +178,7 @@ struct BoardSearchView: View {
 
     private var title: String {
         switch search.phase {
-        case .searching: "Suche dein Brett"
+        case .searching: "Brett wird gesucht"
         case .bluetoothOff: "Bluetooth ist aus"
         case .unauthorized: "Bluetooth ist für die App gesperrt"
         case .notFound: "Kein Brett gefunden"

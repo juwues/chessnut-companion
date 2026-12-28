@@ -88,6 +88,9 @@ func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 
         let http = FakeHTTP([hintReply("Entwickle eine Figur.")])
         _ = try await hints(http)
         let request = await http.requests[0]
+        // Sonst setzte iOS App-Name, Systemversion und Sprachen des Geräts ein.
+        #expect(request.value(forHTTPHeaderField: "user-agent") == "coach")
+        #expect(request.value(forHTTPHeaderField: "accept-language") == "de")
         #expect(request.url?.absoluteString == "https://api.anthropic.com/v1/messages")
         #expect(request.value(forHTTPHeaderField: "x-api-key") == "sk-geheim")
         #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21")

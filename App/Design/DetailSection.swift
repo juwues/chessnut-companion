@@ -6,6 +6,7 @@ struct DetailSection: View {
     /// Zeilen, die beim Antippen mehr erklären, nach ihrem Titel.
     var explanations: [String: () -> Void] = [:]
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width = CGFloat.infinity
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -22,6 +23,7 @@ struct DetailSection: View {
                     }
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .panel()
@@ -38,7 +40,11 @@ struct DetailSection: View {
                 }
                 .accessibilityElement(children: .combine)
             } else {
-                LabeledContent(row.title) { value(row.value, isExplained).multilineTextAlignment(.trailing) }
+                LabeledContent(row.title) {
+                    value(row.value, isExplained).multilineTextAlignment(.trailing)
+                        // Sonst reichte ein langer Wert bis an die Bezeichnung heran.
+                        .frame(maxWidth: width * 2 / 3, alignment: .trailing)
+                }
             }
         }
         .foregroundStyle(Color.inkMuted)

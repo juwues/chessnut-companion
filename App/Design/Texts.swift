@@ -9,6 +9,12 @@ extension Side {
     var title: String { self == .white ? "Weiß" : "Schwarz" }
 }
 
+/// Was es nur in dieser App gibt, erklärt überall derselbe Satz, direkt beim Bedienelement.
+enum Explanation {
+    static let liveCoach = "Meldet sich zur Unterstützung, wenn ein Zug schwach war."
+    static let lichess = "Spiele online und synchronisiere deine Partien"
+}
+
 extension PlacementProblem {
     var title: String {
         switch self {
@@ -186,24 +192,24 @@ extension GameRecord {
     var progress: String {
         let move = "Zug \(moves.count / 2 + 1)"
         if opponent != nil { return "\(move) gegen Computer" }
-        return online.map { "\(move) gegen \($0.opponentName)" } ?? "\(move) zu zweit"
+        return remoteName.map { "\(move) gegen \($0)" } ?? "\(move) zu zweit"
     }
 
     /// So heißt die Partie in Listen. Woher sie kommt, zeigt `GameMark`.
-    var title: String { online?.opponentName ?? opponent?.title ?? (names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
+    var title: String { remoteName ?? opponent?.title ?? (names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
 
     var kind: GameKind { online != nil ? .online : opponent != nil ? .computer : .twoPlayer }
 
-    /// Für `GameMark`. Vom Brett geladene tragen dasselbe Schachbrett wie der Weg „Partien laden“.
+    /// Für `GameMark`. Vom Brett importierte tragen dasselbe Schachbrett wie der Weg „Importieren“.
     var markSymbol: String { isImported ? "checkerboard.rectangle" : kind.symbol }
 
     /// `GameMark` in Worten, für VoiceOver. `nil`, wo es schon der Titel sagt.
     var spokenMark: String? {
-        if isImported { return "vom Brett geladen" }
+        if isImported { return "vom Brett importiert" }
         return switch kind {
         case .computer: "Computer"
         case .online: "online"
-        case .twoPlayer: names == nil ? nil : "zu zweit"
+        case .twoPlayer: names == nil && remoteName == nil ? nil : "zu zweit"
         }
     }
 
@@ -224,10 +230,10 @@ extension LichessAccount.Problem {
 extension OnlineLobby.Wait {
     var text: String {
         switch self {
-        case .stranger: "Suche Gegner"
-        case .friend(let name): "Warte auf \(name)"
+        case .stranger: "Gegner wird gesucht"
+        case .friend(let name): "Warten auf \(name)"
         case .invitation(nil): "Der Link wird erstellt"
-        case .invitation: "Warte auf deinen Gegner"
+        case .invitation: "Warten auf deinen Gegner"
         case .start: "Die Partie beginnt gleich"
         }
     }
@@ -263,6 +269,57 @@ extension OnlineLobby.Notice {
         case "rated": "Eine gewertete Partie wäre lieber."
         case "casual": "Eine ungewertete Partie wäre lieber."
         default: nil
+        }
+    }
+}
+
+extension RemoteOffer {
+    func text(from name: String) -> String {
+        switch self {
+        case .draw: "\(name) bietet Remis an"
+        case .takeback: "\(name) möchte einen Zug zurücknehmen"
+        case .rematch: "\(name) möchte eine Revanche"
+        }
+    }
+
+    /// Was du gerade vorgeschlagen hast.
+    var confirmation: String {
+        switch self {
+        case .draw: "Du hast Remis angeboten."
+        case .takeback: "Du hast darum gebeten, einen Zug zurückzunehmen."
+        case .rematch: "Du hast eine Revanche vorgeschlagen."
+        }
+    }
+}
+
+extension NearbyPlay.Problem {
+    var title: String {
+        switch self {
+        case .differentVersion: "Eure Apps passen nicht zusammen"
+        case .notAllowed: "Die App darf das andere iPhone nicht suchen"
+        }
+    }
+
+    var text: String {
+        switch self {
+        case .differentVersion: "Auf einem der beiden iPhones ist die App älter. Aktualisiert sie auf beiden."
+        case .notAllowed: "Erlaube ihr in den Einstellungen den Zugriff auf das lokale Netzwerk."
+        }
+    }
+}
+
+extension NearbyInvitation.Problem {
+    var title: String {
+        switch self {
+        case .notAnInvitation: "Das ist keine Einladung"
+        case .differentVersion: NearbyPlay.Problem.differentVersion.title
+        }
+    }
+
+    var text: String {
+        switch self {
+        case .notAnInvitation: "Scanne den Code, den das andere iPhone unter „Einladen“ zeigt."
+        case .differentVersion: NearbyPlay.Problem.differentVersion.text
         }
     }
 }

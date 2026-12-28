@@ -5,7 +5,7 @@ import Foundation
 import LichessKit
 import Observation
 
-/// Steuert eine Partie gegen eine Engine, zwischen zwei Menschen oder online über Lichess. Bildschirm und Brett sind gleichberechtigte Eingaben.
+/// Steuert eine Partie gegen eine Engine, zwischen zwei Menschen, an einem oder zwei iPhones, oder online über Lichess. Bildschirm und Brett sind gleichberechtigte Eingaben.
 @MainActor @Observable
 public final class GameSession: Identifiable {
     public enum Phase: Equatable, Sendable {
@@ -41,8 +41,12 @@ public final class GameSession: Identifiable {
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public var hintFailed: Bool { coach?.hintFailed ?? false }
 
+    /// Verbindung zum Gegner, wenn er an einem anderen Gerät sitzt.
+    public let remote: (any RemotePlay)?
     /// Verbindung zu Lichess, nur bei Online-Partien.
-    public let online: OnlinePlay?
+    public var online: OnlinePlay? { remote as? OnlinePlay }
+    /// Verbindung zum zweiten iPhone.
+    public var nearby: NearbyPlay? { remote as? NearbyPlay }
     /// Die Partie zählt nicht und muss nicht aufgehoben werden.
     @ObservationIgnored public var onAbort: (() -> Void)?
 
@@ -75,18 +79,18 @@ public final class GameSession: Identifiable {
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
-    /// `online`: Verbindung für eine Partie über Lichess. Computerhilfe ist dort verboten, deshalb bleiben `analyzer` und `coach` dann ungenutzt.
+    /// `remote`: Verbindung zum Gegner am anderen Gerät. Computerhilfe gibt es dort nicht, deshalb bleiben `analyzer` und `coach` dann ungenutzt.
     /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false }, board: BoardHub? = nil,
-                online: OnlinePlay? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
+                remote: (any RemotePlay)? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
                 onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         self.record = record
         id = record.id
         game = try record.game()
         clock = record.clock ?? GameClock()
         self.opponent = opponent
-        self.online = online
+        self.remote = remote
         self.coach = record.mode.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience) } : nil
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
@@ -101,23 +105,23 @@ public final class GameSession: Identifiable {
 
     /// Beginnt oder setzt fort. Zieht die Engine zuerst, denkt sie sofort los.
     public func start() {
-        if let online {
-            online.onSnapshot = { [weak self] in self?.adopt($0) }
+        if let remote {
+            remote.onSnapshot = { [weak self] in self?.adopt($0) }
             // Gleich anlegen, damit sich die Partie nach einem Abbruch der App wiederfindet.
             change { _ in }
         }
-        // Online ist ein Zug bei Lichess schon gesendet, zurück geht er nur, wenn der Gegner zustimmt.
+        // Ein Zug, der schon beim Gegner ist, geht nur zurück, wenn er zustimmt.
         let onTakeBack = mode.allowsTakeBack ? { [weak self] () -> Void in self?.takeBack() } : nil
         board?.attach(game, playerSide: boardSide, onSetup: { [weak self] in self?.setUpBoard($0) }, onTakeBack: onTakeBack) { [weak self] move in
             self?.play(move)
         }
         if phase != .settingUp { advance() }
-        online?.connect()
+        remote?.connect()
     }
 
     private func setUpBoard(_ isNeeded: Bool) {
         guard isNeeded else { return finishSetup() }
-        // Online läuft die Uhr weiter, deshalb hält das Aufbauen dort niemanden auf.
+        // Mit dem Gegner am anderen Gerät geht die Partie weiter, deshalb hält das Aufbauen dort niemanden auf.
         guard mode.isClockLocal, !isEnded, phase != .settingUp else { return }
         thinking?.cancel()
         coach?.end()
@@ -135,7 +139,7 @@ public final class GameSession: Identifiable {
         thinking?.cancel()
         coach?.stop()
         board?.detach()
-        online?.disconnect()
+        remote?.disconnect()
         stopClock()
         guard !isEnded, !game.moves.isEmpty else { return }
         change { [clock] in $0.clock = clock }
@@ -146,7 +150,7 @@ public final class GameSession: Identifiable {
         let before = game
         guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
         coach?.end()
-        if let online { online.send(move, ply: before.moves.count) } else { finishClockMove() }
+        if let remote { remote.send(move, ply: before.moves.count) } else { finishClockMove() }
         changed(since: before)
         return true
     }
@@ -162,7 +166,7 @@ public final class GameSession: Identifiable {
 
     /// Ohne Angabe gibt `playerSide` auf.
     public func resign(_ side: Side? = nil) {
-        if let online { return online.resign() }
+        if let remote { return remote.resign() }
         let side = side ?? playerSide
         guard !game.isOver, record.isHuman(side) else { return }
         thinking?.cancel()
@@ -209,22 +213,19 @@ public final class GameSession: Identifiable {
         advance()
     }
 
-    // MARK: - Online
+    // MARK: - Gegner am anderen Gerät
 
-    /// Lichess hat recht: Züge, Uhr und Ergebnis folgen dem Stand von dort.
-    private func adopt(_ snapshot: OnlinePlay.Snapshot) {
+    /// Züge, Uhr und Ergebnis folgen dem Stand der Verbindung: Online hat Lichess recht, an zwei iPhones das einladende.
+    private func adopt(_ snapshot: RemoteSnapshot) {
         guard phase != .aborted else { return }
         let old = game.moves.map(\.move), new = snapshot.moves
         let common = zip(old, new).prefix { $0 == $1 }.count
         game.settle(nil)
         game.undo(old.count - common)
         for move in new.dropFirst(common) { guard (try? game.play(move)) != nil else { break } }
-        let outcome = snapshot.state.outcome(of: game)
-        game.settle(outcome)
-        clock = snapshot.control.map {
-            GameClock(control: $0, whiteLeft: .milliseconds(snapshot.state.whiteTime), blackLeft: .milliseconds(snapshot.state.blackTime))
-        } ?? GameClock()
-        if snapshot.state.isAborted {
+        game.settle(snapshot.outcome(game))
+        if let clock = snapshot.clock { self.clock = clock }
+        if snapshot.isAborted {
             phase = .aborted
             board?.detach()
             onAbort?()
@@ -249,20 +250,16 @@ public final class GameSession: Identifiable {
 
     /// Solange die App nicht zu sehen ist, läuft keine Zeit ab.
     public func setInBackground(_ isInBackground: Bool) {
-        if let online {
-            // Bei Lichess läuft sie trotzdem. Nach der Rückkehr zählt der Stand von dort.
-            if self.isInBackground, !isInBackground { online.connect() }
-            self.isInBackground = isInBackground
-            return
-        }
+        let hasChanged = isInBackground != self.isInBackground
         self.isInBackground = isInBackground
-        updateClock()
+        // Bei Lichess läuft sie trotzdem. Nach der Rückkehr zählt der Stand von dort.
+        if let remote { if hasChanged { remote.setInBackground(isInBackground) } } else { updateClock() }
     }
 
     /// Es läuft die Zeit der Seite, die gerade ziehen kann. Vor dem ersten Zug steht die Uhr, da sitzt noch nicht jeder.
     private var clockSide: Side? {
-        // Lichess lässt die Uhr laufen, sobald beide einmal gezogen haben.
-        if let online { return online.isSynced && !isEnded && game.moves.count >= 2 ? game.sideToMove : nil }
+        // Wie bei Lichess läuft sie, sobald beide einmal gezogen haben.
+        if let remote { return remote.isTimeRunning && !isEnded && game.moves.count >= 2 ? game.sideToMove : nil }
         guard !isClockHeld, !isInBackground, !game.moves.isEmpty, !game.isOver else { return nil }
         return switch phase {
         case .playerToMove, .opponentThinking: game.sideToMove
@@ -347,12 +344,13 @@ public final class GameSession: Identifiable {
 
     /// `before`: Stellung vor dem Zug eines Menschen, den der Live-Coach prüfen soll.
     private func changed(since before: ChessGame? = nil) {
-        let moves = game.moves.map(\.move), outcome = game.outcome, clock = clock.stopped(now: .now), now = Date()
+        let moves = game.moves.map(\.move), outcome = game.outcome, clock = clock.stopped(now: .now), now = Date(), takebacks = remote?.takebacks ?? 0
         change {
             $0.moves = moves
             $0.lastMoveAt = now
             $0.outcome = outcome
             $0.clock = clock
+            $0.nearby?.takebacks = takebacks
             $0.tidyHandovers()
         }
         advance(since: before)
@@ -366,7 +364,7 @@ public final class GameSession: Identifiable {
             phase = .over(outcome)
             return
         }
-        if let online, !online.isSynced {
+        if let remote, !remote.isSynced {
             phase = .connecting
             return
         }
@@ -379,7 +377,7 @@ public final class GameSession: Identifiable {
             return
         }
         phase = .opponentThinking
-        // Online zieht ein Mensch, sein Zug kommt mit dem Stand von Lichess.
+        // Am anderen Gerät zieht ein Mensch, sein Zug kommt über die Verbindung.
         guard mode == .computer else { return }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + pause
