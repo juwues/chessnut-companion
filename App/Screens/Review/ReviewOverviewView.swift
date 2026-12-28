@@ -10,6 +10,7 @@ struct ReviewOverviewView: View {
     @Environment(AppModel.self) private var model
     /// Der Coach hat hier eben noch gerechnet und geht aus dem Überlegen in sein Fazit über.
     @State private var hasSeenAnalysis = false
+    @State private var explainedOpening: OpeningNote?
 
     private var record: GameRecord { session.record }
     private var side: Side { session.side }
@@ -26,7 +27,7 @@ struct ReviewOverviewView: View {
                     ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
                                     ownName: record.name(of: first), otherName: record.name(of: first.opposite),
                                     usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
-                    DetailSection(rows: details)
+                    DetailSection(rows: details, explanations: openingExplanation)
                 }
             }
             .padding([.horizontal, .bottom], 16)
@@ -41,6 +42,7 @@ struct ReviewOverviewView: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { share } }
         .onAppear { session.startReview() }
+        .sheet(item: $explainedOpening) { OpeningSheet(note: $0, bottom: side) }
     }
 
     /// Steht vom ersten Moment an da, auch solange der Coach noch rechnet.
@@ -138,6 +140,12 @@ struct ReviewOverviewView: View {
         if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide == .white ? "Weiß" : "Schwarz")) }
         rows.append((record.isImported ? "Vom Brett geladen" : "Gespielt am", record.startedAt.formatted(.dateTime.day().month(.wide).year())))
         return rows
+    }
+
+    /// Ohne Text zu dieser Eröffnung bleibt die Zeile eine Angabe wie die anderen.
+    private var openingExplanation: [String: () -> Void] {
+        guard let name = model.progress[record.id]?.opening?.name, let note = OpeningBook.note(for: name) else { return [:] }
+        return ["Eröffnung": { explainedOpening = note }]
     }
 
     private var ways: some View {

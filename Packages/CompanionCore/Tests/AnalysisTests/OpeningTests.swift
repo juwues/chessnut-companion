@@ -31,4 +31,28 @@ import Testing
         #expect(try opening("") == nil)
         #expect(OpeningBook.opening(of: ChessGame(fen: "4k3/8/8/8/8/8/8/4K2R w K - 0 1")!) == nil)
     }
+
+    /// Spielt die Züge jeder Erklärung nach: Sie müssen erlaubt sein und genau zu der Eröffnung führen, die darüber steht.
+    @Test func notesMatchTheirMoves() throws {
+        #expect(OpeningBook.notes.count > 150)
+        for note in OpeningBook.notes.values {
+            let last = try #require(note.game?.lastMove, "\(note.name)")
+            #expect(OpeningBook.name(after: last).map(String.init) == note.name)
+        }
+    }
+
+    @Test func notesAreShort() {
+        for note in OpeningBook.notes.values {
+            let text = "\(note.idea) \(note.plan)"
+            let sentences = text.split(separator: " ").filter { $0.hasSuffix(".") }.count
+            #expect((2...3).contains(sentences) && text.count <= 260, "\(note.name)")
+            #expect(!note.idea.isEmpty && !note.plan.isEmpty && !text.contains("·"), "\(note.name)")
+        }
+    }
+
+    @Test func variationsInheritTheNote() {
+        #expect(OpeningBook.note(for: "Italienische Partie, Evans-Gambit")?.name == "Italienische Partie, Evans-Gambit")
+        #expect(OpeningBook.note(for: "Philidor-Verteidigung, Hanham-Variante")?.name == "Philidor-Verteidigung")
+        #expect(OpeningBook.note(for: "Zaire-Verteidigung") == nil)
+    }
 }

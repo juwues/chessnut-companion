@@ -3,6 +3,8 @@ import SwiftUI
 /// Technische Angaben am Ende eines Bildschirms: Bezeichnung links, Wert rechts.
 struct DetailSection: View {
     var rows: [(title: String, value: String)]
+    /// Zeilen, die beim Antippen mehr erklären, nach ihrem Titel.
+    var explanations: [String: () -> Void] = [:]
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -11,26 +13,45 @@ struct DetailSection: View {
             VStack(spacing: 0) {
                 ForEach(rows, id: \.title) { row in
                     if row.title != rows.first?.title { Divider().overlay(Color.hairline) }
-                    Group {
-                        // Bei sehr großer Schrift bräche der Wert in einer schmalen Spalte Wort für Wort um.
-                        if typeSize.isAccessibilitySize {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(row.title)
-                                Text(row.value).foregroundStyle(Color.ink)
-                            }
-                            .accessibilityElement(children: .combine)
-                        } else {
-                            LabeledContent(row.title) { Text(row.value).foregroundStyle(Color.ink).multilineTextAlignment(.trailing) }
-                        }
+                    if let explain = explanations[row.title] {
+                        Button(action: explain) { line(row, isExplained: true) }
+                            .buttonStyle(PressStyle())
+                            .accessibilityHint("Öffnet eine kurze Erklärung")
+                    } else {
+                        line(row)
                     }
-                    .foregroundStyle(Color.inkMuted)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .panel()
         }
+    }
+
+    private func line(_ row: (title: String, value: String), isExplained: Bool = false) -> some View {
+        Group {
+            // Bei sehr großer Schrift bräche der Wert in einer schmalen Spalte Wort für Wort um.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(row.title)
+                    value(row.value, isExplained)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                LabeledContent(row.title) { value(row.value, isExplained).multilineTextAlignment(.trailing) }
+            }
+        }
+        .foregroundStyle(Color.inkMuted)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func value(_ text: String, _ isExplained: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(text)
+            if isExplained { Image(systemName: "info.circle").font(.footnote.weight(.semibold)).accessibilityHidden(true) }
+        }
+        .foregroundStyle(isExplained ? Color.action : .ink)
     }
 }
