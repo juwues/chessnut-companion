@@ -19,7 +19,6 @@ final class AppModel {
     let gameLibrary: GameLibrary
     let lichess: LichessAccount
     let progress: PlayerProgress
-    let narrator: Narrator
     var path: [Route] = []
     private(set) var session: GameSession?
     /// Gesetzt, solange „Online“ offen ist.
@@ -44,7 +43,19 @@ final class AppModel {
     @ObservationIgnored private var seeking: NearbyPlay?
     /// Läuft ohne eigenen Bildschirm. Wer dieselbe Partie öffnet, übernimmt sie mitten im Rechnen.
     @ObservationIgnored private var backgroundReview: ReviewSession?
+    @ObservationIgnored private let companion: GameCompanion
     @ObservationIgnored private let loginWindow = LichessLoginWindow()
+
+    /// Ob die App zu sehen ist.
+    var isInForeground = true {
+        didSet {
+            guard isInForeground != oldValue else { return }
+            companion.isInForeground = isInForeground
+            if isInForeground, isReviewDue { reviewInBackground() }
+        }
+    }
+    /// Die letzte Partie endete, während die App im Hintergrund war.
+    @ObservationIgnored private var isReviewDue = false
 
     var onGameStart: (@MainActor () -> Void)?
     /// Nur die Demo wartet kürzer.
@@ -66,9 +77,9 @@ final class AppModel {
          speech: (any SpeechOutput)? = nil,
          nearbyLink: @escaping @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink = { NearbyNetworkLink(invitation: $0, isHost: $1) }) {
         self.settings = settings
-        narrator = Narrator(output: speech ?? SpeechService())
         isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
+        companion = GameCompanion(settings: settings, hub: hub, narrator: Narrator(output: speech ?? SpeechService()))
         hub.keptGames = settings.keptOnBoard
         hub.onKeptGames = { settings.keptOnBoard = $0 }
         let store = EngineAssetStore()
@@ -194,10 +205,14 @@ final class AppModel {
         // Wer aus der Liste oder einer Auswertung einsteigt, kommt auch dorthin zurück.
         path = path.filter { $0 == .games || $0.reviewedGame != nil } + [.game]
         new.start()
+        companion.follow(new)
         onGameStart?()
     }
 
-    func leaveGame() { session?.pause() }
+    func leaveGame() {
+        companion.follow(nil)
+        session?.pause()
+    }
 
     /// Dieselbe Auswertung für alle ihre Bildschirme, bis eine andere Partie geöffnet wird.
     func review(for id: UUID) -> ReviewSession? {
@@ -235,7 +250,7 @@ final class AppModel {
         if backgroundReview?.record.id == id { stopBackgroundReview() }
         if openReview?.record.id == id { closeReview() }
         if session?.id == id {
-            session?.pause()
+            leaveGame()
             session = nil
         }
         gameLibrary.delete(id)
@@ -255,6 +270,9 @@ final class AppModel {
 
     /// Erst mit der Auswertung gibt es eine Bilanz zum Vorsatz. Das Sprachmodell wird dafür nicht gefragt.
     private func reviewInBackground() {
+        // iOS beendet Apps, die im Hintergrund lange rechnen.
+        isReviewDue = !isInForeground
+        guard isInForeground else { return }
         let device = ProcessInfo.processInfo
         guard session?.isEnded != false, !device.isLowPowerModeEnabled,
               device.thermalState == .nominal || device.thermalState == .fair, let record = progress.awaitingReview else { return }

@@ -25,8 +25,11 @@
 	<string>Damit scannst du den Code des anderen Geräts für eine Partie an zwei Geräten.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Damit finden sich zwei Geräte für eine gemeinsame Partie.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>bluetooth-central</string>
 	</array>
 </dict>

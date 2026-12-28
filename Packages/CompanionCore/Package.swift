@@ -10,6 +10,8 @@ let package = Package(
         .library(name: "CompanionCore", targets: [
             "ChessDomain", "BoardLink", "EngineKit", "Analysis", "Coach", "LichessKit", "PlaySession",
         ]),
+        // Für die Live-Aktivität, die vom Rest nichts braucht.
+        .library(name: "ChessDomain", targets: ["ChessDomain"]),
     ],
     dependencies: [
         .package(url: "https://github.com/chesskit-app/chesskit-swift.git", exact: "0.17.0"),

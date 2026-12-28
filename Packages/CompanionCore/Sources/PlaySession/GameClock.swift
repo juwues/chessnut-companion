@@ -80,6 +80,12 @@ public struct GameClock: Hashable, Sendable {
         return since + (limit - stored(running))
     }
 
+    /// Für iOS, das die laufende Uhr der Live-Aktivität selbst zeichnet.
+    func liveTime(_ side: Side) -> LiveGame.Time {
+        guard side == running, let since else { return .stopped(text(for: reading(side, now: .now))) }
+        return deadline.map { .down(until: $0.date) } ?? .up(since: (since - stored(side)).date)
+    }
+
     /// Die letzten 30 Sekunden.
     public func isLow(_ side: Side, now: ContinuousClock.Instant) -> Bool {
         control != nil && reading(side, now: now) <= .seconds(30)
@@ -126,6 +132,12 @@ public struct GameClock: Hashable, Sendable {
         guard side == running, let since else { return stored(side) }
         return stored(side) + max(.zero, now - since)
     }
+}
+
+private extension ContinuousClock.Instant {
+    /// Einmal bestimmt, damit derselbe Zeitpunkt immer dasselbe Datum ergibt.
+    private static let anchor = (instant: ContinuousClock.now, date: Date.now)
+    var date: Date { Self.anchor.date.addingTimeInterval((self - Self.anchor.instant) / .seconds(1)) }
 }
 
 /// Gespeichert wird nur die verbrauchte Zeit: Ein Zeitpunkt gilt nach einem Neustart nichts mehr.

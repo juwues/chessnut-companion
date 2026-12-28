@@ -1,22 +1,6 @@
 import ChessDomain
 import SwiftUI
 
-/// Figur auf einem Brettfeld, wie sie auch in Hauptaktion und Farbwahl erscheint.
-struct PieceTile: View {
-    var piece: Piece
-    var size: CGFloat = 36
-
-    var body: some View {
-        Image(piece.imageName)
-            .resizable()
-            .scaledToFit()
-            .padding(size * 0.08)
-            .frame(width: size, height: size)
-            .boardSquare(size * 0.28)
-            .accessibilityHidden(true)
-    }
-}
-
 /// Ein Zug zum Verstehen: Figurenbild und Klartext, das Kürzel leise darunter.
 struct MoveLabel: View {
     var wording: MoveWording

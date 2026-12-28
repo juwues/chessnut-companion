@@ -30,6 +30,8 @@ final class SpeechService: NSObject, SpeechOutput {
             return
         }
         activate()
+        // Gibt iOS den Ton im Hintergrund nicht frei, käme auch nie die Meldung, dass der Satz zu Ende ist.
+        guard hasSession || UIApplication.shared.applicationState != .background else { return }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         await withCheckedContinuation { done in

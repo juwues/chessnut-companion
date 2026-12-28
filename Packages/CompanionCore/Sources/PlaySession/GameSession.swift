@@ -69,7 +69,7 @@ public final class GameSession: Identifiable {
     private let coach: GameCoach?
     private let isLiveCoachOn: @MainActor (GameRecord, Side) -> Bool
     private let nudgePatience: Duration
-    private let board: BoardHub?
+    let board: BoardHub?
     private let thinkTime: ThinkTime
     private let onChange: @MainActor (GameChange) -> Void
     @ObservationIgnored private var thinking: Task<Void, Never>?
@@ -112,7 +112,8 @@ public final class GameSession: Identifiable {
         }
         // Ein Zug, der schon beim Gegner ist, geht nur zurück, wenn er zustimmt.
         let onTakeBack = mode.allowsTakeBack ? { [weak self] () -> Void in self?.takeBack() } : nil
-        board?.attach(game, playerSide: boardSide, onSetup: { [weak self] in self?.setUpBoard($0) }, onTakeBack: onTakeBack) { [weak self] move in
+        board?.attach(game, playerSide: boardSide, onSetup: { [weak self] in self?.setUpBoard($0) }, onTakeBack: onTakeBack,
+                      onConnection: { [weak self] in self?.updateClock() }) { [weak self] move in
             self?.play(move)
         }
         if phase != .settingUp { advance() }
@@ -140,6 +141,7 @@ public final class GameSession: Identifiable {
         coach?.stop()
         board?.detach()
         remote?.disconnect()
+        board?.isInBackground = false
         stopClock()
         guard !isEnded, !game.moves.isEmpty else { return }
         change { [clock] in $0.clock = clock }
@@ -147,6 +149,8 @@ public final class GameSession: Identifiable {
 
     @discardableResult
     public func play(_ move: ChessMove) -> Bool {
+        // Die App war vielleicht angehalten, als die Zeit ablief.
+        checkTime()
         let before = game
         guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
         coach?.end()
@@ -156,6 +160,7 @@ public final class GameSession: Identifiable {
     }
 
     public func takeBack() {
+        checkTime()
         guard canTakeBack else { return }
         thinking?.cancel()
         // Bis wieder ein Mensch am Zug ist: zu zweit ein Halbzug, gegen den Computer auch dessen Antwort.
@@ -248,19 +253,22 @@ public final class GameSession: Identifiable {
         updateClock()
     }
 
-    /// Solange die App nicht zu sehen ist, läuft keine Zeit ab.
+    /// Ist die App nicht zu sehen, geht es nur am Brett weiter. Ohne Brett kann niemand ziehen, dann läuft auch keine Zeit ab.
     public func setInBackground(_ isInBackground: Bool) {
         let hasChanged = isInBackground != self.isInBackground
         self.isInBackground = isInBackground
+        board?.isInBackground = isInBackground
         // Bei Lichess läuft sie trotzdem. Nach der Rückkehr zählt der Stand von dort.
         if let remote { if hasChanged { remote.setInBackground(isInBackground) } } else { updateClock() }
+        // Hat iOS die Suche mittendrin angehalten, gilt sie danach als gescheitert.
+        if hasChanged, !isInBackground { retryOpponent() }
     }
 
     /// Es läuft die Zeit der Seite, die gerade ziehen kann. Vor dem ersten Zug steht die Uhr, da sitzt noch nicht jeder.
     private var clockSide: Side? {
         // Wie bei Lichess läuft sie, sobald beide einmal gezogen haben.
         if let remote { return remote.isTimeRunning && !isEnded && game.moves.count >= 2 ? game.sideToMove : nil }
-        guard !isClockHeld, !isInBackground, !game.moves.isEmpty, !game.isOver else { return nil }
+        guard !isClockHeld, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
         return switch phase {
         case .playerToMove, .opponentThinking: game.sideToMove
         case .settingUp, .connecting, .coachInterrupts, .opponentFailed, .over, .aborted: nil
@@ -291,7 +299,7 @@ public final class GameSession: Identifiable {
     }
 
     private func checkTime() {
-        guard let side = clock.running, clock.hasExpired(side, now: .now) else { return }
+        guard mode.isClockLocal, let side = clock.running, clock.hasExpired(side, now: .now) else { return }
         thinking?.cancel()
         stopClock()
         game.loseOnTime(side)
@@ -329,11 +337,13 @@ public final class GameSession: Identifiable {
     private func interrupt(with mistake: GameCoach.Mistake) {
         phase = .coachInterrupts
         let now = ContinuousClock.now
-        opponentPause = now..<now + nudgePatience
+        // iOS lässt der App im Hintergrund nur ein paar Sekunden, und darin muss auch der Gegner noch ziehen.
+        let patience = isInBackground ? min(nudgePatience, .seconds(3)) : nudgePatience
+        opponentPause = now..<now + patience
         coach?.announce(mistake, in: game)
         // Wer nicht reagiert, spielt einfach weiter.
-        thinking = Task { [weak self, nudgePatience] in
-            try? await Task.sleep(for: nudgePatience)
+        thinking = Task { [weak self] in
+            try? await Task.sleep(for: patience)
             if !Task.isCancelled { self?.letOpponentMove() }
         }
     }
@@ -380,7 +390,7 @@ public final class GameSession: Identifiable {
         // Am anderen Gerät zieht ein Mensch, sein Zug kommt über die Verbindung.
         guard mode == .computer else { return }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
-        let earliest = ContinuousClock.now + pause
+        let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
         guard let before, isLiveCoachOn(record, before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
         thinking = Task { [weak self, coach, game] in
             let mistake = await coach?.findMistake(from: before, to: game)
