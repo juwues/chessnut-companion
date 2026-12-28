@@ -108,7 +108,7 @@ struct RootView: View {
         .alert("Partie nicht gespeichert", isPresented: $gameLibrary.isSavingProblemShown) {
             Button("OK") {}
         } message: {
-            Text("Vielleicht ist auf dem iPhone kein Platz mehr frei. Die App versucht es später noch einmal.")
+            Text("Vielleicht ist auf deinem Gerät kein Platz mehr frei. Die App versucht es später noch einmal.")
         }
         .sheet(item: $model.pairing, onDismiss: { model.stopPairing() }) { NearbyPairingView(pairing: $0) }
         // Die Kamera-App hat eine Einladung gescannt.

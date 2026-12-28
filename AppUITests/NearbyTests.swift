@@ -67,7 +67,7 @@ final class NearbyTests: UITestCase {
         let app = launch("-mitspieler", "-abbruch")
         XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
         app.open(try XCTUnwrap(URL(string: "io.github.juwues.chessnutcompanion://partie?v=1&i=11111111-2222-4333-8444-555555555555&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&f=white")))
-        XCTAssertTrue(app.staticTexts["iPhones werden verbunden"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Geräte werden verbunden"].waitForExistence(timeout: 5))
         shoot("116-beitreten")
         waitForPiece(app, "e4", "weißer Bauer", timeout: 15)
         waitForStatus(app, "Dein Zug", timeout: 5)
@@ -112,8 +112,8 @@ final class NearbyTests: UITestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         for _ in 0..<3 where start.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         start.tap()
-        XCTAssertTrue(app.buttons["Zwei iPhones"].waitForExistence(timeout: 5))
-        app.buttons["Zwei iPhones"].tap()
+        XCTAssertTrue(app.buttons["Jeder am eigenen Gerät"].waitForExistence(timeout: 5))
+        app.buttons["Jeder am eigenen Gerät"].tap()
         XCTAssertTrue(button(app, "Einladen").waitForExistence(timeout: 5))
     }
 }

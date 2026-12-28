@@ -296,13 +296,13 @@ extension NearbyPlay.Problem {
     var title: String {
         switch self {
         case .differentVersion: "Eure Apps passen nicht zusammen"
-        case .notAllowed: "Die App darf das andere iPhone nicht suchen"
+        case .notAllowed: "Die App darf das andere Gerät nicht suchen"
         }
     }
 
     var text: String {
         switch self {
-        case .differentVersion: "Auf einem der beiden iPhones ist die App älter. Aktualisiert sie auf beiden."
+        case .differentVersion: "Auf einem der beiden Geräte ist die App älter. Aktualisiert sie auf beiden."
         case .notAllowed: "Erlaube ihr in den Einstellungen den Zugriff auf das lokale Netzwerk."
         }
     }
@@ -318,7 +318,7 @@ extension NearbyInvitation.Problem {
 
     var text: String {
         switch self {
-        case .notAnInvitation: "Scanne den Code, den das andere iPhone unter „Einladen“ zeigt."
+        case .notAnInvitation: "Scanne den Code, den das andere Gerät unter „Einladen“ zeigt."
         case .differentVersion: NearbyPlay.Problem.differentVersion.text
         }
     }

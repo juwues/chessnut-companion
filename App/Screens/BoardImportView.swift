@@ -89,9 +89,9 @@ struct BoardImportView: View {
     }
 
     private var storedText: String {
-        if stored > 1, includesOlder { return "Sie kommen auf dein iPhone und lassen sich dort auswerten." }
+        if stored > 1, includesOlder { return "Sie kommen auf dein Gerät und lassen sich dort auswerten." }
         if isKnown { return "Seit dem letzten Import ist keine dazugekommen." }
-        return "\(stored == 1 ? "Sie" : "Die neueste") kommt auf dein iPhone und lässt sich dort auswerten. Auf dem Brett bleibt sie liegen."
+        return "\(stored == 1 ? "Sie" : "Die neueste") kommt auf dein Gerät und lässt sich dort auswerten. Auf dem Brett bleibt sie liegen."
     }
 
     private var olderChoice: some View {
@@ -101,7 +101,7 @@ struct BoardImportView: View {
                 .padding(.vertical, 8)
                 .frame(minHeight: 52)
                 .panel()
-            Text("Dafür werden die jüngeren vom Brett gelöscht, denn es gibt immer nur die neueste her. Gelöscht wird erst, was auf deinem iPhone gespeichert ist.")
+            Text("Dafür werden die jüngeren vom Brett gelöscht, denn es gibt immer nur die neueste her. Gelöscht wird erst, was auf deinem Gerät gespeichert ist.")
                 .font(.subheadline)
                 .foregroundStyle(Color.inkMuted)
         }
@@ -125,7 +125,7 @@ struct BoardImportView: View {
 
     private var doneText: String? {
         let result = switch run.unreadable {
-        case 0 where run.games.isEmpty: "Die neueste ist schon auf deinem iPhone."
+        case 0 where run.games.isEmpty: "Die neueste ist schon auf deinem Gerät."
         case 0: run.games.count == 1 ? "Tipp sie an, um sie auszuwerten." : "Tipp eine an, um sie auszuwerten."
         case 1: "In einer Aufzeichnung war keine Partie zu erkennen."
         default: "In \(run.unreadable) Aufzeichnungen war keine Partie zu erkennen."
@@ -175,7 +175,7 @@ private extension BoardImport.Problem {
         case .board(.busy): "Das Brett ist noch beschäftigt. Versuch es gleich noch einmal."
         case .board(.noAnswer), .board(.incomplete): "Die Partie kam nicht vollständig an. Sie liegt weiter auf dem Brett."
         case .board(.notDeleted): "Das Brett hat die importierte Partie nicht gelöscht. An ältere Partien kommt die App erst danach heran."
-        case .saving: "Auf dem iPhone ließ sich nichts speichern. Prüf, ob noch Platz frei ist. Die Partie liegt weiter auf dem Brett."
+        case .saving: "Auf deinem Gerät ließ sich nichts speichern. Prüf, ob noch Platz frei ist. Die Partie liegt weiter auf dem Brett."
         }
     }
 }

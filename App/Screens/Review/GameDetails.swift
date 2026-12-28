@@ -1,3 +1,4 @@
+import Analysis
 import PlaySession
 import SwiftUI
 
@@ -5,8 +6,18 @@ import SwiftUI
 struct GameDetails: View {
     var record: GameRecord
     @Environment(AppModel.self) private var model
+    @State private var explainedOpening: OpeningNote?
 
-    var body: some View { DetailSection(rows: rows) }
+    var body: some View {
+        DetailSection(rows: rows, explanations: openingExplanation)
+            .sheet(item: $explainedOpening) { OpeningSheet(note: $0, bottom: record.playerSide) }
+    }
+
+    /// Ohne Text zu dieser Eröffnung bleibt die Zeile eine Angabe wie die anderen.
+    private var openingExplanation: [String: () -> Void] {
+        guard let name = model.progress[record.id]?.opening?.name, let note = OpeningBook.note(for: name) else { return [:] }
+        return ["Eröffnung": { explainedOpening = note }]
+    }
 
     private var rows: [(title: String, value: String)] {
         var rows = record.opponent.map { [("Gegner", "Computer"), ("Stärke", $0.strength)] } ?? [("Partie", "zu zweit")]
@@ -15,7 +26,7 @@ struct GameDetails: View {
                     ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]
         }
         if let nearby = record.nearby {
-            rows = [("Partie", "an zwei iPhones")]
+            rows = [("Partie", "an zwei Geräten")]
             if let name = nearby.partnerName { rows.insert(("Gegner", name), at: 0) }
         }
         rows += timeLeft
