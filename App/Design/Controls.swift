@@ -140,18 +140,46 @@ struct ToolButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
-                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
+        Button(action: action) { ToolLabel(title: title, symbol: symbol).opacity(isEnabled ? 1 : 0.4) }
+            .buttonStyle(PressStyle())
+            .disabled(!isEnabled)
+            .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    }
+}
+
+/// Werkzeug, das eine Auswahl öffnet. Das Symbol zeigt, ob etwas gewählt ist.
+struct ToolMenu<Value: Hashable>: View {
+    var title: String
+    var symbol: String
+    var options: [Value]
+    @Binding var selection: Value
+    var optionTitle: (Value) -> String
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { Text(optionTitle($0)).tag($0) }
             }
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .glassEffect(.regular.tint(Color.surface.opacity(0.6)).interactive(), in: .capsule)
-            .opacity(isEnabled ? 1 : 0.4)
+            .pickerStyle(.inline)
+        } label: { ToolLabel(title: title, symbol: symbol) }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel(title)
+            .accessibilityValue(optionTitle(selection))
+            .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    }
+}
+
+private struct ToolLabel: View {
+    var title: String
+    var symbol: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
+            Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
         }
-        .buttonStyle(PressStyle())
-        .disabled(!isEnabled)
-        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .glassEffect(.regular.tint(Color.surface.opacity(0.6)).interactive(), in: .capsule)
     }
 }
 

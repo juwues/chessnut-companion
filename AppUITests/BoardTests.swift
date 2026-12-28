@@ -107,11 +107,16 @@ final class BoardTests: UITestCase {
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Brett aufstellen", timeout: 5)
         waitForStatus(app, "Dein Zug")
-        let readAloud = app.switches["Züge und Coach vorlesen"]
-        XCTAssertTrue(readAloud.isHittable, "Der Schalter soll ohne Rollen zu sehen sein")
-        XCTAssertEqual(readAloud.value as? String, "0")
-        readAloud.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        XCTAssertEqual(readAloud.value as? String, "1")
+        let readAloud = app.buttons["Vorlesen"]
+        XCTAssertEqual(readAloud.value as? String, "Nichts")
+        readAloud.tap()
+        XCTAssertTrue(app.buttons["Nur Züge"].waitForExistence(timeout: 5))
+        for choice in ["Nichts", "Nur Coach", "Züge und Coach"] { XCTAssertTrue(app.buttons[choice].exists, choice) }
+        sleep(1)
+        shoot("115-am-brett-vorlesen")
+        app.buttons["Nur Coach"].tap()
+        XCTAssertTrue(app.buttons["Nur Coach"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(readAloud.value as? String, "Nur Coach")
         sleep(1)
         shoot("111-am-brett-dein-zug")
         button(app, "Tipp").tap()
@@ -140,7 +145,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(button(app, "Was wäre besser?").waitForExistence(timeout: 5))
         sleep(1)
         shoot("114-am-brett-coach-offen")
-        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, app.buttons["Drehen"].frame.minY)
+        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
     }
 
     /// Mitten in der Partie ein Brett verbinden, aufbauen, dort ziehen, wieder trennen und auf dem Bildschirm weiterspielen.
