@@ -22,9 +22,7 @@ struct GameLiveActivity: Widget {
                             if let piece = context.state.piece, !context.isTimeUp { PieceTile(piece: piece, size: 40) }
                             LiveGameText(game: context.state, isTimeUp: context.isTimeUp)
                         }
-                        HStack(spacing: 8) {
-                            ForEach(context.state.players, id: \.side) { LiveClock(player: $0, isTimeUp: context.isTimeUp) }
-                        }
+                        LiveClocks(game: context.state, isTimeUp: context.isTimeUp)
                     }
                     // Die Insel ist immer schwarz, auch wenn das Gerät hell eingestellt ist.
                     .foregroundStyle(Color.ink)
