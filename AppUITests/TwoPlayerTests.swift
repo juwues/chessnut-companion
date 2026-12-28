@@ -1,0 +1,154 @@
+import XCTest
+
+/// Zu zweit an einem iPhone oder Brett.
+@MainActor
+final class TwoPlayerTests: UITestCase {
+    /// Zu zweit auf einem Bildschirm, dann übernimmt der Computer, dann wieder ein Mensch, am Ende die Auswertung für beide.
+    func testTwoPlayersAndHandover() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Zu zweit").tap()
+        XCTAssertTrue(app.buttons["Live-Coach, Aus"].waitForExistence(timeout: 5))
+        shoot("50-zu-zweit-neue-partie")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Weiß ist am Zug")
+        play(app, "e2", "e4", "weißer Bauer")
+        waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
+        play(app, "d7", "d5", "schwarzer Bauer")
+        waitForStatus(app, "Weiß ist am Zug", timeout: 5)
+        button(app, "Tipp").tap()
+        XCTAssertTrue(app.staticTexts["Für Weiß"].waitForExistence(timeout: 30))
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
+        sleep(1)
+        shoot("51-zu-zweit-tipp")
+        button(app, "Schließen").tap()
+
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Computer spielt weiter").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("52-zu-zweit-menue")
+        button(app, "Computer spielt weiter").tap()
+        XCTAssertTrue(button(app, "Computer übernimmt").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("53-computer-uebernimmt")
+        button(app, "Computer übernimmt").tap()
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        play(app, "b1", "c3", "weißer Springer")
+        waitForStatus(app, "Dein Zug")
+
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Mensch spielt weiter").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("54-mensch-uebernimmt")
+        button(app, "Mensch spielt weiter").tap()
+        waitForStatus(app, "Weiß ist am Zug", timeout: 5)
+        play(app, "a2", "a3", "weißer Bauer")
+        waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
+
+        button(app, "Mehr").tap()
+        button(app, "Partie beenden").tap()
+        XCTAssertTrue(app.alerts.buttons["Remis vereinbaren"].waitForExistence(timeout: 5))
+        shoot("55-partie-beenden")
+        app.alerts.buttons["Schwarz gibt auf"].tap()
+        waitForStatus(app, "Weiß gewinnt", timeout: 5)
+        sleep(1)
+        shoot("56-zu-zweit-ergebnis")
+
+        button(app, "Partie auswerten").tap()
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)], timeout: 180)
+        XCTAssertTrue(app.staticTexts["Gewonnen: Schwarz hat nach drei Zügen aufgegeben"].exists)
+        sleep(1)
+        shoot("57-auswertung-weiss")
+        app.buttons["Schwarz"].tap()
+        XCTAssertTrue(app.staticTexts["Verloren: Schwarz hat nach drei Zügen aufgegeben"].waitForExistence(timeout: 5))
+        shoot("58-auswertung-schwarz")
+        app.swipeUp()
+        sleep(1)
+        // Bezeichnung und Wert einer Zeile sind für den Test ein gemeinsames Element.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Computer ab Zug 2", "Computer ab Zug 2")).firstMatch.exists)
+        shoot("59-auswertung-details")
+    }
+
+    /// Zu zweit meldet sich der Live-Coach nur auf Wunsch, auch nur für eine Seite, und hält niemanden auf. Hell und mit großer Schrift.
+    func testLiveCoachForTwo() throws {
+        let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let start = button(app, "Zu zweit")
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        for _ in 0..<3 where start.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        start.tap()
+        XCTAssertTrue(app.staticTexts["Wer spielt?"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("60-hell-zu-zweit")
+        let coach = button(app, "Live-Coach")
+        XCTAssertTrue(coach.waitForExistence(timeout: 5))
+        for _ in 0..<3 where coach.frame.maxY > button(app, "Partie starten").frame.minY { app.swipeUp(velocity: .slow) }
+        coach.tap()
+        XCTAssertTrue(app.buttons["Nur für Weiß"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("60-hell-coach-fuer-wen")
+        app.buttons["Nur für Weiß"].tap()
+        XCTAssertTrue(app.buttons["Live-Coach, Nur für Weiß"].waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Weiß ist am Zug")
+        play(app, "e2", "e4", "weißer Bauer")
+        play(app, "d7", "d5", "schwarzer Bauer")
+        play(app, "d1", "g4", "weiße Dame")
+        XCTAssertTrue(app.buttons["coach-meldung"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["Für Weiß"].exists)
+        sleep(1)
+        shoot("61-hell-zu-zweit-live-coach")
+        XCTAssertLessThanOrEqual(button(app, "Hinweis schließen").frame.maxY, app.buttons["Drehen"].frame.minY)
+        // Schwarz darf trotzdem sofort ziehen.
+        waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
+        play(app, "c8", "g4", "schwarzer Läufer")
+        XCTAssertFalse(app.buttons["coach-meldung"].exists)
+    }
+
+    /// Beide ziehen am Brett.
+    func testTwoPlayersOnBoard() throws {
+        let app = launch("-boardMoves", "e2e4,e7e5,g1f3")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        button(app, "Zu zweit").tap()
+        button(app, "Partie starten").tap()
+        waitForPiece(app, "f3", "weißer Springer", timeout: 20)
+        waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
+        XCTAssertFalse(app.staticTexts["brettanweisung"].exists)
+        sleep(1)
+        shoot("62-zu-zweit-am-brett")
+    }
+
+    /// Mit Namen heißen die Seiten überall danach, auch in der Liste. Tauschen dreht die Farben.
+    func testNamesForTwo() throws {
+        let app = launch("-hell")
+        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
+        app.buttons["Zu zweit"].tap()
+        let own = app.textFields["Dein Name, Weiß"]
+        XCTAssertTrue(own.waitForExistence(timeout: 5))
+        own.tap()
+        own.typeText("Anna\n")
+        let partner = app.textFields["Mitspieler, Schwarz"]
+        partner.tap()
+        partner.typeText("Ben\n")
+        XCTAssertTrue(button(app, "Partie starten, Anna beginnt").waitForExistence(timeout: 5))
+        app.buttons["Farben tauschen"].tap()
+        XCTAssertTrue(button(app, "Partie starten, Ben beginnt").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("63-hell-namen")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Ben ist am Zug")
+        play(app, "e2", "e4", "weißer Bauer")
+        waitForStatus(app, "Anna ist am Zug", timeout: 5)
+        sleep(1)
+        shoot("64-hell-namen-partie")
+        button(app, "Mehr").tap()
+        button(app, "Partie beenden").tap()
+        app.alerts.buttons["Anna gibt auf"].tap()
+        waitForStatus(app, "Ben gewinnt", timeout: 5)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Ben gegen Anna").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("65-hell-namen-startseite")
+    }
+}

@@ -16,16 +16,16 @@ struct SettingsView: View {
             }
 
             Section {
-                if let name = settings.lichessName {
+                if let name = model.lichess.name {
                     LabeledContent("Angemeldet als", value: name)
                     Toggle("Partien dort speichern", isOn: $settings.uploadsToLichess)
-                    Button("Abmelden") { model.signOutOfLichess() }.buttonStyle(.compact)
+                    Button("Abmelden") { model.lichess.signOut() }.buttonStyle(.compact)
                 } else {
-                    Button(model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
+                    Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
                         .buttonStyle(.compact)
-                        .disabled(model.isSigningIn)
+                        .disabled(model.lichess.isSigningIn)
                 }
-                if let problem = model.lichessProblem { Text(problem).foregroundStyle(Color.inkMuted) }
+                if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
             } header: { SettingsHeader("Lichess") } footer: {
                 SettingsNote("Beendete Partien landen als importierte Partien in deinem Konto.")
             }
@@ -58,11 +58,8 @@ struct BoardSettingsView: View {
 
             Section {
                 Toggle("Zielfelder leuchten lassen", isOn: $settings.showsLegalTargets)
-                    .onChange(of: settings.showsLegalTargets, model.applyBoardOptions)
                 Toggle("Gegnerzug blinken lassen", isOn: $settings.blinksOpponentMove)
-                    .onChange(of: settings.blinksOpponentMove, model.applyBoardOptions)
                 Toggle("Töne am Brett", isOn: $settings.playsBoardTones)
-                    .onChange(of: settings.playsBoardTones, model.applyBoardOptions)
                 Toggle("Züge und Coach vorlesen", isOn: $settings.readsAloud)
             } footer: {
                 SettingsNote("Zielfelder leuchten, sobald du eine Figur anhebst. Töne kommen beim Gegnerzug und wenn eine Figur falsch steht. Vorgelesen wird am Brett, auch wenn das iPhone stumm ist.")

@@ -1,0 +1,127 @@
+import XCTest
+
+/// Einstellungen, Zugang zum Coach und gemeinsame Bausteine.
+@MainActor
+final class SettingsTests: UITestCase {
+    /// Die Vorliebe steht in den Einstellungen, „Neue Partie“ übernimmt sie.
+    func testSettingsAndStockfish() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        shoot("11-einstellungen")
+        openSettingsPage(app, "Computer-Gegner")
+        XCTAssertTrue(app.staticTexts["Maia-Modelle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Tempo des Gegners").exists)
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stockfish'")).firstMatch.tap()
+        shoot("12-einstellungen-gegner")
+        app.navigationBars.buttons.firstMatch.tap()
+        openSettingsPage(app, "Coach")
+        XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["Live-Coach"].exists)
+        XCTAssertFalse(app.buttons["Verbinden"].isEnabled)
+        shoot("12-einstellungen-coach")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Engine, Stockfish"].exists)
+        shoot("13-stockfish")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "d2")
+        tapSquare(app, "d4")
+        waitForPiece(app, "d4", "weißer Bauer")
+        waitForStatus(app, "Dein Zug")
+        shoot("14-gegen-stockfish")
+    }
+
+    /// Mit Schlüssel zeigt die Coach-Seite nur die Verbindung und das Trennen, kein Modell zur Wahl.
+    func testClaudeConnected() throws {
+        let app = launch("-schluessel")
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Coach")
+        XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Trennen"].isHittable)
+        XCTAssertFalse(app.staticTexts["Claude im Coach"].exists)
+        shoot("46-coach-verbunden")
+    }
+
+    /// Ein Einladungscode genügt. Ohne Zustimmung und mit falschem Code bleibt der Coach getrennt.
+    func testInvitationCode() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Coach")
+        let field = app.textFields["Einladungscode"], connect = app.buttons["Verbinden"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("sprinter")
+        shoot("90-coach-einladungscode")
+        connect.tap()
+        XCTAssertTrue(app.alerts.buttons["Nicht erlauben"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("91-coach-einwilligung")
+        app.alerts.buttons["Nicht erlauben"].tap()
+        XCTAssertTrue(connect.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Verbunden"].exists)
+        connect.tap()
+        XCTAssertTrue(app.alerts.buttons["Erlauben"].waitForExistence(timeout: 5))
+        app.alerts.buttons["Erlauben"].tap()
+        let refused = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dieser Code ist nicht gültig'")).firstMatch
+        XCTAssertTrue(refused.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(refused.frame.maxY, connect.frame.minY, "Der Fehler steht direkt beim Feld")
+        shoot("92-coach-code-falsch")
+        field.tap()
+        // Der Tipp setzt die Marke irgendwo ins Wort, deshalb erst ans Ende.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "springer")
+        connect.tap()
+        XCTAssertTrue(app.alerts.buttons["Erlauben"].waitForExistence(timeout: 5))
+        app.alerts.buttons["Erlauben"].tap()
+        XCTAssertTrue(app.buttons["Trennen"].waitForExistence(timeout: 5))
+        XCTAssertFalse(refused.exists)
+        shoot("93-coach-code-verbunden")
+        app.buttons["Trennen"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        app.buttons["Eigenen Claude-Schlüssel verwenden"].tap()
+        XCTAssertTrue(app.secureTextFields["Claude-API-Schlüssel"].waitForExistence(timeout: 5))
+        XCTAssertFalse(field.exists)
+        shoot("94-coach-eigener-schluessel")
+    }
+
+    /// Hell und mit sehr großer Schrift muss alles lesbar und bedienbar bleiben.
+    func testLightWithLargeText() throws {
+        let app = launch("-hell", "-boardMoves", "e2e4", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let start = button(app, "Neue Partie")
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        shoot("15-hell-start")
+        if !start.isHittable { app.swipeUp() }
+        start.tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        shoot("16-hell-neue-partie")
+        button(app, "Partie starten").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+        sleep(1)
+        shoot("17-hell-partie")
+    }
+
+    /// Alle gemeinsamen Komponenten, dunkel und hell. Zum Ansehen, geprüft wird nur, dass sie erscheinen.
+    func testGallery() throws {
+        for (name, arguments) in [("dunkel", []), ("hell", ["-hell"])] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", "-galerie", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Gut gesehen"].waitForExistence(timeout: 20))
+            // Der Coach nimmt seine Miene erst kurz nach dem Erscheinen an.
+            sleep(1)
+            shoot("20-galerie-\(name)")
+            app.swipeUp(velocity: .slow)
+            app.swipeUp(velocity: .slow)
+            XCTAssertTrue(app.switches["Schalter an"].exists)
+            shoot("21-galerie-\(name)-unten")
+        }
+    }
+}

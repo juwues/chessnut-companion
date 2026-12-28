@@ -1,0 +1,227 @@
+import XCTest
+
+/// Partien gegen den Computer, mit Tipp, Live-Coach und Rückblick danach.
+@MainActor
+final class PlayTests: UITestCase {
+    /// Partie gegen Maia auf dem Bildschirm: Zug, Antwort, Tipp, Zurücknehmen, Aufgeben.
+    func testPlayMaiaOnScreen() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        shoot("01-start")
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        shoot("02-neue-partie")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "e2")
+        shoot("03-figur-gewaehlt")
+        tapSquare(app, "e4")
+        waitForPiece(app, "e4", "weißer Bauer")
+        waitForStatus(app, "Dein Zug")
+        button(app, "Tipp").tap()
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
+        button(app, "Mehr verraten").tap()
+        XCTAssertTrue(button(app, "Zug zeigen").waitForExistence(timeout: 5))
+        button(app, "Zug zeigen").tap()
+        // Alle drei Stufen stehen in einer Sprechblase.
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-3"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].exists)
+        sleep(1)
+        shoot("04-tipp")
+        button(app, "Schließen").tap()
+        button(app, "Zurücknehmen").tap()
+        waitForPiece(app, "e2", "weißer Bauer")
+        tapSquare(app, "d2")
+        tapSquare(app, "d4")
+        waitForPiece(app, "d4", "weißer Bauer")
+        waitForStatus(app, "Dein Zug")
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        waitForStatus(app, "Verloren", timeout: 5)
+        shoot("05-ergebnis")
+    }
+
+    /// Dg4 stellt die Dame ein: Der Coach meldet sich, zeigt den besseren Zug, und der Zug lässt sich zurücknehmen.
+    func testLiveCoach() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        let resume = button(app, "Weiterspielen")
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        waitForStatus(app, "Gegner wartet kurz", timeout: 2)
+        shoot("22-live-coach-meldung")
+        let hint = button(app, "Tipp").frame
+        nudge.tap()
+        waitForStatus(app, "Gegner wartet auf dich", timeout: 2)
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("23-live-coach-offen")
+        // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
+        XCTAssertGreaterThanOrEqual(app.staticTexts["Gegner"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, app.buttons["Drehen"].frame.minY)
+        // Zurücknehmen bietet jetzt der Coach an, nicht noch einmal die Leiste.
+        XCTAssertTrue(app.buttons["Zug zurücknehmen"].exists)
+        XCTAssertTrue(app.buttons["Zurücknehmen"].waitForNonExistence(timeout: 2))
+        XCTAssertEqual(button(app, "Tipp").frame, hint, "Die anderen Werkzeuge bleiben, wo sie sind")
+        button(app, "Was wäre besser?").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-2"].waitForExistence(timeout: 5))
+        // Gezeigt wird die Stellung vor dem Zug.
+        waitForPiece(app, "d1", "weiße Dame")
+        sleep(1)
+        shoot("24-live-coach-besser")
+        button(app, "Zug zurücknehmen").tap()
+        waitForStatus(app, "Dein Zug")
+        waitForPiece(app, "d1", "weiße Dame")
+        XCTAssertFalse(app.descendants(matching: .any)["coach-nachricht-1"].exists)
+    }
+
+    /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.
+    func testStrength() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.staticTexts["Gelegenheitsspieler"].waitForExistence(timeout: 5))
+        // XCTest lässt den Regler auf dem vollen Rechner auch mal kurz vor dem Ziel los.
+        for _ in 0..<3 where !button(app, "Elo 2600").exists { app.sliders["Stärke"].adjust(toNormalizedSliderPosition: 1) }
+        XCTAssertTrue(button(app, "Elo 2600").waitForExistence(timeout: 5))
+        shoot("35-staerke-oben")
+        typeElo(app, "837")
+        XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
+        // Stockfish beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
+        chooseEngine(app, "Stockfish")
+        XCTAssertTrue(button(app, "Elo 1320").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Stockfish beginnt erst bei Elo 1320. Dein Gegner wird dadurch stärker."].exists)
+        shoot("37-staerke-angesagt")
+        chooseEngine(app, "Maia 3")
+        XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
+        chooseEngine(app, "Stockfish")
+        typeElo(app, "900", screenshot: "36-elo-eingeben")
+        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit Maia 3."].waitForExistence(timeout: 5))
+        shoot("37-elo-angepasst")
+    }
+
+    private func chooseEngine(_ app: XCUIApplication, _ name: String) {
+        let row = button(app, "Engine")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let item = button(app, "\(name), spielt")
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap()
+        XCTAssertTrue(app.buttons["Engine, \(name)"].waitForExistence(timeout: 5))
+    }
+
+    private func typeElo(_ app: XCUIApplication, _ number: String, screenshot: String? = nil) {
+        button(app, "Elo").tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        let old = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + number)
+        if let screenshot { shoot(screenshot) }
+        app.alerts.buttons["Übernehmen"].tap()
+    }
+
+    /// Ein Wechsel beim Start gilt nur für diese Partie, die Vorliebe bleibt.
+    func testEngineForOneGame() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
+        chooseEngine(app, "Stockfish")
+        shoot("47-engine-fuer-diese-partie")
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        app.navigationBars.buttons.firstMatch.tap()
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
+    }
+
+    /// Dritter Sieg in Folge: Frage zur Stärke, Vorsatz mit Bilanz, Erinnerung in der Revanche, Schnitt und Eröffnung in der Auswertung.
+    func testProgressAfterTheGame() throws {
+        let app = launch("-verlauf", "-partie", "e2e4,e7e5,f1c4,b8c6,d1h5,g8f6")
+        winWithMate(app)
+        XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
+        shoot("130-nach-der-partie")
+        // Die Auswertung läuft von selbst.
+        XCTAssertTrue(app.staticTexts["In dieser Partie hast du kein Matt zugelassen."].waitForExistence(timeout: 90))
+        app.swipeUp()
+        sleep(1)
+        shoot("131-vorsatz-mit-bilanz")
+        app.swipeDown()
+        button(app, "Ja, etwas schwerer").tap()
+        let reply = app.staticTexts["Abgemacht. Dein nächster Gegner: Hobbyspieler, Elo 1600."]
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertLessThanOrEqual(reply.frame.maxY, button(app, "Partie auswerten").frame.minY)
+        shoot("132-staerke-vereinbart")
+        let rematch = button(app, "Revanche mit Schwarz")
+        reveal(rematch, in: app, velocity: .slow)
+        rematch.tap()
+        waitForStatus(app, "Dein Zug")
+        app.navigationBars.buttons.firstMatch.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Mattangriff ab Zug 3'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
+        for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shoot("134-partien-wiedererkennen")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Im Vergleich"].waitForExistence(timeout: 90))
+        sleep(1)
+        shoot("135-eigener-schnitt-1")
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        shoot("135-eigener-schnitt-2")
+    }
+
+    /// Vor dem ersten eigenen Zug erinnert der Coach an den Vorsatz, danach nicht mehr.
+    func testReminderBeforeTheFirstMove() throws {
+        let app = launch("-verlauf")
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
+        XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("133-erinnerung")
+        let isWhite = app.descendants(matching: .any)["feld-a1"].frame.minY > app.descendants(matching: .any)["feld-a8"].frame.minY
+        tapSquare(app, isWhite ? "a2" : "a7")
+        tapSquare(app, isWhite ? "a3" : "a6")
+        waitForPiece(app, isWhite ? "a3" : "a6", isWhite ? "weißer Bauer" : "schwarzer Bauer")
+        XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Hell und mit sehr großer Schrift.
+    func testProgressLightWithLargeText() throws {
+        let app = launch("-verlauf", "-partie", "e2e4,e7e5,f1c4,b8c6,d1h5,g8f6", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        winWithMate(app)
+        for step in 1...4 {
+            sleep(1)
+            shoot("136-hell-nach-der-partie-\(step)")
+            app.swipeUp()
+        }
+        button(app, "Partie auswerten").tap()
+        XCTAssertTrue(app.buttons["Mit dem Coach durchgehen"].waitForExistence(timeout: 5))
+        sleep(1)
+        for step in 1...3 {
+            app.swipeUp()
+            sleep(1)
+            shoot("137-hell-schnitt-\(step)")
+        }
+    }
+
+    private func winWithMate(_ app: XCUIApplication) {
+        let resume = button(app, "Weiterspielen")
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "h5")
+        tapSquare(app, "f7")
+        waitForStatus(app, "Gewonnen", timeout: 5)
+    }
+}

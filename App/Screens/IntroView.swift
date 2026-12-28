@@ -273,7 +273,6 @@ private struct SetupPage: View {
             turnedOnTargets = false
             settings.showsLegalTargets = false
         }
-        model.applyBoardOptions()
     }
 
     private var engine: some View {
@@ -316,13 +315,13 @@ private struct SetupPage: View {
     }
 
     private var lichess: some View {
-        SetupPanel(title: "Lichess", text: model.lichessProblem ?? "Speichert deine beendeten Partien in deinem Konto dort und bringt dich online mit anderen zusammen.") {
-            if let name = model.settings.lichessName {
+        SetupPanel(title: "Lichess", text: model.lichess.problem?.text ?? "Speichert deine beendeten Partien in deinem Konto dort und bringt dich online mit anderen zusammen.") {
+            if let name = model.lichess.name {
                 Text("Angemeldet als \(name)").fixedSize(horizontal: false, vertical: true)
             } else {
-                Button(model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
+                Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
                     .buttonStyle(.compact)
-                    .disabled(model.isSigningIn)
+                    .disabled(model.lichess.isSigningIn)
             }
         }
     }

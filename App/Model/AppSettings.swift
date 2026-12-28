@@ -56,94 +56,121 @@ enum Appearance: String, CaseIterable, Codable {
 }
 
 /// Einstellungen des Nutzers. Zugangsdaten liegen nicht hier, sondern in der Keychain.
-@MainActor @Observable
-final class AppSettings {
+/// Wer eine ergänzt, nennt hier Schlüssel und Vorgabe, mehr braucht es nicht.
+@MainActor
+final class AppSettings: Observable {
     /// Bevorzugte Engine samt Maia-Modell, dazu die zuletzt gespielte Stärke.
-    var opponentChoice: OpponentChoice { didSet { store(opponentChoice, "game.opponentChoice") } }
+    /// Die Vorgabe ist für Gelegenheitsspieler und passt zu „Ab und zu“ in der Einführung.
+    @Setting("game.opponentChoice") var opponentChoice = OpponentChoice(.maia(.small, elo: 1200))
     var opponent: OpponentConfig {
         get { opponentChoice.config }
         set { opponentChoice = OpponentChoice(newValue) }
     }
     /// Wie du online zuletzt zu deinem Gegner gekommen bist.
-    var onlineWay: OnlineWay { didSet { store(onlineWay, "online.way") } }
+    @Setting("online.way") var onlineWay = OnlineWay.name
     /// Zuletzt herausgefordert.
-    var friendName: String { didSet { store(friendName, "online.friend") } }
+    @Setting("online.friend") var friendName = ""
     /// Farbe gegen einen Freund, bei der Suche lost Lichess immer.
-    var onlineSide: SideChoice { didSet { store(onlineSide, "online.side") } }
+    @Setting("online.side") var onlineSide = SideChoice.random
     /// Online gibt es immer eine Bedenkzeit, deshalb getrennt von `timeControl`.
-    var onlineTimeControl: TimeControl { didSet { store(onlineTimeControl, "online.timeControl") } }
-    var playsRated: Bool { didSet { store(playsRated, "online.rated") } }
+    @Setting("online.timeControl") var onlineTimeControl = TimeControl.onlineStandard
+    @Setting("online.rated") var playsRated = false
     /// Farbe gegen den Computer.
-    var side: SideChoice { didSet { store(side, "game.side") } }
+    @Setting("game.side") var side = SideChoice.alternating
     /// Zu zweit am selben Brett: dein Name, der deines Mitspielers und deine Farbe.
-    var ownName: String { didSet { store(ownName, "two.ownName") } }
-    var partnerName: String { didSet { store(partnerName, "two.partnerName") } }
-    var sideForTwo: Side { didSet { store(sideForTwo, "two.side") } }
-    var opponentPace: OpponentPace { didSet { store(opponentPace, "game.pace") } }
+    @Setting("two.ownName") var ownName = ""
+    @Setting("two.partnerName") var partnerName = ""
+    @Setting("two.side") var sideForTwo = Side.white
+    @Setting("game.pace") var opponentPace = OpponentPace.natural
     /// Schachuhr für neue Partien, `nil` ohne Limit.
-    var timeControl: TimeControl? { didSet { store(timeControl, "game.timeControl") } }
-    var showsLegalTargets: Bool { didSet { store(showsLegalTargets, "board.legalTargets") } }
+    @Setting("game.timeControl") var timeControl: TimeControl? = nil
+    @Setting("board.legalTargets") var showsLegalTargets = false
     /// Auswertung springt von Highlight zu Highlight statt von Zug zu Zug.
-    var highlightsOnly: Bool { didSet { store(highlightsOnly, "review.highlightsOnly") } }
-    var blinksOpponentMove: Bool { didSet { store(blinksOpponentMove, "board.blink") } }
-    var playsBoardTones: Bool { didSet { store(playsBoardTones, "board.tones") } }
+    @Setting("review.highlightsOnly") var highlightsOnly = true
+    @Setting("board.blink") var blinksOpponentMove = false
+    @Setting("board.tones") var playsBoardTones = false
     /// Gegnerzüge und Coach, solange ein Brett verbunden ist.
-    var readsAloud: Bool { didSet { store(readsAloud, "board.readAloud") } }
+    @Setting("board.readAloud") var readsAloud = false
     /// Partien, die nach dem Laden auf dem Brett geblieben sind.
-    var keptOnBoard: Int { didSet { store(keptOnBoard, "board.keptGames") } }
-    var remembersBoard: Bool { didSet { store(remembersBoard, "board.remember") } }
-    var uploadsToLichess: Bool { didSet { store(uploadsToLichess, "lichess.upload") } }
-    var lichessName: String? { didSet { store(lichessName, "lichess.name") } }
-    var appearance: Appearance { didSet { store(appearance, "app.appearance") } }
+    @Setting("board.keptGames") var keptOnBoard = 0
+    @Setting("board.remember") var remembersBoard = false
+    @Setting("lichess.upload") var uploadsToLichess = true
+    @Setting("app.appearance") var appearance = Appearance.dark
     /// Meldet sich nach schwachen Zügen von selbst.
-    var liveCoach: Bool { didSet { store(liveCoach, "coach.live") } }
+    @Setting("coach.live") var liveCoach = true
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
-    var coachForTwo: CoachAudience { didSet { store(coachForTwo, "coach.two") } }
-    var hasSeenIntro: Bool { didSet { store(hasSeenIntro, "app.introSeen") } }
+    @Setting("coach.two") var coachForTwo = CoachAudience.nobody
+    @Setting("app.introSeen") var hasSeenIntro = false
     /// Der Hinweis auf die große Uhr kommt nur in der ersten Partie mit Bedenkzeit.
-    var hasSeenClockHint: Bool { didSet { store(hasSeenClockHint, "app.clockHintSeen") } }
+    @Setting("app.clockHintSeen") var hasSeenClockHint = false
 
-    @ObservationIgnored private let defaults: UserDefaults
+    /// Was das Brett während der Partie zeigt und wann es tönt.
+    var boardOptions: BoardOptions {
+        BoardOptions(showsLegalTargets: showsLegalTargets, blinksOpponentMove: blinksOpponentMove, playsTones: playsBoardTones)
+    }
+
+    fileprivate let defaults: UserDefaults
+    fileprivate let registrar = ObservationRegistrar()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        func read<T: Decodable>(_ key: String, _ fallback: T) -> T {
-            defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? fallback
-        }
-        // Vorgabe für Gelegenheitsspieler, passt zu „Ab und zu“ in der Einführung. Früher lag hier nur der letzte Gegner. Daraus gilt die Stärke weiter, eine Vorliebe für Stockfish war das nicht.
-        var earlier = OpponentChoice(read("game.opponent", .maia(.small, elo: 1200)))
-        earlier.engine = .maia
-        opponentChoice = read("game.opponentChoice", earlier)
-        // Früher gab es nur die Suche und Namen.
-        onlineWay = read("online.way", read("online.strangers", false) ? .seek : .name)
-        friendName = read("online.friend", "")
-        onlineSide = read("online.side", .random)
-        onlineTimeControl = read("online.timeControl", .onlineStandard)
-        playsRated = read("online.rated", false)
-        side = read("game.side", .alternating)
-        ownName = read("two.ownName", "")
-        partnerName = read("two.partnerName", "")
-        sideForTwo = read("two.side", .white)
-        opponentPace = read("game.pace", .natural)
-        timeControl = read("game.timeControl", nil)
-        showsLegalTargets = read("board.legalTargets", false)
-        highlightsOnly = read("review.highlightsOnly", true)
-        blinksOpponentMove = read("board.blink", false)
-        playsBoardTones = read("board.tones", false)
-        readsAloud = read("board.readAloud", false)
-        keptOnBoard = read("board.keptGames", 0)
-        remembersBoard = read("board.remember", false)
-        uploadsToLichess = read("lichess.upload", true)
-        lichessName = read("lichess.name", nil)
-        appearance = read("app.appearance", .dark)
-        liveCoach = read("coach.live", true)
-        // Früher gab es nur an und aus.
-        coachForTwo = read("coach.two", read("coach.live.two", false) ? .both : .nobody)
-        hasSeenIntro = read("app.introSeen", false)
-        hasSeenClockHint = read("app.clockHintSeen", false)
+        adoptEarlierSettings()
     }
 
-    private func store<T: Encodable>(_ value: T, _ key: String) {
-        defaults.set(try? JSONEncoder().encode(value), forKey: key)
+    /// Übernimmt, was frühere Fassungen unter anderen Schlüsseln abgelegt haben.
+    private func adoptEarlierSettings() {
+        // Aus dem letzten Gegner gilt die Stärke weiter, eine Vorliebe für Stockfish war das nicht.
+        if !isStored("game.opponentChoice"), let opponent: OpponentConfig = read("game.opponent") {
+            var choice = OpponentChoice(opponent)
+            choice.engine = .maia
+            opponentChoice = choice
+        }
+        // Früher gab es nur die Suche und Namen.
+        if !isStored("online.way"), read("online.strangers") == true { onlineWay = .seek }
+        // Früher gab es nur an und aus.
+        if !isStored("coach.two"), read("coach.live.two") == true { coachForTwo = .both }
+    }
+
+    private func isStored(_ key: String) -> Bool { defaults.data(forKey: key) != nil }
+
+    fileprivate func read<T: Decodable>(_ key: String) -> T? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+}
+
+/// Eine Einstellung mit Schlüssel und Vorgabe. Der Wert liegt nur in `UserDefaults`, SwiftUI erfährt von jeder Änderung.
+/// `@Observable` verträgt keine Property Wrapper, deshalb meldet dieser hier selbst.
+@propertyWrapper
+struct Setting<Value: Codable> {
+    private let key: String
+    private let fallback: Value
+
+    init(wrappedValue: Value, _ key: String) {
+        self.key = key
+        fallback = wrappedValue
+    }
+
+    @available(*, unavailable, message: "Nur in AppSettings verwendbar")
+    var wrappedValue: Value {
+        get { fallback }
+        set {}
+    }
+
+    @MainActor
+    static subscript(
+        _enclosingInstance settings: AppSettings,
+        wrapped value: ReferenceWritableKeyPath<AppSettings, Value>,
+        storage setting: ReferenceWritableKeyPath<AppSettings, Setting>
+    ) -> Value {
+        get {
+            settings.registrar.access(settings, keyPath: value)
+            let setting = settings[keyPath: setting]
+            return settings.read(setting.key) ?? setting.fallback
+        }
+        set {
+            settings.registrar.withMutation(of: settings, keyPath: value) {
+                settings.defaults.set(try? JSONEncoder().encode(newValue), forKey: settings[keyPath: setting].key)
+            }
+        }
     }
 }

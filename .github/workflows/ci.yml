@@ -1,9 +1,12 @@
 name: Prüfung
 
 on:
+  # Reine Dokumentänderungen brauchen keinen Mac.
   push:
     branches: [main]
+    paths-ignore: ["**.md"]
   pull_request:
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 permissions:
@@ -74,9 +77,7 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-            -skip-testing:CompanionUITests/CompanionUITests/testMotion \
-            -skip-testing:CompanionUITests/CompanionUITests/testExerciseMotion \
-            -skip-testing:CompanionUITests/CompanionUITests/testIntroMotion \
+            -skip-testing:CompanionUITests/MotionTests \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
         if: always() && hashFiles('Result.xcresult/**') != ''
@@ -91,13 +92,13 @@ jobs:
             xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/$2.mp4" & recorder=$!
             xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
               -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-              -only-testing:"CompanionUITests/CompanionUITests/$1" | grep -E "error:|Test Case|EXECUTE" || status=$?
+              -only-testing:"CompanionUITests/$1" | grep -E "error:|Test Case|EXECUTE" || status=$?
             kill -INT $recorder; wait $recorder || true
           }
-          film testMotion bewegungen
-          film testExerciseMotion aufgabe
-          film testIntroMotion einfuehrung
-          film testLiveCoach live-coach
+          film MotionTests/testMotion bewegungen
+          film MotionTests/testExerciseMotion aufgabe
+          film MotionTests/testIntroMotion einfuehrung
+          film PlayTests/testLiveCoach live-coach
           exit $status
       - uses: actions/upload-artifact@v4
         if: always()
@@ -105,6 +106,8 @@ jobs:
           name: screenshots
           path: Screenshots
       - name: Release für echte Geräte
+        # Ein wackliger UI-Test soll nicht verdecken, ob die App für echte Geräte baut.
+        if: always() && steps.build.outcome == 'success'
         run: |
           set -o pipefail
           xcodebuild build -project ChessnutCompanion.xcodeproj -scheme Companion -configuration Release \

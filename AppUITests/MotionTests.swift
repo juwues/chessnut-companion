@@ -1,0 +1,103 @@
+import XCTest
+
+/// Nur für Filme. Läuft einzeln und mit laufender Aufnahme.
+@MainActor
+final class MotionTests: UITestCase {
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Seitenwechsel mit Knöpfen in der Kopfleiste, dann der Rundgang mit dem Coach.
+    func testMotion() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        openReview(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        openReview(app)
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        let next = app.buttons["Nächstes Highlight"], back = app.buttons["Zurück"], card = app.buttons["karte"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        for button in [next, next, back, card, next, back] {
+            sleep(2)
+            button.tap()
+        }
+        let better = app.buttons["Was wäre besser gewesen?"]
+        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
+        // Vielleicht lag die einzige kleine Verbesserung schon davor, das kann von Auswertung zu Auswertung wechseln.
+        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && back.isEnabled { back.tap() }
+        better.tap()
+        sleep(2)
+        // Eine Frage, deren Antwort erst geladen wird: denkende Blase, dann Text.
+        let point = app.buttons["Worauf kommt es jetzt an?"]
+        if next.exists { next.tap(); sleep(2) }
+        // Unter der Leiste gilt die Frage noch als antippbar, der Tipp träfe aber „Zum Abschluss“.
+        if point.exists, point.frame.maxY < back.frame.minY { point.tap(); sleep(3) }
+        while next.exists { next.tap(); sleep(2) }
+        app.buttons["Zum Abschluss"].tap()
+        sleep(1)
+        app.buttons["Fertig"].tap()
+        sleep(1)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        sleep(1)
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        XCTAssertTrue(button(app, "Partie auswerten").waitForExistence(timeout: 5))
+        sleep(1)
+        button(app, "Partie auswerten").tap()
+        sleep(2)
+    }
+
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Aufgabe öffnen, Fehlversuch, Hinweis, lösen, nächste Aufgabe, Lösung zeigen lassen.
+    func testExerciseMotion() throws {
+        let app = launch("-falle")
+        openReview(app)
+        app.buttons["Mit dem Coach durchgehen"].tap()
+        let solution = app.buttons["Zeig die Lösung"], again = app.buttons["Noch ein Versuch"]
+        goToExercise(app)
+        sleep(3)
+        tapSquare(app, "f3")
+        tapSquare(app, "d4")
+        XCTAssertTrue(again.waitForExistence(timeout: 30))
+        sleep(2)
+        // Ein Tipp aufs Brett genügt für den nächsten Versuch.
+        tapSquare(app, "d4")
+        sleep(2)
+        app.buttons["Gib mir einen Tipp"].tap()
+        sleep(2)
+        let pawn = app.descendants(matching: .any)["feld-d3"], target = app.descendants(matching: .any)["feld-e4"]
+        pawn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        let flaw = app.buttons["Was ging bei meinem Zug schief?"]
+        XCTAssertTrue(flaw.waitForExistence(timeout: 30))
+        sleep(2)
+        if flaw.isHittable { flaw.tap() }
+        sleep(2)
+        goToExercise(app)
+        sleep(3)
+        solution.tap()
+        sleep(3)
+    }
+
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: die ganze Einführung im Lesetempo.
+    func testIntroMotion() throws {
+        let app = launch("-einfuehrung")
+        XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
+        // Nach dem Start ruckelt der Rechner noch, sonst fehlt die erste Seite im Film.
+        sleep(4)
+        for index in 0..<5 {
+            sleep(4)
+            if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
+        }
+        sleep(2)
+        app.buttons["Brett verbinden"].tap()
+        sleep(2)
+        button(app, "Regelmäßig").tap()
+        sleep(2)
+        app.swipeUp(velocity: .slow)
+        sleep(3)
+        app.swipeUp(velocity: .slow)
+        sleep(2)
+        try finishIntro(app)
+        sleep(2)
+    }
+}

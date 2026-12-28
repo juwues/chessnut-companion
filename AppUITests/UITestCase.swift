@@ -1,0 +1,120 @@
+import XCTest
+
+/// Start der App und Handgriffe, die mehrere Bereiche brauchen. Läuft gegen echte Engines, aber simuliertes Brett (siehe App/Demo/Demo.swift).
+@MainActor
+class UITestCase: XCTestCase {
+    override func setUp() async throws { continueAfterFailure = false }
+
+    override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
+
+    func launch(_ arguments: String...) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
+        app.launch()
+        return app
+    }
+
+    func shoot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// Bilder dicht hintereinander, um Übergänge zu beurteilen.
+    func burst(_ name: String) {
+        for step in 1...8 { shoot("\(name)-\(step)") }
+    }
+
+    func button(_ app: XCUIApplication, _ start: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    func tapSquare(_ app: XCUIApplication, _ name: String) {
+        app.descendants(matching: .any)["feld-\(name)"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    func waitForPiece(_ app: XCUIApplication, _ square: String, _ piece: String, timeout: TimeInterval = 5) {
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "feld-\(square)", piece)).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: timeout), "\(piece) steht nicht auf \(square)")
+    }
+
+    func waitForStatus(_ app: XCUIApplication, _ text: String, timeout: TimeInterval = 60) {
+        // Gibt der Computer Schach, steht das vor „dein Zug“.
+        let labels = text == "Dein Zug" ? [text, "Schach, dein Zug"] : [text]
+        let status = app.staticTexts.matching(NSPredicate(format: "identifier == 'status' AND label IN %@", labels)).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: timeout), "Status „\(text)“ kam nicht")
+    }
+
+    func play(_ app: XCUIApplication, _ from: String, _ to: String, _ piece: String) {
+        tapSquare(app, from)
+        tapSquare(app, to)
+        waitForPiece(app, to, piece)
+    }
+
+    /// Rollt nach oben, bis das Element ganz zu sehen ist. Ganz unten gehört der Rand dem System: Dort gilt ein Element, das nur
+    /// ein Stück hervorschaut, schon als antippbar, der Tipp ginge aber ins Leere.
+    func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 4, velocity: XCUIGestureVelocity = .default) {
+        for _ in 0..<swipes where !element.exists || !element.isHittable || element.frame.maxY > app.frame.maxY - 40 {
+            app.swipeUp(velocity: velocity)
+        }
+    }
+
+    func openOnline(_ app: XCUIApplication) {
+        let online = app.buttons["Online"]
+        XCTAssertTrue(online.waitForExistence(timeout: 20))
+        for _ in 0..<3 where online.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        online.tap()
+        XCTAssertTrue(app.navigationBars["Online"].waitForExistence(timeout: 5))
+    }
+
+    func openReview(_ app: XCUIApplication) {
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Hobbyspieler' AND label CONTAINS 'Elo 1500' AND label CONTAINS 'Verloren'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
+        // Ganz unten gehört der Rand dem System, ein Tipp auf eine halb sichtbare Zeile ginge ins Leere.
+        for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        row.tap()
+        let guided = app.buttons["Mit dem Coach durchgehen"]
+        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: guided)
+        wait(for: [ready], timeout: 180)
+        sleep(1)
+    }
+
+    /// Vor und zwischen den Fehlern kann eine kleine Verbesserung liegen, das kann von Auswertung zu Auswertung wechseln.
+    func goToExercise(_ app: XCUIApplication) {
+        let solution = app.buttons["Zeig die Lösung"]
+        for _ in 0..<3 where !solution.waitForExistence(timeout: 3) { app.buttons["Nächstes Highlight"].tap() }
+        XCTAssertTrue(solution.exists)
+    }
+
+    func openSettingsPage(_ app: XCUIApplication, _ title: String) {
+        // Beim Brett steht der Status mit in der Zeile.
+        let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        reveal(row, in: app)
+        row.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+    }
+
+    func finishIntro(_ app: XCUIApplication) throws {
+        try mainFinish(app).tap()
+        XCTAssertTrue(app.staticTexts["Richte es dir ein"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
+    }
+
+    /// „Fertig“ steht auf der letzten Seite zweimal, oben rechts klein und unten als Hauptknopf.
+    func mainFinish(_ app: XCUIApplication) throws -> XCUIElement {
+        try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == %@", "Fertig")).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY })
+    }
+
+    func loadGames(_ app: XCUIApplication, from source: String, shot: String? = nil) {
+        app.buttons["Partien laden"].tap()
+        XCTAssertTrue(app.buttons[source].waitForExistence(timeout: 5))
+        if let shot {
+            sleep(1)
+            shoot(shot)
+        }
+        app.buttons[source].tap()
+    }
+}

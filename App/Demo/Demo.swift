@@ -5,6 +5,7 @@ import ChessDomain
 import Coach
 import EngineKit
 import Foundation
+import LichessKit
 import PlaySession
 import Synchronization
 
@@ -55,7 +56,6 @@ struct Demo {
         let settings = AppSettings(defaults: defaults)
         settings.remembersBoard = (!boardMoves.isEmpty || hasStoredGames) && !isDisconnected
         settings.hasSeenIntro = !showsIntro
-        if lichess != nil { settings.lichessName = DemoLichess.userName }
         if isLight { settings.appearance = .light }
         let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [], searchTime: isDisconnected ? .seconds(8) : .zero)
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -64,9 +64,11 @@ struct Demo {
             try? FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
             try? Data("kaputt".utf8).write(to: games.appending(path: "kaputt.json"))
         }
+        let lichessHTTP: any HTTPClient & HTTPLineClient = if let lichess { lichess } else { URLSessionHTTPClient() }
         let model = AppModel(settings: settings, board: board, directory: folder,
                              coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
-                             coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil), lichess: lichess, speech: SilentSpeech())
+                             coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil),
+                             lichessStore: DemoSignIn(isSignedIn: lichess != nil), lichessHTTP: lichessHTTP, speech: SilentSpeech())
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
@@ -170,6 +172,17 @@ private final class DemoSecrets: CoachSecretStore {
     init(_ secrets: [CoachAccess: String]) { self.secrets = Mutex(secrets) }
     func secret(for access: CoachAccess) -> String? { secrets.withLock { $0[access] } }
     func setSecret(_ secret: String?, for access: CoachAccess) throws { secrets.withLock { $0[access] = secret } }
+}
+
+private final class DemoSignIn: LichessCredentialStore {
+    private var credentials: LichessCredentials?
+    init(isSignedIn: Bool) {
+        guard isSignedIn else { return }
+        let token = LichessToken(accessToken: "demo", expiresAt: .distantFuture, scopes: [LichessOAuth.playScope])
+        credentials = LichessCredentials(name: DemoLichess.userName, token: token)
+    }
+    func load() -> LichessCredentials? { credentials }
+    func save(_ credentials: LichessCredentials?) throws { self.credentials = credentials }
 }
 
 /// Die Funktion hinter dem Einladungscode, soweit das Verbinden sie braucht. Gültig ist nur „springer“.

@@ -1,4 +1,3 @@
-import Analysis
 import ChessDomain
 import Coach
 import EngineKit
@@ -38,9 +37,9 @@ public final class GameSession: Identifiable {
     public private(set) var clock: GameClock
     /// Von Hand angehalten. Der nächste Zug lässt die Uhr weiterlaufen.
     public private(set) var isClockHeld = false
-    public private(set) var talk: CoachTalk? { didSet { if talk != oldValue { board?.advise(talk?.solution) } } }
+    public var talk: CoachTalk? { coach?.talk }
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
-    public private(set) var hintFailed = false
+    public var hintFailed: Bool { coach?.hintFailed ?? false }
 
     /// Verbindung zu Lichess, nur bei Online-Partien.
     public let online: OnlinePlay?
@@ -51,36 +50,27 @@ public final class GameSession: Identifiable {
     public var playerSide: Side { record.playerSide }
     /// Zwei Menschen am selben Brett. Kann sich durch eine Übergabe mitten in der Partie ändern.
     public var isTwoPlayer: Bool { record.isTwoPlayer }
-    public var canTakeBack: Bool { online == nil && phase != .settingUp && !game.isOver && game.moves.contains { record.isHuman($0.side) } }
-    public var canHandOver: Bool { online == nil && phase != .settingUp && !game.isOver }
+    public var canTakeBack: Bool { mode.allowsTakeBack && phase != .settingUp && !game.isOver && game.moves.contains { record.isHuman($0.side) } }
+    public var canHandOver: Bool { mode.allowsHandover && phase != .settingUp && !game.isOver }
 
     /// Solange nicht beide gezogen haben, lässt sich eine Online-Partie folgenlos abbrechen.
-    public var canAbort: Bool { online != nil && phase != .connecting && !isEnded && game.moves.count < 2 }
+    public var canAbort: Bool { mode.allowsAbort && phase != .connecting && !isEnded && game.moves.count < 2 }
     /// Zu Ende gespielt oder abgebrochen.
     public var isEnded: Bool { game.isOver || phase == .aborted }
 
     public func name(of side: Side) -> String { record.name(of: side) }
 
     private let opponent: any MoveProvider
-    private let analyzer: (any PositionAnalyzer)?
-    /// Hilft nur dort nach, wo `LocalCoach` nichts Konkretes weiß.
-    private let coach: (any ChessCoach)?
+    /// `nil`, wo Hilfe verboten ist oder die Engine dafür fehlt.
+    private let coach: GameCoach?
     private let isLiveCoachOn: @MainActor (GameRecord, Side) -> Bool
     private let nudgePatience: Duration
-    private let coachPatience: Duration
     private let board: BoardHub?
     private let thinkTime: ThinkTime
     private let onChange: @MainActor (GameChange) -> Void
     @ObservationIgnored private var thinking: Task<Void, Never>?
-    @ObservationIgnored private var talking: Task<Void, Never>?
-    @ObservationIgnored private var isRefining = false
-    @ObservationIgnored private var knownOutage: CoachError?
     @ObservationIgnored private var isInBackground = false
     @ObservationIgnored private var expiry: Task<Void, Never>?
-    @ObservationIgnored private var evaluations: [(position: EnginePosition, task: Task<PositionEvaluation?, Never>)] = []
-    @ObservationIgnored private var mistake: (facts: MoveFacts, isConcrete: Bool)?
-    /// Züge, zu denen der Coach schon etwas gesagt hat. Wer sie trotzdem spielt, hat sich entschieden.
-    @ObservationIgnored private var excused: Set<EnginePosition> = []
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
@@ -97,18 +87,17 @@ public final class GameSession: Identifiable {
         clock = record.clock ?? GameClock()
         self.opponent = opponent
         self.online = online
-        let isOnline = record.online != nil
-        self.analyzer = isOnline ? nil : analyzer
-        self.coach = isOnline ? nil : coach
+        self.coach = record.mode.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience) } : nil
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
-        self.coachPatience = coachPatience
         self.board = board
         self.thinkTime = thinkTime
         self.onChange = onChange
+        self.coach?.onAdvice = { [weak board] in board?.advise($0) }
     }
 
-    public var hasCoach: Bool { analyzer != nil }
+    private var mode: GameMode { record.mode }
+    public var hasCoach: Bool { coach != nil }
 
     /// Beginnt oder setzt fort. Zieht die Engine zuerst, denkt sie sofort los.
     public func start() {
@@ -118,7 +107,7 @@ public final class GameSession: Identifiable {
             change { _ in }
         }
         // Online ist ein Zug bei Lichess schon gesendet, zurück geht er nur, wenn der Gegner zustimmt.
-        let onTakeBack = online == nil ? { [weak self] () -> Void in self?.takeBack() } : nil
+        let onTakeBack = mode.allowsTakeBack ? { [weak self] () -> Void in self?.takeBack() } : nil
         board?.attach(game, playerSide: boardSide, onSetup: { [weak self] in self?.setUpBoard($0) }, onTakeBack: onTakeBack) { [weak self] move in
             self?.play(move)
         }
@@ -129,9 +118,9 @@ public final class GameSession: Identifiable {
     private func setUpBoard(_ isNeeded: Bool) {
         guard isNeeded else { return finishSetup() }
         // Online läuft die Uhr weiter, deshalb hält das Aufbauen dort niemanden auf.
-        guard online == nil, !isEnded, phase != .settingUp else { return }
+        guard mode.isClockLocal, !isEnded, phase != .settingUp else { return }
         thinking?.cancel()
-        endTalk()
+        coach?.end()
         phase = .settingUp
     }
 
@@ -144,9 +133,7 @@ public final class GameSession: Identifiable {
     /// Hält Engine und Brett an, die Partie bleibt gespeichert.
     public func pause() {
         thinking?.cancel()
-        endTalk()
-        evaluations.forEach { $0.task.cancel() }
-        evaluations = []
+        coach?.stop()
         board?.detach()
         online?.disconnect()
         stopClock()
@@ -158,7 +145,7 @@ public final class GameSession: Identifiable {
     public func play(_ move: ChessMove) -> Bool {
         let before = game
         guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
-        endTalk()
+        coach?.end()
         if let online { online.send(move, ply: before.moves.count) } else { finishClockMove() }
         changed(since: before)
         return true
@@ -169,7 +156,7 @@ public final class GameSession: Identifiable {
         thinking?.cancel()
         // Bis wieder ein Mensch am Zug ist: zu zweit ein Halbzug, gegen den Computer auch dessen Antwort.
         repeat { game.undo() } while !record.isHuman(game.sideToMove)
-        endTalk()
+        coach?.end()
         changed()
     }
 
@@ -180,15 +167,15 @@ public final class GameSession: Identifiable {
         guard !game.isOver, record.isHuman(side) else { return }
         thinking?.cancel()
         game.resign(side)
-        endTalk()
+        coach?.end()
         changed()
     }
 
     /// Remis können nur zwei Menschen vereinbaren.
     public func agreeDraw() {
-        guard !game.isOver, isTwoPlayer else { return }
+        guard !game.isOver, mode.allowsAgreedDraw else { return }
         game.agreeDraw()
-        endTalk()
+        coach?.end()
         changed()
     }
 
@@ -209,7 +196,7 @@ public final class GameSession: Identifiable {
     }
 
     private func handedOver() {
-        endTalk()
+        coach?.end()
         advance()
         board?.update(game, playerSide: boardSide)
     }
@@ -250,7 +237,7 @@ public final class GameSession: Identifiable {
     // MARK: - Uhr
 
     public func holdClock() {
-        guard online == nil else { return }
+        guard mode.isClockLocal else { return }
         isClockHeld = true
         updateClock()
     }
@@ -288,7 +275,7 @@ public final class GameSession: Identifiable {
         clock.run(clockSide, now: .now)
         expiry?.cancel()
         // Über die Zeit entscheidet online Lichess.
-        guard online == nil, let deadline = clock.deadline else { return }
+        guard mode.isClockLocal, let deadline = clock.deadline else { return }
         expiry = Task { [weak self] in
             try? await Task.sleep(until: deadline, clock: .continuous)
             if !Task.isCancelled { self?.checkTime() }
@@ -311,61 +298,18 @@ public final class GameSession: Identifiable {
         thinking?.cancel()
         stopClock()
         game.loseOnTime(side)
-        endTalk()
+        coach?.end()
         changed()
     }
 
     // MARK: - Coach
 
     public func requestHint() {
-        guard analyzer != nil, phase == .playerToMove else { return }
-        endTalk()
-        let game = game, side = game.sideToMove, elo = record.referenceElo
-        talk = CoachTalk(kind: .hint, side: side, ply: game.moves.count, teaser: nil, isOpen: true, messages: [], isWaiting: true, upcoming: [])
-        talking = Task { [weak self] in
-            guard let evaluation = await self?.evaluation(of: game), !Task.isCancelled else {
-                if !Task.isCancelled { self?.failHint() }
-                return
-            }
-            let local = LocalCoach.hints(for: game, evaluation: evaluation)
-            // Die Frage ist sofort da. Während der Spieler darüber nachdenkt, entsteht der Rest.
-            self?.talk?.upcoming = [local.set.question, local.set.idea, local.set.solution]
-            self?.talk?.reveal()
-            guard !local.isConcrete, let coach = self?.coach else { return }
-            self?.isRefining = true
-            do {
-                let refined = try await coach.hints(following: local.set.question, for: game, evaluation: evaluation, player: side, playerElo: elo)
-                guard !Task.isCancelled else { return }
-                self?.talk?.upcoming = [refined.idea, refined.solution]
-            } catch {
-                guard !Task.isCancelled else { return }
-                self?.explainOutage(error)
-            }
-            self?.finishRefining()
-        }
+        guard phase == .playerToMove else { return }
+        coach?.hint(for: game, elo: record.referenceElo)
     }
 
-    /// Klappt die nächste, meist schon vorgeladene Nachricht auf.
-    public func showNext() {
-        guard let talk, talk.next != nil else { return }
-        guard talk.kind == .hint, isRefining else {
-            // Der bessere Zug steht fest; eine noch ausstehende Erklärung davor wäre jetzt fehl am Platz.
-            talking?.cancel()
-            self.talk?.reveal()
-            return
-        }
-        guard !talk.isWaiting else { return }
-        self.talk?.isWaiting = true
-        let request = talking
-        talking = Task { [weak self, coachPatience] in
-            await withTaskCancellationHandler {
-                try? await Task.sleep(for: coachPatience)
-            } onCancel: { request?.cancel() }
-            guard !Task.isCancelled, let self, self.isRefining else { return }
-            request?.cancel()
-            self.finishRefining()
-        }
-    }
+    public func showNext() { coach?.showNext() }
 
     /// Öffnet die Meldung des Live-Coachs. Der Gegner wartet, bis sie geschlossen ist.
     public func openTalk() {
@@ -374,114 +318,22 @@ public final class GameSession: Identifiable {
             thinking?.cancel()
             opponentPause = nil
         }
-        self.talk?.isOpen = true
-        self.talk?.reveal()
-        guard let mistake, !mistake.isConcrete, let coach else { return }
-        self.talk?.isWaiting = true
-        let facts = mistake.facts, elo = record.referenceElo
-        talking = Task { [weak self] in
-            do {
-                let message = try await coach.explain(facts, playerElo: elo)
-                guard !Task.isCancelled else { return }
-                self?.talk?.messages.append(message)
-            } catch {
-                guard !Task.isCancelled else { return }
-                self?.explainOutage(error)
-            }
-            self?.talk?.isWaiting = false
-        }
+        coach?.open(elo: record.referenceElo)
     }
 
     public func closeTalk() {
-        endTalk()
+        coach?.end()
         if phase == .coachInterrupts { letOpponentMove() }
     }
 
     /// Stellung und Zeichnung, von denen der Coach gerade spricht. `nil`, sobald die Partie weitergegangen ist.
-    public var coachBoard: (placement: Placement, annotation: BoardAnnotation)? {
-        guard let talk, talk.isOpen, talk.ply == game.moves.count else { return nil }
-        let annotation = talk.messages.last { $0.annotation != .none }?.annotation ?? .none
-        // Der bessere Zug lässt sich nur dort zeigen, wo er möglich war.
-        let isEarlier = talk.kind == .mistake && talk.upcoming.isEmpty
-        return (isEarlier ? Placement(fen: game.fen(atPly: talk.ply - 1)) ?? game.placement : game.placement, annotation)
-    }
+    public var coachBoard: (placement: Placement, annotation: BoardAnnotation)? { coach?.board(for: game) }
 
-    private func finishRefining() {
-        isRefining = false
-        if talk?.isWaiting == true { talk?.reveal() }
-    }
-
-    /// Einmal je Partie und Grund genügt, sonst stünde der Satz unter jedem Tipp.
-    private func explainOutage(_ error: any Error) {
-        guard let error = error as? CoachError, error.isOutage, error != knownOutage else { return }
-        knownOutage = error
-        talk?.outage = error
-    }
-
-    private func failHint() {
-        talk = nil
-        hintFailed = true
-    }
-
-    private func endTalk() {
-        talking?.cancel()
-        isRefining = false
-        talk = nil
-        mistake = nil
-        hintFailed = false
-    }
-
-    /// Jede Stellung wird höchstens einmal geprüft: für den Tipp, für den Live-Coach und nach dem Zurücknehmen.
-    private func evaluation(of game: ChessGame) async -> PositionEvaluation? {
-        guard let analyzer else { return nil }
-        let position = EnginePosition(game)
-        if let known = evaluations.first(where: { $0.position == position }) { return await known.task.value }
-        let task = Task { try? await analyzer.evaluate(position, limit: GameReviewer.defaultLimit, multiPV: 3) }
-        evaluations.append((position, task))
-        if evaluations.count > 4 { evaluations.removeFirst().task.cancel() }
-        let result = await task.value
-        if result == nil { evaluations.removeAll { $0.position == position } }
-        return result
-    }
-
-    /// Prüft den Zug zwischen beiden Stellungen. `nil`, wenn es nichts zu sagen gibt.
-    private func findMistake(from before: ChessGame, to after: ChessGame) async -> (facts: MoveFacts, talk: LocalCoach.MistakeTalk)? {
-        guard let move = after.lastMove?.move, !excused.contains(EnginePosition(after)),
-              let prior = await evaluation(of: before), let best = prior.best, best.pv.first != move.uci else { return nil }
-        let score: Score, reply: [String]
-        if let line = prior.lines.first(where: { $0.pv.first == move.uci }) {
-            // Der Zug war unter den geprüften Varianten, eine zweite Suche ist unnötig.
-            (score, reply) = (line.score, Array(line.pv.dropFirst()))
-        } else {
-            guard !Task.isCancelled, let answer = await evaluation(of: after)?.best else { return nil }
-            (score, reply) = (answer.score.negated, answer.pv)
-        }
-        guard let facts = MoveFacts(before: before, move: move, scoreBefore: best.score, scoreAfter: score,
-                                    best: best.pv.compactMap(ChessMove.init(uci:)), reply: reply.compactMap(ChessMove.init(uci:))),
-              facts.deservesNudge else { return nil }
-        return (facts, LocalCoach.mistake(facts))
-    }
-
-    private func announce(_ facts: MoveFacts, _ found: LocalCoach.MistakeTalk) {
-        excused.insert(EnginePosition(game))
-        mistake = (facts, found.isConcrete)
-        talk = CoachTalk(kind: .mistake, side: facts.side, ply: game.moves.count, teaser: found.teaser, isOpen: false, messages: [],
-                         isWaiting: false, upcoming: [found.problem, found.better])
-    }
-
-    /// Zu zweit hält der Coach niemanden auf. Zieht der andere schneller, fällt die Meldung weg.
-    private func comment(since before: ChessGame) {
-        talking = Task { [weak self, game] in
-            guard let mistake = await self?.findMistake(from: before, to: game), !Task.isCancelled else { return }
-            self?.announce(mistake.facts, mistake.talk)
-        }
-    }
-
-    private func interrupt(_ facts: MoveFacts, _ found: LocalCoach.MistakeTalk) {
+    private func interrupt(with mistake: GameCoach.Mistake) {
         phase = .coachInterrupts
         let now = ContinuousClock.now
         opponentPause = now..<now + nudgePatience
-        announce(facts, found)
+        coach?.announce(mistake, in: game)
         // Wer nicht reagiert, spielt einfach weiter.
         thinking = Task { [weak self, nudgePatience] in
             try? await Task.sleep(for: nudgePatience)
@@ -521,19 +373,21 @@ public final class GameSession: Identifiable {
         guard !record.isHuman(game.sideToMove) else {
             phase = .playerToMove
             // Während der Spieler überlegt, entsteht die Grundlage für Live-Coach und Tipp.
-            if isLiveCoachOn(record, game.sideToMove) { Task { [game] in _ = await evaluation(of: game) } }
-            if let before, isLiveCoachOn(record, before.sideToMove) { comment(since: before) }
+            if isLiveCoachOn(record, game.sideToMove) { coach?.prepare(game) }
+            // Zu zweit hält der Coach niemanden auf.
+            if let before, isLiveCoachOn(record, before.sideToMove) { coach?.comment(from: before, to: game) }
             return
         }
         phase = .opponentThinking
-        guard online == nil else { return }
+        // Online zieht ein Mensch, sein Zug kommt mit dem Stand von Lichess.
+        guard mode == .computer else { return }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + pause
         guard let before, isLiveCoachOn(record, before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
-        thinking = Task { [weak self, game] in
-            let mistake = await self?.findMistake(from: before, to: game)
+        thinking = Task { [weak self, coach, game] in
+            let mistake = await coach?.findMistake(from: before, to: game)
             guard !Task.isCancelled, let self else { return }
-            if let mistake { self.interrupt(mistake.facts, mistake.talk) } else { self.letOpponentMove(notBefore: earliest) }
+            if let mistake { self.interrupt(with: mistake) } else { self.letOpponentMove(notBefore: earliest) }
         }
     }
 

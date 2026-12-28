@@ -13,9 +13,9 @@ public struct LichessClient: Sendable {
         self.streaming = streaming
     }
 
-    public func account() async throws -> LichessAccount {
+    public func account() async throws -> LichessProfile {
         let request = try LichessHTTP.request("api/account", token: token)
-        return try LichessHTTP.decode(LichessAccount.self, from: await LichessHTTP.send(request, with: http))
+        return try LichessHTTP.decode(LichessProfile.self, from: await LichessHTTP.send(request, with: http))
     }
 
     public func importGame(pgn: String) async throws -> LichessImport {

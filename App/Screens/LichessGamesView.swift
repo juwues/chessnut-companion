@@ -28,13 +28,13 @@ struct LichessGamesView: View {
     }
 
     private var games: LichessGames? { model.lichessGames }
-    private var name: String? { model.settings.lichessName }
+    private var name: String? { model.lichess.name }
     private var found: [GameRecord] { games?.games ?? [] }
 
     @ViewBuilder private var content: some View {
         if name == nil {
             WindowMessage("Werte deine Lichess-Partien aus", "Melde dich an, dann siehst du hier, was du dort gespielt hast. Der Coach bespricht jede davon wie eine Partie in der App.")
-            if let problem = model.lichessProblem { Text(problem).padding(.top, 16) }
+            if let problem = model.lichess.problem { Text(problem.text).padding(.top, 16) }
         } else if !found.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 WindowMessage("Welche Partie möchtest du auswerten?")
@@ -67,9 +67,9 @@ struct LichessGamesView: View {
 
     @ViewBuilder private var action: some View {
         if name == nil {
-            Button(model.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
+            Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
                 .windowAction()
-                .disabled(model.isSigningIn)
+                .disabled(model.lichess.isSigningIn)
         } else if found.isEmpty, games?.problem != nil {
             Button("Noch einmal versuchen", action: load).windowAction()
         }
