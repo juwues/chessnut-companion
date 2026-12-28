@@ -156,8 +156,23 @@ extension GameRecord {
         return online.map { "\(move) gegen \($0.opponentName)" } ?? "\(move) zu zweit"
     }
 
-    /// So heißt die Partie in Listen.
-    var title: String { online?.opponentName ?? opponent?.title ?? (isImported ? "Partie vom Brett" : names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
+    /// So heißt die Partie in Listen. Woher sie kommt, zeigt `GameMark`.
+    var title: String { online?.opponentName ?? opponent?.title ?? (names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
+
+    var kind: GameKind { online != nil ? .online : opponent != nil ? .computer : .twoPlayer }
+
+    /// Für `GameMark`. Vom Brett geladene tragen dasselbe Schachbrett wie der Weg „Partien laden“.
+    var markSymbol: String { isImported ? "checkerboard.rectangle" : kind.symbol }
+
+    /// `GameMark` in Worten, für VoiceOver. `nil`, wo es schon der Titel sagt.
+    var spokenMark: String? {
+        if isImported { return "vom Brett geladen" }
+        return switch kind {
+        case .computer: "Computer"
+        case .online: "online"
+        case .twoPlayer: names == nil ? nil : "zu zweit"
+        }
+    }
 
     /// Zu zweit schauen beide auf denselben Bildschirm.
     var neutralResult: String? { outcome.map { $0.winner.map { "\(name(of: $0)) gewinnt" } ?? "Remis" } }

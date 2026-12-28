@@ -127,6 +127,10 @@ final class SettingsTests: UITestCase {
             app.swipeUp(velocity: .slow)
             XCTAssertTrue(app.switches["Schalter an"].exists)
             shoot("21-galerie-\(name)-unten")
+            for _ in 0..<3 { app.swipeUp() }
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Zu zweit, vom Brett geladen, Ergebnis offen'")).firstMatch.exists)
+            sleep(1)
+            shoot("22-galerie-\(name)-partien")
         }
     }
 }
