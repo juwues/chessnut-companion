@@ -42,7 +42,7 @@ struct BoardRow: View {
 
     var body: some View {
         if case .connected(let name) = model.hub.state {
-            line { Text(name).foregroundStyle(Color.inkMuted) }
+            line { ConnectedLabel(name).foregroundStyle(Color.inkMuted) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Physisches Brett, \(name) verbunden")
         } else {
@@ -63,6 +63,26 @@ struct BoardRow: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// Grüner Punkt vor dem Text: Das Brett ist gerade verbunden. Das Häkchen bleibt dem Moment vorbehalten,
+/// in dem das Verbinden geklappt hat.
+struct ConnectedLabel: View {
+    var text: String
+    @ScaledMetric private var size: CGFloat = 9
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Circle().fill(Color.good)
+                .frame(width: size, height: size)
+                // Mittig zur ersten Zeile, auch wenn der Text bei großer Schrift umbricht.
+                .alignmentGuide(.firstTextBaseline) { $0.height * 1.2 }
+                .accessibilityHidden(true)
+            Text(text)
+        }
     }
 }
 

@@ -35,7 +35,7 @@ Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, 
 | Fehler | `#E0A24C` | `#8A5A0B` |
 | Patzer | `#EB7B67` | `#B23A2B` |
 
-Kontrast: Text mindestens 4,5:1 auf Grund und Fläche, Zustände mindestens 3:1. Was man antippen kann, erkennt man an grüner Schrift auf zarter Tönung, nicht nur an der Form. Farbe trägt nie allein eine Bedeutung. Bernstein markiert ausschließlich, was am echten Brett leuchtet oder dort zu tun ist.
+Kontrast: Text mindestens 4,5:1 auf Grund und Fläche, Zustände mindestens 3:1. Was man antippen kann, erkennt man an grüner Schrift auf zarter Tönung, nicht nur an der Form. Farbe trägt nie allein eine Bedeutung. Ein Häkchen sagt, dass etwas einmal geklappt hat. Was sich jederzeit ändern kann, zeigt ein Punkt neben dem Text. Bernstein markiert ausschließlich, was am echten Brett leuchtet oder dort zu tun ist.
 
 Schrift: SF Pro, Zahlen in Tabellenziffern. Abstände 4/8/12/16/24. Ecken 22 bei Flächen, 26 beim Startbalken, 20 bei Haupt- und Nebenaktion (ein Rechteck mit runden Ecken, keine Pill), kleine Knöpfe als Pill, das Brett 6, sein Rahmen 18. Tiefe nur an drei Stellen: Hauptaktion, Auswahl, Sprechblase des Coachs. Dazu kommen das Brett mit seinem Holzrahmen als Gegenstand und das schwebende Fenster der Einführung. Inhaltsflächen sind flach und ohne Rand, wie die Abschnitte in den Einstellungen. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Glas (`glassEffect`) nur für schwebende Leisten, nie auf Inhalten. Dynamic Type bis AX2: Bei sehr großer Schrift steht untereinander, was sonst nebeneinander steht, und kein Wort bricht mittendrin um. Dazu VoiceOver-Beschriftung für jedes Feld, Mindestziel 44 pt.
 
@@ -57,6 +57,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Technische Angaben am Ende | `DetailSection` |
 | Zug | `MoveLabel` (beim Schlagen liegt die schlagende Figur vorn, die geschlagene versetzt dahinter), im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
 | Brett verbinden | `ConnectBoardButton`, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
+| Physisches Brett ist gerade verbunden | `ConnectedLabel`, während der Partie nicht: Dort meldet sich nur ein getrenntes Brett |
 | Schachbrett, immer im Holzrahmen | `BoardView` mit `.boardFrame()` |
 | Physisches Brett als Gegenstand auf dem Tisch | `TableBoard`, Bilder aus `scripts/table-board.py` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs` |
