@@ -42,7 +42,7 @@ struct BoardRow: View {
 
     var body: some View {
         if case .connected(let name) = model.hub.state {
-            line { Text(name).foregroundStyle(Color.inkMuted) }
+            line { ConnectedLabel(name).foregroundStyle(Color.inkMuted) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Physisches Brett, \(name) verbunden")
         } else {
@@ -54,15 +54,35 @@ struct BoardRow: View {
 
     private func line(@ViewBuilder value: () -> some View) -> some View {
         let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             Text("Physisches Brett").foregroundStyle(Color.ink)
-            if !isLarge { Spacer(minLength: 0) }
+            if !isLarge { Spacer(minLength: 12) }
             value()
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// Grüner Punkt vor dem Text: Das Brett ist gerade verbunden. Das Häkchen bleibt dem Moment vorbehalten,
+/// in dem das Verbinden geklappt hat.
+struct ConnectedLabel: View {
+    var text: String
+    @ScaledMetric private var size: CGFloat = 9
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Circle().fill(Color.good)
+                .frame(width: size, height: size)
+                // Mittig zur ersten Zeile, auch wenn der Text bei großer Schrift umbricht.
+                .alignmentGuide(.firstTextBaseline) { $0.height * 1.15 }
+                .accessibilityHidden(true)
+            Text(text)
+        }
     }
 }
 
@@ -197,13 +217,16 @@ struct BoardSearchView: View {
     }
 }
 
-/// Grau und mit Ringen, solange gesucht wird. Verbunden bekommt das Brett Farbe und zeigt, was wirklich darauf steht.
+/// Grau und mit Kreisen, solange gesucht wird. Verbunden bekommt das Brett Farbe und zeigt, was wirklich darauf steht.
 private struct SearchPicture: View {
     var phase: BoardSearch.Phase
     /// Kommt erst kurz nach dem Verbinden.
     var placement: Placement?
 
-    private var shown: Placement? { if case .connected = phase { placement } else { nil } }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isFound: Bool { if case .connected = phase { true } else { false } }
+    private var shown: Placement? { isFound ? placement : nil }
 
     private var isDimmed: Bool {
         switch phase {
@@ -215,48 +238,53 @@ private struct SearchPicture: View {
     var body: some View {
         let isConnected = shown != nil
         ZStack {
-            // Als neues Brett darüber, sonst zögen die Figuren von der Grundstellung aus los.
-            BoardView(placement: shown ?? .start).id(isConnected).zIndex(isConnected ? 1 : 0).transition(.page)
+            TableBoard(placement: shown ?? .start).id(isConnected).zIndex(isConnected ? 1 : 0).transition(.page)
         }
-        .boardFrame()
-        .frame(width: 240, height: 240)
-        // Verkleinert gezeichnet, damit Rahmen und Figuren im selben Verhältnis stehen wie überall.
-        .scaleEffect(0.64)
-        .frame(width: 154, height: 154)
         .saturation(isConnected ? 1 : 0)
         .opacity(isDimmed ? 0.5 : 1)
         .animation(.page, value: isConnected)
-        .background { if phase == .searching { SearchRings().transition(.opacity) } }
+        .overlay {
+            ZStack {
+                if isFound {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Color.ground, Color.good)
+                        .font(.system(size: 38, weight: .semibold))
+                        .background(Color.ground, in: Circle().inset(by: -4))
+                        .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            // Vorn rechts auf dem Rand des Bretts. Außen verschoben, damit das Häkchen an seinem Platz wächst.
+            .offset(x: 100, y: 46)
+        }
+        .background { if phase == .searching { SearchCircles().transition(.opacity) } }
         .frame(maxWidth: .infinity, minHeight: 240)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .dynamicTypeSize(.large)
     }
 }
 
-/// Ringe in der Form des Bretts, die nach außen laufen und dabei verblassen.
-private struct SearchRings: View {
+/// Konzentrische Kreise auf dem Tisch, die unter dem Brett hervorkommen und nach außen verblassen.
+private struct SearchCircles: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate / 3
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate / 6
             ZStack {
                 ForEach(0..<3) { index in
                     let share = Double(index) / 3
-                    ring(reduceMotion ? 0.25 + share : (time + share).truncatingRemainder(dividingBy: 1))
+                    circle(reduceMotion ? 0.2 + share : (time + share).truncatingRemainder(dividingBy: 1))
                 }
             }
         }
     }
 
-    private func ring(_ progress: Double) -> some View {
-        // Läuft schnell los und wird langsamer.
-        let distance = 42 * (1 - (1 - progress) * (1 - progress))
-        return RoundedRectangle(cornerRadius: 12 + distance, style: .continuous)
-            .stroke(Color.action, lineWidth: 2)
-            .padding(-distance)
-            // Kommt weich am Brettrand hervor.
-            .opacity(0.8 * min(1, progress * 10) * (1 - progress))
+    private func circle(_ progress: Double) -> some View {
+        let width = 2 * (120 + 85 * progress)
+        return Ellipse()
+            .stroke(Color.action, lineWidth: 1.25)
+            .frame(width: width, height: width * TableBoard.flatness)
+            .opacity(0.35 * min(1, progress * 5) * pow(1 - progress, 1.3))
     }
 }

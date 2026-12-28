@@ -256,6 +256,7 @@ final class BoardTests: UITestCase {
         connectBoard(app, shot: "116-neue-partie-brett-suche")
         let row = app.descendants(matching: .any)["Physisches Brett, Chessnut Simulator verbunden"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertLessThan(row.frame.height, 55, "Der Name des Bretts soll in eine Zeile passen")
         shoot("117-neue-partie-mit-brett")
         button(app, "Partie starten").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
