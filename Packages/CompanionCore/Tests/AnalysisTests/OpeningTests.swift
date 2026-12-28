@@ -33,12 +33,30 @@ import Testing
     }
 
     /// Spielt die Züge jeder Erklärung nach: Sie müssen erlaubt sein und genau zu der Eröffnung führen, die darüber steht.
-    @Test func notesMatchTheirMoves() throws {
+    @Test func notesMatchTheirMoves() async throws {
         #expect(OpeningBook.notes.count > 150)
-        for note in OpeningBook.notes.values {
-            let last = try #require(note.game?.lastMove, "\(note.name)")
+        // Viele beginnen gleich. Jeden Anfang nur einmal zu spielen lässt den Tests daneben, die auf Zeit warten, genug Rechenzeit.
+        var games: [[String]: ChessGame] = [:]
+        for note in OpeningBook.notes.values.sorted(by: { $0.name < $1.name }) {
+            var game = ChessGame()
+            for count in 0..<note.moves.count {
+                let line = Array(note.moves[...count])
+                if let known = games[line] {
+                    game = known
+                } else {
+                    try game.play(#require(game.move(san: note.moves[count]), "\(note.name), \(note.moves[count])"))
+                    games[line] = game
+                }
+            }
+            let last = try #require(game.lastMove, "\(note.name)")
             #expect(OpeningBook.name(after: last).map(String.init) == note.name)
+            await Task.yield()
         }
+    }
+
+    @Test func noteReplaysItsMoves() throws {
+        let game = try #require(OpeningBook.note(for: "Philidor-Verteidigung")?.game)
+        #expect(game.uciMoves == ["e2e4", "e7e5", "g1f3", "d7d6"])
     }
 
     @Test func notesAreShort() {
