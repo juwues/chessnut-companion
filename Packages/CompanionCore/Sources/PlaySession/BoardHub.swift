@@ -350,20 +350,20 @@ public final class BoardHub {
         }
     }
 
-    /// Der Nutzer sieht das Brett auf dem Bildschirm falsch herum. Während einer Partie klärt das der Abgleich.
+    /// Der Nutzer sagt, dass Weiß von der anderen Seite spielt (`Placement.couldBeTurned`). Während einer Partie klärt das der Abgleich.
     public func turn() {
         guard attached == nil else { return }
         isRotated.toggle()
         isRotationKnown = true
     }
 
-    /// Ohne Partie ist nur die Grundstellung eindeutig. Sonst helfen die Bauern, solange niemand es besser weiß.
+    /// Ohne Partie ist nur die Grundstellung eindeutig. Sonst helfen die Bauern: Sind sie klar, gelten sie immer, sonst nur, solange niemand es besser weiß.
     private func detectRotation(_ placement: Placement) {
         let direct = placement.differences(to: .start).count, turned = placement.rotated.differences(to: .start).count
         if min(direct, turned) <= 4 {
             isRotated = turned < direct
             isRotationKnown = true
-        } else if !isRotationKnown, let isUpsideDown = placement.isUpsideDown {
+        } else if !isRotationKnown || placement.showsDirection, let isUpsideDown = placement.isUpsideDown {
             isRotated = isUpsideDown
         }
     }

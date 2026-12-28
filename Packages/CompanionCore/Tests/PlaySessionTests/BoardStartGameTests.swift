@@ -84,17 +84,21 @@ private struct Computer: MoveProvider {
         await eventually("Zug am gedrehten Brett") { session.game.uciMoves.first == "c3e2" && hub.isRotated }
     }
 
-    /// Was der Nutzer sagt, wiegt mehr als die Bauern, bis wieder die Grundstellung steht.
+    /// Was der Nutzer sagt, gilt, bis Bauern oder Grundstellung es klar widerlegen.
     @Test func turningByHandHolds() async throws {
-        let (board, hub) = await connect(position)
+        let endgame = try #require(Placement(fen: "4k3/8/5pp1/2p2P2/2P3P1/8/8/4K2R"))
+        let (board, hub) = await connect(endgame)
         #expect(!hub.isRotated)
         hub.turn()
-        #expect(hub.livePlacement == position.rotated)
-        board.lift(Square("c3")!)
-        await eventually("Figur abgehoben") { hub.placement?[Square("c3")!] == nil }
+        #expect(hub.livePlacement == endgame.rotated)
+        board.lift(Square("h1")!)
+        await eventually("Figur abgehoben") { hub.placement?[Square("h1")!] == nil }
         #expect(hub.isRotated)
         board.set(.start)
         await eventually("Grundstellung") { !hub.isRotated }
+        board.set(position.rotated)
+        await eventually("andersherum aufgebaut") { hub.isRotated }
+        #expect(hub.livePlacement == position)
     }
 
     @Test func recordKnowsWhereItsStartCameFrom() throws {

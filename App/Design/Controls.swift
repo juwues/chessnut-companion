@@ -276,6 +276,11 @@ struct OptionList<Content: View>: View {
     }
 }
 
+/// Hinter dem Wert, der ein Menü öffnet.
+struct MenuChevron: View {
+    var body: some View { Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)) }
+}
+
 /// Zeile in `OptionList` mit dem Wert als Menü. Erklärungen stehen erst im Menü, wo man sie braucht.
 struct ChoiceRow<Value: Hashable>: View {
     var title: String
@@ -301,7 +306,7 @@ struct ChoiceRow<Value: Hashable>: View {
                 if !isLarge { Spacer(minLength: 0) }
                 HStack(spacing: 6) {
                     Text(valueTitle(selection)).multilineTextAlignment(isLarge ? .leading : .trailing)
-                    Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold))
+                    MenuChevron()
                 }
                 .foregroundStyle(Color.action)
             }
