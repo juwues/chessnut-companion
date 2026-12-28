@@ -12,7 +12,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -29,6 +29,7 @@ struct Demo {
     var hasHistory = false
     var lichess: DemoLichess?
     var secondsLeft: Double?
+    var placement: Placement?
 
     /// `-galerie` zeigt statt der App alle gemeinsamen Komponenten.
     static let showsGallery = ProcessInfo.processInfo.arguments.contains("-galerie")
@@ -42,23 +43,24 @@ struct Demo {
             let list = arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
             return (list ?? "").split(separator: ",").compactMap { ChessMove(uci: String($0)) }
         }
+        let placement = arguments.firstIndex(of: "-brettstellung").flatMap { arguments.indices.contains($0 + 1) ? Placement(fen: arguments[$0 + 1]) : nil }
         let secondsLeft = arguments.firstIndex(of: "-restzeit").flatMap { arguments.indices.contains($0 + 1) ? Double(arguments[$0 + 1]) : nil }
         return Demo(boardMoves: moves("-boardMoves"), runningGame: moves("-partie"), isLight: arguments.contains("-hell"),
                     showsIntro: arguments.contains("-einfuehrung"), hasClaudeKey: arguments.contains("-schluessel"),
                     isOverLimit: arguments.contains("-tageslimit"),
                     hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasNoBoard: arguments.contains("-ohne-brett"), hasBrokenGame: arguments.contains("-unlesbar"),
                     hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"),
-                    lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft)
+                    lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft, placement: placement)
     }
 
     func makeModel() -> AppModel {
         let defaults = UserDefaults(suiteName: "demo") ?? .standard
         defaults.removePersistentDomain(forName: "demo")
         let settings = AppSettings(defaults: defaults)
-        settings.remembersBoard = (!boardMoves.isEmpty || hasStoredGames) && !isDisconnected
+        settings.remembersBoard = (!boardMoves.isEmpty || hasStoredGames || placement != nil) && !isDisconnected
         settings.hasSeenIntro = !showsIntro
         if isLight { settings.appearance = .light }
-        let board = SimulatedBoard(recordings: hasStoredGames ? Self.recordings : [], searchTime: hasNoBoard ? .seconds(3600) : isDisconnected ? .seconds(8) : .zero)
+        let board = SimulatedBoard(placement: placement ?? .start, recordings: hasStoredGames ? Self.recordings : [], searchTime: hasNoBoard ? .seconds(3600) : isDisconnected ? .seconds(8) : .zero)
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         if hasBrokenGame {
             let games = folder.appending(path: "Games")

@@ -35,8 +35,8 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .wideLabel()
-            .tinted(configuration.role, in: shape)
-            .pressable(configuration.isPressed, isEnabled)
+            .tinted(configuration.role, in: shape, isEnabled: isEnabled)
+            .pressable(configuration.isPressed, true)
             .opaqueInBar(shape)
     }
 }
@@ -51,11 +51,11 @@ struct CompactButtonStyle: ButtonStyle {
             .padding(.horizontal, 18)
             .padding(.vertical, 6)
             .frame(minWidth: 44, minHeight: 36)
-            .tinted(configuration.role, in: .capsule)
+            .tinted(configuration.role, in: .capsule, isEnabled: isEnabled)
             // Sichtbar 36 pt hoch, tippbar 44.
             .padding(.vertical, 4)
             .contentShape(Rectangle())
-            .pressable(configuration.isPressed, isEnabled)
+            .pressable(configuration.isPressed, true)
     }
 }
 
@@ -105,10 +105,12 @@ extension View {
     }
 
     /// Farbige Schrift auf zarter Tönung: das Zeichen für „hier kannst du tippen“.
-    func tinted(_ role: ButtonRole? = nil, in shape: some Shape) -> some View {
+    /// Gesperrt flach mit leiser Schrift wie `MainBar`: Durchscheinend wäre die Beschriftung kaum zu lesen.
+    func tinted(_ role: ButtonRole? = nil, in shape: some Shape, isEnabled: Bool = true) -> some View {
         let color = role == .destructive ? Color.blunder : Color.action
-        return foregroundStyle(color)
-            .background(color.opacity(0.14), in: shape)
+        return foregroundStyle(isEnabled ? color : .inkMuted)
+            .background(isEnabled ? color.opacity(0.14) : .surface, in: shape)
+            .overlay { shape.stroke(Color.hairline, lineWidth: 1).opacity(isEnabled ? 0 : 1) }
             .contentShape(shape)
     }
 

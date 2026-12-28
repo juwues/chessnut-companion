@@ -17,6 +17,87 @@ final class BoardTests: UITestCase {
         shoot("07-brett-leuchtet")
     }
 
+    /// Neue Partie gegen den Computer mit den Figuren, die schon auf dem Brett stehen. Schwarz ist am Zug, der Nutzer spielt Schwarz.
+    func testStartFromBoardPosition() throws {
+        let app = startWithPosition("Neue Partie", "r4rk1/pp3ppp/2p5/3pP3/3P4/2N5/PP3PPP/R4RK1", "-boardMoves", "f7f6")
+        XCTAssertTrue(app.staticTexts["Wer ist am Zug?"].exists)
+        let color = app.buttons.matching(NSPredicate(format: "label IN {'Deine Farbe, Weiß', 'Deine Farbe, Schwarz'}")).firstMatch
+        XCTAssertTrue(color.exists)
+        sleep(1)
+        shoot("140-stellung-gegen-computer")
+        let start = button(app, "Ab hier starten")
+        XCTAssertLessThanOrEqual(color.frame.maxY, start.frame.minY, "Alles soll ohne Rollen zu sehen sein")
+        app.buttons["Schwarz"].tap()
+        if color.label == "Deine Farbe, Weiß" {
+            color.tap()
+            // Der Eintrag im Menü liegt über der gleichnamigen Auswahl darüber.
+            let items = app.buttons.matching(NSPredicate(format: "label == 'Schwarz'"))
+            XCTAssertTrue(items.element(boundBy: 1).waitForExistence(timeout: 5))
+            items.allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        }
+        XCTAssertTrue(button(app, "Ab hier starten, Du beginnst mit Schwarz").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("141-stellung-schwarz-am-zug")
+        start.tap()
+        waitForPiece(app, "f6", "schwarzer Bauer", timeout: 10)
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+        waitForStatus(app, "Gegner hat gezogen", timeout: 2)
+        sleep(1)
+        shoot("142-partie-ab-stellung")
+    }
+
+    func testStartForTwoFromBoardPosition() throws {
+        let app = startWithPosition("Zu zweit", "r4rk1/pp3ppp/2p5/3pP3/3P4/2N5/PP3PPP/R4RK1")
+        app.buttons["Schwarz"].tap()
+        XCTAssertTrue(button(app, "Ab hier starten, Schwarz beginnt").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("143-stellung-zu-zweit")
+        // Wer abbricht, ist wieder bei der Vorbereitung.
+        app.buttons["Abbrechen"].tap()
+        XCTAssertTrue(app.navigationBars["Aufstellung"].waitForNonExistence(timeout: 5))
+        button(app, "Partie starten").tap()
+        XCTAssertTrue(app.buttons["Mit Grundstellung starten"].waitForExistence(timeout: 5))
+        app.buttons["Mit Grundstellung starten"].tap()
+        waitForPiece(app, "e2", "weißer Bauer", timeout: 10)
+    }
+
+    /// Passt etwas nicht, steht da, was am Brett zu ändern ist.
+    func testBoardPositionThatCannotBePlayed() throws {
+        let app = startWithPosition("Zu zweit", "P3k3/8/8/8/8/8/3q4/4K3", "-hell")
+        XCTAssertTrue(app.staticTexts["stellungsproblem"].waitForExistence(timeout: 5))
+        XCTAssertFalse(button(app, "Ab hier starten").isEnabled)
+        XCTAssertTrue(app.buttons["Mit Grundstellung starten"].isEnabled)
+        sleep(1)
+        shoot("144-hell-stellung-passt-nicht")
+        // Gedreht steht der Bauer immer noch am Rand.
+        app.buttons["Bild drehen"].tap()
+        XCTAssertTrue(app.staticTexts["stellungsproblem"].waitForExistence(timeout: 5))
+    }
+
+    func testBoardPositionWithLargeText() throws {
+        let app = startWithPosition("Zu zweit", "4k3/8/8/8/8/8/3q4/4K3", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let reason = app.staticTexts["Weiß steht im Schach und ist deshalb am Zug."]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(reason.frame.maxY, button(app, "Ab hier starten").frame.minY, "Die Frage soll ohne Rollen zu sehen sein")
+        sleep(1)
+        shoot("145-stellung-grosse-schrift")
+        app.swipeUp()
+        sleep(1)
+        shoot("146-stellung-grosse-schrift-unten")
+    }
+
+    /// Startet eine Partie, während auf dem Brett schon eine andere Stellung steht.
+    private func startWithPosition(_ way: String, _ arguments: String...) -> XCUIApplication {
+        let app = launch(["-brettstellung"] + arguments)
+        let board = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stellung auf deinem'")).firstMatch
+        XCTAssertTrue(board.waitForExistence(timeout: 20), "Das Brett ist nicht verbunden")
+        button(app, way).tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
+        XCTAssertTrue(app.navigationBars["Aufstellung"].waitForExistence(timeout: 5))
+        return app
+    }
+
     /// Am Brett steht groß, was zu tun ist, und die Lösung eines Tipps leuchtet dort.
     func testHintOnBoard() throws {
         let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5")

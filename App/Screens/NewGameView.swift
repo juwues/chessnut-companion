@@ -14,7 +14,7 @@ struct NewGameScreen<Content: View, Bar: View>: View {
     var body: some View {
         ScrollView { VStack(spacing: 24) { content }.padding(16) }
             .screen()
-            .safeAreaBar(edge: .bottom) { VStack { bar }.padding(16) }
+            .safeAreaBar(edge: .bottom) { VStack { bar }.padding(16).bottomBar() }
             // Die Tastatur gehört zum Eingabefeld. Sonst schöbe sie die Hauptaktion direkt darunter.
             .ignoresSafeArea(.keyboard)
             .navigationTitle(title)
@@ -42,6 +42,9 @@ struct ComputerGameView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var choice: OpponentChoice
+    @State private var isAskingForPosition = false
+    /// Deine Farbe in dieser Partie, wenn sie auf der Stellung vom Brett beginnt.
+    @State private var positionSide = Side.white
 
     init(settings: AppSettings) { _choice = State(initialValue: settings.opponentChoice) }
 
@@ -56,7 +59,7 @@ struct ComputerGameView: View {
             OptionList {
                 BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.allCases, selection: $settings.side) { $0.title } menuTitle: {
-                    $0 == .alternating ? "\($0.title), diesmal \(model.nextSide == .white ? "Weiß" : "Schwarz")" : $0.title
+                    $0 == .alternating ? "\($0.title), diesmal \(model.nextSide.title)" : $0.title
                 }
                 TimeControlRow(selection: $settings.timeControl)
                 EngineRow(choice: $choice)
@@ -64,6 +67,9 @@ struct ComputerGameView: View {
             }
         } bar: {
             MainBar(piece: Piece(side ?? .white, .knight), title: "Partie starten", subtitle: startHint, action: start)
+        }
+        .sheet(isPresented: $isAskingForPosition) {
+            BoardPositionSheet(ownSide: $positionSide) { play(positionSide, from: $0) }
         }
     }
 
@@ -73,9 +79,16 @@ struct ComputerGameView: View {
     private var startHint: String { side.map { $0 == .white ? "Du beginnst mit Weiß" : "Dein Gegner beginnt" } ?? "Farbe wird gelost" }
 
     private func start() {
+        let side = side ?? (Bool.random() ? .white : .black)
+        guard model.offersBoardPosition else { return play(side) }
+        positionSide = side
+        isAskingForPosition = true
+    }
+
+    private func play(_ side: Side, from position: ChessGame? = nil) {
         // Die Engine gilt nur für diese Partie, die Stärke auch für die nächste.
         model.settings.opponentChoice.wish = choice.wish
-        model.startGame(choice.config, side: side ?? (Bool.random() ? .white : .black), timeControl: model.settings.timeControl)
+        model.startGame(choice.config, side: side, timeControl: model.settings.timeControl, from: position)
     }
 }
 
@@ -83,6 +96,7 @@ struct ComputerGameView: View {
 
 struct TwoPlayerGameView: View {
     @Environment(AppModel.self) private var model
+    @State private var isAskingForPosition = false
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -93,14 +107,19 @@ struct TwoPlayerGameView: View {
                 TimeControlRow(selection: $settings.timeControl)
                 ChoiceRow(title: "Live-Coach", options: CoachAudience.allCases, selection: $settings.coachForTwo,
                           menuNote: "Meldungen sind für euch beide zu sehen") {
-                    $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? ($0 == .white ? "Weiß" : "Schwarz") }
+                    $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? $0.title }
                 }
             }
         } bar: {
             MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: "\(names?[.white] ?? "Weiß") beginnt") {
-                model.startGame(nil, side: model.settings.sideForTwo, names: names, timeControl: model.settings.timeControl)
+                if model.offersBoardPosition { isAskingForPosition = true } else { play() }
             }
         }
+        .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
+    }
+
+    private func play(from position: ChessGame? = nil) {
+        model.startGame(nil, side: model.settings.sideForTwo, names: names, timeControl: model.settings.timeControl, from: position)
     }
 
     private var names: PlayerNames? {

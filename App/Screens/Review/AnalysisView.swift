@@ -111,7 +111,7 @@ struct AnalysisView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Text(session.record.continuedFrom == nil ? "Grundstellung" : "Ausgangsstellung").font(.body.weight(.semibold))
+                Text(session.record.startsFromPosition ? "Ausgangsstellung" : "Grundstellung").font(.body.weight(.semibold))
                 note("Zieh auf dem Brett, um eigene Züge auszuprobieren.")
             }
         }

@@ -49,9 +49,7 @@ extension BoardRecording {
     private static func gameFromUnknownStart(_ placements: [Placement], mayBeRotated: Bool, endsAtStart: Bool) -> [RecordedGame] {
         let views = mayBeRotated ? [placements, placements.map(\.rotated)] : [placements]
         let found = views.flatMap { view in
-            Side.allCases.compactMap { side in
-                view[0].game(sideToMove: side).map { MoveSearch.run($0, view, endsAtStart: endsAtStart) }
-            }
+            ((try? view[0].startableGames()) ?? []).map { MoveSearch.run($0, view, endsAtStart: endsAtStart) }
         }
         // Bei Gleichstand gewinnt die erste Annahme: Weiß am Zug, Brett richtig herum.
         return found.reduce(nil as RecordedGame?) { best, next in next.moves.count > (best?.moves.count ?? 0) ? next : best }.map { [$0] } ?? []
@@ -196,19 +194,6 @@ private extension Placement {
             result[corner] = nil
         }
         return result
-    }
-
-    /// Partie ab dieser Stellung, wenn sie regelgerecht sein kann. Rochaderechte gelten, solange König und Turm zu Hause stehen.
-    func game(sideToMove side: Side) -> ChessGame? {
-        guard Side.allCases.allSatisfy({ side in pieces.count { $0.piece == Piece(side, .king) } == 1 }),
-              !pieces.contains(where: { $0.piece.kind == .pawn && ($0.square.rank == 0 || $0.square.rank == 7) }) else { return nil }
-        let rights = [("e1", "h1", "K"), ("e1", "a1", "Q"), ("e8", "h8", "k"), ("e8", "a8", "q")].filter { king, rook, _ in
-            [king, rook].allSatisfy { name in Square(name).map { self[$0] == Placement.start[$0] } ?? false }
-        }.map(\.2).joined()
-        func full(_ side: Side) -> String { "\(fen) \(side == .white ? "w" : "b") \(rights.isEmpty ? "-" : rights) - 0 1" }
-        // Wer nicht am Zug ist, darf nicht im Schach stehen.
-        guard ChessGame(fen: full(side.opposite))?.checkedKing == nil else { return nil }
-        return ChessGame(fen: full(side))
     }
 
     var zobrist: UInt64 { pieces.reduce(0) { $0 ^ Zobrist.value($1.piece, $1.square) } }
