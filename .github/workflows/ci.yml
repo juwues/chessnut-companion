@@ -17,6 +17,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  selection:
+    name: Auswahl
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ui: ${{ steps.select.outputs.ui }}
+      engines: ${{ steps.select.outputs.engines }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: select
+        # Bei einem Pull-Request ist der ausgecheckte Stand das Zusammenführen mit main, sein erster Vorgänger also main.
+        # In main und bei einem von Hand gestarteten Lauf („Run workflow“, etwa vor einem Release) läuft alles.
+        run: |
+          set -o pipefail
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD | scripts/select-tests.sh
+          else
+            printf 'ui=alle\nengines=true\n'
+          fi | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
   core:
     name: Kern (Linux)
     runs-on: ubuntu-latest
@@ -33,6 +55,8 @@ jobs:
 
   engines:
     name: Engines (macOS)
+    needs: selection
+    if: needs.selection.outputs.engines == 'true'
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -48,6 +72,10 @@ jobs:
 
   app:
     name: App (iOS-Simulator)
+    needs: selection
+    if: needs.selection.outputs.ui != ''
+    env:
+      AREAS: ${{ needs.selection.outputs.ui }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -75,9 +103,23 @@ jobs:
       - name: UI-Tests
         run: |
           set -o pipefail
+          tests=(-skip-testing:CompanionUITests/MotionTests)
+          for area in $AREAS; do
+            case $area in
+              alle) ;;
+              # Ein kurzer Test je Bereich, zusammen rund sieben Minuten.
+              querschnitt)
+                for test in BoardTests/testPlayOnBoard ClockTests/testClockForTwo IntroTests/testSkipIntroduction \
+                  OnlineTests/testOnlineAgainstAStranger PlayTests/testPlayMaiaOnScreen ReviewTests/testGuidedReview \
+                  SettingsTests/testSettingsAndStockfish TwoPlayerTests/testTwoPlayersOnBoard; do
+                  tests+=("-only-testing:CompanionUITests/$test")
+                done ;;
+              *) tests+=("-only-testing:CompanionUITests/$area") ;;
+            esac
+          done
           xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-            -skip-testing:CompanionUITests/MotionTests \
+            "${tests[@]}" \
             -resultBundlePath Result.xcresult | grep -E "error:|Test Case|EXECUTE"
       - name: Screenshots
         if: always() && hashFiles('Result.xcresult/**') != ''
@@ -88,17 +130,19 @@ jobs:
           set -o pipefail
           mkdir -p Screenshots
           status=0
+          # film <Bereich> <Test> <Dateiname>
           film() {
+            case " $AREAS " in *" alle "*|*" MotionTests "*|*" $1 "*) shift ;; *) return 0 ;; esac
             xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/$2.mp4" & recorder=$!
             xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
               -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
               -only-testing:"CompanionUITests/$1" | grep -E "error:|Test Case|EXECUTE" || status=$?
             kill -INT $recorder; wait $recorder || true
           }
-          film MotionTests/testMotion bewegungen
-          film MotionTests/testExerciseMotion aufgabe
-          film MotionTests/testIntroMotion einfuehrung
-          film PlayTests/testLiveCoach live-coach
+          film ReviewTests MotionTests/testMotion bewegungen
+          film ReviewTests MotionTests/testExerciseMotion aufgabe
+          film IntroTests MotionTests/testIntroMotion einfuehrung
+          film PlayTests PlayTests/testLiveCoach live-coach
           exit $status
       - uses: actions/upload-artifact@v4
         if: always()

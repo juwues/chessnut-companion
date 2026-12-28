@@ -2,6 +2,7 @@
 
 - Lies zuerst dein Issue, dann nur die dort genannten Abschnitte aus `docs/SPEC.md`. Kein breites Durchsuchen des Repos nötig.
 - Test zuerst. Kern-Tests: `swift test --package-path Packages/CompanionCore --filter <Modul>Tests`. Der Kern muss unter Linux bauen: keine Apple-Frameworks, `FoundationNetworking` bedingt importieren.
+- UI-Tests: Im Pull-Request laufen ein Querschnitt und ganz die Testklassen, die du änderst (`scripts/select-tests.sh`). Wirkt deine Änderung auf einen weiteren Bereich, dessen Klasse selbst laufen lassen, auf dem Mac mit `-only-testing:CompanionUITests/<Klasse>`. Alles läuft in main und mit „Run workflow“. Nach der Übernahme den Lauf in main ansehen, ein Fehler dort geht vor.
 - `*Types.swift` sind Verträge zwischen Modulen. Nicht ändern, ohne es im Issue zu begründen.
 - Swift 6 mit strikter Nebenläufigkeit. Kein `@unchecked Sendable` ohne Kommentar, warum es sicher ist. Kein `try!` und kein `!` auf Laufzeitdaten.
 - Oberflächentexte und Kommentare auf Deutsch, Bezeichner auf Englisch. Kommentare nur, wo das Warum nicht im Code steht.
