@@ -67,7 +67,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Was am echten Brett zu tun ist, auf Armlänge lesbar, und nach jeder Partie das Ergebnis | `BoardHeadline` |
 | Etwas geht gleich von selbst weiter | `CountdownRing` um den Knopf, der es sofort auslöst |
 | Text und Hauptaktion eines Fensters | `WindowMessage`, `.windowAction()` |
-| Bildschirm verlassen | „Zurück“ führt immer dorthin, woher man kam. Liegt das nicht mehr darunter, etwa die beendete Partie, steht an derselben Stelle ein X und führt zur Startseite |
+| Seite, unter der nicht der Bildschirm davor liegt, etwa die Partiedetails gleich nach der Partie | X zur Startseite an der Stelle von „Zurück“ |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
 | „Zurück“ und Hauptaktion in der Auswertung | `StepBar` |
