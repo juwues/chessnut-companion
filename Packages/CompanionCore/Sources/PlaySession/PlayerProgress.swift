@@ -42,7 +42,9 @@ public struct ResolutionBalance: Hashable, Sendable {
     public var resolution: Resolution
     /// Passende Fehler je Partie, die besprochene zuletzt.
     public var counts: [Int]
-    public var text: String { resolution.tally(counts.last ?? 0) }
+    /// Kein einziger passender Fehler in der besprochenen Partie.
+    public var isKept: Bool { counts.last == 0 }
+    public var text: String { resolution.tally(counts.last ?? 0, before: Array(counts.dropLast())) }
 }
 
 /// Vorschlag nach mehreren gleichen Ergebnissen gegen dieselbe Stärke. Die App ändert nichts von selbst.

@@ -21,7 +21,7 @@ struct AfterGameTalk: View {
 
     var body: some View {
         if let strength { StrengthQuestion(advice: strength, nextOpponent: $nextOpponent, replyHeight: $replyHeight) }
-        if let resolution { ResolutionSection(advice: resolution.advice, balance: progress.balance(of: record)) }
+        if let resolution { ResolutionBubble(advice: resolution.advice, balance: progress.balance(of: record)) }
     }
 }
 
@@ -70,52 +70,18 @@ struct StrengthQuestion: View {
     }
 }
 
-/// Der Vorsatz, mit dem es in die Partie ging, und was daraus wurde.
-struct ResolutionSection: View {
+/// Der Vorsatz, mit dem es in die Partie ging, und was daraus wurde. Vor der Partie erinnert der Coach in derselben Form daran.
+struct ResolutionBubble: View {
     var advice: String
     var balance: ResolutionBalance?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Dein Vorsatz").font(.headline).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 12) {
-                Text(advice)
-                if let balance {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("So oft ging es daneben, diese Partie rechts").font(.subheadline).foregroundStyle(Color.inkMuted)
-                        tiles(balance.counts)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("So oft ging es in den letzten \(balance.counts.count) Partien daneben, diese zuletzt: \(balance.counts.map(String.init).joined(separator: ", "))")
-                    Text(balance.text)
-                } else {
-                    Text("Nach der Auswertung steht hier, wie gut es geklappt hat.").font(.subheadline).foregroundStyle(Color.inkMuted)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .panel()
+        CoachBubble(mood: balance?.isKept == true ? .pleased : .calm, title: "Dein Vorsatz") {
+            Text(advice).fixedSize(horizontal: false, vertical: true)
+            Text(balance?.text ?? "Nach der Auswertung sage ich dir, wie gut es geklappt hat.")
+                .foregroundStyle(Color.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .animation(.page, value: balance)
-    }
-
-    /// Links die älteste, rechts hervorgehoben die Partie von eben. Darunter steht, was ihre Zahl bedeutet.
-    /// Grün nur, wenn es geklappt hat, sonst läse man auch einen Rückfall als Erfolg.
-    private func tiles(_ counts: [Int]) -> some View {
-        HStack(spacing: 8) {
-            ForEach(Array(counts.enumerated()), id: \.offset) { index, count in
-                let isLast = index == counts.count - 1
-                let isKept = isLast && count == 0
-                let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-                Text("\(count)")
-                    .font(.headline)
-                    .monospacedDigit()
-                    .foregroundStyle(isKept ? .white : Color.ink)
-                    .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(isKept ? Color.active : Color.ink.opacity(0.09), in: shape)
-                    .overlay { if isLast, !isKept { shape.strokeBorder(Color.outline, lineWidth: 2) } }
-            }
-        }
     }
 }
