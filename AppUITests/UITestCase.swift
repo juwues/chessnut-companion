@@ -52,6 +52,27 @@ class UITestCase: XCTestCase {
         waitForPiece(app, to, piece)
     }
 
+    /// Denselben Knopf hat verdeckt auch die Startseite.
+    func tapConnectBoard(_ app: XCUIApplication) {
+        let button = app.buttons.matching(NSPredicate(format: "label == 'Physisches Brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
+        guard let button else { return XCTFail("„Physisches Brett verbinden“ ist nicht zu sehen") }
+        button.tap()
+    }
+
+    /// Bis das Brett verbunden ist und sich das Fenster von selbst geschlossen hat.
+    func connectBoard(_ app: XCUIApplication, shot: String? = nil) {
+        tapConnectBoard(app)
+        let window = app.navigationBars["Physisches Brett"]
+        // Das simulierte Brett ist sofort gefunden, dann ist das Fenster vielleicht schon wieder zu.
+        let isShown = window.waitForExistence(timeout: 3)
+        if let shot {
+            XCTAssertTrue(isShown)
+            sleep(1)
+            shoot(shot)
+        }
+        XCTAssertTrue(window.waitForNonExistence(timeout: 20))
+    }
+
     /// Rollt nach oben, bis das Element ganz zu sehen ist. Ganz unten gehört der Rand dem System: Dort gilt ein Element, das nur
     /// ein Stück hervorschaut, schon als antippbar, der Tipp ginge aber ins Leere.
     func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 4, velocity: XCUIGestureVelocity = .default) {
