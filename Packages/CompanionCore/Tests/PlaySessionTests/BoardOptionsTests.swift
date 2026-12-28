@@ -158,6 +158,18 @@ import Testing
         #expect(hub.litSquares == advised)
     }
 
+    /// Kommt der Tipp, bevor feststeht, wie herum das Brett steht, ziehen die LEDs nach.
+    @Test func hintBeforeTheRotationIsKnown() async throws {
+        let board = SimulatedBoard(placement: Placement.start.rotated)
+        let hub = BoardHub(connection: board)
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        hub.attach(ChessGame(), playerSide: .white) { _ in }
+        hub.advise(advice)
+        await eventually("Tipp leuchtet") { board.leds.squares == Set(advised.map(\.rotated)) }
+        #expect(hub.litSquares == advised)
+    }
+
     /// Mit der gezeigten Figur in der Hand sucht man ihr Zielfeld, nicht alle möglichen.
     @Test func hintBeatsLegalTargetsOfItsOwnPiece() async throws {
         let (board, hub) = try await usersTurn(showsTargets: true)

@@ -34,6 +34,8 @@ public final class BoardHub {
     public private(set) var placement: Placement?
     /// Figuren stehen um 180° gedreht zur Beschriftung des Bretts. Bleibt auch nach der Partie bekannt.
     public private(set) var isRotated = false
+    /// So herum gingen die LEDs zuletzt ans Brett.
+    @ObservationIgnored private var isSentRotated = false
     /// Gesehen oder vom Nutzer gesagt, also nicht nur an den Bauern geschätzt.
     @ObservationIgnored private var isRotationKnown = false
     public private(set) var status: BoardSyncStatus = .inSync
@@ -295,7 +297,8 @@ public final class BoardHub {
         }
         let wanted = advised ?? guided
         isShowingAdvice = advised != nil
-        guard isForced || wanted != litSquares else { return }
+        // Wie herum das Brett steht, stellt sich manchmal erst heraus, wenn schon etwas leuchtet.
+        guard isForced || wanted != litSquares || !wanted.isEmpty && synchronizer.isFlipped != isSentRotated else { return }
         litSquares = wanted
         sendLEDs(rotated: synchronizer.isFlipped)
     }
@@ -347,6 +350,7 @@ public final class BoardHub {
     }
 
     private func sendLEDs(rotated: Bool) {
+        isSentRotated = rotated
         ledQueue?.yield(LEDPattern(rotated ? Set(litSquares.map(\.rotated)) : litSquares))
     }
 
