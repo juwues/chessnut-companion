@@ -120,7 +120,7 @@ struct GuidedReviewView: View {
             .transition(.opacity)
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            TourControls(session: session, finishTitle: "Fertig") { dismiss() }
+            TourControls(session: session, hasClosingPage: true, finishTitle: "Fertig") { dismiss() }
         }
         .screen()
         .navigationTitle("Mit dem Coach")
@@ -254,12 +254,12 @@ struct GuidedReviewView: View {
     @ViewBuilder private var questions: some View {
         // Die Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
         QuestionSection(session: session, ply: page.ply, newest: $newest, answerFrame: $answerFrame) { chosen = .played }
-        ContinueButton(session: session, stand: scene.stand)
+        ContinueButton(session: session, stand: scene.stand).onUserSide()
     }
 
     /// Wechselt zwischen dem gespielten und dem besseren Zug. Hat der Nutzer einen anderen guten gefunden, kommt vorher noch der stärkste.
     private var boardSwitch: some View {
-        let isOther = if case .attempt(let move) = showing { move != page.exercise?.best } else { false }
+        let isOther = if case .line(let moves) = showing { moves.last != page.exercise?.best } else { false }
         return Button(isOther ? "Stärksten Zug zeigen" : showing == .played ? "Besseren Zug zeigen" : "Gespielten Zug zeigen") {
             chosen = isOther || showing == .played ? .better : .played
         }

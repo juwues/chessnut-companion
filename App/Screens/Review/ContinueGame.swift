@@ -15,7 +15,6 @@ struct ContinueButton: View {
         if stand.ply > 0, !position.isOver {
             Button("Ab hier weiterspielen") { isChoosing = true }
                 .buttonStyle(.compact)
-                .onUserSide()
                 .sheet(isPresented: $isChoosing) { ContinueGameView(session: session, position: position, settings: model.settings) }
         }
     }
