@@ -38,11 +38,75 @@ struct TableBoard: View {
         .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
     }
 
+    /// Dreht ein flaches Brett um seine Mitte in die Lage von diesem hier. Bei `progress` 1 liegt jedes Feld genau auf dem gleichen Feld
+    /// eines `TableBoard` der Breite `width`: Ohne Perspektive genügt dafür Drehen, Stauchen und Verkleinern.
+    static func layDown(_ progress: Double, field: Double, width: Double, around middle: CGPoint) -> CGAffineTransform {
+        let scale = 1 + (width / extent.width / field - 1) * progress
+        let upright = Angle.degrees(90).radians
+        return CGAffineTransform(translationX: -middle.x, y: -middle.y)
+            .concatenating(CGAffineTransform(rotationAngle: turn * progress))
+            .concatenating(CGAffineTransform(scaleX: scale, y: scale * sin(upright + (tilt - upright) * progress)))
+            .concatenating(CGAffineTransform(translationX: middle.x, y: middle.y))
+    }
+
     /// Mitte des Felds in Feldern, gemessen von der Mitte des Bretts.
     private static func point(_ square: Square) -> CGPoint {
         let file = Double(square.file) - 3.5, rank = Double(square.rank) - 3.5
         let right = file * cos(turn) + rank * sin(turn)
         let down = (file * sin(turn) - rank * cos(turn)) * flatness
         return CGPoint(x: right, y: down)
+    }
+}
+
+/// Das flache Brett legt sich auf den Tisch und wird zu `TableBoard`, oder richtet sich von dort wieder auf. Beide sind dabei nie
+/// durchscheinend übereinander zu sehen: Erst gehen die Figuren, dann dreht sich das leere Brett, und erst wenn die Felder
+/// aufeinanderliegen, wechselt das Bild.
+struct TurningBoard: View, Animatable {
+    /// 0 flach auf dem Bildschirm, 1 auf dem Tisch. Gleichmäßig animieren, die Kurven stecken in den Abschnitten.
+    var progress: Double
+    var flat: Placement
+    var onTable: Placement
+    var bottom: Side
+    var lastMove: ChessMove?
+
+    /// Schräg wirkt das Brett kleiner, deshalb ist es breiter. Auf dem iPhone schließt es so mit den Knöpfen darunter ab.
+    private static let tableWidth = 1.14
+    /// So gut wie unsichtbar. Bei 0 zeichnet SwiftUI eine Ebene erst, wenn sie auftaucht, und die Drehung bliebe dafür kurz stehen.
+    private static let hidden = 0.002
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let side = proxy.size.width, width = side * Self.tableWidth
+            ZStack {
+                ZStack {
+                    // Liegt immer darunter, damit nur die Figuren verblassen und nicht das Brett.
+                    BoardView(placement: .empty, bottom: bottom)
+                    BoardView(placement: flat, bottom: bottom, lastMove: lastMove).opacity(max(Self.hidden, reduceMotion ? 1 : 1 - share(0, 0.25)))
+                }
+                .boardFrame()
+                .transformEffect(TableBoard.layDown(reduceMotion ? 0 : share(0.08, 0.72), field: (side - 2 * BoardFrame.rim) / 8, width: width,
+                                                    around: CGPoint(x: side / 2, y: side / 2)))
+                // Verschwindet erst, wenn das Brett auf dem Tisch es ganz verdeckt.
+                .opacity(max(Self.hidden, 1 - (reduceMotion ? share(0, 0.45) : share(0.94, 1))))
+                TableBoard(placement: onTable, bottom: bottom)
+                    .frame(width: width)
+                    .opacity(max(Self.hidden, reduceMotion ? share(0.55, 1) : share(0.7, 0.94)))
+            }
+            .frame(width: side, height: side)
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    /// Wie weit der Abschnitt von `start` bis `end` ist, mit weichem Anfang und Ende.
+    private func share(_ start: Double, _ end: Double) -> Double {
+        let part = min(1, max(0, (progress - start) / (end - start)))
+        return part * part * (3 - 2 * part)
     }
 }

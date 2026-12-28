@@ -276,8 +276,9 @@ public final class BoardHub {
             isRotationKnown = true
             endSetup()
         }
-        for move in moves { onMove?(move) }
+        // Wird aus einem Turmzug nachträglich eine Rochade, geht erst der Turmzug zurück.
         if isTakenBack { onTakeBack?() }
+        for move in moves { onMove?(move) }
     }
 
     private func light(isForced: Bool = false) {
