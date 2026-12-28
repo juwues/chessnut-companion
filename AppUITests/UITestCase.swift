@@ -61,6 +61,9 @@ class UITestCase: XCTestCase {
         button.tap()
     }
 
+    /// Status auf der Startseite und in der Einführung, solange ein Brett verbunden ist. Antippen öffnet das Menü mit „Brett trennen“.
+    func connectedBoard(_ app: XCUIApplication) -> XCUIElement { button(app, "Chessnut Simulator, Verbunden") }
+
     /// Bis das Brett verbunden ist und sich das Fenster von selbst geschlossen hat.
     func connectBoard(_ app: XCUIApplication, shot: String? = nil) {
         tapConnectBoard(app)

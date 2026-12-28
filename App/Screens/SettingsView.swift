@@ -61,7 +61,7 @@ struct BoardSettingsView: View {
         @Bindable var settings = model.settings
         SettingsPage(title: "Physisches Brett") {
             Section {
-                BoardStatusRow().fullSeparator()
+                BoardStatusRow(hasMenu: false).fullSeparator()
                 if model.hub.state.isConnected {
                     BoardTestButton().buttonStyle(.compact).fullSeparator()
                     Button("Trennen") { model.disconnectBoard() }.buttonStyle(.compact)

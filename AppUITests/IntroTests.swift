@@ -33,7 +33,7 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(app.buttons["Brett verbinden"].exists)
         XCTAssertFalse(app.buttons["Physisches Brett verbinden"].exists)
         connectBoard(app)
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 5))
         button(app, "Ich lerne noch").tap()
         XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")
         sleep(1)
