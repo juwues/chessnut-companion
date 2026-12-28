@@ -12,6 +12,7 @@ struct ReviewOverviewView: View {
     @Environment(AppModel.self) private var model
     /// Der Coach hat hier eben noch gerechnet und geht aus dem Überlegen in sein Fazit über.
     @State private var hasSeenAnalysis = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var record: GameRecord { session.record }
     private var side: Side { session.side }
@@ -19,7 +20,7 @@ struct ReviewOverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                identity
+                header
                 if record.isTwoPlayer { viewpoint }
                 statement
                 if let review = record.review {
@@ -36,14 +37,13 @@ struct ReviewOverviewView: View {
                 }
             }
             .padding([.horizontal, .bottom], 16)
-            // Das Ergebnis gehört zum Titel der Seite, nicht zum Coach darunter.
-            .padding(.top, 4)
+            .padding(.top, 8)
             .animation(.page, value: session.state == .done)
         }
         .screen()
         .navigationTitle("Partiedetails")
-        // Der Titel rollt mit dem Inhalt weg.
-        .navigationBarTitleDisplayMode(.large)
+        // Die Überschrift der Seite ist das Ergebnis, der Name der Seite steht nur klein in der Kopfleiste.
+        .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(closes)
         .toolbar {
             if closes {
@@ -57,15 +57,27 @@ struct ReviewOverviewView: View {
     }
 
     /// Steht vom ersten Moment an da, auch solange der Coach noch rechnet.
-    private var identity: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(record.resultTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                if let text = record.resultText { Text(text).foregroundStyle(Color.inkMuted) }
+    private var header: some View {
+        // Nebeneinander, damit Fazit und Hauptaktion darunter ohne Rollen zu sehen bleiben.
+        let isStacked = typeSize.isAccessibilitySize
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
+        return VStack(alignment: .leading, spacing: 16) {
+            layout {
+                finalPosition(rim: isStacked ? BoardFrame.rim : 6)
+                    .frame(maxWidth: isStacked ? 440 : nil)
+                    .frame(width: isStacked ? nil : 156)
+                    .frame(maxWidth: isStacked ? .infinity : nil)
+                GameTitle(record: record, detail: record.endingText)
             }
-            .fixedSize(horizontal: false, vertical: true)
             if record.isImported { boardNote }
         }
+    }
+
+    private func finalPosition(rim: CGFloat) -> some View {
+        BoardView(placement: session.game.placement, bottom: record.playerSide, lastMove: record.moves.last, checkedKing: session.game.checkedKing)
+            .boardFrame(rim: rim)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Schlussstellung")
     }
 
     /// Zu zweit gehört die Auswertung beiden. „Du“ meint in allen Texten, wer hier gewählt ist.
@@ -98,15 +110,21 @@ struct ReviewOverviewView: View {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
                         CoachParagraphs(agenda == nil ? "\(verdict.text)\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : verdict.text)
                     }
-                    NavigationLink(value: Route.guidedReview(record.id)) {
-                        VStack(spacing: 2) {
-                            Text("Mit dem Coach besprechen")
-                            if let agenda { Text(agenda).font(.subheadline).opacity(0.75) }
+                    VStack(spacing: 8) {
+                        NavigationLink("Mit dem Coach besprechen", value: Route.guidedReview(record.id))
+                            .buttonStyle(.primary)
+                            .accessibilityValue(agenda ?? "")
+                        if let agenda {
+                            Text(agenda)
+                                .font(.footnote)
+                                .foregroundStyle(Color.inkMuted)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 16)
+                                // VoiceOver liest den Satz schon beim Knopf.
+                                .accessibilityHidden(true)
                         }
                     }
-                    .buttonStyle(.primary)
-                    .accessibilityLabel("Mit dem Coach besprechen")
-                    .accessibilityValue(agenda ?? "")
                 }
                 .background(Color.ground)
                 .compositingGroup()

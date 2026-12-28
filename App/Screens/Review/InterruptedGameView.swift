@@ -10,10 +10,9 @@ struct InterruptedGameView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(record.resultTitle).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    if let text = record.standText { Text(text).foregroundStyle(Color.inkMuted) }
+                    GameTitle(record: record, detail: record.standText)
                     if record.online != nil {
-                        Text("Bei Lichess kann sie inzwischen weitergegangen sein.").foregroundStyle(Color.inkMuted)
+                        Text("Bei Lichess kann sie inzwischen weitergegangen sein.").font(.subheadline).foregroundStyle(Color.inkMuted)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -28,7 +27,7 @@ struct InterruptedGameView: View {
                 GameDetails(record: record)
             }
             .padding([.horizontal, .bottom], 16)
-            .padding(.top, 4)
+            .padding(.top, 8)
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
             Button("Weiterspielen") { model.resume(record) }
@@ -39,7 +38,7 @@ struct InterruptedGameView: View {
         }
         .screen()
         .navigationTitle("Partiedetails")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .gameMenu(for: record)
     }
 }

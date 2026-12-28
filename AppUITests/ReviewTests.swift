@@ -9,14 +9,20 @@ final class ReviewTests: UITestCase {
         openReview(app)
         // Erst welche Partie das ist, dann spricht der Coach.
         XCTAssertTrue(app.navigationBars["Partiedetails"].exists)
-        let title = app.staticTexts["Verloren gegen den Computer"], text = app.staticTexts["Dein Gegner hat dich in 17 Zügen mattgesetzt"]
+        let title = app.staticTexts["Verloren gegen den Computer"], text = app.staticTexts["Matt nach 17 Zügen"]
+        let board = app.descendants(matching: .any)["Schlussstellung"], coach = app.buttons["Mit dem Coach besprechen"]
         XCTAssertTrue(title.exists)
         XCTAssertLessThan(title.frame.maxY, text.frame.minY)
-        XCTAssertLessThan(text.frame.maxY, app.otherElements["Coach"].firstMatch.frame.minY)
+        XCTAssertLessThan(board.frame.maxX, title.frame.minX)
+        XCTAssertLessThan(max(board.frame.maxY, text.frame.maxY), app.otherElements["Coach"].firstMatch.frame.minY)
+        XCTAssertLessThan(coach.frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         shoot("08-auswertung-uebersicht")
+        let place = board.frame.minY
         app.swipeUp()
         sleep(1)
         XCTAssertTrue(app.staticTexts["Details"].exists)
+        // Das Brett rollt mit der Seite weg.
+        XCTAssertTrue(!board.exists || board.frame.minY < place - 100)
         shoot("08b-auswertung-details")
         app.buttons["Mit dem Coach besprechen"].tap()
         // Es geht sofort mit dem ersten Highlight los.

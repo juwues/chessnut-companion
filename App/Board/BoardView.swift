@@ -4,17 +4,19 @@ import PlaySession
 import SwiftUI
 
 extension View {
-    /// Holzrahmen, das Aussehen jedes Bretts in der App.
-    func boardFrame() -> some View {
-        padding(BoardFrame.rim).background { BoardFrame() }
+    /// Holzrahmen, das Aussehen jedes Bretts in der App. Um ein kleines Brett wird er mit ihm schmaler.
+    func boardFrame(rim: CGFloat = BoardFrame.rim) -> some View {
+        padding(rim).background { BoardFrame(rim: rim) }
     }
 }
 
 struct BoardFrame: View {
     static let rim: CGFloat = 10
 
+    var rim = BoardFrame.rim
+
     var body: some View {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
+        RoundedRectangle(cornerRadius: rim + 8, style: .continuous)
             .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: .top, endPoint: .bottom))
             .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
             .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
@@ -129,6 +131,8 @@ struct BoardView: View {
     }
 
     private func drawCoordinates(_ context: GraphicsContext, _ square: Square, _ rect: CGRect, _ cell: CGFloat) {
+        // Auf einem kleinen Brett lägen sie unter den Figuren. Dort sucht auch niemand ein Feld.
+        guard cell >= 24 else { return }
         let ink = square.isLight ? Color(red: 0.36, green: 0.45, blue: 0.33) : Color(red: 0.95, green: 0.94, blue: 0.88)
         let font = Font.system(size: max(8, cell * 0.2), weight: .semibold)
         if square.file == (bottom == .white ? 0 : 7) {

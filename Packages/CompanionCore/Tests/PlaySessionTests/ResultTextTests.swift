@@ -36,12 +36,37 @@ import Testing
         #expect(try text(.win(.white, .timeout), plies: 4, opponent: nil, names: names) == "Die Zeit von Ben ist nach zwei Zügen abgelaufen")
     }
 
+    /// Steht das Ergebnis schon darüber, sagt diese Zeile nur noch, wie und wann. Wer aufgegeben hat, bleibt dabei, sonst liest es sich nach einem Sieg falsch.
+    @Test func endingDoesNotRepeatTheResult() throws {
+        #expect(try record(.win(.black, .checkmate)).endingText == "Matt nach zwei Zügen")
+        #expect(try record(.win(.white, .checkmate), plies: 33).endingText == "Matt nach 17 Zügen")
+        #expect(try record(.win(.black, .timeout)).endingText == "Zeit nach zwei Zügen abgelaufen")
+        #expect(try record(.win(.black, .resignation), plies: 26).endingText == "Nach 13 Zügen aufgegeben")
+        #expect(try record(.win(.black, .resignation), plies: 0).endingText == "Vor dem ersten Zug aufgegeben")
+        #expect(try record(.win(.white, .resignation)).endingText == "Dein Gegner hat nach zwei Zügen aufgegeben")
+        #expect(try record(.win(.white, .resignation), opponent: nil).endingText == "Schwarz hat nach zwei Zügen aufgegeben")
+        #expect(try record(.draw(.stalemate), plies: 80).endingText == "Patt nach 40 Zügen")
+        #expect(try record(nil).endingText == nil)
+    }
+
     @Test func staysEmptyWhileOpen() throws { #expect(try text(nil, plies: 4) == nil) }
 
     @Test func titleNamesResultAndOpponent() throws {
         #expect(try record(.win(.white, .checkmate)).resultTitle == "Gewonnen gegen den Computer")
         #expect(try record(.win(.black, .checkmate)).resultTitle == "Verloren gegen den Computer")
         #expect(try record(.draw(.stalemate)).resultTitle == "Remis gegen den Computer")
+    }
+
+    /// Groß steht nur das Ergebnis, der Gegner darunter. Zusammen ergeben sie den ganzen Titel.
+    @Test func titleSplitsIntoResultAndPairing() throws {
+        let computer = try record(.win(.black, .checkmate))
+        #expect(computer.resultHeadline == "Verloren" && computer.pairingText == "gegen den Computer")
+        let two = try record(.win(.black, .checkmate), opponent: nil, names: PlayerNames(white: "Anna", black: "Ben"))
+        #expect(two.resultHeadline == "Ben gewinnt" && two.pairingText == "gegen Anna")
+        let unnamed = try record(.win(.black, .checkmate), opponent: nil)
+        #expect(unnamed.resultHeadline == "Schwarz gewinnt" && unnamed.pairingText == nil)
+        let open = try record(nil)
+        #expect(open.resultHeadline == "Unterbrochene Partie" && open.pairingText == "gegen den Computer")
     }
 
     /// Der Name steht schon im Titel, der Satz darunter wiederholt ihn nicht.
