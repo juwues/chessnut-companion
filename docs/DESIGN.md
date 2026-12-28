@@ -8,7 +8,7 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 2. **Gleiches sieht überall gleich aus.** Für jedes Element gibt es einen Baustein, ob Brett, Knopf oder Abschnitt. Wer abweicht, braucht einen Grund, der im Bildschirm liegt. Eine Hauptaktion je Bildschirm.
 3. **Alltagssprache zuerst, Technik in die Details.** Kurz, konkret, du-Form. Ein Bildschirm sagt zuerst, worum es geht, dann, was es bedeutet, dann die Zahlen dazu. Vorn steht, was jemand ohne Vorwissen braucht: „Gegner“, „Läufer schlägt den Turm auf d5“. Engine, Elo und Kürzel („Lxd5“) stehen leise daneben oder in einem Abschnitt am Ende, außer man wählt sie dort gerade aus. Was sich in jeder Zeile einer Liste wiederholt, wie Art oder Herkunft, zeigt ein Zeichen vorn; Worte bleiben für das, was eine Zeile von der nächsten unterscheidet. Das Schachbrett auf dem Tisch heißt „Physisches Brett“, damit es niemand mit dem auf dem Bildschirm verwechselt, aber nur beim ersten Mal. Steht es schon im Titel oder in der Überschrift darüber, genügt „Brett“, auch auf Knöpfen („Brett verbinden“). Auch im Bild unterscheiden sie sich: Das auf dem Tisch steht schräg in 3D, das auf dem Bildschirm liegt flach.
 4. **Gute Vorauswahl statt vieler Fragen.** Die App entscheidet für Einsteiger und Gelegenheitsspieler, zum Beispiel Maia als Gegner. Anpassen geht immer, Profi-Optionen bleiben erhalten, stehen aber leiser: Vorlieben in den Einstellungen, im Ablauf höchstens eine Zeile, die man für dieses eine Mal ändern kann. In einer Leiste steht nur, was man dort immer wieder braucht, Seltenes unter „Mehr“.
-5. **Bewegung erklärt einen Zusammenhang.** Dasselbe Element darf sich verwandeln. Neuer Inhalt kommt als eine ruhige Einheit. Verschiedenes wechselt mit klarem Schnitt.
+5. **Bewegung erklärt einen Zusammenhang.** Dasselbe Element darf sich verwandeln. Neuer Inhalt kommt als eine ruhige Einheit. Verschiedenes wechselt mit klarem Schnitt oder nacheinander, nie durchscheinend übereinander.
 
 ## Nicht erlaubt
 
@@ -85,7 +85,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 Mit „Bewegung reduzieren“ wird überblendet.
 
-Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch der Coach hält still; nur seine Miene regt sich, wenn sie etwas zu sagen hat, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
+Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch der Coach hält still; nur seine Miene regt sich, wenn sie etwas zu sagen hat, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
 
 | Moment | Bewegung |
 | --- | --- |
@@ -96,6 +96,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
 | Frage angetippt | Der Knopf färbt sich zur Nachricht, die Karte fährt hoch, bis die ganze Antwort zu lesen ist |
 | Der Coach ändert seine Stimmung | Er kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue. Bleibt die Stimmung gleich, regt sich nichts |
+| Das physische Brett kommt oder geht | Auf der Startseite legt sich das flache Brett auf den Tisch oder richtet sich wieder auf. Erst gehen die Figuren, dann dreht sich das leere Brett, dann stehen die anderen da. Zwei Bilder sind nie durchscheinend übereinander zu sehen, und darunter bleibt alles an seinem Platz. Mit „Bewegung reduzieren“ blendet erst das eine aus, dann das andere ein |
 | Das Brett wird gesucht | Dünne, fast durchsichtige Kreise liegen auf dem Tisch, kommen langsam unter dem Brett hervor und verblassen. Mit „Bewegung reduzieren“ stehen sie |
 | Der Coach überlegt | Sein Blick wandert ab und zu, solange er rechnet oder auf eine Antwort wartet |
 | Der Coach schreibt | Drei Punkte heben sich nacheinander, wie in Chat-Apps. Steht noch nichts in der Blase, ist sie klein und wächst, sobald der Text da ist. Mit „Bewegung reduzieren“ werden die Punkte nur heller und dunkler |

@@ -240,6 +240,22 @@ final class BoardTests: UITestCase {
         waitForStatus(app, "Dein Zug", timeout: 5)
     }
 
+    /// Das Brett geht auf der Startseite aus und wieder an. Wird für ci.yml auch gefilmt.
+    func testBoardComesAndGoes() throws {
+        let app = launch("-wackelkontakt", "-partie", "e2e4,d7d5")
+        let live = app.descendants(matching: .any)["Stellung auf deinem Brett"], flat = app.descendants(matching: .any)["Letzte Stellung"]
+        let main = button(app, "Weiterspielen")
+        XCTAssertTrue(live.waitForExistence(timeout: 20))
+        let place = main.frame
+        for _ in 0..<2 {
+            XCTAssertTrue(flat.waitForExistence(timeout: 8))
+            sleep(1)
+            XCTAssertEqual(main.frame.minY, place.minY, accuracy: 1, "Die Hauptaktion bleibt, wo sie ist")
+            XCTAssertTrue(live.waitForExistence(timeout: 8))
+        }
+        sleep(1)
+    }
+
     /// Mit Brett geht es erst weiter, wenn die Figuren wieder stehen. Das simulierte Brett holt die Züge nach.
     func testResumeRestoresTheBoard() throws {
         let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "b1c3,c3b1,e2e4,d7d5")

@@ -36,6 +36,9 @@ struct HomeView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            // Kommt oder geht mit dem Brett eine Zeile, rückt der Rest ruhig nach.
+            .animation(.page, value: model.hub.state.isConnected)
+            .animation(.page, value: model.hub.newGames > 0)
         }
         .safeAreaBar(edge: .top, spacing: 0) { header }
         .screen()
@@ -90,31 +93,21 @@ private struct HomeBoard: View {
     /// Kommt erst kurz nach dem Verbinden. Bis dahin bleibt das flache Brett, sonst spränge die Stellung.
     var live: Placement?
 
-    var body: some View {
-        let placement = (try? game?.game().placement) ?? .start, bottom = game?.playerSide ?? .white
-        ZStack {
-            // Hält die Höhe: Das Brett verbindet sich oft kurz nach dem Start, da darf die Hauptaktion nicht unter dem Finger wegrutschen.
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .containerRelativeFrame(.horizontal) { width, _ in Self.side(width) }
-            if let live {
-                TableBoard(placement: live, bottom: bottom)
-                    // So breit wie die Knöpfe darunter, denn schräg wirkt es kleiner.
-                    .containerRelativeFrame(.horizontal) { width, _ in min(width - 32, Self.side(width) * 1.2) }
-                    .transition(.page)
-            } else {
-                BoardView(placement: placement, bottom: bottom, lastMove: game?.moves.last)
-                    .boardFrame()
-                    .containerRelativeFrame(.horizontal) { width, _ in Self.side(width) }
-                    .transition(.page)
-            }
-        }
-        .animation(.page, value: live == nil)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
-    }
+    /// Reißt die Verbindung ab, ist die Stellung sofort weg, das Bild braucht sie aber noch, bis es gewechselt hat.
+    @State private var lastLive: Placement?
 
-    private static func side(_ width: CGFloat) -> CGFloat { min(width * 0.8, 440) }
+    var body: some View {
+        let placement = (try? game?.game().placement) ?? .start
+        // Beide Bretter nehmen gleich viel Höhe ein. Das physische kann jederzeit kommen und gehen, da darf die Hauptaktion nicht unter
+        // dem Finger wegrutschen.
+        TurningBoard(progress: live == nil ? 0 : 1, flat: placement, onTable: live ?? lastLive ?? placement, bottom: game?.playerSide ?? .white,
+                     lastMove: game?.moves.last)
+            .animation(.turn, value: live == nil)
+            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
+            .onChange(of: live, initial: true) { _, new in if let new { lastLive = new } }
+    }
 }
 
 /// Wege zu einer neuen Partie, nebeneinander und leiser als die Hauptaktion.
@@ -185,11 +178,13 @@ struct BoardStatusRow: View {
                 }
                 .multilineTextAlignment(alignment == .center ? .center : .leading)
                 .accessibilityElement(children: .combine)
+                .transition(.swap)
             } else {
-                ConnectBoardButton(title: connectTitle).buttonStyle(.compact)
+                ConnectBoardButton(title: connectTitle).buttonStyle(.compact).transition(.swap)
             }
         }
-        .frame(maxWidth: .infinity, alignment: alignment)
+        // So hoch wie der Knopf, damit beim Trennen nichts verrutscht.
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: alignment)
         .animation(.page, value: model.hub.state)
     }
 

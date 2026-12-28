@@ -108,8 +108,7 @@ struct BoardSearchView: View {
                         if !tips.isEmpty { tipList }
                     }
                     .id(search.phase)
-                    // Nacheinander, sonst lägen zwei Texte übereinander.
-                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.15)), removal: .opacity.animation(.easeIn(duration: 0.12))))
+                    .transition(.swap)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 560, alignment: .leading)
