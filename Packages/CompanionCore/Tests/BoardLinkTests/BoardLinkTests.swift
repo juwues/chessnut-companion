@@ -160,6 +160,156 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         #expect(rig.sync.hasMatched && rig.status == .inSync)
     }
 
+    // MARK: - Figur in der Hand (B3)
+
+    /// Es wird die Stellung nach `moves` aufgebaut, auf dem Brett steht `board`.
+    private func settingUp(_ board: String, for moves: String = "", flipped: Bool = false) -> Rig {
+        var rig = Rig(flipped: flipped, start: false)
+        for move in moves.split(separator: " ") { rig.play(String(move)) }
+        rig.sync.beginSetup()
+        rig.board = Placement(fen: board)!
+        rig.send()
+        rig.wait(.milliseconds(400))
+        return rig
+    }
+
+    private let whiteKnight = Piece(.white, .knight)
+
+    @Test(arguments: [false, true])
+    func liftedPieceSeesOnlyItsOwnSquare(flipped: Bool) {
+        // Springer g1 steht auf g4, Läufer c8 auf c5.
+        var rig = settingUp("rn1qkbnr/pppppppp/8/2b5/6N1/8/PPPPPPPP/RNBQKB1R", flipped: flipped)
+        #expect(rig.status == .mismatch([sq("g1"), sq("g4"), sq("c5"), sq("c8")]))
+        rig.lift("g4")
+        #expect(rig.status == .placing(whiteKnight, from: sq("g4"), on: sq("g1")))
+        #expect(rig.leds == (flipped ? squares("b8") : squares("g1")))
+        rig.place("N", "g1")
+        #expect(rig.status == .mismatch([sq("c5"), sq("c8")]))
+        rig.lift("c5")
+        rig.place("b", "c8")
+        #expect(rig.sync.hasMatched && rig.status == .inSync && rig.leds.isEmpty)
+    }
+
+    /// Von acht Bauern passt jeder überall. Gezeigt wird das nächste freie Feld.
+    @Test func equalPiecesGoToTheNearestFreeSquare() {
+        var rig = settingUp("rnbqkbnr/pppppppp/8/8/1P5P/P7/2PPPPPN/RNBQKB1R")
+        rig.lift("b4")
+        #expect(rig.leds == squares("b2"))
+        rig.place("P", "b2")
+        // h2 ist besetzt, also geht a2 vor, obwohl es weiter weg ist.
+        rig.lift("h4")
+        #expect(rig.leds == squares("a2"))
+        rig.place("P", "a2")
+        rig.lift("a3")
+        #expect(rig.leds == squares("h2"), "Besetzt, aber das einzige Feld")
+        // Der Springer im Weg geht vor, danach ist wieder der Bauer dran.
+        rig.lift("h2")
+        #expect(rig.status == .placing(whiteKnight, from: sq("h2"), on: sq("g1")))
+        rig.place("N", "g1")
+        #expect(rig.status == .placing(Piece(.white, .pawn), from: sq("a3"), on: sq("h2")))
+        rig.place("P", "h2")
+        #expect(rig.sync.hasMatched)
+    }
+
+    @Test func pieceSetDownOnTheWrongSquareIsGuidedAgain() {
+        var rig = settingUp("rnbqkbnr/pppppppp/8/8/3N4/8/PPPPPPPP/RNBQKB1R")
+        rig.lift("d4")
+        rig.place("N", "f3")
+        #expect(rig.status == .mismatch([sq("g1"), sq("f3")]) && rig.moves.isEmpty)
+        rig.lift("f3")
+        #expect(rig.leds == squares("g1"))
+        rig.place("N", "g1")
+        rig.rest()
+        #expect(rig.status == .inSync)
+    }
+
+    /// Auch wenn noch ein zweites Feld für sie frei ist.
+    @Test func correctlyPlacedPieceGoesBackHome() {
+        var rig = settingUp("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R1BQKB1R")
+        rig.board[sq("b1")] = whiteKnight
+        rig.send(); rig.wait(.milliseconds(400))
+        rig.lift("b1")
+        #expect(rig.leds == squares("b1"))
+    }
+
+    @Test func surplusPieceTurnsTheBoardDark() {
+        // 1. e4 d5 2. exd5: Der schwarze Bauer steht noch auf d6, die Springer noch falsch.
+        var rig = settingUp("rnbqkb1r/ppp1pppp/3p1n2/3P4/8/8/PPPP1PPP/RNBQKBNR", for: "e2e4 d7d5 e4d5")
+        rig.lift("d6")
+        #expect(rig.status == .placing(Piece(.black, .pawn), from: sq("d6"), on: nil) && rig.leds.isEmpty)
+        rig.rest()
+        #expect(rig.status == .mismatch([sq("f6"), sq("g8")]) && rig.leds == squares("f6", "g8"))
+        rig.lift("f6")
+        #expect(rig.leds == squares("g8"))
+    }
+
+    @Test func forgottenPieceBringsBackAllWrongSquares() {
+        var rig = settingUp("rnbqkbnr/pppppppp/8/8/3N4/8/PPPPPPPP/RNBQKB1R")
+        rig.lift("d4")
+        rig.wait(.seconds(8))
+        #expect(rig.status == .placing(whiteKnight, from: sq("d4"), on: sq("g1")))
+        rig.wait(.seconds(3))
+        #expect(rig.status == .mismatch([sq("g1")]))
+        #expect(rig.sync.nextDeadline == nil)
+        rig.place("N", "g1")
+        #expect(rig.sync.hasMatched)
+    }
+
+    /// Mitten in der Partie: Der Springer steht auf einem Feld, auf das er nicht ziehen darf.
+    @Test func illegalMoveIsGuidedBack() {
+        var rig = Rig()
+        rig.lift("g1")
+        #expect(rig.status == .lifted(sq("g1"), targets: [sq("f3"), sq("h3")]), "Ein gewöhnlicher Zug braucht keine Hilfe")
+        rig.place("N", "g4")
+        rig.rest()
+        #expect(rig.leds == squares("g1", "g4"))
+        rig.lift("g4")
+        #expect(rig.status == .placing(whiteKnight, from: sq("g4"), on: sq("g1")) && rig.leds == squares("g1"))
+        // Stattdessen ein erlaubter Zug.
+        rig.place("N", "f3")
+        #expect(rig.moves == ["g1f3"] && rig.leds.isEmpty)
+    }
+
+    @Test func legalTargetsComeBeforeTheWayBack() {
+        var rig = Rig(targets: true)
+        rig.move("g1", "g4")
+        rig.rest()
+        rig.lift("g4")
+        #expect(rig.leds == squares("f3", "h3"))
+        rig.place("N", "g1")
+        // Der Turm darf nirgendwohin.
+        rig.move("h1", "h5")
+        rig.rest()
+        rig.lift("h5")
+        #expect(rig.leds == squares("h1"))
+    }
+
+    /// Eine schon vor der Abweichung geschlagene Figur liegt neben dem Brett und lenkt nicht ab.
+    @Test func earlierVictimIsNotInHand() {
+        var rig = Rig()
+        rig.lift("e7")
+        rig.move("g1", "e7")
+        rig.rest()
+        #expect(rig.leds == squares("g1", "e7"))
+        rig.lift("e7")
+        #expect(rig.leds == squares("g1"))
+    }
+
+    @Test func standInPawnMayStandForTheQueen() {
+        var rig = Rig(fen: "8/P6k/8/8/8/8/7K/8 w - - 0 1", start: false)
+        rig.play("a7a8q")
+        rig.play("h7g7")
+        rig.sync = BoardSynchronizer()
+        rig.sync.beginSetup()
+        _ = rig.sync.update(game: rig.game, playerSide: .white, now: rig.now)
+        rig.board = Placement(fen: "8/6k1/8/8/P7/8/7K/8")!
+        rig.send(); rig.wait(.milliseconds(400))
+        rig.lift("a4")
+        #expect(rig.leds == squares("a8"))
+        rig.place("P", "a8")
+        #expect(rig.sync.hasMatched)
+    }
+
     @Test func startsInSync() {
         let rig = Rig()
         #expect(rig.status == .inSync && rig.leds.isEmpty && rig.moves.isEmpty)

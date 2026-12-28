@@ -257,6 +257,23 @@ final class BoardTests: UITestCase {
         shoot("42-brett-steht")
     }
 
+    /// Beim Aufbauen sagt die App zu jeder angehobenen Figur, wohin sie gehört oder dass sie wegkommt.
+    func testPieceInHandWhileSettingUp() throws {
+        let app = launch("-partie", "e2e4,d7d5,e4d5", "-brettstellung", "rnbqkb1r/ppp1pppp/3p4/3P4/6n1/8/PPPP1PPP/RNBQKBNR", "-angehoben", "d6,g4")
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Brett aufstellen", timeout: 5)
+        let instruction = app.staticTexts["brettanweisung"]
+        func waitForInstruction(_ text: String) {
+            wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: instruction)], timeout: 15)
+        }
+        waitForInstruction("Der schwarze Bauer kommt weg")
+        shoot("150-aufstellen-figur-kommt-weg")
+        waitForInstruction("Auf g8 gehört der schwarze Springer")
+        sleep(1)
+        shoot("151-aufstellen-figur-in-der-hand")
+    }
+
     /// Zwei ohne App gespielte Partien laden, auswerten und das Ergebnis nachtragen.
     func testLoadGamesFromBoard() throws {
         let app = launch("-speicher")

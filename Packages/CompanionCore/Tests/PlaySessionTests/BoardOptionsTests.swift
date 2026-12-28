@@ -73,6 +73,28 @@ import Testing
         #expect(board.ledPatterns.count == count)
     }
 
+    /// Vor einer neuen Partie steht noch die letzte auf dem Brett: Das Zielfeld blinkt immer, der Ton gilt nur der überzähligen Figur.
+    @Test func pieceInHandBlinksAndSurplusSounds() async throws {
+        let leftover = Placement(fen: "rnbqkbnr/pppppppp/3Q4/8/3NP3/5N2/PPPP1PPP/R1BQKB1R")!
+        let board = SimulatedBoard(placement: leftover), hub = BoardHub(connection: board)
+        hub.options.playsTones = true
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        hub.attach(ChessGame(), playerSide: .white) { _ in }
+        #expect(!hub.isSettingUp, "Für die Grundstellung hält die Partie nicht an")
+        await eventually("Ton zur Abweichung") { board.tones == [.attention] }
+        board.lift(Square("d6")!)
+        await eventually("Ton zur zweiten Dame") { board.tones == [.attention, .attention] }
+        await eventually("dunkel") { board.leds == .off && hub.litSquares.isEmpty }
+        board.lift(Square("f3")!)
+        let lit = LEDPattern([Square("g1")!])
+        await eventually("blinkt") { board.ledPatterns.suffix(4) == [lit, .off, lit, .off] || board.ledPatterns.suffix(4) == [.off, lit, .off, lit] }
+        #expect(hub.litSquares == lit.squares, "Der Bildschirm blinkt nicht mit")
+        board.set(.start)
+        await eventually("steht") { hub.status == .inSync && board.leds == .off }
+        #expect(board.tones.count == 2)
+    }
+
     @Test func selfTestLightsEverySquareAndSounds() async throws {
         let board = SimulatedBoard()
         let hub = BoardHub(connection: board)

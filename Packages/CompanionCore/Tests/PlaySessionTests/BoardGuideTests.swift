@@ -74,6 +74,19 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
         #expect(try task("a7b8n", fen: "1r6/P6k/8/8/8/8/7K/8 w - - 0 1") == BoardTask("Bauer a7 schlägt b8", "Nimm den Turm auf b8 vom Brett und tausch den Bauern gegen einen Springer."))
     }
 
+    /// Die Figur in der Hand geht vor, auch wenn noch viele Felder falsch sind.
+    @Test func pieceInHand() throws {
+        let start = ChessGame(), d4 = Square("d4")!
+        let knight = BoardSyncStatus.placing(Piece(.white, .knight), from: d4, on: Square("g1")!)
+        let task = BoardTask("Auf g1 gehört der weiße Springer", "Das Feld blinkt.")
+        #expect(BoardGuide.task(for: knight, game: start) == task)
+        #expect(BoardGuide.setupTask(for: knight, on: .empty, game: start) == task)
+        #expect(BoardGuide.setupText(for: knight, on: .empty, game: start) == task.title)
+        let queen = BoardSyncStatus.placing(Piece(.black, .queen), from: d4, on: nil)
+        #expect(BoardGuide.setupTask(for: queen, on: .empty, game: start) == BoardTask("Die schwarze Dame kommt weg", "Leg sie neben das Brett."))
+        #expect(BoardGuide.text(for: queen, game: start) == "Die schwarze Dame kommt weg")
+    }
+
     @Test func corrections() throws {
         let start = ChessGame()
         #expect(BoardGuide.task(for: .mismatch(sq("d1")), game: start) == BoardTask("Auf d1 gehört die weiße Dame", "Das Feld leuchtet."))

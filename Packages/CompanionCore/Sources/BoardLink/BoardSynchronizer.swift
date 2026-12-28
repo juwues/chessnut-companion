@@ -18,6 +18,10 @@ public struct BoardSynchronizer: Sendable {
 
     private static let settleTime = Duration.milliseconds(300)
     private static let restTime = Duration.milliseconds(1500)
+    /// Danach liegt eine angehobene Figur wohl neben dem Brett, und alle falschen Felder leuchten wieder.
+    private static let holdTime = Duration.seconds(10)
+    /// So lange sagt das Brett, dass eine Figur nicht gebraucht wird.
+    private static let surplusTime = Duration.seconds(3)
 
     /// Wie weit Brett und aktuelle Stellung der Partie schon zusammengefunden haben.
     private enum Phase {
@@ -46,12 +50,14 @@ public struct BoardSynchronizer: Sendable {
     private var lastChange: ContinuousClock.Instant?
     private var settleDeadline: ContinuousClock.Instant?
     private var restDeadline: ContinuousClock.Instant?
+    private var handDeadline: ContinuousClock.Instant?
 
     private var phase = Phase.following
     private var pending: Pending?
     /// Zug, den das Brett gerade gemeldet hat und der noch nicht in der Partie steht.
     private var reported: ChessMove?
     private var standIns = StandIns()
+    private var hand = PiecesInHand()
 
     public init(settings: Settings = .init()) { self.settings = settings }
 
@@ -59,7 +65,7 @@ public struct BoardSynchronizer: Sendable {
     public var hasMatched: Bool { phase == .matched }
 
     public var nextDeadline: ContinuousClock.Instant? {
-        [settleDeadline, restDeadline].compactMap(\.self).min()
+        [settleDeadline, restDeadline, handDeadline].compactMap(\.self).min()
     }
 
     // MARK: - Neues von der Partie
@@ -122,6 +128,7 @@ public struct BoardSynchronizer: Sendable {
         lastChange = now
         settleDeadline = now + Self.settleTime
         restDeadline = nil
+        handDeadline = nil
         if showsGame { pending?.isSeen = true }
         return []
     }
@@ -130,6 +137,10 @@ public struct BoardSynchronizer: Sendable {
         var due = false
         if let deadline = settleDeadline, deadline <= now { settleDeadline = nil; due = true }
         if let deadline = restDeadline, deadline <= now { restDeadline = nil; due = true }
+        if let deadline = handDeadline, deadline <= now {
+            if case .placing(_, _, on: nil) = status { hand.putAside() } else { hand.putAllAside() }
+            due = true
+        }
         return due && settleDeadline == nil ? evaluate(now: now) : []
     }
 
@@ -141,6 +152,8 @@ public struct BoardSynchronizer: Sendable {
         lastChange = nil
         settleDeadline = nil
         restDeadline = nil
+        handDeadline = nil
+        hand = PiecesInHand()
         pending?.isSeen = false
         if phase == .matched { phase = .following }
         reported = nil
@@ -152,7 +165,11 @@ public struct BoardSynchronizer: Sendable {
     // MARK: - Auswertung der ruhenden Stellung
 
     private mutating func evaluate(now: ContinuousClock.Instant) -> [BoardSyncOutput] {
-        guard let game, let lastChange else { return [] }
+        guard let game, let lastChange, let raw else { return [] }
+        handDeadline = nil
+        hand.follow(raw)
+        // Während der Partie ist eine Figur in der Hand ein Zug, erst beim Berichtigen braucht sie Hilfe.
+        if !isCorrecting { hand.putAllAside() }
         detectRotation(game)
         guard let board = logicalBoard else { return [] }
         let reading = BoardReading(board: board, game: game, standIns: standIns)
@@ -169,13 +186,28 @@ public struct BoardSynchronizer: Sendable {
         if canMove(in: game) {
             // Die Partie kennt den gemeldeten Zug noch nicht.
             if reported != nil { return outputs }
-            if let finding = reading.finding(hasMatched: phase == .matched, isShared: playerSide == nil) {
+            if let finding = reading.finding(hasMatched: phase == .matched, isShared: playerSide == nil),
+               !isBroughtBack(finding, reading) {
                 follow(finding, isRested, &outputs)
                 return outputs
             }
         }
-        correct(reading.wrongSquares, isRested, &outputs)
+        correct(reading, isRested, &outputs)
         return outputs
+    }
+
+    /// Es stimmt etwas nicht, und das Brett zeigt es schon.
+    private var isCorrecting: Bool {
+        switch status {
+        case .mismatch, .placing: true
+        case .inSync, .lifted, .executeOpponentMove: phase == .settingUp
+        }
+    }
+
+    /// Beim Berichtigen fehlt nur noch die Figur in der Hand. Ihr Feld geht vor, solange nicht ihre Zielfelder leuchten.
+    private func isBroughtBack(_ finding: BoardReading.Finding, _ reading: BoardReading) -> Bool {
+        guard isCorrecting, hand.latest != nil, case .lifted(let square, let targets) = finding, reading.wrongSquares == [square] else { return false }
+        return targets.isEmpty || !settings.showLegalTargets
     }
 
     /// Zeigt das Brett die Partie? `true` auch, solange nur noch offen ist, ob der Bauer als Dame stehen bleibt.
@@ -237,16 +269,24 @@ public struct BoardSynchronizer: Sendable {
         }
     }
 
-    /// Führt das Brett zurück zur Partie: erst der ausstehende Zug, sonst alle falschen Felder.
-    private mutating func correct(_ wrong: [Square], _ isRested: Bool, _ outputs: inout [BoardSyncOutput]) {
-        if let pending, !isRested && phase != .settingUp || Set(wrong).isSubset(of: affectedSquares(pending.played)) {
+    /// Führt das Brett zurück zur Partie: erst der ausstehende Zug, dann die Figur in der Hand, sonst alle falschen Felder.
+    /// Beim Aufbauen kommt die Figur in der Hand zuerst.
+    private mutating func correct(_ reading: BoardReading, _ isRested: Bool, _ outputs: inout [BoardSyncOutput]) {
+        let wrong = reading.wrongSquares
+        let isOnlyReply = pending.map { Set(wrong).isSubset(of: affectedSquares($0.played)) } ?? false
+        if let lifted = hand.latest, let lastChange, phase == .settingUp || !isOnlyReply {
+            let origin = isFlipped ? lifted.origin.rotated : lifted.origin
+            let goal = reading.goal(of: lifted.piece, from: origin)
+            handDeadline = lastChange + (goal == nil ? Self.surplusTime : Self.holdTime)
+            show(.placing(lifted.piece, from: origin, on: goal), goal.map { [$0] } ?? [], into: &outputs)
+        } else if let pending, !isRested && phase != .settingUp || isOnlyReply {
             show(.executeOpponentMove(pending.move), guide(pending.played), into: &outputs)
             if !isRested { waitForRest() }
         } else if isRested || phase == .settingUp {
             show(.mismatch(wrong), Set(wrong), into: &outputs)
         } else {
             // Ein neuer Hinweis wartet die Ruhezeit ab, ein vorhandener folgt gleich.
-            if case .mismatch = status { show(.mismatch(wrong), Set(wrong), into: &outputs) }
+            if isCorrecting { show(.mismatch(wrong), Set(wrong), into: &outputs) }
             waitForRest()
         }
     }

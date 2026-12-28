@@ -43,11 +43,16 @@ struct StandIns: Sendable, Hashable {
         return result
     }
 
+    /// Darf `piece` auf `square` stehen, wenn `target` aufgebaut wird?
+    func accepts(_ piece: Piece, on square: Square, of target: Placement) -> Bool {
+        guard let expected = target[square] else { return false }
+        return piece == expected || squares.contains(square) && piece == Piece(expected.side, .pawn)
+    }
+
     /// Wo das Brett etwas anderes zeigt als `target`.
     func differences(_ board: Placement, _ target: Placement) -> [Square] {
         board.differences(to: target).filter { square in
-            guard squares.contains(square), let expected = target[square] else { return true }
-            return board[square] != Piece(expected.side, .pawn)
+            board[square].map { !accepts($0, on: square, of: target) } ?? true
         }
     }
 
@@ -74,6 +79,16 @@ struct BoardReading {
 
     var wrongSquares: [Square] { standIns.differences(board, game.placement) }
     var isMatch: Bool { standIns.matches(board, game.placement) }
+
+    /// Wohin eine angehobene Figur gehört: das nächste falsche Feld, auf dem sie stehen soll. Freie Felder gehen vor.
+    /// `nil`, wenn sie nicht gebraucht wird.
+    func goal(of piece: Piece, from origin: Square) -> Square? {
+        func effort(_ square: Square) -> (Int, Int) {
+            let files = square.file - origin.file, ranks = square.rank - origin.rank
+            return (board[square] == nil ? 0 : 1, files * files + ranks * ranks)
+        }
+        return wrongSquares.filter { standIns.accepts(piece, on: $0, of: game.placement) }.min { effort($0) < effort($1) }
+    }
 
     /// `hasMatched`: Das Brett hat die Partie schon gezeigt, fehlende Figuren sind also in der Hand.
     /// `isShared`: Beide Seiten ziehen an diesem Brett, die Antwort kann schon mit dem Zug zusammen kommen.
