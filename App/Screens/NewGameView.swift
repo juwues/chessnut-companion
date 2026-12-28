@@ -40,11 +40,12 @@ struct NewGameQuestion<Content: View>: View {
 private struct StartBar: View {
     var piece: Piece
     var hint: String
+    /// Beide Knöpfe stehen da. Der Bildschirm macht dafür Platz.
+    @Binding var offersPosition: Bool
     var start: () -> Void
     var useBoardPosition: () -> Void
 
     @Environment(AppModel.self) private var model
-    @State private var offersPosition = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -74,6 +75,7 @@ struct ComputerGameView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var choice: OpponentChoice
+    @State private var offersPosition = false
     @State private var isAskingForPosition = false
     /// Deine Farbe in dieser Partie, wenn sie auf der Stellung vom Brett beginnt.
     @State private var positionSide = Side.white
@@ -84,8 +86,8 @@ struct ComputerGameView: View {
         @Bindable var settings = model.settings
         NewGameScreen(title: "Gegen Computer") {
             VStack(spacing: 12) {
-                // Bei sehr großer Schrift zählt der Platz für die Wörter.
-                if !typeSize.isAccessibilitySize { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 52) }
+                // Bei sehr großer Schrift oder zwei Knöpfen zählt der Platz für die Wörter.
+                if !typeSize.isAccessibilitySize, !offersPosition { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 52).transition(.opacity) }
                 StrengthPicker(choice: $choice)
             }
             OptionList {
@@ -98,7 +100,7 @@ struct ComputerGameView: View {
                 ToggleRow(title: "Live-Coach", isOn: $settings.liveCoach)
             }
         } bar: {
-            StartBar(piece: Piece(side ?? .white, .knight), hint: startHint) { play(drawnSide) } useBoardPosition: {
+            StartBar(piece: Piece(side ?? .white, .knight), hint: startHint, offersPosition: $offersPosition) { play(drawnSide) } useBoardPosition: {
                 positionSide = drawnSide
                 isAskingForPosition = true
             }
@@ -126,6 +128,7 @@ struct ComputerGameView: View {
 
 struct TwoPlayerGameView: View {
     @Environment(AppModel.self) private var model
+    @State private var offersPosition = false
     @State private var isAskingForPosition = false
 
     var body: some View {
@@ -141,7 +144,7 @@ struct TwoPlayerGameView: View {
                 }
             }
         } bar: {
-            StartBar(piece: Piece(.white, .knight), hint: "\(names?[.white] ?? "Weiß") beginnt") { play() } useBoardPosition: { isAskingForPosition = true }
+            StartBar(piece: Piece(.white, .knight), hint: "\(names?[.white] ?? "Weiß") beginnt", offersPosition: $offersPosition) { play() } useBoardPosition: { isAskingForPosition = true }
         }
         .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
     }

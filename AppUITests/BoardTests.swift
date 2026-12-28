@@ -103,9 +103,6 @@ final class BoardTests: UITestCase {
         XCTAssertLessThanOrEqual(reason.frame.maxY, button(app, "Ab hier starten").frame.minY, "Die Frage soll ohne Rollen zu sehen sein")
         sleep(1)
         shoot("145-stellung-grosse-schrift")
-        app.swipeUp()
-        sleep(1)
-        shoot("146-stellung-grosse-schrift-unten")
     }
 
     /// Startet eine Partie, während auf dem Brett schon eine andere Stellung steht.
@@ -119,6 +116,9 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(button(app, "Mit Grundstellung starten").exists)
         sleep(1)
         shoot("148-wahl-\(way == "Zu zweit" ? "zu-zweit" : "gegen-computer")")
+        if way == "Neue Partie" {
+            XCTAssertLessThanOrEqual(app.switches["Live-Coach"].frame.maxY, button(app, "Mit Grundstellung starten").frame.minY, "Alles soll ohne Rollen zu sehen sein")
+        }
         position.tap()
         XCTAssertTrue(app.navigationBars["Aufstellung"].waitForExistence(timeout: 5))
         return app
