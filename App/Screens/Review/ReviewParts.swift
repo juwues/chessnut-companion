@@ -244,46 +244,78 @@ struct ReportOutage: View {
     }
 }
 
-/// Zuletzt angetippte Frage. Nur ihrer Antwort fährt die Karte nach.
+/// Eine Frage des Nutzers zum gezeigten Zug.
 struct AskedQuestion: Equatable {
-    enum Topic: Equatable {
+    enum Topic: Hashable {
         /// Diese beiden beantwortet die App selbst: was besser gewesen wäre und was am gespielten Zug schlecht war.
         case better, flaw
         case coach(CoachQuestion)
+
+        var text: String {
+            switch self {
+            case .better: "Was wäre besser gewesen?"
+            case .flaw: "Was ging bei meinem Zug schief?"
+            case .coach(let question): question.text
+            }
+        }
     }
 
     var ply: Int
     var topic: Topic
 }
 
-/// Feste Fragen zum gezeigten Zug, nur mit verbundener KI. Jede Antwort erscheint unter ihrer Frage, die übrigen bleiben darunter stehen.
-struct QuestionSection: View {
+/// Das Gespräch zum gezeigten Zug: oben, was der Nutzer gefragt hat, je mit Antwort, darunter in einer Reihe, was er noch fragen kann.
+struct QuestionSection<Own: View>: View {
     var session: ReviewSession
     /// Stellung, zu der die Fragen gehören.
     var ply: Int
+    /// Fragen, die die App selbst beantwortet. Sie stehen vor denen an das Modell, die es nur mit verbundener KI gibt.
+    var own: [AskedQuestion.Topic]
+    /// Was der Nutzer hier schon gefragt hat, in seiner Reihenfolge. Ein Wert, damit die alte Seite beim Überblenden ihre Antworten behält.
+    var asked: [AskedQuestion.Topic]
+    /// Zuletzt angetippte Frage. Nur ihrer Antwort fährt die Karte nach.
     @Binding var newest: AskedQuestion?
     /// Lage der neuesten Frage samt Antwort auf der Karte.
     @Binding var answerFrame: CGRect?
-    var onAsk: () -> Void = {}
+    var onAsk: (AskedQuestion.Topic) -> Void
+    /// Antwort auf eine der eigenen Fragen.
+    @ViewBuilder var ownAnswer: (AskedQuestion.Topic) -> Own
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AccessibilityFocusState private var spoken: AskedQuestion.Topic?
+    @Namespace private var questions
 
     var body: some View {
-        let questions = session.questions(at: ply)
-        if !questions.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(questions, id: \.self) { question in
-                    let answer = session.answer(to: question, at: ply)
-                    VStack(alignment: .leading, spacing: 16) {
-                        SuggestedQuestion(text: question.text, isAsked: answer != nil) { ask(question) }
-                        if let answer {
-                            reply(answer).transition(.answer)
-                        }
+        let open = (own + session.questions(at: ply).map { .coach($0) }).filter { !asked.contains($0) }
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(asked, id: \.self) { topic in
+                VStack(alignment: .leading, spacing: 16) {
+                    UserBubble(text: topic.text)
+                        .matchedGeometryEffect(id: topic, in: questions, properties: .position, anchor: .trailing)
+                        .accessibilityFocused($spoken, equals: topic)
+                        // Der angetippte Knopf ist weg. VoiceOver liest bei der Nachricht weiter, die Antwort folgt darauf.
+                        .onAppear { if newest?.topic == topic { spoken = topic } }
+                    answer(to: topic).transition(.answer)
+                }
+                .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: ply, topic: topic))
+                .padding(.bottom, 8)
+            }
+            if !open.isEmpty {
+                SuggestedQuestions {
+                    ForEach(open, id: \.self) { topic in
+                        SuggestionPill(text: topic.text) { ask(topic) }
+                            .matchedGeometryEffect(id: topic, in: questions, properties: .position, anchor: .trailing)
                     }
-                    .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: ply, topic: .coach(question)))
-                    .padding(.bottom, answer == nil ? 0 : 8)
                 }
             }
-            .animation(reduceMotion ? nil : .page, value: session.answers)
+        }
+        .animation(reduceMotion ? nil : .page, value: session.answers)
+    }
+
+    @ViewBuilder private func answer(to topic: AskedQuestion.Topic) -> some View {
+        if case .coach(let question) = topic {
+            if let answer = session.answer(to: question, at: ply) { reply(answer) }
+        } else {
+            VStack(alignment: .leading, spacing: 16) { ownAnswer(topic) }
         }
     }
 
@@ -306,17 +338,17 @@ struct QuestionSection: View {
                 }
             }
             if answer.error?.canRetry == true {
-                Button("Noch einmal") { ask(answer.question) }.buttonStyle(.compact).onUserSide()
+                Button("Noch einmal") { ask(.coach(answer.question)) }.buttonStyle(.compact).onUserSide()
             }
         }
     }
 
-    private func ask(_ question: CoachQuestion) {
+    private func ask(_ topic: AskedQuestion.Topic) {
         withAnimation(reduceMotion ? nil : .page) {
-            newest = AskedQuestion(ply: ply, topic: .coach(question))
+            newest = AskedQuestion(ply: ply, topic: topic)
             answerFrame = nil
-            onAsk()
-            session.ask(question, at: ply)
+            onAsk(topic)
+            if case .coach(let question) = topic { session.ask(question, at: ply) }
         }
     }
 }

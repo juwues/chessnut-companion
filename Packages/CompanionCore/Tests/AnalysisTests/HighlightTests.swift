@@ -183,6 +183,15 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
         #expect(try verdict([52, 85, 45, 50], nil).story == .openEven)
     }
 
+    /// „Genauer gespielt“ versteht nur, wer die Messgröße der Engine kennt.
+    @Test func comparisonInPlainWords() throws {
+        let texts = try [[52.0, 50, 20, 18, 10], [45, 43, 36, 34, 26, 24]].flatMap { wins in
+            try Side.allCases.map { try verdict(wins, .win(.black, .checkmate), player: $0).text }
+        }
+        #expect(texts.contains { $0.contains("Züge") })
+        #expect(!texts.contains { $0.contains("genau") })
+    }
+
     /// Das Fazit steht ohne Brett da: keine Felder, keine Kürzel, keine Zugnummern.
     @Test func textNeedsNoBoard() throws {
         for outcome in [GameOutcome.win(.white, .checkmate), .win(.black, .checkmate), .win(.white, .resignation), .win(.black, .resignation), .draw(.stalemate), nil] {

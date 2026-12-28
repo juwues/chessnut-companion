@@ -27,7 +27,11 @@ final class MotionTests: UITestCase {
         let point = app.buttons["Worauf kommt es jetzt an?"]
         if next.exists { next.tap(); sleep(2) }
         // Unter der Leiste gilt die Frage noch als antippbar, der Tipp träfe aber „Zum Abschluss“.
-        if point.exists, point.frame.maxY < back.frame.minY { point.tap(); sleep(3) }
+        if point.exists, point.frame.maxY < back.frame.minY {
+            for _ in 0..<3 where point.frame.maxX > app.frame.maxX { point.swipeLeft() }
+            point.tap()
+            sleep(3)
+        }
         while next.exists { next.tap(); sleep(2) }
         app.buttons["Zum Abschluss"].tap()
         sleep(1)

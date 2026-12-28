@@ -34,7 +34,7 @@ struct ExerciseSection: View {
                     }
                     SuggestionPill(text: "Zeig die Lösung") { exercise.reveal() }
                 }
-                if offersBoard { SuggestedQuestion(text: "Ich probiere es am Brett", isAsked: false) { exercise.moveToBoard() } }
+                if offersBoard { SuggestionPill(text: "Ich probiere es am Brett") { exercise.moveToBoard() } }
             }
             // Wächst die Blase darüber, rücken alte und neue Knöpfe gemeinsam.
             .geometryGroup()

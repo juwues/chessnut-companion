@@ -30,6 +30,21 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(better.exists)
         sleep(1)
         shoot("10-coach-highlight")
+        // Alle Fragen stehen in einer Reihe, die sich seitlich rollen lässt. Weiterspielen ist keine Frage und steht darunter.
+        let plan = secondQuestion(app), point = app.buttons["Worauf kommt es jetzt an?"], onward = app.buttons["Ab hier weiterspielen"]
+        XCTAssertEqual(better.frame.midY, plan.frame.midY, accuracy: 1)
+        XCTAssertEqual(better.frame.midY, point.frame.midY, accuracy: 1)
+        XCTAssertGreaterThan(onward.frame.minY, better.frame.maxY)
+        XCTAssertGreaterThanOrEqual(better.frame.minX, 0)
+        XCTAssertLessThan(plan.frame.minX, app.frame.maxX - 24, "Angeschnitten verrät die nächste Frage, dass es mehr gibt")
+        if onward.frame.maxY < next.frame.minY {
+            better.swipeLeft()
+            sleep(1)
+            XCTAssertLessThanOrEqual(point.frame.maxX, app.frame.maxX)
+            shoot("10-coach-fragen-gerollt")
+            plan.swipeRight()
+            sleep(1)
+        }
         // Karte hochziehen und wieder ablegen: Das Brett wird zum Ausschnitt, der Text bekommt den Platz.
         let card = app.buttons["karte"]
         let resting = card.frame.minY
@@ -50,12 +65,14 @@ final class ReviewTests: UITestCase {
         XCTAssertLessThan(toggle.frame.maxY, next.frame.minY - 16)
         toggle.tap()
         XCTAssertTrue(app.buttons["Besseren Zug zeigen"].waitForExistence(timeout: 5))
-        // Weitere feste Fragen stehen darunter. Schreiben kann man dem Coach nicht.
+        // Die übrigen Fragen stehen darunter. Schreiben kann man dem Coach nicht.
         XCTAssertEqual(app.textFields.count + app.textViews.count, 0)
-        let point = app.buttons["Worauf kommt es jetzt an?"]
         XCTAssertTrue(point.exists)
+        XCTAssertFalse(better.exists)
+        XCTAssertLessThan(app.staticTexts["Du: Was wäre besser gewesen?"].frame.maxY, plan.frame.minY)
         for _ in 0..<4 where point.frame.maxY > next.frame.minY - 16 { app.swipeUp(velocity: .slow) }
         shoot("10d-coach-fragen")
+        for _ in 0..<3 where point.frame.maxX > app.frame.maxX { plan.swipeLeft() }
         point.tap()
         let reply = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Bring zuerst deinen König'")).firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 5))
@@ -109,6 +126,11 @@ final class ReviewTests: UITestCase {
         }
     }
 
+    /// Steht in der Reihe zwischen „Was wäre besser gewesen?“ und „Worauf kommt es jetzt an?“. Welche es ist, hängt davon ab, wie schwach der Zug war.
+    private func secondQuestion(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["Was hat mein Gegner jetzt vor?", "Woran hätte ich das erkannt?"])).firstMatch
+    }
+
     /// Fehlversuch, neuer Versuch, Lösung, Nachfrage, dann ab hier gegen den Computer weiterspielen und zurück an dieselbe Stelle.
     func testSolveMistakes() throws {
         let app = launch("-falle")
@@ -157,7 +179,7 @@ final class ReviewTests: UITestCase {
         sleep(2)
         shoot("115-fehler-erklaert")
         // Auch wenn die Karte länger ist als der Bildschirm, bleibt der Text in der Blase.
-        let asked = app.buttons["Du: Was ging bei meinem Zug schief?"], title = app.staticTexts["Springer nicht gewonnen"]
+        let asked = app.staticTexts["Du: Was ging bei meinem Zug schief?"], title = app.staticTexts["Springer nicht gewonnen"]
         XCTAssertGreaterThan(title.frame.minY - asked.frame.maxY, 24)
 
         // Beim nächsten Fehler liegt die Karte wieder unten.
