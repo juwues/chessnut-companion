@@ -34,7 +34,7 @@ struct GamesView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Partien laden", systemImage: "square.and.arrow.down") {
-                    Button("Vom Brett", systemImage: "checkerboard.rectangle") { model.showImport() }
+                    Button("Vom physischen Brett", systemImage: "checkerboard.rectangle") { model.showImport() }
                     Button("Von Lichess", systemImage: "globe") { model.showLichessGames() }
                 }
             }

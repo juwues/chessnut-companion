@@ -134,89 +134,45 @@ extension GameKind {
 
     var symbol: String {
         switch self {
-        case .computer: "desktopcomputer"
+        case .computer: "cpu"
         case .twoPlayer: "person.2"
         case .online: "globe"
         }
     }
 }
 
-/// Verbindung zum Brett. Ohne Brett nur der Knopf, ein Name steht hier erst, wenn die App weiß, welches es ist.
+/// Verbindung zum Brett. Ohne Brett nur der Knopf, alles Weitere zeigt das Fenster, das er öffnet.
 struct BoardStatusRow: View {
     /// Mittig unter dem Brett, linksbündig in einer Liste.
     var alignment = Alignment.leading
 
     @Environment(AppModel.self) private var model
-    @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
-            if case .disconnected = model.hub.state {
-                ConnectBoardButton().buttonStyle(.compact).frame(maxWidth: .infinity, alignment: alignment)
+            if case .connected(let name) = model.hub.state {
+                VStack(alignment: alignment.horizontal, spacing: 2) {
+                    Text(name).font(.headline)
+                    Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                    if model.hub.isRotated {
+                        Text("Brett steht gedreht. Die LEDs stimmen, die Koordinaten am Rand nicht.")
+                            .font(.subheadline).foregroundStyle(Color.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .multilineTextAlignment(alignment == .center ? .center : .leading)
+                .accessibilityElement(children: .combine)
             } else {
-                status
-            }
-        }
-        .animation(.page, value: model.hub.state)
-    }
-
-    private var status: some View {
-        let isStacked = typeSize.isAccessibilitySize
-        let layout = isStacked ? AnyLayout(VStackLayout(alignment: alignment.horizontal, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            VStack(alignment: alignment.horizontal, spacing: 2) {
-                Text(name ?? model.hub.state.text).font(.headline)
-                if name != nil { Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted) }
-                if model.hub.state.isConnected, model.hub.isRotated {
-                    Text("Brett steht gedreht. Die LEDs stimmen, die Koordinaten am Rand nicht.")
-                        .font(.subheadline).foregroundStyle(Color.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .multilineTextAlignment(alignment == .center ? .center : .leading)
-            .accessibilityElement(children: .combine)
-            if alignment != .center, !isStacked { Spacer() }
-            if model.hub.state.isBusy || button != nil {
-                HStack(spacing: 12) {
-                    if model.hub.state.isBusy { ProgressView() }
-                    if let button { button.buttonStyle(.compact) }
-                }
+                ConnectBoardButton().buttonStyle(.compact)
             }
         }
         .frame(maxWidth: .infinity, alignment: alignment)
-    }
-
-    private var name: String? {
-        switch model.hub.state {
-        case .connected(let name), .connecting(let name), .reconnecting(let name): name
-        case .disconnected, .scanning, .bluetoothOff, .unauthorized: nil
-        }
+        .animation(.page, value: model.hub.state)
     }
 
     private var detail: String {
-        guard model.hub.state.isConnected, let battery = model.hub.battery else { return model.hub.state.text }
+        guard let battery = model.hub.battery else { return "Verbunden" }
         return "Verbunden, Akku \(battery.percent) %" + (battery.isCharging ? ", lädt" : "")
-    }
-
-    private var button: Button<Text>? {
-        switch model.hub.state {
-        case .scanning, .connecting, .reconnecting, .bluetoothOff: Button("Abbrechen") { model.disconnectBoard() }
-        case .unauthorized:
-            Button("Erlauben") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
-        case .disconnected, .connected: nil
-        }
-    }
-}
-
-/// Nennt bewusst kein Modell: Welches Brett es ist, zeigt sich erst beim Verbinden.
-struct ConnectBoardButton: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Button("Brett verbinden") { model.connectBoard() }
     }
 }
 
