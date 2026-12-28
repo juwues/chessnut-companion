@@ -41,6 +41,8 @@ final class AppModel {
     @ObservationIgnored private let loginWindow = LichessLoginWindow()
 
     var onGameStart: (@MainActor () -> Void)?
+    /// Nur die Demo wartet kürzer.
+    var boardSearchLimit = Duration.seconds(30)
 
     static func make() -> AppModel {
         #if DEBUG
@@ -92,19 +94,16 @@ final class AppModel {
     func load() async {
         await gameLibrary.load()
         Task { await progress.update() }
+        // Still und ohne Ende: Schaltet jemand sein Brett später ein, ist es einfach da.
         if settings.remembersBoard { hub.connect() }
         lichess.retryUploads()
     }
 
     // MARK: - Brett
 
-    /// Verbindet von jetzt an auch bei jedem Start der App.
-    func connectBoard() {
-        settings.remembersBoard = true
-        hub.connect()
-    }
+    func makeBoardSearch() -> BoardSearch { BoardSearch(hub: hub, limit: boardSearchLimit) }
 
-    /// Trennt das Brett oder beendet die Suche danach.
+    /// Trennt das Brett und sucht es auch beim nächsten Start nicht mehr.
     func disconnectBoard() {
         settings.remembersBoard = false
         hub.disconnect()
