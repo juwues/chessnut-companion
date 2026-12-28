@@ -135,7 +135,7 @@ struct TwoPlayerGameView: View {
         @Bindable var settings = model.settings
         NewGameScreen(title: "Zu zweit") {
             // Zwei Startknöpfe nehmen den Platz des Bildes, damit die Liste darüber ohne Rollen zu sehen bleibt.
-            DeviceChoice(usesTwoPhones: $settings.usesTwoPhones, showsPicture: settings.usesTwoPhones || !offersPosition)
+            DeviceChoice(usesTwoPhones: $settings.usesTwoPhones, showsPicture: !offersPosition)
             if settings.usesTwoPhones { twoPhones } else { onePhone }
         } bar: {
             if settings.usesTwoPhones {
@@ -145,6 +145,8 @@ struct TwoPlayerGameView: View {
                 StartBar(piece: Piece(.white, .knight), hint: "\(names?[.white] ?? "Weiß") beginnt", offersPosition: $offersPosition) { play() } useBoardPosition: { isAskingForPosition = true }
             }
         }
+        // `StartBar` fehlt, wenn jeder sein Gerät hat. Beim Wechsel der Kachel soll deren Höhe trotzdem gleich bleiben.
+        .onAppear { offersPosition = model.offersBoardPosition }
         .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
     }
 
@@ -239,7 +241,7 @@ private struct DeviceChoice: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            tile("Zusammen an diesem Gerät", usesTwo: false) { device { king(.white); king(.black) } }
+            tile("Zusammen an diesem Gerät", usesTwo: false) { device { king(.black); king(.white) } }
             tile("Jeder am eigenen Gerät", usesTwo: true) {
                 device { king(.white) }
                 device { king(.black) }
@@ -262,12 +264,12 @@ private struct DeviceChoice: View {
     }
 
     private func device(@ViewBuilder kings: () -> some View) -> some View {
-        HStack(spacing: 2) { kings() }
-            .padding(4)
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.inkMuted, lineWidth: 1.5) }
+        VStack(spacing: 2) { kings() }
+            .frame(width: 34, height: 56)
+            .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.inkMuted, lineWidth: 2) }
     }
 
-    private func king(_ side: Side) -> some View { PieceTile(piece: Piece(side, .king), size: 24) }
+    private func king(_ side: Side) -> some View { PieceTile(piece: Piece(side, .king), size: 22) }
 }
 
 private struct NameField: View {
