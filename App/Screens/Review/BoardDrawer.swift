@@ -19,8 +19,6 @@ struct BoardDrawer<Board: View, Content: View>: View {
     var page: AnyHashable?
     /// Lage einer neuen Antwort in `.drawerText`. Erscheint sie, fährt die Karte hoch, bis sie ganz zu lesen ist.
     var answer: CGRect?
-    /// Oberkante eines Abschnitts in `.drawerText`, der stehen bleiben soll, wenn der Text darüber höher oder niedriger wird.
-    var steady: CGFloat?
     /// Auf dem Brett darf gezogen werden, solange die Karte unten liegt. Eine neue Seite legt sie deshalb ab.
     var isPlayable = false
     @ViewBuilder var board: Board
@@ -67,8 +65,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
             let travel = stage - strip
             // Rückt die Karte mit der Seite nach unten, führt das Rollen Kante und Text gemeinsam. Eine eigene Fahrt der Kante liefe dem Text nach.
             let settled = min(strip, settledStrip)
-            // Bleibt der Text beim Stöbern stehen, rollt nichts. Dann fährt die Kante allein.
-            let height = max(steady == nil ? settled : strip, stage - offset)
+            let height = max(settled, stage - offset)
             let isInHand = isPlayable && offset < 1
             ZStack(alignment: .top) {
                 ScrollView {
@@ -123,7 +120,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
                     pending = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
                     startPending()
-                } else if new.travel != old.travel, isRaised, steady == nil || offset < new.travel {
+                } else if new.travel != old.travel, isRaised {
                     // Die Karte liegt höher oder tiefer, der Text bleibt an ihrer Kante stehen.
                     scroll(to: max(0, offset + new.travel - old.travel))
                 }
@@ -132,11 +129,6 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 // Liegt die Karte auf der neuen Seite tiefer, wird der Inhalt erst kürzer, wenn sie dort ist. Sonst spränge der Text voraus.
                 if strip > settledStrip { try? await Task.sleep(for: .milliseconds(500)) }
                 if !Task.isCancelled { settledStrip = strip }
-            }
-            .onChange(of: steady) { old, new in
-                // Ohne Fahrt, sonst sähe man den Sprung, den sie ausgleicht.
-                guard let old, let new, offset >= travel - 1 else { return }
-                position.scrollTo(y: max(travel, offset + new - old))
             }
         }
         // Unter der Leiste am unteren Rand geht die Karte weiter.
@@ -187,7 +179,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
         // Unten endet es unter der Karte, sonst läge es auf dem Text. Nach oben läuft es unter die Kopfleiste.
         // Lässt sich darauf ziehen, bleibt die Kante frei für die Karte. Unter ihr liegt dann nur die Bühne.
         .frame(height: height + (isInHand ? 0 : Self.corner))
-        .background(alignment: .top) { Color.stage.frame(height: height + Self.corner).allowsHitTesting(false) }
+        // Auch dort verdeckt die Bühne den Text: Er rollt hinter dem Brett weiter und tauchte sonst über ihm wieder auf.
+        .background(alignment: .bottom) { Color.stage.frame(height: height + Self.corner + Self.lead).offset(y: isInHand ? Self.corner : 0).allowsHitTesting(false) }
     }
 
     /// Im Dunkeln schimmern helle Felder auch unscharf noch so stark durch, dass weiße Schrift darauf zu schwach wäre.
