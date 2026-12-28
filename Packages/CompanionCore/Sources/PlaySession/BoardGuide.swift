@@ -23,6 +23,7 @@ public enum BoardGuide {
             forbiddenCastling(squares, game: game).map { "\($0.reason) \($0.remedy)" }
                 ?? missingRook(squares, game: game).map { "Zur Rochade fehlt noch der Turm: \($0.from) nach \($0.to)" }
                 ?? mismatchText(squares, game: game)
+        case .placing(let piece, _, let goal): goal.map { belongs(piece, on: $0) } ?? "\(named(piece)) kommt weg"
         }
     }
 
@@ -32,6 +33,9 @@ public enum BoardGuide {
         case .inSync, .lifted: nil
         case .executeOpponentMove(let move): executeTask(move, game: game)
         case .mismatch(let squares): mismatchTask(squares, game: game)
+        case .placing(let piece, _, let goal?): BoardTask(belongs(piece, on: goal), "Das Feld blinkt.")
+        case .placing(let piece, _, nil):
+            BoardTask("\(named(piece)) kommt weg", "Leg \(piece.kind == .queen ? "sie" : "ihn") neben das Brett.")
         }
     }
 
@@ -39,14 +43,14 @@ public enum BoardGuide {
     public static func setupText(for status: BoardSyncStatus, on board: Placement?, game: ChessGame) -> String {
         let wrong = board?.differences(to: game.placement).count ?? 0
         // Eine einzelne Figur lässt sich nennen, sonst zeigen die Felder, was fehlt.
-        if wrong > 2 { return "Stell die gezeigte Stellung auf, noch \(wrong) Felder" }
+        if wrong > 2, !status.isPlacing { return "Stell die gezeigte Stellung auf, noch \(wrong) Felder" }
         return text(for: status, game: game) ?? "Stell die gezeigte Stellung auf"
     }
 
     public static func setupTask(for status: BoardSyncStatus, on board: Placement?, game: ChessGame) -> BoardTask {
         let wrong = board?.differences(to: game.placement).count ?? 0
         let title = "Stell die Figuren auf"
-        if wrong > 2 { return BoardTask(title, "Noch \(wrong) Felder stimmen nicht, sie leuchten.") }
+        if wrong > 2, !status.isPlacing { return BoardTask(title, "Noch \(wrong) Felder stimmen nicht, sie leuchten.") }
         return task(for: status, game: game) ?? BoardTask(title, unsettled)
     }
 
@@ -167,8 +171,14 @@ public enum BoardGuide {
     private static func missingPiece(_ squares: [Square], game: ChessGame) -> String? {
         let expected = game.placement
         guard let square = squares.first(where: { expected[$0] != nil }), let piece = expected[square] else { return nil }
-        return "Auf \(square) gehört \(piece.kind == .queen ? "die" : "der") \(weak(piece))"
+        return belongs(piece, on: square)
     }
+
+    private static func belongs(_ piece: Piece, on square: Square) -> String {
+        "Auf \(square) gehört \(piece.kind == .queen ? "die" : "der") \(weak(piece))"
+    }
+
+    private static func named(_ piece: Piece) -> String { "\(piece.kind == .queen ? "Die" : "Der") \(weak(piece))" }
 
     private static func weak(_ piece: Piece) -> String {
         (piece.side == .white ? "weiße " : "schwarze ") + piece.kind.germanName
@@ -177,4 +187,8 @@ public enum BoardGuide {
     private static func accusative(_ kind: PieceKind, article: String) -> String {
         article + (kind == .queen ? "e " : "en ") + kind.germanName
     }
+}
+
+private extension BoardSyncStatus {
+    var isPlacing: Bool { if case .placing = self { true } else { false } }
 }
