@@ -43,6 +43,15 @@ struct SettingsView: View {
                     }
                     if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
                 }
+                if let name = model.chessCom.name {
+                    SettingsEntry(title: "Chess.com", detail: "Verbunden als \(name)") {
+                        Button("Trennen") { model.chessCom.disconnect() }.accessibilityLabel("Chess.com trennen")
+                    }
+                } else {
+                    SettingsEntry(title: "Chess.com", detail: Explanation.chessCom) {
+                        Button("Verbinden") { model.showGames(from: .chessCom) }.accessibilityLabel("Chess.com verbinden")
+                    }
+                }
             } header: { SettingsHeader("Schachplattformen") }
 
             Section {

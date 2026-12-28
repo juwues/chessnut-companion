@@ -8,13 +8,13 @@ import Testing
     static let path = "/api/games/user/Ich"
     let server = FakeLichess()
     let library: GameLibrary
-    let games: LichessGames
+    let games: AccountGames
 
     init(pageSize: Int = 2) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         library = GameLibrary(archive: GameArchive(directory: folder.appendingPathComponent("Games")),
                               recordings: RecordingArchive(directory: folder.appendingPathComponent("Recordings")))
-        games = LichessGames(client: server.client, userName: "Ich", library: library, pageSize: pageSize)
+        games = AccountGames(LichessHistory(client: server.client, userName: "Ich", pageSize: pageSize), library: library)
     }
 
     func reply(_ pages: [String]...) { for page in pages { queue.append(page.joined(separator: "\n")) } }

@@ -7,6 +7,7 @@ iOS-Schach-App auf Deutsch für das Chessnut Go. Du spielst am echten Brett gege
 - Ohne Brett ist alles auch auf dem Bildschirm spielbar, verbinden und trennen geht auch mitten in der Partie
 - Auswertung mit Stockfish, auf Wunsch ausführlicher erklärt von einer KI (mit Einladungscode oder eigenem Claude-Schlüssel)
 - Auf Wunsch landen beendete Partien in deinem Lichess-Konto
+- Partien von Lichess und Chess.com lassen sich holen und auswerten
 
 ## Auf das iPhone bringen
 

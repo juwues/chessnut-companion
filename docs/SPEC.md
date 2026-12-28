@@ -8,7 +8,7 @@ Jede Anforderung hat eine Kennung. Tests nennen sie im Namen oder Kommentar nur 
 
 | Ort | Inhalt | Läuft auf |
 | --- | --- | --- |
-| `Packages/CompanionCore` | Regeln, Brettlogik, UCI, Maia-Kodierung, Analyse, Coach, Lichess, Spielablauf | Linux, macOS, iOS |
+| `Packages/CompanionCore` | Regeln, Brettlogik, UCI, Maia-Kodierung, Analyse, Coach, Lichess, Chess.com, Spielablauf | Linux, macOS, iOS |
 | `Packages/EngineAdapters` | Bindung an SFEngine (Stockfish) und ONNX Runtime (Maia) | macOS, iOS |
 | `App` | SwiftUI, Core Bluetooth, Keychain, Anmeldung | iOS |
 
@@ -103,10 +103,16 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 **L4 Online spielen** über die Board API: Standardschach mit Uhr, gegen Freunde ab Blitz (Bedenkzeit plus 40 Aufschläge ab 3 Minuten), gegen Zufallsgegner ab Schnellschach (ab 8 Minuten). Kein Fernschach, kein Bullet, keine Varianten, kein Chat.
 **L5 Gegner finden** (`OnlineLobby`): einen Namen herausfordern, eine Herausforderung annehmen, einen Link verschicken oder suchen. Die Suche beginnt von vorn, wenn sie bei Lichess abläuft. Verlässt der Nutzer den Bildschirm, wird alles zurückgezogen. Neue Partien kommen aus dem Ereignisstrom; geht dort etwas verloren, aus der Liste der laufenden Partien.
 **L9 Einladung per Link:** eine offene Herausforderung, eine Stunde gültig. Wer den Link zuerst annimmt, spielt mit, ungewertet auch ohne Konto (dann „Gast“). Die App erstellt sie ohne Token und nimmt sie sofort selbst an: Mit Token verlangte Lichess `challenge:write`, und erst durch das Annehmen lässt sie sich zurückziehen. Beginnt die Partie, während die App im Hintergrund ist, meldet sie der Ereignisstrom nach der Rückkehr.
-**L10 Eigene Partien** (`LichessGames`): Liste der bei Lichess beendeten Partien im Standardschach, seitenweise, ohne Filter in der Anfrage (der Suchindex von Lichess hinkt hinterher). Erst Antippen legt eine Partie in der App ab, als `GameRecord` mit `online`, nie doppelt. Ausgewertet wird sie wie jede andere.
+**L10 Eigene Partien** (`AccountGames` mit `LichessHistory`): Liste der bei Lichess beendeten Partien im Standardschach, seitenweise, ohne Filter in der Anfrage (der Suchindex von Lichess hinkt hinterher). Erst Antippen legt eine Partie in der App ab, als `GameRecord` mit `online`, nie doppelt. Ausgewertet wird sie wie jede andere.
 **L6 Lichess hat recht** (`OnlinePlay`): Züge, Uhr und Ergebnis folgen dem Stand von dort. Der eigene Zug steht sofort auf dem Brett, gilt bis zur Bestätigung als ausstehend und wird nach einem Verbindungsabbruch nachgereicht. Lehnt Lichess ihn ab, verschwindet er. Remis durch Wiederholung oder 50 Züge entscheidet nicht die App (`ChessGame.isRefereed`).
 **L7 Keine Computerhilfe:** Coach, Tipp, Live-Coach, Übergabe und jede Engine-Suche sind während einer Online-Partie aus. `GameSession` erzwingt das selbst, was je Spielart gilt, steht in `GameMode`. Danach wird ausgewertet wie immer.
 **L8 In der Partie:** Remis anbieten und beantworten, aufgeben, abbrechen, solange nicht beide gezogen haben, um das Zurücknehmen bitten, den Sieg beanspruchen, wenn der Gegner wegbleibt. Die Uhr läuft bei Lichess weiter, auch wenn die App zu ist. Abgebrochene Partien werden nicht aufgehoben. Online-Partien liegen schon bei Lichess und werden nicht importiert.
+
+### Chess.com
+
+**X1 Nur beendete Partien** (`ChessComKit`): Die öffentliche Schnittstelle (`api.chess.com/pub`) liefert Partien zum Lesen und nimmt keine Züge an. Gespielt wird online deshalb nur über Lichess. Zugänge für elektronische Bretter vergibt Chess.com auf Antrag; bis dahin zeigt die App keinen Weg dorthin. Die Webseite in der App fernzusteuern ist kein Ersatz: Das bricht mit jeder Änderung dort und ist mit den Regeln zu Hilfsprogrammen nicht geklärt.
+**X2 Name statt Anmeldung** (`ChessComAccount`): Es genügt der eigene Name, geprüft über das Profil und auf dem Gerät gemerkt. Gibt es das Konto nicht mehr, vergisst ihn die App und fragt neu.
+**X3 Partien** (`ChessComHistory`): Chess.com liefert ganze Monate. Geladen wird nacheinander und erst, wenn eine Seite sie braucht. Gezeigt, abgelegt und ausgewertet wird wie in L10, mit `OnlineGame.platform`. Zu Lichess werden sie nicht hochgeladen, und niemand daraus gilt als Freund zum Herausfordern.
 
 ## 7. Spielablauf (PlaySession)
 

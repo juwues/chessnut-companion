@@ -94,11 +94,16 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     /// Besprechung des Sprachmodells aus Sicht der anderen Seite. Gibt es nur, wenn dort auch ein Mensch saß.
     public var opponentReport: CoachReport?
     public var lichessURL: URL?
+    /// Wo die Partie im Netz zu sehen ist.
+    public var webPage: (platform: ChessPlatform, url: URL)? {
+        if let lichessURL { return (.lichess, lichessURL) }
+        return online?.url.map { (online?.platform ?? .lichess, $0) }
+    }
     /// Fehlt bei Partien, die mit der App gespielt wurden.
     public private(set) var origin: BoardOrigin?
     /// `true`, wenn die Startstellung vom Brett kam. Fehlt sonst.
     private var setUpOnBoard: Bool?
-    /// Fehlt bei Partien, die nicht über Lichess gespielt werden.
+    /// Fehlt bei Partien, die nicht über eine Schachplattform gespielt werden.
     public private(set) var online: OnlineGame?
     /// Fehlt bei Partien, die nicht an zwei iPhones gespielt werden.
     public internal(set) var nearby: NearbyGame?
@@ -145,12 +150,12 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         return startFEN.split(separator: " ").last.flatMap { Int($0) }
     }
 
-    /// Partie gegen einen Menschen über Lichess.
+    /// Partie gegen einen Menschen über eine Schachplattform.
     public init(online: OnlineGame, playerSide: Side) {
         self.init(opponent: nil, playerSide: playerSide)
         self.online = online
         // Liegt schon dort und muss nicht mehr abgelegt werden.
-        lichessURL = online.url
+        if online.platform == .lichess { lichessURL = online.url }
     }
 
     /// Partie an zwei iPhones, aus Sicht dessen, der dieses hier hält.
