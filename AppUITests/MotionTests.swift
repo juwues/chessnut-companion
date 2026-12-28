@@ -19,12 +19,15 @@ final class MotionTests: UITestCase {
         }
         let better = app.buttons["Was wäre besser gewesen?"]
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
+        // Vielleicht lag die einzige kleine Verbesserung schon davor, das kann von Auswertung zu Auswertung wechseln.
+        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && back.isEnabled { back.tap() }
         better.tap()
         sleep(2)
         // Eine Frage, deren Antwort erst geladen wird: denkende Blase, dann Text.
         let point = app.buttons["Worauf kommt es jetzt an?"]
         if next.exists { next.tap(); sleep(2) }
-        if point.exists, point.isHittable { point.tap(); sleep(3) }
+        // Unter der Leiste gilt die Frage noch als antippbar, der Tipp träfe aber „Zum Abschluss“.
+        if point.exists, point.frame.maxY < back.frame.minY { point.tap(); sleep(3) }
         while next.exists { next.tap(); sleep(2) }
         app.buttons["Zum Abschluss"].tap()
         sleep(1)

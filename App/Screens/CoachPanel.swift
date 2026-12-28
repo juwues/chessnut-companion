@@ -33,7 +33,7 @@ struct CoachPanel: View {
         .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil }
         .onChange(of: session.talk?.teaser) { _, teaser in
             // Wird vorgelesen, hört man es schon.
-            if let teaser, !model.isReadingAloud { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }
+            if let teaser, !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }
         }
     }
 
