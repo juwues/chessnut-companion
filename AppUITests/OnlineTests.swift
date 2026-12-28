@@ -65,7 +65,7 @@ final class OnlineTests: UITestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         reveal(row, in: app)
         row.tap()
-        XCTAssertTrue(guided.waitForExistence(timeout: 10))
+        waitForReview(app)
         XCTAssertFalse(app.buttons["Schließen"].exists)
         button(app, "Mehr").tap()
         XCTAssertTrue(button(app, "In Lichess öffnen").waitForExistence(timeout: 5))
