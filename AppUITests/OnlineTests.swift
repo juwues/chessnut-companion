@@ -222,6 +222,74 @@ final class OnlineTests: UITestCase {
         shoot("99-hell-lichess-anmelden")
     }
 
+    /// Bei Chess.com genügt der Name. Ein falscher wird gleich gemeldet, der richtige gilt weiter, bis man ihn trennt.
+    func testEvaluateChessComGame() throws {
+        var app = launch()
+        openGames(app)
+        loadGames(app, from: "Von Chess.com", shot: "100-partien-importieren")
+        let field = app.textFields["Name bei Chess.com"], search = app.buttons["Partien suchen"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(search.isEnabled)
+        sleep(1)
+        shoot("101-chesscom-name")
+        field.tap()
+        field.typeText("springer")
+        search.tap()
+        let unknown = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Unter diesem Namen'")).firstMatch
+        XCTAssertTrue(unknown.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(unknown.frame.minY, field.frame.maxY, "Der Fehler steht beim Feld")
+        shoot("102-chesscom-name-unbekannt")
+        // Der Tipp setzt die Marke irgendwo ins Wort, deshalb erst ans Ende.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        field.typeText("_64")
+        search.tap()
+        let question = app.staticTexts["Welche Partie möchtest du auswerten?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("103-partien-von-chesscom")
+        let newest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mila_K' AND label CONTAINS '17 Züge'"))
+        try XCTUnwrap(newest.allElementsBoundByIndex.first { $0.isHittable }).tap()
+        waitForReview(app)
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "In Chess.com öffnen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("104-chesscom-partiedetails")
+        button(app, "Partie löschen").tap()
+        XCTAssertTrue(app.alerts.staticTexts["Bei Chess.com bleibt sie erhalten."].waitForExistence(timeout: 5))
+        app.alerts.buttons["Abbrechen"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        loadGames(app, from: "Von Chess.com")
+        XCTAssertTrue(question.waitForExistence(timeout: 20), "der Name ist gemerkt")
+        app.buttons["Schließen"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        openPlatforms(app)
+        let disconnect = app.buttons["Chess.com trennen"]
+        reveal(disconnect, in: app)
+        XCTAssertTrue(app.staticTexts["Verbunden als Springer_64"].exists)
+        sleep(1)
+        shoot("105-einstellungen-chesscom")
+        disconnect.tap()
+        XCTAssertTrue(app.buttons["Chess.com verbinden"].waitForExistence(timeout: 5))
+        app.terminate()
+
+        app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        openPlatforms(app)
+        let connect = app.buttons["Chess.com verbinden"]
+        reveal(connect, in: app, swipes: 8)
+        sleep(1)
+        shoot("106-hell-einstellungen-chesscom")
+        connect.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("107-hell-chesscom-name")
+    }
+
+    private func openPlatforms(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+    }
+
     private func openGames(_ app: XCUIApplication) {
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
         let all = app.buttons["Alle"]

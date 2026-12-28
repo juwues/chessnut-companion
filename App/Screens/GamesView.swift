@@ -35,7 +35,9 @@ struct GamesView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Vom physischen Brett", systemImage: "checkerboard.rectangle") { model.showImport() }
-                    Button("Von Lichess", systemImage: "globe") { model.showLichessGames() }
+                    ForEach(ChessPlatform.allCases) { platform in
+                        Button("Von \(platform.title)", systemImage: "globe") { model.showGames(from: platform) }
+                    }
                 } label: {
                     // Das Symbol allein sagt nicht, was hier in die App kommt.
                     Label("Importieren", systemImage: "square.and.arrow.down").labelStyle(.titleAndIcon)

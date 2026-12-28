@@ -16,14 +16,14 @@ struct GuidedReviewView: View {
     /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
     @State private var hasStarted = false
-    /// Der Nutzer hat gefragt. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
-    @State private var hasAskedForBetter = false
+    /// Was der Nutzer zu diesem Zug gefragt hat. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
+    @State private var asked: [AskedQuestion.Topic] = []
     /// Was an dem gespielten Zug schlecht war. Eigens festgehalten, damit die Fassung des Modells nicht beim Lesen den Text austauscht.
     @State private var flaw: CoachMoment?
     /// Vom Nutzer umgeschaltet. Sonst zeigt das Brett, wovon zuletzt die Rede war.
     @State private var chosen: ReviewSession.Showing?
     @State private var newest: AskedQuestion?
-    /// Lage der neuesten Frage samt Antwort auf der Karte.
+    /// Lage der neuesten Frage auf der Karte, samt Antwort und allem darunter.
     @State private var answerFrame: CGRect?
 
     /// Eine Seite des Rundgangs, festgehalten beim Betreten. So beschreibt die alte Seite beim Überblenden weiter ihren
@@ -166,7 +166,8 @@ struct GuidedReviewView: View {
         page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
                     moment: session.shownMoment, advice: session.betterAdvice, exercise: stop == .end ? nil : exercise, formerMood: mood,
                     wasSolved: exercise?.isOver == true)
-        hasAskedForBetter = false
+        // Antworten des Modells bleiben über die Seite hinaus erhalten, sie kosten jedes Mal eine Anfrage.
+        asked = session.answers.filter { $0.ply == session.ply }.map { .coach($0.question) }
         flaw = nil
         chosen = nil
         newest = nil
@@ -220,18 +221,7 @@ struct GuidedReviewView: View {
                 CoachBubble(mood: mood, former: page.formerMood, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
                     CoachParagraphs(page.moment?.message.text ?? "")
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    if let advice = page.advice {
-                        ownQuestion("Was wäre besser gewesen?", .better, isAsked: hasAskedForBetter) {
-                            hasAskedForBetter = true
-                            chosen = .better
-                        } answer: {
-                            CoachBubble(mood: .pleased) { CoachParagraphs(advice) }
-                            boardSwitch
-                        }
-                    }
-                    questions
-                }
+                conversation(about: page.advice == nil ? [] : [.better])
             }
         }
     }
@@ -239,50 +229,39 @@ struct GuidedReviewView: View {
     @ViewBuilder private func solution(_ exercise: Exercise) -> some View {
         CoachBubble(mood: mood, former: page.wasSolved ? page.formerMood : .concerned) { CoachParagraphs(verdict(exercise.state) ?? "") }
         boardSwitch
-        VStack(alignment: .leading, spacing: 8) {
-            ownQuestion("Was ging bei meinem Zug schief?", .flaw, isAsked: flaw != nil) {
-                // Bis der Nutzer fragt, ist die Fassung des Modells oft schon da.
-                flaw = session.shownMoment ?? page.moment
-                chosen = .played
-            } answer: {
-                CoachBubble(mood: .concerned, title: session.bubbleTitle(flaw, highlight: page.highlight)) { CoachParagraphs(flaw?.message.text ?? "") }
-            }
-            questions
-        }
+        conversation(about: [.flaw])
     }
 
-    @ViewBuilder private var questions: some View {
-        // Die Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
-        QuestionSection(session: session, ply: page.ply, newest: $newest, answerFrame: $answerFrame) { chosen = .played }
-        ContinueButton(session: session, stand: scene.stand).onUserSide()
+    private func conversation(about own: [AskedQuestion.Topic]) -> some View {
+        QuestionSection(session: session, ply: page.ply, own: own, asked: asked, newest: $newest, answerFrame: $answerFrame, stand: scene.stand) { topic in
+            if !asked.contains(topic) { asked.append(topic) }
+            // Die übrigen Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
+            chosen = topic == .better ? .better : .played
+            // Bis der Nutzer fragt, ist die Fassung des Modells oft schon da.
+            if topic == .flaw { flaw = session.shownMoment ?? page.moment }
+        } ownAnswer: { topic in
+            switch topic {
+            case .better:
+                CoachBubble(mood: .pleased) { CoachParagraphs(page.advice ?? "") }
+                boardSwitch
+            case .flaw:
+                CoachBubble(mood: .concerned, title: session.bubbleTitle(flaw, highlight: page.highlight)) { CoachParagraphs(flaw?.message.text ?? "") }
+            case .coach: EmptyView()
+            }
+        }
     }
 
     /// Wechselt zwischen dem gespielten und dem besseren Zug. Hat der Nutzer einen anderen guten gefunden, kommt vorher noch der stärkste.
     private var boardSwitch: some View {
         let isOther = if case .line(let moves) = showing { moves.last != page.exercise?.best } else { false }
-        return Button(isOther ? "Stärksten Zug zeigen" : showing == .played ? "Besseren Zug zeigen" : "Gespielten Zug zeigen") {
+        return Button {
             chosen = isOther || showing == .played ? .better : .played
+        } label: {
+            // Beim Fragen wechselt die Beschriftung mit. Überblendet stünden beide kurz unleserlich übereinander.
+            Text(isOther ? "Stärksten Zug zeigen" : showing == .played ? "Besseren Zug zeigen" : "Gespielten Zug zeigen").contentTransition(.identity)
         }
         .buttonStyle(.compact)
         .onUserSide()
-    }
-
-    /// Eine Frage, die die App selbst beantwortet: eine Nachricht des Nutzers, der Coach antwortet darunter.
-    /// Die Überschrift bleibt beim gespielten Zug, sonst bezöge sich die erste Nachricht plötzlich auf den besseren.
-    private func ownQuestion(_ text: String, _ topic: AskedQuestion.Topic, isAsked: Bool, ask: @escaping () -> Void,
-                             @ViewBuilder answer: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SuggestedQuestion(text: text, isAsked: isAsked) {
-                withAnimation(reduceMotion ? nil : .page) {
-                    newest = AskedQuestion(ply: page.ply, topic: topic)
-                    answerFrame = nil
-                    ask()
-                }
-            }
-            if isAsked { VStack(alignment: .leading, spacing: 16, content: answer).transition(.answer) }
-        }
-        .reportsFrame(to: $answerFrame, when: newest == AskedQuestion(ply: page.ply, topic: topic))
-        .padding(.bottom, isAsked ? 8 : 0)
     }
 }
 

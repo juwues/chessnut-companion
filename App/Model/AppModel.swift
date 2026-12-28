@@ -18,6 +18,7 @@ final class AppModel {
     let coachAccount: CoachAccount
     let gameLibrary: GameLibrary
     let lichess: LichessAccount
+    let chessCom: ChessComAccount
     let progress: PlayerProgress
     let narrator: Narrator
     var path: [Route] = []
@@ -30,9 +31,10 @@ final class AppModel {
     var pairing: NearbyPairing?
     /// Gesetzt, solange das Fenster „Partien vom Brett“ offen ist.
     var boardImport: BoardImport?
-    var isShowingLichessGames = false
-    /// Fehlt, solange niemand bei Lichess angemeldet ist.
-    private(set) var lichessGames: LichessGames?
+    /// Gesetzt, solange das Fenster mit den Partien von dort offen ist.
+    var importPlatform: ChessPlatform?
+    /// Fehlt, solange die App dort kein Konto kennt.
+    private(set) var accountGames: AccountGames?
 
     private let stockfish: LazyStockfish
     private let maia: MaiaService
@@ -63,6 +65,7 @@ final class AppModel {
 
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach)? = nil,
          lichessStore: any LichessCredentialStore, lichessHTTP: any HTTPClient & HTTPLineClient = URLSessionHTTPClient(),
+         chessComHTTP: any HTTPClient = URLSessionHTTPClient(),
          speech: (any SpeechOutput)? = nil,
          nearbyLink: @escaping @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink = { NearbyNetworkLink(invitation: $0, isHost: $1) }) {
         self.settings = settings
@@ -83,6 +86,8 @@ final class AppModel {
                                   recordings: RecordingArchive(directory: directory.appending(path: "Recordings")))
         lichess = LichessAccount(store: lichessStore, http: lichessHTTP,
                                  uploads: UploadQueue(fileURL: directory.appending(path: "uploads.json")), library: gameLibrary)
+        chessCom = ChessComAccount(name: settings.chessComName, http: chessComHTTP)
+        chessCom.onChange = { settings.chessComName = $0 }
         progress = PlayerProgress(library: gameLibrary)
         coachOverride = coach
         makeNearbyLink = nearbyLink
@@ -95,7 +100,7 @@ final class AppModel {
         lichess.onFailure = { Log.failure($0, $1) }
         lichess.onSignOut = { [weak self] in
             self?.closeLobby()
-            self?.lichessGames = nil
+            if self?.importPlatform == .lichess { self?.accountGames = nil }
         }
     }
 
@@ -224,7 +229,7 @@ final class AppModel {
     }
 
     /// Eine Auswertung kennt nur den Stand, mit dem sie geöffnet wurde. Hochgeladen wird die Partie vielleicht erst danach.
-    func lichessURL(of record: GameRecord) -> URL? { record.lichessURL ?? gameLibrary[record.id]?.lichessURL }
+    func webPage(of record: GameRecord) -> (platform: ChessPlatform, url: URL)? { record.webPage ?? gameLibrary[record.id]?.webPage }
 
     func closeReview() {
         openReview?.cancel()
@@ -284,21 +289,45 @@ final class AppModel {
         Task { await boardImport.run(includingOlder: includingOlder) }
     }
 
-    // MARK: - Partien von Lichess
+    // MARK: - Partien von Schachplattformen
 
-    func showLichessGames() {
-        lichessGames = nil
-        isShowingLichessGames = true
+    func accountName(_ platform: ChessPlatform) -> String? {
+        switch platform {
+        case .lichess: lichess.name
+        case .chessCom: chessCom.name
+        }
+    }
+
+    func showGames(from platform: ChessPlatform) {
+        accountGames = nil
+        importPlatform = platform
     }
 
     /// Beim ersten Mal die neuesten Partien, danach ältere.
-    func loadLichessGames() async {
-        if lichessGames == nil, let client = lichess.client, let name = lichess.name {
-            lichessGames = LichessGames(client: client, userName: name, library: gameLibrary)
+    func loadAccountGames() async {
+        if accountGames == nil, let importPlatform, let history = history(of: importPlatform) {
+            accountGames = AccountGames(history, library: gameLibrary)
         }
-        guard let games = lichessGames else { return }
+        guard let games = accountGames else { return }
         await games.load()
-        if games.problem == .signedOut, games === lichessGames { lichess.reject() }
+        guard games === accountGames else { return }
+        switch games.problem {
+        case .signedOut: lichess.reject()
+        case .unknownName:
+            accountGames = nil
+            chessCom.reject()
+        default: break
+        }
+    }
+
+    private func history(of platform: ChessPlatform) -> (any GameHistory)? {
+        guard let name = accountName(platform) else { return nil }
+        switch platform {
+        case .lichess:
+            guard let client = lichess.client else { return nil }
+            return LichessHistory(client: client, userName: name)
+        case .chessCom: return ChessComHistory(client: chessCom.client, userName: name)
+        }
     }
 
     // MARK: - Maia-Modelle

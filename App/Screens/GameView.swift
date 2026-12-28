@@ -62,6 +62,7 @@ struct GameView: View {
                 UIApplication.shared.isIdleTimerDisabled = true
                 ScreenOrientation.allowLandscape(true)
                 #if DEBUG
+                AnimationCount.dropRepeatedStarts()
                 if Demo.showsClock { ScreenOrientation.turn(to: .landscapeRight) }
                 #endif
             }

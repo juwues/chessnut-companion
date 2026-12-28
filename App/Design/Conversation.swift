@@ -73,14 +73,24 @@ struct UserBubble: View {
     }
 }
 
-/// Vorgeschlagene Frage. Antippen macht daraus die Nachricht des Nutzers, an derselben Stelle und in derselben Form.
-struct SuggestedQuestion: View {
-    var text: String
-    var isAsked: Bool
-    var ask: () -> Void
+/// Vorgeschlagene Fragen in einer Reihe, die sich seitlich rollen lässt. So brauchen auch drei nur eine Zeile.
+/// Liegt auf einem Rand von 16 und reicht darüber hinaus bis an die Kante, damit die nächste Frage angeschnitten zu sehen ist.
+struct SuggestedQuestions<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        SuggestionPill(text: text, isAsked: isAsked, action: ask).padding(.leading, 48).onUserSide()
+        if typeSize.isAccessibilitySize {
+            // Hier ist eine Frage allein breiter als der Bildschirm. Untereinander darf sie umbrechen.
+            VStack(alignment: .trailing, spacing: 8) { content }.padding(.leading, 48).onUserSide()
+        } else {
+            ScrollView(.horizontal) { HStack(spacing: 8) { content } }
+                .scrollIndicators(.hidden)
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                // Was ohne Rollen passt, steht auf der Seite des Nutzers.
+                .defaultScrollAnchor(.trailing, for: .alignment)
+                .padding(.horizontal, -16)
+        }
     }
 }
 
@@ -99,24 +109,21 @@ struct SuggestedReplies<Content: View>: View {
 
 struct SuggestionPill: View {
     var text: String
-    var isAsked = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(text)
-                .foregroundStyle(isAsked ? .white : Color.action)
+                .foregroundStyle(Color.action)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(minHeight: 44)
                 // Zuletzt, sonst schrumpfte der Rahmen in einer langen Karte auf die Mindesthöhe.
                 .fixedSize(horizontal: false, vertical: true)
-                .background(isAsked ? Color.active : Color.action.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
+                .background(Color.action.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(PressStyle())
-        .disabled(isAsked)
-        .accessibilityLabel(isAsked ? "Du: \(text)" : text)
     }
 }
 
