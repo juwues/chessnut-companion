@@ -85,7 +85,7 @@ struct BoardSettingsView: View {
             Section {
                 ToggleRow(title: "Zielfelder leuchten lassen", detail: "Sobald du eine Figur anhebst", isOn: $settings.showsLegalTargets)
                 ToggleRow(title: "Gegnerzug blinken lassen", detail: "Bis du ihn auf dem Brett nachgezogen hast", isOn: $settings.blinksOpponentMove)
-                ToggleRow(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht", isOn: $settings.playsBoardTones)
+                ToggleRow(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht oder beim Aufstellen übrig ist", isOn: $settings.playsBoardTones)
             }
         }
     }
