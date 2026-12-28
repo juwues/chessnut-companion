@@ -65,7 +65,7 @@ struct OnlineGameView: View {
             VStack(alignment: .leading, spacing: 8) {
                 OptionList {
                     BoardRow()
-                    if !isStranger { ChoiceRow(title: "Deine Farbe", options: SideChoice.online, selection: $settings.onlineSide) { $0.title } }
+                    if !isStranger { ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.onlineSide) { $0.title } }
                     TimeControlRow(selection: timeControl, options: TimeControl.presets.filter { $0.isAllowedOnline(withStranger: isStranger) })
                     ToggleRow(title: "Gewertet", detail: ratedHint, isOn: $settings.playsRated)
                 }
@@ -284,41 +284,16 @@ struct OnlinePanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let problem = online.problem { note(problem.text) }
-            if online.isSynced, !online.isConnected, online.problem == nil { note("Verbindung zu Lichess verloren, verbinde neu. Deine Uhr läuft weiter.") }
-            if let offer = online.offer {
-                question(offer == .draw ? "\(name) bietet Remis an." : "\(name) möchte einen Zug zurücknehmen.") {
-                    Button("Annehmen") { online.answer(true) }
-                    Button("Ablehnen", role: .destructive) { online.answer(false) }
-                }
-            }
+            if let problem = online.problem { RemoteNote(text: problem.text) }
+            if online.isSynced, !online.isConnected, online.problem == nil { RemoteNote(text: "Verbindung zu Lichess verloren, verbinde neu. Deine Uhr läuft weiter.") }
+            RemoteOffers(remote: online, name: name)
             if online.isOpponentGone {
                 if online.canClaimWin {
-                    question("\(name) ist nicht zurückgekommen.") { Button("Sieg beanspruchen") { online.claimVictory() } }
+                    RemoteQuestion(text: "\(name) ist nicht zurückgekommen.") { Button("Sieg beanspruchen") { online.claimVictory() } }
                 } else {
-                    note("\(name) ist gerade nicht verbunden.")
+                    RemoteNote(text: "\(name) ist gerade nicht verbunden.")
                 }
             }
-            if let asked = online.asked { note(asked == .draw ? "Du hast Remis angeboten." : "Du hast darum gebeten, einen Zug zurückzunehmen.") }
         }
-        .animation(.page, value: online.offer)
-        .sensoryFeedback(.impact(weight: .light), trigger: online.offer) { _, new in new != nil }
-        .onChange(of: online.offer) { _, offer in
-            if let offer { AccessibilityNotification.Announcement(offer == .draw ? "\(name) bietet Remis an" : "\(name) möchte einen Zug zurücknehmen").post() }
-        }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func question(_ text: String, @ViewBuilder buttons: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(text).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
-            AnswerButtons { buttons() }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .panel()
     }
 }

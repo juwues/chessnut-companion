@@ -101,21 +101,54 @@ struct TwoPlayerGameView: View {
     var body: some View {
         @Bindable var settings = model.settings
         NewGameScreen(title: "Zu zweit") {
-            NewGameQuestion(text: "Wer spielt?") { players }
-            OptionList {
-                BoardRow()
-                TimeControlRow(selection: $settings.timeControl)
-                ChoiceRow(title: "Live-Coach", options: CoachAudience.allCases, selection: $settings.coachForTwo,
-                          menuNote: "Meldungen sind für euch beide zu sehen") {
-                    $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? $0.title }
-                }
-            }
+            SegmentedChoice(options: [false, true], selection: $settings.usesTwoPhones) { $0 ? "Zwei iPhones" : "Ein iPhone" }
+            if settings.usesTwoPhones { twoPhones } else { onePhone }
         } bar: {
-            MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: "\(names?[.white] ?? "Weiß") beginnt") {
-                if model.offersBoardPosition { isAskingForPosition = true } else { play() }
+            if settings.usesTwoPhones {
+                MainBar(piece: Piece(.white, .knight), title: "Mitspieler einladen", subtitle: "Zeigt einen Code zum Scannen", symbol: "qrcode") { model.inviteNearby() }
+                Button("Code scannen") { model.scanNearby() }.buttonStyle(.secondary)
+            } else {
+                MainBar(piece: Piece(.white, .knight), title: "Partie starten", subtitle: "\(names?[.white] ?? "Weiß") beginnt") {
+                    if model.offersBoardPosition { isAskingForPosition = true } else { play() }
+                }
             }
         }
         .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
+    }
+
+    @ViewBuilder private var onePhone: some View {
+        @Bindable var settings = model.settings
+        NewGameQuestion(text: "Wer spielt?") { players }
+        OptionList {
+            BoardRow()
+            TimeControlRow(selection: $settings.timeControl)
+            ChoiceRow(title: "Live-Coach", options: CoachAudience.allCases, selection: $settings.coachForTwo,
+                      menuNote: "Meldungen sind für euch beide zu sehen") {
+                $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? $0.title }
+            }
+        }
+    }
+
+    /// Jeder hat sein eigenes iPhone vor sich, einer lädt ein, der andere scannt.
+    @ViewBuilder private var twoPhones: some View {
+        @Bindable var settings = model.settings
+        NewGameQuestion(text: "Wie heißt du?") {
+            NameField(prompt: "Dein Name", text: $settings.ownName, contentType: .givenName)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .outlined()
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            OptionList {
+                BoardRow()
+                ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide, menuNote: "Gilt, wenn du einlädst") { $0.title }
+            }
+            Text("Coach und Tipps sind an zwei iPhones aus, sonst hätte einer von euch einen Vorteil. Auswerten könnt ihr danach beide.")
+                .font(.footnote)
+                .foregroundStyle(Color.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+        }
     }
 
     private func play(from position: ChessGame? = nil) {
@@ -153,11 +186,7 @@ struct TwoPlayerGameView: View {
         let prompt = isOwn ? "Dein Name" : "Mitspieler"
         return HStack(spacing: 12) {
             PieceTile(piece: Piece(side, .king), size: 44)
-            TextField(prompt, text: isOwn ? $settings.ownName : $settings.partnerName, prompt: Text(prompt).foregroundStyle(Color.inkMuted))
-                .textContentType(isOwn ? .givenName : nil)
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .frame(minHeight: 44)
+            NameField(prompt: prompt, text: isOwn ? $settings.ownName : $settings.partnerName, contentType: isOwn ? .givenName : nil)
                 .accessibilityLabel("\(prompt), \(side == .white ? "Weiß" : "Schwarz")")
         }
         .padding(.leading, 12)
@@ -165,5 +194,19 @@ struct TwoPlayerGameView: View {
         .padding(.trailing, 72)
         .padding(.vertical, 10)
         .outlined()
+    }
+}
+
+private struct NameField: View {
+    var prompt: String
+    @Binding var text: String
+    var contentType: UITextContentType?
+
+    var body: some View {
+        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.inkMuted))
+            .textContentType(contentType)
+            .autocorrectionDisabled()
+            .submitLabel(.done)
+            .frame(minHeight: 44)
     }
 }

@@ -17,6 +17,14 @@
 	<string>$(COACH_HOST)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_chessnutgame._tcp</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Damit scannst du den Code deines Mitspielers für eine Partie an zwei iPhones.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Damit finden sich zwei iPhones für eine gemeinsame Partie.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

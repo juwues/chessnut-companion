@@ -108,10 +108,10 @@ jobs:
           for area in $AREAS; do
             case $area in
               alle) ;;
-              # Ein kurzer Test je Bereich, zusammen rund sieben Minuten.
+              # Ein kurzer Test je Bereich, zusammen rund acht Minuten.
               querschnitt)
                 for test in BoardTests/testPlayOnBoard ClockTests/testClockForTwo IntroTests/testSkipIntroduction \
-                  OnlineTests/testOnlineAgainstAStranger PlayTests/testPlayMaiaOnScreen ReviewTests/testGuidedReview \
+                  NearbyTests/testJoinAndReconnect OnlineTests/testOnlineAgainstAStranger PlayTests/testPlayMaiaOnScreen ReviewTests/testGuidedReview \
                   SettingsTests/testSettingsAndStockfish TwoPlayerTests/testTwoPlayersOnBoard; do
                   tests+=("-only-testing:CompanionUITests/$test")
                 done ;;

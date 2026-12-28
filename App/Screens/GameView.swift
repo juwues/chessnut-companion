@@ -32,8 +32,8 @@ struct GameView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// Niemand kann ziehen, also läuft keine Zeit. Lichess hält für das Suchen eines Bretts nicht an.
-    private var isAway: Bool { scenePhase == .background || isSearching.wrappedValue && session.online == nil }
+    /// Niemand kann ziehen, also läuft keine Zeit. Der Gegner am anderen Gerät wartet nicht, bis hier ein Brett gefunden ist.
+    private var isAway: Bool { scenePhase == .background || isSearching.wrappedValue && session.remote == nil }
 
     /// Auf jedem iPhone genau im Querformat.
     private var isLandscape: Bool { verticalSizeClass == .compact }
@@ -143,7 +143,7 @@ struct GameView: View {
                             .animation(reduceMotion || session.talk != nil ? nil : .page, value: session.talk == nil)
                     }
                     if showsPlayers {
-                        playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.online == nil)
+                        playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.remote == nil)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                             // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
                             .opacity(scrolled == .all ? 0 : 1)
@@ -185,7 +185,7 @@ struct GameView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
-                    if !session.isEnded, session.online == nil {
+                    if !session.isEnded, session.remote == nil {
                         if session.isTwoPlayer {
                             Picker("Live-Coach", selection: $settings.coachForTwo) {
                                 ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
@@ -197,18 +197,18 @@ struct GameView: View {
                     }
                     if !session.isEnded { boardSwitch }
                     if session.canHandOver { handover }
-                    if let online = session.online, session.game.moves.count >= 2, !session.isEnded {
-                        Button { online.ask(for: .takeback) } label: {
+                    if let remote = session.remote, canAskForTakeBack {
+                        Button { remote.ask(for: .takeback) } label: {
                             Text("Zug zurücknehmen")
                             Text("Dein Gegner muss zustimmen")
                             Image(systemName: "arrow.uturn.backward")
                         }
-                        .disabled(online.asked != nil)
+                        .disabled(remote.asked != nil || !remote.isConnected)
                     }
                     // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
                     if !session.isEnded { Button("Große Uhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
                     Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
-                    if !session.isEnded, session.online == nil {
+                    if !session.isEnded, session.remote == nil {
                         Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
                             .disabled(session.game.moves.isEmpty)
                     }
@@ -271,8 +271,8 @@ struct GameView: View {
         return scrolled == .all || scrolled == .none && boardTask != nil
     }
 
-    /// Am echten Brett sieht man die geschlagenen Figuren und weiß, wer mitspielt. Nur die Uhr und der Gegner online fehlen dort.
-    private var showsPlayers: Bool { !model.isAtBoard || session.clock.control != nil || session.online != nil }
+    /// Am echten Brett sieht man die geschlagenen Figuren und weiß, wer mitspielt. Nur die Uhr und der Gegner am anderen Gerät fehlen dort.
+    private var showsPlayers: Bool { !model.isAtBoard || session.clock.control != nil || session.remote != nil }
 
     /// `nil`, solange nichts vorgelesen wird. Beim Aufbauen hat der letzte Zug noch nichts zu bedeuten.
     private var narration: Narration? {
@@ -344,7 +344,7 @@ struct GameView: View {
         case .playerToMove where session.isTwoPlayer:
             (session.game.checkedKing == nil ? "" : "Schach, ") + "\(session.name(of: session.game.sideToMove)) ist am Zug"
         case .playerToMove: session.game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
-        case .opponentThinking: session.online == nil ? "Gegner denkt" : "Gegner ist am Zug"
+        case .opponentThinking: session.remote == nil ? "Gegner denkt" : "Gegner ist am Zug"
         case .connecting: "Verbinde mit Lichess"
         case .aborted: "Partie abgebrochen"
         case .coachInterrupts: isTalkOpen ? "Gegner wartet auf dich" : "Gegner wartet kurz"
@@ -374,6 +374,7 @@ struct GameView: View {
                     clockHint
                 }
                 if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
+                if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
                 CoachPanel(session: session, reminder: reminder)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
@@ -485,14 +486,20 @@ struct GameView: View {
             // In der Leiste nähme sie bei sehr großer Schrift dem Text den Platz.
             if typeSize.isAccessibilitySize { evaluate }
             afterword
-            if session.record.online?.isGuest != true {
+            if let nearby = session.nearby {
+                NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide))
+                // Ein Vorschlag des Gegners steht schon darüber.
+                if nearby.isConnected, nearby.offer == nil, nearby.asked == nil {
+                    Button(rematchTitle) { nearby.ask(for: .rematch) }.buttonStyle(.secondary)
+                }
+            } else if session.record.online?.isGuest != true {
                 Button(rematchTitle) { model.rematch(of: session.record, against: nextOpponent) }.buttonStyle(.secondary)
             }
         }
     }
 
     private var rematchTitle: String {
-        if let online = session.record.online { return "Revanche gegen \(online.opponentName)" }
+        if let name = session.record.remoteName { return "Revanche gegen \(name)" }
         if session.record.startsFromPosition { return "Noch einmal ab dieser Stellung" }
         return session.isTwoPlayer ? "Revanche mit getauschten Farben" : "Revanche mit \(session.playerSide.opposite == .white ? "Weiß" : "Schwarz")"
     }
@@ -524,13 +531,14 @@ struct GameView: View {
 
     private var tools: some View {
         HStack(spacing: 8) {
-            if let online = session.online {
-                if session.canAbort {
+            if let remote = session.remote {
+                if let online = session.online, session.canAbort {
                     tool("Abbrechen", "xmark", isEnabled: online.isConnected) { online.abort() }
                 } else {
-                    tool("Aufgeben", "flag", isEnabled: online.isSynced) { isEnding = true }
+                    // Am zweiten iPhone muss die Aufgabe ankommen, Lichess nimmt sie auch später.
+                    tool("Aufgeben", "flag", isEnabled: session.nearby == nil ? remote.isSynced : remote.isConnected && !session.game.moves.isEmpty) { isEnding = true }
                 }
-                tool("Remis anbieten", "equal", isEnabled: online.isConnected && !session.canAbort && online.asked == nil) { online.ask(for: .draw) }
+                tool("Remis anbieten", "equal", isEnabled: remote.isConnected && session.game.moves.count >= 2 && remote.asked == nil) { remote.ask(for: .draw) }
             } else {
                 // Sein Platz bleibt frei, sonst schieben sich die anderen Werkzeuge darüber.
                 ZStack {
@@ -559,6 +567,9 @@ struct GameView: View {
         return ToolMenu(title: "Vorlesen", symbol: selection.wrappedValue.isEmpty ? "speaker.slash" : "speaker.wave.2",
                         options: offered.choices, selection: selection) { $0.title(of: offered) }
     }
+
+    /// Vor dem eigenen ersten Zug gibt es nichts zurückzunehmen.
+    private var canAskForTakeBack: Bool { !session.isEnded && session.game.moves.count >= 2 }
 
     private var coachOffersTakeBack: Bool { isTalkOpen && session.talk?.kind == .mistake }
 

@@ -42,7 +42,7 @@ struct ClockView: View {
             line("\(status): \(text)")
         } else if let instruction {
             line(instruction).foregroundStyle(Color.led)
-        } else if session.online?.offer != nil {
+        } else if session.remote?.offer != nil {
             HStack(spacing: 16) {
                 line("Dein Gegner schlägt etwas vor")
                 Button("Ansehen", action: showBoard).buttonStyle(.compact).fixedSize()
@@ -61,8 +61,8 @@ struct ClockView: View {
             }
         } else if session.isClockHeld {
             line("Uhr angehalten")
-        } else if session.online != nil {
-            line(session.canAbort ? "\(status). Die Uhr startet, wenn beide gezogen haben." : status)
+        } else if session.remote != nil {
+            line(session.game.moves.count < 2 ? "\(status). Die Uhr startet, wenn beide gezogen haben." : status)
         } else if session.game.moves.isEmpty {
             line("\(status). Die Uhr startet mit dem ersten Zug.")
         } else {
@@ -77,8 +77,8 @@ struct ClockView: View {
     private var tools: some View {
         HStack(spacing: 8) {
             ToolButton(title: "Zum Brett", symbol: "checkerboard.rectangle", action: showBoard)
-            // Online läuft die Uhr bei Lichess und lässt sich nicht anhalten.
-            if !session.isEnded, session.online == nil {
+            // Sitzt der Gegner an einem anderen Gerät, lässt sie sich nicht anhalten.
+            if !session.isEnded, session.remote == nil {
                 if session.isClockHeld {
                     ToolButton(title: "Weiter", symbol: "play.fill") { session.releaseClock() }
                 } else {

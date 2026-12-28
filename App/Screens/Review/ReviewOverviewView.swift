@@ -124,6 +124,10 @@ struct ReviewOverviewView: View {
             rows = [("Gegner", online.opponentName + (online.opponentRating.map { ", Wertung \($0)" } ?? "")),
                     ("Partie", "über Lichess, \(online.isRated ? "gewertet" : "ungewertet")")]
         }
+        if let nearby = record.nearby {
+            rows = [("Partie", "an zwei iPhones")]
+            if let name = nearby.partnerName { rows.insert(("Gegner", name), at: 0) }
+        }
         if let opening = model.progress[record.id]?.opening { rows.append(("Eröffnung", opening.text(of: record.moves.count))) }
         if let engine = record.opponent?.engine { rows.append(("Engine", engine)) }
         if let handovers = record.handovers {

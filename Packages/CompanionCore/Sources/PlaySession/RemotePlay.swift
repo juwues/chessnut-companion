@@ -9,7 +9,7 @@ public enum RemoteOffer: String, Codable, Sendable {
 
 /// Stand der Partie, den ausstehenden eigenen Zug eingeschlossen.
 public struct RemoteSnapshot {
-    var moves: [ChessMove]
+    public var moves: [ChessMove]
     /// Ergebnis, das die Verbindung kennt. `nil`: Es folgt höchstens aus der Stellung.
     var outcome: (ChessGame) -> GameOutcome?
     var isAborted = false
