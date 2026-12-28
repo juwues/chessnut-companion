@@ -16,6 +16,8 @@ struct AnalysisView: View {
     @State private var scroll = ScrollMemory()
     /// Das Brett ist so klein, wie es wird.
     @State private var isSmall = false
+    /// Der große Verlauf ist verdeckt, Zug und schmaler Verlauf stehen neben dem Brett.
+    @State private var showsSummary = false
     /// Höhe des großen Verlaufs, wächst mit der Schrift.
     @State private var graphHeight: CGFloat = 72
     /// Der Nutzer liest in der Zugtabelle. Dann bleibt sie stehen, auch wenn der Inhalt darüber höher oder niedriger wird.
@@ -71,6 +73,7 @@ struct AnalysisView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
             scroll.offset = offset
             if isSmall != (offset >= stage.travel) { isSmall.toggle() }
+            if showsSummary != (offset > stage.travel + graphHeight) { showsSummary.toggle() }
         }
         .onScrollPhaseChange { last, phase in
             // Eigene Fahrten sagen nichts darüber, was der Nutzer liest.
@@ -111,8 +114,8 @@ struct AnalysisView: View {
                         let offset = stage.offset(proxy)
                         return content.offset(y: offset).opacity(min(max((offset - stage.travel - graphHeight) / 24, 0), 1))
                     }
-                    .allowsHitTesting(isSmall)
-                    .accessibilityHidden(!isSmall)
+                    .allowsHitTesting(showsSummary)
+                    .accessibilityHidden(!showsSummary)
             }
             .overlay(alignment: .topLeading) {
                 board
