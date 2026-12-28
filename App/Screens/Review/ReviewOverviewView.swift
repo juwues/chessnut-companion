@@ -170,7 +170,7 @@ private struct ComparisonTable: View {
         var rows = [
             Row(title: "Genauigkeit", own: percent(own.accuracy), other: percent(other.accuracy), lead: own.accuracy.rounded() - other.accuracy.rounded(),
                 usual: usual.map { percent($0.accuracy) }),
-            Row(title: "Bester Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded(),
+            Row(title: "Besten Zug gefunden", own: percent(share(own)), other: percent(share(other)), lead: share(own).rounded() - share(other).rounded(),
                 usual: usual.map { percent($0.bestMoveShare) }),
             Row(title: "Fehler", own: "\(own.errors)", other: "\(other.errors)", lead: Double(other.errors - own.errors),
                 usual: usual.map { $0.errors.formatted(.number.precision(.fractionLength(0...1))) }),
