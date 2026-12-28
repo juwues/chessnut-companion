@@ -89,7 +89,7 @@ final class BoardTests: UITestCase {
     /// Startet eine Partie, während auf dem Brett schon eine andere Stellung steht.
     private func startWithPosition(_ way: String, _ arguments: String...) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-brettstellung"] + arguments
+        app.launchArguments = ["-demo", "-hell", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-brettstellung"] + arguments
         app.launch()
         let board = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stellung auf deinem'")).firstMatch
         XCTAssertTrue(board.waitForExistence(timeout: 20), "Das Brett ist nicht verbunden")
