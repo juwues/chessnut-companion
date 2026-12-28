@@ -54,10 +54,10 @@ struct BoardRow: View {
 
     private func line(@ViewBuilder value: () -> some View) -> some View {
         let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             Text("Physisches Brett").foregroundStyle(Color.ink)
-            if !isLarge { Spacer(minLength: 0) }
+            if !isLarge { Spacer(minLength: 12) }
             value()
         }
         .padding(.vertical, 12)
@@ -75,11 +75,11 @@ struct ConnectedLabel: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Circle().fill(Color.good)
                 .frame(width: size, height: size)
                 // Mittig zur ersten Zeile, auch wenn der Text bei großer Schrift umbricht.
-                .alignmentGuide(.firstTextBaseline) { $0.height * 1.2 }
+                .alignmentGuide(.firstTextBaseline) { $0.height * 1.15 }
                 .accessibilityHidden(true)
             Text(text)
         }
@@ -244,16 +244,18 @@ private struct SearchPicture: View {
         .opacity(isDimmed ? 0.5 : 1)
         .animation(.page, value: isConnected)
         .overlay {
-            if isFound {
-                // Sitzt vorn rechts auf dem Rand des Bretts, mit einem Saum in der Farbe des Fensters.
-                Image(systemName: "checkmark.circle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(Color.ground, Color.good)
-                    .font(.system(size: 38, weight: .semibold))
-                    .background(Color.ground, in: Circle().inset(by: -4))
-                    .offset(x: 100, y: 46)
-                    .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.6).combined(with: .opacity))
+            ZStack {
+                if isFound {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Color.ground, Color.good)
+                        .font(.system(size: 38, weight: .semibold))
+                        .background(Color.ground, in: Circle().inset(by: -4))
+                        .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.6).combined(with: .opacity))
+                }
             }
+            // Vorn rechts auf dem Rand des Bretts. Außen verschoben, damit das Häkchen an seinem Platz wächst.
+            .offset(x: 100, y: 46)
         }
         .background { if phase == .searching { SearchCircles().transition(.opacity) } }
         .frame(maxWidth: .infinity, minHeight: 240)
