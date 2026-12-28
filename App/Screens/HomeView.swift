@@ -10,12 +10,12 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 16) {
-                    BoardView(placement: placement, bottom: isLive ? .white : shown?.playerSide ?? .white, lastMove: isLive ? nil : shown?.moves.last,
+                    BoardView(placement: placement, bottom: shown?.playerSide ?? .white, lastMove: shown?.moves.last,
                               lit: model.hub.litSquares)
                         .boardFrame()
                         .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : "Letzte Stellung")
+                        .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : shown == nil ? "Grundstellung" : "Letzte Stellung")
                     VStack(spacing: 8) {
                         BoardStatusRow(alignment: .center)
                         StoredGamesButton()
@@ -65,8 +65,9 @@ struct HomeView: View {
         .accessibilityHidden(model.isShowingIntro)
     }
 
-    private var shown: GameRecord? { model.games.first }
     private var isLive: Bool { model.hub.state.isConnected && model.hub.livePlacement != nil }
+    /// Das Bild gehört zur Hauptaktion: die Partie hinter „Weiterspielen“, vor einer neuen Partie die Grundstellung.
+    private var shown: GameRecord? { isLive ? nil : model.currentGame }
 
     private var placement: Placement {
         if isLive, let live = model.hub.livePlacement { return live }

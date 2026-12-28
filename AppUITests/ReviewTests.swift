@@ -413,6 +413,7 @@ final class ReviewTests: UITestCase {
     func testInterruptedGames() throws {
         let app = launch("-partie", "e2e4,d7d5")
         XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["Letzte Stellung"].exists)
         shoot("38-start-weiterspielen")
         button(app, "Computer").tap()
         // Zuletzt Weiß, im Wechsel ist jetzt Schwarz dran.

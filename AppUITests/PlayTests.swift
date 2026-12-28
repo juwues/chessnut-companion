@@ -7,6 +7,8 @@ final class PlayTests: UITestCase {
     func testPlayMaiaOnScreen() throws {
         let app = launch()
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
+        // Die letzte Partie ist beendet, also zeigt das Brett den Anfang der nächsten.
+        XCTAssertTrue(app.descendants(matching: .any)["Grundstellung"].exists)
         shoot("01-start")
         button(app, "Neue Partie").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
