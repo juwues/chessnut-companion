@@ -17,7 +17,7 @@ struct HomeView: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(isLive ? "Stellung auf deinem Brett" : "Letzte Stellung")
                     VStack(spacing: 8) {
-                        BoardStatusRow(alignment: .center)
+                        BoardStatusRow(alignment: .center, connectTitle: "Physisches Brett verbinden")
                         StoredGamesButton()
                     }
                 }
@@ -145,6 +145,8 @@ extension GameKind {
 struct BoardStatusRow: View {
     /// Mittig unter dem Brett, linksbündig in einer Liste.
     var alignment = Alignment.leading
+    /// Der volle Name nur, wo nicht schon eine Überschrift sagt, welches Brett gemeint ist.
+    var connectTitle = "Brett verbinden"
 
     @Environment(AppModel.self) private var model
 
@@ -163,7 +165,7 @@ struct BoardStatusRow: View {
                 .multilineTextAlignment(alignment == .center ? .center : .leading)
                 .accessibilityElement(children: .combine)
             } else {
-                ConnectBoardButton().buttonStyle(.compact)
+                ConnectBoardButton(title: connectTitle).buttonStyle(.compact)
             }
         }
         .frame(maxWidth: .infinity, alignment: alignment)

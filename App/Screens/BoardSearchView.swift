@@ -27,10 +27,12 @@ private struct BoardSearchWindow: ViewModifier {
 
 /// Nennt bewusst kein Modell: Welches Brett es ist, zeigt sich erst beim Verbinden.
 struct ConnectBoardButton: View {
+    var title: String
+
     @Environment(\.isSearchingBoard) private var isSearching
 
     var body: some View {
-        Button("Physisches Brett verbinden") { isSearching.wrappedValue = true }
+        Button(title) { isSearching.wrappedValue = true }
     }
 }
 
@@ -148,10 +150,10 @@ struct BoardSearchView: View {
 
     private var title: String {
         switch search.phase {
-        case .searching: "Suche dein physisches Brett"
+        case .searching: "Suche dein Brett"
         case .bluetoothOff: "Bluetooth ist aus"
         case .unauthorized: "Bluetooth ist für die App gesperrt"
-        case .notFound: "Kein physisches Brett gefunden"
+        case .notFound: "Kein Brett gefunden"
         case .connected(let name): "\(name) ist verbunden"
         }
     }
