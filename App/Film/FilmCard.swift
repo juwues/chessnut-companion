@@ -7,11 +7,11 @@ import SwiftUI
 struct FilmCard: View {
     static let size = CGSize(width: 360, height: 450)
     /// Zwischen Text und Rand der Fläche ist rundum gleich viel Platz, oben ab den Großbuchstaben, unten bis zur Grundlinie gemessen.
-    private static let inset = 21.0, margin = 11.0
+    private static let inset = 20.0, margin = 11.0
 
     /// Die Fläche unter dem Ergebnis, in Anteilen des Bildes.
     static func panel(for film: GameFilm) -> CGRect {
-        let height = (film.facts.isEmpty ? 40 : 91) + 2 * inset
+        let height = (film.facts.isEmpty ? 35 : 86) + 2 * inset
         return CGRect(x: margin / size.width, y: 1 - (margin + height) / size.height, width: 1 - 2 * margin / size.width, height: height / size.height)
     }
 
@@ -45,7 +45,7 @@ struct FilmCard: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 Text("\(film.owner) in").font(.system(size: 13, weight: .medium)).foregroundStyle(Self.quietInk)
                 sign
             }
@@ -70,38 +70,28 @@ struct FilmCard: View {
         .environment(\.dynamicTypeSize, .large)
     }
 
-    /// Aus welcher App die Partie kommt, als Schild mit einer dicken Kante, das man anfassen möchte.
+    /// Aus welcher App die Partie kommt. Greifbar ist daran nur das Icon.
     private var sign: some View {
-        HStack(spacing: 10) {
-            Image("FilmIcon").resizable().frame(width: 42, height: 42)
-                .clipShape(RoundedRectangle(cornerRadius: 9.5, style: .continuous))
-                .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
+        HStack(spacing: 11) {
+            Image("FilmIcon").resizable().frame(width: 52, height: 52)
+                .clipShape(RoundedRectangle(cornerRadius: 11.7, style: .continuous))
+                .shadow(color: .black.opacity(0.38), radius: 4.5, y: 4)
             VStack(alignment: .leading, spacing: 1) {
-                Text(Self.appName).font(.system(size: 19, weight: .bold))
+                Text(Self.appName).font(.system(size: 23, weight: .bold))
                 Text("der Schach-App mit Coach").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Self.quietInk)
-            }
-        }
-        .padding(6)
-        .padding(.trailing, 11)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
-            ZStack {
-                shape.fill(Self.signEdge).offset(y: 2).shadow(color: .black.opacity(0.4), radius: 7, y: 6)
-                shape.fill(LinearGradient(colors: [Self.signTop, Self.signBottom], startPoint: .top, endPoint: .bottom))
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .center))
             }
         }
     }
 
     private var result: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(film.title).font(.system(size: 26, weight: .bold)).foregroundStyle(Self.ink).rising(share(moment.title))
-            Text(film.detail).font(.system(size: 14, weight: .medium)).padding(.top, 2).rising(share(moment.detail))
+            Text(film.title).font(.system(size: 24, weight: .bold)).foregroundStyle(Self.ink).rising(share(moment.title))
+            Text(film.detail).font(.system(size: 13, weight: .medium)).padding(.top, 2).rising(share(moment.detail))
             if !film.facts.isEmpty {
                 HStack(spacing: 34) {
                     ForEach(film.facts, id: \.self) { fact in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(fact.value).font(.system(size: 20, weight: .bold)).monospacedDigit().foregroundStyle(Self.ink)
+                            Text(fact.value).font(.system(size: 18, weight: .bold)).monospacedDigit().foregroundStyle(Self.ink)
                             Text(fact.label).font(.system(size: 11, weight: .medium))
                         }
                     }
@@ -120,10 +110,6 @@ struct FilmCard: View {
 
     private static let ink = Color(red: 0xFB / 255, green: 0xF9 / 255, blue: 0xF4 / 255)
     private static let quietInk = Color(red: 0xDF / 255, green: 0xE7 / 255, blue: 0xDC / 255)
-
-    private static let signTop = Color(red: 0x24 / 255, green: 0x38 / 255, blue: 0x2D / 255)
-    private static let signBottom = Color(red: 0x18 / 255, green: 0x28 / 255, blue: 0x1F / 255)
-    private static let signEdge = Color(red: 0x0D / 255, green: 0x17 / 255, blue: 0x11 / 255)
 
     private static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ""
 }
