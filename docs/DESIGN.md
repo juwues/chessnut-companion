@@ -1,6 +1,6 @@
 # Gestaltung
 
-Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einzige helle Hauptaktion am unteren Rand. Wir übernehmen das Prinzip, nicht die Figuren oder Illustrationen. Im Umgang orientieren wir uns an Apples eigenen Apps: Pills, weiche Tiefe, runde Ecken. Warm statt kühl.
+Das Brett ist der Held. Die Flächen darum sind ruhig und warm, hell wie dunkel, und je Bildschirm führt eine Hauptaktion weiter. Diese Bühne kommt von WhitePawn; übernommen ist das Prinzip, nicht Figuren oder Illustrationen. Im Umgang orientieren wir uns an Apples eigenen Apps: Pills, weiche Tiefe, runde Ecken. Die Ruhe ist der Hintergrund, nicht das Ziel: Sie lässt den wenigen Höhepunkten Platz. Charakter und Zielgruppe stehen in [PRODUCT.md](../PRODUCT.md).
 
 ## Grundsätze
 
@@ -8,11 +8,11 @@ Vorbild ist WhitePawn: dunkle, ruhige Fläche, das Brett ist der Held, eine einz
 2. **Gleiches sieht überall gleich aus.** Für jedes Element gibt es einen Baustein, ob Brett, Knopf oder Abschnitt. Wer abweicht, braucht einen Grund, der im Bildschirm liegt. Eine Hauptaktion und eine Überschrift je Bildschirm. Was zusammengehört, ist eine Einheit: Trennlinien stehen nur zwischen eigenständigen Einträgen, nicht zwischen einem Namen und seinen Knöpfen.
 3. **Alltagssprache zuerst, Technik in die Details.** Kurz, konkret, du-Form. Ein Bildschirm sagt zuerst, worum es geht, dann, was es bedeutet, dann die Zahlen dazu. Jede Zeile bringt etwas Neues: Steht oben „Verloren“, sagt die nächste, wie und wann, und der Coach, wie es dazu kam. Vorn steht, was jemand ohne Vorwissen braucht: „Gegner“, „Läufer schlägt den Turm auf d5“. Ein Satz sagt, was es ist, und nennt den wichtigsten Nutzen; was sich beim Benutzen ergibt, entfällt. Nur Zustimmung und Kosten dürfen länger sein. Die Erklärung steht bei dem, was sie erklärt, als Untertitel in der Zeile, und Begriffe, die es nur hier gibt (Live-Coach), haben sie immer dabei. Was der Nutzer auslöst, ist ein Befehl im Infinitiv („An Computer übergeben“), was die App tut, ein Zustand („Brett wird gesucht“). Jede Sache hat ein Wort: importieren, ansagen, besprechen, übergeben, Schachuhr, Mitspielende, Gerät (nicht „iPhone“). Engine, Elo und Kürzel („Lxd5“) stehen leise daneben oder in einem Abschnitt am Ende, außer man wählt sie dort gerade aus. Was sich in jeder Zeile einer Liste wiederholt, wie Art oder Herkunft, zeigt ein Zeichen vorn; Worte bleiben für das, was eine Zeile von der nächsten unterscheidet. Das Schachbrett auf dem Tisch heißt „Physisches Brett“, damit es niemand mit dem auf dem Bildschirm verwechselt, aber nur beim ersten Mal. Steht es schon im Titel oder in der Überschrift darüber, genügt „Brett“, auch auf Knöpfen („Brett verbinden“). Auch im Bild unterscheiden sie sich: Das auf dem Tisch steht schräg in 3D und trägt Figuren, das auf dem Bildschirm liegt flach, auch als Symbol.
 4. **Gute Vorauswahl statt vieler Fragen.** Die App entscheidet für Einsteiger und Gelegenheitsspieler, zum Beispiel Maia als Gegner. Anpassen geht immer, Profi-Optionen bleiben erhalten, stehen aber leiser: Vorlieben in den Einstellungen, im Ablauf höchstens eine Zeile, die man für dieses eine Mal ändern kann. In einer Leiste steht nur, was man dort immer wieder braucht, Seltenes unter „Mehr“.
-5. **Bewegung erklärt einen Zusammenhang.** Dasselbe Element darf sich verwandeln. Neuer Inhalt kommt als eine ruhige Einheit. Verschiedenes wechselt mit klarem Schnitt oder nacheinander, nie durchscheinend übereinander.
+5. **Bewegung ist wohldosiert.** Meist erklärt sie einen Zusammenhang. Schmücken darf sie auch, aber sparsam und nie, nur weil es geht. Dasselbe Element darf sich verwandeln. Neuer Inhalt kommt als eine ruhige Einheit. Verschiedenes wechselt mit klarem Schnitt oder nacheinander, nie durchscheinend übereinander. Gefeiert wird, was dem Nutzer gerade gelungen ist. Die Geste wächst mit dem Anlass: Der Coach freut sich (Vorsatz gehalten), dazu eine Vibration (Aufgabe gelöst), dazu Konfetti (Sieg). Konfetti bleibt dem Sieg vorbehalten, sonst bedeutet es nichts mehr.
 
 ## Nicht erlaubt
 
-Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, Rahmen mit farbiger Kante links, Großbuchstaben-Labels über jeder Überschrift, Mittelpunkte als Trenner („Zug 14, Lxd5“ mit Komma, sonst Halbgeviertstrich), erfundene Kennzahlen, Marketingtexte in der App, „KI-gestützt“.
+Verläufe in Lila/Blau, Funkel-Symbole, Emojis, Glassmorphism-Karten in Karten, Rahmen mit farbiger Kante links, Großbuchstaben-Labels über jeder Überschrift, Mittelpunkte als Trenner („Zug 14, Lxd5“ mit Komma, sonst Halbgeviertstrich), erfundene Kennzahlen, Marketingtexte in der App, „KI-gestützt“, Belohnungspunkte, Serien, Abzeichen und alles andere, was zum Wiederkommen drängt.
 
 ## Werte
 
@@ -89,7 +89,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 Mit „Bewegung reduzieren“ wird überblendet.
 
-Spürbar ist am Brett nur, was in der Partie passiert: dein Zug, der des Gegners und ihr Ende. Beim Blättern in Zügen bleibt das iPhone still.
+Spürbar ist am Brett nur, was in der Partie passiert: dein Zug, der des Gegners und ihr Ende. In der Auswertung kommt die gelöste Aufgabe dazu. Beim Blättern in Zügen bleibt das iPhone still.
 
 Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch der Coach hält still; nur seine Miene regt sich, wenn sie etwas zu sagen hat, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
 
