@@ -76,7 +76,7 @@ enum Purpose {
         if isSafe, let attacked, let kind = after[attacked]?.kind { found.append(.attacks(kind, on: attacked, by: piece.kind)) }
         if piece.kind == .rook, move.from.file != move.to.file,
            !after.pieces.contains(where: { $0.piece.kind == .pawn && $0.square.file == move.to.file }) { found.append(.openFile) }
-        if piece.kind == .pawn, played.number <= 10, (3...4).contains(move.to.file), (3...4).contains(move.to.rank) { found.append(.center) }
+        if piece.kind == .pawn, !played.isCapture, played.number <= 10, (3...4).contains(move.to.file), (3...4).contains(move.to.rank) { found.append(.center) }
         if piece.kind == .pawn, isPassed(move.to, side, after) { found.append(.freesPassedPawn) }
         if piece.kind == .king, !isCastling, isEndgame(before), distanceToCenter(move.to) < distanceToCenter(move.from) { found.append(.activatesKing) }
         if isSafe, [.knight, .bishop, .rook, .queen].contains(piece.kind),
@@ -144,7 +144,7 @@ enum Purpose {
         return MoveOption(move: move, text: phrase.infinitive)
     }
 
-    private static func losesCastling(_ facts: MoveFacts, _ move: ChessMove) -> Bool {
+    static func losesCastling(_ facts: MoveFacts, _ move: ChessMove) -> Bool {
         var next = facts.before
         let isCastling = facts.before.placement[move.from]?.kind == .king && abs(move.from.file - move.to.file) == 2
         guard !isCastling, (try? next.play(move)) != nil else { return false }
@@ -157,7 +157,7 @@ enum Purpose {
     }
 
     /// Gründe zweiter Wahl: richtig, erklären aber selten den ganzen Unterschied.
-    private static func isStrong(_ kind: Kind) -> Bool {
+    static func isStrong(_ kind: Kind) -> Bool {
         switch kind {
         case .check, .pawnTension, .activates, .keepsCastling, .escapesCheck: false
         default: true
