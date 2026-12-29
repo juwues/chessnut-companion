@@ -162,12 +162,6 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
     }
 
-    func finishIntro(_ app: XCUIApplication) {
-        app.buttons["Fertig"].tap()
-        XCTAssertTrue(app.staticTexts["Dein Brett ist verbunden"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
-    }
-
     func loadGames(_ app: XCUIApplication, from source: String, shot: String? = nil) {
         app.buttons["Importieren"].tap()
         XCTAssertTrue(app.buttons[source].waitForExistence(timeout: 5))
