@@ -81,7 +81,11 @@ struct GameView: View {
                 ScreenOrientation.allowLandscape(false)
                 model.leaveGame()
             }
-            .onChange(of: isLandscape) { _, isLandscape in if isLandscape { model.settings.hasSeenClockHint = true } }
+            .onChange(of: isLandscape) { _, isLandscape in
+                // Sonst stünde er nach dem Zurückdrehen noch einmal da.
+                notice = nil
+                if isLandscape { model.settings.hasSeenClockHint = true }
+            }
             .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
             .onChange(of: session.id) {
                 // Die Revanche läuft auf demselben Bildschirm. Was zur Partie davor gehörte, gilt nicht mehr.
@@ -89,6 +93,7 @@ struct GameView: View {
                 nextOpponent = nil
                 clockLeft = nil
                 remoteHeight = 0
+                notice = nil
             }
             .onChange(of: session.isTwoPlayer) { _, isTwoPlayer in notice = .handover(toComputer: isTwoPlayer ? nil : opponentSide) }
             .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
@@ -125,8 +130,9 @@ struct GameView: View {
                 withAnimation(.page) { scroll.scrollTo("coach") }
             }
             .onChange(of: session.talk == nil) { _, isOver in
+                // Der Coach hat Vorrang vor einem Hinweis, der auf seinen Knöpfen läge.
+                guard isOver else { return notice = nil }
                 // Danach geht es am Brett weiter.
-                guard isOver else { return }
                 withAnimation(.page) { scroll.scrollTo("top", anchor: .top) }
             }
             .onChange(of: session.isEnded) { withAnimation(.page) { scroll.scrollTo("top", anchor: .top) } }
@@ -297,6 +303,7 @@ struct GameView: View {
         let settings = model.settings
         return Binding { settings.liveCoach } set: {
             settings.liveCoach = $0
+            session.liveCoachChanged()
             notice = .liveCoach($0)
         }
     }
@@ -305,6 +312,7 @@ struct GameView: View {
         let settings = model.settings
         return Binding { settings.coachForTwo } set: {
             settings.coachForTwo = $0
+            session.liveCoachChanged()
             notice = .liveCoach($0, ownSide: session.playerSide, name: session.name)
         }
     }
@@ -621,7 +629,7 @@ struct GameView: View {
         let settings = model.settings, offered = session.readable
         let selection = Binding { settings.readAloud.intersection(offered) } set: {
             settings.readAloud = settings.readAloud.choosing($0, of: offered)
-            notice = .readAloud($0)
+            notice = .readAloud($0, of: offered)
         }
         return ToolMenu(title: "Ansagen", symbol: selection.wrappedValue.isEmpty ? "speaker.slash" : "speaker.wave.2",
                         options: offered.choices, selection: selection) { $0.title(of: offered) }

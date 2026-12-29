@@ -51,10 +51,10 @@ private struct QueenAnalyzer: PositionAnalyzer {
 }
 
 @MainActor private func session(_ computer: any MoveProvider = SleepyComputer(), opponent: OpponentConfig? = nil, side: Side = .white,
-                                moves: [String] = [], analyzer: (any PositionAnalyzer)? = nil, coached: CoachAudience = .nobody, board: BoardHub? = nil,
+                                moves: [String] = [], analyzer: (any PositionAnalyzer)? = nil, coached: @escaping @autoclosure @MainActor () -> CoachAudience = .nobody, board: BoardHub? = nil,
                                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws -> GameSession {
     let record = GameRecord(opponent: opponent, playerSide: side, moves: moves.map { ChessMove(uci: $0)! })
-    let session = try GameSession(record: record, opponent: computer, analyzer: analyzer, isLiveCoachOn: { coached.includes($1, ownSide: $0.playerSide) }, board: board,
+    let session = try GameSession(record: record, opponent: computer, analyzer: analyzer, isLiveCoachOn: { coached().includes($1, ownSide: $0.playerSide) }, board: board,
                                   thinkTime: .none, nudgePatience: .seconds(60), onChange: { onChange($0.record) })
     session.start()
     return session
@@ -174,6 +174,28 @@ private struct QueenAnalyzer: PositionAnalyzer {
             try await Task.sleep(for: .milliseconds(80))
             #expect(other.talk == nil)
         }
+    }
+
+    /// Wer ihn nur für den anderen anlässt, schließt die eigene Meldung, auch eine, nach der noch gesucht wird.
+    @Test func liveCoachFollowsTheSettingDuringTheGame() async throws {
+        var audience = CoachAudience.both
+        let shown = try session(moves: ["e2e4", "d7d5"], analyzer: QueenAnalyzer(), coached: audience)
+        play(shown, "d1g4")
+        await eventually { shown.talk != nil }
+        audience = .own
+        shown.liveCoachChanged()
+        #expect(shown.talk?.side == .white)
+        audience = .partner
+        shown.liveCoachChanged()
+        #expect(shown.talk == nil)
+
+        audience = .both
+        let searching = try session(moves: ["e2e4", "d7d5"], analyzer: QueenAnalyzer(), coached: audience)
+        play(searching, "d1g4")
+        audience = .partner
+        searching.liveCoachChanged()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(searching.talk == nil)
     }
 
     @Test func liveCoachCanBeOff() async throws {
