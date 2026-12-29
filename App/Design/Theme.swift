@@ -175,9 +175,9 @@ extension EnvironmentValues {
 
 extension Shape {
     /// Fläche mit feiner Kante und weichem Schatten, nur für die Sprechblase.
-    func softSurface() -> some View {
+    func softSurface(castsShadow: Bool = true) -> some View {
         fill(Color.surface)
             .stroke(Color.hairline, lineWidth: 1)
-            .shadow(color: .black.opacity(0.07), radius: 8, y: 4)
+            .shadow(color: .black.opacity(castsShadow ? 0.07 : 0), radius: 8, y: 4)
     }
 }

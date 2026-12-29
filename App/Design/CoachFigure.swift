@@ -95,6 +95,8 @@ struct CoachBubble<Content: View>: View {
     var title: String?
     /// Durchmesser der Figur bei `.large`.
     var figure: CGFloat = 72
+    /// In der Zeile einer Liste aus, sie schnitte den Schatten mit gerader Kante ab.
+    var castsShadow = true
     /// Solange nur `TypingIndicator` darin steht, bleibt die Blase klein.
     var isTyping = false
     @ViewBuilder var content: Content
@@ -138,7 +140,7 @@ struct CoachBubble<Content: View>: View {
             .frame(minHeight: 44)
             // Ist die Karte länger als der Bildschirm, schrumpfte der Rahmen sonst auf die Mindesthöhe, und der Text liefe aus der Blase.
             .fixedSize(horizontal: false, vertical: true)
-            .background { SpeechBubble(tail: tail).softSurface() }
+            .background { SpeechBubble(tail: tail).softSurface(castsShadow: castsShadow) }
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
