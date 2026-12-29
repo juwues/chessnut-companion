@@ -152,7 +152,7 @@ struct BoardSearchView: View {
             .navigationTitle("Physisches Brett")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(isWaiting ? "Abbrechen" : "Schließen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
             }
             .animation(.page, value: search.phase)
         }
@@ -174,9 +174,6 @@ struct BoardSearchView: View {
             }
         }
     }
-
-    /// Es geht noch ohne Zutun in der App weiter.
-    private var isWaiting: Bool { search.phase == .searching || search.phase == .bluetoothOff }
 
     private var title: String {
         switch search.phase {

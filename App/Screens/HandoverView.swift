@@ -42,7 +42,7 @@ struct HandoverView: View {
             .ignoresSafeArea(.keyboard)
             .navigationTitle("An Computer übergeben")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         // Während das Fenster offen ist, kann am Brett die Partie enden.
         .onChange(of: session.canHandOver) { _, isPossible in if !isPossible { dismiss() } }

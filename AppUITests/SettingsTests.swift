@@ -44,7 +44,7 @@ final class SettingsTests: UITestCase {
 
     /// Mit Schlüssel zeigt die Coach-Seite nur die Verbindung und das Trennen, kein Modell zur Wahl.
     func testClaudeConnected() throws {
-        let app = launch("-schluessel")
+        let app = launch("-schluessel", "-hell")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
         openSettingsPage(app, "Coach")
@@ -52,6 +52,13 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(app.buttons["Trennen"].isHittable)
         XCTAssertFalse(app.staticTexts["Claude im Coach"].exists)
         shoot("46-coach-verbunden")
+        // Der Coach oben spricht mit, sobald man ihn umstellt.
+        XCTAssertTrue(app.staticTexts["Ich passe mit auf"].exists)
+        let live = app.switches["Live-Coach"].switches.firstMatch
+        (live.exists ? live : app.switches["Live-Coach"]).tap()
+        XCTAssertTrue(app.staticTexts["Ich warte, bis du fragst"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("46-coach-wartet")
     }
 
     /// Ein Einladungscode genügt. Ohne Zustimmung und mit falschem Code bleibt der Coach getrennt.
@@ -64,6 +71,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("sprinter")
+        XCTAssertTrue(connect.isHittable, "Die Tastatur verdeckt den Knopf nicht")
         shoot("90-coach-einladungscode")
         connect.tap()
         XCTAssertTrue(app.alerts.buttons["Nicht erlauben"].waitForExistence(timeout: 5))

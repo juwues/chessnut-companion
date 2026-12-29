@@ -27,7 +27,7 @@ struct BoardImportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if run.state != .done || goesOn {
-                    ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() }.disabled(run.isRunning) }
+                    ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() }.disabled(run.isRunning) }
                 }
             }
             .animation(.page, value: run.state)

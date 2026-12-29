@@ -98,16 +98,7 @@ struct MainBar: View {
             }
             .padding(9)
             .padding(.leading, piece == nil || typeSize.isAccessibilitySize ? 12 : 0)
-            .foregroundStyle(isEnabled ? Color.ground : .inkMuted)
-            .background {
-                // Gesperrt flach statt durchscheinend: Der Balken schwebt über dem Inhalt, und seine Unterzeile sagt, was noch fehlt.
-                if isEnabled {
-                    Color.clear.raised(.main, in: shape)
-                } else {
-                    shape.fill(Color.surface).strokeBorder(Color.hairline, lineWidth: 1)
-                }
-            }
-            .contentShape(shape)
+            .mainSurface(in: shape, isEnabled: isEnabled)
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
@@ -148,6 +139,19 @@ extension View {
         .contentShape(shape)
     }
 
+    /// Hauptaktion. Gesperrt flach statt durchscheinend: Sie schwebt oft über dem Inhalt, und ihre Beschriftung sagt, was noch fehlt.
+    func mainSurface(in shape: some InsettableShape, isEnabled: Bool) -> some View {
+        foregroundStyle(isEnabled ? Color.ground : .inkMuted)
+            .background {
+                if isEnabled {
+                    Color.clear.raised(.main, in: shape)
+                } else {
+                    shape.fill(Color.surface).strokeBorder(Color.hairline, lineWidth: 1)
+                }
+            }
+            .contentShape(shape)
+    }
+
     /// Fläche für Inhalte: flach, wie die Abschnitte in den Einstellungen. Tiefe bleibt der Hauptaktion und dem Coach.
     func panel(_ radius: CGFloat = 22) -> some View {
         background(Color.surface, in: .rect(cornerRadius: radius, style: .continuous))
@@ -171,9 +175,9 @@ extension EnvironmentValues {
 
 extension Shape {
     /// Fläche mit feiner Kante und weichem Schatten, nur für die Sprechblase.
-    func softSurface() -> some View {
+    func softSurface(castsShadow: Bool = true) -> some View {
         fill(Color.surface)
             .stroke(Color.hairline, lineWidth: 1)
-            .shadow(color: .black.opacity(0.07), radius: 8, y: 4)
+            .shadow(color: .black.opacity(castsShadow ? 0.07 : 0), radius: 8, y: 4)
     }
 }
