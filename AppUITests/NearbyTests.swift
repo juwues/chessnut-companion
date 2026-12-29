@@ -80,7 +80,7 @@ final class NearbyTests: UITestCase {
         XCTAssertTrue(app.buttons["Coach und Tipps, Für beide"].waitForExistence(timeout: 5))
         let limit = app.buttons["Hilfe pro Person, Unbegrenzt"]
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
-        reveal(limit, in: app)
+        reveal(limit, in: app, above: button(app, "Einladen"))
         limit.tap()
         XCTAssertTrue(app.buttons["Je 1-mal"].waitForExistence(timeout: 5))
         app.buttons["Je 1-mal"].tap()
@@ -169,7 +169,7 @@ final class NearbyTests: UITestCase {
         let app = launch("-mitspieler", "-verlassen", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openTwoPhones(app)
         let help = button(app, "Coach und Tipps")
-        reveal(help, in: app)
+        reveal(help, in: app, above: button(app, "Einladen"))
         help.tap()
         XCTAssertTrue(app.buttons["Nur für dein Gegenüber"].waitForExistence(timeout: 5))
         app.buttons["Nur für dein Gegenüber"].tap()
