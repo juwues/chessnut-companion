@@ -11,13 +11,13 @@ public struct GameFilm: Sendable {
     }
 
     public let reel: MoveReel
-    /// „Ich gegen Computer“
-    public let players: String
+    /// „Meine Partie“, zu zweit „Unsere Partie“.
+    public let owner: String
     /// Steht im ersten Bild und macht neugierig, ohne das Ende zu verraten.
     public let teaser: String
     /// „Schachmatt im 34. Zug“
     public let title: String
-    /// Wer gewonnen hat, bei Remis der Grund.
+    /// Wer gewonnen hat, bei Remis der Grund, zu zweit immer mit beiden Namen.
     public let detail: String
     public let facts: [Fact]
 
@@ -43,8 +43,7 @@ public struct GameFilm: Sendable {
             if record.opponent != nil { return "Computer" }
             return showsRemoteName ? record.remoteName ?? "Gegner" : "Gegner"
         }
-        let first = record.isTwoPlayer ? Side.white : record.playerSide
-        players = "\(name(first)) gegen \(name(first.opposite))"
+        owner = record.isTwoPlayer ? "Unsere Partie" : "Meine Partie"
         let moves = count == 1 ? "1 Zug" : "\(count) Züge"
         teaser = switch outcome {
         case .win(_, .checkmate): "\(moves) bis zum Matt"
@@ -62,6 +61,8 @@ public struct GameFilm: Sendable {
         case .draw: "Remis \(after)"
         }
         detail = switch outcome {
+        case .win(let winner, _) where record.isTwoPlayer: "\(name(winner)) gewinnt gegen \(name(winner.opposite))"
+        case .draw where record.isTwoPlayer: "\(name(.white)) gegen \(name(.black))"
         case .win(let winner, _):
             name(winner) == "Ich" ? "Ich gewinne gegen \(record.opponent != nil ? "den Computer" : name(winner.opposite) == "Gegner" ? "meinen Gegner" : name(winner.opposite))"
                 : "\(record.opponent != nil && !record.isTwoPlayer ? "Der Computer" : name(winner) == "Gegner" ? "Mein Gegner" : name(winner)) gewinnt"

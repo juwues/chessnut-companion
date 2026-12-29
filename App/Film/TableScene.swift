@@ -16,6 +16,8 @@ import UIKit
     private var actors: [Int: (holder: Entity, model: ModelEntity, piece: Piece)] = [:]
     private var traces: [ModelEntity] = []
     private let glow: ModelEntity
+    /// Die Fläche für das Ergebnis im Schlussbild.
+    private var panel: ModelEntity?
     /// Breite durch Höhe des Bildes.
     private let aspect: Double
 
@@ -114,7 +116,8 @@ import UIKit
         }
     }
 
-    init(bottom: Side, aspect: Double, shapes: Shapes) {
+    /// `panel`: wo im Schlussbild die Fläche für das Ergebnis erscheint, von oben links in Anteilen des Bildes.
+    init(reel: MoveReel, aspect: Double, shapes: Shapes, panel: CGRect? = nil) {
         self.shapes = shapes
         self.aspect = aspect
         func paint(_ color: UInt32, _ roughness: Float, coat: Float = 0) -> PhysicallyBasedMaterial {
@@ -149,7 +152,7 @@ import UIKit
             board.addChild(part)
         }
         // Wer Schwarz spielte, sieht seine Seite vorn. Das Licht bleibt dabei stehen.
-        if bottom == .black { board.orientation = simd_quatf(angle: .pi, axis: [0, 1, 0]) }
+        if reel.bottom == .black { board.orientation = simd_quatf(angle: .pi, axis: [0, 1, 0]) }
 
         var cloth = paint(0x3F6049, 1)
         cloth.baseColor = .init(tint: UIColor(rgb: 0x3F6049), texture: .init(shapes.felt))
@@ -169,6 +172,68 @@ import UIKit
         for part in [board, table, shade, sun, camera] { root.addChild(part) }
         root.components.set(ImageBasedLightComponent(source: .single(shapes.surroundings), intensityExponent: 0))
         root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: root))
+        if let panel, let sheet = self.sheet(panel, seenFrom: reel.style.final) {
+            self.panel = sheet
+            root.addChild(sheet)
+        }
+    }
+
+    /// Eine fast durchsichtige Fläche mit runden Ecken. Sie liegt auf dem Tisch, damit das Brett mit seiner Ecke darüber ragt,
+    /// und ist so verzerrt, dass sie aus dem Blickwinkel `view` genau das Rechteck `frame` füllt.
+    private func sheet(_ frame: CGRect, seenFrom view: MoveReel.Camera) -> ModelEntity? {
+        let sight = self.sight(view), slope = Self.slope, height = Double(Self.ground) + 0.03, steps = 24
+        var points: [SIMD3<Float>] = [], places: [SIMD2<Float>] = [], corners: [UInt32] = []
+        for row in 0...steps { for column in 0...steps {
+            let across = Double(column) / Double(steps), down = Double(row) / Double(steps)
+            let x = Double(frame.minX + frame.width * across) * 2 - 1, y = 1 - Double(frame.minY + frame.height * down) * 2
+            let ray = sight.right * (x * slope * aspect) + sight.up * (y * slope) - sight.toward
+            let point = sight.eye + ray * ((height - sight.eye.y) / ray.y)
+            points.append(SIMD3<Float>(point))
+            places.append([Float(across), Float(1 - down)])
+        } }
+        let line = steps + 1
+        for row in 0..<steps { for column in 0..<steps {
+            let first = row * line + column
+            corners += [first, first + line, first + 1, first + 1, first + line, first + line + 1].map(UInt32.init)
+        } }
+        // Durchsichtiges sortiert RealityKit nach der Mitte.
+        let middle = points[points.count / 2]
+        var shape = MeshDescriptor()
+        shape.positions = MeshBuffers.Positions(points.map { $0 - middle })
+        shape.textureCoordinates = MeshBuffers.TextureCoordinates(places)
+        shape.primitives = .triangles(corners)
+        let size = CGSize(width: 1328, height: 1328 * frame.height / (frame.width * aspect))
+        guard let mesh = try? MeshResource.generate(from: [shape]), let image = Self.panelImage(size),
+              let texture = try? TextureResource(image: image, options: .init(semantic: .raw)) else { return nil }
+        var material = UnlitMaterial(color: .white)
+        material.faceCulling = .none
+        material.blending = .transparent(opacity: .init(scale: 1, texture: .init(texture)))
+        let sheet = ModelEntity(mesh: mesh, materials: [material])
+        sheet.position = middle
+        sheet.isEnabled = false
+        return sheet
+    }
+
+    /// Deckkraft der Fläche. Die Werte sind klein, weil RealityKit in linearem Licht mischt.
+    private static func panelImage(_ size: CGSize) -> CGImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.black.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let unit = size.width / 332, outline = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: unit, dy: unit), cornerRadius: 30 * unit)
+            context.cgContext.saveGState()
+            outline.addClip()
+            let shades = [CGColor(gray: 0.035, alpha: 1), CGColor(gray: 0.06, alpha: 1)]
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(), colors: shades as CFArray, locations: [0, 1]) {
+                context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            }
+            context.cgContext.restoreGState()
+            UIColor(white: 0.13, alpha: 1).setStroke()
+            outline.lineWidth = unit
+            outline.stroke()
+        }.cgImage
     }
 
     private let whitePaint: PhysicallyBasedMaterial, blackPaint: PhysicallyBasedMaterial
@@ -188,6 +253,8 @@ import UIKit
 
     func show(_ frame: MoveReel.Frame) {
         place(frame.camera)
+        panel?.isEnabled = frame.finale > 0
+        panel?.components.set(OpacityComponent(opacity: Float(min(frame.finale / 0.4, 1))))
         for (trace, square) in zip(traces, [frame.lastMove?.from, frame.lastMove?.to]) {
             trace.isEnabled = square != nil
             if let square { (trace.position.x, trace.position.z) = Self.spot(Double(square.file), Double(square.rank)) }
@@ -233,10 +300,18 @@ import UIKit
     /// Abstand so, dass das Brett in jedem Winkel ganz und möglichst groß im Bild steht. Seine Mitte steht auf der Höhe,
     /// die `MoveReel` vorgibt.
     private func place(_ view: MoveReel.Camera) {
+        let sight = self.sight(view)
+        camera.look(at: SIMD3<Float>(sight.eye - sight.toward), from: SIMD3<Float>(sight.eye), relativeTo: nil)
+    }
+
+    /// Halbe Bildhöhe im Abstand 1.
+    private static let slope = tan(fieldOfView / 2 * .pi / 180)
+
+    private func sight(_ view: MoveReel.Camera) -> (eye: SIMD3<Double>, toward: SIMD3<Double>, right: SIMD3<Double>, up: SIMD3<Double>) {
         let turn = view.turn * .pi / 180, tilt = view.tilt * .pi / 180
         let toward = SIMD3(sin(turn) * cos(tilt), sin(tilt), cos(turn) * cos(tilt))
         let right = SIMD3(cos(turn), 0, -sin(turn)), up = simd_cross(toward, right)
-        let slope = tan(Self.fieldOfView / 2 * .pi / 180), corners = [(-4.5, -4.5), (-4.5, 4.5), (4.5, -4.5), (4.5, 4.5)]
+        let slope = Self.slope, corners = [(-4.5, -4.5), (-4.5, 4.5), (4.5, -4.5), (4.5, 4.5)]
         let distance = corners.map { x, z in abs(simd_dot([x, 0, z], right)) / (slope * aspect * view.width) + simd_dot([x, 0, z], toward) }.max() ?? 40
         // Unterkante des Rahmens und Kopf der hintersten Figuren.
         func height(_ point: SIMD3<Double>, from eye: SIMD3<Double>) -> Double { simd_dot(point - eye, up) / simd_dot(eye - point, toward) / slope }
@@ -247,7 +322,7 @@ import UIKit
             let high = [(-3.5, -3.5), (3.5, -3.5), (-3.5, 3.5), (3.5, 3.5)].map { height([$0, 1.6, $1], from: eye) }.max() ?? 0
             target += up * ((low + high) / 2 - view.middle) * slope * distance
         }
-        camera.look(at: SIMD3<Float>(target), from: SIMD3<Float>(target + toward * distance), relativeTo: nil)
+        return (target + toward * distance, toward, right, up)
     }
 }
 
