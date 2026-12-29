@@ -373,7 +373,7 @@ struct ChoiceRow<Value: Hashable>: View {
         .menuStyle(.button)
         .buttonStyle(PressStyle())
         .accessibilityLabel("\(title), \(valueTitle(selection))")
-        .accessibilityHint(detail ?? "")
+        .accessibilityHint(detail ?? menuNote ?? "")
     }
 
     private var picker: some View {
