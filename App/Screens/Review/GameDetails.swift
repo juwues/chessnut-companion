@@ -77,7 +77,7 @@ struct GameDetails: View {
 }
 
 extension View {
-    /// „Mehr“ auf der Seite einer Partie.
+    /// Teilen und „Mehr“ auf der Seite einer Partie.
     func gameMenu(for record: GameRecord) -> some View { modifier(GameMenu(record: record)) }
 }
 
@@ -85,20 +85,20 @@ private struct GameMenu: ViewModifier {
     var record: GameRecord
     @Environment(AppModel.self) private var model
     @State private var isDeleted = false
-    @State private var showsFilm = false
+    @State private var isSharing = false
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $showsFilm) { FilmView(record: record, pgn: try? record.pgn(playerName: model.lichess.name ?? "Ich")) }
+            .shareSheet(for: record, isPresented: $isSharing)
             .toolbar {
+                ShareToolbarItem(record: record, isSharing: $isSharing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        if record.outcome != nil, !record.moves.isEmpty { Button("Als Film teilen", systemImage: "film") { showsFilm = true } }
                         if let webPage {
                             Link(destination: webPage.url) { Label("In \(webPage.platform.title) öffnen", systemImage: "arrow.up.right.square") }
-                        } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
-                            ShareLink("Partie teilen", item: pgn)
                         }
+                        // Sonst steht es im Fenster zum Teilen.
+                        if !GameFilm.exists(for: record), webPage == nil, let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") { PGNLink(pgn: pgn) }
                         Button("Partie löschen", systemImage: "trash", role: .destructive) {
                             isDeleted = true
                             model.path.removeAll { $0.reviewedGame == record.id }
