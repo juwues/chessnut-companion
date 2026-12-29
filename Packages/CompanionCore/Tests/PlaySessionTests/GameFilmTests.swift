@@ -52,12 +52,26 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
         }
     }
 
+    /// Es geht sofort los, in der Mitte am schnellsten, und der Höhepunkt behält seine Zeit.
+    @Test func startsAtOnceAndPeaksInTheMiddle() throws {
+        let reel = MoveReel(game: try ChessGame(moves: opera))
+        #expect(reel.frame(at: 0.6).number == 1)
+        func plies(_ from: Double, _ to: Double) -> Int {
+            Set(stride(from: from, to: to, by: 0.01).compactMap { time in reel.frame(at: time).lastMove.map { "\($0) \(reel.frame(at: time).number)" } }).count
+        }
+        #expect(plies(4, 6) > plies(0.45, 2.45) && plies(4, 6) > plies(reel.climax - 2, reel.climax))
+        #expect(abs(reel.settled - reel.climax - 1.9) < 0.001)
+        #expect(reel.duration < 16)
+    }
+
     @Test func cameraMovesALittleAndRestsInSlowMotion() throws {
         let reel = MoveReel(game: try ChessGame(moves: opera))
         let start = reel.frame(at: 0).camera, peak = reel.frame(at: reel.climax).camera
         #expect(abs(start.turn - peak.turn) <= 30 && start.turn != peak.turn)
         #expect(reel.frame(at: reel.climax + 1).camera == peak)
-        #expect(reel.frame(at: reel.duration).camera == peak)
+        #expect(reel.frame(at: reel.settled).camera == peak && reel.frame(at: reel.settled).finale == 0)
+        let end = reel.frame(at: reel.duration)
+        #expect(abs(end.camera.turn - peak.turn) <= 5 && end.camera.tilt > peak.tilt && end.finale == MoveReel.finaleLength)
     }
 
     @Test func matedKingFallsOntoFreeSquares() throws {
@@ -84,12 +98,13 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
     /// Der Empfänger liest mit, also nie „Du“.
     @Test func textsSpeakForTheSender() throws {
         let won = try #require(film(.win(.white, .checkmate)))
-        #expect([won.players, won.teaser, won.title, won.detail] == ["Ich gegen Computer", "4 Züge bis zum Matt", "Schachmatt im 4. Zug", "Ich gewinne gegen den Computer"])
-        #expect(try #require(film(.win(.white, .checkmate), side: .black)).detail == "Der Computer gewinnt")
+        #expect([won.players, won.teaser, won.headline, won.timing, won.detail] == ["Ich gegen Computer", "4 Züge bis zum Matt", "Schachmatt", "im 4. Zug", "Ich gewinne gegen den Computer mit 1100 Elo"])
+        #expect(try #require(film(.win(.white, .checkmate), side: .black)).detail == "Der Computer mit 1100 Elo gewinnt gegen mich")
         let two = try #require(film(.win(.white, .checkmate), opponent: nil, names: PlayerNames(white: "Anna", black: "Ben")))
-        #expect([two.players, two.detail] == ["Anna gegen Ben", "Anna gewinnt"])
-        #expect(try #require(film(.win(.black, .resignation))).title == "Weiß gibt nach 4 Zügen auf")
-        #expect(try #require(film(.draw(.agreement))).title == "Remis nach 4 Zügen")
+        #expect([two.players, two.detail] == ["Anna gegen Ben", "Anna gewinnt gegen Ben"])
+        #expect(try #require(film(.win(.black, .resignation))).title == "Weiß gibt auf nach 4 Zügen")
+        let drawn = try #require(film(.draw(.agreement)))
+        #expect([drawn.title, drawn.detail, drawn.note] == ["Remis nach 4 Zügen", "Ich gegen Computer mit 1100 Elo", "Auf Remis geeinigt"])
         #expect(try #require(film(.draw(.stalemate))).title == "Patt im 4. Zug")
     }
 
@@ -108,7 +123,7 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
 
     @Test func statsAreOptional() throws {
         let review = GameReview(moves: [], accuracyWhite: 91.6, accuracyBlack: 40)
-        #expect(try #require(film(.win(.white, .checkmate), review: review)).facts.map(\.value) == ["1100", "92 %", "0"])
-        #expect(try #require(film(.win(.white, .checkmate), review: review, stats: false)).facts.map(\.value) == ["1100"])
+        #expect(try #require(film(.win(.white, .checkmate), review: review)).note == "92 % Genauigkeit, 0 Fehler")
+        #expect(try #require(film(.win(.white, .checkmate), review: review, stats: false)).note == nil)
     }
 }

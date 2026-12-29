@@ -16,10 +16,14 @@ import UIKit
     private var actors: [Int: (holder: Entity, model: ModelEntity, piece: Piece)] = [:]
     private var traces: [ModelEntity] = []
     private let glow: ModelEntity
+    /// Das große Wort im Schlussbild.
+    private let headline: Lettering?
     /// Breite durch Höhe des Bildes.
     private let aspect: Double
 
     static let fieldOfView = 24.0
+    /// Der Tisch. Das Brett ist so dick, seine Felder liegen auf 0.
+    private static let ground: Float = -0.43
     nonisolated private static let shadeSize: Float = 44
 
     /// Die Modelle werden einmal geladen und von allen Szenen geteilt.
@@ -112,7 +116,7 @@ import UIKit
         }
     }
 
-    init(bottom: Side, aspect: Double, shapes: Shapes) {
+    init(bottom: Side, aspect: Double, shapes: Shapes, headline word: String? = nil) throws {
         self.shapes = shapes
         self.aspect = aspect
         func paint(_ color: UInt32, _ roughness: Float, coat: Float = 0) -> PhysicallyBasedMaterial {
@@ -125,7 +129,9 @@ import UIKit
             if coat > 0 { material.clearcoat = .init(floatLiteral: coat); material.clearcoatRoughness = .init(floatLiteral: 0.25) }
             return material
         }
-        whitePaint = paint(0xF1EADA, 0.42, coat: 0.25)
+        let white = paint(0xF1EADA, 0.42, coat: 0.25)
+        whitePaint = white
+        headline = try word.map { try Lettering($0, paint: white, ground: Self.ground) }
         blackPaint = paint(0x2B2A2B, 0.38, coat: 0.35)
         var wood = paint(0xFFFFFF, 0.45, coat: 0.3)
         wood.baseColor = .init(tint: .white, texture: .init(shapes.wood))
@@ -153,11 +159,11 @@ import UIKit
         cloth.baseColor = .init(tint: UIColor(rgb: 0x3F6049), texture: .init(shapes.felt))
         cloth.textureCoordinateTransform = .init(scale: [30, 30])
         let table = ModelEntity(mesh: .generatePlane(width: 90, depth: 90), materials: [cloth])
-        table.position.y = -0.43
+        table.position.y = Self.ground
         var dim = UnlitMaterial(color: .black)
         dim.blending = .transparent(opacity: .init(scale: 1, texture: .init(shapes.shade)))
         let shade = ModelEntity(mesh: .generatePlane(width: Self.shadeSize, depth: Self.shadeSize), materials: [dim])
-        shade.position.y = -0.42
+        shade.position.y = Self.ground + 0.01
         let sun = DirectionalLight()
         sun.light.intensity = 2600
         sun.light.color = UIColor(red: 1, green: 0.96, blue: 0.9, alpha: 1)
@@ -165,6 +171,7 @@ import UIKit
         sun.look(at: .zero, from: [-9, 14, 5], relativeTo: nil)
         camera.camera.fieldOfViewInDegrees = Float(Self.fieldOfView)
         for part in [board, table, shade, sun, camera] { root.addChild(part) }
+        if let headline { root.addChild(headline.root) }
         root.components.set(ImageBasedLightComponent(source: .single(shapes.surroundings), intensityExponent: 0))
         root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: root))
     }
@@ -186,6 +193,7 @@ import UIKit
 
     func show(_ frame: MoveReel.Frame) {
         place(frame.camera)
+        headline?.show(frame.finale)
         for (trace, square) in zip(traces, [frame.lastMove?.from, frame.lastMove?.to]) {
             trace.isEnabled = square != nil
             if let square { (trace.position.x, trace.position.z) = Self.spot(Double(square.file), Double(square.rank)) }
@@ -228,28 +236,25 @@ import UIKit
 
     private static func spot(_ file: Double, _ rank: Double) -> (Float, Float) { (Float(file - 3.5), Float(3.5 - rank)) }
 
-    /// Abstand so, dass das Brett in jedem Winkel ganz und möglichst groß im Bild steht. Seine Mitte bleibt dabei auf gleicher Höhe,
-    /// knapp über der Bildmitte, denn der Schlusstext braucht unten am meisten Platz.
+    /// Abstand so, dass das Brett in jedem Winkel ganz und möglichst groß im Bild steht. Seine Mitte steht auf der Höhe,
+    /// die `MoveReel` vorgibt.
     private func place(_ view: MoveReel.Camera) {
         let turn = view.turn * .pi / 180, tilt = view.tilt * .pi / 180
         let toward = SIMD3(sin(turn) * cos(tilt), sin(tilt), cos(turn) * cos(tilt))
         let right = SIMD3(cos(turn), 0, -sin(turn)), up = simd_cross(toward, right)
         let slope = tan(Self.fieldOfView / 2 * .pi / 180), corners = [(-4.5, -4.5), (-4.5, 4.5), (4.5, -4.5), (4.5, 4.5)]
-        let distance = corners.map { x, z in abs(simd_dot([x, 0, z], right)) / (slope * aspect * 0.95) + simd_dot([x, 0, z], toward) }.max() ?? 40
+        let distance = corners.map { x, z in abs(simd_dot([x, 0, z], right)) / (slope * aspect * view.width) + simd_dot([x, 0, z], toward) }.max() ?? 40
         // Unterkante des Rahmens und Kopf der hintersten Figuren.
         func height(_ point: SIMD3<Double>, from eye: SIMD3<Double>) -> Double { simd_dot(point - eye, up) / simd_dot(eye - point, toward) / slope }
         var target = SIMD3<Double>.zero
         for _ in 0..<3 {
             let eye = target + toward * distance
-            let low = corners.map { height([$0, -0.43, $1], from: eye) }.min() ?? 0
+            let low = corners.map { height([$0, Double(Self.ground), $1], from: eye) }.min() ?? 0
             let high = [(-3.5, -3.5), (3.5, -3.5), (-3.5, 3.5), (3.5, 3.5)].map { height([$0, 1.6, $1], from: eye) }.max() ?? 0
-            target += up * ((low + high) / 2 - Self.middle) * slope * distance
+            target += up * ((low + high) / 2 - view.middle) * slope * distance
         }
         camera.look(at: SIMD3<Float>(target), from: SIMD3<Float>(target + toward * distance), relativeTo: nil)
     }
-
-    /// Von -1 am unteren bis 1 am oberen Bildrand.
-    private static let middle = 0.2
 }
 
 private extension UIColor {

@@ -20,23 +20,43 @@ public struct MoveReel: Sendable {
         public var fallRank = 0.0
     }
 
-    /// In Grad. `turn` 0 blickt gerade von der Seite `bottom`, `tilt` 90 senkrecht von oben.
+    /// `turn` und `tilt` in Grad: `turn` 0 blickt gerade von der Seite `bottom`, `tilt` 90 senkrecht von oben.
     public struct Camera: Equatable, Sendable {
         public var turn: Double
         public var tilt: Double
-        public init(turn: Double, tilt: Double) { self.turn = turn; self.tilt = tilt }
+        /// Wie viel der Bildbreite das Brett einnimmt.
+        public var width: Double
+        /// Auf welcher Höhe die Mitte des Bretts steht, von -1 am unteren bis 1 am oberen Bildrand.
+        public var middle: Double
+
+        public init(turn: Double, tilt: Double, width: Double = 0.95, middle: Double = 0.2) {
+            (self.turn, self.tilt, self.width, self.middle) = (turn, tilt, width, middle)
+        }
+
+        func moved(to other: Camera, by progress: Double) -> Camera {
+            func mix(_ path: KeyPath<Camera, Double>) -> Double { self[keyPath: path] + (other[keyPath: path] - self[keyPath: path]) * progress }
+            return Camera(turn: mix(\.turn), tilt: mix(\.tilt), width: mix(\.width), middle: mix(\.middle))
+        }
     }
 
     public struct Style: Sendable {
-        /// Ruhe vor dem ersten und nach dem letzten Zug.
-        public var opening = 1.6, closing = 4.2
-        /// Länger dauert der Zeitraffer nie, egal wie viele Züge es sind.
-        public var run = 9.0
-        /// Langsamstes Tempo je Halbzug, damit kurze Partien nicht hetzen.
-        public var step = 0.42
+        /// Ruhe vor dem ersten und nach dem letzten Zug. Vorn nur ein Atemzug: Wer in einem Chat zusieht, will gleich etwas sehen.
+        public var opening = 0.45, closing = 4.4
+        /// Dauer des Zeitraffers. Nur sehr lange Partien bekommen etwas mehr, höchstens `longestRun`.
+        public var run = 7.0, longestRun = 10.0
+        /// Mittleres Tempo je Halbzug, damit kurze Partien nicht hetzen.
+        public var step = 0.24
+        /// Um wie viel länger der erste Halbzug dauert als einer in der Mitte.
+        public var easing = 1.1
+        /// Die beiden Halbzüge vor der Zeitlupe bremsen ab.
+        public var braking = [0.42, 0.75]
         public var slowMotion = 1.9
         /// Bewusst klein: Die Bewegung gibt Tiefe, soll aber nicht von den Zügen ablenken.
         public var from = Camera(turn: 22, tilt: 38), to = Camera(turn: 6, tilt: 48)
+        /// Zum Schluss etwas steiler, damit sich die Figuren weniger verdecken, und höher, damit vor dem Brett Platz ist.
+        public var final = Camera(turn: 4, tilt: 58, width: 0.9, middle: 0.3)
+        /// Nach dem letzten Zug: wann der König zu kippen beginnt und wann das Schlussbild.
+        public var fall = 0.45, finale = 0.75
         public init() {}
     }
 
@@ -49,7 +69,12 @@ public struct MoveReel: Sendable {
         public var matedKing: Square?
         public var glow: Double
         public var camera: Camera
+        /// Sekunden seit Beginn des Schlussbilds, davor 0, danach höchstens `finaleLength`.
+        public var finale: Double
     }
+
+    /// Danach steht alles still.
+    public static let finaleLength = 1.5
 
     private struct Glide { var start: Double, duration: Double, from: Square, to: Square, becomes: Piece, height: Double }
     private struct Track { var id: Int, piece: Piece, home: Square, glides: [Glide] = [], leaves: Double? = nil, vanishes = 0.0 }
@@ -72,17 +97,21 @@ public struct MoveReel: Sendable {
         let plies = game.moves
         let peak = min(max(highlight ?? plies.count - 1, 0), max(plies.count - 1, 0))
 
-        // Zeiten: gleichmäßig bis kurz vor dem Höhepunkt, zwei Züge zum Abbremsen, Zeitlupe, danach zügig zu Ende.
+        // Zeiten: ruhig los, in der Mitte am schnellsten, zwei Züge zum Abbremsen, Zeitlupe, danach zügig zu Ende.
         let approach = min(2, peak), early = peak - approach
-        let step = min(style.step, style.run / Double(max(early, 1))), rest = plies.count - peak - 1
+        let run = min(style.step * Double(early), style.run + 0.04 * Double(max(early - 30, 0)), style.longestRun)
+        let weights = (0..<early).map { 1 + style.easing * (1 - Self.smooth(Double($0) / Double(max(early - 1, 1)) / 0.4)) }
+        let unit = run / max(weights.reduce(0, +), 1), rest = plies.count - peak - 1
         let after = min(style.step, 3 / Double(max(rest, 1)))
         var clock = style.opening, starts: [Double] = [], glides: [Double] = []
         for ply in plies.indices {
             switch ply {
-            case ..<early: starts.append(clock); glides.append(max(step * 0.85, 0.2)); clock += step
+            case ..<early:
+                let step = unit * weights[ply]
+                starts.append(clock); glides.append(max(step * 0.85, 0.2)); clock += step
             case ..<peak:
-                let slower = ply == peak - 1 ? 0.95 : 0.6
-                starts.append(clock); glides.append(slower * 0.75); clock += max(slower, step)
+                let step = style.braking[ply == peak - 1 ? 1 : 0]
+                starts.append(clock); glides.append(step * 0.75); clock += step
             case peak: starts.append(clock); glides.append(style.slowMotion); clock += style.slowMotion + (rest > 0 ? 0.5 : 0)
             default: starts.append(clock); glides.append(max(after * 0.85, 0.2)); clock += after
             }
@@ -133,19 +162,20 @@ public struct MoveReel: Sendable {
         var actors = tracks.compactMap { actor($0, at: time) }
         var glow = 0.0
         if let king {
-            glow = king.isMated ? Self.smooth((time - settled) / 0.35) : 0
+            glow = king.isMated ? Self.smooth((time - settled) / 0.3) : 0
             if king.file != 0 || king.rank != 0, let index = actors.firstIndex(where: { $0.id == king.id }) {
-                actors[index].fall = Self.topple((time - settled - 0.7) / 0.75)
+                actors[index].fall = Self.topple((time - settled - style.fall) / 0.6)
                 (actors[index].fallFile, actors[index].fallRank) = (king.file, king.rank)
             }
         }
-        return Frame(actors: actors, lastMove: current?.move, number: current?.number ?? 0, matedKing: king?.isMated == true ? king?.square : nil, glow: glow, camera: camera(at: time))
+        return Frame(actors: actors, lastMove: current?.move, number: current?.number ?? 0, matedKing: king?.isMated == true ? king?.square : nil, glow: glow, camera: camera(at: time),
+                     finale: min(max(time - settled - style.finale, 0), Self.finaleLength))
     }
 
-    /// Fährt von Anfang an und steht, wenn die Zeitlupe beginnt.
+    /// Fährt von Anfang an, steht in der Zeitlupe und macht mit dem kippenden König Platz für das Schlussbild.
     private func camera(at time: Double) -> Camera {
-        let progress = Self.smooth(time / max(climax, 0.01))
-        return Camera(turn: style.from.turn + (style.to.turn - style.from.turn) * progress, tilt: style.from.tilt + (style.to.tilt - style.from.tilt) * progress)
+        style.from.moved(to: style.to, by: Self.smooth(time / max(climax, 0.01)))
+            .moved(to: style.final, by: Self.smooth(time - settled - style.finale + 0.25))
     }
 
     private func actor(_ track: Track, at time: Double) -> Actor? {

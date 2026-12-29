@@ -5,21 +5,21 @@ import Coach
 /// Eine beendete Partie als kurzer Film zum Teilen: der Zeitraffer und was darüber und darunter steht.
 /// Gelesen wird er von jemandem, der nicht dabei war. Deshalb spricht der Absender: „Ich“ statt „Du“.
 public struct GameFilm: Sendable {
-    public struct Fact: Hashable, Sendable {
-        public var value: String
-        public var label: String
-    }
-
     public let reel: MoveReel
     /// „Ich gegen Computer“
     public let players: String
     /// Steht im ersten Bild und macht neugierig, ohne das Ende zu verraten.
     public let teaser: String
-    /// „Schachmatt im 34. Zug“
-    public let title: String
-    /// Wer gewonnen hat, bei Remis der Grund.
+    /// „Schachmatt“, das große Wort im Schlussbild. Kurz, denn es füllt die ganze Breite.
+    public let headline: String
+    /// „im 34. Zug“
+    public let timing: String
+    /// Wer gegen wen gewonnen hat, bei Remis nur, wer gespielt hat.
     public let detail: String
-    public let facts: [Fact]
+    /// Bei Remis der Grund, dazu auf Wunsch die eigene Bilanz.
+    public let note: String?
+
+    public var title: String { "\(headline) \(timing)" }
 
     /// `nil`, solange die Partie läuft oder wenn niemand gezogen hat.
     public init?(record: GameRecord, showsStats: Bool, showsRemoteName: Bool, style: MoveReel.Style = .init()) {
@@ -53,18 +53,34 @@ public struct GameFilm: Sendable {
         }
         let after = "nach \(count == 1 ? "einem Zug" : "\(count) Zügen")"
         let side = loser == .white ? "Weiß" : "Schwarz"
-        title = switch outcome {
-        case .win(_, .checkmate): "Schachmatt im \(count). Zug"
-        case .win(_, .resignation): "\(side) gibt \(after) auf"
-        case .win(_, .timeout): "Zeit abgelaufen \(after)"
-        case .win: "\(side == "Weiß" ? "Schwarz" : "Weiß") gewinnt \(after)"
-        case .draw(.stalemate): "Patt im \(count). Zug"
-        case .draw: "Remis \(after)"
+        headline = switch outcome {
+        case .win(_, .checkmate): "Schachmatt"
+        case .win(_, .resignation): "\(side) gibt auf"
+        case .win(_, .timeout): "Zeit abgelaufen"
+        case .win: "\(side == "Weiß" ? "Schwarz" : "Weiß") gewinnt"
+        case .draw(.stalemate): "Patt"
+        case .draw: "Remis"
         }
+        timing = switch outcome {
+        case .win(_, .checkmate), .draw(.stalemate): "im \(count). Zug"
+        default: after
+        }
+        // Die Stärke steht beim Computer, allein sagt die Zahl nichts.
+        let strength = record.isTwoPlayer ? "" : record.opponent?.referenceElo.map { " mit \($0) Elo" } ?? ""
         detail = switch outcome {
         case .win(let winner, _):
-            name(winner) == "Ich" ? "Ich gewinne gegen \(record.opponent != nil ? "den Computer" : name(winner.opposite) == "Gegner" ? "meinen Gegner" : name(winner.opposite))"
-                : "\(record.opponent != nil && !record.isTwoPlayer ? "Der Computer" : name(winner) == "Gegner" ? "Mein Gegner" : name(winner)) gewinnt"
+            if record.isTwoPlayer {
+                "\(name(winner)) gewinnt gegen \(name(winner.opposite))"
+            } else if winner == record.playerSide {
+                "Ich gewinne gegen \(record.opponent != nil ? "den Computer" : name(winner.opposite) == "Gegner" ? "meinen Gegner" : name(winner.opposite))\(strength)"
+            } else {
+                "\(record.opponent != nil ? "Der Computer" : name(winner) == "Gegner" ? "Mein Gegner" : name(winner))\(strength) gewinnt gegen mich"
+            }
+        case .draw: players + strength
+        }
+
+        let reason: String? = switch outcome {
+        case .win: nil
         case .draw(.stalemate): "Kein Zug mehr möglich, also Remis"
         case .draw(.repetition): "Dreimal dieselbe Stellung"
         case .draw(.fiftyMoves): "50 Züge ohne Schlagen und ohne Bauernzug"
@@ -72,14 +88,9 @@ public struct GameFilm: Sendable {
         case .draw(.agreement): "Auf Remis geeinigt"
         case .draw(.timeout): "Zeit um, aber zu wenig Figuren für ein Matt"
         }
-
-        var facts: [Fact] = []
-        if let elo = record.opponent?.referenceElo { facts.append(Fact(value: "\(elo)", label: "Elo des Computers")) }
-        if showsStats, let stats = Self.stats(of: record) {
-            facts.append(Fact(value: "\(Int(stats.accuracy.rounded())) %", label: "Genauigkeit"))
-            facts.append(Fact(value: "\(stats.errors)", label: "Fehler"))
-        }
-        self.facts = facts
+        let balance = showsStats ? Self.stats(of: record).map { "\(Int($0.accuracy.rounded())) % Genauigkeit, \($0.errors) Fehler" } : nil
+        let notes = [reason, balance].compactMap { $0 }
+        note = notes.isEmpty ? nil : notes.joined(separator: ", ")
     }
 
     /// Eigene Genauigkeit und Zahl der Fehler. Fehlt ohne Auswertung und zu zweit, denn dort erzählt der Film von beiden.

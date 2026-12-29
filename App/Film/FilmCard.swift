@@ -2,6 +2,7 @@ import PlaySession
 import SwiftUI
 
 /// Der Text über dem Film. Feste Größe und feste Farben: In fremden Chats gelten die Einstellungen des Absenders nicht.
+/// Das große Wort im Schlussbild fehlt hier, es liegt als Gegenstand in der `TableScene`.
 struct FilmCard: View {
     static let size = CGSize(width: 360, height: 450)
 
@@ -10,17 +11,23 @@ struct FilmCard: View {
         var number: Int
         /// In Zwanzigsteln, feiner sieht man es beim Blenden nicht.
         var opening: Int
-        /// Die Zugnummer geht ganz, bevor der Schlusstext kommt.
         var counting: Int
-        var closing: Int
+        /// Zugnummer und Spieler gehen ganz, bevor der Schlusstext kommt.
+        var playing: Int
+        /// Der Schlusstext kommt nach dem großen Wort, Zeile für Zeile.
+        var timing: Int
+        var detail: Int
 
         init(film: GameFilm, time: Double) {
-            let reel = film.reel
+            let frame = film.reel.frame(at: time), settled = film.reel.settled
             func steps(_ value: Double) -> Int { Int((min(max(value, 0), 1) * 20).rounded()) }
-            number = reel.frame(at: time).number
-            opening = steps((reel.style.opening - time) / 0.3)
-            counting = steps(1 - (time - reel.settled) / 0.25)
-            closing = steps((time - reel.settled - 0.3) / 0.4)
+            number = frame.number
+            // Bleibt über den ersten Zügen stehen, denn zum Lesen braucht es länger als die Ruhe davor.
+            opening = steps((min(2.2, film.reel.climax) - time) / 0.2)
+            playing = steps(1 - (time - settled - 0.35) / 0.2)
+            counting = opening > 0 ? 0 : playing
+            timing = steps((frame.finale - 0.35) / 0.45)
+            detail = steps((frame.finale - 0.47) / 0.45)
         }
     }
 
@@ -28,50 +35,53 @@ struct FilmCard: View {
     var moment: Moment
 
     var body: some View {
-        ZStack {
-            VStack(spacing: 0) {
-                Text(film.players).font(.system(size: 17, weight: .semibold)).padding(.top, 24)
-                Spacer()
+        ZStack(alignment: .bottomLeading) {
+            Text(film.players).font(.system(size: 17, weight: .semibold)).opacity(share(moment.playing))
+                .frame(maxHeight: .infinity, alignment: .top)
+            Text(film.teaser).font(Self.poster(40)).padding(.bottom, 20).opacity(share(moment.opening))
+            if moment.number > 0 {
+                Text("Zug \(moment.number)").font(Self.poster(40)).monospacedDigit().padding(.bottom, 20).opacity(share(moment.counting))
             }
-            VStack {
-                Spacer()
-                ZStack(alignment: .bottom) {
-                    Text(film.teaser).font(.system(size: 30, weight: .bold)).padding(.bottom, 48).opacity(Double(moment.opening) / 20)
-                    if moment.opening == 0, moment.number > 0 {
-                        Text("Zug \(moment.number)").font(.system(size: 22, weight: .semibold)).monospacedDigit().padding(.bottom, 52)
-                            .opacity(0.85 * Double(moment.counting) / 20)
-                    }
-                    ending.opacity(Double(moment.closing) / 20)
-                }
-            }
+            ending
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .foregroundStyle(Color(red: 0xF4 / 255, green: 0xF2 / 255, blue: 0xEC / 255))
-        .multilineTextAlignment(.center)
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 20)
         .frame(width: Self.size.width, height: Self.size.height)
         .environment(\.colorScheme, .dark)
         .environment(\.dynamicTypeSize, .large)
     }
 
     private var ending: some View {
-        VStack(spacing: 4) {
-            Text(film.title).font(.system(size: 28, weight: .bold))
-            Text(film.detail).font(.system(size: 17)).opacity(0.85)
-            HStack(spacing: 24) {
-                ForEach(film.facts, id: \.self) { fact in
-                    VStack(spacing: 0) {
-                        Text(fact.value).font(.system(size: 19, weight: .semibold)).monospacedDigit()
-                        Text(fact.label).font(.system(size: 13)).opacity(0.8)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(film.timing).font(Self.poster(34))
+                Spacer(minLength: 16)
+                Text(Self.appName).font(.system(size: 13, weight: .semibold)).opacity(0.75)
             }
-            .padding(.top, 8)
-            Text(Self.appName).font(.system(size: 13, weight: .medium)).opacity(0.7).padding(.top, 6)
+            .rising(share(moment.timing))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(film.detail).font(.system(size: 15, weight: .medium))
+                if let note = film.note { Text(note).font(.system(size: 13, weight: .medium)).opacity(0.75) }
+            }
+            .rising(share(moment.detail))
         }
-        .padding(.bottom, 14)
     }
 
+    private func share(_ steps: Int) -> Double { Double(steps) / 20 }
+
+    /// Dieselbe Schrift wie das große Wort auf dem Tisch (`TableScene.Lettering`).
+    private static func poster(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.condensed) }
+
     private static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ""
+}
+
+private extension View {
+    /// Kommt von unten an seinen Platz, erst schnell, dann ruhig.
+    func rising(_ progress: Double) -> some View {
+        opacity(min(progress * 1.5, 1)).offset(y: 18 * pow(1 - progress, 3))
+    }
 }
