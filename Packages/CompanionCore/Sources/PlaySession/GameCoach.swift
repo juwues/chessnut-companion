@@ -20,7 +20,7 @@ final class GameCoach {
     /// Der Zug, den der Coach gerade empfiehlt.
     @ObservationIgnored var onAdvice: ((ChessMove?) -> Void)?
     /// Zu dieser Stellung hat er gerade etwas gesagt, auf Wunsch oder von selbst.
-    @ObservationIgnored var onHelp: ((CoachTalk.Kind, ChessGame) -> Void)?
+    @ObservationIgnored var onHelp: ((CoachTalk, ChessGame) -> Void)?
 
     private let analyzer: any PositionAnalyzer
     /// Hilft nur dort nach, wo `LocalCoach` nichts Konkretes weiß.
@@ -56,7 +56,7 @@ final class GameCoach {
             // Die Frage ist sofort da. Während der Spieler darüber nachdenkt, entsteht der Rest.
             self?.talk?.upcoming = [local.set.question, local.set.idea, local.set.solution]
             self?.talk?.reveal()
-            self?.onHelp?(.hint, game)
+            if let self, let talk = self.talk { self.onHelp?(talk, game) }
             guard !local.isConcrete, let model = self?.model else { return }
             self?.isRefining = true
             do {
@@ -183,7 +183,7 @@ final class GameCoach {
         mistake = found
         talk = CoachTalk(kind: .mistake, side: found.facts.side, ply: game.moves.count, teaser: found.talk.teaser, isOpen: false, messages: [],
                          isWaiting: false, upcoming: [found.talk.problem, found.talk.better])
-        onHelp?(.mistake, game)
+        if let talk { onHelp?(talk, game) }
     }
 
     /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg.

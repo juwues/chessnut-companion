@@ -173,9 +173,10 @@ final class AppModel {
     var games: [GameRecord] { gameLibrary.records.played }
 
     /// `opponent`: `nil` für eine Partie zu zweit, nur dort gibt es Namen. `position`: Stellung vom Brett, sonst die Grundstellung.
-    func startGame(_ opponent: OpponentConfig?, side: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil, from position: ChessGame? = nil) {
-        start(position.map { GameRecord(fromBoard: $0, opponent: opponent, playerSide: side, names: names, timeControl: timeControl) }
-            ?? GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
+    func startGame(_ opponent: OpponentConfig?, side: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil, helpLimit: Int? = nil,
+                   from position: ChessGame? = nil) {
+        start(position.map { GameRecord(fromBoard: $0, opponent: opponent, playerSide: side, names: names, timeControl: timeControl, helpLimit: helpLimit) }
+            ?? GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl, helpLimit: helpLimit))
     }
 
     /// Aus einer Stellung der Auswertung gegen den Computer.
@@ -196,7 +197,8 @@ final class AppModel {
         if let online = record.online { return challengeAgain(online, record) }
         // Getauscht säße man in der Stellung auf der anderen Seite, das wäre eine andere Aufgabe.
         if record.startsFromPosition { return start(GameRecord(repeating: record)) }
-        startGame(opponent ?? record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control)
+        startGame(opponent ?? record.opponent, side: record.playerSide.opposite, names: record.names?.swapped, timeControl: record.clock?.control,
+                  helpLimit: record.helpLimit)
     }
 
     private func open(_ record: GameRecord, over nearby: NearbyPlay? = nil) {
@@ -415,7 +417,7 @@ final class AppModel {
     /// Zeigt den Code, den der andere scannt.
     func inviteNearby() {
         let side = settings.invitingSide.fixed() ?? (Bool.random() ? .white : .black)
-        guard let play = seekPartner(NearbyInvitation(hostSide: side, help: settings.helpAtTwoPhones, helpLimit: settings.helpLimitAtTwoPhones), isHost: true) else { return }
+        guard let play = seekPartner(NearbyInvitation(hostSide: side, help: settings.helpAtTwoPhones, helpLimit: settings.helpLimit), isHost: true) else { return }
         pairing = NearbyPairing(play)
     }
 

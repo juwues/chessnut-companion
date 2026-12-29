@@ -138,6 +138,8 @@ enum HelpText {
     static func hints(_ count: Int) -> String { count == 1 ? "1 Tipp" : "\(count) Tipps" }
     static func messages(_ count: Int) -> String { count == 1 ? "1 Meldung" : "\(count) Meldungen" }
     static func messagesLeft(_ count: Int) -> String { count == 0 ? "Keine Meldungen mehr" : "Noch \(messages(count))" }
+    /// Über einer Meldung, die schon mitgezählt ist.
+    static func messagesAfterThis(_ count: Int) -> String { count == 0 ? "letzte Meldung" : "danach noch \(count)" }
 }
 
 extension ReadAloud {

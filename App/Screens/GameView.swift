@@ -264,9 +264,9 @@ struct GameView: View {
                             } else {
                                 Toggle(isOn: liveCoach) {
                                     Text("Live-Coach")
-                                    if let left = session.coachMessagesLeft { Text(HelpText.messagesLeft(left)) }
+                                    if let left = session.messagesLeft(for: session.playerSide) { Text(HelpText.messagesLeft(left)) }
                                 }
-                                .disabled(session.coachMessagesLeft == 0)
+                                .disabled(session.messagesLeft(for: session.playerSide) == 0)
                             }
                         }
                     }

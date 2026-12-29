@@ -28,5 +28,4 @@ extension GameRecord {
     var mode: GameMode { online != nil ? .online : nearby != nil ? .nearby : isTwoPlayer ? .shared : .computer }
     /// Coach und Tipps an diesem Gerät.
     var allowsHelp: Bool { mode.allowsHelp && nearby.map { $0.help.includes($0.side, ownSide: $0.side) } != false }
-    var helpLimit: Int? { nearby?.invitation.helpLimit }
 }

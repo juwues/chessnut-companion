@@ -244,7 +244,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
         let room = try await Room(help: .own, limit: 1)
         await room.play("e2e4 d7d5 d1g4")
         await eventually("Meldung") { room.host.session.talk?.kind == .mistake }
-        #expect(room.host.session.coachMessagesLeft == 0 && room.host.session.hintsLeft == 1)
+        #expect(room.host.session.messagesLeft(for: .white) == 0 && room.host.session.hintsLeft == 1)
         room.host.session.takeBack()
         await eventually("Bitte") { room.guest.play.offer == .takeback }
         room.guest.play.answer(true)
@@ -255,14 +255,14 @@ private struct QueenAnalyzer: PositionAnalyzer {
         room.host.move("d1g4")
         await room.bothHave("e2e4 d7d5 d1g4")
         try await Task.sleep(for: .milliseconds(80))
-        #expect(room.host.session.talk == nil && room.host.session.coachMessagesLeft == 0)
+        #expect(room.host.session.talk == nil && room.host.session.messagesLeft(for: .white) == 0)
     }
 
     @Test func withoutLimitNothingIsCounted() async throws {
         let room = try await Room(help: .own)
         await room.play("e2e4 d7d5 d1g4")
         await eventually("Meldung") { room.host.session.talk != nil }
-        #expect(room.host.session.hintsLeft == nil && room.host.session.coachMessagesLeft == nil && room.host.saved?.helpUse == nil)
+        #expect(room.host.session.hintsLeft == nil && room.host.session.messagesLeft(for: .white) == nil && room.host.saved?.helpUse == nil)
     }
 
     @Test func checkmateEndsBothGames() async throws {
@@ -445,6 +445,10 @@ private struct QueenAnalyzer: PositionAnalyzer {
         record.playOnOneDevice(ownName: "Anna")
         #expect(record.isTwoPlayer && record.isInterrupted && record.playerSide == .black)
         #expect(record.name(of: .white) == "Julius" && record.name(of: .black) == "Anna")
+        // Was vereinbart war, gilt auch an einem Gerät.
+        var limited = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white, help: .both, helpLimit: 2), isHost: true, partnerName: nil))
+        limited.playOnOneDevice(ownName: "")
+        #expect(limited.helpLimit == 2)
     }
 
     /// Doppelte, überholte und regelwidrige Nachrichten ändern nichts.

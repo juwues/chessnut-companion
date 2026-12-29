@@ -326,31 +326,25 @@ public final class GameSession: Identifiable {
     public var canRequestHint: Bool {
         guard phase == .playerToMove else { return false }
         if talk?.kind == .hint { return talk?.next != nil }
-        return hintsLeft != 0 || record.helpUse?.hints.contains(game.fen) == true
+        return hintsLeft != 0 || record.helpUse?.contains(HelpUse(kind: .hint, side: game.sideToMove, fen: game.fen)) == true
     }
 
-    /// Was von der Höchstzahl noch übrig ist, `nil` ohne eine.
-    public var hintsLeft: Int? { helpLeft(\.hints) }
-    public var coachMessagesLeft: Int? { helpLeft(\.mistakes) }
+    /// Was von der Höchstzahl noch übrig ist, `nil` ohne eine. Zu zweit an einem Gerät gilt es für den, der am Zug ist.
+    public var hintsLeft: Int? { helpLeft(.hint, for: isTwoPlayer ? game.sideToMove : playerSide) }
+    /// Ebenso für Meldungen des Live-Coachs.
+    public func messagesLeft(for side: Side) -> Int? { helpLeft(.message, for: side) }
 
-    private func helpLeft(_ used: KeyPath<HelpUse, Set<String>>) -> Int? {
-        record.helpLimit.map { max(0, $0 - (record.helpUse?[keyPath: used].count ?? 0)) }
+    private func helpLeft(_ kind: HelpUse.Kind, for side: Side) -> Int? {
+        record.helpLimit.map { limit in max(0, limit - (record.helpUse ?? []).count { $0.kind == kind && $0.side == side }) }
     }
 
-    private func count(_ kind: CoachTalk.Kind, _ game: ChessGame) {
+    private func count(_ talk: CoachTalk, _ game: ChessGame) {
         guard record.helpLimit != nil else { return }
-        let fen = game.fen
-        change {
-            var use = $0.helpUse ?? HelpUse()
-            switch kind {
-            case .hint: use.hints.insert(fen)
-            case .mistake: use.mistakes.insert(fen)
-            }
-            $0.helpUse = use
-        }
+        let use = HelpUse(kind: talk.kind == .hint ? .hint : .message, side: talk.side, fen: game.fen)
+        change { $0.helpUse = ($0.helpUse ?? []).union([use]) }
     }
 
-    private func isCoached(_ side: Side) -> Bool { isLiveCoachOn(record, side) && coachMessagesLeft != 0 }
+    private func isCoached(_ side: Side) -> Bool { isLiveCoachOn(record, side) && messagesLeft(for: side) != 0 }
 
     /// Noch einmal gefragt, verrät der Coach mehr, statt dieselbe Frage zu wiederholen.
     public func requestHint() {

@@ -211,6 +211,7 @@ struct TwoPlayerGameView: View {
                       menuNote: "Meldungen sind für euch beide zu sehen") {
                 $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? $0.title }
             }
+            HelpLimitRow()
         }
     }
 
@@ -228,10 +229,7 @@ struct TwoPlayerGameView: View {
                 BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide) { $0.title }
                 ChoiceRow(title: "Coach und Tipps", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
-                if settings.helpAtTwoPhones != .nobody {
-                    ChoiceRow(title: "Wie oft", detail: "Tipps und Meldungen des Live-Coachs zählen getrennt", options: HelpText.limits,
-                              selection: $settings.helpLimitAtTwoPhones, valueTitle: HelpText.limit)
-                }
+                if settings.helpAtTwoPhones != .nobody { HelpLimitRow() }
             }
             Text("Wer einlädt, entscheidet über Farbe und Hilfe. Auswerten könnt ihr danach beide.")
                 .font(.footnote)
@@ -242,7 +240,8 @@ struct TwoPlayerGameView: View {
     }
 
     private func play(from position: ChessGame? = nil) {
-        model.startGame(nil, side: model.settings.sideForTwo, names: names, timeControl: model.settings.timeControl, from: position)
+        model.startGame(nil, side: model.settings.sideForTwo, names: names, timeControl: model.settings.timeControl,
+                        helpLimit: model.settings.helpLimit, from: position)
     }
 
     private var names: PlayerNames? {
@@ -284,6 +283,17 @@ struct TwoPlayerGameView: View {
         .padding(.trailing, 72)
         .padding(.vertical, 10)
         .outlined()
+    }
+}
+
+/// Zu zweit, damit der Coach nicht für einen mitspielt.
+private struct HelpLimitRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        ChoiceRow(title: "Hilfe pro Person", options: HelpText.limits, selection: $settings.helpLimit, menuNote: "Tipps und Coach-Meldungen zählen getrennt",
+                  valueTitle: HelpText.limit)
     }
 }
 

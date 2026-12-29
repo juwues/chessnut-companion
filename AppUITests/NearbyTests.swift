@@ -78,13 +78,13 @@ final class NearbyTests: UITestCase {
         shoot("122-hilfe-auswahl")
         app.buttons["Für beide"].tap()
         XCTAssertTrue(app.buttons["Coach und Tipps, Für beide"].waitForExistence(timeout: 5))
-        let limit = app.buttons["Wie oft, Unbegrenzt"]
+        let limit = app.buttons["Hilfe pro Person, Unbegrenzt"]
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
         reveal(limit, in: app)
         limit.tap()
         XCTAssertTrue(app.buttons["Je 1-mal"].waitForExistence(timeout: 5))
         app.buttons["Je 1-mal"].tap()
-        XCTAssertTrue(app.buttons["Wie oft, Je 1-mal"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Hilfe pro Person, Je 1-mal"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("122b-hilfe-hoechstzahl")
         button(app, "Einladen").tap()
