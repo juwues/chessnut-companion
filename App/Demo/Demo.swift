@@ -38,6 +38,9 @@ struct Demo {
     var invitation: (NearbyInvitation, isHost: Bool)?
     var ownMoves: [ChessMove] = []
 
+    /// `-film` zeigt statt der App den Film einer Beispielpartie.
+    static let film: GameRecord? = ProcessInfo.processInfo.arguments.contains("-film")
+        ? GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: operaGame, outcome: .win(.white, .checkmate)) : nil
     /// `-galerie` zeigt statt der App alle gemeinsamen Komponenten.
     static let showsGallery = ProcessInfo.processInfo.arguments.contains("-galerie")
 

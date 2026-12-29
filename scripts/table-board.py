@@ -4,10 +4,13 @@
 Aufruf: pip install bpy numpy pillow && scripts/table-board.py
 Die Kamera hat keine Perspektive. Dadurch sieht eine Figur auf jedem Feld gleich aus, und zwölf Bilder genügen für jede Stellung.
 Winkel und Maßstab stehen auch in `TableBoard`.
+
+Mit `--models` entstehen stattdessen dieselben Formen als 3D-Modelle für RealityKit (`BoardScene`), mit gröberen Rundungen.
 """
 import json
 import math
 import pathlib
+import sys
 
 import bpy
 import numpy as np
@@ -17,7 +20,9 @@ from PIL import Image
 TURN, TILT = math.radians(32), math.radians(38)
 PIXELS = 100  # je Feld, reicht bei dreifacher Auflösung für Felder bis 33 pt
 BOARD, PIECE = (13, 8.6), 3.6  # Bildgrößen in Feldern
+MODELS = "--models" in sys.argv
 TARGET = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Table"
+MODEL_TARGET = pathlib.Path(__file__).parent.parent / "App/Models"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -76,7 +81,7 @@ def mesh(points, faces, paint, smooth=True):
     return add(data, paint)
 
 
-def lathe(profile, paint, steps=72):
+def lathe(profile, paint, steps=36 if MODELS else 72):
     """Dreht ein Profil aus (Radius, Höhe) um die Achse, wie an der Drechselbank."""
     angles = [2 * math.pi * k / steps for k in range(steps)]
     points = [(max(r, 0) * math.cos(a), max(r, 0) * math.sin(a), z) for r, z in profile for a in angles]
@@ -88,7 +93,7 @@ def lathe(profile, paint, steps=72):
 
 
 def sphere(x, y, z, radius, paint):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=24, radius=radius, location=(x, y, z))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16 if MODELS else 40, ring_count=10 if MODELS else 24, radius=radius, location=(x, y, z))
     result = bpy.context.object
     result.data.materials.append(paint)
     for face in result.data.polygons:
@@ -151,13 +156,13 @@ def knight(paint):
                (.335, .745), (.325, .665), (.26, .625), (.205, .645), (.165, .7), (.075, .675), (.1, .56), (.175, .42), (.2, .22)]
     data = bpy.data.curves.new("head", "CURVE")
     data.dimensions, data.fill_mode = "2D", "BOTH"
-    data.extrude, data.bevel_depth, data.bevel_resolution, data.offset = 0.055, 0.062, 6, -0.05
+    data.extrude, data.bevel_depth, data.bevel_resolution, data.offset = 0.055, 0.062, 3 if MODELS else 6, -0.05
     spline = data.splines.new("BEZIER")
     spline.bezier_points.add(len(outline) - 1)
     for point, (x, z) in zip(spline.bezier_points, outline):
         point.co = (x, z, 0)
         point.handle_left_type = point.handle_right_type = "AUTO"
-    spline.use_cyclic_u, spline.resolution_u = True, 10
+    spline.use_cyclic_u, spline.resolution_u = True, 5 if MODELS else 10
     add(data, paint).rotation_euler = (math.pi / 2, 0, 0)
     for side in (1, -1):
         sphere(0.115, side * 0.118, 0.93, 0.028, paint)
@@ -266,22 +271,89 @@ def trim_shadow(path):
     Image.fromarray(pixels).save(path, optimize=True)
 
 
-light_up()
-TARGET.mkdir(exist_ok=True)
-write(TARGET, {})
-board()
-shoot("table-board", *BOARD)
-for side, paint in (("w", WHITE), ("b", BLACK)):
-    for kind, make in (("P", pawn), ("N", knight), ("B", bishop), ("R", rook), ("Q", queen), ("K", king)):
-        make(paint)
-        if kind == "N":
-            # Schräg zur Kamera, von vorn wäre er nur ein schmaler Strich.
-            pivot = bpy.data.objects.new("pivot", None)
-            scene.collection.objects.link(pivot)
-            for thing in scene.collection.objects:
-                if thing.type in ("MESH", "CURVE"):
-                    thing.parent = pivot
-            pivot.rotation_euler = (0, 0, TURN + math.radians(-25))
-        bpy.ops.mesh.primitive_circle_add(radius=2.5, vertices=64, fill_type="NGON")
-        bpy.context.object.is_shadow_catcher = True
-        trim_shadow(shoot(f"table-{side}{kind}", PIECE, PIECE, lift=0.5))
+PIECES = (("P", pawn), ("N", knight), ("B", bishop), ("R", rook), ("Q", queen), ("K", king))
+
+
+def take_photos():
+    light_up()
+    TARGET.mkdir(exist_ok=True)
+    write(TARGET, {})
+    board()
+    shoot("table-board", *BOARD)
+    for side, paint in (("w", WHITE), ("b", BLACK)):
+        for kind, make in PIECES:
+            make(paint)
+            if kind == "N":
+                # Schräg zur Kamera, von vorn wäre er nur ein schmaler Strich.
+                pivot = bpy.data.objects.new("pivot", None)
+                scene.collection.objects.link(pivot)
+                for thing in scene.collection.objects:
+                    if thing.type in ("MESH", "CURVE"):
+                        thing.parent = pivot
+                pivot.rotation_euler = (0, 0, TURN + math.radians(-25))
+            bpy.ops.mesh.primitive_circle_add(radius=2.5, vertices=64, fill_type="NGON")
+            bpy.context.object.is_shadow_catcher = True
+            trim_shadow(shoot(f"table-{side}{kind}", PIECE, PIECE, lift=0.5))
+
+
+def join(name, things):
+    """Fasst Teile zu einem Netz zusammen und rechnet Kerben und Rundungen fest ein."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for thing in things:
+        thing.select_set(True)
+    bpy.context.view_layer.objects.active = things[0]
+    bpy.ops.object.convert(target="MESH")
+    if len(things) > 1:
+        bpy.ops.object.join()
+    result = bpy.context.object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    result.name = result.data.name = name
+    # Die Farben setzt die App, sonst läge jede Figur doppelt vor.
+    result.data.materials.clear()
+    return result
+
+
+def bake_wood(frame):
+    """Die Maserung entsteht in Blender aus Rauschen, RealityKit braucht sie als Bild."""
+    frame.data.materials.append(WOOD)
+    bpy.context.view_layer.objects.active = frame
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(island_margin=0.01)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    picture = bpy.data.images.new("wood", 1024, 1024)
+    node = WOOD.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image, WOOD.node_tree.nodes.active = picture, node
+    scene.render.engine, scene.cycles.samples = "CYCLES", 4
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, margin=8)
+    picture.filepath_raw, picture.file_format = str(MODEL_TARGET / "wood.jpg"), "JPEG"
+    picture.save()
+    frame.data.materials.clear()
+
+
+def export_models():
+    MODEL_TARGET.mkdir(parents=True, exist_ok=True)
+    board()
+    things = [thing for thing in scene.collection.objects]
+    frame = next(thing for thing in things if thing.data.materials[0] == WOOD)
+    fields = {paint: [t for t in things if t.data.materials[0] == paint] for paint in (LIGHT, DARK)}
+    join("light", fields[LIGHT])
+    join("dark", fields[DARK])
+    bake_wood(join("frame", [frame]))
+    for name, make in PIECES:
+        known = set(scene.collection.objects)
+        make(WHITE)
+        new = [thing for thing in scene.collection.objects if thing not in known and not thing.hide_render]
+        join(name, new)
+        for helper in [thing for thing in scene.collection.objects if thing.hide_render]:
+            bpy.data.objects.remove(helper, do_unlink=True)
+    for thing in scene.collection.objects:
+        print(thing.name, len(thing.data.polygons), [round(v, 2) for v in thing.dimensions])
+    bpy.ops.wm.usd_export(filepath=str(MODEL_TARGET / "board.usdc"), export_materials=False, export_animation=False, convert_orientation=True,
+                          export_global_forward_selection="NEGATIVE_Z", export_global_up_selection="Y", triangulate_meshes=True, root_prim_path="/board")
+
+
+if MODELS:
+    export_models()
+else:
+    take_photos()
