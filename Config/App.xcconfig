@@ -1,5 +1,15 @@
+// Was sich zwischen zwei Ständen der App unterscheidet, gilt für App, Live-Aktivität und Tests gemeinsam.
+// Abweichungen stehen in Config/Local.xcconfig (von Git ausgenommen) oder kommen beim Bauen dazu: xcodebuild … APP_ID=…
+APP_ID = io.github.juwues.chessnutcompanion
+APP_NAME = Companion
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+
+// Commit oder Tag, aus dem gebaut wird. Dorthin führt der Link „Quelltext“ in der App.
+// Wer die App weitergibt, trägt hier den genauen Stand ein, das verlangt die GPL.
+SOURCE_REVISION = main
+
 // Rechnername der Funktion hinter dem Einladungscode, ohne https://. Leer heißt: nur eigener Claude-Schlüssel.
-// Das Repo ist öffentlich, deshalb steht der echte Wert in Config/Local.xcconfig (von Git ausgenommen)
-// oder kommt beim Bauen dazu: xcodebuild … COACH_HOST=…
+// Das Repo ist öffentlich, deshalb steht der echte Wert nicht hier.
 COACH_HOST =
 #include? "Local.xcconfig"

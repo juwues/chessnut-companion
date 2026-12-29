@@ -154,6 +154,8 @@ class UITestCase: XCTestCase {
     func openSettingsPage(_ app: XCUIApplication, _ title: String) {
         // Beim Brett steht der Status mit in der Zeile.
         let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")).firstMatch
+        // Erst rollen: Auf kleinen iPhones gibt es die unteren Zeilen vorher noch gar nicht.
+        if !row.waitForExistence(timeout: 2) { reveal(row, in: app) }
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         reveal(row, in: app)
         row.tap()

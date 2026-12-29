@@ -15,6 +15,8 @@ struct GuidedReviewView: View {
     @Environment(AppModel.self) private var model
     /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
+    /// Bis die neue Seite steht, zählt kein weiterer Schritt.
+    @State private var isTurning = false
     @State private var hasStarted = false
     /// Was der Nutzer zu diesem Zug gefragt hat. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
     @State private var asked: [AskedQuestion.Topic] = []
@@ -120,7 +122,7 @@ struct GuidedReviewView: View {
             .transition(.opacity)
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            TourControls(session: session, hasClosingPage: true, finishTitle: "Fertig") { dismiss() }
+            TourControls(session: session, hasClosingPage: true, isTurning: isTurning, finishTitle: "Fertig") { dismiss() }
         }
         .screen()
         .navigationTitle("Mit dem Coach")
@@ -144,7 +146,8 @@ struct GuidedReviewView: View {
         .onChange(of: session.tour.stop) { _, stop in
             guard stop != page.stop else { return }
             releaseBoard()
-            withAnimation(.page) { turnPage(to: stop) }
+            isTurning = true
+            withAnimation(.page) { turnPage(to: stop) } completion: { isTurning = false }
         }
         .onChange(of: search?.isOnBoard == true) { _, isOnBoard in
             // Am echten Brett liegt das iPhone daneben und darf nicht ausgehen.
@@ -200,6 +203,9 @@ struct GuidedReviewView: View {
         if case .failed(let error) = session.reportState {
             ReportOutage(error: error) { session.requestReport() }
         }
+        KeyPosition(session: session, moment: model.progress[session.record.id]?.moment).padding(.top, 8)
+        // Mit dem Vorsatz im Kopf gleich weiter. Hauptaktion bleibt „Fertig“, sie führt zurück zu den Partiedetails.
+        Button("Neue Partie") { model.path = [.newGame(session.record.kind)] }.buttonStyle(.secondary).padding(.top, 8)
     }
 
     // MARK: - Ein Zug
@@ -265,10 +271,41 @@ struct GuidedReviewView: View {
     }
 }
 
+/// Die Stellung, an der die Partie hing, klein unter dem Vorsatz: So bleibt ein Bild zu dem Satz. Hing sie an keinem einzelnen Zug, die letzte.
+private struct KeyPosition: View {
+    var session: ReviewSession
+    var moment: DecisiveMoment?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let title = moment?.text(for: session.side) ?? "Schlussstellung"
+        let ply = moment.map { $0.ply + 1 } ?? session.game.moves.count
+        let position = session.position(at: ply), played = ply > 0 ? session.game.moves[ply - 1] : nil
+        let wording = played.map { MoveWording($0).text }
+        let isStacked = typeSize.isAccessibilitySize
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
+        layout {
+            BoardView(placement: position.placement, bottom: session.side, lastMove: played?.move, checkedKing: position.checkedKing)
+                .boardFrame(rim: 6)
+                .frame(width: isStacked ? 240 : 156)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                if let wording { Text(wording).font(.subheadline).foregroundStyle(Color.inkMuted) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([title, wording].compactMap(\.self).joined(separator: ", "))
+        .accessibilityIdentifier("entscheidende-stellung")
+    }
+}
+
 extension View {
-    /// Deckender Grund für `AnyTransition.page`. Er reicht über den ganzen Schirm, auch wenn der neue Inhalt kürzer ist.
+    /// Deckender Grund für `AnyTransition.page`. Er reicht über den ganzen Schirm, auch wenn der neue Inhalt kürzer ist,
+    /// und bis an die Kanten, denn so weit rollen die Fragen.
     fileprivate func asSheet() -> some View {
-        background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }.compositingGroup()
+        background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical).padding(.horizontal, -16) }.compositingGroup()
     }
 }
 

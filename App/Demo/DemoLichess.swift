@@ -135,8 +135,11 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
     }
 
     private func reply() {
+        // Der Freund denkt über seinen ersten Zug länger nach: Auf langsamen Testrechnern dauert ein Blick auf den Bildschirm
+        // mehrere Sekunden, „Gegner ist am Zug“ wäre sonst schon wieder fort.
+        let isPondering = state.withLock { $0.opponent.hasPrefix("anna") && $0.game.moves.count == 1 }
         Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(isPondering ? 12 : 3))
             state.withLock { state in
                 guard state.isRunning, state.game.sideToMove != state.side else { return }
                 let book = ["e7e5", "b8c6", "g8f6", "e2e4", "g1f3", "f1c4"].compactMap(ChessMove.init(uci:))

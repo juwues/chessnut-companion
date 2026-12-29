@@ -235,6 +235,24 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         #expect(!(text + comment).contains("genau"))
     }
 
+    /// Drei schwache Züge ohne greifbares Motiv in ähnlicher Lage: gleiche Aussage, aber nie zweimal derselbe Satz.
+    @Test(arguments: [(-150, -250), (-20, -200), (500, 250), (20, -80)]) func highlightsInARowSoundDifferent(before: Int, after: Int) throws {
+        let game = try ChessGame(moves: line("a2a3 a7a6 b2b3 b7b6 h2h3 h7h6"))
+        let moves = game.moves.enumerated().map { ply, move in
+            let isOwn = ply % 2 == 0, scores = isOwn ? (before, after) : (after, before)
+            let win = { (score: Int) in WinProbability.percent(for: .centipawns(isOwn ? score : -score)) }
+            return ReviewedMove(ply: ply, side: move.side, san: move.san, move: move.move, scoreBefore: .centipawns(scores.0), scoreAfter: .centipawns(scores.1),
+                                winBefore: win(scores.0), winAfter: win(scores.1), judgement: isOwn ? .inaccuracy : .best, bestMove: nil, bestLine: [])
+        }
+        let review = GameReview(moves: moves, accuracyWhite: 50, accuracyBlack: 90)
+        let texts = LocalCoach.report(for: game, review: review, player: .white).moments.map(\.message.text)
+        #expect(texts.count == 3 && Set(texts).count == 3, "\(texts)")
+        // Vor einer Aufgabe steht derselbe Satz wie nach ihr und beim Zurückblättern.
+        #expect([0, 2, 4].map { LocalCoach.flaw(of: $0, in: review, game: game) } == texts)
+        #expect([0, 2, 4].map { LocalCoach.comment(on: $0, of: review, in: game, player: .white).text } == texts)
+        #expect(texts.allSatisfy { !MoveText.hasNotation($0) })
+    }
+
     /// Fazit, Überschriften und Übung stehen ohne Brett da.
     @Test func reportIsReadableWithoutBoard() throws {
         let (review, game) = try review()

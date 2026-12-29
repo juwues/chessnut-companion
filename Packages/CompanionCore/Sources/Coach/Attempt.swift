@@ -38,6 +38,7 @@ extension LocalCoach {
     /// Warum der Coach den Zug anspricht, bevor der Nutzer selbst einen besseren sucht. Verrät weder die Lösung noch, was erst der Tipp sagt.
     public static func flaw(of ply: Int, in review: GameReview, game: ChessGame) -> String? {
         guard let facts = facts(ply, review, game) else { return nil }
+        let turn = turn(of: ply, in: review, for: facts.side)
         if case .mate(let count) = facts.scoreAfter, (-Motif.longestMate...0).contains(count) {
             return "Danach kann dein Gegner \(abs(count) <= 1 ? "sofort" : "in \(abs(count)) Zügen") matt setzen."
         }
@@ -51,9 +52,9 @@ extension LocalCoach {
         case .mate, nil: break
         }
         switch Motif.find(facts.best, score: facts.scoreBefore, in: facts.before) {
-        case .wins, .fork: return "Damit lässt du dir eine Figur deines Gegners entgehen."
+        case .wins, .fork: return pick(["Damit lässt du dir eine Figur deines Gegners entgehen.", "Eine Figur deines Gegners war hier zu holen."], turn)
         case .promotes: return "Damit lässt du eine große Chance liegen."
-        case .mate, nil: return problem(facts, Voice(isPlayer: true)).text
+        case .mate, nil: return problem(facts, Voice(isPlayer: true), turn: turn).text
         }
     }
 
