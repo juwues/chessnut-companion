@@ -86,6 +86,53 @@ private struct Silent: MoveProvider, PositionAnalyzer {
         #expect(await shelf.stored().isEmpty)
     }
 
+    /// Bis zum Leeren liegt die Datei noch da. Zurückgeholt fehlt nichts, auch nicht, was währenddessen fertig wurde.
+    @Test func trashedGameComesBackComplete() async {
+        let shelf = Shelf()
+        var games = (0..<3).map { GameRecord(startedAt: Date(timeIntervalSince1970: 3000 - Double($0)), opponent: nil, playerSide: .white, moves: moves) }
+        for game in games.reversed() { shelf.library.add(game) }
+        let id = games[1].id
+        shelf.library.trash(id)
+        #expect(shelf.library.records == [games[0], games[2]] && shelf.library.trashed == games[1])
+        #expect(await shelf.stored().count == 3)
+        shelf.library.apply(.applying(to: &games[1]) { $0.outcome = .win(.black, .checkmate) })
+        shelf.library.update(id) { $0.lichessURL = link }
+        games[1].lichessURL = link
+        #expect(shelf.library.records.count == 2, "bleibt weg, solange niemand sie zurückholt")
+        shelf.library.restore()
+        #expect(shelf.library.records == games && shelf.library.trashed == nil)
+        #expect(await shelf.stored() == games)
+    }
+
+    @Test func trashIsEmptiedByTheNextGame() async {
+        let shelf = Shelf()
+        var gone: [UUID] = []
+        shelf.library.onDelete = { gone.append($0) }
+        let games = (0..<3).map { _ in GameRecord(opponent: nil, playerSide: .white, moves: moves) }
+        games.forEach(shelf.library.add)
+        // Gleich nach dem Anlegen: Das Speichern steht noch aus und darf die Datei nicht schon löschen.
+        shelf.library.trash(games[0].id)
+        #expect(await shelf.stored().count == 3)
+        shelf.library.trash(games[1].id)
+        #expect(gone == [games[0].id] && shelf.library.trashed == games[1])
+        #expect(await shelf.stored().count == 2)
+        shelf.library.emptyTrash()
+        shelf.library.restore()
+        #expect(gone == games.prefix(2).map(\.id) && shelf.library.records == [games[2]])
+        #expect(await shelf.stored().map(\.id) == [games[2].id])
+    }
+
+    /// Wer sie inzwischen neu importiert hat, bekommt sie nicht doppelt.
+    @Test func restoringSkipsAGameImportedAgain() {
+        let shelf = Shelf()
+        let games = (0..<2).map { _ in GameRecord(online: OnlineGame(id: "abc", opponentName: "Anna"), playerSide: .white) }
+        shelf.library.add(games[0])
+        shelf.library.trash(games[0].id)
+        shelf.library.add(games[1])
+        shelf.library.restore()
+        #expect(shelf.library.records == [games[1]] && shelf.library.trashed == nil)
+    }
+
     /// Viele Änderungen kurz nacheinander: Auf der Platte liegt am Ende immer der letzte Stand.
     @Test func lastChangeWins() async {
         let shelf = Shelf()

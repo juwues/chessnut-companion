@@ -72,11 +72,10 @@ final class OnlineTests: UITestCase {
         sleep(1)
         shoot("79b-partiedetails-menue")
         button(app, "Partie löschen").tap()
-        XCTAssertTrue(app.alerts.staticTexts["Bei Lichess bleibt sie erhalten."].waitForExistence(timeout: 5))
-        shoot("79c-partie-loeschen")
-        app.alerts.buttons["Löschen"].tap()
         XCTAssertTrue(app.navigationBars["Partiedetails"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sie verschwindet nur aus dieser App. Bei Lichess bleibt sie erhalten."].waitForExistence(timeout: 5))
+        XCTAssertFalse(row.exists)
+        shoot("79c-partie-geloescht")
     }
 
     /// Tippt einen Namen ein, der noch nicht in der Reihe steht.
@@ -255,9 +254,8 @@ final class OnlineTests: UITestCase {
         sleep(1)
         shoot("104-chesscom-partiedetails")
         button(app, "Partie löschen").tap()
-        XCTAssertTrue(app.alerts.staticTexts["Bei Chess.com bleibt sie erhalten."].waitForExistence(timeout: 5))
-        app.alerts.buttons["Abbrechen"].tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Sie verschwindet nur aus dieser App. Bei Chess.com bleibt sie erhalten."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Partien"].waitForExistence(timeout: 5))
         loadGames(app, from: "Von Chess.com")
         XCTAssertTrue(question.waitForExistence(timeout: 20), "der Name ist gemerkt")
         app.buttons["Schließen"].tap()
