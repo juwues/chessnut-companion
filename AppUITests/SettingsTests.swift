@@ -44,7 +44,7 @@ final class SettingsTests: UITestCase {
 
     /// Mit Schlüssel zeigt die Coach-Seite nur die Verbindung und das Trennen, kein Modell zur Wahl.
     func testClaudeConnected() throws {
-        let app = launch("-schluessel")
+        let app = launch("-schluessel", "-hell")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
         openSettingsPage(app, "Coach")
