@@ -12,10 +12,7 @@ struct ExplainerCard: View {
         VStack(spacing: 0) {
             PicturePage(title: title, pictureHeight: typeSize.isAccessibilitySize ? 140 : 208) { picture } content: { rows }
             Button("Verstanden", action: close).buttonStyle(.primary).padding(.horizontal, 16).padding(.vertical, 12)
-                // Rollt der Text bei sehr großer Schrift, läuft er über dem Knopf weich aus.
-                .background(alignment: .top) {
-                    LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: -16).allowsHitTesting(false)
-                }
+                .background { FooterGround() }
         }
         .overlay(alignment: .topTrailing) { closeButton }
     }
@@ -55,10 +52,10 @@ struct ExplainerCard: View {
         switch explainer {
         case .board:
             FeatureRow("Dein Gegner hat gezogen", "Dann leuchten zwei Felder. Zieh seine Figur vom einen aufs andere.") { FieldMark() }
-            FeatureRow("Zug zurücknehmen", "Tipp auf „Zurücknehmen“ oder stell die Figur zurück, bevor dein Gegner zieht.", symbol: "arrow.uturn.backward")
+            FeatureRow("Zug zurücknehmen", "Tipp auf „Zurücknehmen“. Das Brett zeigt dir, was zurückmuss.", symbol: "arrow.uturn.backward")
             FeatureRow("Leg dein Gerät daneben", "Auch auf dem Sperrbildschirm steht, was am Brett zu tun ist.", symbol: "iphone")
         case .clock:
-            FeatureRow("Leg es quer", "Dann stehen beide Zeiten groß da. Hochkant ist das Schachbrett zurück.", symbol: "rotate.right")
+            FeatureRow("Leg es quer", "Dann siehst du beide Zeiten groß. Hochkant ist das Brett zurück.", symbol: "rotate.right")
             // Mit Ausrichtungssperre bliebe der Rat sonst ohne Wirkung.
             FeatureRow("Dreht sich nichts?", "Dann wähl oben rechts im Menü „Große Schachuhr“.", symbol: "lock.rotation")
         case .analysis:
@@ -67,8 +64,8 @@ struct ExplainerCard: View {
             } else {
                 FeatureRow("Die Kurve ist deine Gewinnchance", "Steigt sie, lief es gut für dich. Fällt sie steil ab, war dein Zug schwach.", symbol: "chart.xyaxis.line")
             }
-            FeatureRow("Punkte zeigen wichtige Züge", "Tipp einen an, um ihn zu sehen. Grün war stark, Rot ein Patzer.", symbol: "hand.tap")
-            FeatureRow("Probier andere Züge aus", "Zieh auf dem Brett und sieh, was daraus geworden wäre.", symbol: "arrow.triangle.branch")
+            FeatureRow("Punkte zeigen wichtige Züge", "Tipp sie an. Grün war stark, Orange ein Fehler, Rot ein Patzer.", symbol: "hand.tap")
+            FeatureRow("Probier andere Züge aus", "Zieh auf dem Bildschirm und sieh, was daraus geworden wäre.", symbol: "arrow.triangle.branch")
         }
     }
 }
@@ -87,7 +84,7 @@ private struct CurvePicture: View {
     private static let values: [Double] = [50, 52, 51, 55, 54, 60, 58, 66, 65, 72, 70, 74, 38, 41, 36, 44, 42, 63, 61, 70, 74, 82, 80, 91]
 
     var body: some View {
-        WinCurve(values: Self.values, marks: [(6, .good), (11, .blunder), (16, .good)], ply: 12, thickness: 2.5)
+        WinCurve(values: Self.values, marks: [(6, .good), (11, .blunder), (16, .good), (18, .mistake)], ply: 12, thickness: 2.5)
             .clipShape(.rect(cornerRadius: 12, style: .continuous))
             .panel(12)
             .padding(.horizontal, 24)

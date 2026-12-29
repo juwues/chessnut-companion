@@ -37,7 +37,7 @@ public final class GameSession: Identifiable {
     public private(set) var clock: GameClock
     /// Von Hand angehalten. Der nächste Zug lässt die Uhr weiterlaufen.
     public private(set) var isClockHeld = false
-    /// Eine Karte erklärt gerade etwas (`Explainer`). Solange steht die Uhr.
+    /// Eine Karte erklärt gerade etwas (`Explainer`). Solange steht die Uhr. Der eigene Zug beendet es.
     public var isExplaining = false {
         didSet {
             if isExplaining { hasExplained = true }
@@ -169,6 +169,7 @@ public final class GameSession: Identifiable {
         guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
         coach?.end()
         if let remote { remote.send(move, ply: before.moves.count) } else { finishClockMove() }
+        isExplaining = false
         changed(since: before)
         return true
     }

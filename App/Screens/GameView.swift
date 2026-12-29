@@ -100,6 +100,8 @@ struct GameView: View {
                 // Die Karte zum Brett ist fürs Hochformat gemacht. Bei der zur Uhr ist das Drehen gerade die Antwort.
                 ScreenOrientation.allowLandscape(explainer != .board)
             }
+            // Wer am Brett schon zieht, braucht die Karte nicht mehr. Dahinter ginge die Partie sonst ungesehen weiter.
+            .onChange(of: session.isExplaining) { _, isExplaining in if !isExplaining { model.explainer = nil } }
             .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
             .onChange(of: session.id) {
                 // Die Revanche läuft auf demselben Bildschirm. Was zur Partie davor gehörte, gilt nicht mehr.

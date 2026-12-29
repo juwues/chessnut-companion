@@ -154,3 +154,18 @@ struct FieldMark: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Deckender Grund für die Knöpfe unten im Fenster. Darüber läuft rollender Text weich aus, bei sehr großer Schrift über eine ganze Zeile.
+struct FooterGround: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let fade: CGFloat = typeSize.isAccessibilitySize ? 40 : 16
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom).frame(height: fade)
+            Color.ground
+        }
+        .padding(.top, -fade)
+        .allowsHitTesting(false)
+    }
+}

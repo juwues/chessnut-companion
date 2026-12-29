@@ -98,4 +98,16 @@ private struct QuickOpponent: MoveProvider {
         session.isExplaining = false
         #expect(session.clock.running == .black)
     }
+
+    /// Wer am Brett schon zieht, spielt nicht hinter der Karte ohne Bedenkzeit weiter.
+    @Test func ownMoveEndsReading() async throws {
+        let session = try session(side: .black, control: TimeControl(minutes: 5))
+        session.isExplaining = true
+        await eventually("Gegner hat gezogen") { session.phase == .playerToMove && session.game.moves.count == 1 }
+        #expect(session.isExplaining)
+        let move = try #require(session.game.legalMoves.first)
+        #expect(session.play(move))
+        #expect(!session.isExplaining)
+        #expect(session.clock.running == .white)
+    }
 }

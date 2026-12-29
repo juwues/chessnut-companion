@@ -623,7 +623,7 @@ private struct WinGraph: View {
             WinCurve(values: values, marks: marks, ply: ply)
                 .contentShape(Rectangle())
                 .gesture(SidewaysPan { pick($0, proxy.size) })
-                .onTapGesture { pick($0.x, proxy.size) }
+                .onTapGesture { pick(markNear($0.x, proxy.size) ?? $0.x, proxy.size) }
         }
         .clipShape(.rect(cornerRadius: 12, style: .continuous))
         .panel(12)
@@ -641,6 +641,13 @@ private struct WinGraph: View {
             if let color = kinds[move.ply] { return (move.ply, move.judgement.color ?? color) }
             return move.side == player && [.mistake, .blunder].contains(move.judgement) ? (move.ply, move.judgement.color ?? .ink) : nil
         }
+    }
+
+    /// In langen Partien liegen die Züge enger als ein Finger breit ist. Getippt gilt deshalb der nächste Punkt.
+    private func markNear(_ x: CGFloat, _ size: CGSize) -> CGFloat? {
+        marks.map { size.width * CGFloat($0.ply + 1) / CGFloat(max(review.moves.count, 1)) }
+            .filter { abs($0 - x) <= 22 }
+            .min { abs($0 - x) < abs($1 - x) }
     }
 
     private func pick(_ x: CGFloat, _ size: CGSize) { select(Int((x / size.width * CGFloat(review.moves.count)).rounded())) }
