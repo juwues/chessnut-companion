@@ -40,9 +40,9 @@ Alles Wesentliche läuft auf dem Gerät: Stockfish, Maia 3 und die Coach-Texte. 
 
 ## Brand Commitments
 
-- **Ruhig im Alltag, mit Gefühl im richtigen Moment.** Beim Spielen, Lesen und Einstellen hält sich die App zurück. Diese Ruhe macht Platz für wenige Höhepunkte, und dort darf sie feiern: Ein Sieg fühlt sich wie ein Sieg an.
+- **Ruhig im Alltag, mit Emotionen im richtigen Moment.** Beim Spielen, Lesen und Einstellen hält sich die App zurück. Diese Ruhe macht Platz für wenige Höhepunkte, und dort darf sie feiern und Spaß machen: Ein Sieg fühlt sich wie ein Sieg an.
 - **Sie ringt nicht um Aufmerksamkeit.** Keine Serien (Streaks), Punkte, Abzeichen oder Lootboxen, keine Mitteilungen, die zurücklocken. Wer wiederkommt, kommt wegen der nächsten Partie.
-- Der Coach ist ein Springer mit Gesicht, gezeichnet in vier Stimmungen. Er trägt das Gefühl der App: Er freut sich mit und bleibt nach einer Niederlage freundlich.
+- Der Coach ist ein Springer mit Gesicht, gezeichnet in vier Stimmungen. Er zeigt Emotionen: Er freut sich mit und bleibt nach einer Niederlage freundlich.
 - Nah an Apples eigenen Apps, warm statt kühl. Verbindliche Werte und Regeln: `docs/DESIGN.md`.
 
 ## Evidence on Hand
@@ -55,8 +55,9 @@ Beispielpartien in `App/Demo/Demo.swift`. Screenshots jedes Bildschirms entstehe
 2. Erst die Figur und was sie tut, Technik und Kürzel höchstens als Zweitinfo.
 3. Jede Behauptung des Coachs ist durch eine Engine-Variante belegt. Wer einen besseren Zug nennt, nennt auch den Grund.
 4. Die App entscheidet vor, statt viel zu fragen. Anpassen geht immer, Profi-Optionen stehen leiser.
-5. Gefühl braucht einen Anlass. Gefeiert wird, was in einer Partie oder beim Lernen gelungen ist, nie bloße Nutzung. Je seltener und größer der Anlass, desto größer die Geste. Sonst erklärt Bewegung nur einen Wechsel.
-6. Schach verbindet. Mitspielen und Teilen sind leicht und werden dort angeboten, wo man ohnehin daran denkt, aber nie aufgedrängt. Was man teilt, versteht auch, wer die App nicht hat und kein Schach spielt.
+5. Emotionen brauchen einen Anlass. Gefeiert wird, was in einer Partie oder beim Lernen gelungen ist, nie bloße Nutzung. Je seltener und größer der Anlass, desto größer die Geste.
+6. Bewegung ist wohldosiert. Meist erklärt sie einen Wechsel, sie darf auch schmücken, aber nie, nur weil es geht.
+7. Schach verbindet. Mitspielen und Teilen sind leicht und werden dort angeboten, wo man ohnehin daran denkt, aber nie aufgedrängt. Was man teilt, versteht auch, wer die App nicht hat und kein Schach spielt.
 
 ## Accessibility & Inclusion
 
