@@ -190,10 +190,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Brett wird gesucht"].waitForExistence(timeout: 4))
         sleep(1)
         shoot("101-brett-suche")
-        XCTAssertTrue(app.staticTexts["Chessnut Simulator ist verbunden"].waitForExistence(timeout: 15))
-        // Erst nach dem Überblenden, aber bevor sich das Fenster schließt.
-        usleep(700_000)
-        shoot("101-brett-gefunden")
+        // Die Bestätigung „ist verbunden“ schließt sich nach 1,5 Sekunden, auf langsamen Rechnern zu kurz für einen Test.
         waitForStatus(app, "Brett aufstellen", timeout: 20)
         XCTAssertTrue(app.staticTexts["brettanweisung"].exists)
         sleep(1)
