@@ -202,7 +202,7 @@ extension OpponentChoice.Engine {
 
     var detail: String {
         switch self {
-        case .maia: "Spielt menschlicher und macht Fehler, wie sie Menschen dieser Stärke machen."
+        case .maia: "Spielt menschlicher und macht Fehler wie Menschen dieser Stärke."
         case .stockfish: "Spielt exakter und streut je nach Stärke absichtlich Fehler ein."
         }
     }

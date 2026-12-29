@@ -24,7 +24,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Brett verbinden | `ConnectBoardButton`, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
 | Physisches Brett ist gerade verbunden | `ConnectedLabel`, im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |
 | Schachbrett, immer im Holzrahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()` |
-| Physisches Brett als Gegenstand auf dem Tisch | `TableBoard`, Bilder aus `scripts/table-board.py` |
+| Physisches Brett als Gegenstand auf dem Tisch, auch mit leuchtenden Feldern | `TableBoard`, Bilder aus `scripts/table-board.py` |
 | Brett als Symbol, einfarbig neben SF Symbols | `Image(.physicalBoard)` für das auf dem Tisch, `Image(.screenBoard)` für das auf dem Bildschirm, beide aus `scripts/board-symbols.py` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, andere Aktionen `.compact` mit `.onUserSide()` |
@@ -37,6 +37,8 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Fenster schließen, auch wenn dabei etwas abgebrochen wird | `CloseButton`, das runde X oben links |
 | Seite, unter der nicht der Bildschirm davor liegt, etwa die Partiedetails gleich nach der Partie | `CloseButton` zur Startseite an der Stelle von „Zurück“ |
 | Bild oben in einem Fenster, das sonst nur Text zeigte | `CoachedBoardPicture` für Partien von Plattformen, `DevicePairPicture` für alles zwischen zwei Geräten |
+| Fenster, das etwas zeigt und erklärt, statt etwas abzufragen | `.pictureWindow(isPresented:)`, darin `PicturePage`: oben ein Bild auf Filz, darunter Titel und Inhalt |
+| Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einem Brettfeld, auch unter einer Figur) oder eine Figur als `PieceTile` in 44 |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
 | Einen Schritt zurück („Voriger“, „Voriges“) und die Hauptaktion in der Auswertung | `StepBar` |
@@ -102,6 +104,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Zug zum nächsten | Die Seite blendet als Ganzes über. Bis sie steht, zählt beim Coach kein weiterer Schritt. Auf dem Brett steht erst die Lage davor, dann wird der Zug gespielt, dann erscheinen Pfeile |
 | Aufgabe gelöst oder Lösung gezeigt | Die Auflösung blendet als Ganzes über die Aufgabe, Überschrift und Brett bleiben stehen. Selbst gelöst, klingen dazu zwei Töne auf Holz |
 | Einführung öffnen, schließen | Das Fenster blendet als Ganzes ein und aus und wächst dabei kaum merklich, die App dahinter wird dunkler und wieder hell |
+| „Jetzt spielen“ am Ende der Einführung | Erst geht das Fenster, dann kommt die Partie von rechts herein wie jede andere |
 | Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
 | Frage angetippt | Der Knopf wird sofort zur Nachricht und rückt nach rechts an seinen Platz. Die übrigen Fragen weichen und kommen mit der Antwort darunter wieder, die Karte fährt hoch, bis die ganze Antwort zu lesen ist und die nächsten Fragen zu sehen sind |
 | Der Coach ändert seine Stimmung | Er kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue. Bleibt die Stimmung gleich, regt sich nichts |
@@ -118,7 +121,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 
 ### Einführung
 
-Großes schwebendes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen. Es ist kein Sheet und lässt sich nicht wegziehen, „Intro überspringen“ schließt es. Fünf Seiten zeigen je eine Fähigkeit: oben gut zur Hälfte ein Bild auf Filz, darunter Titel und höchstens zwei kurze Sätze. Die Bilder bestehen aus echten Bausteinen der App, keine Symbole und keine Sammelbilder. Danach „Für dein erstes Spiel“: Spielstärke, Engine, Live-Coach, Lichess, jeweils mit einem Satz, zwischen festen Leisten oben und unten, alles freiwillig und schon so vorgewählt, dass es für Gelegenheitsspieler passt (Maia 3, „Ab und zu“, Live-Coach an). „Ich lerne noch“ schaltet auch die Zielfelder am Brett ein. Zuletzt das physische Brett als eigener Schritt, den man auslassen kann: „Brett verbinden“ ist die Hauptaktion, oben rechts steht „Ohne Brett weiter“. Ist es verbunden, heißen beide „Fertig“. Das schließt nur, die erste Partie beginnt wie jede andere auf der Startseite. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Seite, statt den Weg zu verlängern.
+Großes schwebendes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen. Es ist kein Sheet und lässt sich nicht wegziehen, „Intro überspringen“ schließt es. Vier Seiten zeigen, was die App kann: oben ein Bild auf Filz, darunter Titel und drei Fähigkeiten mit je einem Satz (`FeatureRow`). Das Bild besteht aus echten Bausteinen der App und spielt vor, was am meisten zählt; die Zeichen in der Liste stehen auf Brettfeldern. Der Coach bekommt eine einzige Seite, hier heißt er „Smart Coach“, überall sonst „Coach“. Zuletzt „Für dein erstes Spiel“, der Titel neben dem Knopf statt darunter, damit mehr zu sehen ist: Spielstärke, Live-Coach, Engine, Lichess, jeweils mit einem Satz, zwischen festen Leisten oben und unten, alles freiwillig und schon so vorgewählt, dass es für Gelegenheitsspieler passt (Maia 3, „Ab und zu“, Live-Coach an). „Ich lerne noch“ schaltet auch die Zielfelder am Brett ein. „Jetzt spielen“ beginnt sofort eine Partie gegen den Computer mit diesen Einstellungen, „Fertig“ oben rechts schließt nur. Das Brett verbindet man nicht hier, sondern auf der Startseite oder in der Partie, das sagt die erste Seite. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Zeile oder Seite, statt den Weg zu verlängern.
 
 ### Gegner und Ergebnis in Worten
 
@@ -152,7 +155,7 @@ Vor deinem ersten Zug erinnert der Coach unter dem Brett an deinen Vorsatz, dana
 
 ### Partie teilen
 
-Das übliche Teilen-Zeichen steht in der Kopfleiste links neben „Mehr“, sobald die Partie zu Ende ist. Das Fenster dahinter passt ohne Rollen auf das iPhone 13 mini: der Film in einer Schleife, darunter, was man weglassen kann, unten nebeneinander „Video teilen“ als Hauptaktion und „Bild teilen“. Film und Schalter gehören zusammen und stehen als Gruppe in der Mitte. Wer umschaltet, sieht sofort das Schlussbild, denn nur dort ändert sich etwas; Schalter ohne Wirkung fehlen. PGN brauchen wenige, es steht im Fenster unter „Mehr“ mit einem Satz, wofür es gut ist. Das Brett in 3D auf Filz nimmt zwei Drittel ein, die Kamera dreht insgesamt höchstens 20 Grad und steht in der Zeitlupe still. Oben „Meine Partie in“ und daneben Icon und Name der App, unten das Hauptsächliche: erst, was kommt („17 Züge bis zum Matt“), dann die Zugnummer, am Ende Ergebnis, Satz und Eckdaten auf einer dunklen, durchsichtigen Fläche mit runden Ecken. Sie liegt auf dem Tisch, die vordere Ecke des Bretts ragt ein kleines Stück darüber und endet vor dem Text. Text bleibt flach und in der Schrift der App. Das Schlussbild ist zugleich das Bild zum Teilen und muss ohne Film verständlich sein.
+Das übliche Teilen-Zeichen steht in der Kopfleiste links neben „Mehr“, sobald die Partie zu Ende ist. Das Fenster dahinter passt ohne Rollen auf das iPhone 13 mini: der Film in einer Schleife, darunter, was man weglassen kann, unten nebeneinander „Video teilen“ als Hauptaktion und „Bild teilen“. Film und Schalter gehören zusammen und stehen als Gruppe in der Mitte. Wer umschaltet, sieht sofort das Schlussbild, denn nur dort ändert sich etwas; Schalter ohne Wirkung fehlen. PGN brauchen wenige, es steht im Fenster unter „Mehr“ mit einem Satz, wofür es gut ist. Das Brett in 3D auf Filz nimmt zwei Drittel ein, die Kamera dreht insgesamt höchstens 20 Grad und steht in der Zeitlupe still. Oben „Meine Partie in“ und daneben Icon (`FilmIcon`, bei einem neuen App-Icon mitändern) und Name der App, unten das Hauptsächliche: erst, was kommt („17 Züge bis zum Matt“), dann die Zugnummer, am Ende Ergebnis, Satz und Eckdaten auf einer dunklen, durchsichtigen Fläche mit runden Ecken. Sie liegt auf dem Tisch, die vordere Ecke des Bretts ragt ein kleines Stück darüber und endet vor dem Text. Text bleibt flach und in der Schrift der App. Das Schlussbild ist zugleich das Bild zum Teilen und muss ohne Film verständlich sein.
 
 ### Schachuhr, Partie im Querformat
 

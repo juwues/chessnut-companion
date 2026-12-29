@@ -63,6 +63,9 @@ struct HomeView: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .accessibilityHidden(model.isShowingIntro)
+        // Sonst schaut der Knopf über die obere Kante der Einführung.
+        .opacity(model.isShowingIntro ? 0 : 1)
+        .animation(.page, value: model.isShowingIntro)
     }
 
     private var recentGames: some View {

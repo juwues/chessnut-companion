@@ -144,8 +144,8 @@ struct ComputerGameView: View {
                 ToggleRow(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach)
             }
         } bar: {
-            StartBar(piece: Piece(side ?? .white, .knight), hint: startHint, offersPosition: $offersPosition) { play(drawnSide) } useBoardPosition: {
-                positionSide = drawnSide
+            StartBar(piece: Piece(side ?? .white, .knight), hint: startHint, offersPosition: $offersPosition) { play(model.drawSide()) } useBoardPosition: {
+                positionSide = model.drawSide()
                 isAskingForPosition = true
             }
         }
@@ -158,8 +158,6 @@ struct ComputerGameView: View {
     private var side: Side? { model.settings.side.fixed(next: model.nextSide) }
 
     private var startHint: String { side.map { $0 == .white ? "Du beginnst mit Weiß" : "Dein Gegner beginnt" } ?? "Farbe wird gelost" }
-
-    private var drawnSide: Side { side ?? (Bool.random() ? .white : .black) }
 
     private func play(_ side: Side, from position: ChessGame? = nil) {
         // Die Engine gilt nur für diese Partie, die Stärke auch für die nächste.

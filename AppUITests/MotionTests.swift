@@ -130,7 +130,7 @@ final class MotionTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
         // Nach dem Start ruckelt der Rechner noch, sonst fehlt die erste Seite im Film.
         sleep(4)
-        for index in 0..<5 {
+        for index in 0..<4 {
             sleep(4)
             if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
         }
@@ -141,11 +141,7 @@ final class MotionTests: UITestCase {
         sleep(3)
         app.swipeUp(velocity: .slow)
         sleep(2)
-        button(app, "Weiter").tap()
-        sleep(2)
-        connectBoard(app)
-        sleep(2)
-        finishIntro(app)
-        sleep(2)
+        button(app, "Jetzt spielen").tap()
+        sleep(3)
     }
 }
