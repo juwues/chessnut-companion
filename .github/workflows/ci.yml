@@ -99,6 +99,9 @@ jobs:
           device=$(xcrun simctl create "iPhone 13 mini" com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini "$runtime")
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device" || true
+          # Sonst legt iOS beim ersten Tippen seine Einführung ins Wischen über die Tastatur und verschluckt den nächsten Tipp.
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           xcodebuild build-for-testing -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$device" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
             CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning: .*(App|Packages)/|BUILD|TEST BUILD" || { grep -E "error|fatal" build.log | head -40; exit 1; }
