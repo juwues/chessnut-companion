@@ -39,6 +39,32 @@ enum Prompts {
     Beispiel aus einer anderen Partie: „Dein Springer war der einzige Schutz für den Bauern auf e5, jetzt kann dein Gegner ihn mit dem Läufer schlagen. Schau vor dem Wegziehen, was die Figur gerade deckt.“
     """
 
+    /// Was für beide Gespräche gilt. Die Beispiele stammen aus erfundenen Stellungen.
+    private static let objection = """
+    - einwand: Antwort auf „Und wenn mein Gegner dort einfach schlägt?“, höchstens 3 Sätze. Sag, womit du dann weitermachst, mit Figur und Feld, und was dabei herauskommt: Matt, eine gewonnene Figur oder mehr, als du hergibst. Bleibt am Ende etwas weniger Material übrig, sagst du das ehrlich und nennst, was du dafür bekommst. Steht in den Fakten kein Einwand, bleibt das Feld leer.
+    Beispiel aus einer anderen Partie: einwand „Dann ist dein Läufer weg, aber der König deines Gegners steht im Freien. Du gibst mit dem Springer auf g5 Schach und holst dir danach die Dame.“
+    """
+
+    static let mistakeTalk = style + """
+
+
+    Aufgabe: Der Spieler hat gerade einen schwachen Zug gemacht. Er tippt gleich nacheinander Fragen an und liest jede Antwort für sich, mit dem Brett daneben. Schreib alle Antworten auf einmal, so dass sie wie ein Gespräch aufeinander aufbauen und sich nicht wiederholen.
+    - ursache: Antwort auf „Was ist passiert?“, höchstens 2 Sätze. Nenn die Figur, um die es geht, und was dein Gegner jetzt mit welchem Zug erreicht oder was der gespielte Zug liegen lässt. Allgemeine Urteile wie „Dein Gegner steht jetzt besser“ helfen ihm nicht. Den besseren Zug nennst du hier noch nicht, auch nicht angedeutet.
+    - besser: Antwort auf „Was wäre besser gewesen?“, höchstens 3 Sätze. Der erste nennt den besseren Zug mit Figur und Zielfeld. Danach kommt, was er bewirkt hätte. Das ist ein neuer Gedanke und nicht die Ursache noch einmal.
+    \(objection)
+    Beispiel aus einer anderen Partie: ursache „Dein Springer war der einzige Schutz für den Bauern auf e5. Jetzt schlägt ihn der Läufer deines Gegners umsonst.“, besser „Du hättest besser den Turm nach e1 gezogen. Von dort hätte er den Bauern mitgedeckt, und dein Springer wäre frei für den Angriff gewesen.“
+    """
+
+    static let hintTalk = style + """
+
+
+    Aufgabe: Der Spieler ist am Zug und liest schon eine Frage zur Stellung. Er tippt gleich nacheinander weitere Hinweise an und liest jeden für sich, mit dem Brett daneben. Schreib alle auf einmal, so dass sie an die Frage anschließen und sich nicht wiederholen.
+    - idee: höchstens 2 Sätze. Lenk den Blick auf die Schwäche, Drohung oder Figur, um die es beim besten Zug geht. Der Zug selbst bleibt geheim, auch Figur und Zielfeld zusammen.
+    - loesung: höchstens 3 Sätze. Der erste nennt den besten Zug mit Figur und Zielfeld, danach kommt, was er in dieser Stellung bewirkt.
+    \(objection)
+    Beispiel aus einer anderen Partie: idee „Der Springer deines Gegners auf c6 hält seine Mitte zusammen. Kannst du ihn unter Druck setzen?“, loesung „Zieh den Läufer nach b5. Er greift den Springer an, der den Bauern auf e5 deckt.“
+    """
+
     static let report = style + """
 
 
@@ -98,6 +124,8 @@ enum Prompts {
     static let messageSchema = object(["text": text, "arrows": arrows, "marks": marks])
 
     static let hintSchema = object(["idee": text, "loesung": text])
+    static let mistakeTalkSchema = object(["ursache": text, "besser": text, "einwand": text])
+    static let hintTalkSchema = object(["idee": text, "loesung": text, "einwand": text])
     static let textSchema = object(["text": text])
     /// Ohne Zeichnungen: Die kennt die App aus den Engine-Varianten genauer.
     static let reportSchema = object([

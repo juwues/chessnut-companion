@@ -4,7 +4,7 @@ import EngineKit
 import Foundation
 
 /// Der Coach mit Sprachmodell, gleich über welchen Zugang: Er stellt die Fakten zusammen und rechnet die Antworten nach.
-struct ModelCoach: ChessCoach {
+struct ModelCoach: ChessCoach, CoachBriefer {
     let model: any LanguageModel
     let analyzer: any PositionAnalyzer
     private let limit = SearchLimit(moveTimeMilliseconds: 500)
@@ -44,18 +44,74 @@ struct ModelCoach: ChessCoach {
         return CoachMessage(text: draft.text)
     }
 
+    // MARK: - Ganzes Gespräch
+
+    func briefing(on mistake: MoveFacts, playerElo: Int) async throws -> CoachBriefing {
+        struct Draft: Decodable { var ursache, besser, einwand: String }
+        try requireAccess()
+        var result = CoachBriefing(mistake)
+        guard let best = mistake.best.first, best != mistake.move else { return result }
+        var facts = FactPack(player: mistake.side, playerElo: playerElo)
+        facts.addPosition(mistake.after)
+        facts.addMistake(mistake, keepsSecret: false)
+        let objection = await Objection.find(against: best, worth: mistake.scoreBefore, in: mistake.before, analyzer, GameReviewer.defaultLimit)
+        if let objection { facts.addObjection(objection) }
+        let draft: Draft = try await ask(.mistakeTalk, facts.text)
+
+        let checker = Checker(facts)
+        var rejected = checker.errors(in: draft.ursache)
+        if CoachText.sentences(draft.ursache).contains(where: { CoachText.givesAway($0, best, in: mistake.before) }) { rejected.append("Die Ursache verrät den besseren Zug.") }
+        if rejected.isEmpty { result.problem?.text = draft.ursache }
+        result.rejected += rejected
+        result.accept(draft.besser, naming: best, in: mistake.before, checker.errors(in: draft.besser))
+        if let objection { result.answer(objection, draft.einwand, checker.errors(in: draft.einwand)) }
+        return result
+    }
+
+    func briefing(for game: ChessGame, evaluation: PositionEvaluation, playerElo: Int) async throws -> CoachBriefing {
+        struct Draft: Decodable { var idee, loesung, einwand: String }
+        try requireAccess()
+        guard let line = evaluation.best, let best = line.pv.first.flatMap(ChessMove.init(uci:)), let position = ChessGame(fen: game.fen) else { throw CoachError.unusableAnswer }
+        var result = CoachBriefing(for: game, evaluation: evaluation)
+        var facts = FactPack(player: game.sideToMove, playerElo: playerElo)
+        facts.addPosition(game)
+        if let last = game.lastMove { facts.addLastMove(last) }
+        // Gleichzeitig gerechnet, beides hält die Anfrage auf.
+        async let found = Objection.find(against: best, worth: line.score, in: position, analyzer, GameReviewer.defaultLimit)
+        await addThreat(to: &facts, in: game)
+        facts.addCandidates(evaluation, in: game)
+        let objection = await found
+        if let objection { facts.addObjection(objection) }
+        let question = LocalCoach.hints(for: game, evaluation: evaluation).set.question.text
+        let draft: Draft = try await ask(.hintTalk, "\(facts.text)\n\nFrage an den Spieler: \(question)")
+
+        let checker = Checker(facts)
+        var rejected = checker.errors(in: draft.idee)
+        if MoveText.reveals(draft.idee, move: best, in: position) { rejected.append("Die Idee verrät den Zug.") }
+        if rejected.isEmpty { result.idea = CoachMessage(text: draft.idee) }
+        result.rejected += rejected
+        result.accept(draft.loesung, naming: best, in: position, checker.errors(in: draft.loesung))
+        if let objection { result.answer(objection, draft.einwand, checker.errors(in: draft.einwand)) }
+        return result
+    }
+
     /// Hält das Modell an den Fakten: keine Kürzel, nur Felder aus den Fakten und keine Figur, wo keine steht.
     private struct Checker {
         private let known: Set<Square>
-        private let claims: Claims
+        private let facts: FactPack
 
         init(_ facts: FactPack) {
             known = MoveText.squares(in: facts.text)
-            claims = Claims(facts.positions, player: facts.player)
+            self.facts = facts
         }
 
-        func accepts(_ text: String) -> Bool {
-            CoachText.isComplete(text) && MoveText.tokens(in: text).isEmpty && MoveText.squares(in: text).isSubset(of: known) && claims.errors(in: text).isEmpty
+        func accepts(_ text: String) -> Bool { errors(in: text).isEmpty }
+
+        func errors(in text: String) -> [String] {
+            guard CoachText.isComplete(text) else { return ["Der Text ist leer oder bricht ab."] }
+            return MoveText.tokens(in: text).map { "Kürzel „\($0)“." }
+                + MoveText.squares(in: text).subtracting(known).map(\.name).sorted().map { "Das Feld \($0) kommt in den Fakten nicht vor." }
+                + facts.errors(in: text)
         }
     }
 
@@ -201,5 +257,21 @@ struct ModelCoach: ChessCoach {
         var arrows: [Arrow]
         var marks: [Mark]
         var annotation: BoardAnnotation { ModelCoach.annotation(arrows, marks) }
+    }
+}
+
+private extension CoachBriefing {
+    mutating func accept(_ text: String, naming move: ChessMove, in game: ChessGame, _ errors: [String]) {
+        let errors = errors + (MoveText.names(move, in: text, of: game) ? [] : ["Der bessere Zug fehlt."])
+        if errors.isEmpty { better.text = text }
+        rejected += errors
+    }
+
+    mutating func answer(_ found: Objection, _ text: String, _ errors: [String]) {
+        rejected += errors
+        guard errors.isEmpty, let capture = found.position.lastMove?.move, let next = found.line.pv.first.flatMap(ChessMove.init(uci:)) else { return }
+        objection = CoachMessage(text: text, annotation: BoardAnnotation(arrows: [
+            .init(from: capture.from, to: capture.to, tone: .bad), .init(from: next.from, to: next.to, tone: .good),
+        ]))
     }
 }

@@ -7,12 +7,16 @@ import FoundationNetworking
 /// Was ein Sprachmodell für den Coach formuliert. Die Kennzeichen kennt auch die Funktion hinter dem Einladungscode.
 enum CoachTask: Sendable {
     case hints, mistake, report
+    /// Das ganze Gespräch in einer Anfrage. Die Funktion hinter dem Einladungscode kennt beide noch nicht.
+    case mistakeTalk, hintTalk
     case question(CoachQuestion)
 
     var name: String {
         switch self {
         case .hints: "hints"
         case .mistake: "mistake"
+        case .mistakeTalk: "mistakeTalk"
+        case .hintTalk: "hintTalk"
         case .report: "report"
         case .question(let question): question.rawValue
         }
@@ -22,6 +26,8 @@ enum CoachTask: Sendable {
         switch self {
         case .hints: Prompts.hints
         case .mistake: Prompts.mistake
+        case .mistakeTalk: Prompts.mistakeTalk
+        case .hintTalk: Prompts.hintTalk
         case .report: Prompts.report
         case .question(let question): Prompts.answer(to: question)
         }
@@ -31,6 +37,8 @@ enum CoachTask: Sendable {
         switch self {
         case .hints: Prompts.hintSchema
         case .mistake: Prompts.textSchema
+        case .mistakeTalk: Prompts.mistakeTalkSchema
+        case .hintTalk: Prompts.hintTalkSchema
         case .report: Prompts.reportSchema
         case .question: Prompts.messageSchema
         }
