@@ -32,6 +32,13 @@ import Testing
         }
     }
 
+    /// Sonst schnitte die Karte die Buchstaben an. Der Rahmen misst 14 von den 20 Punkten Rand.
+    @Test(arguments: [["e1"], ["e1", "e2"], ["e1", "g3"]]) func showsTheFrameBelowTheLastRank(squares: [String]) {
+        let window = BoardWindow(side: 320, inset: 20, height: 140, around: squares.map { Square($0)! }, bottom: .white)
+        #expect((20 + 320 + 14) * window.scale - window.shift <= 140)
+        #expect(squares.allSatisfy { shows(window, 140, $0) })
+    }
+
     @Test func shrinksForLongMoves() {
         let window = window(140, "d1", "d5")
         #expect(window.scale < 1)

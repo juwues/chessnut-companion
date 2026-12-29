@@ -11,7 +11,7 @@ final class MotionTests: UITestCase {
         sleep(1)
         openReview(app)
         app.buttons["Mit dem Coach besprechen"].tap()
-        let next = app.buttons["Nächstes Highlight"], back = app.buttons["Zurück"], card = app.buttons["karte"]
+        let next = app.buttons["Nächstes Highlight"], back = app.buttons["Voriges Highlight"], card = app.buttons["karte"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         for button in [next, next, back, card, next, back] {
             sleep(2)
@@ -28,7 +28,7 @@ final class MotionTests: UITestCase {
         if next.exists { next.tap(); sleep(2) }
         // Unter der Leiste gilt die Frage noch als antippbar, der Tipp träfe aber „Zum Abschluss“.
         if point.exists, point.frame.maxY < back.frame.minY {
-            for _ in 0..<3 where point.frame.maxX > app.frame.maxX { secondQuestion(app).swipeLeft() }
+            for _ in 0..<3 where point.frame.minX < 0 { secondQuestion(app).swipeRight() }
             point.tap()
             sleep(3)
         }

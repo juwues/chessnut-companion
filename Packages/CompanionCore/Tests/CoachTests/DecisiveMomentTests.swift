@@ -56,7 +56,7 @@ import Testing
     @Test func lostPieceFromBothSides() throws {
         let (game, review) = try lostQueen(.win(.black, .resignation))
         let moment = try #require(LocalCoach.decisiveMoment(of: game, review: review))
-        #expect(moment == DecisiveMoment(side: .white, event: .losesPiece(.queen), number: 3))
+        #expect(moment == DecisiveMoment(side: .white, event: .losesPiece(.queen), ply: 5, number: 3))
         #expect(moment.text(for: .white) == "Dame verloren in Zug 3")
         #expect(moment.text(for: .black) == "Dame gewonnen in Zug 3")
         #expect(moment.text(naming: "Weiß") == "Weiß verliert in Zug 3 die Dame")
@@ -72,7 +72,7 @@ import Testing
     @Test func pieceThatSurvivedIsNotLost() throws {
         let (game, review) = try played("e2e4 e7e5 d1h5 b8c6 h5e5 f8e7", [even, even, even, even, even, .centipawns(-800), .centipawns(-300)],
                                         best: [5: "Nxe5"], outcome: .win(.black, .resignation))
-        #expect(LocalCoach.decisiveMoment(of: game, review: review) == DecisiveMoment(side: .white, event: .turningPoint, number: 3))
+        #expect(LocalCoach.decisiveMoment(of: game, review: review) == DecisiveMoment(side: .white, event: .turningPoint, ply: 4, number: 3))
     }
 
     /// Dame gegen Dame, dabei fällt ein Läufer: Von der Dame darf keine Rede sein.

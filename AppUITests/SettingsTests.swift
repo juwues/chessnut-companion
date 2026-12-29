@@ -42,6 +42,27 @@ final class SettingsTests: UITestCase {
         shoot("14-gegen-stockfish")
     }
 
+    /// Der volle Wortlaut liegt der App bei, auch der lange zu ONNX Runtime.
+    func testLicenses() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Lizenzen")
+        XCTAssertTrue(app.staticTexts["Version, 0.1 (1)"].exists)
+        shoot("92-lizenzen")
+        for (part, text) in [("Diese App", "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007"), ("Maia-3", "GNU AFFERO GENERAL PUBLIC LICENSE Version 3, 19 November 2007"),
+                             ("Bestandteile von ONNX Runtime", "THIRD PARTY SOFTWARE NOTICES AND INFORMATION"), ("ChessKit", "MIT License")] {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", part)).firstMatch
+            reveal(row, in: app)
+            row.tap()
+            XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 5), part)
+            XCTAssertTrue(app.links["Quelltext ansehen"].exists || app.buttons["Quelltext ansehen"].exists, part)
+            shoot("93-lizenz-\(part)")
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["Lizenzen"].waitForExistence(timeout: 5))
+        }
+    }
+
     /// Mit Schlüssel zeigt die Coach-Seite nur die Verbindung und das Trennen, kein Modell zur Wahl.
     func testClaudeConnected() throws {
         let app = launch("-schluessel", "-hell")
