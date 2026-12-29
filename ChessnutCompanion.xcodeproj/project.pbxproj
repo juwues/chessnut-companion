@@ -134,6 +134,7 @@
 				B90248296684F4B9D9A7FA70 /* Resources */,
 				A07F9B4B87B6B9701683CCFC /* Engines */,
 				5D1C7A20E4B94F0A8C3E6102 /* Embed Foundation Extensions */,
+				A07F9B4B87B6B9701683CCFD /* Leeres Framework entfernen */,
 			);
 			buildRules = (
 			);
@@ -275,6 +276,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
 			shellScript = "\"$SRCROOT/scripts/embed-engines.sh\"\n";
+		};
+		A07F9B4B87B6B9701683CCFD /* Leeres Framework entfernen */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/onnxruntime.framework",
+			);
+			name = "Leeres Framework entfernen";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/scripts/drop-empty-framework.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
