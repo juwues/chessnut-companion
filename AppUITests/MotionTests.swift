@@ -95,7 +95,7 @@ final class MotionTests: UITestCase {
 
     /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt.
     func testBoardMotion() throws {
-        let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
+        var app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
         XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Weiterspielen").tap()
         let nudge = app.buttons["coach-meldung"]
@@ -106,6 +106,18 @@ final class MotionTests: UITestCase {
         sleep(3)
         button(app, "Weiter").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
+        sleep(3)
+
+        // Eröffnet der Gegner, kommt der Satz unter der Überschrift erst mit seinem Zug dazu.
+        app = launch("-boardMoves", "e7e5")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Deine Farbe").waitForExistence(timeout: 5))
+        button(app, "Deine Farbe").tap()
+        XCTAssertTrue(app.buttons["Schwarz"].waitForExistence(timeout: 5))
+        app.buttons["Schwarz"].tap()
+        button(app, "Partie starten").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
         sleep(3)
     }
 

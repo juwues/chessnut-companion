@@ -131,8 +131,11 @@ enum RaisedMaterial {
 extension View {
     /// Für einen Text, dessen Wortlaut wechselt, während sich ringsum etwas bewegt: Erst geht der alte, dann kommt der neue.
     /// Ohne das blendet iOS beide ineinander, und einen Moment lang ist keiner zu lesen.
-    func swaps(with value: some Hashable, alignment: Alignment = .leading) -> some View {
-        ZStack(alignment: alignment) { id(value).transition(.swap) }
+    /// `nil` heißt: gerade kein Text. Der Behälter bleibt dann leer stehen, denn käme er mit dem Text neu dazu, liefe der Übergang darin nicht.
+    func swaps(with value: (some Hashable)?, alignment: Alignment = .leading) -> some View {
+        ZStack(alignment: alignment) {
+            if let value { id(value).transition(.swap) }
+        }
     }
 
     func raised(_ material: RaisedMaterial, in shape: some InsettableShape) -> some View {

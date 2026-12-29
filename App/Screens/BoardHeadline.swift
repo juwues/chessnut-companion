@@ -41,13 +41,11 @@ struct BoardHeadline: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(isTask ? "brettanweisung" : "status")
                 .swaps(with: title)
-            if let detail {
-                Text(detail)
-                    .font(.title3)
-                    .foregroundStyle(Color.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .swaps(with: detail)
-            }
+            Text(detail ?? "")
+                .font(.title3)
+                .foregroundStyle(Color.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .swaps(with: detail)
         }
     }
 
