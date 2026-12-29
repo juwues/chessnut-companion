@@ -308,7 +308,7 @@ struct GameView: View {
             Button { isSearching.wrappedValue = true } label: {
                 Text("Zu physischem Brett wechseln")
                 Text("und dort weiterspielen")
-                Image(systemName: "checkerboard.rectangle")
+                Image(.physicalBoard)
             }
         }
     }
