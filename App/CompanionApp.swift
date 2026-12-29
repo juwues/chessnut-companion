@@ -72,7 +72,8 @@ struct RootView: View {
                         case .newGame(.twoPlayer): TwoPlayerGameView()
                         case .newGame(.online): OnlineGameView()
                         case .game:
-                            if let session = model.session { GameView(session: session).id(session.id) }
+                            // Bei einer Revanche bleibt der Bildschirm stehen, nur die Partie darauf ist eine andere.
+                            if let session = model.session { GameView(session: session) }
                         case .games: GamesView()
                         case .settings: SettingsView()
                         case .boardSettings: BoardSettingsView()

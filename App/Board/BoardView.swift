@@ -6,7 +6,7 @@ import SwiftUI
 extension View {
     /// Holzrahmen, das Aussehen jedes Bretts in der App. Um ein kleines Brett wird er mit ihm schmaler.
     func boardFrame(rim: CGFloat = BoardFrame.rim) -> some View {
-        padding(rim).background { BoardFrame(rim: rim) }
+        environment(\.boardRim, rim).padding(rim).background { BoardFrame(rim: rim) }
             // Verschiebt sich das Brett, dann als Ganzes. Sonst stünde eine Figur, die unterwegs dazukommt, schon am Ziel.
             // Die Größe hält `Resizing` zusammen, sie gibt diese Gruppe nicht weiter.
             .geometryGroup()
@@ -14,15 +14,21 @@ extension View {
 }
 
 struct BoardFrame: View {
-    static let rim: CGFloat = 10
+    /// Breit genug für die Koordinaten.
+    static let rim: CGFloat = 14
 
     var rim = BoardFrame.rim
 
+    @Environment(\.boardAngle) private var angle
+
+    /// Das Licht kommt immer von oben, auch wenn sich das Brett dreht.
+    private func edge(_ y: Double) -> UnitPoint { UnitPoint(x: 0.5 + y * sin(angle.radians), y: 0.5 + y * cos(angle.radians)) }
+
     var body: some View {
         RoundedRectangle(cornerRadius: rim + 8, style: .continuous)
-            .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: .top, endPoint: .bottom))
-            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
-            .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
+            .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: edge(-0.5), endPoint: edge(0.5)))
+            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: edge(-0.5), endPoint: .center), lineWidth: 1)
+            .shadow(color: .black.opacity(0.22), radius: 12, x: 6 * sin(angle.radians), y: 6 * cos(angle.radians))
     }
 }
 
@@ -34,9 +40,13 @@ struct BoardView: View {
     var checkedKing: Square?
     var lit: Set<Square> = []
     var annotation: BoardAnnotation = .none
+    /// Es ist immer dasselbe Brett: Für die nächste Partie gehen die Figuren darauf zurück auf ihre Plätze. Sonst blendet eine andere Stellung über.
+    var keepsPieces = false
     /// Legale Züge ab einem Feld. Leer heißt: hier darf nichts bewegt werden.
     var legalMoves: (Square) -> [ChessMove] = { _ in [] }
     var onMove: ((Square, Square) -> Void)?
+    /// Die Figuren stehen nach einem Wechsel der Stellung auf ihren Plätzen.
+    var onSettled: () -> Void = {}
 
     /// Das Brett sieht hell und dunkel gleich aus, daher keine der anpassbaren Farben.
     private static let checkRed = Color(red: 0xD9 / 255, green: 0x63 / 255, blue: 0x4F / 255)
@@ -46,6 +56,7 @@ struct BoardView: View {
     @State private var drag: (id: Int, from: Square, location: CGPoint)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isBoardOnPage) private var isOnPage
+    @Environment(\.isBoardTurned) private var isTurned
 
     private static let space = "brett"
 
@@ -53,6 +64,7 @@ struct BoardView: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height), cell = side / 8
             ZStack(alignment: .topLeading) {
+                Coordinates(bottom: bottom).modifier(Resizing(side: side, isClipped: false))
                 layers(cell).modifier(Resizing(side: side))
                 fields(cell)
             }
@@ -72,13 +84,17 @@ struct BoardView: View {
         .onChange(of: placement) { _, new in
             // Ein Zug gleitet, eine ganz andere Stellung blendet über.
             let isJump = tracker.isJump(to: new)
-            withAnimation(isJump ? .page : reduceMotion ? nil : .snappy(duration: 0.22)) { tracker.update(to: new) }
+            withAnimation(isJump ? .page : reduceMotion ? nil : .snappy(duration: 0.22)) {
+                tracker.update(to: new, keepsPieces: keepsPieces && !reduceMotion)
+            } completion: { onSettled() }
             if let selected, legalMoves(selected).isEmpty { self.selected = nil }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: placement)
     }
 
     // MARK: - Ebenen
+
+    /// Welche Seite in den eigenen Koordinaten unten liegt.
+    private var base: Side { isTurned ? .white : bottom }
 
     /// Alles Sichtbare. Die Größe kommt aus `boardSide`, `cell` zählt nur für den Finger.
     private func layers(_ cell: CGFloat) -> some View {
@@ -90,7 +106,7 @@ struct BoardView: View {
                 .animation(.page, value: lastMove)
                 .zIndex(0.5)
             pieces(cell)
-            ZStack(alignment: .topLeading) { AnnotationLayer(annotation: annotation, bottom: bottom).modifier(BoardLayer()).id(annotation).transition(.opacity) }
+            ZStack(alignment: .topLeading) { AnnotationLayer(annotation: annotation, bottom: base).modifier(BoardLayer()).id(annotation).transition(.opacity) }
                 .animation(.easeOut(duration: 0.2), value: annotation)
                 .allowsHitTesting(false)
                 .zIndex(3)
@@ -110,7 +126,6 @@ struct BoardView: View {
                                                                   center: rect.center, startRadius: cell * 0.1, endRadius: cell * 0.68))
                 }
                 if lit.contains(square) { drawLED(context, rect, cell) }
-                drawCoordinates(context, square, rect, cell)
             }
             for target in targets {
                 let rect = self.rect(target, cell)
@@ -143,19 +158,6 @@ struct BoardView: View {
         context.stroke(Path(roundedRect: rect.insetBy(dx: 1.25, dy: 1.25), cornerRadius: 3), with: .color(amber), lineWidth: 2.5)
     }
 
-    private func drawCoordinates(_ context: GraphicsContext, _ square: Square, _ rect: CGRect, _ cell: CGFloat) {
-        // Auf einem kleinen Brett lägen sie unter den Figuren. Dort sucht auch niemand ein Feld.
-        guard cell >= 24 else { return }
-        let ink = square.isLight ? Color(red: 0.36, green: 0.45, blue: 0.33) : Color(red: 0.95, green: 0.94, blue: 0.88)
-        let font = Font.system(size: max(8, cell * 0.2), weight: .semibold)
-        if square.file == (bottom == .white ? 0 : 7) {
-            context.draw(Text("\(square.rank + 1)").font(font).foregroundStyle(ink), at: CGPoint(x: rect.minX + 3, y: rect.minY + 2), anchor: .topLeading)
-        }
-        if square.rank == (bottom == .white ? 0 : 7) {
-            context.draw(Text(String(square.name.prefix(1))).font(font).foregroundStyle(ink), at: CGPoint(x: rect.maxX - 3, y: rect.maxY - 1), anchor: .bottomTrailing)
-        }
-    }
-
     private func pieces(_ cell: CGFloat) -> some View {
         ForEach(tracker.tokens) { token in
             let isDragged = drag?.id == token.id
@@ -163,6 +165,7 @@ struct BoardView: View {
             Image(token.piece.imageName)
                 .resizable()
                 .scaleEffect(isDragged ? 1.35 : 1)
+                .modifier(Upright())
                 .modifier(PiecePlace(center: finger.map { CGPoint(x: $0.x / cell, y: $0.y / cell) } ?? rect(token.square, 1).center))
                 // Über dem Grund: Verschwindende Figuren rutschen sonst darunter und sind sofort weg, statt auszublenden.
                 .zIndex(isDragged ? 2 : 1)
@@ -238,13 +241,13 @@ struct BoardView: View {
         onMove?(from, to)
     }
 
-    private func rect(_ square: Square, _ cell: CGFloat) -> CGRect { square.rect(cell: cell, bottom: bottom) }
+    private func rect(_ square: Square, _ cell: CGFloat) -> CGRect { square.rect(cell: cell, bottom: base) }
 
     private func square(at point: CGPoint, _ cell: CGFloat) -> Square? {
         guard point.x >= 0, point.y >= 0 else { return nil }
         let column = Int(point.x / cell), row = Int(point.y / cell)
         guard column < 8, row < 8 else { return nil }
-        return bottom == .white ? Square(file: column, rank: 7 - row) : Square(file: 7 - column, rank: row)
+        return base == .white ? Square(file: column, rank: 7 - row) : Square(file: 7 - column, rank: row)
     }
 }
 
@@ -253,6 +256,12 @@ extension EnvironmentValues {
     @Entry var isBoardOnPage = false
     /// Größe, die das Brett in diesem Moment hat, auch mitten in der Bewegung.
     @Entry fileprivate var boardSide: CGFloat = 0
+    /// Breite des Rahmens, 0 ohne.
+    @Entry fileprivate var boardRim: CGFloat = 0
+    /// Das Brett dreht sich als Ganzes, siehe `turns(with:)`. Darin liegt Weiß immer unten.
+    @Entry fileprivate var isBoardTurned = false
+    /// Wie weit es gerade gedreht ist.
+    @Entry fileprivate var boardAngle = Angle.zero
 }
 
 /// Hält alle Ebenen zusammen, während das Brett wächst oder schrumpft. SwiftUI bewegt sonst jede für sich zur neuen Größe,
@@ -260,6 +269,7 @@ extension EnvironmentValues {
 /// Über die Umgebung, weil nur sie auch Figuren und Pfeile erreicht, die gerade ausblenden. Deren Werte ändern sich sonst nicht mehr.
 private struct Resizing: ViewModifier, Animatable {
     var side: CGFloat
+    var isClipped = true
 
     nonisolated var animatableData: CGFloat {
         get { side }
@@ -270,7 +280,105 @@ private struct Resizing: ViewModifier, Animatable {
         content
             .environment(\.boardSide, side)
             .frame(width: side, height: side, alignment: .topLeading)
-            .clipShape(.rect(cornerRadius: 6))
+            // Die Koordinaten liegen außerhalb, im Rahmen.
+            .clipShape(RoundedRectangle(cornerRadius: 6).inset(by: isClipped ? 0 : -BoardFrame.rim))
+    }
+}
+
+extension View {
+    /// Dreht das Brett samt Rahmen auf die andere Seite, wie auf dem Tisch. Die Figuren bleiben dabei aufrecht.
+    func turns(with bottom: Side) -> some View { modifier(TurnsWithSide(bottom: bottom)) }
+}
+
+private struct TurnsWithSide: ViewModifier {
+    var bottom: Side
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let degrees: Double = bottom == .white ? 0 : 180
+        content
+            .environment(\.isBoardTurned, true)
+            .modifier(BoardAngle(degrees: degrees))
+            .modifier(TurnEffect(degrees: degrees))
+            .animation(reduceMotion ? nil : .turnOver, value: bottom)
+    }
+}
+
+/// Der Winkel geht über die Umgebung weiter, damit Figuren, Licht und Schatten in jedem Moment aufrecht bleiben.
+private struct BoardAngle: ViewModifier, Animatable {
+    var degrees: Double
+
+    nonisolated var animatableData: Double {
+        get { degrees }
+        set { degrees = newValue }
+    }
+
+    func body(content: Content) -> some View { content.environment(\.boardAngle, .degrees(degrees)) }
+}
+
+/// Neben `BoardAngle` statt darin: Eine Drehung in dessen Inhalt liefe dem Winkel der Figuren hinterher.
+private struct TurnEffect: GeometryEffect {
+    var degrees: Double
+
+    var animatableData: Double {
+        get { degrees }
+        set { degrees = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        // Übereck wäre es breiter als der Bildschirm. Zwischen 45 und 135 Grad bleibt es klein, sonst pumpte es.
+        let angle = Angle.degrees(degrees).radians, tilt = Angle.degrees(min(degrees, 180 - degrees, 45)).radians
+        let scale = 1 / (cos(tilt) + sin(tilt))
+        return ProjectionTransform(CGAffineTransform(translationX: size.width / 2, y: size.height / 2)
+            .rotated(by: angle).scaledBy(x: scale, y: scale).translatedBy(x: -size.width / 2, y: -size.height / 2))
+    }
+}
+
+/// Hält eine Figur aufrecht, während sich das Brett unter ihr dreht.
+private struct Upright: ViewModifier {
+    @Environment(\.boardAngle) private var angle
+
+    func body(content: Content) -> some View { content.rotationEffect(-angle) }
+}
+
+/// Zeilen und Linien im Holz, wie auf einem echten Brett. Auf den Feldern lägen sie unter den Figuren.
+private struct Coordinates: View {
+    var bottom: Side
+
+    @Environment(\.boardSide) private var side
+    @Environment(\.boardRim) private var rim
+    @Environment(\.boardAngle) private var angle
+    @Environment(\.isBoardTurned) private var isTurned
+
+    var body: some View {
+        // Um ein kleines Brett ist der Rahmen zu schmal, dort sucht auch niemand ein Feld.
+        if rim >= BoardFrame.rim {
+            // Dreht sich das Brett, fahren sie mit und wechseln auf halbem Weg die Seite. Dann sind sie gerade nicht zu sehen.
+            let isOver = cos(angle.radians) < 0, bottom = isTurned ? isOver ? Side.black : .white : bottom, angle = angle
+            Canvas { context, size in
+                func draw(_ text: String, at point: CGPoint) {
+                    var context = context
+                    context.translateBy(x: isOver ? size.width - point.x : point.x, y: isOver ? size.height - point.y : point.y)
+                    context.rotate(by: -angle)
+                    context.draw(Self.label(text), at: .zero)
+                }
+                for step in 0..<8 {
+                    let index = bottom == .white ? step : 7 - step, middle = rim + (CGFloat(step) + 0.5) * side / 8
+                    draw(String("abcdefgh".dropFirst(index).prefix(1)), at: CGPoint(x: middle, y: side + rim * 1.5))
+                    draw("\(index + 1)", at: CGPoint(x: rim / 2, y: side + 2 * rim - middle))
+                }
+            }
+            .frame(width: side + 2 * rim, height: side + 2 * rim)
+            .position(x: side / 2, y: side / 2)
+            .opacity(abs(cos(angle.radians)))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private nonisolated static func label(_ text: String) -> Text {
+        Text(text).font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(red: 0.95, green: 0.88, blue: 0.74).opacity(0.8))
     }
 }
 
