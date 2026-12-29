@@ -302,9 +302,10 @@ private struct KeyPosition: View {
 }
 
 extension View {
-    /// Deckender Grund für `AnyTransition.page`. Er reicht über den ganzen Schirm, auch wenn der neue Inhalt kürzer ist.
+    /// Deckender Grund für `AnyTransition.page`. Er reicht über den ganzen Schirm, auch wenn der neue Inhalt kürzer ist,
+    /// und bis an die Kanten, denn so weit rollen die Fragen.
     fileprivate func asSheet() -> some View {
-        background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical) }.compositingGroup()
+        background(alignment: .top) { Color.ground.containerRelativeFrame(.vertical).padding(.horizontal, -16) }.compositingGroup()
     }
 }
 
