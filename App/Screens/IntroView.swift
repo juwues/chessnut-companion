@@ -85,7 +85,11 @@ struct IntroView: View {
             Button {
                 if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
                     model.isShowingIntro = false
-                    model.startUsualGame()
+                    // Erst ist das Fenster fort, dann kommt die Partie herein. Sonst schiene sie durch seinen Text.
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.2))
+                        model.startUsualGame()
+                    }
                 }
             } label: {
                 SwitchingLabel(page.next != nil ? "Weiter" : "Jetzt spielen")
