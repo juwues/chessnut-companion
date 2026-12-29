@@ -95,7 +95,7 @@ public struct ReckoningCoach: Sendable {
             ledger.replaced = wrong.keys.sorted()
             return Talk(cause: desk.isTip ? "" : wrong["ursache"] == nil ? draft.ursache : fallback.ursache,
                         better: wrong["besser"] == nil ? draft.besser : fallback.besser,
-                        objection: desk.recaptures.isEmpty || wrong["einwand"] != nil ? fallback.einwand : draft.einwand, ledger: ledger)
+                        objection: desk.recapture == nil || wrong["einwand"] != nil ? fallback.einwand : draft.einwand, ledger: ledger)
         }
     }
 
@@ -157,8 +157,8 @@ private struct Desk {
     let start: ChessGame
     let best: ChessMove
     let isTip: Bool
-    /// Schlagzüge gegen die Figur, die der beste Zug scheinbar hergibt. Leer, wenn es nach keinem Verlust aussieht.
-    let recaptures: [ChessMove]
+    /// So schlägt der Gegner die Figur, die der beste Zug scheinbar hergibt. Fehlt, wenn es nach keinem Verlust aussieht.
+    let recapture: ChessMove?
     private var facts: FactPack
     private var known: Set<Square>
     private var tried: Set<[ChessMove]> = []
@@ -171,24 +171,29 @@ private struct Desk {
         self.facts = facts
         self.seesMate = seesMate
         known = MoveText.squares(in: facts.text)
-        recaptures = Self.recaptures(best, in: start)
+        recapture = Self.recapture(best, in: start)
     }
 
     static func isMate(_ score: Score) -> Bool { if case .mate = score { true } else { false } }
 
     /// Ein Tausch gegen Gleichwertiges oder einen Bauern Unterschied wirft keine Frage auf.
-    private static func recaptures(_ best: ChessMove, in start: ChessGame) -> [ChessMove] {
+    /// Können mehrere schlagen, fragt ein Spieler nach dem billigsten. Alle zusammen ergäben eine Antwort, der niemand folgen kann.
+    private static func recapture(_ best: ChessMove, in start: ChessGame) -> ChessMove? {
         let given = start.placement[best.from].map { Motif.value(best.promotion ?? $0.kind) } ?? 0
         let taken = start.placement[best.to].map { Motif.value($0.kind) } ?? 0
         var next = start
-        guard given - taken >= 2, (try? next.play(best)) != nil else { return [] }
-        return next.legalMoves.filter { $0.to == best.to }
+        guard given - taken >= 2, (try? next.play(best)) != nil else { return nil }
+        func price(_ move: ChessMove) -> Int {
+            // Der König hat keinen Tauschwert, nimmt aber als Letzter.
+            guard let piece = next.placement[move.from], piece.kind != .king else { return .max }
+            return Motif.value(piece.kind)
+        }
+        return next.legalMoves.filter { $0.to == best.to }.min { (price($0), $0.uci) < (price($1), $1.uci) }
     }
 
     var briefing: String {
-        guard !recaptures.isEmpty else { return facts.text }
-        let lines = recaptures.map { "\(best.uci), \($0.uci)" }
-        return "\(facts.text)\n\nNaheliegender Einwand: Der Gegner kann die Figur nach dem besten Zug schlagen, das sieht nach Verlust aus. Rechne nach: \(lines.joined(separator: " und "))"
+        guard let recapture else { return facts.text }
+        return "\(facts.text)\n\nNaheliegender Einwand: Der Gegner kann die Figur nach dem besten Zug schlagen, das sieht nach Verlust aus. Rechne nach: \(best.uci), \(recapture.uci)"
     }
 
     /// Die Züge oder, was daran nicht stimmt.
@@ -221,7 +226,7 @@ private struct Desk {
         var result: [String: [String]] = [:]
         for (field, text) in fields {
             if field == "ursache", isTip { continue }
-            if field == "einwand", recaptures.isEmpty { continue }
+            if field == "einwand", recapture == nil { continue }
             var errors: [String] = []
             if !CoachText.isComplete(text) {
                 errors.append(field == "einwand" ? "Der Einwand steht in den Fakten, beantworte ihn." : "Hier fehlt ein vollständiger Satz.")
@@ -235,7 +240,7 @@ private struct Desk {
                 errors.append("Den besseren Zug nennst du erst in besser.")
             case "besser" where !MoveText.names(best, in: text, of: start):
                 errors.append("Der beste Zug ist \(best.uci), nenn ihn mit Figur und Feld.")
-            case "einwand" where !recaptures.contains { tried.contains([best, $0]) }:
+            case "einwand" where !tried.contains([best, recapture].compactMap(\.self)):
                 errors.append("Rechne zuerst nach, was nach dem Zurückschlagen passiert.")
             default: break
             }

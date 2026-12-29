@@ -90,7 +90,7 @@ enum Prompts {
     """
 
     private static let objectionRule = """
-    - einwand: „Und wenn er zurückschlägt?“ in höchstens 2 Sätzen. Nur, wenn die Fakten einen naheliegenden Einwand nennen, sonst leer. Sag offen, was der Spieler dabei verliert, und dann, was er dafür bekommt: das Matt, die Figur oder deinen nächsten Zug mit Figur und Feld.
+    - einwand: „Und wenn er zurückschlägt?“ in höchstens 2 Sätzen. Nur, wenn die Fakten einen naheliegenden Einwand nennen, sonst leer. Beantworte genau dieses eine Zurückschlagen. Sag offen, was der Spieler dabei verliert, und dann das eine, was er dafür bekommt: das Matt, die Figur oder deinen nächsten Zug mit Figur und Feld. Andere Antworten des Gegners und spätere Tausche lässt du weg. Höchstens ein Nebensatz je Satz.
     """
 
     static let reckonedMistake = style + """

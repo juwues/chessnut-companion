@@ -77,6 +77,18 @@ private func talk(_ cause: String = cause, _ better: String = better, _ objectio
         #expect(await http.bodyText(0).contains("d2d8, a8d8"))
     }
 
+    /// Dame und Turm können auf d8 zurückschlagen. Gefragt wird nach dem billigeren, sonst mischt die Antwort zwei Varianten.
+    @Test func asksAboutOneRecaptureOnly() async throws {
+        let game = ChessGame(fen: "r2r2k1/4qppp/8/8/8/8/3Q1PPP/3R2K1 w - - 0 1")!
+        let evaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(0), pv: ["d2d8", "a8d8"], depth: 20)])
+        let http = FakeHTTP([talk("", "Schlag mit der Dame den Turm auf d8.", objection), talk("", "Schlag mit der Dame den Turm auf d8.", objection)])
+        let result = try await coach(http).tip(for: game, evaluation: evaluation, playerElo: 1200)
+        let body = await http.bodyText(0)
+        #expect(body.contains("d2d8, a8d8") && !body.contains("e7d8"))
+        // Nicht nachgerechnet, also keine Antwort darauf.
+        #expect(result.objection.isEmpty)
+    }
+
     @Test func explainsIllegalMoves() async throws {
         let http = FakeHTTP([calls([["d2d7", "d8d7", "a1a8"], ["Dxd8"], ["d2d8", "a8d8"]]), talk()])
         let result = try await coach(http).explain(facts(), playerElo: 1200)
