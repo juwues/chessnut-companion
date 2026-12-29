@@ -18,7 +18,8 @@ struct ShareGameView: View {
     /// Das Schlussbild als eigenes Bild. Es ist sofort da und bleibt, falls das Video nicht gelingt.
     @State private var picture: (url: URL, preview: Image)?
     /// Was den Film ändert. Dann entsteht das Video neu.
-    private struct Choice: Hashable { var stats: Bool, name: Bool }
+    private struct Choice: Hashable { var stats: Bool, name: Bool, attempt: Int }
+    @State private var attempt = 0
 
     init(record: GameRecord, pgn: String?) {
         self.record = record
@@ -33,7 +34,7 @@ struct ShareGameView: View {
             // Alles auf einen Blick: Der Film nimmt den Platz, den der Rest lässt. Gerollt wird nur, wenn er dabei zu klein würde.
             ViewThatFits(in: .vertical) {
                 VStack(spacing: 16) {
-                    player.frame(minHeight: 280, idealHeight: 280, maxHeight: .infinity)
+                    player.frame(minHeight: 280, idealHeight: 280)
                     options
                 }
                 .padding(.horizontal, 16)
@@ -60,26 +61,27 @@ struct ShareGameView: View {
                 }
             }
         }
-        .task(id: Choice(stats: showsStats, name: showsName)) { await makeVideo() }
+        .task(id: Choice(stats: showsStats, name: showsName, attempt: attempt)) { await makeVideo() }
         .onDisappear(perform: tidyUp)
     }
 
     @ViewBuilder private var player: some View { if let film { FilmPlayer(film: film) } }
 
     @ViewBuilder private var options: some View {
-        let hasStats = GameFilm.stats(of: record) != nil
-        if hasStats || record.remoteName != nil {
+        let hasStats = GameFilm.stats(of: record) != nil, canName = GameFilm.canNameOpponent(record)
+        if hasStats || canName {
             OptionList {
                 if hasStats { ToggleRow(title: "Genauigkeit und Fehler", isOn: $showsStats) }
-                if record.remoteName != nil { ToggleRow(title: "Name des Gegners", isOn: $showsName) }
+                if canName { ToggleRow(title: "Name des Gegners", isOn: $showsName) }
             }
         }
     }
 
     private var actions: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        // Schon vor den ganz großen Schriften: Auf dem kleinsten iPhone bricht „Video entsteht“ sonst um.
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return VStack(spacing: 12) {
-            if hasFailed { Text("Das Video ist nicht gelungen.").font(.footnote).foregroundStyle(Color.inkMuted) }
+            if hasFailed { Text(failure).font(.footnote).foregroundStyle(Color.inkMuted).multilineTextAlignment(.center) }
             layout {
                 shareVideo.buttonStyle(.primary)
                 sharePicture.buttonStyle(.secondary)
@@ -87,20 +89,30 @@ struct ShareGameView: View {
         }
     }
 
+    private var failure: String {
+        picture == nil ? "Video und Bild sind nicht gelungen." : "Das Video ist nicht gelungen. Das Bild kannst du teilen."
+    }
+
     @ViewBuilder private var shareVideo: some View {
         if let video {
-            ShareLink(item: video.url, preview: SharePreview(film?.title ?? "", image: video.still)) { Text("Video teilen") }
+            ShareLink(item: video.url, preview: SharePreview(film?.title ?? "", image: video.still)) { videoLabel("Video teilen") }
         } else if hasFailed {
-            Button("Noch einmal") { Task { await makeVideo() } }
+            Button { attempt += 1 } label: { videoLabel("Noch einmal") }.accessibilityLabel("Video noch einmal erstellen")
         } else {
-            // Zwei Zeilen, damit der Knopf beim Zählen und danach gleich groß bleibt.
-            Button {} label: {
-                VStack(spacing: 0) {
-                    Text("Video entsteht")
-                    Text("\(Int(progress * 100)) %").font(.footnote).monospacedDigit()
-                }
+            Button {} label: { videoLabel() }.disabled(true)
+        }
+    }
+
+    /// Ohne Text, wie weit das Video ist. Der Platz dafür bleibt danach frei, sonst schrumpfte der Knopf und der Film rückte nach.
+    private func videoLabel(_ text: String? = nil) -> some View {
+        ZStack {
+            VStack(spacing: 0) {
+                Text("Video entsteht")
+                Text("\(Int(progress * 100)) %").font(.footnote).monospacedDigit()
             }
-            .disabled(true)
+            .opacity(text == nil ? 1 : 0)
+            .accessibilityHidden(text != nil)
+            if let text { Text(text) }
         }
     }
 
@@ -124,6 +136,8 @@ struct ShareGameView: View {
             let exporter = try await FilmExporter(film: film)
             let name = "Schachpartie-\(UUID().uuidString.prefix(6))"
             let final = UIImage(cgImage: try await exporter.still(at: film.reel.duration))
+            // Wurde inzwischen umgeschaltet, darf dieses Bild das neue nicht ersetzen. Ebenso unten beim Video.
+            try Task.checkCancellation()
             if let data = final.jpegData(compressionQuality: 0.92) {
                 let url = URL.temporaryDirectory.appending(path: "\(name).jpg")
                 try data.write(to: url)
@@ -138,10 +152,13 @@ struct ShareGameView: View {
             print("Film: \(film.reel.duration) s lang, \((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) Byte, entstanden in \(took): 3D \(cost.scene), Text \(cost.text), Rest und Kodieren \(took - cost.scene - cost.text), \(url.path)")
             fflush(stdout)
             #endif
+            guard !Task.isCancelled else { return try FileManager.default.removeItem(at: url) }
             video = Video(url: url, still: Image(decorative: still, scale: 3))
-        } catch is CancellationError {
+            AccessibilityNotification.Announcement("Video ist fertig").post()
         } catch {
+            guard !Task.isCancelled else { return }
             hasFailed = true
+            AccessibilityNotification.Announcement(failure).post()
         }
     }
 }

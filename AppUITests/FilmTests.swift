@@ -34,6 +34,40 @@ final class FilmTests: UITestCase {
         openFilm(launch(["-wenige-bilder", "-hell", "-partie", line, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]), "film-hell-gross")
     }
 
+    /// Eine Partie über Lichess: beide Schalter, und jeder zeigt sofort, was er ändert.
+    @MainActor func testOptionsShowTheirEffect() throws {
+        let app = launch(["-wenige-bilder", "-film-online"])
+        XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 180))
+        checkFitsWithoutScrolling(app)
+        shoot("teilen-online")
+        // Angehalten bleibt der Film auf dem Schlussbild stehen, das der Schalter zeigt.
+        button(app, "Film der Partie").tap()
+        app.switches["Name des Gegners"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Film der Partie' AND label CONTAINS 'gegen anna_b'")).firstMatch.waitForExistence(timeout: 5))
+        sleep(3)
+        shoot("teilen-online-name")
+        // Ohne Zahlen ist die Fläche unter dem Ergebnis niedriger. Das neue Video zeigt, dass alles neu gebaut ist.
+        app.switches["Genauigkeit und Fehler"].tap()
+        sleep(3)
+        shoot("teilen-online-ohne-zahlen")
+        XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 180))
+    }
+
+    /// Das Video gelingt nicht: Das Bild bleibt, und man kann es noch einmal versuchen. Schrift so groß wie ohne Bedienungshilfen möglich.
+    @MainActor func testFailedVideoKeepsThePicture() throws {
+        let app = launch(["-wenige-bilder", "-film", "-film-scheitert", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        XCTAssertTrue(button(app, "Video entsteht").waitForExistence(timeout: 20))
+        let height = button(app, "Video entsteht").frame.height
+        shoot("teilen-entsteht-xxxl")
+        let again = app.buttons["Video noch einmal erstellen"]
+        XCTAssertTrue(again.waitForExistence(timeout: 180))
+        XCTAssertEqual(again.frame.height, height, accuracy: 1)
+        XCTAssertTrue(app.buttons["Bild teilen"].isEnabled)
+        shoot("teilen-gescheitert-xxxl")
+        again.tap()
+        XCTAssertTrue(button(app, "Video entsteht").waitForExistence(timeout: 5) || again.waitForExistence(timeout: 60))
+    }
+
     /// Film, Schalter und beide Knöpfe übereinander und ganz im Bild, die Knöpfe nebeneinander.
     @MainActor private func checkFitsWithoutScrolling(_ app: XCUIApplication) {
         let film = button(app, "Film der Partie").frame, video = app.buttons["Video teilen"].frame, picture = app.buttons["Bild teilen"].frame

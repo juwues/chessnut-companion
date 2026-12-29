@@ -93,6 +93,9 @@ public struct GameFilm: Sendable {
         return (side == .white ? review.accuracyWhite : review.accuracyBlack, review.count(.mistake, for: side) + review.count(.blunder, for: side))
     }
 
+    /// Ob der Name des Gegners im Film stehen kann. Bei Remis steht dort nur der Grund, zu zweit an einem Gerät stehen die Namen immer da.
+    public static func canNameOpponent(_ record: GameRecord) -> Bool { record.remoteName != nil && record.outcome?.winner != nil }
+
     /// Eine schwache Bilanz teilt niemand gern. Dann ist sie erst auf Wunsch dabei.
     public static func suggestsStats(for record: GameRecord) -> Bool { stats(of: record).map { $0.errors <= 2 } ?? false }
 

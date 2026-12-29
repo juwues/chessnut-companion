@@ -72,6 +72,7 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
         #expect(reel.frame(at: reel.settled).camera == peak && reel.frame(at: reel.settled).finale == 0)
         let end = reel.frame(at: reel.duration)
         #expect(abs(end.camera.turn - peak.turn) <= 5 && end.camera.tilt > peak.tilt && end.finale == MoveReel.finaleLength)
+        #expect(reel.frame(at: reel.still) == end && reel.duration - reel.still > 2)
     }
 
     @Test func matedKingFallsOntoFreeSquares() throws {
@@ -115,6 +116,17 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
             GameFilm.exists(for: GameRecord(opponent: nil, playerSide: .white, moves: line, outcome: outcome))
         }
         #expect(exists(.win(.white, .checkmate)) && !exists(nil) && !exists(.win(.white, .resignation), []))
+    }
+
+    /// Den Schalter für den Namen gibt es genau dann, wenn er den Film ändert.
+    @Test func namesTheOpponentOnlyWhereItShows() {
+        for outcome: GameOutcome in [.win(.white, .checkmate), .win(.black, .resignation), .draw(.agreement), .draw(.stalemate)] {
+            var record = GameRecord(online: OnlineGame(id: "x", opponentName: "anna_b"), playerSide: .white)
+            (record.moves, record.outcome) = (scholar, outcome)
+            let details = [false, true].map { GameFilm(record: record, showsStats: false, showsRemoteName: $0)?.detail }
+            #expect((details[0] != details[1]) == GameFilm.canNameOpponent(record))
+        }
+        #expect(!GameFilm.canNameOpponent(GameRecord(opponent: nil, playerSide: .white, names: PlayerNames(white: "Anna", black: "Ben"), moves: scholar, outcome: .win(.white, .checkmate))))
     }
 
     @Test func offeredAfterSpecialEndings() {
