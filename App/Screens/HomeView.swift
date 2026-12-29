@@ -55,8 +55,7 @@ struct HomeView: View {
             Image(systemName: "gearshape")
                 .font(.system(size: 19, weight: .medium))
                 .frame(width: 44, height: 44)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .contentShape(Circle())
+                .floating(in: .circle)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Einstellungen")

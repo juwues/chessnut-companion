@@ -206,10 +206,10 @@ private struct ToolLabel: View {
             icon.font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
             Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
         }
-        // Nur die Beschriftung wird blass. Verblasste das Glas mit, stünde der Text darunter lesbar im Knopf.
+        // Nur die Beschriftung wird blass. Verblasste die Fläche mit, stünde der Text darunter lesbar im Knopf.
         .opacity(isEnabled ? 1 : 0.4)
         .frame(maxWidth: .infinity, minHeight: 56)
-        .glassEffect(.regular.tint(Color.surface.opacity(0.8)).interactive(), in: .capsule)
+        .floating(in: .capsule, tint: Color.surface.opacity(0.8))
     }
 }
 

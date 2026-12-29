@@ -139,6 +139,9 @@ jobs:
           # film <Bereich> <Test> <Dateiname>
           film() {
             case " $AREAS " in *" alle "*|*" MotionTests "*|*" $1 "*) shift ;; *) return 0 ;; esac
+            # Beim Neuinstallieren beendet iOS eine übrige Live-Aktivität und startet dafür die App, ohne die Argumente des Tests. Der Start hier räumt sie vorher ab.
+            xcrun simctl launch --terminate-running-process "$DEVICE" io.github.juwues.chessnutcompanion -demo && sleep 3
+            xcrun simctl terminate "$DEVICE" io.github.juwues.chessnutcompanion || true
             xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/$2.mp4" & recorder=$!
             xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
               -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
