@@ -62,8 +62,8 @@ private struct BoardPicture: View {
                 .transition(.page)
         }
         .animation(.page, value: phase)
-        // Seine Ecken laufen spitz zu, es darf deshalb höher sein als die Fläche.
-        .frame(width: 320)
+        // Seine Ecken laufen spitz zu, es darf deshalb größer sein als die Fläche.
+        .frame(width: 390)
         .task(id: isActive) { if isActive { await play() } }
     }
 

@@ -48,11 +48,11 @@ struct IntroView: View {
     @ViewBuilder private func features(of page: IntroPage) -> some View {
         switch page {
         case .board:
-            FeatureRow("Gegnerzüge leuchten auf", "LEDs zeigen dir, welche Figur wohin zieht.") { FieldMark() }
-            FeatureRow("Jederzeit verbinden", "Auf der Startseite oder mitten in der Partie.", symbol: "dot.radiowaves.left.and.right")
+            FeatureRow("Gegnerzüge leuchten auf", "Das Brett zeigt dir mit LEDs, welche Figur wohin zieht.") { FieldMark() }
+            FeatureRow("Jederzeit verbinden", "Über die Startseite oder mitten in der laufenden Partie.", symbol: "dot.radiowaves.left.and.right")
             FeatureRow("Ohne App gespielt?", "Importiere die Partien später von deinem Brett.", symbol: "square.and.arrow.down")
         case .opponents:
-            FeatureRow("Du wählst die Stärke", "Über einen Regler, so fein, wie du magst.") { PieceTile(piece: Piece(.white, .knight), size: 44) }
+            FeatureRow("Du wählst die Stärke", "Stell sie mit einem Regler so ein, wie es dir Spaß macht.") { PieceTile(piece: Piece(.white, .knight), size: 44) }
             FeatureRow("Auf Wunsch menschlich", "Dann machen sie auch mal Fehler, wie Menschen sie machen.", symbol: "person.fill")
             FeatureRow("Sie wachsen mit dir", "Wird es zu leicht, schlägt der Coach dir einen stärkeren vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
@@ -60,7 +60,7 @@ struct IntroView: View {
             FeatureRow("Bespricht deine Partien", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
             FeatureRow("Erweiterte Intelligenz", "Mit KI erklärt er auch Kniffliges und beantwortet Fragen.", note: "Optional", symbol: "brain.fill")
         case .together:
-            FeatureRow("An einem Brett", "Auf dem Tisch oder direkt auf dem Bildschirm.", symbol: "person.2.fill")
+            FeatureRow("An einem Brett", "Auf dem Tisch oder, wenn keins da ist, auf dem Bildschirm.", symbol: "person.2.fill")
             FeatureRow("Mit Schachuhr", "Leg dein Gerät quer, und es wird zur großen Schachuhr.", symbol: "timer")
             FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.", symbol: "globe")
         case .setup: EmptyView()
@@ -188,7 +188,7 @@ private struct SetupPage: View {
         ScrollView {
             // So eng, dass die dritte Fläche auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
-                if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading) }
+                if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                 VStack(spacing: 12) {
                     level
                     engine

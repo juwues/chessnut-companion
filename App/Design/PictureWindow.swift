@@ -78,9 +78,9 @@ struct PicturePage<Picture: View, Content: View>: View {
     }
 
     private var explanation: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 20) {
             WindowMessage(title, text)
-            VStack(alignment: .leading, spacing: 14) { content }
+            VStack(alignment: .leading, spacing: 16) { content }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 440, alignment: .leading)
