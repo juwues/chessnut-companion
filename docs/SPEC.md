@@ -173,4 +173,4 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 ## 8. Oberfläche
 
-Siehe [DESIGN.md](DESIGN.md).
+Regeln für alle Bildschirme: [DESIGN.md](DESIGN.md). Bausteine, Bewegungen und jeder Bildschirm im Einzelnen: [UI.md](UI.md).

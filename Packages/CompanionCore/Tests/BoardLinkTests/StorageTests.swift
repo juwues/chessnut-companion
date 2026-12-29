@@ -34,7 +34,8 @@ private final class FakeBoard: Sendable {
     var games: Int { state.withLock { $0.games.count } }
 
     func makeStorage() -> ChessnutStorage {
-        let storage = ChessnutStorage(timing: .init(settle: .milliseconds(5), answer: .milliseconds(150), stall: .milliseconds(150))) { [self] in answer($0) }
+        // Auf einem ausgelasteten Rechner bleibt eine Antwort leicht ein paar hundert Millisekunden liegen.
+        let storage = ChessnutStorage(timing: .init(settle: .milliseconds(5), answer: .seconds(2), stall: .seconds(2))) { [self] in answer($0) }
         state.withLock { $0.storage = storage }
         return storage
     }

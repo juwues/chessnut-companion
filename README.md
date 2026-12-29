@@ -25,7 +25,7 @@ Trenne das Brett vorher von der Chessnut-App, es nimmt nur eine Verbindung an.
 
 ## Entwickeln
 
-- Anforderungen: [docs/SPEC.md](docs/SPEC.md), Gestaltung: [docs/DESIGN.md](docs/DESIGN.md), Hinweise für Agents: [CLAUDE.md](CLAUDE.md)
+- Anforderungen: [docs/SPEC.md](docs/SPEC.md), Gestaltung: [docs/DESIGN.md](docs/DESIGN.md), Oberfläche im Einzelnen: [docs/UI.md](docs/UI.md), Hinweise für Agents: [CLAUDE.md](CLAUDE.md)
 - Kern testen (macOS oder Linux): `swift test --package-path Packages/CompanionCore`
 - Engines testen (macOS): `scripts/fetch-engines.sh`, dann `ENGINE_ASSETS=$PWD/Engines swift test --package-path Packages/EngineAdapters`
 - Kennung, Name, Version und Quellcode-Stand: `Config/App.xcconfig`, eigene Werte in `Config/Local.xcconfig`. Wer die App weitergibt, setzt `SOURCE_REVISION` auf den genauen Commit
