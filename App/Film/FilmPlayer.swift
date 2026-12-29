@@ -40,7 +40,7 @@ struct FilmPlayer: View {
         .task {
             if reduceMotion { stoppedAt = 0 }
             guard let shapes = try? await TableScene.Shapes.load() else { return }
-            scene = TableScene(reel: film.reel, aspect: FilmCard.size.width / FilmCard.size.height, shapes: shapes, panel: FilmCard.panel)
+            scene = TableScene(reel: film.reel, aspect: FilmCard.size.width / FilmCard.size.height, shapes: shapes, panel: FilmCard.panel(for: film))
             start = .now
         }
     }

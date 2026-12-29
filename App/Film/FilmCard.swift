@@ -6,8 +6,14 @@ import SwiftUI
 /// Dieses letzte Bild wird auch als eigenes Bild geteilt.
 struct FilmCard: View {
     static let size = CGSize(width: 360, height: 450)
+    /// Zwischen Text und Rand der Fläche ist rundum gleich viel Platz, oben ab den Großbuchstaben, unten bis zur Grundlinie gemessen.
+    private static let inset = 21.0, margin = 14.0
+
     /// Die Fläche unter dem Ergebnis, in Anteilen des Bildes.
-    static let panel = CGRect(x: 14 / size.width, y: 258 / size.height, width: 332 / size.width, height: 178 / size.height)
+    static func panel(for film: GameFilm) -> CGRect {
+        let height = (film.facts.isEmpty ? 40 : 91) + 2 * inset
+        return CGRect(x: margin / size.width, y: 1 - (margin + height) / size.height, width: 1 - 2 * margin / size.width, height: height / size.height)
+    }
 
     /// Was gerade zu lesen ist. Gleiche Werte ergeben dasselbe Bild, das Video zeichnet es dann nur einmal.
     struct Moment: Hashable {
@@ -16,7 +22,10 @@ struct FilmCard: View {
         var opening: Int
         /// Die Zugnummer geht ganz, bevor das Ergebnis kommt.
         var counting: Int
-        var closing: Int
+        /// Das Ergebnis kommt nach der Fläche, Zeile für Zeile.
+        var title: Int
+        var detail: Int
+        var facts: Int
 
         init(film: GameFilm, time: Double) {
             let frame = film.reel.frame(at: time)
@@ -25,7 +34,9 @@ struct FilmCard: View {
             // Bleibt über den ersten Zügen stehen, denn zum Lesen braucht es länger als die Ruhe davor.
             opening = steps((min(2.2, film.reel.climax) - time) / 0.2)
             counting = opening > 0 ? 0 : steps(1 - (time - film.reel.settled - 0.35) / 0.2)
-            closing = steps(frame.finale / 0.5)
+            title = steps((frame.finale - 0.2) / 0.4)
+            detail = steps((frame.finale - 0.28) / 0.4)
+            facts = steps((frame.finale - 0.36) / 0.4)
         }
     }
 
@@ -46,13 +57,11 @@ struct FilmCard: View {
             .padding(.horizontal, 8)
             .padding(.bottom, 44)
             result
-                .opacity(min(share(moment.closing) * 2, 1))
-                .offset(y: 16 * pow(1 - share(moment.closing), 3))
         }
         .foregroundStyle(Self.ink)
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Self.margin)
         .frame(width: Self.size.width, height: Self.size.height)
         .environment(\.colorScheme, .dark)
         .environment(\.dynamicTypeSize, .large)
@@ -60,22 +69,25 @@ struct FilmCard: View {
 
     private var result: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(film.title).font(.system(size: 26, weight: .bold)).foregroundStyle(Self.ink)
-            Text(film.detail).font(.system(size: 14, weight: .medium)).padding(.top, 2)
-            HStack(spacing: 34) {
-                ForEach(film.facts, id: \.self) { fact in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(fact.value).font(.system(size: 20, weight: .bold)).monospacedDigit().foregroundStyle(Self.ink)
-                        Text(fact.label).font(.system(size: 11, weight: .medium))
+            Text(film.title).font(.system(size: 26, weight: .bold)).foregroundStyle(Self.ink).rising(share(moment.title))
+            Text(film.detail).font(.system(size: 14, weight: .medium)).padding(.top, 2).rising(share(moment.detail))
+            if !film.facts.isEmpty {
+                HStack(spacing: 34) {
+                    ForEach(film.facts, id: \.self) { fact in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(fact.value).font(.system(size: 20, weight: .bold)).monospacedDigit().foregroundStyle(Self.ink)
+                            Text(fact.label).font(.system(size: 11, weight: .medium))
+                        }
                     }
                 }
+                .padding(.top, 12)
+                .rising(share(moment.facts))
             }
-            .padding(.top, 12)
         }
         .foregroundStyle(Self.quietInk)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 21)
-        .padding(.bottom, 30)
+        .padding(.horizontal, Self.inset)
+        .padding(.bottom, Self.margin + Self.inset - 3)
     }
 
     private func share(_ steps: Int) -> Double { Double(steps) / 20 }
@@ -84,4 +96,11 @@ struct FilmCard: View {
     private static let quietInk = Color(red: 0xDF / 255, green: 0xE7 / 255, blue: 0xDC / 255)
 
     private static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ""
+}
+
+private extension View {
+    /// Kommt von unten an seinen Platz, erst schnell, dann ruhig.
+    func rising(_ progress: Double) -> some View {
+        opacity(min(progress * 1.5, 1)).offset(y: 14 * pow(1 - progress, 3))
+    }
 }

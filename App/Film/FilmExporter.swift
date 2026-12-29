@@ -22,7 +22,7 @@ import SwiftUI
 
     init(film: GameFilm) async throws {
         self.film = film
-        scene = TableScene(reel: film.reel, aspect: Self.size.width / Self.size.height, shapes: try await .load(), panel: FilmCard.panel)
+        scene = TableScene(reel: film.reel, aspect: Self.size.width / Self.size.height, shapes: try await .load(), panel: FilmCard.panel(for: film))
         renderer = try scene.makeRenderer()
         guard let device = MTLCreateSystemDefaultDevice() else { throw Failure.noGraphics }
         var cache: CVMetalTextureCache?

@@ -35,6 +35,17 @@ public struct GameFilm: Sendable {
         case .win(_, .checkmate), .win(_, .resignation): loser
         default: nil
         }
+        var facts: [Fact] = []
+        if let elo = record.opponent?.referenceElo { facts.append(Fact(value: "\(elo)", label: "Elo Computer")) }
+        if showsStats, let stats = Self.stats(of: record) {
+            facts.append(Fact(value: "\(Int(stats.accuracy.rounded())) %", label: "Genauigkeit"))
+            facts.append(Fact(value: "\(stats.errors)", label: "Fehler"))
+        }
+        self.facts = facts
+
+        // Ohne Eckdaten ist die Fläche für das Ergebnis niedriger. Damit das Brett trotzdem hineinragt, steht es tiefer.
+        var style = style
+        if facts.isEmpty { style.final.middle -= 0.2 }
         reel = MoveReel(game: game, bottom: record.playerSide, highlight: highlight, falls: falls, style: style)
 
         func name(_ side: Side) -> String {
@@ -73,14 +84,6 @@ public struct GameFilm: Sendable {
         case .draw(.agreement): "Auf Remis geeinigt"
         case .draw(.timeout): "Zeit um, aber zu wenig Figuren für ein Matt"
         }
-
-        var facts: [Fact] = []
-        if let elo = record.opponent?.referenceElo { facts.append(Fact(value: "\(elo)", label: "Elo Computer")) }
-        if showsStats, let stats = Self.stats(of: record) {
-            facts.append(Fact(value: "\(Int(stats.accuracy.rounded())) %", label: "Genauigkeit"))
-            facts.append(Fact(value: "\(stats.errors)", label: "Fehler"))
-        }
-        self.facts = facts
     }
 
     /// Eigene Genauigkeit und Zahl der Fehler. Fehlt ohne Auswertung und zu zweit, denn dort erzählt der Film von beiden.

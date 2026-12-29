@@ -16,8 +16,8 @@ import UIKit
     private var actors: [Int: (holder: Entity, model: ModelEntity, piece: Piece)] = [:]
     private var traces: [ModelEntity] = []
     private let glow: ModelEntity
-    /// Die Fläche für das Ergebnis im Schlussbild.
-    private var panel: ModelEntity?
+    /// Die Fläche für das Ergebnis im Schlussbild, ihr Platz und die Richtung zum Brett.
+    private var panel: (sheet: ModelEntity, place: SIMD3<Float>, back: SIMD3<Float>)?
     /// Breite durch Höhe des Bildes.
     private let aspect: Double
 
@@ -173,7 +173,8 @@ import UIKit
         root.components.set(ImageBasedLightComponent(source: .single(shapes.surroundings), intensityExponent: 0))
         root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: root))
         if let panel, let sheet = self.sheet(panel, seenFrom: reel.style.final) {
-            self.panel = sheet
+            let turn = Float(reel.style.final.turn * .pi / 180)
+            self.panel = (sheet, sheet.position, [-sin(turn), 0, -cos(turn)])
             root.addChild(sheet)
         }
     }
@@ -253,8 +254,7 @@ import UIKit
 
     func show(_ frame: MoveReel.Frame) {
         place(frame.camera)
-        panel?.isEnabled = frame.finale > 0
-        panel?.components.set(OpacityComponent(opacity: Float(min(frame.finale / 0.4, 1))))
+        slidePanel(frame.finale)
         for (trace, square) in zip(traces, [frame.lastMove?.from, frame.lastMove?.to]) {
             trace.isEnabled = square != nil
             if let square { (trace.position.x, trace.position.z) = Self.spot(Double(square.file), Double(square.rank)) }
@@ -266,6 +266,17 @@ import UIKit
         let present = Set(frame.actors.map(\.id))
         for (id, actor) in actors { actor.holder.isEnabled = present.contains(id) }
         for actor in frame.actors { place(actor) }
+    }
+
+    /// Die Fläche gleitet unter dem Brett hervor, anfangs schmaler als das Brett, damit sie nirgends zu früh herausschaut.
+    private func slidePanel(_ time: Double) {
+        guard let panel else { return }
+        panel.sheet.isEnabled = time > 0
+        // Schnell heran, eine Spur zu weit und zurück.
+        let rest = min(time / 0.55, 1) - 1, swing = 0.9, left = Float(-rest * rest * ((swing + 1) * rest + swing))
+        panel.sheet.position = panel.place + panel.back * (left * 3.4)
+        panel.sheet.scale = SIMD3(repeating: 1 - 0.45 * max(left, 0))
+        panel.sheet.components.set(OpacityComponent(opacity: Float(min(time / 0.15, 1))))
     }
 
     private func place(_ actor: MoveReel.Actor) {
