@@ -226,9 +226,10 @@ struct TwoPlayerGameView: View {
         VStack(alignment: .leading, spacing: 8) {
             OptionList {
                 BoardRow()
-                ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide, menuNote: "Gilt, wenn du einlädst") { $0.title }
+                ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide) { $0.title }
+                ChoiceRow(title: "Coach und Tipps", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
             }
-            Text("Coach und Tipps sind dabei aus, sonst hätte einer von euch einen Vorteil. Auswerten könnt ihr danach beide.")
+            Text("Wer einlädt, entscheidet über Farbe und Hilfe. Auswerten könnt ihr danach beide.")
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)

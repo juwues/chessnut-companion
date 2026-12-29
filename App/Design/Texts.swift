@@ -114,6 +114,19 @@ extension CoachAudience {
         case .partner: "Nur für \(name(ownSide.opposite))"
         }
     }
+
+    /// Für die Einladung, solange der andere noch keinen Namen hat.
+    var invitationTitle: String { title(ownSide: .white) { $0 == .white ? "dich" : "dein Gegenüber" } }
+
+    /// Beide sollen wissen, wer Hilfe hat, denn am anderen Gerät sieht man sie nicht. `nil`, wenn es keine gibt.
+    func note(partner: String?) -> String? {
+        switch self {
+        case .nobody: nil
+        case .both: "Ihr dürft beide Coach und Tipps verwenden."
+        case .own: "Nur du darfst Coach und Tipps verwenden."
+        case .partner: "Nur \(partner ?? "dein Gegenüber") darf Coach und Tipps verwenden."
+        }
+    }
 }
 
 extension ReadAloud {

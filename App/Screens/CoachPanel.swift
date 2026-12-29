@@ -114,6 +114,8 @@ struct CoachPanel: View {
             Button("Schließen") { session.closeTalk() }.buttonStyle(.quiet)
         case .mistake:
             Button("Zug zurücknehmen") { session.takeBack() }.buttonStyle(.compact)
+                // Am anderen Gerät muss der Gegner zustimmen, dafür braucht es ihn.
+                .disabled(session.remote.map { !$0.isConnected || $0.asked != nil } ?? false)
             Button("Weiter") { session.closeTalk() }.buttonStyle(.quiet)
         }
     }

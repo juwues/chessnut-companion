@@ -84,7 +84,7 @@ public final class GameSession: Identifiable {
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
-    /// `remote`: Verbindung zum Gegner am anderen Gerät. Computerhilfe gibt es dort nicht, deshalb bleiben `analyzer` und `coach` dann ungenutzt.
+    /// `remote`: Verbindung zum Gegner am anderen Gerät. Wo Computerhilfe nicht erlaubt ist, bleiben `analyzer` und `coach` ungenutzt.
     /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false }, board: BoardHub? = nil,
@@ -96,7 +96,7 @@ public final class GameSession: Identifiable {
         clock = record.clock ?? GameClock()
         self.opponent = opponent
         self.remote = remote
-        self.coach = record.mode.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience) } : nil
+        self.coach = record.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience) } : nil
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
         self.board = board
@@ -164,7 +164,12 @@ public final class GameSession: Identifiable {
         return true
     }
 
+    /// Am anderen Gerät muss der Gegner erst zustimmen.
     public func takeBack() {
+        if let remote {
+            coach?.end()
+            return remote.ask(for: .takeback)
+        }
         checkTime()
         guard canTakeBack else { return }
         thinking?.cancel()
@@ -234,6 +239,8 @@ public final class GameSession: Identifiable {
         game.undo(old.count - common)
         for move in new.dropFirst(common) { guard (try? game.play(move)) != nil else { break } }
         game.settle(snapshot.outcome(game))
+        // Zurückgenommen oder zu Ende: Worüber der Coach gerade spricht, gibt es nicht mehr.
+        if common < old.count || game.isOver { coach?.end() }
         if let clock = snapshot.clock { self.clock = clock }
         if snapshot.isAborted {
             phase = .aborted
@@ -397,7 +404,11 @@ public final class GameSession: Identifiable {
         }
         phase = .opponentThinking
         // Am anderen Gerät zieht ein Mensch, sein Zug kommt über die Verbindung.
-        guard mode == .computer else { return }
+        guard mode == .computer else {
+            // Auch hier hält der Coach niemanden auf.
+            if let before, isLiveCoachOn(record, before.sideToMove) { coach?.comment(from: before, to: game) }
+            return
+        }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
         guard let before, isLiveCoachOn(record, before.sideToMove) else { return letOpponentMove(notBefore: earliest) }

@@ -262,10 +262,17 @@ struct NearbyPanel: View {
     @State private var isGoingOn = false
 
     /// Ob hier etwas steht.
-    static func hasNews(of nearby: NearbyPlay, isAway: Bool, isEnded: Bool) -> Bool {
+    static func hasNews(of nearby: NearbyPlay, in session: GameSession, isAway: Bool) -> Bool {
         if nearby.problem != nil { return true }
-        if nearby.isConnected { return nearby.offer != nil || nearby.asked != nil }
-        return isAway && (!isEnded || !nearby.isDelivered)
+        if nearby.isConnected { return nearby.offer != nil || nearby.asked != nil || helpNote(for: nearby, in: session) != nil }
+        return isAway && (!session.isEnded || !nearby.isDelivered)
+    }
+
+    /// Wer Hilfe hat, steht bis zum ersten eigenen Zug da.
+    static func helpNote(for nearby: NearbyPlay, in session: GameSession) -> String? {
+        guard nearby.isConnected, nearby.offer == nil, nearby.asked == nil, session.talk == nil, !session.isEnded,
+              !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
+        return nearby.nearbyGame.help.note(partner: nearby.partnerName)
     }
 
     var body: some View {
@@ -275,6 +282,7 @@ struct NearbyPanel: View {
                 if problem == .notAllowed { SettingsButton() }
             } else if nearby.isConnected {
                 RemoteOffers(remote: nearby, name: name)
+                if let note = Self.helpNote(for: nearby, in: session) { RemoteNote(text: note) }
             } else if isAway, !session.isEnded {
                 RemoteQuestion(text: "Nicht mit \(name) verbunden", note: "Es geht weiter, sobald ihr beide die App offen habt. Deinen nächsten Zug kannst du schon machen.") {
                     if !session.game.moves.isEmpty { Button("Hier zu zweit weiterspielen") { isGoingOn = true } }

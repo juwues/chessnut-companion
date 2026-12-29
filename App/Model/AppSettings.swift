@@ -84,6 +84,8 @@ final class AppSettings: Observable {
     /// Zu zweit an zwei iPhones, und die Farbe dessen, der dazu einlädt.
     @Setting("two.phones") var usesTwoPhones = false
     @Setting("two.invitingSide") var invitingSide = SideChoice.random
+    /// Wer dort Coach und Tipps verwenden darf. Anfangs niemand, denn der andere sieht sie nicht.
+    @Setting("two.phones.help") var helpAtTwoPhones = CoachAudience.nobody
     @Setting("game.pace") var opponentPace = OpponentPace.natural
     /// Schachuhr für neue Partien, `nil` ohne Limit.
     @Setting("game.timeControl") var timeControl: TimeControl? = nil

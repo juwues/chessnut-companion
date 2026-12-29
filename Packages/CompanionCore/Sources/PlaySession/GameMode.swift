@@ -10,8 +10,8 @@ enum GameMode: Sendable {
 
     /// Der Gegner sitzt an einem anderen Gerät, siehe `RemotePlay`.
     var isRemote: Bool { self == .nearby || self == .online }
-    /// Coach, Tipp und jede Engine-Suche. Lichess verbietet sie, und an zwei iPhones sähe nur einer die Hilfe.
-    var allowsHelp: Bool { !isRemote }
+    /// Coach, Tipp und jede Engine-Suche. Lichess verbietet sie, an zwei iPhones gilt dazu `NearbyGame.help`.
+    var allowsHelp: Bool { self != .online }
     /// Mit dem Gegner an einem anderen Gerät braucht das Zurücknehmen dessen Zustimmung, siehe `RemotePlay.ask`.
     var allowsTakeBack: Bool { !isRemote }
     var allowsHandover: Bool { !isRemote }
@@ -26,4 +26,6 @@ enum GameMode: Sendable {
 extension GameRecord {
     /// Kann sich durch eine Übergabe mitten in der Partie ändern.
     var mode: GameMode { online != nil ? .online : nearby != nil ? .nearby : isTwoPlayer ? .shared : .computer }
+    /// Coach und Tipps an diesem Gerät.
+    var allowsHelp: Bool { mode.allowsHelp && nearby.map { $0.help.includes($0.side, ownSide: $0.side) } != false }
 }

@@ -147,7 +147,7 @@ struct GameView: View {
     /// Zugfolge schon verschoben ist, dann blitzte sie noch einmal unter den Werkzeugen auf.
     private var isRemoteTalking: Bool {
         if let online = session.online { return OnlinePanel.hasNews(of: online) }
-        if let nearby = session.nearby { return NearbyPanel.hasNews(of: nearby, isAway: isPartnerAway, isEnded: session.isEnded) }
+        if let nearby = session.nearby { return NearbyPanel.hasNews(of: nearby, in: session, isAway: isPartnerAway) }
         return false
     }
     /// Am echten Brett zeigt sie, was zu tun ist, nach dem Ende überall das Ergebnis.
@@ -165,7 +165,8 @@ struct GameView: View {
     private var takenHeight: CGFloat {
         // Der Coach nach der Partie schaut nur mit seinen ersten Zeilen hervor.
         if session.isEnded { return headlineHeight + nextStepsHeight + 32 + (hasAfterword ? 80 : 0) }
-        let below = session.talk != nil ? coachHeight : model.isAtBoard ? belowHeight : max(64, remoteHeight)
+        // Am anderen Gerät kann der Gegner etwas vorschlagen, während der Coach spricht.
+        let below = session.talk != nil ? coachHeight + (isRemoteTalking ? remoteHeight + 12 : 0) : model.isAtBoard ? belowHeight : max(64, remoteHeight)
         // 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach, mit Überschrift darüber einer mehr.
         return headlineHeight + (showsPlayers ? 2 * rowHeight : 0) + (model.isAtBoard && showsPlayers ? 44 : 36) + below
     }
@@ -254,7 +255,7 @@ struct GameView: View {
                 Menu {
                     // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen, in der Auswahl für zwei auch noch gesperrt.
                     Group {
-                        if !session.isEnded, session.remote == nil {
+                        if !session.isEnded, session.remote == nil || session.hasCoach {
                             if session.isTwoPlayer {
                                 Picker("Live-Coach", selection: coachForTwo) {
                                     ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
@@ -269,7 +270,7 @@ struct GameView: View {
                     if !session.isEnded { boardSwitch }
                     if session.canHandOver { handover }
                     if let remote = session.remote, canAskForTakeBack {
-                        Button { remote.ask(for: .takeback) } label: {
+                        Button { session.takeBack() } label: {
                             Text("Zug zurücknehmen")
                             Text("Dein Gegner muss zustimmen")
                             Image(systemName: "arrow.uturn.backward")
@@ -453,7 +454,7 @@ struct GameView: View {
     /// Wer schon gezogen hat, ist in der Partie und braucht keine Erinnerung mehr.
     private var reminder: Resolution? {
         guard !session.isTwoPlayer, !session.record.startsFromPosition, !showsClockHint,
-              !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
+              session.nearby.flatMap({ NearbyPanel.helpNote(for: $0, in: session) }) == nil, !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
         return model.progress.resolution()
     }
 

@@ -64,6 +64,65 @@ final class NearbyTests: UITestCase {
         shoot("115-revanche")
     }
 
+    /// Wer einlädt, erlaubt Coach und Tipps für beide. Nach der Meldung des Coachs muss der andere dem Zurücknehmen zustimmen.
+    func testHelpForBoth() throws {
+        let app = launch("-mitspieler")
+        openTwoPhones(app)
+        button(app, "Deine Farbe").tap()
+        XCTAssertTrue(app.buttons["Weiß"].waitForExistence(timeout: 5))
+        app.buttons["Weiß"].tap()
+        XCTAssertTrue(app.buttons["Coach und Tipps, Aus"].waitForExistence(timeout: 5))
+        app.buttons["Coach und Tipps, Aus"].tap()
+        XCTAssertTrue(app.buttons["Für beide"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("122-hilfe-auswahl")
+        app.buttons["Für beide"].tap()
+        XCTAssertTrue(app.buttons["Coach und Tipps, Für beide"].waitForExistence(timeout: 5))
+        button(app, "Einladen").tap()
+
+        waitForStatus(app, "Dein Zug", timeout: 20)
+        let note = app.staticTexts["Ihr dürft beide Coach und Tipps verwenden."]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Tipp").exists)
+        sleep(1)
+        shoot("123-hilfe-erlaubt")
+        XCTAssertLessThanOrEqual(note.frame.maxY, button(app, "Tipp").frame.minY)
+        button(app, "Mehr").tap()
+        XCTAssertTrue(app.buttons["Live-Coach"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("124-hilfe-mehr")
+        app.buttons["Live-Coach"].tap()
+        XCTAssertTrue(app.staticTexts["Live-Coach ausgeschaltet"].waitForExistence(timeout: 5))
+        button(app, "Mehr").tap()
+        app.buttons["Live-Coach"].tap()
+
+        play(app, "e2", "e4", "weißer Bauer")
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        button(app, "Tipp").tap()
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
+        sleep(1)
+        shoot("125-hilfe-tipp")
+
+        // Der Läufer geht verloren, der andere hat aber schon weitergespielt.
+        play(app, "f1", "a6", "weißer Läufer")
+        waitForPiece(app, "c6", "schwarzer Springer", timeout: 10)
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        sleep(1)
+        shoot("126-hilfe-meldung")
+        nudge.tap()
+        XCTAssertTrue(button(app, "Zug zurücknehmen").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("127-hilfe-gespraech")
+        button(app, "Zug zurücknehmen").tap()
+        waitForPiece(app, "f1", "weißer Läufer", timeout: 10)
+        waitForPiece(app, "b8", "schwarzer Springer")
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        XCTAssertFalse(nudge.exists)
+    }
+
     /// Mit dem Code beitreten. Der andere ist eine Weile weg, der eigene Zug kommt danach an.
     func testJoinAndReconnect() throws {
         let app = launch("-mitspieler", "-abbruch")
@@ -86,6 +145,12 @@ final class NearbyTests: UITestCase {
     func testGoOnAtOnePhone() throws {
         let app = launch("-mitspieler", "-verlassen", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openTwoPhones(app)
+        let help = button(app, "Coach und Tipps")
+        reveal(help, in: app)
+        help.tap()
+        XCTAssertTrue(app.buttons["Nur für dein Gegenüber"].waitForExistence(timeout: 5))
+        app.buttons["Nur für dein Gegenüber"].tap()
+        XCTAssertTrue(app.buttons["Coach und Tipps, Nur für dein Gegenüber"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("118-hell-zwei-iphones")
         button(app, "Code scannen").tap()
@@ -98,6 +163,8 @@ final class NearbyTests: UITestCase {
         shoot("120-hell-einladen")
         // Die Farbe ist gelost, der andere geht nach seinem ersten Zug.
         XCTAssertTrue(app.staticTexts["status"].waitForExistence(timeout: 15))
+        shoot("120b-hell-hilfe-nur-anna")
+        XCTAssertFalse(button(app, "Tipp").exists)
         if app.staticTexts.matching(NSPredicate(format: "identifier == 'status' AND label == 'Dein Zug'")).firstMatch.waitForExistence(timeout: 3),
            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'feld-e4' AND label CONTAINS 'weißer Bauer'")).firstMatch.exists == false {
             play(app, "e2", "e4", "weißer Bauer")
