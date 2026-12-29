@@ -53,7 +53,7 @@ private struct ContinueGameView: View {
             .ignoresSafeArea(.keyboard)
             .navigationTitle("Ab hier weiterspielen")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
     }
 

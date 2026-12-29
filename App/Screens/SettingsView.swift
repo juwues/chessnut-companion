@@ -11,18 +11,20 @@ struct SettingsView: View {
         SettingsPage(title: "Einstellungen", titleSize: .large) {
             Section {
                 NavigationLink(value: Route.boardSettings) {
-                    LabeledContent("Physisches Brett") {
+                    LabeledContent {
                         if model.hub.state.isConnected { ConnectedLabel("Verbunden") } else { Text("Nicht verbunden") }
+                    } label: {
+                        SettingsLabel("Physisches Brett", icon: Image(.physicalBoard))
                     }
                 }
-                NavigationLink("Computer-Gegner", value: Route.opponentSettings)
-                NavigationLink("Coach", value: Route.coachSettings)
+                NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
+                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach", symbol: "text.bubble") }
             }
 
             Section {
-                Picker("Ansagen", selection: $settings.readAloud) {
+                Picker(selection: $settings.readAloud) {
                     ForEach(ReadAloud.all.choices, id: \.self) { Text($0.title()).tag($0) }
-                }
+                } label: { SettingsLabel("Ansagen", symbol: "speaker.wave.2") }
             } footer: {
                 SettingsNote("Sagt während der Partie die Züge deines Gegners und die Hinweise des Coachs an, auch wenn das iPhone auf stumm geschaltet ist.")
             }
@@ -30,12 +32,12 @@ struct SettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     if let name = model.lichess.name {
-                        SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)") {
+                        SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)", symbol: ChessPlatform.lichess.symbol) {
                             Button("Abmelden") { model.lichess.signOut() }.accessibilityLabel("Bei Lichess abmelden")
                         }
-                        ToggleRow(title: "Beendete Partien dort speichern", isOn: $settings.uploadsToLichess)
+                        SettingsToggle(title: "Beendete Partien dort speichern", symbol: "square.and.arrow.up", isOn: $settings.uploadsToLichess)
                     } else {
-                        SettingsEntry(title: "Lichess", detail: Explanation.lichess) {
+                        SettingsEntry(title: "Lichess", detail: Explanation.lichess, symbol: ChessPlatform.lichess.symbol) {
                             Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Anmelden") { model.signInToLichess() }
                                 .accessibilityLabel(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden")
                                 .disabled(model.lichess.isSigningIn)
@@ -44,24 +46,24 @@ struct SettingsView: View {
                     if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
                 }
                 if let name = model.chessCom.name {
-                    SettingsEntry(title: "Chess.com", detail: "Verbunden als \(name)") {
+                    SettingsEntry(title: "Chess.com", detail: "Verbunden als \(name)", symbol: ChessPlatform.chessCom.symbol) {
                         Button("Trennen") { model.chessCom.disconnect() }.accessibilityLabel("Chess.com trennen")
                     }
                 } else {
-                    SettingsEntry(title: "Chess.com", detail: Explanation.chessCom) {
+                    SettingsEntry(title: "Chess.com", detail: Explanation.chessCom, symbol: ChessPlatform.chessCom.symbol) {
                         Button("Verbinden") { model.showGames(from: .chessCom) }.accessibilityLabel("Chess.com verbinden")
                     }
                 }
             } header: { SettingsHeader("Schachplattformen") }
 
             Section {
-                Picker("Darstellung", selection: $settings.appearance) {
+                Picker(selection: $settings.appearance) {
                     ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                SettingsEntry(title: "Einführung") {
+                } label: { SettingsLabel("Darstellung", symbol: "circle.lefthalf.filled") }
+                SettingsEntry(title: "Einführung", symbol: "book") {
                     Button("Ansehen") { model.isShowingIntro = true }.accessibilityLabel("Einführung ansehen")
                 }
-                NavigationLink("Lizenzen") { LicensesView() }
+                NavigationLink { LicensesView() } label: { SettingsLabel("Lizenzen", symbol: "doc.text") }
             }
         }
     }
@@ -73,7 +75,16 @@ struct BoardSettingsView: View {
 
     var body: some View {
         @Bindable var settings = model.settings
+        let live = model.hub.state.isConnected ? model.hub.livePlacement : nil
         SettingsPage(title: "Physisches Brett") {
+            // Wie im Fenster, das es sucht: Farbe hat es erst verbunden, dann steht darauf, was wirklich darauf steht.
+            TableBoard(placement: live ?? .start)
+                .saturation(live == nil ? 0 : 1)
+                .frame(width: 240)
+                .frame(maxWidth: .infinity)
+                .animation(.page, value: live == nil)
+                .accessibilityHidden(true)
+        } content: {
             Section {
                 if model.hub.state.isConnected {
                     VStack(alignment: .leading, spacing: 8) {
@@ -92,9 +103,9 @@ struct BoardSettingsView: View {
             }
 
             Section {
-                ToggleRow(title: "Zielfelder leuchten lassen", detail: "Sobald du eine Figur anhebst", isOn: $settings.showsLegalTargets)
-                ToggleRow(title: "Gegnerzug blinken lassen", detail: "Bis du ihn auf dem Brett nachgezogen hast", isOn: $settings.blinksOpponentMove)
-                ToggleRow(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht oder beim Aufstellen übrig ist", isOn: $settings.playsBoardTones)
+                SettingsToggle(title: "Zielfelder leuchten lassen", detail: "Sobald du eine Figur anhebst", symbol: "target", isOn: $settings.showsLegalTargets)
+                SettingsToggle(title: "Gegnerzug blinken lassen", detail: "Bis du ihn auf dem Brett nachgezogen hast", symbol: "light.max", isOn: $settings.blinksOpponentMove)
+                SettingsToggle(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht oder beim Aufstellen übrig ist", symbol: "speaker.wave.2", isOn: $settings.playsBoardTones)
             }
         }
     }
@@ -158,12 +169,14 @@ struct CoachSettingsView: View {
         @Bindable var settings = model.settings
         let account = model.coachAccount
         SettingsPage(title: "Coach") {
-            Section { ToggleRow(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach) }
+            introduction(isLive: settings.liveCoach)
+        } content: {
+            Section { SettingsToggle(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach) }
 
             Section {
                 if let access = account.access {
                     VStack(alignment: .leading, spacing: 8) {
-                        SettingsEntry(title: access.title, detail: "Verbunden") { Button("Trennen", role: .destructive, action: disconnect) }
+                        SettingsEntry(title: access.title, detail: "Verbunden") { Button("Trennen", action: disconnect) }
                         if let problem { problemText(problem) }
                     }
                 } else {
@@ -195,6 +208,18 @@ struct CoachSettingsView: View {
         } message: {
             Text("Stellungen, Züge und Bewertungen deiner Partien und deine Spielstärke gehen dann an \(offered.recipient). Namen und Angaben zu deinem Gerät sind nicht dabei.")
         }
+    }
+
+    /// Er stellt sich selbst vor und macht vor, wie er sich in der Partie meldet. Der Schalter darunter ändert, was er sagt.
+    private func introduction(isLive: Bool) -> some View {
+        CoachBubble(style: .large, mood: isLive ? .pleased : .calm, title: isLive ? "Ich passe mit auf" : "Ich warte, bis du fragst", figure: 104) {
+            Text(isLive ? "Zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
+                : "Während der Partie melde ich mich nicht von selbst. Danach gehe ich sie gern mit dir durch.")
+                .fixedSize(horizontal: false, vertical: true)
+                .id(isLive)
+                .transition(.swap)
+        }
+        .animation(.page, value: isLive)
     }
 
     @ViewBuilder private var field: some View {
@@ -252,17 +277,72 @@ struct CoachSettingsView: View {
 }
 
 /// Gerüst jeder Einstellungsseite.
-private struct SettingsPage<Content: View>: View {
+private struct SettingsPage<Picture: View, Content: View>: View {
     var title: String
     var titleSize = NavigationBarItem.TitleDisplayMode.inline
+    /// Zeigt ohne eigene Fläche, worum es auf der Seite geht.
+    @ViewBuilder var picture: Picture
     @ViewBuilder var content: Content
 
     var body: some View {
-        Form { Group { content }.listRowBackground(Color.surface) }
+        Form {
+            if Picture.self != EmptyView.self {
+                Section { picture.foregroundStyle(Color.ink).listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)).listRowBackground(Color.clear) }
+            }
+            Group { content }.listRowBackground(Color.surface)
+        }
             .scrollContentBackground(.hidden)
             .screen()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(titleSize)
+    }
+}
+
+extension SettingsPage where Picture == EmptyView {
+    init(title: String, titleSize: NavigationBarItem.TitleDisplayMode = .inline, @ViewBuilder content: () -> Content) {
+        self.init(title: title, titleSize: titleSize, picture: { EmptyView() }, content: content)
+    }
+}
+
+/// Worum es in einer Zeile geht, davor ein leises Zeichen im Stil von `GameMark`. Die Texte aller Zeilen beginnen untereinander.
+private struct SettingsLabel: View {
+    var title: String
+    var detail: String?
+    var icon: Image?
+
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 28
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(_ title: String, detail: String? = nil, icon: Image?) {
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+    }
+
+    init(_ title: String, detail: String? = nil, symbol: String?) { self.init(title, detail: detail, icon: symbol.map { Image(systemName: $0) }) }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            // Bei sehr großer Schrift zählt die Breite für die Wörter.
+            if let icon, !typeSize.isAccessibilitySize {
+                icon.font(.system(size: size * 0.67)).foregroundStyle(Color.inkMuted).frame(width: size, height: size).accessibilityHidden(true)
+            }
+            RowLabel(title: title, detail: detail)
+        }
+    }
+}
+
+/// Schalter in einem Formular, das seinen Zeilen schon Abstand gibt.
+private struct SettingsToggle: View {
+    var title: String
+    var detail: String?
+    var symbol: String?
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) { SettingsLabel(title, detail: detail, symbol: symbol) }
+            .accessibilityLabel(title)
+            .accessibilityHint(detail ?? "")
     }
 }
 
@@ -292,6 +372,7 @@ private struct SettingsChoice<Value: Hashable>: View {
 private struct SettingsEntry<Action: View>: View {
     var title: String
     var detail: String?
+    var symbol: String?
     @ViewBuilder var action: Action
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -299,7 +380,7 @@ private struct SettingsEntry<Action: View>: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            RowLabel(title: title, detail: detail).frame(maxWidth: .infinity, alignment: .leading)
+            SettingsLabel(title, detail: detail, symbol: symbol).frame(maxWidth: .infinity, alignment: .leading)
             action.buttonStyle(.compact).fixedSize()
         }
     }

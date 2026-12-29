@@ -7,7 +7,7 @@ import SwiftUI
 struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .pressable(configuration.isPressed, true)
+            .pressable(configuration.isPressed)
     }
 }
 
@@ -20,9 +20,8 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .wideLabel()
-            .foregroundStyle(Color.ground)
-            .raised(.main, in: shape)
-            .pressable(configuration.isPressed, isEnabled)
+            .mainSurface(in: shape, isEnabled: isEnabled)
+            .pressable(configuration.isPressed)
             .opaqueInBar(shape)
     }
 }
@@ -37,7 +36,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .font(.headline)
             .wideLabel()
             .tinted(configuration.role, in: shape, isEnabled: isEnabled)
-            .pressable(configuration.isPressed, true)
+            .pressable(configuration.isPressed)
             .opaqueInBar(shape)
     }
 }
@@ -56,7 +55,7 @@ struct CompactButtonStyle: ButtonStyle {
             // Sichtbar 36 pt hoch, tippbar 44.
             .padding(.vertical, 4)
             .contentShape(Rectangle())
-            .pressable(configuration.isPressed, true)
+            .pressable(configuration.isPressed)
     }
 }
 
@@ -67,11 +66,18 @@ struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(configuration.role == .destructive ? Color.blunder : Color.action)
+            .foregroundStyle(!isEnabled ? Color.inkMuted : configuration.role == .destructive ? .blunder : .action)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
-            .pressable(configuration.isPressed, isEnabled)
+            .pressable(configuration.isPressed)
     }
+}
+
+/// Schließt ein Fenster oder eine Seite ohne „Zurück“: das runde X von iOS, immer oben links.
+struct CloseButton: View {
+    var action: () -> Void
+
+    var body: some View { Button("Schließen", systemImage: "xmark", role: .close, action: action).tint(Color.ink) }
 }
 
 extension ButtonStyle where Self == PrimaryButtonStyle { static var primary: PrimaryButtonStyle { .init() } }
@@ -122,11 +128,11 @@ extension View {
             .frame(maxWidth: .infinity, minHeight: 56)
     }
 
-    /// In einer Leiste läuft Inhalt unter dem Knopf durch. Er darf weder durch die zarte Tönung scheinen noch durch einen blassen, gesperrten Knopf.
+    /// In einer Leiste läuft Inhalt unter dem Knopf durch. Er darf nicht durch die zarte Tönung scheinen.
     fileprivate func opaqueInBar(_ shape: some Shape) -> some View { modifier(BarBase(shape: shape)) }
 
-    fileprivate func pressable(_ isPressed: Bool, _ isEnabled: Bool) -> some View {
-        opacity(isEnabled ? (isPressed ? 0.75 : 1) : 0.4)
+    fileprivate func pressable(_ isPressed: Bool) -> some View {
+        opacity(isPressed ? 0.75 : 1)
             .scaleEffect(isPressed ? 0.98 : 1)
             .animation(.spring(duration: 0.2), value: isPressed)
     }

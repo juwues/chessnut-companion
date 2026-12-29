@@ -47,9 +47,7 @@ struct ReviewOverviewView: View {
         .navigationBarBackButtonHidden(closes)
         .toolbar {
             if closes {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Schließen", systemImage: "xmark", role: .close) { model.path = [] }.tint(Color.ink)
-                }
+                ToolbarItem(placement: .topBarLeading) { CloseButton { model.path = [] } }
             }
         }
         .gameMenu(for: record)

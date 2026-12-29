@@ -89,16 +89,7 @@ struct MainBar: View {
             }
             .padding(9)
             .padding(.leading, piece == nil || typeSize.isAccessibilitySize ? 12 : 0)
-            .foregroundStyle(isEnabled ? Color.ground : .inkMuted)
-            .background {
-                // Gesperrt flach statt durchscheinend: Der Balken schwebt über dem Inhalt, und seine Unterzeile sagt, was noch fehlt.
-                if isEnabled {
-                    Color.clear.raised(.main, in: shape)
-                } else {
-                    shape.fill(Color.surface).strokeBorder(Color.hairline, lineWidth: 1)
-                }
-            }
-            .contentShape(shape)
+            .mainSurface(in: shape, isEnabled: isEnabled)
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
@@ -137,6 +128,19 @@ extension View {
                 .shadow(color: .black.opacity(material.shadow.opacity), radius: material.shadow.radius, y: material.shadow.y)
         }
         .contentShape(shape)
+    }
+
+    /// Hauptaktion. Gesperrt flach statt durchscheinend: Sie schwebt oft über dem Inhalt, und ihre Beschriftung sagt, was noch fehlt.
+    func mainSurface(in shape: some InsettableShape, isEnabled: Bool) -> some View {
+        foregroundStyle(isEnabled ? Color.ground : .inkMuted)
+            .background {
+                if isEnabled {
+                    Color.clear.raised(.main, in: shape)
+                } else {
+                    shape.fill(Color.surface).strokeBorder(Color.hairline, lineWidth: 1)
+                }
+            }
+            .contentShape(shape)
     }
 
     /// Fläche für Inhalte: flach, wie die Abschnitte in den Einstellungen. Tiefe bleibt der Hauptaktion und dem Coach.

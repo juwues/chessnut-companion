@@ -12,15 +12,58 @@ struct NewGameScreen<Content: View, Bar: View>: View {
     @ViewBuilder var bar: Bar
 
     var body: some View {
-        ScrollView { VStack(spacing: 16) { content }.padding(16) }
-            .screen()
-            .safeAreaBar(edge: .bottom) { VStack { bar }.padding(16).bottomBar() }
-            // Die Tastatur gehört zum Eingabefeld. Sonst schöbe sie die Hauptaktion direkt darunter.
-            .ignoresSafeArea(.keyboard)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+        GeometryReader { proxy in
+            ScrollView {
+                RoomyStack(height: proxy.size.height - 32) { content }.padding(16)
+            }
+            .environment(\.isRoomy, proxy.size.height > 620)
+        }
+        .screen()
+        .safeAreaBar(edge: .bottom) { VStack { bar }.padding(16).bottomBar() }
+        // Die Tastatur gehört zum Eingabefeld. Sonst schöbe sie die Hauptaktion direkt darunter.
+        .ignoresSafeArea(.keyboard)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+extension EnvironmentValues {
+    /// Auf großen iPhones ist Platz für größere Bilder.
+    @Entry var isRoomy = false
+}
+
+/// Stapel über die Höhe des Bildschirms. Auf dem kleinsten iPhone stehen die Teile so eng wie nötig, auf größeren rücken sie auseinander.
+/// Was dann noch frei ist, umgibt den Teil mit `TakesRest`. Ohne einen solchen bleibt es unten, damit beim Umschalten nichts verrutscht.
+private struct RoomyStack: Layout {
+    var height: CGFloat
+
+    private static let spacing: ClosedRange<CGFloat> = 16...36
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 0, height: max(height, heights(subviews, proposal.width).reduce(0, +) + gaps(subviews) * Self.spacing.lowerBound))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let heights = heights(subviews, bounds.width), gaps = gaps(subviews)
+        let free = bounds.height - heights.reduce(0, +)
+        let spacing = gaps > 0 ? min(max(free / gaps, Self.spacing.lowerBound), Self.spacing.upperBound) : 0
+        let rest = max(0, free - gaps * spacing)
+        var y = bounds.minY
+        for (subview, height) in zip(subviews, heights) {
+            let margin = subview[TakesRest.self] ? rest / 2 : 0
+            subview.place(at: CGPoint(x: bounds.midX, y: y + margin), anchor: .top, proposal: ProposedViewSize(width: bounds.width, height: height))
+            y += margin * 2 + height + spacing
+        }
+    }
+
+    private func gaps(_ subviews: Subviews) -> CGFloat { CGFloat(max(0, subviews.count - 1)) }
+
+    private func heights(_ subviews: Subviews, _ width: CGFloat?) -> [CGFloat] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+    }
+}
+
+private struct TakesRest: LayoutValueKey { static let defaultValue = false }
 
 /// Die eine Frage, um die es auf dem Bildschirm geht.
 struct NewGameQuestion<Content: View>: View {
@@ -87,9 +130,10 @@ struct ComputerGameView: View {
         NewGameScreen(title: "Gegen Computer") {
             VStack(spacing: 12) {
                 // Bei sehr großer Schrift oder zwei Knöpfen zählt der Platz für die Wörter.
-                if !typeSize.isAccessibilitySize, !offersPosition { PieceTile(piece: Piece((side ?? .white).opposite, .knight), size: 44).transition(.opacity) }
+                if !typeSize.isAccessibilitySize, !offersPosition { OpponentPiece(side: (side ?? .white).opposite).transition(.opacity) }
                 StrengthPicker(choice: $choice)
             }
+            .layoutValue(key: TakesRest.self, value: true)
             OptionList {
                 BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.allCases, selection: $settings.side) { $0.title } menuTitle: {
@@ -122,6 +166,13 @@ struct ComputerGameView: View {
         model.settings.opponentChoice.wish = choice.wish
         model.startGame(choice.config, side: side, timeControl: model.settings.timeControl, from: position)
     }
+}
+
+private struct OpponentPiece: View {
+    var side: Side
+    @Environment(\.isRoomy) private var isRoomy
+
+    var body: some View { PieceTile(piece: Piece(side, .knight), size: isRoomy ? 80 : 44) }
 }
 
 // MARK: - Zu zweit
@@ -237,14 +288,17 @@ private struct DeviceChoice: View {
     var showsPicture: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isRoomy) private var isRoomy
+
+    private var width: CGFloat { isRoomy ? 48 : 34 }
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            tile("Zusammen an diesem Gerät", usesTwo: false) { device { king(.black); king(.white) } }
+            tile("Zusammen an diesem Gerät", usesTwo: false) { DevicePicture(kings: [.black, .white], width: width) }
             tile("Jeder am eigenen Gerät", usesTwo: true) {
-                device { king(.white) }
-                device { king(.black) }
+                DevicePicture(kings: [.white], width: width)
+                DevicePicture(kings: [.black], width: width)
             }
         }
         // Beide gleich hoch, auch wenn ein Text eine Zeile mehr braucht.
@@ -263,14 +317,6 @@ private struct DeviceChoice: View {
             .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
         }
     }
-
-    private func device(@ViewBuilder kings: () -> some View) -> some View {
-        VStack(spacing: 2) { kings() }
-            .frame(width: 34, height: 56)
-            .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.inkMuted, lineWidth: 2) }
-    }
-
-    private func king(_ side: Side) -> some View { PieceTile(piece: Piece(side, .king), size: 22) }
 }
 
 private struct NameField: View {

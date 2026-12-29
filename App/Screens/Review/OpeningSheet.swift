@@ -35,7 +35,7 @@ struct OpeningSheet: View {
             .screen()
             .navigationTitle("Eröffnung")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .task { await play() }
     }
