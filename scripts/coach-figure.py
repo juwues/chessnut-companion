@@ -2,7 +2,7 @@
 """Rendert Jess, den Coach, als bewegte 3D-Figur für `CoachFigure`.
 
 Aufruf: pip install bpy numpy pillow pillow-heif scikit-image && scripts/coach-figure.py
-Rund 10 Minuten auf vier Kernen. Mit `--preview bild.png` entstehen nur die vier Mienen nebeneinander, zum Ansehen.
+Rund 10 Minuten auf vier Kernen. Mit `--preview bild.png` entstehen nur die vier Mienen und das Blinzeln nebeneinander, zum Ansehen.
 
 Jede Miene ist eine Haltung (`Pose`) desselben Modells. Alle Filme beginnen beim selben Bild mit geschlossenen Augen: So führt der
 Weg von jeder Miene in jede andere über ein Blinzeln, und vier Filme genügen für zwölf Übergänge. Ein fünfter lässt den Blick wandern.
@@ -52,7 +52,7 @@ MOODS = {
     "thinking": Pose(gaze_x=10, gaze_y=24, roll=-6, pitch=4, brow=0.05, brow_tilt=-0.5, smile=0.1, mouth_width=0.13, mouth_x=0.07,
                      ear=4, upper=0.30),
     "pleased": Pose(cheek=1, lower=0.80, upper=0.25, open=0.085, smile=0.8, mouth_width=0.29, pitch=6, ear=-6, brow=0.07),
-    "concerned": Pose(brow_tilt=1.0, brow=0.03, smile=-0.8, mouth_width=0.19, pitch=-5, ear=32, ear_out=28, gaze_x=-13, gaze_y=7,
+    "concerned": Pose(brow_tilt=1.0, brow=0.03, smile=-0.8, mouth_width=0.19, pitch=-5, ear=14, ear_out=44, gaze_x=-13, gaze_y=7,
                       upper=0.34, lower=0.1, lid_roll=17),
 }
 CLOSED = Pose(upper=1.13, lower=0.87, gaze_x=-8, gaze_y=0, smile=0.4, mouth_width=0.23, brow=-0.03, pitch=-2)
@@ -158,8 +158,8 @@ def ears(p, pose):
     q = (mirrored(p) - vec(0.2, -0.06, 0.4)) @ turn(pose.ear, 12 + pose.ear_out, -18)
     x, y, z = q[..., 0], q[..., 1], q[..., 2]
     t = np.clip((z + 0.05) / 0.56, 0, 1)
-    radius = 0.175 * np.sqrt(np.maximum(1 - t ** 2.2, 0)) * (0.75 + 1.2 * t * (1 - t)) + 0.012
-    outer = np.maximum((np.hypot(x, y / 0.72) - radius) * 0.75, np.maximum(z - 0.53, -0.12 - z))
+    radius = 0.175 * np.sqrt(np.maximum(1 - t ** 2.2, 0)) * (0.78 + 1.2 * t * (1 - t))
+    outer = np.maximum((np.hypot(x, y / 0.72) - radius) * 0.75, -0.12 - z)
     hollow = np.maximum((np.hypot(x, y - 0.1) - np.maximum(radius - 0.05, 0) * 0.95) * 0.75, np.maximum(z - 0.44, 0.03 - z))
     return outer, hollow
 
@@ -304,6 +304,16 @@ class Studio:
         rim = thing.modifiers.new("rim", "BEVEL")
         rim.width, rim.segments, rim.angle_limit = 0.012, 4, math.radians(50)
 
+    def lash_line(self, angle, matrix):
+        """Dunkle Linie, wo sich die Lider treffen. Ohne sie wirkt das geschlossene Auge wie eine glatte Kugel."""
+        a, radius = math.radians(angle), EYE_RADIUS * 1.015 + 0.026
+        points = [(math.cos(t) * radius, math.sin(t) * math.cos(a) * radius, math.sin(t) * math.sin(a) * radius)
+                  for t in np.linspace(0.12, 0.88, 17) * math.pi]
+        low, high = np.min(points, 0) - 0.04, np.max(points, 0) + 0.04
+        grid = lattice(low, high, 0.006)
+        d = np.min([cone(grid, a, b, 0.013, 0.013) for a, b in zip(points, points[1:])], 0)
+        self.surface(d, low, self.throat, matrix, 0.006)
+
     def eyebrow(self, side, pose, matrix):
         points = []
         for t in np.linspace(-1, 1, 9):
@@ -365,6 +375,8 @@ class Studio:
             lids = socket @ Matrix.Rotation(math.radians(side * pose.lid_roll), 4, "Y")
             self.lid(EYE_RADIUS * 1.015, 150, 95 - 95 * pose.upper, 0, lids)
             self.lid(EYE_RADIUS * 1.01, -150, -95 + 95 * pose.lower, -30 * pose.cheek, lids)
+            if pose.upper + pose.lower >= 2:
+                self.lash_line(95 - 95 * pose.upper, lids)
             self.eyebrow(side, pose, head)
 
     def photograph(self, pose, path):
@@ -422,7 +434,7 @@ def side_by_side(pictures):
 
 def main():
     if "--preview" in sys.argv:
-        side_by_side(render(list(MOODS.values()))).save(sys.argv[sys.argv.index("--preview") + 1])
+        side_by_side(render([*MOODS.values(), CLOSED])).save(sys.argv[sys.argv.index("--preview") + 1])
         return
     from pillow_heif import register_heif_opener
     register_heif_opener()

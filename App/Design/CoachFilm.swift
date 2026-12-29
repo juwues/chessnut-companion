@@ -44,7 +44,7 @@ struct CoachShot: Equatable, Sendable {
     /// Das letzte Bild, die fertige Miene.
     @MainActor static func rest(_ mood: CoachMood) -> CoachShot { CoachShot(film: mood.film, index: mood.film.frames.count - 1) }
 
-    /// Der Weg von hier in eine andere Miene: in vier Bildern die Augen zu, dann der Film der neuen. Ist es schon ihr Film, läuft er nur zu Ende.
+    /// Der Weg von hier in eine andere Miene: in drei Bildern die Augen zu, dann der Film der neuen. Ist es schon ihr Film, läuft er nur zu Ende.
     @MainActor func path(to mood: CoachMood) -> [CoachShot] {
         let film = mood.film, last = film.frames.count - 1
         guard self.film != film else { return index < last ? (index + 1...last).map { CoachShot(film: film, index: $0) } : [] }
@@ -53,7 +53,8 @@ struct CoachShot: Equatable, Sendable {
         if own == film { return stride(from: index - 1, through: 1, by: -1).map { CoachShot(film: .glance, index: $0) } + [.rest(mood)] }
         let from = self.film == .glance ? Int.max : index
         let closing = [5, 3, 1].filter { $0 < from }.map { CoachShot(film: own, index: $0) }
-        return closing + (0...max(last, 0)).map { CoachShot(film: film, index: $0) }
+        // Einen Takt länger zu, sonst nimmt man das Blinzeln kaum wahr.
+        return closing + [CoachShot(film: film, index: 0)] + (0...max(last, 0)).map { CoachShot(film: film, index: $0) }
     }
 }
 
