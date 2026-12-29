@@ -22,6 +22,8 @@ struct AnalysisView: View {
     @State private var graphHeight: CGFloat = 72
     /// Der Nutzer liest in der Zugtabelle. Dann bleibt sie stehen, auch wenn der Inhalt darüber höher oder niedriger wird.
     @State private var isBrowsing = false
+    /// Zeile der Zugtabelle, zu der es nach einem Schritt geht.
+    @State private var nextRow: MoveTable.Row?
     @State private var hasStarted = false
 
     init(session: ReviewSession) {
@@ -37,7 +39,13 @@ struct AnalysisView: View {
                 page(Stage(width: proxy.size.width, side: max(0, min(proxy.size.width - 32, proxy.size.height * share, 460))), height: proxy.size.height)
             }
             .coordinateSpace(.named(Stage.space))
-            .safeAreaBar(edge: .bottom, spacing: 0) { controls { follow(reader) } }
+            .safeAreaBar(edge: .bottom, spacing: 0) { controls(onStep: follow) }
+            .onChange(of: nextRow) { _, row in
+                guard let row else { return }
+                nextRow = nil
+                // Erst gleicht `hold` die neue Höhe darüber aus, sonst nähme es dieser Fahrt das Ziel.
+                afterLayout { withAnimation(.page) { reader.scrollTo(row, anchor: .center) } }
+            }
         }
         .screen()
         .navigationTitle("Analyse")
@@ -270,14 +278,9 @@ struct AnalysisView: View {
     }
 
     /// Wer beim Weiterblättern die Zugtabelle liest, behält dort den gezeigten Zug im Blick.
-    private func follow(_ reader: ScrollViewProxy) {
+    private func follow() {
         guard isBrowsing, session.ply > 0 else { return }
-        let row = MoveTable.Row(number: session.game.moves[session.ply - 1].number)
-        Task {
-            // Erst gleicht `hold` die neue Höhe darüber aus, sonst nähme es dieser Fahrt das Ziel.
-            try? await Task.sleep(for: .milliseconds(50))
-            withAnimation(.page) { reader.scrollTo(row, anchor: .center) }
-        }
+        nextRow = MoveTable.Row(number: session.game.moves[session.ply - 1].number)
     }
 
     /// Gleicht aus, was weiter oben höher oder niedriger geworden ist. Ohne Fahrt, sonst sähe man den Sprung.

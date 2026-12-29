@@ -9,10 +9,16 @@ public struct DecisiveMoment: Hashable, Sendable {
     /// Wessen Fehler es war.
     public var side: Side
     public var event: Event
+    /// Halbzug, mit dem es geschah: der Fehler selbst oder der Zug, der die Figur schlug. Die Stellung danach zeigt den Moment.
+    public var ply: Int
     /// Zugnummer, wie sie in der Partie steht.
     public var number: Int
 
-    public init(side: Side, event: Event, number: Int) { self.side = side; self.event = event; self.number = number }
+    public init(side: Side, event: Event, ply: Int, number: Int) { self.side = side; self.event = event; self.ply = ply; self.number = number }
+
+    fileprivate init(side: Side, event: Event, ply: Int, in game: ChessGame) {
+        self.init(side: side, event: event, ply: ply, number: game.moves[ply].number)
+    }
 
     /// Aus Sicht eines Spielers: „Dame verloren in Zug 12“
     public func text(for player: Side) -> String {
@@ -59,7 +65,7 @@ extension LocalCoach {
         case .missesPiece(let kind): .missesPiece(kind)
         default: .turningPoint
         }
-        return DecisiveMoment(side: first.side, event: event, number: game.moves[first.ply].number)
+        return DecisiveMoment(side: first.side, event: event, ply: first.ply, in: game)
     }
 
     /// Der Fehler, nach dem der Verlierer nie mehr zurückkam, und seine weiteren. Ohne Verlierer der größte der Partie.
@@ -80,7 +86,7 @@ extension LocalCoach {
     private static func visibleLoss(after error: ReviewedMove, in game: ChessGame) -> DecisiveMoment? {
         let ply = error.ply, side = error.side
         if game.outcome == .win(side.opposite, .checkmate), case .mate = error.scoreAfter, game.moves.count - ply <= 2 * Motif.longestMate + 1 {
-            return DecisiveMoment(side: side, event: .allowsMate, number: game.moves[ply].number)
+            return DecisiveMoment(side: side, event: .allowsMate, ply: ply, in: game)
         }
         let end = min(ply + reach + 1, game.moves.count)
         // Ein Schlagzug direkt davor gehört zum Tausch.
@@ -97,6 +103,6 @@ extension LocalCoach {
         // Dame gegen Dame ist kein Verlust der Dame.
         for kind in won { if let index = lost.firstIndex(where: { $0.kind == kind }) { lost.remove(at: index) } }
         guard let worst = lost.max(by: { Motif.value($0.kind) < Motif.value($1.kind) }), worst.kind != .pawn else { return nil }
-        return DecisiveMoment(side: side, event: .losesPiece(worst.kind), number: game.moves[worst.ply].number)
+        return DecisiveMoment(side: side, event: .losesPiece(worst.kind), ply: worst.ply, in: game)
     }
 }
