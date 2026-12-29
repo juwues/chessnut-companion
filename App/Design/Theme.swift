@@ -3,31 +3,6 @@ import Coach
 import Analysis
 import SwiftUI
 
-/// Werte aus docs/DESIGN.md.
-extension Color {
-    static let ground = Color("Ground")
-    static let surface = Color("Surface")
-    /// Hinter dem Brett, wenn der Text auf einer Karte darunter liegt.
-    static let stage = Color("Stage")
-    static let ink = Color("Ink")
-    static let inkMuted = Color("InkMuted")
-    static let hairline = Color("Hairline")
-
-    static let lightSquare = Color(red: 0xE9 / 255, green: 0xE4 / 255, blue: 0xD4 / 255)
-    static let darkSquare = Color(red: 0x7A / 255, green: 0x92 / 255, blue: 0x70 / 255)
-    /// Einstufungen, hell und dunkel als Text lesbar.
-    static let good = Color("Good")
-    static let mistake = Color("Mistake")
-    static let blunder = Color("Blunder")
-
-    /// Beschriftung von allem Tippbaren.
-    static let action = Color("Action")
-    /// Kräftige Linie, wo eine Markierung mindestens 3:1 braucht.
-    static let outline = Color("Outline")
-    /// Eingeschaltet oder ausgewählt. Weiße Schrift darauf ist lesbar.
-    static let active = Color("Active")
-}
-
 extension ShapeStyle where Self == LinearGradient {
     /// Spieltisch hinter den Bildern der Einführung. Wie das Brett hell und dunkel gleich.
     static var felt: LinearGradient {
@@ -50,10 +25,6 @@ extension AnyTransition {
     /// Für Inhalt ohne eigenen Grund an derselben Stelle, etwa zwei Texte: Erst geht der alte, dann kommt der neue.
     @MainActor static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.15)),
                                                           removal: .opacity.animation(.easeIn(duration: 0.12)))
-}
-
-extension Piece {
-    var imageName: String { (side == .white ? "w" : "b") + kind.rawValue.uppercased() }
 }
 
 extension MoveJudgement {
@@ -175,16 +146,6 @@ extension View {
 
     /// Leiste am unteren Rand, in `safeAreaBar`: durchsichtig wie die Kopfleiste. Die Unschärfe darunter kommt von `.screen()`.
     func bottomBar() -> some View { environment(\.isInBar, true) }
-
-    /// Feld eines Schachbretts als Unterlage für Figuren.
-    func boardSquare(_ radius: CGFloat = 12) -> some View {
-        background {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0x8B / 255, green: 0xA4 / 255, blue: 0x80 / 255), Color(red: 0x6F / 255, green: 0x87 / 255, blue: 0x65 / 255)],
-                                     startPoint: .top, endPoint: .bottom))
-                .strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
-        }
-    }
 
     func screen() -> some View {
         background(Color.ground.ignoresSafeArea())

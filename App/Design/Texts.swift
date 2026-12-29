@@ -59,11 +59,6 @@ extension GameInsight {
 }
 
 extension GameOutcome {
-    func title(for side: Side) -> String {
-        guard let winner else { return "Remis" }
-        return winner == side ? "Gewonnen" : "Verloren"
-    }
-
     /// Ohne Namen, für Partien aus dem Brettspeicher.
     var neutralTitle: String { winner.map { $0 == .white ? "Weiß gewinnt" : "Schwarz gewinnt" } ?? "Remis" }
 }

@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		A3D105555D5C960004E927FF /* CompanionCore in Frameworks */ = {isa = PBXBuildFile; productRef = B3662DE5ABF0E6AD5ACCD4D2 /* CompanionCore */; };
 		3767FA963973FD6B8D16D3A6 /* EngineAdapters in Frameworks */ = {isa = PBXBuildFile; productRef = 2E1AD260679EE3E39E5025D6 /* EngineAdapters */; };
+		5D1C7A20E4B94F0A8C3E6110 /* ChessDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 5D1C7A20E4B94F0A8C3E610F /* ChessDomain */; };
+		5D1C7A20E4B94F0A8C3E6111 /* CompanionLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5D1C7A20E4B94F0A8C3E6106 /* CompanionLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -19,18 +21,53 @@
 			remoteGlobalIDString = E855A13C2C860ABB41388A63;
 			remoteInfo = Companion;
 		};
+		5D1C7A20E4B94F0A8C3E610B = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5D1C7A20E4B94F0A8C3E6101;
+			remoteInfo = CompanionLiveActivity;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5D1C7A20E4B94F0A8C3E6102 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5D1C7A20E4B94F0A8C3E6111 /* CompanionLiveActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		64BFB4F7FE1095897FBF6BAC /* Companion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Companion.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		92A6E9ECF2F147E7E0D29A1D /* CompanionUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CompanionUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D5625BF67A80203125720276 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Config/Info.plist; sourceTree = "<group>"; };
 		7C1E4B90A2D35F68E0B94C17 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/App.xcconfig; sourceTree = "<group>"; };
+		5D1C7A20E4B94F0A8C3E6106 /* CompanionLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CompanionLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5D1C7A20E4B94F0A8C3E6112 /* LiveActivity-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "LiveActivity-Info.plist"; path = "Config/LiveActivity-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5D1C7A20E4B94F0A8C3E6109 = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+			);
+			target = 5D1C7A20E4B94F0A8C3E6101 /* CompanionLiveActivity */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		0FE3C73F02347A26360D82EF /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		0FE3C73F02347A26360D82EF /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (5D1C7A20E4B94F0A8C3E6109, ); path = App; sourceTree = "<group>"; };
 		96E7B4EE619EA35E09DD2E51 /* AppUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = AppUITests; sourceTree = "<group>"; };
+		5D1C7A20E4B94F0A8C3E6107 /* LiveActivity */ = {isa = PBXFileSystemSynchronizedRootGroup; path = LiveActivity; sourceTree = "<group>"; };
+		5D1C7A20E4B94F0A8C3E6108 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +87,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5D1C7A20E4B94F0A8C3E6104 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5D1C7A20E4B94F0A8C3E6110 /* ChessDomain in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -57,7 +102,10 @@
 			isa = PBXGroup;
 			children = (
 				0FE3C73F02347A26360D82EF /* App */,
+				5D1C7A20E4B94F0A8C3E6108 /* Shared */,
+				5D1C7A20E4B94F0A8C3E6107 /* LiveActivity */,
 				96E7B4EE619EA35E09DD2E51 /* AppUITests */,
+				5D1C7A20E4B94F0A8C3E6112 /* LiveActivity-Info.plist */,
 				D5625BF67A80203125720276 /* Info.plist */,
 				7C1E4B90A2D35F68E0B94C17 /* App.xcconfig */,
 				FF87AB783B150FC2F9C51044 /* Products */,
@@ -69,6 +117,7 @@
 			children = (
 				64BFB4F7FE1095897FBF6BAC /* Companion.app */,
 				92A6E9ECF2F147E7E0D29A1D /* CompanionUITests.xctest */,
+				5D1C7A20E4B94F0A8C3E6106 /* CompanionLiveActivity.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -84,13 +133,16 @@
 				E503B88588DB8CA2F5F9AD82 /* Frameworks */,
 				B90248296684F4B9D9A7FA70 /* Resources */,
 				A07F9B4B87B6B9701683CCFC /* Engines */,
+				5D1C7A20E4B94F0A8C3E6102 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5D1C7A20E4B94F0A8C3E610A,
 			);
 			fileSystemSynchronizedGroups = (
 				0FE3C73F02347A26360D82EF /* App */,
+				5D1C7A20E4B94F0A8C3E6108 /* Shared */,
 			);
 			name = Companion;
 			packageProductDependencies = (
@@ -121,6 +173,30 @@
 			productName = CompanionUITests;
 			productReference = 92A6E9ECF2F147E7E0D29A1D /* CompanionUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		5D1C7A20E4B94F0A8C3E6101 /* CompanionLiveActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D1C7A20E4B94F0A8C3E610C;
+			buildPhases = (
+				5D1C7A20E4B94F0A8C3E6103 /* Sources */,
+				5D1C7A20E4B94F0A8C3E6104 /* Frameworks */,
+				5D1C7A20E4B94F0A8C3E6105 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5D1C7A20E4B94F0A8C3E6107 /* LiveActivity */,
+				5D1C7A20E4B94F0A8C3E6108 /* Shared */,
+			);
+			name = CompanionLiveActivity;
+			packageProductDependencies = (
+				5D1C7A20E4B94F0A8C3E610F /* ChessDomain */,
+			);
+			productName = CompanionLiveActivity;
+			productReference = 5D1C7A20E4B94F0A8C3E6106 /* CompanionLiveActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -155,6 +231,7 @@
 			targets = (
 				E855A13C2C860ABB41388A63 /* Companion */,
 				E778F9481478D04C3E5E2C2E /* CompanionUITests */,
+				5D1C7A20E4B94F0A8C3E6101 /* CompanionLiveActivity */,
 			);
 		};
 /* End PBXProject section */
@@ -168,6 +245,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BB5CA3C7B681CAFB54359BD4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5D1C7A20E4B94F0A8C3E6105 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -209,6 +293,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5D1C7A20E4B94F0A8C3E6103 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -216,6 +307,11 @@
 			isa = PBXTargetDependency;
 			target = E855A13C2C860ABB41388A63 /* Companion */;
 			targetProxy = 431387EB7262E1CFC79B125E;
+		};
+		5D1C7A20E4B94F0A8C3E610A = {
+			isa = PBXTargetDependency;
+			target = 5D1C7A20E4B94F0A8C3E6101 /* CompanionLiveActivity */;
+			targetProxy = 5D1C7A20E4B94F0A8C3E610B;
 		};
 /* End PBXTargetDependency section */
 
@@ -335,6 +431,50 @@
 			};
 			name = Release;
 		};
+		5D1C7A20E4B94F0A8C3E610D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/LiveActivity-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Companion;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.juwues.chessnutcompanion.liveactivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		5D1C7A20E4B94F0A8C3E610E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/LiveActivity-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Companion;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.juwues.chessnutcompanion.liveactivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -365,6 +505,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		5D1C7A20E4B94F0A8C3E610C = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5D1C7A20E4B94F0A8C3E610D /* Debug */,
+				5D1C7A20E4B94F0A8C3E610E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -386,6 +535,11 @@
 		2E1AD260679EE3E39E5025D6 /* EngineAdapters */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = EngineAdapters;
+		};
+		5D1C7A20E4B94F0A8C3E610F /* ChessDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 09F9989C8D724AE99D0F7F8F /* XCLocalSwiftPackageReference "Packages/CompanionCore" */;
+			productName = ChessDomain;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

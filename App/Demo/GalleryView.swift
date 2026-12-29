@@ -63,6 +63,9 @@ struct GalleryView: View {
                     ChoiceRow(title: "Zeile mit Menü", options: ["Maia 3", "Stockfish"], selection: $engine) { $0 }
                     ToggleRow(title: "Zeile mit Schalter", detail: "Mit kurzer Erklärung", isOn: $isOn)
                 }
+                ForEach(Self.live, id: \.title) { game in
+                    LiveGameView(game: game, isTimeUp: game.title == "Uhr").overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.hairline) }
+                }
                 HStack(spacing: 8) {
                     PersonTile(name: "anna_b", isSelected: true) {} face: { Text("A") }
                     PersonTile(name: "Zufall") {} face: { Image(systemName: "shuffle") }
@@ -87,6 +90,20 @@ struct GalleryView: View {
         }
         .screen()
     }
+
+    /// Die Live-Aktivität, wie sie auf dem Sperrbildschirm liegt.
+    private static let live: [LiveGame] = {
+        func players(_ own: LiveGame.Time, _ other: LiveGame.Time) -> [LiveGame.Player] {
+            [.init(side: .white, name: "Du", time: own), .init(side: .black, name: "Gegner", time: other)]
+        }
+        return [
+            LiveGame(title: "Springer g8 nach f6", detail: "Zieh ihn nach, die Felder leuchten.", piece: Piece(.black, .knight),
+                     players: players(.down(until: .now + 583), .stopped("9:12"))),
+            LiveGame(title: "Gegner wartet kurz", detail: "Dein Springer auf f3 steht jetzt ungedeckt, dein Gegner kann ihn schlagen.", piece: Piece(.white, .knight),
+                     players: players(.stopped("1:02:05"), .stopped("48:31")), isFromCoach: true),
+            LiveGame(title: "Uhr", detail: nil, piece: nil, players: players(.down(until: .now), .stopped("0:42"))),
+        ]
+    }()
 
     private static let moves: [MoveWording] = [
         ("e5g4", "4k3/8/8/4n3/6Q1/8/8/4K3 b - - 0 1"),

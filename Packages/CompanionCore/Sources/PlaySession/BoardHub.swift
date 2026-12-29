@@ -53,19 +53,22 @@ public final class BoardHub {
             updateBlinking()
         }
     }
+    /// Dann hält iOS die App zwischen zwei Signalen vom Brett an. Blinkende LEDs könnten dunkel stehen bleiben, also leuchten sie durchgehend.
+    @ObservationIgnored var isInBackground = false { didSet { if isInBackground != oldValue { updateBlinking() } } }
     public private(set) var isTesting = false
 
     /// Stellung auf dem Brett in Partiekoordinaten, Weiß steht auf Reihe 1 und 2.
     public var livePlacement: Placement? { isRotated ? placement?.rotated : placement }
 
     private let connection: any BoardConnection
-    private var synchronizer = BoardSynchronizer()
+    private(set) var synchronizer = BoardSynchronizer()
     private var attached: (game: ChessGame, side: Side?)?
     /// Felder, die der Abgleich leuchten lassen will, in Partiekoordinaten.
     @ObservationIgnored private var guided: Set<Square> = []
     @ObservationIgnored private var advice: ChessMove?
     @ObservationIgnored private var onMove: ((ChessMove) -> Void)?
     @ObservationIgnored private var onTakeBack: (() -> Void)?
+    @ObservationIgnored private var onConnection: (() -> Void)?
     @ObservationIgnored private var onSetup: ((_ isNeeded: Bool) -> Void)?
     /// Gerade verbunden: So viele Felder darf die erste gemeldete Stellung abweichen, ohne dass aufgebaut werden muss.
     @ObservationIgnored private var setupTolerance: Int?
@@ -101,13 +104,14 @@ public final class BoardHub {
 
     /// Ordnet das Brett einer Partie zu, auch wenn noch keins verbunden ist. `onMove` meldet Züge, die auf dem Brett gespielt wurden,
     /// `onSetup`, dass die Stellung erst aufgebaut werden muss, und danach, dass sie steht oder das Brett getrennt ist.
-    /// `onTakeBack` meldet einen zurückgestellten Zug. Ohne Angabe gilt Zurückstellen als Abweichung.
+    /// `onConnection` meldet, dass das Brett gekommen oder gegangen ist, `onTakeBack` einen zurückgestellten Zug. Ohne Angabe gilt Zurückstellen als Abweichung.
     public func attach(_ game: ChessGame, playerSide: Side?, onSetup: ((_ isNeeded: Bool) -> Void)? = nil, onTakeBack: (() -> Void)? = nil,
-                       onMove: @escaping (ChessMove) -> Void) {
+                       onConnection: (() -> Void)? = nil, onMove: @escaping (ChessMove) -> Void) {
         endSelfTest()
         self.onMove = onMove
         self.onSetup = onSetup
         self.onTakeBack = onTakeBack
+        self.onConnection = onConnection
         synchronizer.allowsTakeBack = onTakeBack != nil
         attached = (game, playerSide)
         // Das Brett meldet sich nur bei Änderungen, also die bekannte Stellung gleich mitgeben.
@@ -145,6 +149,7 @@ public final class BoardHub {
         onMove = nil
         onSetup = nil
         onTakeBack = nil
+        onConnection = nil
         isSettingUp = false
         timer?.cancel()
         let settings = synchronizer.settings
@@ -214,6 +219,7 @@ public final class BoardHub {
             let wasConnected = state.isConnected
             let isReturning = if case .reconnecting = state { true } else { false }
             state = new
+            defer { if wasConnected != new.isConnected { onConnection?() } }
             if wasConnected, !new.isConnected {
                 endSelfTest()
                 battery = nil
@@ -327,7 +333,7 @@ public final class BoardHub {
         case .executeOpponentMove: options.blinksOpponentMove
         case .inSync, .lifted, .mismatch: false
         }
-        if blinks, state.isConnected {
+        if blinks, state.isConnected, !isInBackground {
             wanted = LEDPattern(synchronizer.isFlipped ? Set(litSquares.map(\.rotated)) : litSquares)
         }
         guard wanted != blinking else { return }

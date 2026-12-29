@@ -151,6 +151,13 @@ jobs:
           film PlayTests PlayTests/testLiveCoach live-coach
           film BoardTests BoardTests/testBoardComesAndGoes brett-kommt-und-geht
           exit $status
+      - name: Protokoll der App
+        # Was im Hintergrund oder auf dem Sperrbildschirm schiefgeht, zeigt kein Bild.
+        if: failure() && steps.build.outcome == 'success'
+        run: |
+          mkdir -p Screenshots
+          xcrun simctl spawn "$DEVICE" log show --last 60m --style compact \
+            --predicate 'subsystem == "io.github.juwues.chessnutcompanion" OR subsystem == "com.apple.activitykit" OR (process == "SpringBoard" AND category CONTAINS[c] "activit")' > Screenshots/protokoll.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

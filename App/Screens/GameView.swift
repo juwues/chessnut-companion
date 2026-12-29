@@ -35,7 +35,7 @@ struct GameView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// Niemand kann ziehen, also läuft keine Zeit. Der Gegner am anderen Gerät wartet nicht, bis hier ein Brett gefunden ist.
+    /// Dann zieht man höchstens noch am Brett. Der Gegner am anderen Gerät wartet nicht, bis hier ein Brett gefunden ist.
     private var isAway: Bool { scenePhase == .background || isSearching.wrappedValue && session.remote == nil }
 
     /// Auf jedem iPhone genau im Querformat.
@@ -69,12 +69,10 @@ struct GameView: View {
             .onDisappear {
                 // Bei einer Revanche ist schon die nächste Partie an der Reihe.
                 guard model.session === session else { return }
-                model.narrator.follow(nil)
                 UIApplication.shared.isIdleTimerDisabled = false
                 ScreenOrientation.allowLandscape(false)
                 model.leaveGame()
             }
-            .onChange(of: narration, initial: true) { _, new in model.narrator.follow(new) }
             .onChange(of: isLandscape) { _, isLandscape in if isLandscape { model.settings.hasSeenClockHint = true } }
             .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
             .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
@@ -86,7 +84,7 @@ struct GameView: View {
     private var bigClock: some View {
         ClockView(session: session,
                   left: Binding { clockLeft ?? session.playerSide } set: { clockLeft = $0 },
-                  status: turnText, instruction: boardInstruction) {
+                  status: session.statusText, instruction: boardInstruction) {
             ScreenOrientation.turn(to: .portrait)
         }
     }
@@ -194,7 +192,7 @@ struct GameView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(turnText).font(.headline).accessibilityIdentifier("status")
+                Text(session.statusText).font(.headline).accessibilityIdentifier("status")
                     .opacity(showsTitle ? 1 : 0)
                     .animation(.easeOut(duration: 0.15), value: showsTitle)
                     .accessibilityHidden(!showsTitle)
@@ -262,36 +260,15 @@ struct GameView: View {
     // MARK: - Am echten Brett
 
     private var headline: some View {
-        let task = boardTask
-        return BoardHeadline(title: task?.title ?? turnText, detail: task?.detail ?? headlineDetail, isTask: task != nil,
+        let task = session.boardTask
+        return BoardHeadline(title: task?.title ?? session.statusText, detail: task?.detail ?? session.statusDetail, isTask: task != nil,
                              reservesSpace: session.talk == nil && !session.isEnded)
-    }
-
-    private var headlineDetail: String? {
-        switch session.phase {
-        case .over: return session.record.resultText
-        case .aborted: return "Ihr habt noch nicht beide gezogen, deshalb zählt sie nicht."
-        case _ where model.hub.isShowingAdvice: return "Der gezeigte Zug leuchtet auf deinem Brett."
-        case .settingUp: return nil
-        default:
-            guard let last = session.game.lastMove else { return session.phase == .playerToMove ? "Zieh auf deinem Brett." : nil }
-            return "Zuletzt: \(MoveWording(last).text)"
-        }
-    }
-
-    private var boardTask: BoardTask? {
-        // Nach dem Ende zählt das Ergebnis. Den letzten Zug des Gegners zeigen die LEDs und das Brett darunter.
-        guard case .connected = model.hub.state, !session.isEnded else { return nil }
-        if model.hub.isSettingUp {
-            return BoardGuide.setupTask(for: model.hub.status, on: model.hub.livePlacement, game: session.game)
-        }
-        return BoardGuide.task(for: model.hub.status, game: session.game)
     }
 
     /// Steht der Status schon groß darunter, bleibt die Kopfleiste leer, bis er aus dem Bild gerollt ist.
     private var showsTitle: Bool {
         guard showsHeadline else { return true }
-        return scrolled == .all || scrolled == .none && boardTask != nil
+        return scrolled == .all || scrolled == .none && session.boardTask != nil
     }
 
     /// Am echten Brett sieht man die geschlagenen Figuren und weiß, wer mitspielt. Nur die Uhr und der Gegner am anderen Gerät fehlen dort.
@@ -299,12 +276,6 @@ struct GameView: View {
     private var showsPlayers: Bool { !session.isEnded && (!model.isAtBoard || session.clock.control != nil || session.remote != nil) }
 
     private var isSettingUp: Bool { session.phase == .settingUp || model.hub.state.isConnected && model.hub.isSettingUp }
-
-    /// `nil`, solange nichts angesagt wird. Beim Aufbauen hat der letzte Zug noch nichts zu bedeuten.
-    private var narration: Narration? {
-        let parts = model.settings.readAloud.intersection(session.readable)
-        return !parts.isEmpty && session.phase != .settingUp && !model.hub.isSettingUp ? session.narration.only(parts) : nil
-    }
 
     // MARK: - Spieler
 
@@ -358,27 +329,6 @@ struct GameView: View {
     }
 
     // MARK: - Unter dem Brett
-
-    private var turnText: String {
-        // Erst nachziehen, dann bist du dran.
-        if case .playerToMove = session.phase, case .executeOpponentMove = model.hub.status, model.hub.state.isConnected, !model.hub.isSettingUp,
-           let last = session.game.lastMove, session.isTwoPlayer || last.side != session.playerSide {
-            return "\(session.isTwoPlayer ? session.name(of: last.side) : "Gegner") hat gezogen"
-        }
-        return switch session.phase {
-        case .settingUp: "Brett aufstellen"
-        case .playerToMove where session.isTwoPlayer:
-            (session.game.checkedKing == nil ? "" : "Schach, ") + "\(session.name(of: session.game.sideToMove)) ist am Zug"
-        case .playerToMove: session.game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
-        case .opponentThinking: session.remote == nil ? "Gegner denkt" : "Gegner ist am Zug"
-        case .connecting: "Lichess wird verbunden"
-        case .aborted: "Partie abgebrochen"
-        case .coachInterrupts: isTalkOpen ? "Gegner wartet auf dich" : "Gegner wartet kurz"
-        case .opponentFailed: "Gegner antwortet nicht"
-        case .over(let outcome) where session.isTwoPlayer: outcome.winner.map { "\(session.name(of: $0)) gewinnt" } ?? "Remis"
-        case .over(let outcome): outcome.title(for: session.playerSide)
-        }
-    }
 
     @ViewBuilder private var below: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -598,18 +548,6 @@ struct GameView: View {
 
     private func tool(_ title: String, _ symbol: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         ToolButton(title: title, symbol: symbol, isEnabled: isEnabled, action: action)
-    }
-}
-
-/// Farbe einer Seite neben ihrem Namen.
-struct SideDot: View {
-    var side: Side
-
-    var body: some View {
-        Circle()
-            .fill(side == .white ? Color.white : .black)
-            .strokeBorder(Color.inkMuted, lineWidth: 1)
-            .frame(width: 14, height: 14)
     }
 }
 

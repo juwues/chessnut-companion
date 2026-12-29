@@ -16,6 +16,7 @@ struct CompanionApp: App {
                 .task { await model.load() }
                 .onChange(of: model.settings.boardOptions, initial: true) { model.hub.options = model.settings.boardOptions }
                 .onChange(of: scenePhase) { _, phase in
+                    model.isInForeground = phase != .background
                     if phase == .active {
                         model.gameLibrary.retry()
                         model.lichess.retryUploads()
