@@ -162,7 +162,7 @@ jobs:
           mkdir -p Screenshots
           # Bleibt ein Tipp ohne Wirkung (Issue #152), zeigt der Weg der Berührung, wo sie verloren ging: XCTest, System oder App.
           xcrun simctl spawn "$DEVICE" log show --last 130m --style compact \
-            --predicate '(process == "testmanagerd" AND eventMessage BEGINSWITH "touch ") OR (process == "backboardd" AND category == "TouchEvents") OR (process == "Companion" AND category == "EventDispatch")' > Screenshots/beruehrungen.txt || true
+            --predicate '(process == "testmanagerd" AND eventMessage BEGINSWITH "touch ") OR (process == "backboardd" AND category == "TouchEvents") OR category == "EventDispatch"' > Screenshots/beruehrungen.txt || true
           xcrun simctl spawn "$DEVICE" log show --last 60m --style compact \
             --predicate 'subsystem == "io.github.juwues.chessnutcompanion" OR subsystem == "com.apple.activitykit" OR (process == "SpringBoard" AND category CONTAINS[c] "activit")' > Screenshots/protokoll.txt || true
       - uses: actions/upload-artifact@v4
