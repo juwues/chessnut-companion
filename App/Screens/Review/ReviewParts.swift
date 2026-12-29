@@ -234,7 +234,6 @@ struct TourControls: View {
                 .buttonStyle(.primary)
             }
         }
-        .sensoryFeedback(.selection, trigger: tour.stop)
     }
 
     /// Gesperrt aussehen sollen die Knöpfe dabei nicht, sonst flackerte die Leiste bei jedem Schritt.

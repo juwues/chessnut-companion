@@ -11,9 +11,18 @@ struct BoardSizingTests {
         #expect(BoardSizing.playing.width(in: small, beside: 500) == 367)
     }
 
-    @Test func talkingKnowsOnlyTwoSizes() {
+    /// Nur das Gerät entscheidet, nicht die Länge des Textes.
+    @Test func talkingKeepsItsSize() {
+        let large = CGSize(width: 440, height: 746)
+        for taken in [100, 300, 600] as [CGFloat] {
+            #expect(abs(BoardSizing.talking.width(in: small, beside: taken) - 256.9) < 0.01)
+            #expect(BoardSizing.talking.width(in: large, beside: taken) == 432)
+        }
+    }
+
+    @Test func sharingKnowsOnlyTwoSizes() {
         let widths = stride(from: 0, through: 600, by: 20).map { BoardSizing.sharing.width(in: small, beside: CGFloat($0)) }
-        #expect(Set(widths) == [367, 367 * 0.7])
+        #expect(Set(widths.map { ($0 * 10).rounded() }) == [3670, 2569])
         // Mehr Text macht das Brett nie wieder größer.
         #expect(widths == widths.sorted(by: >))
     }

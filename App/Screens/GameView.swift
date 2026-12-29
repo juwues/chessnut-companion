@@ -9,10 +9,12 @@ struct GameView: View {
     let session: GameSession
 
     @Environment(AppModel.self) private var model
-    @State private var isFlipped = false
+    /// Partie, in der der Nutzer das Brett umgedreht hat. In der nächsten liegt seine Seite wieder unten.
+    @State private var flippedGame: UUID?
     @State private var promotions: [ChessMove] = []
     @State private var isEnding = false
     @State private var isHandingOver = false
+    @State private var isCelebrating = false
     /// Nach der Partie mit dem Coach vereinbart, gilt schon für die Revanche.
     @State private var nextOpponent: OpponentConfig?
     /// Ändert sich, wenn unter der Antwort des Nutzers die des Coachs steht.
@@ -75,7 +77,6 @@ struct GameView: View {
             .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
             .onChange(of: session.id) {
                 // Die Revanche läuft auf demselben Bildschirm. Was zur Partie davor gehörte, gilt nicht mehr.
-                isFlipped = false
                 promotions = []
                 nextOpponent = nil
                 clockLeft = nil
@@ -83,6 +84,18 @@ struct GameView: View {
             }
             .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
                 if isSettingUp, let boardInstruction { AccessibilityNotification.Announcement(boardInstruction).post() }
+            }
+            // Spürbar ist nur, was in der Partie passiert: ein Zug und ihr Ende.
+            .sensoryFeedback(.impact(weight: .light), trigger: session.game.moves.count) { old, new in new > old && !session.isEnded }
+            .sensoryFeedback(trigger: session.isEnded) { _, isEnded in
+                guard isEnded, session.phase != .aborted else { return nil }
+                return session.isWon ? .success : .impact(weight: .medium)
+            }
+            .overlay { if isCelebrating { Confetti() } }
+            .task(id: session.isWon) {
+                isCelebrating = session.isWon && !reduceMotion
+                try? await Task.sleep(for: .seconds(Confetti.duration))
+                if !Task.isCancelled { isCelebrating = false }
             }
             .sensoryFeedback(.success, trigger: model.hub.state.isConnected) { _, isConnected in isConnected && !isSearching.wrappedValue }
     }
@@ -128,6 +141,7 @@ struct GameView: View {
     private var sizing: BoardSizing {
         if session.isEnded { return .over }
         if model.isAtBoard { return .atBoard }
+        if isTalkOpen { return .talking }
         return session.talk != nil || remoteHeight > 0 ? .sharing : .playing
     }
 
@@ -171,7 +185,7 @@ struct GameView: View {
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                             // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
                             .opacity(scrolled == .all ? 0 : 1)
-                            .animation(.easeOut(duration: 0.15), value: scrolled)
+                            .animation(.fade, value: scrolled)
                             .transition(.swap)
                     }
                 }
@@ -206,7 +220,7 @@ struct GameView: View {
             ToolbarItem(placement: .principal) {
                 Text(session.statusText).font(.headline).accessibilityIdentifier("status")
                     .opacity(showsTitle ? 1 : 0)
-                    .animation(.easeOut(duration: 0.15), value: showsTitle)
+                    .animation(.fade, value: showsTitle)
                     .accessibilityHidden(!showsTitle)
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -234,7 +248,7 @@ struct GameView: View {
                     }
                     // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
                     if !session.isEnded { Button("Große Schachuhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
-                    Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
+                    Button("Brett drehen", systemImage: "arrow.up.arrow.down") { flippedGame = isFlipped ? nil : session.id }
                     if !session.isEnded, session.remote == nil {
                         Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
                             .disabled(session.game.moves.isEmpty)
@@ -248,6 +262,7 @@ struct GameView: View {
 
     // MARK: - Brett
 
+    private var isFlipped: Bool { flippedGame == session.id }
     private var bottom: Side { isFlipped ? session.playerSide.opposite : session.playerSide }
     private var opponentSide: Side { session.playerSide.opposite }
 
@@ -274,7 +289,7 @@ struct GameView: View {
     private var headline: some View {
         let task = session.boardTask
         return BoardHeadline(title: task?.title ?? session.statusText, detail: task?.detail ?? session.statusDetail, isTask: task != nil,
-                             reservesSpace: session.talk == nil && !session.isEnded)
+                             reservesSpace: session.talk == nil && !session.isEnded, isWin: session.isWon)
     }
 
     /// Steht der Status schon groß darunter, bleibt die Kopfleiste leer, bis er aus dem Bild gerollt ist.
@@ -539,11 +554,11 @@ struct GameView: View {
                 }
             }
             if session.hasCoach {
-                tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
+                tool("Tipp", "lightbulb", isEnabled: session.canRequestHint) { session.requestHint() }
             }
             if !session.readable.isEmpty { readAloud }
         }
-        .animation(.easeOut(duration: 0.15), value: coachOffersTakeBack)
+        .animation(.fade, value: coachOffersTakeBack)
         // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 16)

@@ -16,6 +16,10 @@ extension Animation {
     static let page = Animation.smooth(duration: 0.35)
     /// Auf einem Bildschirm rückt alles zusammen an einen neuen Platz. Beginnt, wenn mit `AnyTransition.swap` das Alte fast fort ist.
     static let rearrange = Animation.smooth(duration: 0.35).delay(0.08)
+    /// Etwas Kleines kommt oder geht, ohne dass sich sonst etwas bewegt.
+    static let fade = Animation.easeOut(duration: 0.15)
+    /// Das flache Brett dreht sich zur anderen Seite.
+    static let turnOver = Animation.smooth(duration: 0.6)
     /// Nur für `TurningBoard`, das seine Kurven selbst mitbringt. Länger, weil sich ein ganzes Brett dreht.
     static let turn = Animation.linear(duration: 0.65)
 }
