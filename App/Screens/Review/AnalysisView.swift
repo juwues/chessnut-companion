@@ -60,6 +60,10 @@ struct AnalysisView: View {
         }
         .onChange(of: session.tour.highlightsOnly) { _, value in model.settings.highlightsOnly = value }
         .task(id: explorer.path) { await explorer.look() }
+        .task {
+            guard !model.settings.explained.contains(.analysis), (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            model.explainer = .analysis
+        }
     }
 
     /// Zu zweit spricht niemand mit „du“.
@@ -616,32 +620,10 @@ private struct WinGraph: View {
     private var graph: some View {
         let values = review.winChances(for: player)
         return GeometryReader { proxy in
-            let size = proxy.size
-            Canvas { context, _ in
-                let points = values.enumerated().map { CGPoint(x: x($0, size), y: size.height * (1 - $1 / 100)) }
-                var area = Path()
-                area.move(to: CGPoint(x: 0, y: size.height))
-                points.forEach { area.addLine(to: $0) }
-                area.addLine(to: CGPoint(x: size.width, y: size.height))
-                context.fill(area, with: .color(.ink.opacity(0.16)))
-                var line = Path()
-                line.addLines(points)
-                context.stroke(line, with: .color(.ink), style: .init(lineWidth: 1.5, lineJoin: .round))
-                var middle = Path()
-                middle.addLines([CGPoint(x: 0, y: size.height / 2), CGPoint(x: size.width, y: size.height / 2)])
-                context.stroke(middle, with: .color(.inkMuted.opacity(0.5)), style: .init(lineWidth: 1, dash: [3, 4]))
-                var cursor = Path()
-                cursor.addLines([CGPoint(x: x(ply, size), y: 0), CGPoint(x: x(ply, size), y: size.height)])
-                context.stroke(cursor, with: .color(.ink), lineWidth: 1)
-                for (index, color) in marks {
-                    // Am Rand bleibt der Punkt ganz zu sehen.
-                    let point = CGPoint(x: min(max(points[index + 1].x, 4), size.width - 4), y: min(max(points[index + 1].y, 4), size.height - 4))
-                    context.fill(Path(ellipseIn: CGRect(x: point.x - 4, y: point.y - 4, width: 8, height: 8)), with: .color(color))
-                }
-            }
-            .contentShape(Rectangle())
-            .gesture(SidewaysPan { pick($0, size) })
-            .onTapGesture { pick($0.x, size) }
+            WinCurve(values: values, marks: marks, ply: ply)
+                .contentShape(Rectangle())
+                .gesture(SidewaysPan { pick($0, proxy.size) })
+                .onTapGesture { pick($0.x, proxy.size) }
         }
         .clipShape(.rect(cornerRadius: 12, style: .continuous))
         .panel(12)
@@ -652,7 +634,7 @@ private struct WinGraph: View {
     }
 
     /// Stellen, die sich lohnen: die Highlights und jeder weitere Fehler des Nutzers.
-    private var marks: [(Int, Color)] {
+    private var marks: [(ply: Int, color: Color)] {
         let kinds = Dictionary(highlights.map { ($0.ply, $0.kind.color) }) { first, _ in first }
         return review.moves.compactMap { move in
             // Ein Fehler hat dieselbe Farbe wie sein Zeichen in der Tabelle.
@@ -661,9 +643,44 @@ private struct WinGraph: View {
         }
     }
 
-    private func x(_ ply: Int, _ size: CGSize) -> CGFloat { size.width * CGFloat(ply) / CGFloat(max(review.moves.count, 1)) }
-
     private func pick(_ x: CGFloat, _ size: CGSize) { select(Int((x / size.width * CGFloat(review.moves.count)).rounded())) }
+}
+
+/// Die Kurve selbst: 100 ist oben, die Mitte gestrichelt.
+struct WinCurve: View {
+    /// Gewinnchance vor dem ersten und nach jedem Zug.
+    var values: [Double]
+    /// Punkte auf der Kurve, je Zug mit seiner Farbe.
+    var marks: [(ply: Int, color: Color)]
+    var ply: Int
+    var thickness: CGFloat = 1.5
+
+    var body: some View {
+        Canvas { context, size in
+            func x(_ ply: Int) -> CGFloat { size.width * CGFloat(ply) / CGFloat(max(values.count - 1, 1)) }
+            let points = values.enumerated().map { CGPoint(x: x($0), y: size.height * (1 - $1 / 100)) }
+            let radius = 2.5 + thickness
+            var area = Path()
+            area.move(to: CGPoint(x: 0, y: size.height))
+            points.forEach { area.addLine(to: $0) }
+            area.addLine(to: CGPoint(x: size.width, y: size.height))
+            context.fill(area, with: .color(.ink.opacity(0.16)))
+            var line = Path()
+            line.addLines(points)
+            context.stroke(line, with: .color(.ink), style: .init(lineWidth: thickness, lineJoin: .round))
+            var middle = Path()
+            middle.addLines([CGPoint(x: 0, y: size.height / 2), CGPoint(x: size.width, y: size.height / 2)])
+            context.stroke(middle, with: .color(.inkMuted.opacity(0.5)), style: .init(lineWidth: 1, dash: [3, 4]))
+            var cursor = Path()
+            cursor.addLines([CGPoint(x: x(ply), y: 0), CGPoint(x: x(ply), y: size.height)])
+            context.stroke(cursor, with: .color(.ink), lineWidth: 1)
+            for (index, color) in marks where points.indices.contains(index + 1) {
+                // Am Rand bleibt der Punkt ganz zu sehen.
+                let point = CGPoint(x: min(max(points[index + 1].x, radius), size.width - radius), y: min(max(points[index + 1].y, radius), size.height - radius))
+                context.fill(Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: 2 * radius, height: 2 * radius)), with: .color(color))
+            }
+        }
+    }
 }
 
 /// Waagerechtes Streichen. Beginnt der Finger senkrecht, rollt die Seite: Eine `DragGesture` ließe ihr das hier nicht.

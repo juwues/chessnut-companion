@@ -107,8 +107,8 @@ final class AppSettings: Observable {
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
     @Setting("coach.two") var coachForTwo = CoachAudience.nobody
     @Setting("app.introSeen") var hasSeenIntro = false
-    /// Der Hinweis auf die große Uhr kommt nur in der ersten Partie mit Bedenkzeit.
-    @Setting("app.clockHintSeen") var hasSeenClockHint = false
+    /// Karten, die beim ersten Mal etwas erklären, kommen kein zweites Mal.
+    @Setting("app.explained") var explained: Set<Explainer> = []
     /// Was Löschen bedeutet, steht nur beim ersten Mal dabei.
     @Setting("app.deletionSeen") var hasSeenDeletion = false
 
@@ -137,6 +137,8 @@ final class AppSettings: Observable {
         if !isStored("online.way"), read("online.strangers") == true { onlineWay = .seek }
         // Früher gab es nur an und aus.
         if !isStored("coach.two"), read("coach.live.two") == true { coachForTwo = .both }
+        // Den Hinweis auf die große Uhr gab es zuerst als Zeile in der Partie.
+        if !isStored("app.explained"), read("app.clockHintSeen") == true { explained = [.clock] }
         if !isStored("spoken"), read("board.readAloud") == true { readAloud = .all }
     }
 

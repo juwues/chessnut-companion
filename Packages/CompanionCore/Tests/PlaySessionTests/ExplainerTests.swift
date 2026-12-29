@@ -16,9 +16,9 @@ private struct QuickOpponent: MoveProvider {
 
     init() { hub = BoardHub(connection: board) }
 
-    private func session(_ moves: String = "", side: Side = .white, control: TimeControl? = nil, remote: (any RemotePlay)? = nil) throws -> GameSession {
+    private func session(_ moves: String = "", side: Side = .white, computer: Bool = true, control: TimeControl? = nil, remote: (any RemotePlay)? = nil) throws -> GameSession {
         let moves = moves.split(separator: " ").map { ChessMove(uci: String($0))! }
-        let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: side, moves: moves, timeControl: control)
+        let record = GameRecord(opponent: computer ? .maia(.small, elo: 1500) : nil, playerSide: side, moves: moves, timeControl: control)
         let session = try GameSession(record: record, opponent: QuickOpponent(), board: hub, remote: remote, thinkTime: .none)
         session.start()
         return session
@@ -38,6 +38,13 @@ private struct QuickOpponent: MoveProvider {
         let session = try session()
         #expect(session.explainer(seen: []) == .board)
         #expect(session.explainer(seen: [.board]) == nil)
+    }
+
+    /// Zu zweit zieht jeder selbst. Die Uhr ist dort genauso neu.
+    @Test func twoPeopleKnowHowToMove() async throws {
+        await connect()
+        #expect(try session(computer: false).explainer(seen: []) == nil)
+        #expect(try session(computer: false, control: TimeControl(minutes: 5)).explainer(seen: []) == .clock)
     }
 
     @Test func firstGameWithATimeLimit() throws {

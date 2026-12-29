@@ -99,18 +99,12 @@ final class ClockTests: UITestCase {
         XCTAssertTrue(button(app, "Bedenkzeit, 10 Min. + 5 Sek.").waitForExistence(timeout: 5))
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
-        XCTAssertTrue(app.buttons["Verstanden"].waitForExistence(timeout: 5))
-        shoot("76b-hinweis-grosse-uhr")
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.staticTexts["uhr-status"].waitForExistence(timeout: rotation))
         let instruction = app.staticTexts.matching(NSPredicate(format: "identifier == 'uhr-status' AND label CONTAINS ' zieht nach '")).firstMatch
         XCTAssertTrue(instruction.waitForExistence(timeout: 60))
         sleep(1)
         shoot("77-uhr-brettanweisung")
-        // Wer die Uhr gesehen hat, braucht den Hinweis nicht mehr.
-        XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(button(app, "Mehr").waitForExistence(timeout: rotation))
-        XCTAssertFalse(app.buttons["Verstanden"].exists)
     }
 
     /// Zu zweit heißen beide Seiten nach ihrer Farbe, und der letzte Zug steht bei dem, der ihn gemacht hat.

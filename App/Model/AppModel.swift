@@ -65,6 +65,9 @@ final class AppModel {
     /// Die letzte Partie endete, während die App im Hintergrund war.
     @ObservationIgnored private var isReviewDue = false
 
+    /// Karte, die gerade etwas zum ersten Mal erklärt. Wer sie geschlossen hat, sieht sie nicht wieder.
+    var explainer: Explainer? { didSet { if let oldValue, explainer == nil { settings.explained.insert(oldValue) } } }
+
     /// Beim ersten Löschen steht dabei, was es bedeutet.
     private(set) var explainsDeletion = false
     @ObservationIgnored private var undoTimer: Task<Void, Never>?
