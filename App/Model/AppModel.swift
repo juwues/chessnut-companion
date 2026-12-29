@@ -20,7 +20,9 @@ final class AppModel {
     let lichess: LichessAccount
     let chessCom: ChessComAccount
     let progress: PlayerProgress
-    var path: [Route] = []
+    var path: [Route] = [] {
+        willSet { if !path.isEmpty, newValue.count == path.count, newValue != path { PageSlide.run() } }
+    }
     private(set) var session: GameSession?
     /// Gesetzt, solange „Online“ offen ist.
     private(set) var lobby: OnlineLobby?

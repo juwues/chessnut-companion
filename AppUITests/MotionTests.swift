@@ -51,6 +51,45 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, Brett drehen, aufgeben, Revanche.
+    func testGameMotion() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        sleep(2)
+        nudge.tap()
+        sleep(2)
+        button(app, "Was wäre besser?").tap()
+        sleep(2)
+        button(app, "Zug zurücknehmen").tap()
+        sleep(2)
+        button(app, "Tipp").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 30))
+        sleep(2)
+        button(app, "Schließen").tap()
+        sleep(2)
+        button(app, "Mehr").tap()
+        button(app, "Brett drehen").tap()
+        sleep(2)
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        XCTAssertTrue(button(app, "Revanche").waitForExistence(timeout: 5))
+        sleep(2)
+        button(app, "Revanche").tap()
+        sleep(3)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(2)
+        button(app, "Neue Partie").tap()
+        sleep(2)
+        button(app, "Partie starten").tap()
+        sleep(3)
+    }
+
     /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Aufgabe öffnen, Fehlversuch, Hinweis, lösen, nächste Aufgabe, Lösung zeigen lassen.
     func testExerciseMotion() throws {
         let app = launch("-falle")

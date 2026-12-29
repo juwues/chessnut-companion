@@ -34,9 +34,13 @@ struct BoardView: View {
     var checkedKing: Square?
     var lit: Set<Square> = []
     var annotation: BoardAnnotation = .none
+    /// Es ist immer dasselbe Brett: Für die nächste Partie gehen die Figuren darauf zurück auf ihre Plätze. Sonst blendet eine andere Stellung über.
+    var keepsPieces = false
     /// Legale Züge ab einem Feld. Leer heißt: hier darf nichts bewegt werden.
     var legalMoves: (Square) -> [ChessMove] = { _ in [] }
     var onMove: ((Square, Square) -> Void)?
+    /// Die Figuren stehen nach einem Wechsel der Stellung auf ihren Plätzen.
+    var onSettled: () -> Void = {}
 
     /// Das Brett sieht hell und dunkel gleich aus, daher keine der anpassbaren Farben.
     private static let checkRed = Color(red: 0xD9 / 255, green: 0x63 / 255, blue: 0x4F / 255)
@@ -72,7 +76,9 @@ struct BoardView: View {
         .onChange(of: placement) { _, new in
             // Ein Zug gleitet, eine ganz andere Stellung blendet über.
             let isJump = tracker.isJump(to: new)
-            withAnimation(isJump ? .page : reduceMotion ? nil : .snappy(duration: 0.22)) { tracker.update(to: new) }
+            withAnimation(isJump ? .page : reduceMotion ? nil : .snappy(duration: 0.22)) {
+                tracker.update(to: new, keepsPieces: keepsPieces && !reduceMotion)
+            } completion: { onSettled() }
             if let selected, legalMoves(selected).isEmpty { self.selected = nil }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: placement)
@@ -163,6 +169,7 @@ struct BoardView: View {
             Image(token.piece.imageName)
                 .resizable()
                 .scaleEffect(isDragged ? 1.35 : 1)
+                .modifier(Upright())
                 .modifier(PiecePlace(center: finger.map { CGPoint(x: $0.x / cell, y: $0.y / cell) } ?? rect(token.square, 1).center))
                 // Über dem Grund: Verschwindende Figuren rutschen sonst darunter und sind sofort weg, statt auszublenden.
                 .zIndex(isDragged ? 2 : 1)
@@ -253,6 +260,8 @@ extension EnvironmentValues {
     @Entry var isBoardOnPage = false
     /// Größe, die das Brett in diesem Moment hat, auch mitten in der Bewegung.
     @Entry fileprivate var boardSide: CGFloat = 0
+    /// Wie weit das Brett gerade gedreht ist.
+    @Entry fileprivate var boardAngle = Angle.zero
 }
 
 /// Hält alle Ebenen zusammen, während das Brett wächst oder schrumpft. SwiftUI bewegt sonst jede für sich zur neuen Größe,
@@ -272,6 +281,38 @@ private struct Resizing: ViewModifier, Animatable {
             .frame(width: side, height: side, alignment: .topLeading)
             .clipShape(.rect(cornerRadius: 6))
     }
+}
+
+extension View {
+    /// Dreht das Brett samt Rahmen auf die andere Seite, wie auf dem Tisch. Die Figuren bleiben dabei aufrecht.
+    func turns(with bottom: Side) -> some View { modifier(Turning(bottom: bottom)) }
+}
+
+/// Der Inhalt zeigt schon die neue Seite und beginnt deshalb um 180 Grad gedreht.
+private struct Turning: ViewModifier {
+    var bottom: Side
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? .white : bottom) { view, degrees in
+            let angle = Angle.degrees(degrees)
+            view.environment(\.boardAngle, angle)
+                .rotationEffect(angle)
+                // Übereck wäre es breiter als sein Platz.
+                .scaleEffect(1 / (abs(cos(angle.radians)) + abs(sin(angle.radians))))
+        } keyframes: { _ in
+            MoveKeyframe(180)
+            CubicKeyframe(0, duration: 0.6)
+        }
+    }
+}
+
+/// Hält eine Figur aufrecht, während sich das Brett unter ihr dreht.
+private struct Upright: ViewModifier {
+    @Environment(\.boardAngle) private var angle
+
+    func body(content: Content) -> some View { content.rotationEffect(-angle) }
 }
 
 /// Ebene, die das ganze Brett bedeckt.

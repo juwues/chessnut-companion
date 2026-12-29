@@ -77,7 +77,9 @@ final class PlayTests: UITestCase {
         sleep(1)
         shoot("23-live-coach-offen")
         // Das ganze Brett und alle Knöpfe des Coachs bleiben im Bild.
-        XCTAssertGreaterThanOrEqual(app.staticTexts["Gegner"].firstMatch.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        let corner = app.descendants(matching: .any)["feld-a8"]
+        XCTAssertGreaterThanOrEqual(corner.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+        let size = corner.frame.width
         XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
         // Zurücknehmen bietet jetzt der Coach an, nicht noch einmal die Leiste.
         XCTAssertTrue(app.buttons["Zug zurücknehmen"].exists)
@@ -88,6 +90,8 @@ final class PlayTests: UITestCase {
         // Gezeigt wird die Stellung vor dem Zug.
         waitForPiece(app, "d1", "weiße Dame")
         sleep(1)
+        XCTAssertEqual(corner.frame.width, size, accuracy: 0.5, "Mehr Text macht das Brett nicht noch kleiner")
+        XCTAssertGreaterThanOrEqual(corner.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         shoot("24-live-coach-besser")
         button(app, "Zug zurücknehmen").tap()
         waitForStatus(app, "Dein Zug")

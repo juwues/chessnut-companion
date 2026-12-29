@@ -1,0 +1,35 @@
+import Foundation
+import Testing
+@testable import PlaySession
+
+struct BoardSizingTests {
+    /// iPhone 13 mini zwischen Kopfleiste und Werkzeugen.
+    private let small = CGSize(width: 375, height: 606)
+
+    @Test func playingAlwaysTakesTheFullWidth() {
+        #expect(BoardSizing.playing.width(in: small, beside: 100) == 367)
+        #expect(BoardSizing.playing.width(in: small, beside: 500) == 367)
+    }
+
+    @Test func talkingKnowsOnlyTwoSizes() {
+        let widths = stride(from: 0, through: 600, by: 20).map { BoardSizing.sharing.width(in: small, beside: CGFloat($0)) }
+        #expect(Set(widths) == [367, 367 * 0.7])
+        // Mehr Text macht das Brett nie wieder größer.
+        #expect(widths == widths.sorted(by: >))
+    }
+
+    @Test func aShortHintLeavesTheBoardAsItIs() {
+        #expect(BoardSizing.sharing.width(in: small, beside: 180) == 367)
+    }
+
+    @Test func atTheBoardItFillsWhatTheHeadlineLeaves() {
+        #expect(BoardSizing.atBoard.width(in: small, beside: 0) == 367 * 0.8)
+        #expect(BoardSizing.atBoard.width(in: small, beside: 356) == 250)
+        #expect(BoardSizing.atBoard.width(in: small, beside: 600) == 367 * 0.5)
+    }
+
+    @Test func theFinalPositionIsAsWideAsTheButtons() {
+        #expect(BoardSizing.over.width(in: small, beside: 200) == 343)
+        #expect(BoardSizing.over.width(in: small, beside: 306) == 300)
+    }
+}
