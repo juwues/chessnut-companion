@@ -4,9 +4,9 @@ import PlaySession
 import SwiftUI
 
 extension View {
-    /// Holzrahmen, das Aussehen jedes Bretts in der App.
-    func boardFrame() -> some View {
-        padding(BoardFrame.rim).background { BoardFrame() }
+    /// Holzrahmen, das Aussehen jedes Bretts in der App. Um ein kleines Brett wird er mit ihm schmaler.
+    func boardFrame(rim: CGFloat = BoardFrame.rim) -> some View {
+        padding(rim).background { BoardFrame(rim: rim) }
             // Verschiebt sich das Brett, dann als Ganzes. Sonst stünde eine Figur, die unterwegs dazukommt, schon am Ziel.
             // Die Größe hält `Resizing` zusammen, sie gibt diese Gruppe nicht weiter.
             .geometryGroup()
@@ -16,8 +16,10 @@ extension View {
 struct BoardFrame: View {
     static let rim: CGFloat = 10
 
+    var rim = BoardFrame.rim
+
     var body: some View {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
+        RoundedRectangle(cornerRadius: rim + 8, style: .continuous)
             .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: .top, endPoint: .bottom))
             .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
             .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
@@ -43,6 +45,9 @@ struct BoardView: View {
     @State private var selected: Square?
     @State private var drag: (id: Int, from: Square, location: CGPoint)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isBoardOnPage) private var isOnPage
+
+    private static let space = "brett"
 
     var body: some View {
         GeometryReader { proxy in
@@ -53,7 +58,9 @@ struct BoardView: View {
             }
             .frame(width: side, height: side, alignment: .topLeading)
             .contentShape(Rectangle())
-            .gesture(touch(cell), isEnabled: onMove != nil)
+            .coordinateSpace(.named(Self.space))
+            .gesture(touch(cell), isEnabled: onMove != nil && !isOnPage)
+            .gesture(SpatialTapGesture().onEnded { if let target = square(at: $0.location, cell) { tap(target) } }, isEnabled: onMove != nil && isOnPage)
         }
         .aspectRatio(1, contentMode: .fit)
         .onAppear {
@@ -137,6 +144,8 @@ struct BoardView: View {
     }
 
     private func drawCoordinates(_ context: GraphicsContext, _ square: Square, _ rect: CGRect, _ cell: CGFloat) {
+        // Auf einem kleinen Brett lägen sie unter den Figuren. Dort sucht auch niemand ein Feld.
+        guard cell >= 24 else { return }
         let ink = square.isLight ? Color(red: 0.36, green: 0.45, blue: 0.33) : Color(red: 0.95, green: 0.94, blue: 0.88)
         let font = Font.system(size: max(8, cell * 0.2), weight: .semibold)
         if square.file == (bottom == .white ? 0 : 7) {
@@ -162,11 +171,15 @@ struct BoardView: View {
         .accessibilityHidden(true)
     }
 
-    /// Unsichtbare Felder für VoiceOver.
+    /// Unsichtbare Felder für VoiceOver und, wenn das Brett mit der Seite rollt, zum Anfassen der Figuren.
     private func fields(_ cell: CGFloat) -> some View {
         ForEach(Square.allCases, id: \.self) { square in
             Color.clear
                 .frame(width: cell, height: cell)
+                .contentShape(Rectangle())
+                // Nur wer eine eigene Figur anfasst, zieht sie. Überall sonst rollt die Seite.
+                .highPriorityGesture(touch(cell, minimumDistance: 6), isEnabled: isOnPage)
+                .allowsHitTesting(isOnPage && canMove(square))
                 .position(rect(square, cell).center)
                 .accessibilityElement()
                 .accessibilityLabel(label(square))
@@ -184,8 +197,10 @@ struct BoardView: View {
 
     // MARK: - Eingabe
 
-    private func touch(_ cell: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+    private func canMove(_ square: Square) -> Bool { onMove != nil && placement[square] != nil && !legalMoves(square).isEmpty }
+
+    private func touch(_ cell: CGFloat, minimumDistance: CGFloat = 0) -> some Gesture {
+        DragGesture(minimumDistance: minimumDistance, coordinateSpace: .named(Self.space))
             .onChanged { value in
                 guard drag == nil else {
                     drag?.location = value.location
@@ -234,6 +249,8 @@ struct BoardView: View {
 }
 
 extension EnvironmentValues {
+    /// Das Brett liegt auf einer Seite, die rollt. Wischen über leere Felder und fremde Figuren gehört dann ihr.
+    @Entry var isBoardOnPage = false
     /// Größe, die das Brett in diesem Moment hat, auch mitten in der Bewegung.
     @Entry fileprivate var boardSide: CGFloat = 0
 }

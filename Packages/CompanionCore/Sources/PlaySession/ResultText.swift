@@ -1,29 +1,30 @@
 import ChessDomain
 
 extension GameRecord {
-    /// Welche Partie das ist, in einer Zeile: „Verloren gegen den Computer“. Zu zweit aus keiner der beiden Sichten.
-    public var resultTitle: String {
-        if isInterrupted {
-            guard isTwoPlayer else { return "Unterbrochene Partie gegen \(opponentText)" }
-            return names == nil ? "Unterbrochene Partie" : "Unterbrochene Partie zwischen \(name(of: .white)) und \(name(of: .black))"
-        }
+    /// Welche Partie das ist, in einer Zeile: „Verloren gegen den Computer“.
+    public var resultTitle: String { [resultHeadline, pairingText].compactMap(\.self).joined(separator: " ") }
+
+    /// Nur das Ergebnis: „Verloren“. Zu zweit aus keiner der beiden Sichten: „Anna gewinnt“.
+    public var resultHeadline: String {
+        if isInterrupted { return "Unterbrochene Partie" }
         guard let outcome else { return "Ergebnis offen" }
-        guard isTwoPlayer else {
-            let result = outcome.winner.map { $0 == playerSide ? "Gewonnen" : "Verloren" } ?? "Remis"
-            return "\(result) gegen \(opponentText)"
-        }
-        guard let winner = outcome.winner else { return names == nil ? "Remis" : "Remis zwischen \(name(of: .white)) und \(name(of: .black))" }
-        // „Weiß gewinnt gegen Schwarz“ sagt nichts Neues.
-        return names == nil ? "\(name(of: winner)) gewinnt" : "\(name(of: winner)) gewinnt gegen \(name(of: winner.opposite))"
+        guard let winner = outcome.winner else { return "Remis" }
+        return isTwoPlayer ? "\(name(of: winner)) gewinnt" : winner == playerSide ? "Gewonnen" : "Verloren"
+    }
+
+    /// Gegen wen, passend zu `resultHeadline`: „gegen den Computer“. Fehlt, wo es nichts Neues sagt: „Weiß gewinnt gegen Schwarz“.
+    public var pairingText: String? {
+        guard isInterrupted || outcome != nil else { return nil }
+        guard isTwoPlayer else { return "gegen \(opponentText)" }
+        guard names != nil else { return nil }
+        guard let winner = outcome?.winner else { return "zwischen \(name(of: .white)) und \(name(of: .black))" }
+        return "gegen \(name(of: winner.opposite))"
     }
 
     /// Wie die Partie ausging, als ganzer Satz ohne Punkt: „Du hast nach einem Zug aufgegeben“.
     /// Ein Stichwort wie „Aufgabe“ liest sich neben dem Ergebnis wie eine Übungsaufgabe.
     public var resultText: String? {
         guard let outcome else { return nil }
-        let count = (moves.count + 1) / 2
-        let span = count == 1 ? "einem Zug" : "\(Self.inWords(count)) Zügen"
-        let after = count == 0 ? "vor dem ersten Zug" : "nach \(span)"
         switch outcome {
         case .win(let side, .checkmate): return isYou(side.opposite) ? "\(subject(side)) dich in \(span) mattgesetzt" : "\(subject(side)) in \(span) mattgesetzt"
         case .win(let side, .resignation): return "\(subject(side.opposite)) \(after) aufgegeben"
@@ -39,12 +40,31 @@ extension GameRecord {
         }
     }
 
+    /// Wie und wann sie endete, für die Zeile unter dem Ergebnis: „Matt nach 17 Zügen“. Wer gewonnen hat, steht dort schon.
+    public var endingText: String? {
+        switch outcome {
+        case .win(_, .checkmate): "Matt \(after)"
+        case .win(_, .timeout): "Zeit \(after) abgelaufen"
+        case .win(let side, .resignation) where isYou(side.opposite): "\(after.capitalizedStart) aufgegeben"
+        case .draw(.agreement): "\(after.capitalizedStart) vereinbart"
+        default: resultText
+        }
+    }
+
     /// Wo eine unterbrochene Partie steht: „Zug 7, du bist dran“.
     public var standText: String? {
         guard isInterrupted, let side = try? game().sideToMove else { return nil }
         let turn = isYou(side) ? "du bist" : "\(isTwoPlayer ? name(of: side) : opponent == nil ? "dein Gegner" : "der Computer") ist"
         return "Zug \(moves.count / 2 + 1), \(turn) dran"
     }
+
+    /// „vier Zügen“, passend nach „in“ und „nach“.
+    private var span: String {
+        let count = (moves.count + 1) / 2
+        return count == 1 ? "einem Zug" : "\(Self.inWords(count)) Zügen"
+    }
+
+    private var after: String { moves.isEmpty ? "vor dem ersten Zug" : "nach \(span)" }
 
     private var opponentText: String { remoteName ?? (nearby == nil ? "den Computer" : "dein Gegenüber") }
 
@@ -63,4 +83,8 @@ extension GameRecord {
         let words = ["zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
         return words.indices.contains(count - 2) ? words[count - 2] : "\(count)"
     }
+}
+
+extension String {
+    fileprivate var capitalizedStart: String { prefix(1).uppercased() + dropFirst() }
 }

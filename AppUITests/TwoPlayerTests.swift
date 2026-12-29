@@ -60,6 +60,7 @@ final class TwoPlayerTests: UITestCase {
         let title = app.staticTexts["Weiß gewinnt"]
         XCTAssertTrue(title.exists)
         XCTAssertTrue(app.staticTexts["Schwarz hat nach drei Zügen aufgegeben"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Schlussstellung"].exists)
         sleep(1)
         shoot("57-auswertung-weiss")
         app.buttons["Schwarz"].tap()

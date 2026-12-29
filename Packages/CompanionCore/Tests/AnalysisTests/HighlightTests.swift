@@ -199,6 +199,8 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
                 for player in Side.allCases {
                     let verdict = try verdict(wins, outcome, player: player)
                     #expect(!verdict.title.isEmpty && !verdict.text.isEmpty)
+                    // Das Ergebnis steht auf der Seite schon darüber, die Überschrift erzählt den Verlauf.
+                    #expect(verdict.title.firstMatch(of: /[Gg]ewonnen|[Vv]erloren|Remis/) == nil, "\(verdict.title)")
                     #expect(verdict.text.firstMatch(of: /[a-h][1-8]|\d/) == nil, "\(verdict.text)")
                 }
             }

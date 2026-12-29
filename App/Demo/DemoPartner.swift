@@ -12,21 +12,22 @@ final class DemoPartner {
 
     private let play: NearbyPlay
     private let side: Side
-    private var isLeaving: Bool
+    /// Wie lange er nach seinem ersten Zug weg ist, einmal je Partie.
+    private var absence: Duration?
     private var game = ChessGame()
     private var hasOfferedDraw = false
 
-    static func link(for invitation: NearbyInvitation, isHost: Bool, isLeaving: Bool) -> any NearbyLink {
+    static func link(for invitation: NearbyInvitation, isHost: Bool, absence: Duration?) -> any NearbyLink {
         let ends = SimulatedNearbyLink.pair()
         let seat = NearbyGame(invitation: invitation, isHost: !isHost, partnerName: nil)
-        current = try? DemoPartner(seat, link: isHost ? ends.guest : ends.host, isLeaving: isLeaving)
+        current = try? DemoPartner(seat, link: isHost ? ends.guest : ends.host, absence: absence)
         return isHost ? ends.host : ends.guest
     }
 
-    private init(_ seat: NearbyGame, link: SimulatedNearbyLink, isLeaving: Bool) throws {
+    private init(_ seat: NearbyGame, link: SimulatedNearbyLink, absence: Duration?) throws {
         play = try NearbyPlay(seat, ownName: "Anna", link: link)
         side = seat.side
-        self.isLeaving = isLeaving
+        self.absence = absence
         play.onSnapshot = { [weak self] snapshot in
             guard let self, let game = try? ChessGame(moves: snapshot.moves) else { return }
             self.game = game
@@ -46,7 +47,7 @@ final class DemoPartner {
         guard play.isConnected else { return }
         if play.offer != nil { return play.answer(true) }
         let own = game.moves.count { $0.side == side }
-        if isLeaving, own == 1 { return leave() }
+        if let absence, own == 1 { return leave(for: absence) }
         guard game.sideToMove == side else {
             if own == 3, !hasOfferedDraw {
                 hasOfferedDraw = true
@@ -63,11 +64,11 @@ final class DemoPartner {
         }
     }
 
-    private func leave() {
-        isLeaving = false
+    private func leave(for duration: Duration) {
+        absence = nil
         play.disconnect()
         Task { [play] in
-            try? await Task.sleep(for: .seconds(12))
+            try? await Task.sleep(for: duration)
             play.connect()
         }
     }
