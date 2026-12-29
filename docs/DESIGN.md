@@ -92,6 +92,7 @@ Weiche, durchgehende Rundungen. Haupt- und Nebenaktion sind Rechtecke mit runden
 - Dasselbe Element darf sich verwandeln. Verschiedenes wechselt mit klarem Schnitt oder nacheinander, nie durchscheinend übereinander.
 - Dauern und Kurven kommen aus `Theme.swift`, neue nur mit Grund.
 - Die Gesten steigern sich: Der Coach freut sich (Vorsatz gehalten), dazu eine Vibration (Aufgabe gelöst), dazu Konfetti (Sieg, auch zu zweit an einem Gerät). Konfetti bleibt dem Sieg vorbehalten. Niederlage und Remis bleiben ruhig.
+- Klänge folgen denselben Stufen: eine Figur auf Holz beim Zug, zwei Töne zur gelösten Aufgabe, die Fanfare zum Sieg. Was auf dem Tisch schon klingt, was man nur durchblättert und was misslingt, bleibt still.
 - Jede Bewegung hat eine Fassung für „Bewegung reduzieren“.
 
 ## Voice & Content Strategy

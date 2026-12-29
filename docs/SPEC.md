@@ -146,7 +146,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 **P19 Im Hintergrund** (`GameCompanion`, `LiveGame`): Am verbundenen Brett geht die Partie gegen den Computer und zu zweit weiter, wenn das Gerät gesperrt oder eine andere App offen ist, samt Uhr, LEDs, Live-Coach und Ansagen. Reißt die Verbindung ab, steht die Uhr, bis das Brett wieder da ist. Ohne Brett steht sie wie bisher.
 - **Laufzeit:** iOS hält die App an und weckt sie bei jedem Signal vom Brett für rund 10 Sekunden. Solange der Computer am Zug ist, meldet sie deshalb Rechenzeit an, er überlegt höchstens 2 s zum Schein, und beim Live-Coach wartet er höchstens 3 s. Eine gescheiterte Suche wiederholt sie nach der Rückkehr.
 - **Bedenkzeit:** Läuft sie ab, während die App angehalten ist, gilt das beim nächsten Signal, und ein späterer Zug zählt nicht.
-- **Live-Aktivität:** was am Brett zu tun ist, sonst wer dran ist und der letzte Zug, dazu beide Uhren, der Hinweis des Live-Coachs und am Ende das Ergebnis. Die laufende Uhr zeichnet iOS selbst weiter. Sie beginnt mit der Partie am Brett, weil iOS das nur bei geöffneter App erlaubt, und endet mit ihr; ein Ergebnis im Hintergrund bleibt 15 Minuten stehen. Nur der Live-Coach weckt den Bildschirm, denn auf ihn muss man gleich reagieren.
+- **Live-Aktivität:** was am Brett zu tun ist, sonst wer dran ist und der letzte Zug, dazu beide Uhren, der Hinweis des Live-Coachs und am Ende das Ergebnis. Die laufende Uhr zeichnet iOS selbst weiter. Sie beginnt mit der Partie am Brett, weil iOS das nur bei geöffneter App erlaubt, und endet mit ihr; ein Ergebnis im Hintergrund bleibt 15 Minuten stehen. Den Bildschirm wecken nur der Live-Coach, denn auf ihn muss man gleich reagieren, und ein Sieg (P21).
 - **Grenzen:** Online und an zwei Geräten kommen die Züge des anderen über das Netz, und das weckt eine angehaltene App nicht. Dort gibt es keine Live-Aktivität. Beendet iOS die App ganz, geht es erst nach dem Öffnen mit „Weiterspielen“ weiter.
 
 **P8 Übergabe:** Während der Partie kann ein Mensch für den Computer weiterspielen und der Computer für einen von zwei Menschen, auch während die Engine rechnet. `playerSide` ist immer mit einem Menschen besetzt; übernimmt der Computer diese Seite, wechselt die Sicht zum anderen. Übergaben mit Zügen dazwischen stehen in der Partie (`handovers`), in den Details der Auswertung und im PGN.
@@ -170,6 +170,19 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 - Was am Brett zu tun ist, steht groß da (`BoardGuide.task`): eine kurze Überschrift mit den Feldern, darunter ein Satz. Ist nichts zu tun, steht dort, wer dran ist, und der letzte Zug. Nach dem Ende steht dort das Ergebnis, und abgeräumte Figuren gelten nicht als Abweichung.
 
 **P17 Ansagen** (`ReadAloud`: nichts, nur Coach, nur Züge oder beides; Standard nichts, in den Einstellungen und in der Partie umschaltbar, mit und ohne Brett): der Zug des Gegners mit Startfeld und alles, was der Coach sagt, auch Tipps, in der Reihenfolge, in der es erscheint (`Narrator`). Eigene Züge und Züge zu zweit nicht. In der Partie steht nur zur Wahl, was es dort gibt (`GameSession.readable`). Schließt man den Coach, verstummt er; ein Zug wird zu Ende gesagt. Es spricht die Stimme von iOS auf dem Gerät, auch bei stummgeschaltetem iPhone, und Musik wird so lange leiser.
+
+**P21 Klänge** (`SoundEffects`, abschaltbar, Standard an): Sie begleiten nur, was auch zu sehen ist. Ist das Gerät stummgeschaltet, bleibt es still, Musik läuft weiter. Die Töne des Bretts (B5) sind davon unabhängig.
+
+| Anlass | Klang |
+| --- | --- |
+| Zug auf dem Bildschirm, eigener und der des Gegners | Figur auf Holz, gedämpft, in drei leicht verschiedenen Fassungen; beim Schlagen stößt sie vorher an die andere, bei der Rochade setzen zwei Figuren auf |
+| Aufgabe in der Besprechung selbst gelöst (C15), auch am Brett | zwei Töne auf dem Marimba |
+| Sieg an diesem Gerät (`GameSession.isWonHere`), auch am Brett | kurze Fanfare |
+
+- Mit verbundenem Brett sind Züge der Partie still, dort klingt die echte Figur. An zwei Geräten klingt nur der eigene Zug, der andere ist schon von dort zu hören. Wer Züge ansagen lässt (P17), hört den des Gegners nur als Satz.
+- In der Besprechung und der vollständigen Analyse klingt, was der Nutzer selbst zieht. Blättern, Zurücknehmen und Fortsetzen sind still, ebenso Fehlversuche, Schach, Niederlage und Remis.
+- Die Melodie wartet, bis die Figur steht und ein angesagter Satz zu Ende ist. Im Hintergrund klingt nichts, und nichts wird nachgeholt. Nur ein Sieg am Brett meldet sich dort mit der Fanfare über die Live-Aktivität (P19).
+- Die Dateien erzeugt `scripts/sounds.py`.
 
 ## 8. Oberfläche
 

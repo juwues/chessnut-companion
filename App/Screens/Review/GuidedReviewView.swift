@@ -155,6 +155,7 @@ struct GuidedReviewView: View {
         }
         .onChange(of: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
             guard old.turn == new.turn, let text = verdict(new.state) else { return }
+            if case .solved = new.state { model.sounds.play(.solved) }
             AccessibilityNotification.Announcement("Coach: \(text)").post()
         }
         .sensoryFeedback(.success, trigger: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in

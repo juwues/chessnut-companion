@@ -4,7 +4,7 @@ import Observation
 import PlaySession
 import UIKit
 
-/// Begleitet die laufende Partie, auch wenn die App nicht zu sehen ist: sagt an, hält die Live-Aktivität aktuell und meldet Rechenzeit an.
+/// Begleitet die laufende Partie, auch wenn die App nicht zu sehen ist: sagt an, lässt Züge und den Sieg klingen, hält die Live-Aktivität aktuell und meldet Rechenzeit an.
 /// Bildschirme taugen dafür nicht, denn SwiftUI aktualisiert sie im Hintergrund nicht.
 @MainActor @Observable
 final class GameCompanion {
@@ -13,13 +13,15 @@ final class GameCompanion {
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let hub: BoardHub
     @ObservationIgnored private let narrator: Narrator
+    @ObservationIgnored private let sounds: SoundEffects
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var followed: UUID?
 
-    init(settings: AppSettings, hub: BoardHub, narrator: Narrator) {
+    init(settings: AppSettings, hub: BoardHub, narrator: Narrator, sounds: SoundEffects) {
         self.settings = settings
         self.hub = hub
         self.narrator = narrator
+        self.sounds = sounds
         // Wurde die App beendet, steht auf dem Sperrbildschirm vielleicht noch eine Partie, die niemand mehr weiterführt.
         Task { await LiveActivity.clear() }
     }
@@ -32,6 +34,7 @@ final class GameCompanion {
         followed = session?.id
         guard let session else {
             narrator.follow(nil)
+            sounds.follow(nil)
             // Nur ihre eigene, denn die nächste Partie kann inzwischen begonnen haben.
             if let last { Task { await LiveActivity.clear { $0 == last } } }
             return
@@ -39,6 +42,11 @@ final class GameCompanion {
         tasks = [
             Task { [narrator] in
                 for await narration in Observations({ self.narration(of: session) }) where !Task.isCancelled { narrator.follow(narration) }
+            },
+            Task { [sounds] in
+                for await state in Observations({ self.soundState(of: session) }) where !Task.isCancelled {
+                    sounds.follow(state.moment, isAudible: state.isInForeground)
+                }
             },
             Task {
                 var time = BackgroundTime()
@@ -48,7 +56,7 @@ final class GameCompanion {
             Task {
                 var activity = LiveActivity(game: session.id)
                 for await state in Observations({ self.liveState(of: session) }) where !Task.isCancelled {
-                    await activity.show(state.game, isInForeground: state.isInForeground)
+                    await activity.show(state.game, isInForeground: state.isInForeground, ringsForWin: state.ringsForWin)
                 }
             },
         ]
@@ -60,18 +68,33 @@ final class GameCompanion {
         return !parts.isEmpty && session.phase != .settingUp && !hub.isSettingUp ? session.narration.only(parts) : nil
     }
 
+    private struct SoundState: Equatable, Sendable {
+        let moment: SoundMoment
+        let isInForeground: Bool
+    }
+
+    private func soundState(of session: GameSession) -> SoundState {
+        SoundState(moment: session.soundMoment(isAtBoard: isAtBoard, readsMoves: settings.readAloud.contains(.moves)), isInForeground: isInForeground)
+    }
+
+    private var isAtBoard: Bool {
+        switch hub.state {
+        case .connected, .reconnecting: true
+        default: false
+        }
+    }
+
     private struct LiveState: Equatable, Sendable {
         let game: LiveGame?
         let isInForeground: Bool
+        /// Ein Sieg am Brett ist auch bei gesperrtem Bildschirm zu hören.
+        let ringsForWin: Bool
     }
 
     /// Nur am Brett geht es ohne Bildschirm weiter. Züge vom anderen Gerät kommen über das Netz und wecken die App nicht.
     private func liveState(of session: GameSession) -> LiveState {
-        let isAtBoard = switch hub.state {
-        case .connected, .reconnecting: true
-        default: false
-        }
-        return LiveState(game: isAtBoard && session.remote == nil ? session.liveGame : nil, isInForeground: isInForeground)
+        LiveState(game: isAtBoard && session.remote == nil ? session.liveGame : nil, isInForeground: isInForeground,
+                  ringsForWin: settings.playsSounds && session.isWonHere)
     }
 }
 
@@ -84,7 +107,7 @@ private struct LiveActivity {
 
     init(game: UUID) { self.game = game }
 
-    mutating func show(_ state: LiveGame?, isInForeground: Bool) async {
+    mutating func show(_ state: LiveGame?, isInForeground: Bool, ringsForWin: Bool) async {
         guard let state, !(state.isOver && isInForeground) else {
             // Wer das Ergebnis in der App sieht, braucht es nicht noch einmal auf dem Sperrbildschirm.
             await Self.clear { [game] in $0 == game }
@@ -96,6 +119,8 @@ private struct LiveActivity {
         let content = ActivityContent(state: state, staleDate: state.timeIsUp)
         if let id {
             if state.isOver {
+                // `end` kann sich nicht bemerkbar machen, deshalb kommt der Klang mit einer letzten Änderung davor.
+                if ringsForWin { await Self.update(id, with: content, alert: state, sound: .named(SoundService.winFile)) }
                 await Self.end(id, with: content)
             } else {
                 // Der Hinweis hilft nur, solange der Gegner wartet, also gleich melden.
@@ -114,8 +139,8 @@ private struct LiveActivity {
         for activity in Activity<GameActivity>.activities where isOutdated(activity.attributes.game) { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
-    private nonisolated static func update(_ id: String, with content: ActivityContent<LiveGame>, alert: LiveGame?) async {
-        let alert = alert.map { AlertConfiguration(title: "\($0.title)", body: "\($0.detail ?? "")", sound: .default) }
+    private nonisolated static func update(_ id: String, with content: ActivityContent<LiveGame>, alert: LiveGame?, sound: AlertConfiguration.AlertSound = .default) async {
+        let alert = alert.map { AlertConfiguration(title: "\($0.title)", body: "\($0.detail ?? "")", sound: sound) }
         await Activity<GameActivity>.activities.first { $0.id == id }?.update(content, alertConfiguration: alert)
     }
 

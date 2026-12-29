@@ -93,6 +93,8 @@ final class AppSettings: Observable {
     @Setting("board.blink") var blinksOpponentMove = false
     @Setting("board.tones") var playsBoardTones = false
     @Setting("spoken") var readAloud: ReadAloud = []
+    /// Klänge der App, nicht zu verwechseln mit den Tönen des Bretts.
+    @Setting("app.sounds") var playsSounds = true
     /// Partien, die nach dem Laden auf dem Brett geblieben sind.
     @Setting("board.keptGames") var keptOnBoard = 0
     @Setting("board.remember") var remembersBoard = false

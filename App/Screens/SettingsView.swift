@@ -26,8 +26,9 @@ struct SettingsView: View {
                 Picker(selection: $settings.readAloud) {
                     ForEach(ReadAloud.all.choices, id: \.self) { Text($0.title()).tag($0) }
                 } label: { SettingsLabel("Ansagen", symbol: "speaker.wave.2") }
+                SettingsToggle(title: "Klänge", detail: "Wenn du auf dem Bildschirm ziehst, eine Aufgabe löst oder gewinnst", symbol: "music.note", isOn: $settings.playsSounds)
             } footer: {
-                SettingsNote("Sagt während der Partie die Züge deines Gegners und die Hinweise des Coachs an, auch wenn das iPhone auf stumm geschaltet ist.")
+                SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise des Coachs, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
             }
 
             Section {

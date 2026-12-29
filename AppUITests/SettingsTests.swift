@@ -10,6 +10,7 @@ final class SettingsTests: UITestCase {
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
         XCTAssertTrue(button(app, "Ansagen").exists)
+        XCTAssertEqual(app.switches["Klänge"].value as? String, "1")
         shoot("11-einstellungen")
         openSettingsPage(app, "Physisches Brett")
         XCTAssertTrue(app.buttons["Brett verbinden"].exists)

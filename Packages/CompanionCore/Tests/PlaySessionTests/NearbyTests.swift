@@ -84,6 +84,18 @@ private struct NoEngine: MoveProvider {
         #expect(room.host.saved?.moves.count == 3 && room.guest.saved?.moves.count == 3)
     }
 
+    /// Beide Geräte liegen auf demselben Tisch, sonst klänge jeder Zug doppelt.
+    @Test func eachPhoneSoundsOnlyItsOwnMoves() async throws {
+        let room = try await Room()
+        await room.play("e2e4 d7d5")
+        #expect(room.host.session.soundMoment(isAtBoard: false, readsMoves: false).move == nil)
+        #expect(room.guest.session.soundMoment(isAtBoard: false, readsMoves: false).move == .move)
+        #expect(room.host.move("e4d5"))
+        await room.bothHave("e2e4 d7d5 e4d5")
+        #expect(room.host.session.soundMoment(isAtBoard: false, readsMoves: false).move == .capture)
+        #expect(room.guest.session.soundMoment(isAtBoard: false, readsMoves: false).move == nil)
+    }
+
     /// An zwei iPhones sähe nur einer die Hilfe.
     @Test func noHelpAndNoHandover() async throws {
         let room = try await Room()

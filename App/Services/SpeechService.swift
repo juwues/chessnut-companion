@@ -49,7 +49,10 @@ final class SpeechService: NSObject, SpeechOutput {
     func rest() {
         guard hasSession else { return }
         hasSession = false
-        Log.attempt("Tonausgabe freigeben") { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        let session = AVAudioSession.sharedInstance()
+        Log.attempt("Tonausgabe freigeben") { try session.setActive(false, options: .notifyOthersOnDeactivation) }
+        // Sonst wären danach auch die Klänge bei stummgeschaltetem Gerät zu hören.
+        SoundService.prepareSession()
     }
 
     /// Auch bei stummgeschaltetem iPhone zu hören, denn das Ansagen hat man eigens eingeschaltet. Musik wird so lange leiser.
