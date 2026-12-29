@@ -10,15 +10,8 @@ struct ExplainerCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PicturePage(pictureHeight: typeSize.isAccessibilitySize ? 140 : 208) { picture } content: {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    rows
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(24)
-            }
-            Button("Verstanden", action: close).buttonStyle(.primary).padding(.horizontal, 16).padding(.bottom, 16)
+            PicturePage(title: title, pictureHeight: typeSize.isAccessibilitySize ? 140 : 208) { picture } content: { rows }
+            Button("Verstanden", action: close).buttonStyle(.primary).padding(.horizontal, 16).padding(.vertical, 12)
         }
         .overlay(alignment: .topTrailing) { closeButton }
     }
@@ -47,7 +40,9 @@ struct ExplainerCard: View {
     @ViewBuilder private var picture: some View {
         switch explainer {
         case .board: BoardReplyPicture()
-        case .clock: ClockPicture()
+        case .clock:
+            // Mit etwas Rand auch auf dem kleinsten iPhone.
+            ClockPicture().scaleEffect(typeSize.isAccessibilitySize ? 0.6 : 0.84)
         case .analysis: CurvePicture()
         }
     }
@@ -55,16 +50,16 @@ struct ExplainerCard: View {
     @ViewBuilder private var rows: some View {
         switch explainer {
         case .board:
-            FeatureRow("Zwei Felder leuchten", "Dein Gegner hat gezogen. Zieh seine Figur vom einen aufs andere Feld.") { FieldMark(isLit: true) }
-            FeatureRow("Verzogen?", "Stell die Figur zurück, solange dein Gegner überlegt. Dann gilt der Zug nicht.") { FieldMark(symbol: "arrow.uturn.backward") }
-            FeatureRow("Leg dein Gerät daneben", "Auch auf dem Sperrbildschirm steht, was am Brett zu tun ist.") { FieldMark(symbol: "iphone") }
+            FeatureRow("Zwei Felder leuchten", "Dein Gegner hat gezogen. Zieh seine Figur vom einen aufs andere Feld.") { FieldMark() }
+            FeatureRow("Verzogen?", "Stell die Figur zurück, solange dein Gegner überlegt. Dann gilt der Zug nicht.", symbol: "arrow.uturn.backward")
+            FeatureRow("Leg dein Gerät daneben", "Auch auf dem Sperrbildschirm steht, was am Brett zu tun ist.", symbol: "iphone")
         case .clock:
-            FeatureRow("Leg es quer", "Dann siehst du beide Zeiten groß. Grün ist, wer am Zug ist.") { FieldMark(symbol: "rotate.right") }
-            FeatureRow("Stell es wieder hochkant", "Dann ist das Schachbrett zurück.") { FieldMark(symbol: "iphone") }
+            FeatureRow("Leg es quer", "Dann siehst du beide Zeiten groß. Grün ist, wer am Zug ist.", symbol: "rotate.right")
+            FeatureRow("Stell es wieder hochkant", "Dann ist das Schachbrett zurück.", symbol: "iphone")
         case .analysis:
-            FeatureRow("Die Kurve ist die Gewinnchance", "Steigt sie, lief es gut. Fällt sie steil ab, war ein Zug schwach.") { FieldMark(symbol: "chart.xyaxis.line") }
-            FeatureRow("Punkte zeigen wichtige Züge", "Tipp einen an, und das Brett springt dorthin.") { FieldMark(symbol: "hand.tap") }
-            FeatureRow("Probier andere Züge aus", "Zieh auf dem Brett und sieh, was daraus geworden wäre.") { FieldMark(symbol: "arrow.triangle.branch") }
+            FeatureRow("Die Kurve ist die Gewinnchance", "Steigt sie, lief es gut. Fällt sie steil ab, war ein Zug schwach.", symbol: "chart.xyaxis.line")
+            FeatureRow("Punkte zeigen wichtige Züge", "Tipp einen an, und das Brett springt dorthin.", symbol: "hand.tap")
+            FeatureRow("Probier andere Züge aus", "Zieh auf dem Brett und sieh, was daraus geworden wäre.", symbol: "arrow.triangle.branch")
         }
     }
 }
@@ -74,7 +69,7 @@ private struct BoardReplyPicture: View {
     private static let placement = Placement(fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR") ?? .start
 
     var body: some View {
-        TableBoard(placement: Self.placement, lit: Set(["e7", "e5"].compactMap { Square($0) }))
+        TableBoard(placement: Self.placement, lit: Set(["e7", "e5"].compactMap { Square($0) })).padding(8)
     }
 }
 
@@ -84,6 +79,10 @@ private struct CurvePicture: View {
 
     var body: some View {
         WinCurve(values: Self.values, marks: [(6, .good), (11, .blunder), (16, .good)], ply: 12, thickness: 2.5)
-            .foregroundStyle(Color.ink)
+            .clipShape(.rect(cornerRadius: 12, style: .continuous))
+            .panel(12)
+            .padding(.horizontal, 24)
+            .padding(.top, 64)
+            .padding(.bottom, 24)
     }
 }
