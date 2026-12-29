@@ -25,7 +25,7 @@ public struct PieceTracker: Equatable, Sendable {
 
     /// `keepsPieces`: Dieselben Figuren gehen auch bei einer ganz anderen Stellung auf ihre neuen Plätze, etwa für die Revanche.
     public mutating func update(to placement: Placement, keepsPieces: Bool = false) {
-        let isJump = !keepsPieces && isJump(to: placement)
+        let isJump = isJump(to: placement)
         var kept: [Token] = [], loose: [Token] = []
         for token in tokens {
             if placement[token.square] == token.piece { kept.append(token) } else { loose.append(token) }
@@ -34,8 +34,8 @@ public struct PieceTracker: Equatable, Sendable {
         for (square, piece) in placement.pieces where !occupied.contains(square) {
             let match = loose.firstIndex { $0.piece == piece }
                 // Umwandlung und ihr Zurücknehmen
-                ?? loose.firstIndex { $0.piece.side == piece.side && ($0.piece.kind == .pawn || piece.kind == .pawn) && abs($0.square.file - square.file) <= 1 }
-            if let match, !isJump {
+                ?? loose.firstIndex { !isJump && $0.piece.side == piece.side && ($0.piece.kind == .pawn || piece.kind == .pawn) && abs($0.square.file - square.file) <= 1 }
+            if let match, !isJump || keepsPieces {
                 var token = loose.remove(at: match)
                 token.piece = piece
                 token.square = square
