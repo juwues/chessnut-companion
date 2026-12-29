@@ -152,6 +152,17 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
         #expect(tracker.tokens.first { $0.square == Square("a1")! }?.id == before[Square("a1")!])
     }
 
+    /// Für die Revanche gehen dieselben Figuren zurück auf ihre Plätze, nur die geschlagenen kommen neu dazu.
+    @Test func piecesReturnHomeForTheNextGame() throws {
+        var tracker = PieceTracker(try game("e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "g8f6").placement)
+        let before = Dictionary(uniqueKeysWithValues: tracker.tokens.map { ($0.id, $0.piece) })
+        tracker.update(to: .start, keepsPieces: true)
+        #expect(tracker.tokens.count == 32)
+        #expect(tracker.tokens.filter { before[$0.id] == $0.piece }.count == 30)
+        #expect(tracker.tokens.filter { before[$0.id] == nil }.map(\.piece.kind) == [.pawn, .pawn])
+        #expect(tracker.tokens.allSatisfy { Placement.start[$0.square] == $0.piece })
+    }
+
     @Test func promotionKeepsIdentity() {
         var tracker = PieceTracker(Placement(fen: "8/P6k/8/8/8/8/7K/8")!)
         let pawn = tracker.tokens.first { $0.piece.kind == .pawn }!.id

@@ -9,6 +9,8 @@ struct BoardHeadline: View {
     var isTask: Bool
     /// Hält Platz für zwei Zeilen frei, damit das Brett darunter nicht bei jedem Zug springt. Kurze Überschriften stehen unten, direkt am Brett.
     var reservesSpace: Bool
+    /// Du hast gewonnen, der Coach freut sich mit.
+    var isWin = false
 
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
 
@@ -22,19 +24,29 @@ struct BoardHeadline: View {
                 }
                 .hidden()
             }
-            VStack(alignment: .leading, spacing: 0) {
-                line(title)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier(isTask ? "brettanweisung" : "status")
-                if let detail {
-                    Text(detail)
-                        .font(.title3)
-                        .foregroundStyle(Color.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                texts
+                if isWin {
+                    Spacer(minLength: 0)
+                    CoachFigure(size: 64, mood: .pleased)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            line(title)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(isTask ? "brettanweisung" : "status")
+            if let detail {
+                Text(detail)
+                    .font(.title3)
+                    .foregroundStyle(Color.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     /// Lange Hinweise werden kleiner statt länger, sonst bliebe dem Brett kein Platz.

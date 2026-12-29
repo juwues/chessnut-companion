@@ -21,7 +21,9 @@ final class AppModel {
     let lichess: LichessAccount
     let chessCom: ChessComAccount
     let progress: PlayerProgress
-    var path: [Route] = []
+    var path: [Route] = [] {
+        willSet { if !path.isEmpty, newValue.count == path.count, newValue != path { PageSlide.run() } }
+    }
     private(set) var session: GameSession?
     /// Gesetzt, solange „Online“ offen ist.
     private(set) var lobby: OnlineLobby?
@@ -220,10 +222,11 @@ final class AppModel {
         }) else { return }
         // Abgebrochen, ohne dass beide gezogen haben. Der Bildschirm der Partie bleibt offen.
         new.onAbort = { [gameLibrary] in gameLibrary.delete(record.id) }
+        // Vor dem Zeigen, sonst stünde kurz „Dein Zug“ da, auch wenn der Gegner beginnt.
+        new.start()
         session = new
         // Wer aus der Liste oder einer Auswertung einsteigt, kommt auch dorthin zurück.
         path = path.filter { $0 == .games || $0.reviewedGame != nil } + [.game]
-        new.start()
         companion.follow(new)
         onGameStart?()
     }
