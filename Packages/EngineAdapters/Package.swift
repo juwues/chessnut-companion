@@ -15,6 +15,8 @@ let package = Package(
     targets: [
         // Microsofts eigenes Swift-Paket ist nicht mehr abrufbar. Die iOS-Bibliotheken in
         // diesem Archiv sind bitgleich mit denen aus Microsofts NuGet-Paket 1.24.2.
+        // Sie sind statisch. Die App schließt das Framework deshalb vom Einbetten aus
+        // (EXCLUDED_SOURCE_FILE_NAMES); bei einer dynamischen Fassung muss das wieder weg.
         .binaryTarget(
             name: "onnxruntime",
             url: "https://github.com/Trickfest/ONNXRuntimeAppleArtifacts/releases/download/v1.24.2/onnxruntime-1.24.2-nuget-apple.zip",
