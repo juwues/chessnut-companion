@@ -34,6 +34,7 @@ struct OnlineGameView: View {
 
     private var invitation: some View {
         VStack(alignment: .leading, spacing: 8) {
+            DevicePairPicture(symbol: "globe").padding(.vertical, 16)
             Text("Spiel über Lichess").font(.headline)
             Text("Du forderst Freunde heraus oder findest einen Gegner in deiner Stärke.")
                 .foregroundStyle(Color.inkMuted)

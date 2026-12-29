@@ -50,7 +50,7 @@ struct BoardPositionSheet: View {
             .navigationTitle("Aufstellung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
             }
         }
         // Mit der Grundstellung gibt es hier nichts mehr zu fragen.

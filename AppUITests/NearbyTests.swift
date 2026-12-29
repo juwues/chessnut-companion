@@ -88,7 +88,7 @@ final class NearbyTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Die App darf die Kamera nicht benutzen"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("119-hell-ohne-kamera")
-        app.buttons["Abbrechen"].tap()
+        app.buttons["Schließen"].tap()
         button(app, "Einladen").tap()
         XCTAssertTrue(app.descendants(matching: .any)["einladung"].waitForExistence(timeout: 5))
         shoot("120-hell-einladen")

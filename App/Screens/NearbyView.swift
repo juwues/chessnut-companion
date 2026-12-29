@@ -32,7 +32,7 @@ struct NearbyPairingView: View {
             .screen()
             .navigationTitle(pairing.play?.isHost == true ? "Einladen" : "Beitreten")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         // Im Hintergrund kappt iOS die Verbindung, ohne es zu melden.
@@ -92,6 +92,7 @@ private struct JoiningMessage: View {
 
     var body: some View {
         if let problem = play.problem {
+            DevicePairPicture(symbol: "wifi.slash")
             NearbyProblem(problem: problem)
         } else {
             VStack(alignment: .leading, spacing: 24) {
@@ -99,7 +100,7 @@ private struct JoiningMessage: View {
                 Color.surface
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 22))
-                    .overlay { ProgressView().controlSize(.large) }
+                    .overlay { DevicePairPicture() }
                 WindowMessage("Geräte werden verbunden", isSlow
                     ? "Das dauert länger als sonst. Zeigt das andere Gerät den Code noch, und ist WLAN auf beiden eingeschaltet?"
                     : "Lasst die App auf beiden Geräten offen.")
@@ -141,6 +142,7 @@ private struct CodeScanner: View {
     var body: some View {
         Group {
             if isAllowed == false {
+                DevicePairPicture(symbol: "qrcode")
                 WindowMessage("Die App darf die Kamera nicht benutzen", "Erlaube es in den Einstellungen. Oder scanne den Code mit der Kamera-App, sie öffnet dann diese App.")
                     .fixedSize(horizontal: false, vertical: true)
                 SettingsButton()

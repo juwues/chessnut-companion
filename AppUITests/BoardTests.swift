@@ -40,7 +40,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(boardShowing(app, sides[1]).waitForExistence(timeout: 5))
 
         // Wer die Farbe schon davor wählt, findet sie hier wieder.
-        app.buttons["Abbrechen"].tap()
+        app.buttons["Schließen"].tap()
         XCTAssertTrue(app.navigationBars["Aufstellung"].waitForNonExistence(timeout: 5))
         button(app, "Deine Farbe").tap()
         XCTAssertTrue(app.buttons["Schwarz"].waitForExistence(timeout: 5))
@@ -68,7 +68,7 @@ final class BoardTests: UITestCase {
         sleep(1)
         shoot("143-stellung-zu-zweit")
         // Wer abbricht, ist wieder bei der Vorbereitung.
-        app.buttons["Abbrechen"].tap()
+        app.buttons["Schließen"].tap()
         XCTAssertTrue(app.navigationBars["Aufstellung"].waitForNonExistence(timeout: 5))
         button(app, "Mit Grundstellung starten").tap()
         waitForPiece(app, "e2", "weißer Bauer", timeout: 10)
@@ -228,7 +228,7 @@ final class BoardTests: UITestCase {
             button(app, "Zu physischem Brett wechseln").tap()
             XCTAssertTrue(search.waitForExistence(timeout: 4))
             guard isCancelled else { break }
-            app.navigationBars["Physisches Brett"].buttons["Abbrechen"].tap()
+            app.navigationBars["Physisches Brett"].buttons["Schließen"].tap()
             XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         }
         XCTAssertTrue(app.staticTexts["Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter."].exists)

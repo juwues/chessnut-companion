@@ -9,6 +9,8 @@ struct AccountGamesView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
+    @FocusState private var isTyping: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -24,8 +26,9 @@ struct AccountGamesView: View {
             .safeAreaBar(edge: .bottom, spacing: 0) { action }
             .navigationTitle("Partien von \(platform.title)")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
             .animation(.page, value: games?.games.count)
+            .animation(.page, value: isTyping)
         }
         // Auch gleich nach der Anmeldung.
         .task(id: name) { await model.loadAccountGames() }
@@ -39,10 +42,15 @@ struct AccountGamesView: View {
         if name == nil {
             switch platform {
             case .lichess:
-                WindowMessage("Werte deine Lichess-Partien aus", "Melde dich an, dann siehst du hier, was du dort gespielt hast. Coach-Besprechungen sind genauso möglich wie bei Partien in der App.")
-                if let problem = model.lichess.problem { Text(problem.text).padding(.top, 16) }
+                VStack(alignment: .leading, spacing: 16) {
+                    picture
+                    WindowMessage("Werte deine Lichess-Partien aus", "Melde dich an, dann siehst du hier, was du dort gespielt hast. Coach-Besprechungen sind genauso möglich wie bei Partien in der App.")
+                    if let problem = model.lichess.problem { Text(problem.text) }
+                }
             case .chessCom:
                 VStack(alignment: .leading, spacing: 16) {
+                    // Neben der Tastatur ist auf kleinen iPhones nur Platz für Frage und Feld.
+                    if !isTyping { picture.transition(.opacity) }
                     WindowMessage("Wie heißt du bei Chess.com?", "Dann siehst du hier deine Partien und kannst sie auswerten. Ein Passwort braucht es nicht, beendete Partien sind dort öffentlich.")
                     nameField
                     if let problem = model.chessCom.problem { Text(problem.text(platform)) }
@@ -67,12 +75,18 @@ struct AccountGamesView: View {
         }
     }
 
+    @ViewBuilder private var picture: some View {
+        // Bei sehr großer Schrift zählt der Platz für die Wörter.
+        if !typeSize.isAccessibilitySize { CoachedBoardPicture() }
+    }
+
     private var nameField: some View {
         TextField("Name bei Chess.com", text: $typed, prompt: Text("Name bei Chess.com").foregroundStyle(Color.inkMuted))
             .textContentType(.username)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .submitLabel(.search)
+            .focused($isTyping)
             .onSubmit { if canConnect { connect() } }
             .disabled(model.chessCom.isChecking)
             .padding(.horizontal, 16)

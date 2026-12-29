@@ -93,6 +93,10 @@ struct CoachBubble<Content: View>: View {
     var former: CoachMood = .calm
     /// Bei `.large` neben der Figur, sonst als erste Zeile in der Blase.
     var title: String?
+    /// Durchmesser der Figur bei `.large`.
+    var figure: CGFloat = 72
+    /// In der Zeile einer Liste aus, sie schnitte den Schatten mit gerader Kante ab.
+    var castsShadow = true
     /// Solange nur `TypingIndicator` darin steht, bleibt die Blase klein.
     var isTyping = false
     @ViewBuilder var content: Content
@@ -112,10 +116,10 @@ struct CoachBubble<Content: View>: View {
                 VStack(alignment: .leading, spacing: 14) {
                     // Unten bündig, damit er bei mehrzeiliger Überschrift auf seiner Sprechblase sitzen bleibt.
                     HStack(alignment: .bottom, spacing: 14) {
-                        CoachFigure(size: 72, mood: mood, former: former)
-                        if let title { heading(title).font(.title3.weight(.semibold)).frame(minHeight: 72) }
+                        CoachFigure(size: figure, mood: mood, former: former)
+                        if let title { heading(title).font(.title3.weight(.semibold)).frame(minHeight: figure) }
                     }
-                    bubble(.top(34)) { content }
+                    bubble(.top(figure / 2 - 2)) { content }
                 }
             }
         }
@@ -136,7 +140,7 @@ struct CoachBubble<Content: View>: View {
             .frame(minHeight: 44)
             // Ist die Karte länger als der Bildschirm, schrumpfte der Rahmen sonst auf die Mindesthöhe, und der Text liefe aus der Blase.
             .fixedSize(horizontal: false, vertical: true)
-            .background { SpeechBubble(tail: tail).softSurface() }
+            .background { SpeechBubble(tail: tail).softSurface(castsShadow: castsShadow) }
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
