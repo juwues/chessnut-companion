@@ -429,7 +429,7 @@ struct SegmentedChoice<Value: Hashable>: View {
         }
         .padding(3)
         .background(Color.ink.opacity(0.09), in: .rect(cornerRadius: 25))
-        .animation(.easeOut(duration: 0.15), value: selection)
+        .animation(.fade, value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

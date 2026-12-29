@@ -247,6 +247,20 @@ private let vague: [String: [EngineLine]] = [
         #expect(await coach.calls == 0)
     }
 
+    @Test func askingAgainRevealsMore() async throws {
+        let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "b1c3 a7a6")]]))
+        session.requestHint()
+        #expect(!session.canRequestHint)
+        await eventually { session.talk?.messages.count == 1 }
+        session.requestHint()
+        #expect(session.talk?.messages.count == 2)
+        session.requestHint()
+        #expect(session.talk?.messages.count == 3)
+        #expect(!session.canRequestHint)
+        session.closeTalk()
+        #expect(session.canRequestHint)
+    }
+
     @Test func claudeFillsTheLaterLevelsWithOneRequest() async throws {
         let coach = FakeCoach(delay: .milliseconds(50))
         let session = try session(ScriptedAnalyzer(unclear), coach: coach)
