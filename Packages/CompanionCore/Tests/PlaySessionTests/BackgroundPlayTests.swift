@@ -62,7 +62,7 @@ private struct QueenLoss: PositionAnalyzer {
     }
 
     /// Hält den Main Actor an, wie iOS die ganze App.
-    private func freeze() { Thread.sleep(forTimeInterval: 0.3) }
+    private func freeze() { Thread.sleep(forTimeInterval: 0.15) }
 
     private func eventually(_ what: String, _ condition: () -> Bool) async {
         for _ in 0..<500 {

@@ -26,7 +26,7 @@ import Testing
         hub.connect()
         await eventually("verbunden") { hub.placement != nil }
         hub.attach(first, playerSide: .white) { _ in }
-        try await Task.sleep(for: .milliseconds(400))
+        await eventually("Stellung erkannt") { hub.synchronizer.hasMatched }
         hub.update(answered, playerSide: .white)
         return (board, hub)
     }
@@ -134,7 +134,7 @@ import Testing
         hub.connect()
         await eventually("verbunden") { hub.placement != nil }
         hub.attach(ChessGame(), playerSide: .white) { _ in }
-        try await Task.sleep(for: .milliseconds(400))
+        await eventually("Stellung erkannt") { hub.synchronizer.hasMatched }
         return (board, hub)
     }
 

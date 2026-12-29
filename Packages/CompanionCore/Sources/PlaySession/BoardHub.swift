@@ -61,7 +61,7 @@ public final class BoardHub {
     public var livePlacement: Placement? { isRotated ? placement?.rotated : placement }
 
     private let connection: any BoardConnection
-    private var synchronizer = BoardSynchronizer()
+    private(set) var synchronizer = BoardSynchronizer()
     private var attached: (game: ChessGame, side: Side?)?
     /// Felder, die der Abgleich leuchten lassen will, in Partiekoordinaten.
     @ObservationIgnored private var guided: Set<Square> = []
