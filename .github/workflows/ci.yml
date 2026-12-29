@@ -40,6 +40,37 @@ jobs:
             printf 'ui=alle\nengines=true\n'
           fi | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
+  core:
+    name: Kern (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: Packages/CompanionCore/.build
+          key: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-${{ github.sha }}
+          restore-keys: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-
+      - run: swift test --package-path Packages/CompanionCore
+
+  engines:
+    name: Engines (macOS)
+    needs: selection
+    if: needs.selection.outputs.engines == 'true'
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: Engines
+          key: engines-large-${{ hashFiles('scripts/fetch-engines.sh') }}
+      - run: scripts/fetch-engines.sh --with-large
+      - run: swift test --package-path Packages/EngineAdapters
+        env:
+          ENGINE_ASSETS: ${{ github.workspace }}/Engines
+
   app:
     name: App (iOS-Simulator)
     needs: selection
@@ -47,10 +78,6 @@ jobs:
     env:
       AREAS: ${{ needs.selection.outputs.ui }}
     runs-on: macos-26
-    strategy:
-      fail-fast: false
-      matrix:
-        teil: [1]
     # Alles zusammen dauert in main rund 85 Minuten.
     timeout-minutes: 120
     steps:
@@ -78,23 +105,80 @@ jobs:
           xcodebuild build-for-testing -project ChessnutCompanion.xcodeproj -scheme Companion \
             -destination "id=$device" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
             CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning: .*(App|Packages)/|BUILD|TEST BUILD" || { grep -E "error|fatal" build.log | head -40; exit 1; }
-      - name: Sonde
-        # Vorübergehend für Issue #152, kommt nicht in main.
+      - name: UI-Tests
         run: |
+          set -o pipefail
+          tests=(-skip-testing:CompanionUITests/MotionTests)
+          for area in $AREAS; do
+            case $area in
+              alle) ;;
+              # Ein kurzer Test je Bereich, zusammen rund acht Minuten.
+              querschnitt)
+                for test in BoardTests/testPlayOnBoard ClockTests/testClockForTwo IntroTests/testSkipIntroduction \
+                  NearbyTests/testJoinAndReconnect OnlineTests/testOnlineAgainstAStranger PlayTests/testPlayMaiaOnScreen ReviewTests/testGuidedReview \
+                  SettingsTests/testSettingsAndStockfish TwoPlayerTests/testTwoPlayersOnBoard; do
+                  tests+=("-only-testing:CompanionUITests/$test")
+                done ;;
+              *) tests+=("-only-testing:CompanionUITests/$area") ;;
+            esac
+          done
+          # Zeilenweise, damit auch nach einem Abbruch im Protokoll steht, welcher Test wie lange lief.
+          xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
+            -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
+            "${tests[@]}" \
+            -resultBundlePath Result.xcresult | grep --line-buffered -E "error:|Test Case|EXECUTE"
+      - name: Screenshots
+        if: always() && hashFiles('Result.xcresult/**') != ''
+        run: xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots
+      - name: Bewegungen aufnehmen
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          set -o pipefail
           mkdir -p Screenshots
-          xcrun simctl spawn "$DEVICE" log stream --level info --style compact --predicate 'eventMessage BEGINSWITH "PROBE" OR process == "testmanagerd" OR process == "backboardd" OR (process == "SpringBoard" AND (category CONTAINS[c] "touch" OR category CONTAINS[c] "gesture" OR category CONTAINS[c] "event")) OR (process == "Companion" AND subsystem BEGINSWITH "com.apple.UIKit")' > Screenshots/sonde.txt & log=$!
-          for round in 1 2 3 4 5; do
+          status=0
+          # film <Bereich> <Test> <Dateiname>
+          film() {
+            case " $AREAS " in *" alle "*|*" MotionTests "*|*" $1 "*) shift ;; *) return 0 ;; esac
+            # Beim Neuinstallieren beendet iOS eine übrige Live-Aktivität und startet dafür die App, ohne die Argumente des Tests. Der Start hier räumt sie vorher ab.
+            xcrun simctl launch --terminate-running-process "$DEVICE" io.github.juwues.chessnutcompanion -demo && sleep 3
+            xcrun simctl terminate "$DEVICE" io.github.juwues.chessnutcompanion || true
+            xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/$2.mp4" & recorder=$!
             xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
               -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-              -only-testing:CompanionUITests/BoardTests \
-              -resultBundlePath Result$round.xcresult > Screenshots/xcodebuild-$round.txt 2>&1 || true
-            grep -E "error:|Test Case.*(passed|failed)" Screenshots/xcodebuild-$round.txt || true
-            xcrun xcresulttool export attachments --path Result$round.xcresult --output-path Screenshots/runde-$round --only-failures || true
-          done
-          kill $log || true
-          gzip Screenshots/sonde.txt
+              -only-testing:"CompanionUITests/$1" | grep -E "error:|Test Case|EXECUTE" || status=$?
+            kill -INT $recorder; wait $recorder || true
+          }
+          film ReviewTests MotionTests/testMotion bewegungen
+          film ReviewTests MotionTests/testExerciseMotion aufgabe
+          film IntroTests MotionTests/testIntroMotion einfuehrung
+          film PlayTests MotionTests/testGameMotion partie
+          film PlayTests PlayTests/testLiveCoach live-coach
+          film BoardTests BoardTests/testBoardComesAndGoes brett-kommt-und-geht
+          exit $status
+      - name: Protokoll der App
+        # Was im Hintergrund oder auf dem Sperrbildschirm schiefgeht, zeigt kein Bild.
+        if: failure() && steps.build.outcome == 'success'
+        run: |
+          mkdir -p Screenshots
+          # Bleibt ein Tipp ohne Wirkung (Issue #152), zeigt der Weg der Berührung, wo sie verloren ging: XCTest, System oder App.
+          xcrun simctl spawn "$DEVICE" log show --last 130m --style compact \
+            --predicate '(process == "testmanagerd" AND eventMessage BEGINSWITH "touch ") OR (process == "backboardd" AND category == "TouchEvents") OR (process == "Companion" AND category == "EventDispatch")' > Screenshots/beruehrungen.txt || true
+          xcrun simctl spawn "$DEVICE" log show --last 60m --style compact \
+            --predicate 'subsystem == "io.github.juwues.chessnutcompanion" OR subsystem == "com.apple.activitykit" OR (process == "SpringBoard" AND category CONTAINS[c] "activit")' > Screenshots/protokoll.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-${{ matrix.teil }}
+          name: screenshots
           path: Screenshots
+      - name: Release für echte Geräte
+        # Ein wackliger UI-Test soll nicht verdecken, ob die App für echte Geräte baut.
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          set -o pipefail
+          xcodebuild build -project ChessnutCompanion.xcodeproj -scheme Companion -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath DerivedDevice -clonedSourcePackagesDirPath SourcePackages \
+            CODE_SIGNING_ALLOWED=NO | tee device.log | grep -E "error:|BUILD" || { tail -40 device.log; exit 1; }
+          # Ohne diese Datei nimmt App Store Connect die App nicht an.
+          test -f DerivedDevice/Build/Products/Release-iphoneos/Companion.app/PrivacyInfo.xcprivacy
+          # Xcode bettet sonst eine leere Hülle ein, die Apple ablehnt (EXCLUDED_SOURCE_FILE_NAMES im Ziel Companion).
+          test ! -e DerivedDevice/Build/Products/Release-iphoneos/Companion.app/Frameworks/onnxruntime.framework

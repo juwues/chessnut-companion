@@ -70,7 +70,6 @@ struct GameView: View {
                 ScreenOrientation.allowLandscape(true)
                 #if DEBUG
                 AnimationCount.dropRepeatedStarts()
-                TapProbe.install()
                 if Demo.showsClock { ScreenOrientation.turn(to: .landscapeRight) }
                 #endif
             }
@@ -92,7 +91,7 @@ struct GameView: View {
                 if isSettingUp, let boardInstruction { AccessibilityNotification.Announcement(boardInstruction).post() }
             }
             // Spürbar ist nur, was in der Partie passiert: ein Zug und ihr Ende.
-            .sensoryFeedback(.impact(weight: .light), trigger: session.game.moves.count) { old, new in new > old && !session.isEnded && !TapProbe.isSilent }
+            .sensoryFeedback(.impact(weight: .light), trigger: session.game.moves.count) { old, new in new > old && !session.isEnded }
             .sensoryFeedback(trigger: session.isEnded) { _, isEnded in
                 guard isEnded, session.phase != .aborted else { return nil }
                 return session.isWonHere ? .success : .impact(weight: .medium)
@@ -103,7 +102,7 @@ struct GameView: View {
                 try? await Task.sleep(for: .seconds(Confetti.duration))
                 if !Task.isCancelled { isCelebrating = false }
             }
-            .sensoryFeedback(.success, trigger: model.hub.state.isConnected) { _, isConnected in isConnected && !isSearching.wrappedValue && !TapProbe.isSilent }
+            .sensoryFeedback(.success, trigger: model.hub.state.isConnected) { _, isConnected in isConnected && !isSearching.wrappedValue }
     }
 
     private var bigClock: some View {

@@ -76,6 +76,9 @@ extension MoveWording {
 
     public init(output: any SpeechOutput) { self.output = output }
 
+    public var isSpeaking: Bool { worker != nil }
+    public func untilQuiet() async { await worker?.value }
+
     /// `nil`, solange nichts vorgelesen werden soll. Danach ist sofort Ruhe.
     public func follow(_ narration: Narration?) {
         let old = last

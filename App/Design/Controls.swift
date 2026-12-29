@@ -8,7 +8,6 @@ struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .pressable(configuration.isPressed)
-            .onChange(of: configuration.isPressed) { _, isPressed in TapProbe.note("gedrueckt=\(isPressed)") }
     }
 }
 

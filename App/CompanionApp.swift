@@ -13,7 +13,7 @@ struct CompanionApp: App {
                 .preferredColorScheme(model.settings.appearance.colorScheme)
                 .tint(Color.action)
                 .toggleStyle(CompanionToggleStyle())
-                .task { TapProbe.install(); await model.load() }
+                .task { await model.load() }
                 .onChange(of: model.settings.boardOptions, initial: true) { model.hub.options = model.settings.boardOptions }
                 .onChange(of: scenePhase) { _, phase in
                     model.isInForeground = phase != .background

@@ -12,6 +12,7 @@
 | [EasyLinkSDK](https://github.com/chessnutech/EasyLinkSDK) (MIT), [chessnut-rust](https://crates.io/crates/chessnut-rust) (GPL-3.0) | siehe links | Vorlage für das Auslesen des Partiespeichers |
 | [Impeccable](https://github.com/pbakaus/impeccable) 4.13.20 | Apache-2.0 | Werkzeug für Agents in `.claude/`, nicht Teil der App; ohne die Teile, die nur für Webseiten gedacht sind |
 | [Eröffnungsnamen von Lichess](https://github.com/lichess-org/chess-openings) | CC0-1.0 | Stellungen und Namen der Eröffnungen, deutsche Namen von uns |
+| [FluidR3 GM](https://packages.debian.org/source/stable/fluid-soundfont) von Frank Wen | MIT | Instrumente der Melodien in `App/Sounds`, gespielt mit `scripts/sounds.py`; die Noten und die Figur auf Holz sind von uns |
 | Figuren „cburnett“ von Colin M. L. Burnett | GPL-2.0+ | Darstellung |
 
 Der eigene Code steht unter GPL-3.0. In Verbindung mit Maia-3 gelten für die App als Ganzes zusätzlich die Bedingungen der AGPL-3.0 (Abschnitt 13 beider Lizenzen).

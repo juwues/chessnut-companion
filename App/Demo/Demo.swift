@@ -87,7 +87,7 @@ struct Demo {
         let model = AppModel(settings: settings, board: board, directory: folder,
                              coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
                              coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil),
-                             lichessStore: DemoSignIn(isSignedIn: lichess != nil), lichessHTTP: lichessHTTP, chessComHTTP: DemoChessCom(), speech: SilentSpeech(), nearbyLink: partner)
+                             lichessStore: DemoSignIn(isSignedIn: lichess != nil), lichessHTTP: lichessHTTP, chessComHTTP: DemoChessCom(), speech: SilentSpeech(), sound: SilentSounds(), nearbyLink: partner)
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
         if let secondsLeft, !running.isEmpty {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
@@ -223,6 +223,12 @@ private final class SilentSpeech: SpeechOutput {
     func speak(_ text: String) async { try? await Task.sleep(for: .milliseconds(60 * text.count)) }
     func stop() {}
     func rest() {}
+}
+
+/// Dass eine Datei fehlt, fiele sonst erst am Gerät auf.
+private final class SilentSounds: SoundOutput {
+    init() { for cue in SoundCue.allCases { assert(!SoundService.takes(of: cue).isEmpty, "Kein Klang für \(cue)") } }
+    func play(_ cue: SoundCue) {}
 }
 
 /// Statt der Keychain, damit kein Demo-Lauf einen echten Zugang ändert.
