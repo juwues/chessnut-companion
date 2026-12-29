@@ -82,6 +82,8 @@ final class ReviewTests: UITestCase {
         shoot("10e-coach-antwort")
         XCTAssertLessThan(reply.frame.maxY, bar.frame.minY - 16)
         XCTAssertFalse(point.exists, "Die Frage ist jetzt die Nachricht des Nutzers")
+        // Die letzte Frage passt ohne Rollen und steht rechts, bündig mit dem Knopf darunter.
+        XCTAssertEqual(plan.frame.maxX, onward.frame.maxX, accuracy: 1)
         // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
         func ask(isRaised: Bool) {
             XCTAssertEqual(card.label, isRaised ? "Ganzes Brett zeigen" : "Mehr Platz zum Lesen")
