@@ -177,3 +177,5 @@ jobs:
             CODE_SIGNING_ALLOWED=NO | tee device.log | grep -E "error:|BUILD" || { tail -40 device.log; exit 1; }
           # Ohne diese Datei nimmt App Store Connect die App nicht an.
           test -f DerivedDevice/Build/Products/Release-iphoneos/Companion.app/PrivacyInfo.xcprivacy
+          # Xcode bettet sonst eine leere Hülle ein, die Apple ablehnt (EXCLUDED_SOURCE_FILE_NAMES im Ziel Companion).
+          test ! -e DerivedDevice/Build/Products/Release-iphoneos/Companion.app/Frameworks/onnxruntime.framework
