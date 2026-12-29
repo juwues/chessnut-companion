@@ -415,7 +415,7 @@ final class AppModel {
     /// Zeigt den Code, den der andere scannt.
     func inviteNearby() {
         let side = settings.invitingSide.fixed() ?? (Bool.random() ? .white : .black)
-        guard let play = seekPartner(NearbyInvitation(hostSide: side, help: settings.helpAtTwoPhones), isHost: true) else { return }
+        guard let play = seekPartner(NearbyInvitation(hostSide: side, help: settings.helpAtTwoPhones, helpLimit: settings.helpLimitAtTwoPhones), isHost: true) else { return }
         pairing = NearbyPairing(play)
     }
 

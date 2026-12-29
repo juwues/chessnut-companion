@@ -119,14 +119,25 @@ extension CoachAudience {
     var invitationTitle: String { title(ownSide: .white) { $0 == .white ? "dich" : "dein Gegenüber" } }
 
     /// Beide sollen wissen, wer Hilfe hat, denn am anderen Gerät sieht man sie nicht. `nil`, wenn es keine gibt.
-    func note(partner: String?) -> String? {
-        switch self {
+    func note(partner: String?, limit: Int?) -> String? {
+        let help = limit.map { "höchstens \(HelpText.hints($0)) und \(HelpText.messages($0)) vom Coach" } ?? "Coach und Tipps"
+        return switch self {
         case .nobody: nil
-        case .both: "Ihr dürft beide Coach und Tipps verwenden."
-        case .own: "Nur du darfst Coach und Tipps verwenden."
-        case .partner: "Nur \(partner ?? "dein Gegenüber") darf Coach und Tipps verwenden."
+        case .both: "Ihr habt beide \(help)."
+        case .own: "Nur du hast \(help)."
+        case .partner: "Nur \(partner ?? "dein Gegenüber") hat \(help)."
         }
     }
+}
+
+/// Tipps und Meldungen des Live-Coachs, wenn es davon nur eine bestimmte Zahl gibt.
+enum HelpText {
+    static let limits: [Int?] = [nil, 1, 2, 3, 5, 10]
+
+    static func limit(_ count: Int?) -> String { count.map { "Je \($0)-mal" } ?? "Unbegrenzt" }
+    static func hints(_ count: Int) -> String { count == 1 ? "1 Tipp" : "\(count) Tipps" }
+    static func messages(_ count: Int) -> String { count == 1 ? "1 Meldung" : "\(count) Meldungen" }
+    static func messagesLeft(_ count: Int) -> String { count == 0 ? "Keine Meldungen mehr" : "Noch \(messages(count))" }
 }
 
 extension ReadAloud {

@@ -103,6 +103,7 @@ public final class GameSession: Identifiable {
         self.thinkTime = thinkTime
         self.onChange = onChange
         self.coach?.onAdvice = { [weak board] in board?.advise($0) }
+        self.coach?.onHelp = { [weak self] in self?.count($0, $1) }
     }
 
     private var mode: GameMode { record.mode }
@@ -322,7 +323,34 @@ public final class GameSession: Identifiable {
     // MARK: - Coach
 
     /// Steht die Lösung schon da, gibt es nichts mehr zu verraten.
-    public var canRequestHint: Bool { phase == .playerToMove && (talk?.kind != .hint || talk?.next != nil) }
+    public var canRequestHint: Bool {
+        guard phase == .playerToMove else { return false }
+        if talk?.kind == .hint { return talk?.next != nil }
+        return hintsLeft != 0 || record.helpUse?.hints.contains(game.fen) == true
+    }
+
+    /// Was von der Höchstzahl noch übrig ist, `nil` ohne eine.
+    public var hintsLeft: Int? { helpLeft(\.hints) }
+    public var coachMessagesLeft: Int? { helpLeft(\.mistakes) }
+
+    private func helpLeft(_ used: KeyPath<HelpUse, Set<String>>) -> Int? {
+        record.helpLimit.map { max(0, $0 - (record.helpUse?[keyPath: used].count ?? 0)) }
+    }
+
+    private func count(_ kind: CoachTalk.Kind, _ game: ChessGame) {
+        guard record.helpLimit != nil else { return }
+        let fen = game.fen
+        change {
+            var use = $0.helpUse ?? HelpUse()
+            switch kind {
+            case .hint: use.hints.insert(fen)
+            case .mistake: use.mistakes.insert(fen)
+            }
+            $0.helpUse = use
+        }
+    }
+
+    private func isCoached(_ side: Side) -> Bool { isLiveCoachOn(record, side) && coachMessagesLeft != 0 }
 
     /// Noch einmal gefragt, verrät der Coach mehr, statt dieselbe Frage zu wiederholen.
     public func requestHint() {
@@ -397,21 +425,21 @@ public final class GameSession: Identifiable {
         guard !record.isHuman(game.sideToMove) else {
             phase = .playerToMove
             // Während der Spieler überlegt, entsteht die Grundlage für Live-Coach und Tipp.
-            if isLiveCoachOn(record, game.sideToMove) { coach?.prepare(game) }
+            if isCoached(game.sideToMove) { coach?.prepare(game) }
             // Zu zweit hält der Coach niemanden auf.
-            if let before, isLiveCoachOn(record, before.sideToMove) { coach?.comment(from: before, to: game) }
+            if let before, isCoached(before.sideToMove) { coach?.comment(from: before, to: game) }
             return
         }
         phase = .opponentThinking
         // Am anderen Gerät zieht ein Mensch, sein Zug kommt über die Verbindung.
         guard mode == .computer else {
             // Auch hier hält der Coach niemanden auf.
-            if let before, isLiveCoachOn(record, before.sideToMove) { coach?.comment(from: before, to: game) }
+            if let before, isCoached(before.sideToMove) { coach?.comment(from: before, to: game) }
             return
         }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
-        guard let before, isLiveCoachOn(record, before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
+        guard let before, isCoached(before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
         thinking = Task { [weak self, coach, game] in
             let mistake = await coach?.findMistake(from: before, to: game)
             guard !Task.isCancelled, let self else { return }

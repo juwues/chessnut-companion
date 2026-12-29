@@ -70,6 +70,12 @@ public struct PlayerNames: Codable, Hashable, Sendable {
     }
 }
 
+/// Wozu der Coach in einer Partie mit Höchstzahl schon etwas gesagt hat. Je Stellung zählt es einmal, noch einmal nachsehen kostet nichts.
+struct HelpUse: Codable, Hashable {
+    var hints: Set<String> = []
+    var mistakes: Set<String> = []
+}
+
 /// Gespeicherte Partie, laufend oder beendet.
 public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
@@ -107,6 +113,8 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public private(set) var online: OnlineGame?
     /// Fehlt bei Partien, die nicht an zwei iPhones gespielt werden.
     public internal(set) var nearby: NearbyGame?
+    /// Fehlt, solange nichts zu zählen war.
+    var helpUse: HelpUse?
 
     public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig?, playerSide: Side, names: PlayerNames? = nil,
                 startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil,

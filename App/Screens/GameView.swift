@@ -262,7 +262,11 @@ struct GameView: View {
                                 }
                                 .pickerStyle(.menu)
                             } else {
-                                Toggle("Live-Coach", isOn: liveCoach)
+                                Toggle(isOn: liveCoach) {
+                                    Text("Live-Coach")
+                                    if let left = session.coachMessagesLeft { Text(HelpText.messagesLeft(left)) }
+                                }
+                                .disabled(session.coachMessagesLeft == 0)
                             }
                         }
                     }
@@ -606,7 +610,7 @@ struct GameView: View {
                 }
             }
             if session.hasCoach {
-                tool("Tipp", "lightbulb", isEnabled: session.canRequestHint) { session.requestHint() }
+                tool(hintTitle, "lightbulb", isEnabled: session.canRequestHint) { session.requestHint() }
             }
             if !session.readable.isEmpty { readAloud }
         }
@@ -616,6 +620,12 @@ struct GameView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .bottomBar()
+    }
+
+    /// Mit Höchstzahl steht da, was noch übrig ist. Ist alles verbraucht, lässt sich nur der letzte Tipp noch einmal ansehen.
+    private var hintTitle: String {
+        guard let left = session.hintsLeft, left > 0 || !session.canRequestHint else { return "Tipp" }
+        return HelpText.hints(left)
     }
 
     private var readAloud: some View {

@@ -64,7 +64,7 @@ final class NearbyTests: UITestCase {
         shoot("115-revanche")
     }
 
-    /// Wer einlädt, erlaubt Coach und Tipps für beide. Nach der Meldung des Coachs muss der andere dem Zurücknehmen zustimmen.
+    /// Wer einlädt, erlaubt Coach und Tipps für beide, aber jeweils nur einmal. Nach der Meldung des Coachs muss der andere dem Zurücknehmen zustimmen.
     func testHelpForBoth() throws {
         let app = launch("-mitspieler")
         openTwoPhones(app)
@@ -78,29 +78,40 @@ final class NearbyTests: UITestCase {
         shoot("122-hilfe-auswahl")
         app.buttons["Für beide"].tap()
         XCTAssertTrue(app.buttons["Coach und Tipps, Für beide"].waitForExistence(timeout: 5))
+        let limit = app.buttons["Wie oft, Unbegrenzt"]
+        XCTAssertTrue(limit.waitForExistence(timeout: 5))
+        reveal(limit, in: app)
+        limit.tap()
+        XCTAssertTrue(app.buttons["Je 1-mal"].waitForExistence(timeout: 5))
+        app.buttons["Je 1-mal"].tap()
+        XCTAssertTrue(app.buttons["Wie oft, Je 1-mal"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("122b-hilfe-hoechstzahl")
         button(app, "Einladen").tap()
 
         waitForStatus(app, "Dein Zug", timeout: 20)
-        let note = app.staticTexts["Ihr dürft beide Coach und Tipps verwenden."]
+        let note = app.staticTexts["Ihr habt beide höchstens 1 Tipp und 1 Meldung vom Coach."]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
-        XCTAssertTrue(button(app, "Tipp").exists)
+        let hint = button(app, "1 Tipp")
+        XCTAssertTrue(hint.exists)
         sleep(1)
         shoot("123-hilfe-erlaubt")
-        XCTAssertLessThanOrEqual(note.frame.maxY, button(app, "Tipp").frame.minY)
+        XCTAssertLessThanOrEqual(note.frame.maxY, hint.frame.minY)
         button(app, "Mehr").tap()
-        XCTAssertTrue(app.buttons["Live-Coach"].waitForExistence(timeout: 5))
+        let liveCoach = button(app, "Live-Coach")
+        XCTAssertTrue(liveCoach.waitForExistence(timeout: 5))
         sleep(1)
         shoot("124-hilfe-mehr")
-        app.buttons["Live-Coach"].tap()
+        liveCoach.tap()
         XCTAssertTrue(app.staticTexts["Live-Coach ausgeschaltet"].waitForExistence(timeout: 5))
         button(app, "Mehr").tap()
-        app.buttons["Live-Coach"].tap()
+        liveCoach.tap()
 
         play(app, "e2", "e4", "weißer Bauer")
         XCTAssertTrue(note.waitForNonExistence(timeout: 5))
         waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
         waitForStatus(app, "Dein Zug", timeout: 5)
-        button(app, "Tipp").tap()
+        hint.tap()
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         sleep(1)
         shoot("125-hilfe-tipp")
@@ -121,6 +132,18 @@ final class NearbyTests: UITestCase {
         waitForPiece(app, "b8", "schwarzer Springer")
         waitForStatus(app, "Dein Zug", timeout: 5)
         XCTAssertFalse(nudge.exists)
+        // Beides ist verbraucht, auch wenn die Stellung wieder dieselbe ist. Den letzten Tipp kann man noch einmal ansehen.
+        XCTAssertTrue(button(app, "Tipp").isEnabled)
+        play(app, "g1", "f3", "weißer Springer")
+        waitForPiece(app, "c6", "schwarzer Springer", timeout: 10)
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        XCTAssertTrue(button(app, "0 Tipps").waitForExistence(timeout: 5))
+        XCTAssertFalse(button(app, "0 Tipps").isEnabled)
+        button(app, "Mehr").tap()
+        XCTAssertTrue(liveCoach.waitForExistence(timeout: 5))
+        XCTAssertFalse(liveCoach.isEnabled)
+        sleep(1)
+        shoot("128-hilfe-verbraucht")
     }
 
     /// Mit dem Code beitreten. Der andere ist eine Weile weg, der eigene Zug kommt danach an.

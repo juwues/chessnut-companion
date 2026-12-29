@@ -228,6 +228,10 @@ struct TwoPlayerGameView: View {
                 BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide) { $0.title }
                 ChoiceRow(title: "Coach und Tipps", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
+                if settings.helpAtTwoPhones != .nobody {
+                    ChoiceRow(title: "Wie oft", detail: "Tipps und Meldungen des Live-Coachs zählen getrennt", options: HelpText.limits,
+                              selection: $settings.helpLimitAtTwoPhones, valueTitle: HelpText.limit)
+                }
             }
             Text("Wer einlädt, entscheidet über Farbe und Hilfe. Auswerten könnt ihr danach beide.")
                 .font(.footnote)

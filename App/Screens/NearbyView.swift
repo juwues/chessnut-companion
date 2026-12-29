@@ -272,7 +272,7 @@ struct NearbyPanel: View {
     static func helpNote(for nearby: NearbyPlay, in session: GameSession) -> String? {
         guard nearby.isConnected, nearby.offer == nil, nearby.asked == nil, session.talk == nil, !session.isEnded,
               !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
-        return nearby.nearbyGame.help.note(partner: nearby.partnerName)
+        return nearby.nearbyGame.help.note(partner: nearby.partnerName, limit: nearby.invitation.helpLimit)
     }
 
     var body: some View {

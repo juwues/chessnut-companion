@@ -51,8 +51,8 @@ private struct QueenAnalyzer: PositionAnalyzer {
     private(set) var guestLink: SimulatedNearbyLink
 
     /// `heartbeat`: Nur wo es um Lebenszeichen geht kurz, sonst rissen sie auf einem ausgelasteten Rechner von selbst ab.
-    init(help: CoachAudience = .nobody, usesLiveCoach: Bool = true, guestBoard: BoardHub? = nil, heartbeat: Duration = .seconds(60)) async throws {
-        invitation = NearbyInvitation(hostSide: .white, help: help)
+    init(help: CoachAudience = .nobody, limit: Int? = nil, usesLiveCoach: Bool = true, guestBoard: BoardHub? = nil, heartbeat: Duration = .seconds(60)) async throws {
+        invitation = NearbyInvitation(hostSide: .white, help: help, helpLimit: limit)
         (hostLink, guestLink) = SimulatedNearbyLink.pair()
         host = try Phone(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: true, partnerName: "Anna")), name: "Julius", link: hostLink, usesLiveCoach: usesLiveCoach, heartbeat: heartbeat)
         guest = try Phone(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: false, partnerName: "Julius")), name: "Anna", link: guestLink, board: guestBoard, heartbeat: heartbeat)
@@ -195,7 +195,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
 
     /// Hilfe hängt am Menschen, nicht an der Farbe.
     @Test func helpSurvivesRestartAndRematch() async throws {
-        let room = try await Room(help: .partner)
+        let room = try await Room(help: .partner, limit: 3)
         await room.play("e2e4 e7e5")
         try room.restart()
         await room.connected()
@@ -207,8 +207,62 @@ private struct QueenAnalyzer: PositionAnalyzer {
         room.host.play.answer(true)
         await eventually("Revanche") { room.guest.next != nil }
         let next = try #require(room.guest.next)
-        #expect(next.hostSide == .black && next.help == .partner)
+        #expect(next.hostSide == .black && next.help == .partner && next.helpLimit == 3)
         #expect(NearbyGame(invitation: next, isHost: false, partnerName: nil).help == .own)
+    }
+
+    /// Je Stellung zählt ein Tipp einmal, egal wie viel er verrät und wie oft man nachsieht.
+    @Test func hintsRunOut() async throws {
+        let room = try await Room(help: .both, limit: 1)
+        await room.play("e2e4 e7e5")
+        func hint() async {
+            room.host.session.requestHint()
+            await eventually("Tipp") { room.host.session.talk?.messages.isEmpty == false }
+        }
+        #expect(room.host.session.hintsLeft == 1 && room.host.session.canRequestHint)
+        await hint()
+        #expect(room.host.session.hintsLeft == 0 && room.guest.session.hintsLeft == 1)
+        room.host.session.closeTalk()
+        #expect(room.host.session.canRequestHint)
+        await hint()
+        #expect(room.host.session.hintsLeft == 0)
+        room.host.move("g1f3")
+        await room.bothHave("e2e4 e7e5 g1f3")
+        room.guest.move("b8c6")
+        await room.bothHave("e2e4 e7e5 g1f3 b8c6")
+        #expect(!room.host.session.canRequestHint)
+        room.host.session.requestHint()
+        #expect(room.host.session.talk == nil)
+        // Auch ein Neustart gibt keine neuen.
+        try room.restart()
+        await room.connected()
+        #expect(room.host.session.hintsLeft == 0 && room.guest.session.hintsLeft == 1 && !room.host.session.canRequestHint)
+    }
+
+    /// Meldungen des Live-Coachs zählen getrennt von den Tipps, und Zurücknehmen gibt keine zurück.
+    @Test func coachMessagesRunOut() async throws {
+        let room = try await Room(help: .own, limit: 1)
+        await room.play("e2e4 d7d5 d1g4")
+        await eventually("Meldung") { room.host.session.talk?.kind == .mistake }
+        #expect(room.host.session.coachMessagesLeft == 0 && room.host.session.hintsLeft == 1)
+        room.host.session.takeBack()
+        await eventually("Bitte") { room.guest.play.offer == .takeback }
+        room.guest.play.answer(true)
+        await room.bothHave("e2e4 d7d5")
+        // Nach dem Neustart weiß der Coach nicht mehr, wozu er schon etwas gesagt hat, die Zahl gilt trotzdem.
+        try room.restart()
+        await room.connected()
+        room.host.move("d1g4")
+        await room.bothHave("e2e4 d7d5 d1g4")
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(room.host.session.talk == nil && room.host.session.coachMessagesLeft == 0)
+    }
+
+    @Test func withoutLimitNothingIsCounted() async throws {
+        let room = try await Room(help: .own)
+        await room.play("e2e4 d7d5 d1g4")
+        await eventually("Meldung") { room.host.session.talk != nil }
+        #expect(room.host.session.hintsLeft == nil && room.host.session.coachMessagesLeft == nil && room.host.saved?.helpUse == nil)
     }
 
     @Test func checkmateEndsBothGames() async throws {
@@ -459,10 +513,12 @@ private struct QueenAnalyzer: PositionAnalyzer {
     @Test func helpTravelsWithTheCode() throws {
         #expect(NearbyInvitation(hostSide: .white).url.absoluteString.contains("v=1&"))
         for help in CoachAudience.allCases where help != .nobody {
-            let invitation = NearbyInvitation(hostSide: .white, help: help), text = invitation.url.absoluteString
+            #expect(try NearbyInvitation(url: NearbyInvitation(hostSide: .white, help: help).url).helpLimit == nil)
+            let invitation = NearbyInvitation(hostSide: .white, help: help, helpLimit: 10), text = invitation.url.absoluteString
             #expect(try NearbyInvitation(url: invitation.url) == invitation)
             #expect(text.contains("v=2&") && text.count < 180)
             #expect(throws: NearbyInvitation.Problem.notAnInvitation) { try NearbyInvitation(url: URL(string: text.replacing("h=\(help.rawValue)", with: "h=x"))!) }
+            #expect(throws: NearbyInvitation.Problem.notAnInvitation) { try NearbyInvitation(url: URL(string: text.replacing("m=10", with: "m=0"))!) }
         }
     }
 

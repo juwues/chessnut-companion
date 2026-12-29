@@ -86,6 +86,8 @@ final class AppSettings: Observable {
     @Setting("two.invitingSide") var invitingSide = SideChoice.random
     /// Wer dort Coach und Tipps verwenden darf. Anfangs niemand, denn der andere sieht sie nicht.
     @Setting("two.phones.help") var helpAtTwoPhones = CoachAudience.nobody
+    /// So viele Tipps und Coach-Meldungen bekommt jeder dort höchstens, `nil` ohne Grenze.
+    @Setting("two.phones.helpLimit") var helpLimitAtTwoPhones: Int? = nil
     @Setting("game.pace") var opponentPace = OpponentPace.natural
     /// Schachuhr für neue Partien, `nil` ohne Limit.
     @Setting("game.timeControl") var timeControl: TimeControl? = nil

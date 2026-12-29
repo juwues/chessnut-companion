@@ -20,12 +20,15 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
     private let allowedHelp: CoachAudience?
     /// Wer Coach und Tipps verwenden darf, aus Sicht des Einladenden.
     public var help: CoachAudience { allowedHelp ?? .nobody }
+    /// So viele Tipps und ebenso viele Meldungen des Live-Coachs bekommt jeder höchstens, der sie verwenden darf. `nil`: beliebig viele.
+    public let helpLimit: Int?
 
-    public init(hostSide: Side, help: CoachAudience = .nobody) {
+    public init(hostSide: Side, help: CoachAudience = .nobody, helpLimit: Int? = nil) {
         id = UUID()
         key = Data((0..<32).map { _ in UInt8.random(in: .min ... .max) })
         self.hostSide = hostSide
         allowedHelp = help == .nobody ? nil : help
+        self.helpLimit = help == .nobody ? nil : helpLimit
     }
 
     /// Name, unter dem das einladende iPhone im Netz zu finden ist.
@@ -41,7 +44,7 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
             URLQueryItem(name: "i", value: serviceName),
             URLQueryItem(name: "k", value: key.base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")),
             URLQueryItem(name: "f", value: hostSide.rawValue),
-        ] + (allowedHelp.map { [URLQueryItem(name: "h", value: $0.rawValue)] } ?? [])
+        ] + (allowedHelp.map { [URLQueryItem(name: "h", value: $0.rawValue)] } ?? []) + (helpLimit.map { [URLQueryItem(name: "m", value: "\($0)")] } ?? [])
         return parts.url!
     }
 
@@ -59,11 +62,13 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
             throw .notAnInvitation
         }
         let help = value("h").flatMap { CoachAudience(rawValue: $0) }
-        guard (help != nil) == (version == Self.helpVersion) else { throw .notAnInvitation }
+        let limit = value("m").map { Int($0) ?? 0 }
+        guard (help != nil) == (version == Self.helpVersion), limit.map({ $0 > 0 }) != false else { throw .notAnInvitation }
         self.id = id
         self.key = key
         self.hostSide = hostSide
         allowedHelp = help
+        helpLimit = help == nil ? nil : limit
     }
 }
 
