@@ -1,7 +1,7 @@
 import ChessDomain
 import SwiftUI
 
-// Bedienelemente der App. Regeln: docs/DESIGN.md, „Komponenten“.
+// Bedienelemente der App. Regeln: docs/DESIGN.md, Zweck jedes Bausteins: docs/UI.md.
 
 /// Reagiert nur auf den Druck, ohne eigenes Aussehen: für Listenzeilen und Kacheln.
 struct PressStyle: ButtonStyle {
