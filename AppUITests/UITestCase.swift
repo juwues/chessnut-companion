@@ -11,7 +11,7 @@ class UITestCase: XCTestCase {
 
     func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
+        app.launchArguments = ["-demo", "-sonde", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + arguments
         app.launch()
         return app
     }

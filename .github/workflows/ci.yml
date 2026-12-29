@@ -47,6 +47,10 @@ jobs:
     env:
       AREAS: ${{ needs.selection.outputs.ui }}
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1]
     # Alles zusammen dauert in main rund 85 Minuten.
     timeout-minutes: 120
     steps:
@@ -78,15 +82,19 @@ jobs:
         # Vorübergehend für Issue #152, kommt nicht in main.
         run: |
           mkdir -p Screenshots
-          xcrun simctl spawn "$DEVICE" log stream --style compact --predicate 'eventMessage BEGINSWITH "PROBE"' > Screenshots/sonde.txt & log=$!
-          xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
-            -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-            -only-testing:CompanionUITests/ProbeTests -test-iterations 30 \
-            -resultBundlePath Result.xcresult | grep --line-buffered -E "error:|Test Case|EXECUTE" || true
+          xcrun simctl spawn "$DEVICE" log stream --level info --style compact --predicate 'eventMessage BEGINSWITH "PROBE" OR process == "testmanagerd" OR process == "backboardd" OR (process == "SpringBoard" AND (category CONTAINS[c] "touch" OR category CONTAINS[c] "gesture" OR category CONTAINS[c] "event")) OR (process == "Companion" AND subsystem BEGINSWITH "com.apple.UIKit")' > Screenshots/sonde.txt & log=$!
+          for round in 1 2 3 4 5; do
+            xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
+              -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
+              -only-testing:CompanionUITests/BoardTests \
+              -resultBundlePath Result$round.xcresult > Screenshots/xcodebuild-$round.txt 2>&1 || true
+            grep -E "error:|Test Case.*(passed|failed)" Screenshots/xcodebuild-$round.txt || true
+            xcrun xcresulttool export attachments --path Result$round.xcresult --output-path Screenshots/runde-$round --only-failures || true
+          done
           kill $log || true
-          xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots --only-failures || true
+          gzip Screenshots/sonde.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.teil }}
           path: Screenshots

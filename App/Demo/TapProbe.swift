@@ -27,7 +27,7 @@ enum TapProbe {
         isInstalled = true
         note("start \(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " "))")
         watchTouches()
-        watchMainThread()
+        if ProcessInfo.processInfo.arguments.contains("-takt") { watchMainThread() }
     }
 
     private static func watchTouches() {
@@ -57,7 +57,7 @@ enum TapProbe {
             let recognizers = (touch.gestureRecognizers ?? []).map { "\(type(of: $0)):\($0.state.rawValue)" }.joined(separator: ",")
             let view = touch.view.map { "\(type(of: $0))" } ?? "nil"
             let late = ProcessInfo.processInfo.systemUptime - touch.timestamp
-            note("touch \(moment) phase=\(touch.phase.rawValue) x=\(Int(place.x)) y=\(Int(place.y)) verspaetet=\(Int(late * 1000))ms view=\(view) erkenner=[\(recognizers)]")
+            note("touch \(moment) typ=\(touch.type.rawValue) phase=\(touch.phase.rawValue) x=\(Int(place.x)) y=\(Int(place.y)) verspaetet=\(Int(late * 1000))ms view=\(view) erkenner=[\(recognizers)]")
         }
     }
 
