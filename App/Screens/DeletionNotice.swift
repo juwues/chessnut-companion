@@ -40,7 +40,7 @@ private struct DeletionNotice: ViewModifier {
         .padding(.top, 8)
         .padding(.bottom, model.explainsDeletion ? 14 : 8)
         .frame(maxWidth: 560, minHeight: 60, alignment: .leading)
-        .glassEffect(.regular.tint(Color.surface.opacity(0.8)), in: .rect(cornerRadius: 26, style: .continuous))
+        .floating(in: .rect(cornerRadius: 26, style: .continuous), tint: Color.surface.opacity(0.8))
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .accessibilityElement(children: .contain)

@@ -153,6 +153,12 @@ extension View {
         background(Color.surface, in: .rect(cornerRadius: radius, style: .continuous))
     }
 
+    /// Schwebt über dem Inhalt und sieht aus wie der runde Glasknopf der Kopfleiste. Bewusst ohne `glassEffect` und `.glass`: Steht eigenes Glas
+    /// auf einem Bildschirm, stürzt iOS 27 beim Wechsel zum nächsten gelegentlich in Apples Code ab (#138).
+    func floating(in shape: some InsettableShape, tint: Color? = nil) -> some View {
+        background { FloatingSurface(shape: shape, tint: tint) }.contentShape(shape)
+    }
+
     /// Leiste am unteren Rand, in `safeAreaBar`: durchsichtig wie die Kopfleiste. Die Unschärfe darunter kommt von `.screen()`.
     func bottomBar() -> some View { environment(\.isInBar, true) }
 
@@ -161,6 +167,24 @@ extension View {
             .foregroundStyle(Color.ink)
             // Kopf- und Fußleiste bleiben durchsichtig, der Inhalt läuft darunter weich aus.
             .scrollEdgeEffectStyle(.soft, for: .vertical)
+    }
+}
+
+private struct FloatingSurface<S: InsettableShape>: View {
+    var shape: S
+    /// Deckt mehr ab, wo Text auf der Fläche steht.
+    var tint: Color?
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        let light = Color.white.opacity(isDark ? 0.24 : 1)
+        shape
+            .fill(.regularMaterial)
+            .fill(tint ?? .white.opacity(isDark ? 0.07 : 0.4))
+            .strokeBorder(LinearGradient(colors: [light, .white.opacity(0), light], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            .background { shape.inset(by: -0.5).fill(.black.opacity(isDark ? 0.7 : 0.25)) }
     }
 }
 

@@ -55,8 +55,7 @@ struct HomeView: View {
             Image(systemName: "gearshape")
                 .font(.system(size: 19, weight: .medium))
                 .frame(width: 44, height: 44)
-                .background { GlassLookCircle() }
-                .contentShape(Circle())
+                .floating(in: .circle)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Einstellungen")
@@ -272,21 +271,5 @@ struct GameRow: View {
         let moves = "\(count) \(count == 1 ? "Zug" : "Züge")"
         // Den Gegner nennt der Titel in Worten, die Zahl steht nur leise dabei.
         return [date, moves, record.opponent?.elo.map { "Elo \($0)" }].compactMap(\.self)
-    }
-}
-
-/// Sieht aus wie der runde Glasknopf der Kopfleiste. Echtes Glas (`glassEffect`, `.glass`) stürzt an dieser Stelle in iOS 27 gelegentlich ab,
-/// wenn man von den Partien zurückkommt und die Einstellungen öffnet (#138).
-private struct GlassLookCircle: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let isDark = colorScheme == .dark
-        let light = Color.white.opacity(isDark ? 0.24 : 1)
-        Circle()
-            .fill(.regularMaterial)
-            .fill(.white.opacity(isDark ? 0.07 : 0.4))
-            .strokeBorder(LinearGradient(colors: [light, .white.opacity(0), light], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-            .background { Circle().inset(by: -0.5).fill(.black.opacity(isDark ? 0.7 : 0.25)) }
     }
 }
