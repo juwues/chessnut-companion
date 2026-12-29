@@ -7,7 +7,18 @@ import FoundationNetworking
 struct APIResponse: Decodable, Sendable {
     var content: [JSONValue]
     var stopReason: String?
-    enum CodingKeys: String, CodingKey { case content, stopReason = "stop_reason" }
+    var usage: Usage?
+    enum CodingKeys: String, CodingKey { case content, stopReason = "stop_reason", usage }
+
+    struct Usage: Decodable, Sendable {
+        var input: Int?
+        var output: Int?
+        var cacheRead: Int?
+        var cacheWrite: Int?
+        enum CodingKeys: String, CodingKey {
+            case input = "input_tokens", output = "output_tokens", cacheRead = "cache_read_input_tokens", cacheWrite = "cache_creation_input_tokens"
+        }
+    }
 }
 
 /// Ein Aufruf der Messages-API. Der Schlüssel taucht in keinem Fehler auf.
@@ -42,7 +53,8 @@ struct ClaudeAPI: LanguageModel {
         .object(["role": .string(role), "content": .string(text)])
     }
 
-    private func send(system: String, messages: [JSONValue], schema: JSONValue) async throws -> APIResponse {
+    /// `extra`: weitere Felder der Anfrage, etwa Werkzeuge.
+    func send(system: String, messages: [JSONValue], schema: JSONValue, extra: [String: JSONValue] = [:]) async throws -> APIResponse {
         guard let key = apiKey(), !key.isEmpty else { throw CoachError.missingKey }
         guard let url = URL(string: "https://api.anthropic.com/v1/messages") else { throw CoachError.offline }
         var request = URLRequest(url: url)
@@ -53,7 +65,7 @@ struct ClaudeAPI: LanguageModel {
         request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
 
-        let body: [String: JSONValue] = [
+        var body: [String: JSONValue] = [
             "model": .string(Self.model),
             "max_tokens": .int(16000),
             "system": .string(system),
@@ -64,6 +76,7 @@ struct ClaudeAPI: LanguageModel {
                 "format": .object(["type": .string("json_schema"), "schema": schema]),
             ]),
         ]
+        body.merge(extra) { $1 }
         request.httpBody = try JSONEncoder().encode(JSONValue.object(body))
 
         let response = try await http.sendToCoach(request)

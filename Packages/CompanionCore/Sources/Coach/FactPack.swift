@@ -116,6 +116,15 @@ struct FactPack {
         add("- So wäre es weitergegangen: \(told.text)")
     }
 
+    /// Eine Variante, die das Modell selbst nachrechnen ließ. `line`: was nach `moves` am stärksten ist.
+    /// Die Bilanz zählt ab dem ersten Zug, sonst fehlte gerade die geopferte Figur.
+    mutating func addTrial(_ moves: [ChessMove], then line: EngineLine, in start: ChessGame) -> String {
+        guard let told = tell(moves.map(\.uci) + line.pv, in: start, atLeast: moves.count + 6, hiding: moves.count) else { return "" }
+        positions += told.positions
+        let side = moves.count.isMultiple(of: 2) ? start.sideToMove : start.sideToMove.opposite
+        return "\(told.hidden)\n- Danach: \(standing(line.score, sideToMove: side))\n- Stärkste Fortsetzung: \(told.text)"
+    }
+
     // MARK: - Wortlaut
 
     /// „du: Bauer c2 schlägt Bauer d3 (Schach)“
@@ -138,11 +147,12 @@ struct FactPack {
         return "\(kind.germanName) \(move.from) \(action) \(move.to)\(promotion)\(ending)"
     }
 
-    private struct Told { var text: String; var positions: [ChessGame]; var gain: Int }
+    private struct Told { var text: String; var hidden: String; var positions: [ChessGame]; var gain: Int }
 
     /// Eine Variante Zug für Zug, bis die Schlagzüge zu Ende sind, und was dabei vom Brett ging.
     /// `after` ist der Zug davor: Was er schlug, gehört zur Bilanz, sonst sieht ein Tausch wie ein Verlust aus.
-    private func tell(_ line: [String], in game: ChessGame, after played: PlayedMove? = nil, atLeast count: Int = 4) -> Told? {
+    /// Die ersten `hiding` Züge zählen mit, stehen aber in `hidden` statt im Text.
+    private func tell(_ line: [String], in game: ChessGame, after played: PlayedMove? = nil, atLeast count: Int = 4, hiding: Int = 0) -> Told? {
         guard var position = ChessGame(fen: game.fen) else { return nil }
         let mover = position.sideToMove
         var steps: [String] = [], positions: [ChessGame] = [], captured: [Side: [PieceKind]] = [:]
@@ -150,7 +160,7 @@ struct FactPack {
         if let played, played.isCapture {
             captured[played.side] = [Placement(fen: played.fenBefore)?[played.move.to]?.kind ?? .pawn]
         }
-        for move in line.prefix(12).compactMap(ChessMove.init(uci:)) {
+        for move in line.prefix(12 + hiding).compactMap(ChessMove.init(uci:)) {
             let victim = position.placement[move.to]?.kind
             // Danach nur noch zu Ende tauschen, sonst stimmt die Bilanz nicht.
             if steps.count >= count, victim == nil || steps.count >= count + 4 { break }
@@ -163,8 +173,9 @@ struct FactPack {
         let losses = [(player, "du schlägst"), (player.opposite, "der Gegner schlägt")].compactMap { side, verb in
             captured[side].map { "\(verb) \($0.map(\.germanName).joined(separator: ", "))" }
         }
-        return Told(text: steps.joined(separator: ", ") + ". " + (losses.isEmpty ? "Dabei wird nichts geschlagen" : "Bilanz\(played?.isCapture == true ? " samt gespieltem Zug" : ""): \(losses.joined(separator: "; "))"),
-                    positions: positions, gain: Motif.balance(mover, position.placement) - start)
+        let shown = steps.dropFirst(hiding)
+        return Told(text: (shown.isEmpty ? "keine, die Partie ist zu Ende" : shown.joined(separator: ", ")) + ". " + (losses.isEmpty ? "Dabei wird nichts geschlagen" : "Bilanz\(played?.isCapture == true ? " samt gespieltem Zug" : hiding > 0 ? " ab dem ersten Zug" : ""): \(losses.joined(separator: "; "))"),
+                    hidden: steps.prefix(hiding).joined(separator: ", "), positions: positions, gain: Motif.balance(mover, position.placement) - start)
     }
 
     private func reasons(_ line: EngineLine, in game: ChessGame) -> String {

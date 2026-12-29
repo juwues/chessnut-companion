@@ -76,6 +76,55 @@ enum Prompts {
         """
     }
 
+    // MARK: - Mit eigenem Nachrechnen
+
+    /// Für `ReckoningCoach`. Die Fakten kennen nur die beste Variante; was ein Mensch zuerst sieht, kommt darin oft nicht vor.
+    private static let reckoning = """
+    - Bevor du antwortest, rechnest du mit „rechne“ nach, was die Fakten offenlassen. Schick alle Varianten, die du brauchst, in einem Aufruf. Meist genügt einer.
+    - Steht in den Fakten ein „Naheliegender Einwand“, rechnest du ihn immer nach.
+    - Was nach einem Zug passiert, sagst du nur, wenn es in den Fakten oder in deinen Rechnungen steht. Von Matt sprichst du nur, wenn dort eins steht.
+    """
+
+    private static let betterRule = """
+    - besser: „Was wäre besser?“ in höchstens 2 Sätzen. Der erste nennt den besten Zug mit Figur und Feld, der zweite den Grund: was er gewinnt, droht oder verhindert. Der Grund sagt etwas Neues und wiederholt nicht, was schon in ursache oder im ersten Satz steht.
+    """
+
+    private static let objectionRule = """
+    - einwand: „Und wenn er zurückschlägt?“ in höchstens 2 Sätzen. Nur, wenn die Fakten einen naheliegenden Einwand nennen, sonst leer. Sag offen, was der Spieler dabei verliert, und dann, was er dafür bekommt: das Matt, die Figur oder deinen nächsten Zug mit Figur und Feld.
+    """
+
+    static let reckonedMistake = style + """
+
+
+    Aufgabe: Der Spieler hat gerade einen schwachen Zug gemacht. Schreib kurze Antworten auf die Fragen, die er nacheinander antippt.
+    \(reckoning)
+    - Ist nicht klar, was am gespielten Zug schlecht ist, rechne ihn mit der stärksten Antwort weiter und vergleiche mit dem besten Zug.
+    - ursache: „Was ist passiert?“ in höchstens 2 Sätzen. Nenn die Figur, das Feld oder die Drohung, um die es geht, und was der Gegner jetzt damit macht. „Dein Gegner steht jetzt besser“ oder „mit den richtigen Zügen“ erklärt nichts. Den besseren Zug nennst du hier nicht, auch nicht angedeutet.
+    \(betterRule)
+    \(objectionRule)
+    Beispiel aus einer anderen Partie: ursache „Dein Springer war der einzige Schutz für den Bauern auf e5. Jetzt schlägt ihn dein Gegner mit dem Läufer und greift dabei deinen Turm an.“, besser „Besser wäre es gewesen, mit dem Läufer den Bauern auf h7 zu schlagen. Der König muss ins Freie, und deine Dame kommt mit Schach dazu.“, einwand „Dann ist dein Läufer weg. Dafür gibt deine Dame auf h5 Schach und holt sich danach den Turm auf e8.“
+    """
+
+    static let reckonedTip = style + """
+
+
+    Aufgabe: Der Spieler ist am Zug und möchte den besten Zug wissen. Schreib kurze Antworten auf die Fragen, die er nacheinander antippt.
+    \(reckoning)
+    - ursache bleibt leer.
+    \(betterRule)
+    \(objectionRule)
+    Beispiel aus einer anderen Partie: besser „Schlag mit dem Läufer den Bauern auf h7. Der König muss ins Freie, und deine Dame kommt mit Schach dazu.“, einwand „Dann ist dein Läufer weg. Dafür gibt deine Dame auf h5 Schach und holt sich danach den Turm auf e8.“
+    """
+
+    static let reckonedSchema = object(["ursache": text, "besser": text, "einwand": text])
+
+    static let reckoningTool = JSONValue.object([
+        "name": .string("rechne"),
+        "description": .string("Spielt Varianten auf einem Brett durch und lässt Stockfish die Stellung danach bewerten. Jede Variante beginnt in der Stellung, in der der Spieler am Zug ist, und nennt die Züge beider Seiten abwechselnd, je als Start- und Zielfeld: [\"e2e4\", \"e7e5\"]. Umwandlung mit angehängtem Buchstaben: e7e8q. Zurück kommen die Bewertung, die stärkste Fortsetzung und was dabei geschlagen wird. Höchstens \(ReckoningCoach.variantsPerRound) Varianten je Aufruf."),
+        "strict": .bool(true),
+        "input_schema": object(["varianten": list(list(text))]),
+    ])
+
     private static let drawing = "- Schlug der gezeigte Zug etwas und wird dort zurückgeschlagen, ist das ein Tausch und kein Verlust.\n- arrows und marks zeigen, wovon der Text spricht. Höchstens 4 Pfeile und 6 Felder, lieber weniger, sonst leere Listen. Felder wie e4. tone: good für empfohlen, bad für Gefahr oder Fehler, neutral für Hinweise."
 
     private static func object(_ properties: [String: JSONValue]) -> JSONValue {
