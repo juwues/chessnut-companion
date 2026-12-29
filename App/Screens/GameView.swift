@@ -252,17 +252,20 @@ struct GameView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
-                    if !session.isEnded, session.remote == nil {
-                        if session.isTwoPlayer {
-                            Picker("Live-Coach", selection: coachForTwo) {
-                                ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
+                    // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen, in der Auswahl für zwei auch noch gesperrt.
+                    Group {
+                        if !session.isEnded, session.remote == nil {
+                            if session.isTwoPlayer {
+                                Picker("Live-Coach", selection: coachForTwo) {
+                                    ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
+                                }
+                                .pickerStyle(.menu)
+                            } else {
+                                Toggle("Live-Coach", isOn: liveCoach)
                             }
-                            .pickerStyle(.menu)
-                        } else {
-                            Toggle("Live-Coach", isOn: liveCoach).toggleStyle(.automatic)
                         }
                     }
+                    .toggleStyle(.automatic)
                     if !session.isEnded { boardSwitch }
                     if session.canHandOver { handover }
                     if let remote = session.remote, canAskForTakeBack {

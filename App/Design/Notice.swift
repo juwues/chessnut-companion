@@ -28,14 +28,15 @@ struct NoticeLabel: View {
     var notice: Notice
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Image(systemName: notice.symbol).foregroundStyle(Color.inkMuted).accessibilityHidden(true)
             Text(notice.text).fixedSize(horizontal: false, vertical: true)
         }
-        .font(.headline)
+        // Klein genug für eine Zeile auf dem kleinsten iPhone, auch „Züge und Coach werden angesagt“.
+        .font(.subheadline.weight(.semibold))
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
-        .frame(minHeight: 52)
+        .frame(minHeight: 48)
         .noticeSurface()
     }
 }

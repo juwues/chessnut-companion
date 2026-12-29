@@ -154,7 +154,7 @@ extension Notice {
     /// `toComputer`: die Seite, die er übernimmt. `nil`, wenn ab jetzt zwei Menschen spielen.
     static func handover(toComputer side: Side?) -> Notice {
         guard let side else { return Notice(text: "Ihr spielt jetzt zu zweit", symbol: "person.2") }
-        return Notice(text: "Der Computer spielt jetzt \(side.title)", symbol: GameKind.computer.symbol)
+        return Notice(text: "Computer spielt jetzt \(side.title)", symbol: GameKind.computer.symbol)
     }
 }
 
