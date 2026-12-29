@@ -6,7 +6,26 @@ final class BackgroundTests: UITestCase {
     private let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     /// Der Zug kommt vom Brett, der Computer antwortet, und die Live-Aktivität sagt, was nachzuziehen ist.
-    func testGameGoesOnInTheBackground() throws {
+    /// Auf einem frisch gestarteten Simulator zeigt iOS die erste Live-Aktivität manchmal nie an, obwohl das System sie samt Inhalt hat.
+    /// Eine neue Partie bringt eine neue.
+    func testGameGoesOnInTheBackground() {
+        let app = XCUIApplication()
+        let task = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'die Felder leuchten'")).firstMatch
+        for _ in 1...3 where !task.exists {
+            XCUIDevice.shared.press(.home)
+            startGameAndLeave()
+            openNotificationCenter()
+            _ = task.waitForExistence(timeout: 40)
+        }
+        XCTAssertTrue(task.exists, system.debugDescription)
+        sleep(1)
+        shoot("150-live-aktivitaet")
+        app.activate()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 10))
+        shoot("151-zurueck-in-der-partie")
+    }
+
+    private func startGameAndLeave() {
         let app = launch("-boardMoves", "e2e4")
         XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
         button(app, "Neue Partie").tap()
@@ -18,18 +37,6 @@ final class BackgroundTests: UITestCase {
         button(app, "Partie starten").tap()
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
-        let task = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'die Felder leuchten'")).firstMatch
-        // Kurz nach der Installation zeigt iOS auf langsamen Rechnern die erste Live-Aktivität manchmal nicht, obwohl das System sie schon hat.
-        for _ in 1...4 where !task.exists {
-            openNotificationCenter()
-            if !task.waitForExistence(timeout: 20) { XCUIDevice.shared.press(.home) }
-        }
-        XCTAssertTrue(task.exists, system.debugDescription)
-        sleep(1)
-        shoot("150-live-aktivitaet")
-        app.activate()
-        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 10))
-        shoot("151-zurueck-in-der-partie")
     }
 
     /// Sie sieht aus wie der Sperrbildschirm.
