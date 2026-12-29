@@ -80,7 +80,7 @@ final class NearbyTests: UITestCase {
 
     /// Der andere kommt nicht wieder. Hell und mit großer Schrift, dazu das Scannen ohne Kamera.
     func testGoOnAtOnePhone() throws {
-        let app = launch("-mitspieler", "-abbruch", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let app = launch("-mitspieler", "-verlassen", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openTwoPhones(app)
         sleep(1)
         shoot("118-hell-zwei-iphones")
