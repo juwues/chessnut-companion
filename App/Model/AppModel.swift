@@ -179,6 +179,12 @@ final class AppModel {
             ?? GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl))
     }
 
+    /// Gleich losspielen, mit allem wie eingestellt.
+    func startUsualGame() { startGame(settings.opponentChoice.config, side: drawSide(), timeControl: settings.timeControl) }
+
+    /// Deine Farbe gegen den Computer, bei „Zufall“ jedes Mal neu gelost.
+    func drawSide() -> Side { settings.side.fixed(next: nextSide) ?? (Bool.random() ? .white : .black) }
+
     /// Aus einer Stellung der Auswertung gegen den Computer.
     func continueGame(from position: ChessGame, as side: Side, against opponent: OpponentConfig) {
         start(GameRecord(continuing: position, as: side, against: opponent))

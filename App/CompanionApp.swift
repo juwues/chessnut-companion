@@ -95,12 +95,7 @@ struct RootView: View {
                     .accessibilityHidden(model.isShowingIntro)
                 }
         }
-        .overlay {
-            ZStack {
-                if model.isShowingIntro { IntroModal() }
-            }
-            .animation(.page, value: model.isShowingIntro)
-        }
+        .pictureWindow(isPresented: $model.isShowingIntro, fillsScreen: true) { IntroView() }
         .boardSearchWindow()
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }

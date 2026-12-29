@@ -125,7 +125,7 @@ struct BoardView: View {
                     context.fill(Path(rect), with: .radialGradient(Gradient(colors: [Self.checkRed, Self.checkRed.opacity(0)]),
                                                                   center: rect.center, startRadius: cell * 0.1, endRadius: cell * 0.68))
                 }
-                if lit.contains(square) { drawLED(context, rect, cell) }
+                if lit.contains(square) { Self.drawLED(context, rect, cell) }
             }
             for target in targets {
                 let rect = self.rect(target, cell)
@@ -150,7 +150,7 @@ struct BoardView: View {
     }
 
     /// Wie die LED unter dem Feld: heller Kern, warmer Schein bis an den Rand.
-    private func drawLED(_ context: GraphicsContext, _ rect: CGRect, _ cell: CGFloat) {
+    static func drawLED(_ context: GraphicsContext, _ rect: CGRect, _ cell: CGFloat) {
         let amber = Color(red: 1, green: 0.70, blue: 0.24)
         context.fill(Path(rect), with: .radialGradient(
             Gradient(stops: [.init(color: Color(red: 1, green: 0.88, blue: 0.62), location: 0), .init(color: amber, location: 0.45), .init(color: amber.opacity(0.35), location: 1)]),

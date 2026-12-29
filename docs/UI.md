@@ -24,7 +24,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Brett verbinden | `ConnectBoardButton`, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
 | Physisches Brett ist gerade verbunden | `ConnectedLabel`, im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |
 | Schachbrett, immer im Holzrahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()` |
-| Physisches Brett als Gegenstand auf dem Tisch | `TableBoard`, Bilder aus `scripts/table-board.py` |
+| Physisches Brett als Gegenstand auf dem Tisch, auch mit leuchtenden Feldern | `TableBoard`, Bilder aus `scripts/table-board.py` |
 | Brett als Symbol, einfarbig neben SF Symbols | `Image(.physicalBoard)` für das auf dem Tisch, `Image(.screenBoard)` für das auf dem Bildschirm, beide aus `scripts/board-symbols.py` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, andere Aktionen `.compact` mit `.onUserSide()` |
@@ -36,6 +36,8 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Fenster schließen, auch wenn dabei etwas abgebrochen wird | `CloseButton`, das runde X oben links |
 | Seite, unter der nicht der Bildschirm davor liegt, etwa die Partiedetails gleich nach der Partie | `CloseButton` zur Startseite an der Stelle von „Zurück“ |
 | Bild oben in einem Fenster, das sonst nur Text zeigte | `CoachedBoardPicture` für Partien von Plattformen, `DevicePairPicture` für alles zwischen zwei Geräten |
+| Fenster, das etwas zeigt und erklärt, statt etwas abzufragen | `.pictureWindow(isPresented:)`, darin `PicturePage`: oben ein Bild auf Filz, darunter Titel und Inhalt |
+| Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einem Brettfeld) oder eine Figur als `PieceTile` in 44 |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
 | Einen Schritt zurück („Voriger“, „Voriges“) und die Hauptaktion in der Auswertung | `StepBar` |
@@ -116,7 +118,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 
 ### Einführung
 
-Großes schwebendes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen. Es ist kein Sheet und lässt sich nicht wegziehen, „Intro überspringen“ schließt es. Fünf Seiten zeigen je eine Fähigkeit: oben gut zur Hälfte ein Bild auf Filz, darunter Titel und höchstens zwei kurze Sätze. Die Bilder bestehen aus echten Bausteinen der App, keine Symbole und keine Sammelbilder. Danach „Für dein erstes Spiel“: Spielstärke, Engine, Live-Coach, Lichess, jeweils mit einem Satz, zwischen festen Leisten oben und unten, alles freiwillig und schon so vorgewählt, dass es für Gelegenheitsspieler passt (Maia 3, „Ab und zu“, Live-Coach an). „Ich lerne noch“ schaltet auch die Zielfelder am Brett ein. Zuletzt das physische Brett als eigener Schritt, den man auslassen kann: „Brett verbinden“ ist die Hauptaktion, oben rechts steht „Ohne Brett weiter“. Ist es verbunden, heißen beide „Fertig“. Das schließt nur, die erste Partie beginnt wie jede andere auf der Startseite. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Seite, statt den Weg zu verlängern.
+Großes schwebendes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen. Es ist kein Sheet und lässt sich nicht wegziehen, „Intro überspringen“ schließt es. Vier Seiten zeigen, was die App kann: oben ein Bild auf Filz, darunter Titel und drei Fähigkeiten mit je einem Satz (`FeatureRow`). Das Bild besteht aus echten Bausteinen der App und spielt vor, was am meisten zählt; die Zeichen in der Liste stehen auf Brettfeldern. Der Coach bekommt eine einzige Seite, hier heißt er „Smart Coach“, überall sonst „Coach“. Zuletzt „Für dein erstes Spiel“: Spielstärke, Engine, Live-Coach, Lichess, jeweils mit einem Satz, zwischen festen Leisten oben und unten, alles freiwillig und schon so vorgewählt, dass es für Gelegenheitsspieler passt (Maia 3, „Ab und zu“, Live-Coach an). „Ich lerne noch“ schaltet auch die Zielfelder am Brett ein. „Jetzt spielen“ beginnt sofort eine Partie gegen den Computer mit diesen Einstellungen, „Fertig“ oben rechts schließt nur. Das Brett verbindet man nicht hier, sondern auf der Startseite oder in der Partie, das sagt die erste Seite. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Zeile oder Seite, statt den Weg zu verlängern.
 
 ### Karten beim ersten Mal
 
