@@ -225,7 +225,9 @@ private final class SilentSpeech: SpeechOutput {
     func rest() {}
 }
 
+/// Dass eine Datei fehlt, fiele sonst erst am Gerät auf.
 private final class SilentSounds: SoundOutput {
+    init() { for cue in SoundCue.allCases { assert(!SoundService.takes(of: cue).isEmpty, "Kein Klang für \(cue)") } }
     func play(_ cue: SoundCue) {}
 }
 
