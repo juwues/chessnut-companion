@@ -27,6 +27,8 @@
 	<string>Damit finden sich zwei Geräte für eine gemeinsame Partie.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>SourceRevision</key>
+	<string>$(SOURCE_REVISION)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

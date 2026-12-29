@@ -396,14 +396,14 @@ private struct SettingsEntry<Action: View>: View {
     }
 }
 
-private struct SettingsHeader: View {
+struct SettingsHeader: View {
     var title: String
     init(_ title: String) { self.title = title }
 
     var body: some View { Text(title).font(.headline).foregroundStyle(Color.ink).textCase(nil) }
 }
 
-private struct SettingsNote: View {
+struct SettingsNote: View {
     var text: String
     init(_ text: String) { self.text = text }
 
@@ -446,38 +446,5 @@ struct ModelRow: View {
             }
         }
         .buttonStyle(.compact)
-    }
-}
-
-struct LicensesView: View {
-    private static let items: [(name: String, license: String, url: String)] = [
-        ("Stockfish", "GPL-3.0", "https://github.com/official-stockfish/Stockfish"),
-        ("StockfishEmbedded", "GPL-3.0", "https://github.com/Trickfest/StockfishEmbedded"),
-        ("Maia-3", "AGPL-3.0", "https://github.com/CSSLab/maia3"),
-        ("MaiaEmbedded", "AGPL-3.0", "https://github.com/Trickfest/MaiaEmbedded"),
-        ("ONNX Runtime", "MIT", "https://github.com/microsoft/onnxruntime"),
-        ("ChessKit", "MIT", "https://github.com/chesskit-app/chesskit-swift"),
-        ("EasyLinkSwiftSDK", "MIT", "https://github.com/NSStudent/EasyLinkSwiftSDK"),
-        ("chessnut-rust", "GPL-3.0", "https://crates.io/crates/chessnut-rust"),
-        ("Figuren von Colin M. L. Burnett", "GPL-2.0+", "https://github.com/lichess-org/lila"),
-    ]
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(Self.items, id: \.name) { item in
-                    if let url = URL(string: item.url) {
-                        Link(destination: url) { LabeledContent(item.name, value: item.license) }
-                    }
-                }
-            } footer: {
-                Text("Diese App ist freie Software unter der GPL-3.0. Quelltext: github.com/juwues/chessnut-companion").foregroundStyle(Color.inkMuted)
-            }
-            .listRowBackground(Color.surface)
-        }
-        .scrollContentBackground(.hidden)
-        .screen()
-        .navigationTitle("Lizenzen")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
