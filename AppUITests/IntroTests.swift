@@ -24,7 +24,7 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(button(app, "Ab und zu").isSelected)
         XCTAssertTrue(button(app, "Maia 3").isSelected)
         // Wer noch lernt, sieht am Brett auch die Zielfelder, bis er sich anders entscheidet.
-        let targets = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hebst du eine Figur an'")).firstMatch
+        let targets = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Auf dem Brett leuchtet dann'")).firstMatch
         button(app, "Ich lerne noch").tap()
         XCTAssertTrue(targets.waitForExistence(timeout: 5))
         button(app, "Ab und zu").tap()
