@@ -19,6 +19,8 @@ struct FilmCanvas: UIViewRepresentable {
         private let scene: TableScene
         private let renderer: RealityRenderer?
         private var frameShown: MoveReel.Frame?
+        /// Steht der Film still, kommt kein weiteres Bild. Dieses muss es dann auch noch schaffen, wenn die Fläche erst danach ihre Größe bekommt.
+        private var frameWanted: MoveReel.Frame?
         /// Bilder, an denen die Grafik noch arbeitet. Warten würde die Oberfläche anhalten, also fällt dann eines aus.
         private var pending = 0
 
@@ -37,6 +39,7 @@ struct FilmCanvas: UIViewRepresentable {
         @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
         func show(_ frame: MoveReel.Frame) {
+            frameWanted = frame
             guard frame != frameShown else { return }
             if draw(frame) { frameShown = frame }
         }
@@ -48,7 +51,7 @@ struct FilmCanvas: UIViewRepresentable {
             guard size != surface.drawableSize else { return }
             surface.contentsScale = scale
             surface.drawableSize = size
-            if let frameShown { _ = draw(frameShown) }
+            if let frameWanted, draw(frameWanted) { frameShown = frameWanted }
         }
 
         private func draw(_ frame: MoveReel.Frame) -> Bool {

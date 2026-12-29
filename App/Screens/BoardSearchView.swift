@@ -188,8 +188,8 @@ struct BoardSearchView: View {
     private var text: String {
         switch search.phase {
         case .searching:
-            isClockRunningOnline ? "Das läuft über Bluetooth. Danach stellst du die Figuren auf, deine Uhr läuft dabei weiter."
-                : "Das läuft über Bluetooth. Leg dein Gerät neben das Brett, meist dauert es nur ein paar Sekunden."
+            isClockRunningOnline ? "Die App sucht es über Bluetooth. Danach stellst du die Figuren auf, deine Uhr läuft dabei weiter."
+                : "Die App sucht es über Bluetooth. Leg dein Gerät neben das Brett, meist dauert es nur ein paar Sekunden."
         case .bluetoothOff: "Schalte es im Kontrollzentrum ein, dann geht die Suche von selbst weiter."
         case .unauthorized: "Erlaube Bluetooth in den Einstellungen deines Geräts, damit die App dein Brett findet."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."

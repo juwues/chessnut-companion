@@ -125,7 +125,7 @@ struct BoardView: View {
                     context.fill(Path(rect), with: .radialGradient(Gradient(colors: [Self.checkRed, Self.checkRed.opacity(0)]),
                                                                   center: rect.center, startRadius: cell * 0.1, endRadius: cell * 0.68))
                 }
-                if lit.contains(square) { drawLED(context, rect, cell) }
+                if lit.contains(square) { Self.drawLED(context, rect, cell) }
             }
             for target in targets {
                 let rect = self.rect(target, cell)
@@ -149,13 +149,15 @@ struct BoardView: View {
         .accessibilityHidden(true)
     }
 
+    /// Bernstein der LEDs, in der Mitte heller.
+    static let led = Color(red: 1, green: 0.70, blue: 0.24), ledCore = Color(red: 1, green: 0.88, blue: 0.62)
+
     /// Wie die LED unter dem Feld: heller Kern, warmer Schein bis an den Rand.
-    private func drawLED(_ context: GraphicsContext, _ rect: CGRect, _ cell: CGFloat) {
-        let amber = Color(red: 1, green: 0.70, blue: 0.24)
+    static func drawLED(_ context: GraphicsContext, _ rect: CGRect, _ cell: CGFloat) {
         context.fill(Path(rect), with: .radialGradient(
-            Gradient(stops: [.init(color: Color(red: 1, green: 0.88, blue: 0.62), location: 0), .init(color: amber, location: 0.45), .init(color: amber.opacity(0.35), location: 1)]),
+            Gradient(stops: [.init(color: ledCore, location: 0), .init(color: led, location: 0.45), .init(color: led.opacity(0.35), location: 1)]),
             center: rect.center, startRadius: 0, endRadius: cell * 0.66))
-        context.stroke(Path(roundedRect: rect.insetBy(dx: 1.25, dy: 1.25), cornerRadius: 3), with: .color(amber), lineWidth: 2.5)
+        context.stroke(Path(roundedRect: rect.insetBy(dx: 1.25, dy: 1.25), cornerRadius: 3), with: .color(led), lineWidth: 2.5)
     }
 
     private func pieces(_ cell: CGFloat) -> some View {

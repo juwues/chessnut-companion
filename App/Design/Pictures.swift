@@ -1,4 +1,5 @@
 import ChessDomain
+import PlaySession
 import SwiftUI
 
 // Bilder oben in Fenstern, die sonst nur Text zeigten. Sie bestehen aus den Bausteinen der App, die Aussage steht immer im Text darunter.
@@ -61,5 +62,32 @@ struct CoachedBoardPicture: View {
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
             .accessibilityHidden(true)
+    }
+}
+
+/// Das quer liegende Gerät als große Schachuhr.
+struct ClockPicture: View {
+    /// So groß ist die Uhr in der App, im Bild ist sie verkleinert.
+    private static let screen = CGSize(width: 600, height: 300), scale: CGFloat = 0.52
+
+    @State private var clock = Self.runningClock()
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Side.allCases, id: \.self) { ClockFace(clock: clock, side: $0, name: $0.title) }
+        }
+        .frame(width: Self.screen.width, height: Self.screen.height)
+        .scaleEffect(Self.scale)
+        .frame(width: Self.screen.width * Self.scale, height: Self.screen.height * Self.scale)
+        .foregroundStyle(Color.ink)
+        .padding(10)
+        .background(.black, in: .rect(cornerRadius: 26, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    private static func runningClock() -> GameClock {
+        var clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(48), black: .seconds(71))
+        clock.run(.white, now: .now)
+        return clock
     }
 }

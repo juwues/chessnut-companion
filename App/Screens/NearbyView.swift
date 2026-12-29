@@ -107,7 +107,7 @@ private struct JoiningMessage: View {
                     .overlay { DevicePairPicture(symbol: "wifi", isSearching: true) }
                 WindowMessage("Geräte werden verbunden", isSlow
                     ? "Das dauert länger als sonst. Zeigt das andere Gerät den Code noch, und ist WLAN auf beiden eingeschaltet?"
-                    : "Das läuft über WLAN, ganz ohne Internet. Lasst die App auf beiden Geräten offen.")
+                    : "Sie verbinden sich über WLAN, ganz ohne Internet. Lasst die App auf beiden Geräten offen.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             .task {
