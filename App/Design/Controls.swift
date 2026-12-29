@@ -150,15 +150,21 @@ struct CompanionToggleStyle: ToggleStyle {
 /// Werkzeug während der Partie: Symbol mit Beschriftung in einer schwebenden Leiste.
 struct ToolButton: View {
     var title: String
-    var symbol: String
+    var icon: Image
     var isEnabled = true
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) { ToolLabel(title: title, symbol: symbol) }
+        Button(action: action) { ToolLabel(title: title, icon: icon) }
             .buttonStyle(PressStyle())
             .disabled(!isEnabled)
-            .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+            .accessibilityShowsLargeContentViewer { Label { Text(title) } icon: { icon } }
+    }
+}
+
+extension ToolButton {
+    init(title: String, symbol: String, isEnabled: Bool = true, action: @escaping () -> Void) {
+        self.init(title: title, icon: Image(systemName: symbol), isEnabled: isEnabled, action: action)
     }
 }
 
@@ -176,7 +182,7 @@ struct ToolMenu<Value: Hashable>: View {
                 ForEach(options, id: \.self) { Text(optionTitle($0)).tag($0) }
             }
             .pickerStyle(.inline)
-        } label: { ToolLabel(title: title, symbol: symbol) }
+        } label: { ToolLabel(title: title, icon: Image(systemName: symbol)) }
             .buttonStyle(PressStyle())
             .accessibilityLabel(title)
             .accessibilityValue(optionTitle(selection))
@@ -186,12 +192,12 @@ struct ToolMenu<Value: Hashable>: View {
 
 private struct ToolLabel: View {
     var title: String
-    var symbol: String
+    var icon: Image
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         VStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
+            icon.font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
             Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
         }
         // Nur die Beschriftung wird blass. Verblasste das Glas mit, stünde der Text darunter lesbar im Knopf.
