@@ -13,6 +13,7 @@ struct GameView: View {
     @State private var flippedGame: UUID?
     @State private var promotions: [ChessMove] = []
     @State private var isEnding = false
+    @State private var showsFilm = false
     @State private var isHandingOver = false
     @State private var isCelebrating = false
     /// Titel in der Kopfleiste. Verschwindet er, behält er bis zuletzt seinen Text.
@@ -63,6 +64,7 @@ struct GameView: View {
                 }
                 Button("Weiterspielen", role: .cancel) {}
             }
+            .sheet(isPresented: $showsFilm) { FilmView(record: session.record, pgn: try? session.record.pgn(playerName: model.lichess.name ?? "Ich")) }
             .sheet(isPresented: $isHandingOver) { HandoverView(session: session, settings: model.settings) }
             .promotionSheet($promotions) { session.play($0) }
             .onAppear {
@@ -271,6 +273,7 @@ struct GameView: View {
                     }
                     // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
                     if !session.isEnded { Button("Große Schachuhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
+                    if case .over = session.phase { Button("Als Film teilen", systemImage: "film") { showsFilm = true } }
                     Button("Brett drehen", systemImage: "arrow.up.arrow.down") { flippedGame = isFlipped ? nil : session.id }
                     if !session.isEnded, session.remote == nil {
                         Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
@@ -533,6 +536,7 @@ struct GameView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { nextStepsHeight = $0 }
+            if GameFilm.isWorthShowing(session.record) { FilmTile(record: session.record) { showsFilm = true } }
             if hasAfterword { VStack(alignment: .leading, spacing: 16) { afterword } }
         }
     }

@@ -109,6 +109,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Der Coach überlegt | Sein Blick wandert ab und zu, solange er rechnet oder auf eine Antwort wartet |
 | Der Coach schreibt | Drei Punkte heben sich nacheinander, wie in Chat-Apps. Steht noch nichts in der Blase, ist sie klein und wächst, sobald der Text da ist. Mit „Bewegung reduzieren“ werden die Punkte nur heller und dunkler |
 | Du gewinnst, zu zweit an einem Gerät jeder von euch | Der Coach freut sich neben dem Ergebnis, einmal fällt Konfetti, kurz und nur hier, und eine kurze Fanfare erklingt. Niederlage und Remis bleiben ruhig. Mit „Bewegung reduzieren“ fällt keins |
+| Ende des Films | Der König kippt, die Kamera hebt sich leicht, und die Fläche für das Ergebnis gleitet unter dem Brett hervor, danach kommen die Zeilen darauf. Dann steht alles still |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |
 
 ## Bildschirme
@@ -146,6 +147,10 @@ Oben groß (`BoardHeadline`) der Zug zum Nachziehen oder die Korrektur, sonst de
 ### Partie, Anfang und Ende
 
 Vor deinem ersten Zug erinnert der Coach unter dem Brett an deinen Vorsatz, danach schweigt er dazu. Das Ende sieht mit und ohne echtes Brett gleich aus und beantwortet drei Fragen der Reihe nach. Wie ging es aus: groß das Ergebnis, direkt darunter der Satz, warum, dann die Schlussstellung in der Breite von Überschrift und Knöpfen. Wie geht es weiter: „Partie auswerten“ als Hauptaktion und gleich darunter die Revanche, beides ohne Rollen zu sehen; das Brett wird dafür notfalls kleiner. Was nehme ich mit: der Coach, nur wenn er etwas zu sagen hat, mit der Frage nach einem stärkeren oder schwächeren Gegner und deinem Vorsatz, die Bilanz in Worten statt als Zahlenreihe. Spielerzeilen und Züge fehlen, die gehören in die Auswertung. Räumt man am Brett schon ab, bleibt das Ergebnis stehen.
+
+### Partie als Film
+
+Oben der Film in einer Schleife, darunter, was man weglassen kann, Hauptaktion „Video teilen“, darunter „Bild teilen“. Das Brett in 3D auf Filz nimmt zwei Drittel ein, die Kamera dreht insgesamt höchstens 20 Grad und steht in der Zeitlupe still. Oben „Meine Partie in“ und daneben Icon und Name der App, unten das Hauptsächliche: erst, was kommt („17 Züge bis zum Matt“), dann die Zugnummer, am Ende Ergebnis, Satz und Eckdaten auf einer dunklen, durchsichtigen Fläche mit runden Ecken. Sie liegt auf dem Tisch, die vordere Ecke des Bretts ragt ein kleines Stück darüber und endet vor dem Text. Text bleibt flach und in der Schrift der App. Das Schlussbild ist zugleich das Bild zum Teilen und muss ohne Film verständlich sein.
 
 ### Schachuhr, Partie im Querformat
 

@@ -85,12 +85,15 @@ private struct GameMenu: ViewModifier {
     var record: GameRecord
     @Environment(AppModel.self) private var model
     @State private var isDeleted = false
+    @State private var showsFilm = false
 
     func body(content: Content) -> some View {
         content
+            .sheet(isPresented: $showsFilm) { FilmView(record: record, pgn: try? record.pgn(playerName: model.lichess.name ?? "Ich")) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        if record.outcome != nil, !record.moves.isEmpty { Button("Als Film teilen", systemImage: "film") { showsFilm = true } }
                         if let webPage {
                             Link(destination: webPage.url) { Label("In \(webPage.platform.title) öffnen", systemImage: "arrow.up.right.square") }
                         } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
