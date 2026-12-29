@@ -39,10 +39,12 @@ struct GamesView: View {
                         Button("Von \(platform.title)", systemImage: "globe") { model.showGames(from: platform) }
                     }
                 } label: {
-                    Label("Importieren", systemImage: "square.and.arrow.down")
+                    // Das Symbol allein sagt nicht, was hier in die App kommt. Aus einem `Label` zeigt die Kopfleiste nur das Symbol, egal mit welchem Stil.
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.down")
+                        Text("Importieren")
+                    }
                 }
-                // Das Symbol allein sagt nicht, was hier in die App kommt. Am Label selbst übergeht die Kopfleiste den Stil.
-                .labelStyle(.titleAndIcon)
             }
         }
         .overlay {
