@@ -39,9 +39,19 @@ struct Demo {
     var invitation: (NearbyInvitation, isHost: Bool)?
     var ownMoves: [ChessMove] = []
 
-    /// `-film` zeigt statt der App den Film einer Beispielpartie.
-    static let film: GameRecord? = ProcessInfo.processInfo.arguments.contains("-film")
-        ? GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: operaGame, outcome: .win(.white, .checkmate)) : nil
+    /// `-film` zeigt statt der App das Fenster zum Teilen einer Beispielpartie, `-film-online` das einer ausgewerteten gegen einen Menschen.
+    static let film: GameRecord? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-film-online") {
+            var record = GameRecord(online: OnlineGame(id: "demo", opponentName: "anna_b"), playerSide: .white)
+            (record.moves, record.outcome) = (operaGame, .win(.white, .checkmate))
+            record.review = GameReview(moves: [], accuracyWhite: 91, accuracyBlack: 62)
+            return record
+        }
+        return arguments.contains("-film") ? GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: operaGame, outcome: .win(.white, .checkmate)) : nil
+    }()
+    /// `-film-scheitert`: Das Bild gelingt, das Video nicht.
+    static let filmFails = ProcessInfo.processInfo.arguments.contains("-film-scheitert")
     /// `-wenige-bilder` schreibt das Video mit zwei Bildern je Sekunde. Die Rechner von GitHub zeichnen 3D ohne Grafikchip,
     /// ein ganzer Film dauert dort mehrere Minuten.
     static let savesFrames = ProcessInfo.processInfo.arguments.contains("-wenige-bilder")

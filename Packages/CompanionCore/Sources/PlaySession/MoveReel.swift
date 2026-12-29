@@ -86,6 +86,8 @@ public struct MoveReel: Sendable {
     public let climax: Double
     public let settled: Double
     public let duration: Double
+    /// Ab hier ist das ganze Schlussbild zu sehen und bewegt sich nicht mehr.
+    public var still: Double { settled + style.finale + Self.finaleLength }
 
     private var tracks: [Track]
     private let beats: [(start: Double, move: ChessMove, number: Int)]

@@ -29,7 +29,7 @@ struct CompanionApp: App {
 extension CompanionApp {
     @ViewBuilder private var root: some View {
         #if DEBUG
-        if Demo.showsGallery { GalleryView() } else if let film = Demo.film { FilmView(record: film, pgn: nil) } else { RootView() }
+        if Demo.showsGallery { GalleryView() } else if let film = Demo.film { ShareGameView(record: film, pgn: nil) } else { RootView() }
         #else
         RootView()
         #endif

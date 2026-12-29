@@ -48,20 +48,20 @@ struct IntroView: View {
     @ViewBuilder private func features(of page: IntroPage) -> some View {
         switch page {
         case .board:
-            FeatureRow("Gegnerzüge leuchten auf", "Das Brett zeigt dir mit LEDs, welche Figur wohin zieht.") { FieldMark() }
+            FeatureRow("Gegnerzüge leuchten auf", "Das Brett zeigt dir mit LEDs, welche Figur wohin zieht.") { FieldMark(piece: Piece(.black, .pawn)) }
             FeatureRow("Jederzeit verbinden", "Über die Startseite oder mitten in der laufenden Partie.", symbol: "dot.radiowaves.left.and.right")
             FeatureRow("Ohne App gespielt?", "Importiere die Partien später von deinem Brett.", symbol: "square.and.arrow.down")
         case .opponents:
-            FeatureRow("Du wählst die Stärke", "Stell sie mit einem Regler so ein, wie es dir Spaß macht.") { PieceTile(piece: Piece(.white, .knight), size: 44) }
-            FeatureRow("Auf Wunsch menschlich", "Dann machen sie auch mal Fehler, wie Menschen sie machen.", symbol: "person.fill")
+            FeatureRow("Du wählst die Stärke", "Stell sie mit einem Regler so ein, wie es dir Spaß macht.", symbol: "slider.horizontal.3")
+            FeatureRow("Spielen wie Menschen", "Sie machen Fehler, wie sie auch Menschen deiner Stärke passieren.", symbol: "person.fill")
             FeatureRow("Sie wachsen mit dir", "Wird es zu leicht, schlägt der Coach dir einen stärkeren vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
             FeatureRow("Meldet sich von selbst", "Nach schwachen Zügen erklärt er, was besser wäre.", symbol: "exclamationmark.bubble.fill")
             FeatureRow("Bespricht deine Partien", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
-            FeatureRow("Erweiterte Intelligenz", "Mit KI erklärt er auch Kniffliges und beantwortet Fragen.", note: "Optional", symbol: "brain.fill")
+            FeatureRow("Erweiterte Intelligenz", "Eine KI erklärt auch Kniffliges, einschaltbar in den Einstellungen.", note: "Optional", symbol: "brain.fill")
         case .together:
-            FeatureRow("An einem Brett", "Auf einem echten Brett oder gemeinsam auf dem Bildschirm.", symbol: "person.2.fill")
-            FeatureRow("Mit Schachuhr", "Leg dein Gerät quer, und es wird zur großen Schachuhr.", symbol: "timer")
+            FeatureRow("An einem Tisch", "Am echten Brett oder gemeinsam an einem Bildschirm.", symbol: "person.2.fill")
+            FeatureRow("Mit Schachuhr", "Leg dein Gerät während der Partie quer, dann siehst du beide Zeiten.", symbol: "timer")
             FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.", symbol: "globe")
         case .setup: EmptyView()
         }
@@ -184,6 +184,7 @@ private struct SetupPage: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nur was diese Seite eingeschaltet hat, schaltet sie auch wieder aus.
     @State private var turnedOnTargets = false
 
@@ -195,12 +196,15 @@ private struct SetupPage: View {
                 if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                 VStack(spacing: 12) {
                     level
-                    engine
                     SetupPanel(text: Explanation.liveCoach) {
                         Toggle("Live-Coach", isOn: $settings.liveCoach).font(.headline)
                     }
+                    engine
                     lichess
                 }
+                // Kommt oder geht ein Hinweis, rücken die Flächen darunter ruhig nach.
+                .animation(reduceMotion ? nil : .page, value: turnedOnTargets)
+                .animation(reduceMotion ? nil : .page, value: isTooStrong)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 560)
@@ -232,7 +236,7 @@ private struct SetupPage: View {
     }
 
     private var level: some View {
-        SetupPanel(title: "Wie oft spielst du?", text: "Danach richtet sich dein erster Gegner.") {
+        SetupPanel(title: "Wie spielst du bisher?", text: "Danach richtet sich dein erster Gegner.") {
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                 ForEach(Self.levels, id: \.elo) { level in
                     ChoiceTile(isSelected: model.settings.opponentChoice.wish == level.elo) { choose(level.elo) } content: {
@@ -247,7 +251,7 @@ private struct SetupPage: View {
             }
             .padding(.top, 4)
             if turnedOnTargets {
-                Text("Auf dem Brett leuchtet dann, wohin eine Figur ziehen darf.").font(.subheadline)
+                Text("Auf deinem physischen Brett leuchtet, wohin eine Figur ziehen darf.").font(.subheadline)
             }
         }
     }
@@ -264,6 +268,12 @@ private struct SetupPage: View {
             turnedOnTargets = false
             settings.showsLegalTargets = false
         }
+    }
+
+    /// Die Engine kann gar nicht so schwach spielen wie gewünscht.
+    private var isTooStrong: Bool {
+        let choice = model.settings.opponentChoice
+        return choice.wish.map { $0 < choice.scale.elo.lowerBound } ?? false
     }
 
     private var engine: some View {
@@ -287,9 +297,8 @@ private struct SetupPage: View {
                     }
                 }
                 // Sonst wundert sich, wer noch lernt, über einen zu starken Gegner.
-                if let wish = choice.wish, wish < choice.scale.elo.lowerBound {
-                    // Ohne `verbatim` bekäme die Elo-Zahl einen Tausenderpunkt.
-                    Text(verbatim: "\(choice.engine.title) beginnt bei Elo \(choice.scale.elo.lowerBound). Zum Lernen ist \(OpponentChoice.Engine.maia.title) leichter.")
+                if isTooStrong {
+                    Text("\(choice.engine.title) ist auch auf der leichtesten Stufe stärker, als du gewählt hast. \(OpponentChoice.Engine.maia.title) passt besser.")
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

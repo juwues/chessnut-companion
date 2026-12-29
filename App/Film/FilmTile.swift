@@ -1,7 +1,7 @@
 import PlaySession
 import SwiftUI
 
-/// Bietet nach der Partie ihren Film an, mit dem Schlussbild als Vorgeschmack.
+/// Bietet nach der Partie an, sie zu teilen, mit dem Schlussbild als Vorgeschmack.
 struct FilmTile: View {
     var record: GameRecord
     var action: () -> Void
@@ -20,8 +20,8 @@ struct FilmTile: View {
                 .frame(width: 88)
                 .clipShape(.rect(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Partie als Film").font(.headline).foregroundStyle(Color.ink)
-                    Text("Im Zeitraffer ansehen und mit Freunden teilen").font(.subheadline).foregroundStyle(Color.inkMuted)
+                    Text("Partie teilen").font(.headline).foregroundStyle(Color.ink)
+                    Text("Als Video im Zeitraffer oder als Bild").font(.subheadline).foregroundStyle(Color.inkMuted)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

@@ -62,7 +62,7 @@ struct GalleryView: View {
                 EmptyNotice("Spiel eine Partie, danach sehen wir sie uns gemeinsam an.") { Button("Hauptaktion") {}.buttonStyle(.primary) }
                 ResolutionBubble(advice: "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann.")
                 VStack(alignment: .leading, spacing: 14) {
-                    FeatureRow("Fähigkeit mit LED", "Ein Satz dazu, der auch über zwei Zeilen gehen darf.") { FieldMark() }
+                    FeatureRow("Fähigkeit mit LED", "Ein Satz dazu, der auch über zwei Zeilen gehen darf.") { FieldMark(piece: Piece(.black, .pawn)) }
                     FeatureRow("Fähigkeit mit Zeichen", "Ein Satz dazu.", note: "Optional", symbol: "timer")
                     FeatureRow("Fähigkeit mit Figur", "Ein Satz dazu.") { PieceTile(piece: Piece(.white, .knight), size: 44) }
                 }

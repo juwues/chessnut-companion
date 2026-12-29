@@ -48,6 +48,9 @@ import SwiftUI
     }
 
     func write(to url: URL, progress: (Double) -> Void) async throws {
+        #if DEBUG
+        if Demo.filmFails { throw Failure.writing("-film-scheitert") }
+        #endif
         try? FileManager.default.removeItem(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         // So kann ein Chat schon abspielen, während er noch lädt.

@@ -585,7 +585,7 @@ final class ReviewTests: UITestCase {
         interrupted.firstMatch.tap()
         XCTAssertTrue(app.buttons["Weiterspielen"].waitForExistence(timeout: 5))
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Partie teilen").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Als PGN teilen").waitForExistence(timeout: 5))
         sleep(1)
         shoot("40b-partiedetails-menue")
         button(app, "Partie löschen").tap()
