@@ -42,8 +42,8 @@ final class ReviewTests: UITestCase {
             sleep(1)
             XCTAssertLessThanOrEqual(point.frame.maxX, app.frame.maxX)
             shoot("10-coach-fragen-gerollt")
-            plan.swipeRight()
-            sleep(1)
+            // Auf der Frage, die jetzt ganz zu sehen ist. Vom linken Rand aus ginge es eine Seite zurück.
+            for _ in 0..<4 where better.frame.minX < 0 { point.swipeRight(); sleep(1) }
         }
         // Karte hochziehen und wieder ablegen: Das Brett wird zum Ausschnitt, der Text bekommt den Platz.
         let card = app.buttons["karte"]
