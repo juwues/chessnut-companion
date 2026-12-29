@@ -11,7 +11,7 @@ struct FilmCard: View {
 
     /// Die Fläche unter dem Ergebnis, in Anteilen des Bildes.
     static func panel(for film: GameFilm) -> CGRect {
-        let height = (film.facts.isEmpty ? 35 : 86) + 2 * inset
+        let height = (film.facts.isEmpty ? 38 : 86) + 2 * inset
         return CGRect(x: margin / size.width, y: 1 - (margin + height) / size.height, width: 1 - 2 * margin / size.width, height: height / size.height)
     }
 
@@ -34,9 +34,9 @@ struct FilmCard: View {
             // Bleibt über den ersten Zügen stehen, denn zum Lesen braucht es länger als die Ruhe davor.
             opening = steps((min(2.2, film.reel.climax) - time) / 0.2)
             counting = opening > 0 ? 0 : steps(1 - (time - film.reel.settled - 0.35) / 0.2)
-            title = steps((frame.finale - 0.2) / 0.4)
-            detail = steps((frame.finale - 0.28) / 0.4)
-            facts = steps((frame.finale - 0.36) / 0.4)
+            title = steps((frame.finale - 0.35) / 0.4)
+            detail = steps((frame.finale - 0.43) / 0.4)
+            facts = steps((frame.finale - 0.51) / 0.4)
         }
     }
 

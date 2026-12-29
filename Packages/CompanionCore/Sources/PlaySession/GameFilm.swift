@@ -45,7 +45,7 @@ public struct GameFilm: Sendable {
 
         // Ohne Eckdaten ist die Fläche für das Ergebnis niedriger. Damit das Brett trotzdem hineinragt, steht es tiefer.
         var style = style
-        if facts.isEmpty { style.final.middle -= 0.15 }
+        if facts.isEmpty { style.final.middle -= 0.2 }
         reel = MoveReel(game: game, bottom: record.playerSide, highlight: highlight, falls: falls, style: style)
 
         func name(_ side: Side) -> String {
