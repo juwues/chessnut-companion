@@ -152,6 +152,7 @@ jobs:
           film ReviewTests MotionTests/testExerciseMotion aufgabe
           film IntroTests MotionTests/testIntroMotion einfuehrung
           film PlayTests MotionTests/testGameMotion partie
+          film SettingsTests MotionTests/testCoachMotion jess
           film PlayTests PlayTests/testLiveCoach live-coach
           film BoardTests BoardTests/testBoardComesAndGoes brett-kommt-und-geht
           exit $status

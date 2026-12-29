@@ -10,11 +10,18 @@ struct GalleryView: View {
     @State private var tile = 0
     @State private var strength = 0.5
     @State private var engine = "Maia 3"
+    @State private var mood = CoachMood.calm
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack { ForEach(CoachMood.allCases, id: \.self) { CoachFigure(size: 72, mood: $0) } }
+                HStack(spacing: 16) {
+                    CoachFigure(size: 104, mood: mood)
+                    CoachFigure(mood: mood)
+                    Button("Nächste Miene") { mood = CoachMood.allCases[((CoachMood.allCases.firstIndex(of: mood) ?? 0) + 1) % CoachMood.allCases.count] }
+                        .buttonStyle(.compact)
+                }
                 CoachBubble(mood: .concerned) {
                     Text("Dein Springer steht jetzt ungedeckt.")
                     Button("Mehr dazu") {}.buttonStyle(.compact)
