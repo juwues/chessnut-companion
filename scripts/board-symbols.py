@@ -64,7 +64,7 @@ def physical_board(line):
     # Nur die beiden dunklen Felder vorn. Mehr wird bei 20 Punkt Größe zu Krümeln zwischen den Figuren.
     fields = [Polygon([place(x, y), place(x + 1, y), place(x + 1, y + 1), place(x, y + 1)]) for x, y in ((-.5, -1.5), (.5, -.5))]
     result = unary_union([frame(1.84, line, .45, place), *fields])
-    for piece, height, x, y in ((king(), 2.6, -.58, -.4), (pawn(), 1.95, .86, -.2)):
+    for piece, height, x, y in ((king(), 2.55, -.7, -.4), (pawn(), 1.9, .88, -.2)):
         piece = affinity.translate(scaled(piece, height), x, y)
         result = without_slivers(soften(result.difference(piece.buffer(.25)), .05), .12).union(piece)
     return result, 102
