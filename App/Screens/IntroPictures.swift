@@ -32,7 +32,7 @@ struct IntroPicture: View {
 
     @ViewBuilder private func picture(_ height: CGFloat) -> some View {
         switch page {
-        case .board: BoardPicture(isActive: isActive)
+        case .board: BoardPicture(height: height, isActive: isActive)
         case .opponents: OpponentsPicture(height: height)
         case .coach: CoachPicture(isActive: isActive)
         case .together: ClockPicture()
@@ -48,12 +48,14 @@ private struct BoardPicture: View {
     private static let afterMove = Placement(fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR") ?? .start
     private static let answer = Set(["e7", "e5"].compactMap { Square($0) })
 
+    var height: CGFloat
     var isActive: Bool
 
     @State private var phase = Phase.before
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let width = min(360, height * 1.5)
         ZStack {
             // Jeder Stand blendet über dem vorigen ein, das Brett selbst bleibt dabei stehen.
             TableBoard(placement: phase == .before ? .start : Self.afterMove, lit: phase == .answered ? Self.answer : [])
@@ -62,8 +64,8 @@ private struct BoardPicture: View {
                 .transition(.page)
         }
         .animation(.page, value: phase)
-        // Seine Ecken laufen spitz zu, es darf deshalb größer sein als die Fläche.
-        .frame(width: 390)
+        // Seine Ecken laufen spitz zu, es darf deshalb höher sein als die Fläche.
+        .frame(width: width, height: width * 0.8)
         .task(id: isActive) { if isActive { await play() } }
     }
 

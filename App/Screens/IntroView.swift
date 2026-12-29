@@ -60,7 +60,7 @@ struct IntroView: View {
             FeatureRow("Bespricht deine Partien", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
             FeatureRow("Erweiterte Intelligenz", "Mit KI erklärt er auch Kniffliges und beantwortet Fragen.", note: "Optional", symbol: "brain.fill")
         case .together:
-            FeatureRow("An einem Brett", "Auf dem Tisch oder, wenn keins da ist, auf dem Bildschirm.", symbol: "person.2.fill")
+            FeatureRow("An einem Brett", "Auf einem echten Brett oder gemeinsam auf dem Bildschirm.", symbol: "person.2.fill")
             FeatureRow("Mit Schachuhr", "Leg dein Gerät quer, und es wird zur großen Schachuhr.", symbol: "timer")
             FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.", symbol: "globe")
         case .setup: EmptyView()
