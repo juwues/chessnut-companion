@@ -24,6 +24,17 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
     }
 }
 
+/// Kommt erst mit mehr Zeit über die ersten Züge hinaus.
+private actor StarvedAnalyzer: PositionAnalyzer {
+    private(set) var times: [Int] = []
+
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        times.append(limit.moveTimeMilliseconds ?? 0)
+        return PositionEvaluation(lines: [times.count == 1 ? EngineLine(score: .centipawns(90), pv: ["d1h5"], depth: 2)
+            : EngineLine(score: .centipawns(60), pv: ["b1c3"], depth: 12)])
+    }
+}
+
 private struct ReplyingOpponent: MoveProvider {
     var reply: String
     func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove { ChessMove(uci: reply)! }
@@ -78,7 +89,7 @@ private let vague: [String: [EngineLine]] = [
     Issue.record("Zeit abgelaufen: \(what)")
 }
 
-@MainActor private func session(_ analyzer: ScriptedAnalyzer, coach: FakeCoach? = nil, isOn: Bool = true, patience: Duration = .seconds(60),
+@MainActor private func session(_ analyzer: any PositionAnalyzer, coach: FakeCoach? = nil, isOn: Bool = true, patience: Duration = .seconds(60),
                                 coachPatience: Duration = .seconds(60), board: BoardHub? = nil) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, coach: coach,
@@ -255,6 +266,19 @@ private let vague: [String: [EngineLine]] = [
         session.showNext()
         session.showNext()
         #expect(session.talk?.solution == ChessMove(uci: "b1c3"))
+    }
+
+    /// Auf einem ausgelasteten Gerät endete die Suche fast sofort, und der Coach riet nach 1. e4 e5 zur Dame nach h5.
+    @Test func aStarvedSearchIsRepeatedWithMoreTime() async throws {
+        let analyzer = StarvedAnalyzer()
+        let session = try session(analyzer)
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        session.showNext()
+        session.showNext()
+        #expect(session.talk?.solution == ChessMove(uci: "b1c3"))
+        let times = await analyzer.times
+        #expect(times.count == 2 && times[0] < times[1])
     }
 
     @Test func askingAgainRevealsMore() async throws {

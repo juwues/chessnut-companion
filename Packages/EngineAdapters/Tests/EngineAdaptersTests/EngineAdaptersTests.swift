@@ -15,29 +15,10 @@ private func move(_ uci: String) -> ChessMove { ChessMove(uci: uci)! }
 
 // Nur ein SFEngine je Prozess, deshalb ein einziger Durchlauf.
 @Suite struct StockfishAdapterTests {
-    @Test(.enabled(if: asset(EngineAssets.stockfishNetwork) != nil), .timeLimit(.minutes(15)))
+    @Test(.enabled(if: asset(EngineAssets.stockfishNetwork) != nil), .timeLimit(.minutes(3)))
     func searchAnalyseCancel() async throws {
         let transport = StockfishTransport(networkFileURL: try #require(asset(EngineAssets.stockfishNetwork)))
         let engine = StockfishService(transport: transport)
-
-        // Vorläufig, nur zur Fehlersuche: Wie weit kommt die Suche in der App-Grenze von einer Sekunde?
-        let open = EnginePosition(moves: ["e2e4", "e7e5"])
-        func show(_ name: String, _ limit: SearchLimit) async throws {
-            let start = ContinuousClock.now
-            let lines = try await engine.evaluate(open, limit: limit, multiPV: 3).lines
-            print("MESSUNG \(name) \(ContinuousClock.now - start):", lines.map { "\($0.pv.first ?? "-") \($0.score) t\($0.depth)" })
-        }
-        try await show("aufwärmen", SearchLimit(nodes: 100))
-        for nodes in [50, 100, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 5000, 8000, 12_000, 20_000] {
-            for _ in 1...2 {
-                await transport.send("setoption name Clear Hash")
-                try await show("kalt \(nodes) Knoten", SearchLimit(nodes: nodes))
-            }
-        }
-        for time in [1, 5, 10, 20, 50, 100, 200, 500, 1000] {
-            await transport.send("setoption name Clear Hash")
-            try await show("kalt \(time) ms", SearchLimit(moveTimeMilliseconds: time))
-        }
 
         let mate = try await engine.evaluate(EnginePosition(startFEN: "6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"),
                                              limit: SearchLimit(depth: 8), multiPV: 1)
