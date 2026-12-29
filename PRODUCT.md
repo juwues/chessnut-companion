@@ -8,11 +8,19 @@ ios
 
 ## Users
 
-Ein Hobbyspieler (Stärke rund 900 bis 1500), der zu Hause am echten Brett gegen den Computer spielt, manchmal auch zu zweit am selben Brett oder online über Lichess, und aus seinen Partien lernen will. Das iPhone liegt neben dem Brett, oft ein kleines. Schachkürzel wie „Lxd5“ sind ihm nicht geläufig.
+Einsteiger und Gelegenheitsspieler. Im Mittelpunkt steht, wer abends zu Hause am echten Brett gegen den Computer spielt (Stärke rund 900 bis 1500) und aus seinen Partien lernen will. Das iPhone liegt neben dem Brett, oft ein kleines. Schachkürzel wie „Lxd5“ sind dort nicht geläufig.
+
+Dazu kommen (Annahmen aus dem UX-Audit, keine Nutzertests):
+
+- **Wiedereinsteiger**, die die Regeln gerade so kennen, unsicher spielen und nicht dauernd verlieren wollen.
+- **Familie und Freunde**, oft unterschiedlich stark, am selben Gerät, jeder am eigenen oder über einen Link.
+- **Ambitionierte**, die auf Lichess oder Chess.com spielen und genauer nachprüfen wollen. Für sie ist alles da, steht aber leiser.
 
 ## Product Purpose
 
-Die App macht aus einem elektronischen Schachbrett einen Trainingspartner: Gegner in passender Stärke, Züge über die LEDs des Bretts, ein Coach, der während und nach der Partie in Alltagssprache erklärt, was passiert ist. Gelungen ist sie, wenn der Nutzer nach einer Partie sagen kann, was er beim nächsten Mal anders macht.
+Die App macht aus einem elektronischen Schachbrett einen Mitspieler und Trainingspartner: Gegner in passender Stärke, Züge über die LEDs des Bretts, ein Coach, der während und nach der Partie in Alltagssprache erklärt, was passiert ist. Sie soll Spaß machen, allein und mit anderen.
+
+Gelungen ist sie, wenn man nach einer Partie sagen kann, was man beim nächsten Mal anders macht, und Lust auf dieses nächste Mal hat.
 
 ## Positioning
 
@@ -32,19 +40,23 @@ Alles Wesentliche läuft auf dem Gerät: Stockfish, Maia 3 und die Coach-Texte. 
 
 ## Brand Commitments
 
-- Der Coach ist ein Springer mit Gesicht, gezeichnet in vier Stimmungen.
+- **Ruhig im Alltag, mit Gefühl im richtigen Moment.** Beim Spielen, Lesen und Einstellen hält sich die App zurück. Diese Ruhe macht Platz für wenige Höhepunkte, und dort darf sie feiern: Ein Sieg fühlt sich wie ein Sieg an.
+- **Sie ringt nicht um Aufmerksamkeit.** Keine Serien (Streaks), Punkte, Abzeichen oder Lootboxen, keine Mitteilungen, die zurücklocken. Wer wiederkommt, kommt wegen der nächsten Partie.
+- Der Coach ist ein Springer mit Gesicht, gezeichnet in vier Stimmungen. Er trägt das Gefühl der App: Er freut sich mit und bleibt nach einer Niederlage freundlich.
 - Nah an Apples eigenen Apps, warm statt kühl. Verbindliche Werte und Regeln: `docs/DESIGN.md`.
 
 ## Evidence on Hand
 
-Beispielpartien in `App/Demo/Demo.swift`. Screenshots jedes Bildschirms entstehen bei jedem CI-Lauf als Artefakt `screenshots`.
+Beispielpartien in `App/Demo/Demo.swift`. Screenshots jedes Bildschirms entstehen bei jedem CI-Lauf in main als Artefakt `screenshots`, im Pull-Request nur ein Querschnitt.
 
 ## Product Principles
 
-1. Usability geht vor Coach-Figur und Zierde.
+1. Usability geht vor Coach-Figur und Effekten. Auch der schönste Moment verdeckt keine Aktion und hält niemanden auf.
 2. Erst die Figur und was sie tut, Technik und Kürzel höchstens als Zweitinfo.
 3. Jede Behauptung des Coachs ist durch eine Engine-Variante belegt. Wer einen besseren Zug nennt, nennt auch den Grund.
-4. Bewegung erklärt einen Wechsel, sie schmückt nicht.
+4. Die App entscheidet vor, statt viel zu fragen. Anpassen geht immer, Profi-Optionen stehen leiser.
+5. Gefühl braucht einen Anlass. Gefeiert wird, was in einer Partie oder beim Lernen gelungen ist, nie bloße Nutzung. Je seltener und größer der Anlass, desto größer die Geste. Sonst erklärt Bewegung nur einen Wechsel.
+6. Schach verbindet. Mitspielen und Teilen sind leicht und werden dort angeboten, wo man ohnehin daran denkt, aber nie aufgedrängt. Was man teilt, versteht auch, wer die App nicht hat und kein Schach spielt.
 
 ## Accessibility & Inclusion
 
