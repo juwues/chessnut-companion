@@ -43,6 +43,7 @@ struct HomeView: View {
             .animation(.page, value: model.hub.newGames > 0)
         }
         .safeAreaBar(edge: .top, spacing: 0) { header }
+        .deletionNotice()
         .screen()
         .toolbarVisibility(.hidden, for: .navigationBar)
     }
@@ -79,7 +80,7 @@ struct HomeView: View {
                 let recent = model.games.prefix(3)
                 ForEach(recent) { record in
                     GameLink(record: record)
-                        .contextMenu { Button("Löschen", systemImage: "trash", role: .destructive) { model.delete(record.id) } }
+                        .contextMenu { Button("Löschen", systemImage: "trash", role: .destructive) { model.trash(record.id) } }
                     if record.id != recent.last?.id { GameDivider() }
                 }
             }

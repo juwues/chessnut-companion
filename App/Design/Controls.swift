@@ -256,6 +256,34 @@ struct WindowMessage: View {
     }
 }
 
+/// Hier steht noch nichts: der Coach, ein Satz von ihm und der Weg, der das ändert.
+struct EmptyNotice<Actions: View>: View {
+    var text: String
+    var actions: Actions
+
+    init(_ text: String, @ViewBuilder actions: () -> Actions) {
+        self.text = text
+        self.actions = actions()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                VStack(spacing: 16) {
+                    CoachFigure(size: 72)
+                    Text(text).font(.title3).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: 8) { actions }
+            }
+            .frame(maxWidth: 440)
+            .frame(maxWidth: .infinity)
+            .padding(16)
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
 extension Button {
     /// Hauptaktion am unteren Rand eines Fensters.
     @MainActor func windowAction() -> some View {

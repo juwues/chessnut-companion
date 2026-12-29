@@ -581,7 +581,7 @@ final class ReviewTests: UITestCase {
         app.buttons["Löschen"].tap()
         let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: interrupted)
         XCTAssertEqual(XCTWaiter.wait(for: [one], timeout: 5), .completed)
-        // Die andere auf ihrer Seite, nach Rückfrage. Danach steht wieder die Liste da.
+        // Die andere auf ihrer Seite. Danach steht wieder die Liste da.
         interrupted.firstMatch.tap()
         XCTAssertTrue(app.buttons["Weiterspielen"].waitForExistence(timeout: 5))
         button(app, "Mehr").tap()
@@ -589,9 +589,56 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("40b-partiedetails-menue")
         button(app, "Partie löschen").tap()
-        app.alerts.buttons["Löschen"].tap()
         XCTAssertTrue(app.navigationBars["Partien"].waitForExistence(timeout: 5))
         XCTAssertTrue(interrupted.firstMatch.waitForNonExistence(timeout: 5))
+        // Zurückgeholt lässt sie sich weiterspielen wie zuvor.
+        app.buttons["Rückgängig"].tap()
+        XCTAssertTrue(interrupted.firstMatch.waitForExistence(timeout: 5))
+        interrupted.firstMatch.tap()
+        app.buttons["Weiterspielen"].tap()
+        waitForStatus(app, "Dein Zug")
+        waitForPiece(app, "d4", "weißer Bauer")
+    }
+
+    /// Gelöscht wird ohne Rückfrage, dafür auf Widerruf. Was Löschen bedeutet, steht nur beim ersten Mal dabei.
+    func testDeletingGames() throws {
+        let app = launch()
+        XCTAssertTrue(button(app, "Alle").waitForExistence(timeout: 20))
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Elo'"))
+        let first = rows.firstMatch
+        reveal(first, in: app)
+        let title = first.label
+        first.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Löschen"].waitForExistence(timeout: 5))
+        app.buttons["Löschen"].tap()
+        let explanation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Bei Lichess bleibt sie erhalten'")).firstMatch
+        XCTAssertTrue(explanation.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons[title].exists)
+        sleep(1)
+        shoot("40c-geloescht-erklaert")
+        app.buttons["Rückgängig"].tap()
+        XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Partie gelöscht"].waitForNonExistence(timeout: 5))
+
+        reveal(button(app, "Alle"), in: app)
+        button(app, "Alle").tap()
+        XCTAssertTrue(app.navigationBars["Partien"].waitForExistence(timeout: 5))
+        sleep(1)
+        for left in (0..<3).reversed() {
+            rows.firstMatch.swipeLeft()
+            XCTAssertTrue(app.buttons["Löschen"].waitForExistence(timeout: 5))
+            app.buttons["Löschen"].tap()
+            let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == \(left)"), object: rows)
+            XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed)
+            XCTAssertTrue(app.staticTexts["Partie gelöscht"].exists)
+            XCTAssertFalse(explanation.exists)
+            if left == 2 { shoot("40d-geloescht") }
+        }
+        XCTAssertTrue(app.buttons["Partien importieren"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Partie gelöscht"].waitForNonExistence(timeout: 40), "Die Frist ist vorbei")
+        shoot("40e-keine-partien")
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
     }
 
     /// Von der Seite aus zu Ende gespielt: Beim Zurückgehen steht dort die Auswertung statt „Weiterspielen“.
