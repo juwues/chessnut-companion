@@ -84,12 +84,14 @@ struct SuggestedQuestions<Content: View>: View {
             // Hier ist eine Frage allein breiter als der Bildschirm. Untereinander darf sie umbrechen.
             VStack(alignment: .trailing, spacing: 8) { content }.padding(.leading, 48).onUserSide()
         } else {
-            ScrollView(.horizontal) { HStack(spacing: 8) { content } }
-                .scrollIndicators(.hidden)
-                .contentMargins(.horizontal, 16, for: .scrollContent)
-                // Was ohne Rollen passt, steht auf der Seite des Nutzers.
-                .defaultScrollAnchor(.trailing, for: .alignment)
-                .padding(.horizontal, -16)
+            ViewThatFits(in: .horizontal) {
+                // Was ohne Rollen passt, steht auf der Seite des Nutzers. Ein Scrollbereich rechnete dabei den Rand nicht mit.
+                HStack(spacing: 8) { content }.onUserSide()
+                ScrollView(.horizontal) { HStack(spacing: 8) { content } }
+                    .scrollIndicators(.hidden)
+                    .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .padding(.horizontal, -16)
+            }
         }
     }
 }
