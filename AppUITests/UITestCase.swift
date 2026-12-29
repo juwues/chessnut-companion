@@ -54,6 +54,11 @@ class UITestCase: XCTestCase {
         waitForPiece(app, to, piece)
     }
 
+    /// Der letzte Zug in Worten unter dem Brett.
+    func lastMove(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+    }
+
     /// Je nach Überschrift heißt der Knopf „Physisches Brett verbinden“ oder „Brett verbinden“. Verdeckt hat ihn auch die Startseite.
     func tapConnectBoard(_ app: XCUIApplication) {
         let button = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }

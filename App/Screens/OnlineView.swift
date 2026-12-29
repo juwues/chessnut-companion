@@ -285,6 +285,11 @@ struct OnlinePanel: View {
     let online: OnlinePlay
     var name: String
 
+    /// Ob hier etwas steht.
+    static func hasNews(of online: OnlinePlay) -> Bool {
+        online.problem != nil || online.isSynced && !online.isConnected || online.offer != nil || online.asked != nil || online.isOpponentGone
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let problem = online.problem { RemoteNote(text: problem.text) }
