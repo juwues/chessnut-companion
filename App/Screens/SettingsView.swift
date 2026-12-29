@@ -225,7 +225,8 @@ struct CoachSettingsView: View {
         }
         .animation(.page, value: isLive)
         // Sein Ohr ragt über den Kreis hinaus.
-        .padding(.vertical, 8)
+        .padding(.top, 16)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder private var field: some View {

@@ -314,7 +314,8 @@ private struct DeviceChoice: View {
                 Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+            // Die Bilder stehen auf einer Höhe, auch wenn nur ein Text umbricht.
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: showsPicture ? .top : .center)
         }
     }
 }
