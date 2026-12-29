@@ -25,9 +25,7 @@ final class ReviewTests: UITestCase {
         XCTAssertFalse(app.switches["Nur Highlights"].exists)
         XCTAssertFalse(app.buttons["Zurück"].isEnabled)
         let better = app.buttons["Was wäre besser gewesen?"]
-        // Zu einem starken Zug gibt es keinen besseren, dann weiter zum nächsten Highlight.
-        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
-        XCTAssertTrue(better.exists)
+        goToRefinement(app)
         // Rechts daneben steht beim letzten Highlight „Zum Abschluss“.
         let bar = app.buttons["Zurück"], closing = app.buttons["Zum Abschluss"]
         sleep(1)
@@ -423,9 +421,8 @@ final class ReviewTests: UITestCase {
         burst("42-uebergang")
         sleep(2)
         shoot("43-hell-coach-highlight")
-        let better = app.buttons["Was wäre besser gewesen?"], next = app.buttons["Nächstes Highlight"]
-        for _ in 0..<5 where !better.exists && next.exists { next.tap(); sleep(1) }
-        better.tap()
+        goToRefinement(app)
+        app.buttons["Was wäre besser gewesen?"].tap()
         burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")
