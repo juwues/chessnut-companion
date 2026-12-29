@@ -13,6 +13,7 @@ struct GameView: View {
     @State private var promotions: [ChessMove] = []
     @State private var isEnding = false
     @State private var isHandingOver = false
+    @State private var isCelebrating = false
     /// Nach der Partie mit dem Coach vereinbart, gilt schon für die Revanche.
     @State private var nextOpponent: OpponentConfig?
     /// Ändert sich, wenn unter der Antwort des Nutzers die des Coachs steht.
@@ -83,6 +84,18 @@ struct GameView: View {
             }
             .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
                 if isSettingUp, let boardInstruction { AccessibilityNotification.Announcement(boardInstruction).post() }
+            }
+            // Spürbar ist nur, was in der Partie passiert: ein Zug und ihr Ende.
+            .sensoryFeedback(.impact(weight: .light), trigger: session.game.moves.count) { old, new in new > old && !session.isEnded }
+            .sensoryFeedback(trigger: session.isEnded) { _, isEnded in
+                guard isEnded, session.phase != .aborted else { return nil }
+                return session.isWon ? .success : .impact(weight: .medium)
+            }
+            .overlay { if isCelebrating { Confetti() } }
+            .task(id: session.isWon) {
+                isCelebrating = session.isWon && !reduceMotion
+                try? await Task.sleep(for: .seconds(Confetti.duration))
+                if !Task.isCancelled { isCelebrating = false }
             }
             .sensoryFeedback(.success, trigger: model.hub.state.isConnected) { _, isConnected in isConnected && !isSearching.wrappedValue }
     }
@@ -274,7 +287,7 @@ struct GameView: View {
     private var headline: some View {
         let task = session.boardTask
         return BoardHeadline(title: task?.title ?? session.statusText, detail: task?.detail ?? session.statusDetail, isTask: task != nil,
-                             reservesSpace: session.talk == nil && !session.isEnded)
+                             reservesSpace: session.talk == nil && !session.isEnded, isWin: session.isWon)
     }
 
     /// Steht der Status schon groß darunter, bleibt die Kopfleiste leer, bis er aus dem Bild gerollt ist.
@@ -539,7 +552,7 @@ struct GameView: View {
                 }
             }
             if session.hasCoach {
-                tool("Tipp", "lightbulb", isEnabled: session.phase == .playerToMove) { session.requestHint() }
+                tool("Tipp", "lightbulb", isEnabled: session.canRequestHint) { session.requestHint() }
             }
             if !session.readable.isEmpty { readAloud }
         }

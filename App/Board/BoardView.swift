@@ -6,7 +6,7 @@ import SwiftUI
 extension View {
     /// Holzrahmen, das Aussehen jedes Bretts in der App. Um ein kleines Brett wird er mit ihm schmaler.
     func boardFrame(rim: CGFloat = BoardFrame.rim) -> some View {
-        padding(rim).background { BoardFrame(rim: rim) }
+        environment(\.boardRim, rim).padding(rim).background { BoardFrame(rim: rim) }
             // Verschiebt sich das Brett, dann als Ganzes. Sonst stünde eine Figur, die unterwegs dazukommt, schon am Ziel.
             // Die Größe hält `Resizing` zusammen, sie gibt diese Gruppe nicht weiter.
             .geometryGroup()
@@ -14,7 +14,8 @@ extension View {
 }
 
 struct BoardFrame: View {
-    static let rim: CGFloat = 10
+    /// Breit genug für die Koordinaten.
+    static let rim: CGFloat = 14
 
     var rim = BoardFrame.rim
 
@@ -57,6 +58,7 @@ struct BoardView: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height), cell = side / 8
             ZStack(alignment: .topLeading) {
+                Coordinates(bottom: bottom).modifier(Resizing(side: side, isClipped: false))
                 layers(cell).modifier(Resizing(side: side))
                 fields(cell)
             }
@@ -81,7 +83,6 @@ struct BoardView: View {
             } completion: { onSettled() }
             if let selected, legalMoves(selected).isEmpty { self.selected = nil }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: placement)
     }
 
     // MARK: - Ebenen
@@ -116,7 +117,6 @@ struct BoardView: View {
                                                                   center: rect.center, startRadius: cell * 0.1, endRadius: cell * 0.68))
                 }
                 if lit.contains(square) { drawLED(context, rect, cell) }
-                drawCoordinates(context, square, rect, cell)
             }
             for target in targets {
                 let rect = self.rect(target, cell)
@@ -147,19 +147,6 @@ struct BoardView: View {
             Gradient(stops: [.init(color: Color(red: 1, green: 0.88, blue: 0.62), location: 0), .init(color: amber, location: 0.45), .init(color: amber.opacity(0.35), location: 1)]),
             center: rect.center, startRadius: 0, endRadius: cell * 0.66))
         context.stroke(Path(roundedRect: rect.insetBy(dx: 1.25, dy: 1.25), cornerRadius: 3), with: .color(amber), lineWidth: 2.5)
-    }
-
-    private func drawCoordinates(_ context: GraphicsContext, _ square: Square, _ rect: CGRect, _ cell: CGFloat) {
-        // Auf einem kleinen Brett lägen sie unter den Figuren. Dort sucht auch niemand ein Feld.
-        guard cell >= 24 else { return }
-        let ink = square.isLight ? Color(red: 0.36, green: 0.45, blue: 0.33) : Color(red: 0.95, green: 0.94, blue: 0.88)
-        let font = Font.system(size: max(8, cell * 0.2), weight: .semibold)
-        if square.file == (bottom == .white ? 0 : 7) {
-            context.draw(Text("\(square.rank + 1)").font(font).foregroundStyle(ink), at: CGPoint(x: rect.minX + 3, y: rect.minY + 2), anchor: .topLeading)
-        }
-        if square.rank == (bottom == .white ? 0 : 7) {
-            context.draw(Text(String(square.name.prefix(1))).font(font).foregroundStyle(ink), at: CGPoint(x: rect.maxX - 3, y: rect.maxY - 1), anchor: .bottomTrailing)
-        }
     }
 
     private func pieces(_ cell: CGFloat) -> some View {
@@ -260,6 +247,8 @@ extension EnvironmentValues {
     @Entry var isBoardOnPage = false
     /// Größe, die das Brett in diesem Moment hat, auch mitten in der Bewegung.
     @Entry fileprivate var boardSide: CGFloat = 0
+    /// Breite des Rahmens, 0 ohne.
+    @Entry fileprivate var boardRim: CGFloat = 0
     /// Wie weit das Brett gerade gedreht ist.
     @Entry fileprivate var boardAngle = Angle.zero
 }
@@ -269,6 +258,7 @@ extension EnvironmentValues {
 /// Über die Umgebung, weil nur sie auch Figuren und Pfeile erreicht, die gerade ausblenden. Deren Werte ändern sich sonst nicht mehr.
 private struct Resizing: ViewModifier, Animatable {
     var side: CGFloat
+    var isClipped = true
 
     nonisolated var animatableData: CGFloat {
         get { side }
@@ -279,7 +269,8 @@ private struct Resizing: ViewModifier, Animatable {
         content
             .environment(\.boardSide, side)
             .frame(width: side, height: side, alignment: .topLeading)
-            .clipShape(.rect(cornerRadius: 6))
+            // Die Koordinaten liegen außerhalb, im Rahmen.
+            .clipShape(RoundedRectangle(cornerRadius: 6).inset(by: isClipped ? 0 : -BoardFrame.rim))
     }
 }
 
@@ -313,6 +304,38 @@ private struct Upright: ViewModifier {
     @Environment(\.boardAngle) private var angle
 
     func body(content: Content) -> some View { content.rotationEffect(-angle) }
+}
+
+/// Zeilen und Linien im Holz, wie auf einem echten Brett. Auf den Feldern lägen sie unter den Figuren.
+private struct Coordinates: View {
+    var bottom: Side
+
+    @Environment(\.boardSide) private var side
+    @Environment(\.boardRim) private var rim
+    @Environment(\.boardAngle) private var angle
+
+    var body: some View {
+        // Um ein kleines Brett ist der Rahmen zu schmal, dort sucht auch niemand ein Feld.
+        if rim >= BoardFrame.rim {
+            Canvas { context, _ in
+                for step in 0..<8 {
+                    let index = bottom == .white ? step : 7 - step, middle = rim + (CGFloat(step) + 0.5) * side / 8
+                    context.draw(label(String("abcdefgh".dropFirst(index).prefix(1))), at: CGPoint(x: middle, y: side + rim * 1.5))
+                    context.draw(label("\(index + 1)"), at: CGPoint(x: rim / 2, y: side + 2 * rim - middle))
+                }
+            }
+            .frame(width: side + 2 * rim, height: side + 2 * rim)
+            .position(x: side / 2, y: side / 2)
+            // Dreht sich das Brett, stünden sie kopf.
+            .opacity(max(0, cos(angle.radians)))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func label(_ text: String) -> Text {
+        Text(text).font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(red: 0.95, green: 0.88, blue: 0.74).opacity(0.8))
+    }
 }
 
 /// Ebene, die das ganze Brett bedeckt.

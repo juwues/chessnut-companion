@@ -54,6 +54,11 @@ public final class GameSession: Identifiable {
     public var playerSide: Side { record.playerSide }
     /// Zwei Menschen am selben Brett. Kann sich durch eine Übergabe mitten in der Partie ändern.
     public var isTwoPlayer: Bool { record.isTwoPlayer }
+    /// Zu zweit an einem Gerät gewinnt immer jemand, da feiert die App nicht mit.
+    public var isWon: Bool {
+        guard case .over(let outcome) = phase, !isTwoPlayer else { return false }
+        return outcome.winner == playerSide
+    }
     public var canTakeBack: Bool { mode.allowsTakeBack && phase != .settingUp && !game.isOver && game.moves.contains { record.isHuman($0.side) } }
     public var canHandOver: Bool { mode.allowsHandover && phase != .settingUp && !game.isOver }
 
@@ -309,9 +314,13 @@ public final class GameSession: Identifiable {
 
     // MARK: - Coach
 
+    /// Steht die Lösung schon da, gibt es nichts mehr zu verraten.
+    public var canRequestHint: Bool { phase == .playerToMove && (talk?.kind != .hint || talk?.next != nil) }
+
+    /// Noch einmal gefragt, verrät der Coach mehr, statt dieselbe Frage zu wiederholen.
     public func requestHint() {
-        guard phase == .playerToMove else { return }
-        coach?.hint(for: game, elo: record.referenceElo)
+        guard canRequestHint else { return }
+        if talk?.kind == .hint { showNext() } else { coach?.hint(for: game, elo: record.referenceElo) }
     }
 
     public func showNext() { coach?.showNext() }

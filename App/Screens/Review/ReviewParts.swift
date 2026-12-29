@@ -217,7 +217,6 @@ struct TourControls: View {
                 .buttonStyle(.primary)
             }
         }
-        .sensoryFeedback(.selection, trigger: tour.stop)
     }
 
     private var nextTitle: String {
