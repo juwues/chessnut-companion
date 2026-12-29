@@ -52,6 +52,13 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(app.buttons["Trennen"].isHittable)
         XCTAssertFalse(app.staticTexts["Claude im Coach"].exists)
         shoot("46-coach-verbunden")
+        // Der Coach oben spricht mit, sobald man ihn umstellt.
+        XCTAssertTrue(app.staticTexts["Ich passe mit auf"].exists)
+        let live = app.switches["Live-Coach"].switches.firstMatch
+        (live.exists ? live : app.switches["Live-Coach"]).tap()
+        XCTAssertTrue(app.staticTexts["Ich warte, bis du fragst"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("46-coach-wartet")
     }
 
     /// Ein Einladungscode genügt. Ohne Zustimmung und mit falschem Code bleibt der Coach getrennt.
