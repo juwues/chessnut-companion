@@ -396,7 +396,7 @@ struct GameView: View {
             }
             // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach, schaute sie nur
             // halb unter den Werkzeugen hervor.
-            if !session.isEnded, !isSettingUp, !isTalkOpen { moves.transition(.rearranged) }
+            if !session.isEnded, !isSettingUp, session.talk == nil { moves.transition(.rearranged) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
