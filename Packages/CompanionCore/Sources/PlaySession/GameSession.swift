@@ -340,6 +340,13 @@ public final class GameSession: Identifiable {
         if phase == .coachInterrupts { letOpponentMove() }
     }
 
+    /// Nach jeder Änderung der Einstellung aufrufen: Wer den Live-Coach ausschaltet, will auch die Meldung von eben nicht mehr sehen.
+    /// Ein Tipp bleibt stehen, um den hat man gebeten.
+    public func liveCoachChanged() {
+        guard let talk, talk.kind == .mistake, !isLiveCoachOn(record, talk.side) else { return }
+        closeTalk()
+    }
+
     /// Stellung und Zeichnung, von denen der Coach gerade spricht. `nil`, sobald die Partie weitergegangen ist.
     public var coachBoard: (placement: Placement, annotation: BoardAnnotation)? { coach?.board(for: game) }
 
@@ -392,7 +399,9 @@ public final class GameSession: Identifiable {
             // Während der Spieler überlegt, entsteht die Grundlage für Live-Coach und Tipp.
             if isLiveCoachOn(record, game.sideToMove) { coach?.prepare(game) }
             // Zu zweit hält der Coach niemanden auf.
-            if let before, isLiveCoachOn(record, before.sideToMove) { coach?.comment(from: before, to: game) }
+            if let before, isLiveCoachOn(record, before.sideToMove) {
+                coach?.comment(from: before, to: game) { [weak self] in self.map { $0.isLiveCoachOn($0.record, before.sideToMove) } ?? false }
+            }
             return
         }
         phase = .opponentThinking
@@ -404,7 +413,12 @@ public final class GameSession: Identifiable {
         thinking = Task { [weak self, coach, game] in
             let mistake = await coach?.findMistake(from: before, to: game)
             guard !Task.isCancelled, let self else { return }
-            if let mistake { self.interrupt(with: mistake) } else { self.letOpponentMove(notBefore: earliest) }
+            // Während der Suche kann der Spieler ihn ausgeschaltet haben.
+            if let mistake, self.isLiveCoachOn(self.record, before.sideToMove) {
+                self.interrupt(with: mistake)
+            } else {
+                self.letOpponentMove(notBefore: earliest)
+            }
         }
     }
 

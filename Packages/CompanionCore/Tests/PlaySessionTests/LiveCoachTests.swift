@@ -24,6 +24,17 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
     }
 }
 
+/// Kommt erst mit mehr Zeit über die ersten Züge hinaus.
+private actor StarvedAnalyzer: PositionAnalyzer {
+    private(set) var times: [Int] = []
+
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        times.append(limit.moveTimeMilliseconds ?? 0)
+        return PositionEvaluation(lines: [times.count == 1 ? EngineLine(score: .centipawns(90), pv: ["d1h5"], depth: 2)
+            : EngineLine(score: .centipawns(60), pv: ["b1c3"], depth: 12)])
+    }
+}
+
 private struct ReplyingOpponent: MoveProvider {
     var reply: String
     func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove { ChessMove(uci: reply)! }
@@ -78,11 +89,11 @@ private let vague: [String: [EngineLine]] = [
     Issue.record("Zeit abgelaufen: \(what)")
 }
 
-@MainActor private func session(_ analyzer: ScriptedAnalyzer, coach: FakeCoach? = nil, isOn: Bool = true, patience: Duration = .seconds(60),
+@MainActor private func session(_ analyzer: any PositionAnalyzer, coach: FakeCoach? = nil, isOn: @escaping @MainActor () -> Bool = { true }, patience: Duration = .seconds(60),
                                 coachPatience: Duration = .seconds(60), board: BoardHub? = nil) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, coach: coach,
-                                  isLiveCoachOn: { _, _ in isOn }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
+                                  isLiveCoachOn: { _, _ in isOn() }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
     session.start()
     return session
 }
@@ -123,6 +134,40 @@ private let vague: [String: [EngineLine]] = [
         #expect(session.talk?.isOpen == false)
         session.play(ChessMove(uci: "b1c3")!)
         #expect(session.talk == nil)
+    }
+
+    @Test func switchingOffClosesTheNudgeAndLetsTheOpponentMove() async throws {
+        var isOn = true
+        let session = try session(ScriptedAnalyzer(queenLoss), isOn: { isOn })
+        session.play(blunder)
+        await eventually { session.phase == .coachInterrupts }
+        session.liveCoachChanged()
+        #expect(session.talk != nil)
+        isOn = false
+        session.liveCoachChanged()
+        #expect(session.talk == nil)
+        await eventually { session.phase == .playerToMove && session.game.moves.count == 4 }
+    }
+
+    /// Die Suche nach dem Zug läuft noch, wenn der Spieler ausschaltet.
+    @Test func switchingOffDuringTheSearchKeepsTheCoachQuiet() async throws {
+        var isOn = true
+        let session = try session(ScriptedAnalyzer(queenLoss), isOn: { isOn })
+        session.play(blunder)
+        isOn = false
+        session.liveCoachChanged()
+        await eventually { session.phase == .playerToMove && session.game.moves.count == 4 }
+        #expect(session.talk == nil)
+    }
+
+    @Test func switchingOffKeepsTheHint() async throws {
+        var isOn = true
+        let session = try session(ScriptedAnalyzer(queenLoss), isOn: { isOn })
+        session.requestHint()
+        await eventually { session.talk?.kind == .hint }
+        isOn = false
+        session.liveCoachChanged()
+        #expect(session.talk?.kind == .hint)
     }
 
     /// Der Bildschirm zeigt, wie lange der Gegner noch wartet.
@@ -191,7 +236,7 @@ private let vague: [String: [EngineLine]] = [
 
     @Test func switchedOffMeansNoAnalysis() async throws {
         let analyzer = ScriptedAnalyzer(queenLoss)
-        let session = try session(analyzer, isOn: false)
+        let session = try session(analyzer, isOn: { false })
         session.play(blunder)
         await eventually { session.game.moves.count == 4 }
         #expect(session.talk == nil)
@@ -245,6 +290,29 @@ private let vague: [String: [EngineLine]] = [
         #expect(session.talk?.next == nil)
         #expect(session.coachBoard?.annotation.arrows.count == 1)
         #expect(await coach.calls == 0)
+    }
+
+    /// Unter fast gleich guten Zügen zählt der, den ein Einsteiger versteht. Idee und Lösung meinen denselben.
+    @Test func hintPrefersAMoveWithAReason() async throws {
+        let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "a2a3 a7a6"), line(.centipawns(50), "b1c3 a7a6")]]), coach: FakeCoach())
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        session.showNext()
+        session.showNext()
+        #expect(session.talk?.solution == ChessMove(uci: "b1c3"))
+    }
+
+    /// Auf einem ausgelasteten Gerät endete die Suche fast sofort, und der Coach riet nach 1. e4 e5 zur Dame nach h5.
+    @Test func aStarvedSearchIsRepeatedWithMoreTime() async throws {
+        let analyzer = StarvedAnalyzer()
+        let session = try session(analyzer)
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        session.showNext()
+        session.showNext()
+        #expect(session.talk?.solution == ChessMove(uci: "b1c3"))
+        let times = await analyzer.times
+        #expect(times.count == 2 && times[0] < times[1])
     }
 
     @Test func askingAgainRevealsMore() async throws {

@@ -33,6 +33,11 @@ final class GameCoach {
     /// Züge, zu denen der Coach schon etwas gesagt hat. Wer sie trotzdem spielt, hat sich entschieden.
     @ObservationIgnored private var excused: Set<EnginePosition> = []
 
+    /// Mit allen Knoten kommt Stockfish überall auf Tiefe 12 und mehr. Darunter hat die Notbremse die Suche abgewürgt, weil das Gerät
+    /// ausgelastet war, und der „beste“ Zug ist geraten. Dann lieber einmal länger rechnen als etwas Falsches sagen.
+    private static let reliableDepth = 6
+    private static let patientLimit = SearchLimit(moveTimeMilliseconds: 5000, nodes: GameReviewer.defaultLimit.nodes)
+
     init(analyzer: any PositionAnalyzer, model: (any ChessCoach)?, patience: Duration) {
         self.analyzer = analyzer
         self.model = model
@@ -46,10 +51,11 @@ final class GameCoach {
         let side = game.sideToMove
         talk = CoachTalk(kind: .hint, side: side, ply: game.moves.count, teaser: nil, isOpen: true, messages: [], isWaiting: true, upcoming: [])
         talking = Task { [weak self] in
-            guard let evaluation = await self?.evaluation(of: game), !Task.isCancelled else {
+            guard let found = await self?.evaluation(of: game), !Task.isCancelled else {
                 if !Task.isCancelled { self?.failHint() }
                 return
             }
+            let evaluation = LocalCoach.advisable(found, in: game)
             let local = LocalCoach.hints(for: game, evaluation: evaluation)
             // Die Frage ist sofort da. Während der Spieler darüber nachdenkt, entsteht der Rest.
             self?.talk?.upcoming = [local.set.question, local.set.idea, local.set.solution]
@@ -182,10 +188,11 @@ final class GameCoach {
                          isWaiting: false, upcoming: [found.talk.problem, found.talk.better])
     }
 
-    /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg.
-    func comment(from before: ChessGame, to after: ChessGame) {
+    /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg,
+    /// ebenso, wenn sie nach der Suche nicht mehr gewünscht ist.
+    func comment(from before: ChessGame, to after: ChessGame, isWanted: @escaping @MainActor () -> Bool) {
         talking = Task { [weak self] in
-            guard let mistake = await self?.findMistake(from: before, to: after), !Task.isCancelled else { return }
+            guard let mistake = await self?.findMistake(from: before, to: after), !Task.isCancelled, isWanted() else { return }
             self?.announce(mistake, in: after)
         }
     }
@@ -194,7 +201,11 @@ final class GameCoach {
     private func evaluation(of game: ChessGame) async -> PositionEvaluation? {
         let position = EnginePosition(game)
         if let known = evaluations.first(where: { $0.position == position }) { return await known.task.value }
-        let task = Task { [analyzer] in try? await analyzer.evaluate(position, limit: GameReviewer.defaultLimit, multiPV: 3) }
+        let task = Task { [analyzer] () -> PositionEvaluation? in
+            guard let quick = try? await analyzer.evaluate(position, limit: GameReviewer.defaultLimit, multiPV: 3) else { return nil }
+            guard let best = quick.best, !best.pv.isEmpty, best.depth < Self.reliableDepth, !Task.isCancelled else { return quick }
+            return (try? await analyzer.evaluate(position, limit: Self.patientLimit, multiPV: 3)) ?? quick
+        }
         evaluations.append((position, task))
         if evaluations.count > 4 { evaluations.removeFirst().task.cancel() }
         let result = await task.value
