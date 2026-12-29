@@ -8,6 +8,7 @@ import Foundation
 import LichessKit
 import Observation
 import PlaySession
+import SwiftUI
 import UIKit
 
 @MainActor @Observable
@@ -56,12 +57,20 @@ final class AppModel {
             guard isInForeground != oldValue else { return }
             companion.isInForeground = isInForeground
             if isInForeground, isReviewDue { reviewInBackground() }
+            // Beendet iOS die App im Hintergrund, wäre die Partie sonst wieder da.
+            if !isInForeground { gameLibrary.emptyTrash() }
         }
     }
     /// Die letzte Partie endete, während die App im Hintergrund war.
     @ObservationIgnored private var isReviewDue = false
 
+    /// Beim ersten Löschen steht dabei, was es bedeutet.
+    private(set) var explainsDeletion = false
+    @ObservationIgnored private var undoTimer: Task<Void, Never>?
+
     var onGameStart: (@MainActor () -> Void)?
+    /// So lange lässt sich eine gelöschte Partie zurückholen. Die Demo wartet länger, damit auch langsame Tests es sehen.
+    var undoLimit = Duration.seconds(6)
     /// Nur die Demo wartet kürzer.
     var boardSearchLimit = Duration.seconds(30)
 
@@ -109,6 +118,11 @@ final class AppModel {
         gameLibrary.onChange = { [weak self] record in
             if settings.uploadsToLichess { self?.lichess.upload(record) }
             self?.updateProgress(after: record)
+        }
+        gameLibrary.onDelete = { [weak self] id in
+            // Lief bis jetzt weiter, falls die Partie noch zurückkommt.
+            if self?.backgroundReview?.record.id == id { self?.stopBackgroundReview() }
+            self?.lichess.forget(id)
         }
         lichess.onFailure = { Log.failure($0, $1) }
         lichess.onSignOut = { [weak self] in
@@ -254,15 +268,39 @@ final class AppModel {
         openReview = nil
     }
 
-    func delete(_ id: UUID) {
-        if backgroundReview?.record.id == id { stopBackgroundReview() }
+    /// Löscht auf Widerruf. Wo man danach landet, steht `deletionNotice()`.
+    func trash(_ id: UUID) {
+        close(id)
+        explainsDeletion = !settings.hasSeenDeletion || (explainsDeletion && gameLibrary.trashed != nil)
+        settings.hasSeenDeletion = true
+        withAnimation(.page) { gameLibrary.trash(id) }
+        AccessibilityNotification.Announcement("Partie gelöscht").post()
+        // Eine Erklärung will gelesen sein, und mit VoiceOver dauert der Weg zum Knopf länger.
+        let limit = undoLimit * (explainsDeletion || UIAccessibility.isVoiceOverRunning ? 3 : 1)
+        undoTimer?.cancel()
+        undoTimer = Task { [gameLibrary] in
+            guard (try? await Task.sleep(for: limit)) != nil else { return }
+            withAnimation(.page) { gameLibrary.emptyTrash() }
+        }
+    }
+
+    func restoreTrashed() {
+        undoTimer?.cancel()
+        withAnimation(.page) { gameLibrary.restore() }
+        Task { await progress.update() }
+    }
+
+    private func delete(_ id: UUID) {
+        close(id)
+        gameLibrary.delete(id)
+    }
+
+    private func close(_ id: UUID) {
         if openReview?.record.id == id { closeReview() }
         if session?.id == id {
             leaveGame()
             session = nil
         }
-        gameLibrary.delete(id)
-        lichess.forget(id)
     }
 
     // MARK: - Verlauf

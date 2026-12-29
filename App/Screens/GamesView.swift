@@ -1,3 +1,4 @@
+import ChessDomain
 import PlaySession
 import SwiftUI
 
@@ -5,6 +6,34 @@ struct GamesView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        Group {
+            if model.games.isEmpty, unreadable == nil { empty } else { list }
+        }
+        .deletionNotice()
+        .screen()
+        .navigationTitle("Partien")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu { ImportSources() } label: {
+                    // Das Symbol allein sagt nicht, was hier in die App kommt. Aus einem `Label` zeigt die Kopfleiste nur das Symbol, egal mit welchem Stil.
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.down")
+                        Text("Importieren")
+                    }
+                }
+            }
+        }
+    }
+
+    private var empty: some View {
+        EmptyNotice("Spiel eine Partie, danach sehen wir sie uns gemeinsam an.") {
+            MainBar(piece: Piece(.white, .knight), title: "Neue Partie", subtitle: "Computer-Gegner") { model.path.append(.newGame(.computer)) }
+            Menu("Partien importieren") { ImportSources() }.menuStyle(.button).buttonStyle(.quiet)
+        }
+    }
+
+    private var list: some View {
         List {
             if let unreadable {
                 Text(unreadable)
@@ -14,12 +43,12 @@ struct GamesView: View {
             ForEach(months, id: \.title) { month in
                 Section {
                     ForEach(month.records) { record in
-                        GameLink(record: record, showsChevron: true)
+                        GameLink(record: record)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.surface)
                             .swipeActions {
                                 // Ohne eigene Farbe nähme der Knopf das Grün der App an.
-                                Button("Löschen", systemImage: "trash", role: .destructive) { model.delete(record.id) }.tint(.red)
+                                Button("Löschen", systemImage: "trash", role: .destructive) { model.trash(record.id) }.tint(.red)
                             }
                     }
                 } header: {
@@ -28,28 +57,6 @@ struct GamesView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .screen()
-        .navigationTitle("Partien")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Vom physischen Brett", image: .physicalBoard) { model.showImport() }
-                    ForEach(ChessPlatform.allCases) { platform in
-                        Button("Von \(platform.title)", systemImage: "globe") { model.showGames(from: platform) }
-                    }
-                } label: {
-                    // Das Symbol allein sagt nicht, was hier in die App kommt. Aus einem `Label` zeigt die Kopfleiste nur das Symbol, egal mit welchem Stil.
-                    HStack(spacing: 4) {
-                        Image(systemName: "square.and.arrow.down")
-                        Text("Importieren")
-                    }
-                }
-            }
-        }
-        .overlay {
-            if model.games.isEmpty, unreadable == nil { Text("Noch keine Partie").foregroundStyle(Color.inkMuted) }
-        }
     }
 
     private var unreadable: String? {
@@ -70,6 +77,18 @@ struct GamesView: View {
     }
 }
 
+/// Woher Partien in die App kommen können, als Einträge eines Menüs.
+struct ImportSources: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("Vom physischen Brett", image: .physicalBoard) { model.showImport() }
+        ForEach(ChessPlatform.allCases) { platform in
+            Button("Von \(platform.title)", systemImage: platform.symbol) { model.showGames(from: platform) }
+        }
+    }
+}
+
 /// Gefundene oder importierte Partien in einem Fenster. Antippen schließt es und öffnet die Auswertung.
 struct LoadedGames: View {
     var games: [GameRecord]
@@ -78,7 +97,7 @@ struct LoadedGames: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(games) { record in
-                GameLink(record: record, showsMark: false, showsChevron: true) { onOpen(record) }
+                GameLink(record: record, showsMark: false) { onOpen(record) }
                 if record.id != games.last?.id { GameDivider(showsMark: false) }
             }
         }
@@ -90,7 +109,6 @@ struct LoadedGames: View {
 struct GameLink: View {
     var record: GameRecord
     var showsMark = true
-    var showsChevron = false
     /// Läuft vor dem Seitenwechsel, etwa um ein Fenster zu schließen.
     var onOpen: () -> Void = {}
 
@@ -103,15 +121,13 @@ struct GameLink: View {
         } label: {
             HStack(spacing: 0) {
                 GameRow(record: record, showsMark: showsMark)
-                if showsChevron {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.inkMuted)
-                        // Die Zeile bringt rechts schon ihren Rand mit. Der Pfeil gehört näher an den Text als an die Kante.
-                        .padding(.leading, -8)
-                        .padding(.trailing, 16)
-                        .accessibilityHidden(true)
-                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.inkMuted)
+                    // Die Zeile bringt rechts schon ihren Rand mit. Der Pfeil gehört näher an den Text als an die Kante.
+                    .padding(.leading, -8)
+                    .padding(.trailing, 16)
+                    .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }

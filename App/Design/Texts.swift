@@ -217,6 +217,14 @@ extension ChessPlatform {
         case .chessCom: "Chess.com"
         }
     }
+
+    /// Anfangsbuchstabe statt Logo: Die Logos gehören den Plattformen.
+    var symbol: String {
+        switch self {
+        case .lichess: "l.circle"
+        case .chessCom: "c.circle"
+        }
+    }
 }
 
 extension LichessAccount.Problem {
