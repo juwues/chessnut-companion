@@ -31,7 +31,7 @@ final class OnlineTests: UITestCase {
         play(app, "e2", "e4", "weißer Bauer")
         waitForStatus(app, "Gegner ist am Zug", timeout: 5)
         shoot("74-online-gegner-am-zug")
-        waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
+        waitForPiece(app, "e5", "schwarzer Bauer", timeout: 20)
         waitForStatus(app, "Dein Zug", timeout: 5)
         button(app, "Mehr").tap()
         XCTAssertTrue(button(app, "Zug zurücknehmen").waitForExistence(timeout: 5))

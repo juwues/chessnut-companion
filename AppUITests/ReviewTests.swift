@@ -28,11 +28,19 @@ final class ReviewTests: UITestCase {
         let next = app.buttons["Nächstes Highlight"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         XCTAssertFalse(app.switches["Nur Highlights"].exists)
-        XCTAssertFalse(app.buttons["Zurück"].isEnabled)
+        XCTAssertFalse(app.buttons["Voriges Highlight"].isEnabled)
+        // Wer zu schnell tippt, überspringt nichts.
+        next.doubleTap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '2 von '")).firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '2 von '")).firstMatch.exists)
+        app.buttons["Voriges Highlight"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1 von '")).firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
         let better = app.buttons["Was wäre besser gewesen?"]
         goToRefinement(app)
         // Rechts daneben steht beim letzten Highlight „Zum Abschluss“.
-        let bar = app.buttons["Zurück"], closing = app.buttons["Zum Abschluss"]
+        let bar = app.buttons["Voriges Highlight"], closing = app.buttons["Zum Abschluss"]
         sleep(1)
         shoot("10-coach-highlight")
         // Alle Fragen stehen in einer Reihe, die sich seitlich rollen lässt. Weiterspielen ist keine Frage und steht darunter.
@@ -40,15 +48,14 @@ final class ReviewTests: UITestCase {
         XCTAssertEqual(better.frame.midY, plan.frame.midY, accuracy: 1)
         XCTAssertEqual(better.frame.midY, point.frame.midY, accuracy: 1)
         XCTAssertGreaterThan(onward.frame.minY, better.frame.maxY)
+        XCTAssertEqual(better.frame.maxX, onward.frame.maxX, accuracy: 1, "Die Reihe beginnt rechts")
         XCTAssertGreaterThanOrEqual(better.frame.minX, 0)
-        XCTAssertLessThan(plan.frame.minX, app.frame.maxX - 24, "Angeschnitten verrät die nächste Frage, dass es mehr gibt")
+        XCTAssertGreaterThan(plan.frame.maxX, 24, "Angeschnitten verrät die nächste Frage, dass es mehr gibt")
         if onward.frame.maxY < bar.frame.minY {
-            better.swipeLeft()
-            sleep(1)
-            XCTAssertLessThanOrEqual(point.frame.maxX, app.frame.maxX)
+            for _ in 0..<3 where point.frame.minX < 0 { better.swipeRight(); sleep(1) }
+            XCTAssertGreaterThanOrEqual(point.frame.minX, 0)
             shoot("10-coach-fragen-gerollt")
-            // Auf der Frage, die jetzt ganz zu sehen ist. Vom linken Rand aus ginge es eine Seite zurück.
-            for _ in 0..<4 where better.frame.minX < 0 { point.swipeRight(); sleep(1) }
+            for _ in 0..<4 where better.frame.maxX > app.frame.maxX { point.swipeLeft(); sleep(1) }
         }
         // Karte hochziehen und wieder ablegen: Das Brett wird zum Ausschnitt, der Text bekommt den Platz.
         let card = app.buttons["karte"]
@@ -77,7 +84,7 @@ final class ReviewTests: UITestCase {
         XCTAssertLessThan(app.staticTexts["Du: Was wäre besser gewesen?"].frame.maxY, plan.frame.minY)
         for _ in 0..<4 where point.frame.maxY > bar.frame.minY - 16 { app.swipeUp(velocity: .slow) }
         shoot("10d-coach-fragen")
-        for _ in 0..<3 where point.frame.maxX > app.frame.maxX { plan.swipeLeft() }
+        for _ in 0..<3 where point.frame.minX < 0 { plan.swipeRight() }
         point.tap()
         let reply = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Bring zuerst deinen König'")).firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 5))
@@ -101,7 +108,7 @@ final class ReviewTests: UITestCase {
         // das kann von Auswertung zu Auswertung wechseln.
         (next.exists ? next : closing).tap()
         sleep(1)
-        app.buttons["Zurück"].tap()
+        app.buttons["Voriges Highlight"].tap()
         XCTAssertTrue(better.waitForExistence(timeout: 5))
         sleep(1)
         if card.label == "Mehr Platz zum Lesen" {
@@ -122,6 +129,9 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(app.buttons["Fertig"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("10c-coach-ende")
+        let position = app.descendants(matching: .any)["entscheidende-stellung"], again = app.buttons["Neue Partie"]
+        XCTAssertLessThan(app.otherElements["Coach"].firstMatch.frame.maxY, position.frame.minY, "Erst der Vorsatz, dann das Bild dazu")
+        XCTAssertLessThan(again.frame.maxY, app.buttons["Fertig"].frame.minY, "Alles ohne Rollen zu sehen")
         app.buttons["Fertig"].tap()
         // Beide Wege öffnen sich zuverlässig und beginnen jedes Mal wieder vorn.
         for (way, first) in [("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach besprechen", "Nächstes Highlight"),
@@ -197,7 +207,7 @@ final class ReviewTests: UITestCase {
         shoot("116-fehler-aufgeloest")
 
         let onward = app.buttons["Ab hier weiterspielen"]
-        for _ in 0..<4 where !onward.exists || onward.frame.maxY > app.buttons["Zurück"].frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !onward.exists || onward.frame.maxY > app.buttons["Voriges Highlight"].frame.minY - 16 { app.swipeUp(velocity: .slow) }
         shoot("117-weiterspielen-knopf")
         onward.tap()
         let start = button(app, "Weiterspielen")
@@ -220,8 +230,8 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("121-weiterspielen-zurueck")
         // Zurückgeblättert bleibt der gelöste Fehler gelöst.
-        app.buttons["Zurück"].tap()
-        if !flaw.waitForExistence(timeout: 3) { app.buttons["Zurück"].tap() }
+        app.buttons["Voriges Highlight"].tap()
+        if !flaw.waitForExistence(timeout: 3) { app.buttons["Voriges Highlight"].tap() }
         XCTAssertTrue(flaw.waitForExistence(timeout: 5))
         XCTAssertFalse(solution.exists)
     }
@@ -235,7 +245,7 @@ final class ReviewTests: UITestCase {
         sleep(2)
         shoot("122-hell-fehler-suchen")
         let board = app.buttons["Ich probiere es am Brett"]
-        for _ in 0..<4 where !board.exists || board.frame.maxY > app.buttons["Zurück"].frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !board.exists || board.frame.maxY > app.buttons["Voriges Highlight"].frame.minY - 16 { app.swipeUp(velocity: .slow) }
         shoot("123-hell-fehler-antworten")
         board.tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 5))
@@ -249,7 +259,7 @@ final class ReviewTests: UITestCase {
         let app = launch()
         openReview(app)
         openFullAnalysis(app)
-        let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Zurück"], home = app.buttons["Zur Partie"]
+        let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Voriger Zug"], home = app.buttons["Zur Partie"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         sleep(1)
         shoot("17-analyse-anfang")
@@ -433,7 +443,7 @@ final class ReviewTests: UITestCase {
         burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")
-        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Zurück"].frame.minY - 16)
+        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Voriges Highlight"].frame.minY - 16)
         app.navigationBars.buttons.firstMatch.tap()
         openFullAnalysis(app)
         XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
@@ -509,6 +519,11 @@ final class ReviewTests: UITestCase {
         // Heute bringt ein zweiter Versuch nichts.
         XCTAssertFalse(app.buttons["Noch einmal"].exists)
         shoot("96-tageslimit-auswertung")
+        // Vom Abschluss gleich in die nächste Partie, wieder gegen den Computer.
+        let again = app.buttons["Neue Partie"], bar = app.buttons["Fertig"]
+        for _ in 0..<3 where again.frame.maxY > bar.frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        again.tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
     }
 
     /// Eine neue Partie verdrängt die unterbrochene nicht: Sie steht in der Liste, lässt sich fortsetzen und löschen.
