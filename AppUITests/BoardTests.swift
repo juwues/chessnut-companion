@@ -176,6 +176,22 @@ final class BoardTests: UITestCase {
         XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
     }
 
+    /// Zieht der Gegner, während die Meldung des Coachs noch steht, wird die Überschrift länger. Die Meldung bleibt trotzdem, wo sie ist. Das Antippen prüft `testLiveCoachOnBoard`.
+    func testCoachMessageStaysInPlace() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 40))
+        // Erst wenn sie steht.
+        sleep(1)
+        let place = nudge.frame.minY
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("113b-am-brett-gegner-zieht")
+        XCTAssertEqual(nudge.frame.minY, place, accuracy: 1)
+    }
+
     /// Mitten in der Partie ein Brett verbinden, aufbauen, dort ziehen, wieder trennen und auf dem Bildschirm weiterspielen.
     func testSwitchBoardDuringTheGame() throws {
         let app = launch("-partie", "e2e4,d7d5", "-getrennt", "-boardMoves", "b1c3,c3b1,e2e4,d7d5,e4d5")

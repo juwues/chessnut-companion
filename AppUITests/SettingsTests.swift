@@ -157,6 +157,11 @@ final class SettingsTests: UITestCase {
             XCTAssertTrue(app.descendants(matching: .any)["Coach schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
+            let captured = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Bauerneinheiten Vorsprung'")).firstMatch
+            for _ in 0..<3 where !captured.isHittable { app.swipeDown(velocity: .slow) }
+            XCTAssertTrue(captured.isHittable)
+            sleep(1)
+            shoot("20-galerie-\(name)-geschlagene")
             app.swipeUp(velocity: .slow)
             app.swipeUp(velocity: .slow)
             XCTAssertTrue(app.switches["Schalter an"].exists)
