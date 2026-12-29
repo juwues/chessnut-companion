@@ -76,7 +76,7 @@ struct ClockView: View {
 
     private var tools: some View {
         HStack(spacing: 8) {
-            ToolButton(title: "Zum Brett", symbol: "checkerboard.rectangle", action: showBoard)
+            ToolButton(title: "Zum Brett", icon: Image(.screenBoard), action: showBoard)
             // Sitzt der Gegner an einem anderen Gerät, lässt sie sich nicht anhalten.
             if !session.isEnded, session.remote == nil {
                 if session.isClockHeld {

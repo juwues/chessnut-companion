@@ -12,13 +12,16 @@ struct GameMark: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Image(systemName: record.markSymbol)
+        symbol
             .font(.system(size: size * 0.67))
             .foregroundStyle(Color.inkMuted)
             // Über dem Text beginnt es bündig mit ihm, davor stehen alle Symbole mittig untereinander.
             .frame(width: typeSize.isAccessibilitySize ? nil : size, height: size)
             .accessibilityHidden(true)
     }
+
+    /// Vom Brett importierte tragen dasselbe Symbol wie der Weg „Importieren“.
+    private var symbol: Image { record.isImported ? Image(.physicalBoard) : Image(systemName: record.kind.symbol) }
 }
 
 /// Trennt Partien untereinander und beginnt dort, wo der Text beginnt.

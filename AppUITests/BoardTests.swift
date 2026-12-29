@@ -372,7 +372,9 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.buttons["Importieren"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("86-partieliste")
-        loadGames(app, from: "Vom physischen Brett")
+        let load = app.buttons["Importieren"].frame
+        XCTAssertGreaterThan(load.width, load.height * 2, "Neben dem Symbol fehlt das Wort")
+        loadGames(app, from: "Vom physischen Brett", shot: "86-importieren")
         XCTAssertTrue(app.staticTexts["Keine neue Partie auf dem Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("87-keine-neue-partie")
