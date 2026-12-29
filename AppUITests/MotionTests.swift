@@ -84,7 +84,8 @@ final class MotionTests: UITestCase {
         sleep(3)
         app.navigationBars.buttons.firstMatch.tap()
         sleep(2)
-        button(app, "Neue Partie").tap()
+        // Die Revanche läuft noch, daneben steht der kleine Weg zu einer neuen Partie.
+        button(app, "Computer").tap()
         sleep(2)
         button(app, "Partie starten").tap()
         sleep(3)

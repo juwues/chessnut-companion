@@ -9,7 +9,8 @@ struct GameView: View {
     let session: GameSession
 
     @Environment(AppModel.self) private var model
-    @State private var isFlipped = false
+    /// Partie, in der der Nutzer das Brett umgedreht hat. In der nächsten liegt seine Seite wieder unten.
+    @State private var flippedGame: UUID?
     @State private var promotions: [ChessMove] = []
     @State private var isEnding = false
     @State private var isHandingOver = false
@@ -76,7 +77,6 @@ struct GameView: View {
             .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
             .onChange(of: session.id) {
                 // Die Revanche läuft auf demselben Bildschirm. Was zur Partie davor gehörte, gilt nicht mehr.
-                isFlipped = false
                 promotions = []
                 nextOpponent = nil
                 clockLeft = nil
@@ -247,7 +247,7 @@ struct GameView: View {
                     }
                     // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
                     if !session.isEnded { Button("Große Schachuhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
-                    Button("Brett drehen", systemImage: "arrow.up.arrow.down") { isFlipped.toggle() }
+                    Button("Brett drehen", systemImage: "arrow.up.arrow.down") { flippedGame = isFlipped ? nil : session.id }
                     if !session.isEnded, session.remote == nil {
                         Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
                             .disabled(session.game.moves.isEmpty)
@@ -261,6 +261,7 @@ struct GameView: View {
 
     // MARK: - Brett
 
+    private var isFlipped: Bool { flippedGame == session.id }
     private var bottom: Side { isFlipped ? session.playerSide.opposite : session.playerSide }
     private var opponentSide: Side { session.playerSide.opposite }
 
