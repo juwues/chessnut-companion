@@ -84,7 +84,6 @@ extension View {
 private struct GameMenu: ViewModifier {
     var record: GameRecord
     @Environment(AppModel.self) private var model
-    @State private var isAsking = false
     @State private var isDeleted = false
 
     func body(content: Content) -> some View {
@@ -97,23 +96,17 @@ private struct GameMenu: ViewModifier {
                         } else if let pgn = try? record.pgn(playerName: model.lichess.name ?? "Ich") {
                             ShareLink("Partie teilen", item: pgn)
                         }
-                        Button("Partie löschen", systemImage: "trash", role: .destructive) { isAsking = true }
+                        Button("Partie löschen", systemImage: "trash", role: .destructive) {
+                            isDeleted = true
+                            model.path.removeAll { $0.reviewedGame == record.id }
+                        }
                     } label: { Image(systemName: "ellipsis") }
                         .accessibilityLabel("Mehr")
                         .tint(Color.ink)
                 }
             }
-            .alert("Partie löschen?", isPresented: $isAsking) {
-                Button("Löschen", role: .destructive) {
-                    isDeleted = true
-                    model.path.removeAll { $0.reviewedGame == record.id }
-                }
-                Button("Abbrechen", role: .cancel) {}
-            } message: {
-                Text(webPage.map { "Bei \($0.platform.title) bleibt sie erhalten." } ?? "Das lässt sich nicht rückgängig machen.")
-            }
             // Erst wenn die Seite weg ist, sonst stünde sie beim Hinausgleiten leer da.
-            .onDisappear { if isDeleted { model.delete(record.id) } }
+            .onDisappear { if isDeleted { model.trash(record.id) } }
     }
 
     private var webPage: (platform: ChessPlatform, url: URL)? { model.webPage(of: record) }

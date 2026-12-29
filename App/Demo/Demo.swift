@@ -93,6 +93,7 @@ struct Demo {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
         }
         model.seed(running + (showsIntro ? [] : hasHistory ? Self.history : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
+        model.undoLimit = .seconds(20)
         if hasNoBoard { model.boardSearchLimit = .seconds(6) }
         model.onGameStart = { [boardMoves, liftedSquares] in
             Task {

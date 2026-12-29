@@ -107,6 +107,8 @@ final class AppSettings: Observable {
     @Setting("app.introSeen") var hasSeenIntro = false
     /// Der Hinweis auf die große Uhr kommt nur in der ersten Partie mit Bedenkzeit.
     @Setting("app.clockHintSeen") var hasSeenClockHint = false
+    /// Was Löschen bedeutet, steht nur beim ersten Mal dabei.
+    @Setting("app.deletionSeen") var hasSeenDeletion = false
 
     /// Was das Brett während der Partie zeigt und wann es tönt.
     var boardOptions: BoardOptions {
