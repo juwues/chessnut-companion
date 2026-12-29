@@ -48,11 +48,11 @@ struct IntroView: View {
     @ViewBuilder private func features(of page: IntroPage) -> some View {
         switch page {
         case .board:
-            FeatureRow("Gegnerzüge leuchten auf", "LEDs zeigen dir, welche Figur wohin zieht.") { FieldMark() }
-            FeatureRow("Jederzeit verbinden", "Auf der Startseite oder mitten in der Partie.", symbol: "dot.radiowaves.left.and.right")
+            FeatureRow("Gegnerzüge leuchten auf", "Das Brett zeigt dir mit LEDs, welche Figur wohin zieht.") { FieldMark() }
+            FeatureRow("Jederzeit verbinden", "Über die Startseite oder mitten in der laufenden Partie.", symbol: "dot.radiowaves.left.and.right")
             FeatureRow("Ohne App gespielt?", "Importiere die Partien später von deinem Brett.", symbol: "square.and.arrow.down")
         case .opponents:
-            FeatureRow("Du wählst die Stärke", "Über einen Regler, so fein, wie du magst.") { PieceTile(piece: Piece(.white, .knight), size: 44) }
+            FeatureRow("Du wählst die Stärke", "Stell sie mit einem Regler so ein, wie es dir Spaß macht.") { PieceTile(piece: Piece(.white, .knight), size: 44) }
             FeatureRow("Auf Wunsch menschlich", "Dann machen sie auch mal Fehler, wie Menschen sie machen.", symbol: "person.fill")
             FeatureRow("Sie wachsen mit dir", "Wird es zu leicht, schlägt der Coach dir einen stärkeren vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
@@ -60,7 +60,7 @@ struct IntroView: View {
             FeatureRow("Bespricht deine Partien", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
             FeatureRow("Erweiterte Intelligenz", "Mit KI erklärt er auch Kniffliges und beantwortet Fragen.", note: "Optional", symbol: "brain.fill")
         case .together:
-            FeatureRow("An einem Brett", "Auf dem Tisch oder direkt auf dem Bildschirm.", symbol: "person.2.fill")
+            FeatureRow("An einem Brett", "Auf einem echten Brett oder gemeinsam auf dem Bildschirm.", symbol: "person.2.fill")
             FeatureRow("Mit Schachuhr", "Leg dein Gerät quer, und es wird zur großen Schachuhr.", symbol: "timer")
             FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.", symbol: "globe")
         case .setup: EmptyView()
@@ -85,7 +85,11 @@ struct IntroView: View {
             Button {
                 if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
                     model.isShowingIntro = false
-                    model.startUsualGame()
+                    // Erst ist das Fenster fort, dann kommt die Partie herein. Sonst schiene sie durch seinen Text.
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.2))
+                        model.startUsualGame()
+                    }
                 }
             } label: {
                 SwitchingLabel(page.next != nil ? "Weiter" : "Jetzt spielen")
@@ -127,7 +131,7 @@ enum IntroPage: Int, CaseIterable {
         case .board: "Mit einem Chessnut Board oder alternativ in der App."
         case .opponents: "Vom Anfänger bis zum Großmeister ist alles dabei."
         case .coach: "Er denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
-        case .together: "Am selben Tisch oder weit voneinander entfernt."
+        case .together: "Spielt am selben Tisch oder fordert euch aus der Ferne heraus."
         case .setup: "Alles lässt sich später ändern."
         }
     }
@@ -188,13 +192,7 @@ private struct SetupPage: View {
         ScrollView {
             // So eng, dass die dritte Fläche auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if typeSize.isAccessibilitySize { title }
-                    Text(IntroPage.setup.text).foregroundStyle(Color.inkMuted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Bündig mit dem Text der anderen Seiten.
-                .padding(.horizontal, 4)
+                if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                 VStack(spacing: 12) {
                     level
                     engine
@@ -216,9 +214,9 @@ private struct SetupPage: View {
         // Hier schwebt der Knopf oben rechts. Deckend wie die Leiste unten, sonst rollen Schalter und Texte unter ihm durch.
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.ground
-                .frame(height: IntroView.closeButtonHeight(typeSize))
+                .frame(height: typeSize.isAccessibilitySize ? IntroView.closeButtonHeight(typeSize) : 72)
                 // Neben dem Knopf statt darunter, so ist mehr von den Einstellungen zu sehen.
-                .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { title.padding(.leading, 20).padding(.trailing, 116).padding(.top, 4) } }
+                .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { heading.lineLimit(1).minimumScaleFactor(0.8).padding(.leading, 20).padding(.trailing, 116).padding(.top, 12) } }
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: 16)
                 }
@@ -226,8 +224,11 @@ private struct SetupPage: View {
         }
     }
 
-    private var title: some View {
-        Text(IntroPage.setup.title).font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(IntroPage.setup.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(IntroPage.setup.text).font(.subheadline).foregroundStyle(Color.inkMuted)
+        }
     }
 
     private var level: some View {

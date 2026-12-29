@@ -149,10 +149,10 @@ struct BoardView: View {
         .accessibilityHidden(true)
     }
 
-    /// Wie die LED unter dem Feld: heller Kern, warmer Schein bis an den Rand.
     /// Bernstein der LEDs, in der Mitte heller.
     static let led = Color(red: 1, green: 0.70, blue: 0.24), ledCore = Color(red: 1, green: 0.88, blue: 0.62)
 
+    /// Wie die LED unter dem Feld: heller Kern, warmer Schein bis an den Rand.
     static func drawLED(_ context: GraphicsContext, _ rect: CGRect, _ cell: CGFloat) {
         context.fill(Path(rect), with: .radialGradient(
             Gradient(stops: [.init(color: ledCore, location: 0), .init(color: led, location: 0.45), .init(color: led.opacity(0.35), location: 1)]),
