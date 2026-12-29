@@ -98,13 +98,12 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
     /// Der Empfänger liest mit, also nie „Du“.
     @Test func textsSpeakForTheSender() throws {
         let won = try #require(film(.win(.white, .checkmate)))
-        #expect([won.players, won.teaser, won.headline, won.timing, won.detail] == ["Ich gegen Computer", "4 Züge bis zum Matt", "Schachmatt", "im 4. Zug", "Ich gewinne gegen den Computer mit 1100 Elo"])
-        #expect(try #require(film(.win(.white, .checkmate), side: .black)).detail == "Der Computer mit 1100 Elo gewinnt gegen mich")
+        #expect([won.players, won.teaser, won.title, won.detail] == ["Ich gegen Computer", "4 Züge bis zum Matt", "Schachmatt im 4. Zug", "Ich gewinne gegen den Computer"])
+        #expect(try #require(film(.win(.white, .checkmate), side: .black)).detail == "Der Computer gewinnt")
         let two = try #require(film(.win(.white, .checkmate), opponent: nil, names: PlayerNames(white: "Anna", black: "Ben")))
-        #expect([two.players, two.detail] == ["Anna gegen Ben", "Anna gewinnt gegen Ben"])
-        #expect(try #require(film(.win(.black, .resignation))).title == "Weiß gibt auf nach 4 Zügen")
-        let drawn = try #require(film(.draw(.agreement)))
-        #expect([drawn.title, drawn.detail, drawn.note] == ["Remis nach 4 Zügen", "Ich gegen Computer mit 1100 Elo", "Auf Remis geeinigt"])
+        #expect([two.players, two.detail] == ["Anna gegen Ben", "Anna gewinnt"])
+        #expect(try #require(film(.win(.black, .resignation))).title == "Weiß gibt nach 4 Zügen auf")
+        #expect(try #require(film(.draw(.agreement))).title == "Remis nach 4 Zügen")
         #expect(try #require(film(.draw(.stalemate))).title == "Patt im 4. Zug")
     }
 
@@ -123,7 +122,7 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
 
     @Test func statsAreOptional() throws {
         let review = GameReview(moves: [], accuracyWhite: 91.6, accuracyBlack: 40)
-        #expect(try #require(film(.win(.white, .checkmate), review: review)).note == "92 % Genauigkeit, 0 Fehler")
-        #expect(try #require(film(.win(.white, .checkmate), review: review, stats: false)).note == nil)
+        #expect(try #require(film(.win(.white, .checkmate), review: review)).facts.map(\.value) == ["1100", "92 %", "0"])
+        #expect(try #require(film(.win(.white, .checkmate), review: review, stats: false)).facts.map(\.value) == ["1100"])
     }
 }

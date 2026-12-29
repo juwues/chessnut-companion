@@ -14,6 +14,8 @@ struct FilmView: View {
     @State private var hasFailed = false
 
     private struct Video { var url: URL, still: Image }
+    /// Das Schlussbild als eigenes Bild. Es ist sofort da und bleibt, falls das Video nicht gelingt.
+    @State private var picture: (url: URL, preview: Image)?
     /// Was den Film ändert. Dann entsteht das Video neu.
     private struct Choice: Hashable { var stats: Bool, name: Bool }
 
@@ -47,7 +49,7 @@ struct FilmView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .task(id: Choice(stats: showsStats, name: showsName)) { await makeVideo() }
-        .onDisappear { if let video { try? FileManager.default.removeItem(at: video.url) } }
+        .onDisappear(perform: tidyUp)
     }
 
     private var actions: some View {
@@ -59,17 +61,33 @@ struct FilmView: View {
             } else {
                 Button("Video entsteht, \(Int(progress * 100)) %") {}.buttonStyle(.primary).disabled(true).monospacedDigit()
             }
+            if let picture {
+                ShareLink(item: picture.url, preview: SharePreview(film?.title ?? "", image: picture.preview)) { Text("Bild teilen") }.buttonStyle(.secondary)
+            } else {
+                Button("Bild teilen") {}.buttonStyle(.secondary).disabled(true)
+            }
             if let pgn { ShareLink(item: pgn) { Text("Als PGN teilen") }.buttonStyle(.quiet) }
         }
     }
 
+    private func tidyUp() {
+        for url in [video?.url, picture?.url].compactMap({ $0 }) { try? FileManager.default.removeItem(at: url) }
+    }
+
     private func makeVideo() async {
-        if let video { try? FileManager.default.removeItem(at: video.url) }
-        (video, progress, hasFailed) = (nil, 0, false)
+        tidyUp()
+        (video, picture, progress, hasFailed) = (nil, nil, 0, false)
         guard let film else { return }
         do {
             let exporter = try await FilmExporter(film: film)
-            let url = URL.temporaryDirectory.appending(path: "Schachpartie-\(UUID().uuidString.prefix(6)).mp4")
+            let name = "Schachpartie-\(UUID().uuidString.prefix(6))"
+            let final = UIImage(cgImage: try await exporter.still(at: film.reel.duration))
+            if let data = final.jpegData(compressionQuality: 0.92) {
+                let url = URL.temporaryDirectory.appending(path: "\(name).jpg")
+                try data.write(to: url)
+                picture = (url, Image(uiImage: final))
+            }
+            let url = URL.temporaryDirectory.appending(path: "\(name).mp4")
             let still = try await exporter.still(at: 0)
             let started = ContinuousClock.now
             try await exporter.write(to: url) { progress = $0 }

@@ -16,8 +16,6 @@ import UIKit
     private var actors: [Int: (holder: Entity, model: ModelEntity, piece: Piece)] = [:]
     private var traces: [ModelEntity] = []
     private let glow: ModelEntity
-    /// Das große Wort im Schlussbild.
-    private let headline: Lettering?
     /// Breite durch Höhe des Bildes.
     private let aspect: Double
 
@@ -116,7 +114,7 @@ import UIKit
         }
     }
 
-    init(bottom: Side, aspect: Double, shapes: Shapes, headline word: String? = nil) throws {
+    init(bottom: Side, aspect: Double, shapes: Shapes) {
         self.shapes = shapes
         self.aspect = aspect
         func paint(_ color: UInt32, _ roughness: Float, coat: Float = 0) -> PhysicallyBasedMaterial {
@@ -129,9 +127,7 @@ import UIKit
             if coat > 0 { material.clearcoat = .init(floatLiteral: coat); material.clearcoatRoughness = .init(floatLiteral: 0.25) }
             return material
         }
-        let white = paint(0xF1EADA, 0.42, coat: 0.25)
-        whitePaint = white
-        headline = try word.map { try Lettering($0, paint: white, ground: Self.ground) }
+        whitePaint = paint(0xF1EADA, 0.42, coat: 0.25)
         blackPaint = paint(0x2B2A2B, 0.38, coat: 0.35)
         var wood = paint(0xFFFFFF, 0.45, coat: 0.3)
         wood.baseColor = .init(tint: .white, texture: .init(shapes.wood))
@@ -171,7 +167,6 @@ import UIKit
         sun.look(at: .zero, from: [-9, 14, 5], relativeTo: nil)
         camera.camera.fieldOfViewInDegrees = Float(Self.fieldOfView)
         for part in [board, table, shade, sun, camera] { root.addChild(part) }
-        if let headline { root.addChild(headline.root) }
         root.components.set(ImageBasedLightComponent(source: .single(shapes.surroundings), intensityExponent: 0))
         root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: root))
     }
@@ -193,7 +188,6 @@ import UIKit
 
     func show(_ frame: MoveReel.Frame) {
         place(frame.camera)
-        headline?.show(frame.finale)
         for (trace, square) in zip(traces, [frame.lastMove?.from, frame.lastMove?.to]) {
             trace.isEnabled = square != nil
             if let square { (trace.position.x, trace.position.z) = Self.spot(Double(square.file), Double(square.rank)) }

@@ -34,13 +34,13 @@ struct FilmPlayer: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Film der Partie. \(film.players). \(film.title). \(film.detail). \(film.note ?? "")")
+        .accessibilityLabel("Film der Partie. \(film.players). \(film.title). \(film.detail). \(film.facts.map { "\($0.label) \($0.value)" }.joined(separator: ", "))")
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(stoppedAt == nil ? "Hält an" : "Spielt ab")
         .task {
             if reduceMotion { stoppedAt = 0 }
             guard let shapes = try? await TableScene.Shapes.load() else { return }
-            scene = try? TableScene(bottom: film.reel.bottom, aspect: FilmCard.size.width / FilmCard.size.height, shapes: shapes, headline: film.headline)
+            scene = TableScene(bottom: film.reel.bottom, aspect: FilmCard.size.width / FilmCard.size.height, shapes: shapes)
             start = .now
         }
     }

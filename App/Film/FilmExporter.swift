@@ -22,7 +22,7 @@ import SwiftUI
 
     init(film: GameFilm) async throws {
         self.film = film
-        scene = try TableScene(bottom: film.reel.bottom, aspect: Self.size.width / Self.size.height, shapes: try await .load(), headline: film.headline)
+        scene = TableScene(bottom: film.reel.bottom, aspect: Self.size.width / Self.size.height, shapes: try await .load())
         renderer = try scene.makeRenderer()
         guard let device = MTLCreateSystemDefaultDevice() else { throw Failure.noGraphics }
         var cache: CVMetalTextureCache?
@@ -31,7 +31,7 @@ import SwiftUI
         textures = cache
     }
 
-    /// Ein einzelnes Bild, etwa für die Vorschau auf den Film.
+    /// Ein einzelnes Bild. Am Ende des Films ist es zugleich das Bild zum Teilen.
     func still(at time: Double) async throws -> CGImage {
         var buffer: CVPixelBuffer?
         CVPixelBufferCreate(nil, Int(Self.size.width), Int(Self.size.height), kCVPixelFormatType_32BGRA, Self.bufferAttributes as CFDictionary, &buffer)

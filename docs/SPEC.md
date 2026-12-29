@@ -171,12 +171,12 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **P17 Ansagen** (`ReadAloud`: nichts, nur Coach, nur Züge oder beides; Standard nichts, in den Einstellungen und in der Partie umschaltbar, mit und ohne Brett): der Zug des Gegners mit Startfeld und alles, was der Coach sagt, auch Tipps, in der Reihenfolge, in der es erscheint (`Narrator`). Eigene Züge und Züge zu zweit nicht. In der Partie steht nur zur Wahl, was es dort gibt (`GameSession.readable`). Schließt man den Coach, verstummt er; ein Zug wird zu Ende gesagt. Es spricht die Stimme von iOS auf dem Gerät, auch bei stummgeschaltetem iPhone, und Musik wird so lange leiser.
 
-**P20 Partie als Film** (`MoveReel`, `GameFilm`): Jede beendete Partie mit mindestens einem Zug lässt sich als kurzer Film ansehen und als Video teilen (MP4, 1080 × 1350, 30 Bilder je Sekunde). Er entsteht ganz auf dem Gerät.
+**P20 Partie als Film** (`MoveReel`, `GameFilm`): Jede beendete Partie mit mindestens einem Zug lässt sich als kurzer Film ansehen und als Video teilen (MP4, 1080 × 1350, 30 Bilder je Sekunde). Er entsteht ganz auf dem Gerät. Das Schlussbild gibt es auch als eigenes Bild (JPEG, gleiche Größe). Es ist vor dem Video fertig und bleibt, wenn das Video nicht gelingt.
 
 - **Aufbau:** `MoveReel` liefert zu jedem Zeitpunkt Figuren, Kamera und Schlussbild und kennt keine Texte. Vorschau und Video fragen dieselben Zeitpunkte ab und zeichnen dieselbe Szene (`TableScene`), sehen also gleich aus.
 - **Tempo:** Der erste Zug kommt nach 0,45 s. Der Zeitraffer beginnt etwas ruhiger, ist in der Mitte am schnellsten und dauert rund 7 s, bei sehr langen Partien höchstens 10. Zwei Züge bremsen ab, dann folgt der Höhepunkt in 1,9 s Zeitlupe.
 - **Höhepunkt:** der letzte Zug, bei Aufgabe oder abgelaufener Zeit der entscheidende Moment, falls die Partie ausgewertet ist. Der König kippt bei Matt und bei Aufgabe, wenn neben ihm Platz ist.
-- **Texte:** Der Absender spricht („Ich gewinne gegen den Computer mit 1500 Elo“). Namen von Online-Gegnern stehen nur auf Wunsch darin. Genauigkeit und Fehler sind bei höchstens zwei Fehlern vorgewählt.
+- **Texte:** Der Absender spricht („Ich gewinne gegen den Computer“). Namen von Online-Gegnern stehen nur auf Wunsch darin. Genauigkeit und Fehler sind bei höchstens zwei Fehlern vorgewählt.
 - **Angebot:** nach Matt, Patt oder eigenem Sieg ab zehn Zügen von selbst auf dem Schlussbildschirm, sonst unter „Mehr“.
 
 ## 8. Oberfläche
