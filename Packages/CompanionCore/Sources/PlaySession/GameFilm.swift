@@ -66,7 +66,7 @@ public struct GameFilm: Sendable {
         default: after
         }
         // Die Stärke steht beim Computer, allein sagt die Zahl nichts.
-        let strength = record.isTwoPlayer ? "" : record.opponent?.referenceElo.map { " mit \($0) Elo" } ?? ""
+        let strength = record.opponent.map { " mit \($0.referenceElo) Elo" } ?? ""
         detail = switch outcome {
         case .win(let winner, _):
             if record.isTwoPlayer {
