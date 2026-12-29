@@ -50,10 +50,14 @@ private struct InvitationCode: View {
         } else {
             WindowMessage("Lass deinen Code scannen", "Dafür auf dem anderen Gerät „Zu zweit“ öffnen, „Jeder am eigenen Gerät“ wählen und auf „Code scannen“ tippen. Danach geht es sofort los.")
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Ihr braucht kein Internet, aber beide Geräte müssen WLAN eingeschaltet haben.")
-                .font(.footnote)
-                .foregroundStyle(Color.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
+            Label {
+                Text("Eure Geräte verbinden sich über WLAN. Schaltet es auf beiden ein, Internet braucht ihr nicht.")
+                    .foregroundStyle(Color.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "wifi").fontWeight(.semibold).foregroundStyle(Color.connection)
+            }
+            .font(.footnote)
         }
     }
 }
@@ -92,7 +96,7 @@ private struct JoiningMessage: View {
 
     var body: some View {
         if let problem = play.problem {
-            DevicePairPicture(symbol: "wifi.slash")
+            DevicePairPicture(symbol: "wifi.slash", isConnection: false)
             NearbyProblem(problem: problem)
         } else {
             VStack(alignment: .leading, spacing: 24) {
@@ -100,10 +104,10 @@ private struct JoiningMessage: View {
                 Color.surface
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 22))
-                    .overlay { DevicePairPicture() }
+                    .overlay { DevicePairPicture(symbol: "wifi", isSearching: true) }
                 WindowMessage("Geräte werden verbunden", isSlow
                     ? "Das dauert länger als sonst. Zeigt das andere Gerät den Code noch, und ist WLAN auf beiden eingeschaltet?"
-                    : "Lasst die App auf beiden Geräten offen.")
+                    : "Das läuft über WLAN, ganz ohne Internet. Lasst die App auf beiden Geräten offen.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             .task {
@@ -142,7 +146,7 @@ private struct CodeScanner: View {
     var body: some View {
         Group {
             if isAllowed == false {
-                DevicePairPicture(symbol: "qrcode")
+                DevicePairPicture(symbol: "qrcode", isConnection: false)
                 WindowMessage("Die App darf die Kamera nicht benutzen", "Erlaube es in den Einstellungen. Oder scanne den Code mit der Kamera-App, sie öffnet dann diese App.")
                     .fixedSize(horizontal: false, vertical: true)
                 SettingsButton()

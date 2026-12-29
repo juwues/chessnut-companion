@@ -18,17 +18,22 @@ struct DevicePicture: View {
     }
 }
 
-/// Zwei Geräte und dazwischen, was sie verbindet. Ohne Zeichen suchen sie sich gerade.
+/// Zwei Geräte und dazwischen, was sie verbindet. Solange sie sich suchen, bewegt sich das Zeichen.
 struct DevicePairPicture: View {
-    var symbol: String?
+    var symbol: String
+    var isConnection = true
+    var isSearching = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 20) {
             DevicePicture(kings: [.white], width: 72)
-            Group {
-                if let symbol { Image(systemName: symbol).font(.system(size: 28, weight: .medium)).foregroundStyle(Color.inkMuted) } else { ProgressView().controlSize(.large) }
-            }
-            .frame(width: 44)
+            Image(systemName: symbol)
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(isConnection ? Color.connection : .inkMuted)
+                .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: isSearching && !reduceMotion)
+                .frame(width: 44)
             DevicePicture(kings: [.black], width: 72)
         }
         .frame(maxWidth: .infinity)

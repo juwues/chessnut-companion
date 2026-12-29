@@ -77,6 +77,7 @@ struct GalleryView: View {
                     Text("Fehler").foregroundStyle(Color.mistake)
                     Text("Patzer").foregroundStyle(Color.blunder)
                     Text("Leise").foregroundStyle(Color.inkMuted)
+                    Image(systemName: "wifi").foregroundStyle(Color.connection)
                 }
                 .font(.body.weight(.medium))
                 VStack(spacing: 0) {
