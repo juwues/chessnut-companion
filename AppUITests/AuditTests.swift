@@ -191,7 +191,8 @@ final class AuditTests: UITestCase {
         app.buttons["Alle"].tap()
         sleep(1)
         for _ in 0..<12 {
-            let cell = app.cells.firstMatch
+            // Die erste Zelle ist die Monatsüberschrift, deshalb über die Zeile der Partie.
+            let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS ' Züge' OR label CONTAINS ' Zug,'")).firstMatch
             guard cell.exists else { break }
             cell.swipeLeft()
             guard app.buttons["Löschen"].waitForExistence(timeout: 2) else { break }

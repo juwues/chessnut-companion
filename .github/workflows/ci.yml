@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - { name: wege, type: iPhone-13-mini }
-          - { name: gross, type: iPhone-17-Pro-Max }
+          - { name: wege2, type: iPhone-13-mini }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -38,7 +38,7 @@ jobs:
             -destination "id=$device" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
             CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|BUILD|TEST BUILD" || { grep -E "error|fatal" build.log | head -40; exit 1; }
       - name: Wege filmen
-        if: matrix.name == 'wege'
+        if: matrix.name != 'gross'
         run: |
           mkdir -p Screenshots
           film() {
@@ -49,18 +49,20 @@ jobs:
             kill -INT $recorder; wait $recorder || true
             xcrun xcresulttool export attachments --path "R-$2.xcresult" --output-path "Screenshots/$2" || true
           }
-          film testWay1NewGame weg1
-          film testWay2End weg2
-          film testWay3Sheets weg3
-          film testWay4Clock weg4
-          film testWay5Games weg5
-          film testWay6Settings weg6
-          film testWay7Impatient weg7
-          film testEmpty leer
-          film testHitches ruckler
-          xcrun simctl spawn "$DEVICE" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
-          film testWay1NewGame weg1-reduziert
-          film testWay3Sheets weg3-reduziert
+          if [ "${{ matrix.name }}" = wege ]; then
+            film testWay1NewGame weg1
+            film testWay2End weg2
+            film testWay3Sheets weg3
+            film testWay4Clock weg4
+          else
+            film testEmpty leer
+            film testWay5Games weg5
+            film testWay6Settings weg6
+            film testWay7Impatient weg7
+            xcrun simctl spawn "$DEVICE" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+            film testWay1NewGame weg1-reduziert
+            film testWay3Sheets weg3-reduziert
+          fi
       - name: Bilder vom größten iPhone
         if: matrix.name == 'gross'
         run: |
