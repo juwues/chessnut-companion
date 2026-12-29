@@ -78,11 +78,11 @@ private let vague: [String: [EngineLine]] = [
     Issue.record("Zeit abgelaufen: \(what)")
 }
 
-@MainActor private func session(_ analyzer: ScriptedAnalyzer, coach: FakeCoach? = nil, isOn: Bool = true, patience: Duration = .seconds(60),
+@MainActor private func session(_ analyzer: ScriptedAnalyzer, coach: FakeCoach? = nil, isOn: @escaping @MainActor () -> Bool = { true }, patience: Duration = .seconds(60),
                                 coachPatience: Duration = .seconds(60), board: BoardHub? = nil) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, coach: coach,
-                                  isLiveCoachOn: { _, _ in isOn }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
+                                  isLiveCoachOn: { _, _ in isOn() }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
     session.start()
     return session
 }
@@ -123,6 +123,40 @@ private let vague: [String: [EngineLine]] = [
         #expect(session.talk?.isOpen == false)
         session.play(ChessMove(uci: "b1c3")!)
         #expect(session.talk == nil)
+    }
+
+    @Test func switchingOffClosesTheNudgeAndLetsTheOpponentMove() async throws {
+        var isOn = true
+        let session = try session(ScriptedAnalyzer(queenLoss), isOn: { isOn })
+        session.play(blunder)
+        await eventually { session.phase == .coachInterrupts }
+        session.liveCoachChanged()
+        #expect(session.talk != nil)
+        isOn = false
+        session.liveCoachChanged()
+        #expect(session.talk == nil)
+        await eventually { session.phase == .playerToMove && session.game.moves.count == 4 }
+    }
+
+    /// Die Suche nach dem Zug läuft noch, wenn der Spieler ausschaltet.
+    @Test func switchingOffDuringTheSearchKeepsTheCoachQuiet() async throws {
+        var isOn = true
+        let session = try session(ScriptedAnalyzer(queenLoss), isOn: { isOn })
+        session.play(blunder)
+        isOn = false
+        session.liveCoachChanged()
+        await eventually { session.phase == .playerToMove && session.game.moves.count == 4 }
+        #expect(session.talk == nil)
+    }
+
+    @Test func switchingOffKeepsTheHint() async throws {
+        var isOn = true
+        let session = try session(ScriptedAnalyzer(queenLoss), isOn: { isOn })
+        session.requestHint()
+        await eventually { session.talk?.kind == .hint }
+        isOn = false
+        session.liveCoachChanged()
+        #expect(session.talk?.kind == .hint)
     }
 
     /// Der Bildschirm zeigt, wie lange der Gegner noch wartet.
@@ -191,7 +225,7 @@ private let vague: [String: [EngineLine]] = [
 
     @Test func switchedOffMeansNoAnalysis() async throws {
         let analyzer = ScriptedAnalyzer(queenLoss)
-        let session = try session(analyzer, isOn: false)
+        let session = try session(analyzer, isOn: { false })
         session.play(blunder)
         await eventually { session.game.moves.count == 4 }
         #expect(session.talk == nil)

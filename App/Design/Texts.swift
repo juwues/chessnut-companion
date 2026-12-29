@@ -156,7 +156,7 @@ extension ReadAloud {
 
 extension Notice {
     static func liveCoach(_ isOn: Bool) -> Notice {
-        Notice(text: isOn ? "Live-Coach eingeschaltet" : "Live-Coach ausgeschaltet", symbol: "text.bubble")
+        Notice(text: isOn ? "Live-Coach an" : "Live-Coach aus", symbol: "text.bubble")
     }
 
     static func liveCoach(_ audience: CoachAudience, ownSide: Side, name: (Side) -> String) -> Notice {
@@ -168,13 +168,9 @@ extension Notice {
         }
     }
 
-    static func readAloud(_ choice: ReadAloud) -> Notice {
-        switch choice {
-        case []: Notice(text: "Ansagen ausgeschaltet", symbol: "speaker.slash")
-        case .moves: Notice(text: "Züge werden angesagt", symbol: "speaker.wave.2")
-        case .coach: Notice(text: "Coach wird angesagt", symbol: "speaker.wave.2")
-        default: Notice(text: "Züge und Coach werden angesagt", symbol: "speaker.wave.2")
-        }
+    static func readAloud(_ choice: ReadAloud, of offered: ReadAloud) -> Notice {
+        guard !choice.isEmpty else { return Notice(text: "Ansagen aus", symbol: "speaker.slash") }
+        return Notice(text: "Ansagen: \(choice.title(of: offered).replacing("Nur ", with: "nur "))", symbol: "speaker.wave.2")
     }
 
     /// `toComputer`: die Seite, die er übernimmt. `nil`, wenn ab jetzt zwei Menschen spielen.

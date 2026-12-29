@@ -33,7 +33,7 @@ final class PlayTests: UITestCase {
         // Das Menü schließt sich beim Wählen, erst der Hinweis zeigt, dass es geklappt hat.
         button(app, "Mehr").tap()
         app.buttons["Live-Coach"].tap()
-        let notice = app.staticTexts["Live-Coach ausgeschaltet"], hintButton = button(app, "Tipp"), board = corner.frame
+        let notice = app.staticTexts["Live-Coach aus"], hintButton = button(app, "Tipp"), board = corner.frame
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
         sleep(1)
         shoot("03b-live-coach-aus")
@@ -41,10 +41,13 @@ final class PlayTests: UITestCase {
         XCTAssertEqual(corner.frame, board, "Für den Hinweis rückt nichts")
         button(app, "Mehr").tap()
         app.buttons["Live-Coach"].tap()
-        XCTAssertTrue(app.staticTexts["Live-Coach eingeschaltet"].waitForExistence(timeout: 5))
+        let isOn = app.staticTexts["Live-Coach an"]
+        XCTAssertTrue(isOn.waitForExistence(timeout: 5))
+        isOn.tap()
+        XCTAssertTrue(isOn.waitForNonExistence(timeout: 5), "Antippen räumt den Hinweis weg")
         app.buttons["Ansagen"].tap()
         button(app, "Züge und Coach").tap()
-        let spoken = app.staticTexts["Züge und Coach werden angesagt"]
+        let spoken = app.staticTexts["Ansagen: Züge und Coach"]
         XCTAssertTrue(spoken.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["Ansagen"].value as? String, "Züge und Coach")
         sleep(1)

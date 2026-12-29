@@ -103,7 +103,7 @@ final class NearbyTests: UITestCase {
         sleep(1)
         shoot("124-hilfe-mehr")
         liveCoach.tap()
-        XCTAssertTrue(app.staticTexts["Live-Coach ausgeschaltet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Live-Coach aus"].waitForExistence(timeout: 5))
         button(app, "Mehr").tap()
         liveCoach.tap()
 
