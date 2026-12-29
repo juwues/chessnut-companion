@@ -2,12 +2,12 @@ import PlaySession
 import SwiftUI
 
 /// Der Text über dem Film. Feste Größe und feste Farben: In fremden Chats gelten die Einstellungen des Absenders nicht.
-/// Am Ende steht das Ergebnis auf einer fast durchsichtigen Fläche. Sie gehört zur `TableScene`, weil das Brett darüber ragt.
+/// Am Ende steht das Ergebnis auf einer dunklen, durchsichtigen Fläche. Sie gehört zur `TableScene`, weil das Brett darüber ragt.
 /// Dieses letzte Bild wird auch als eigenes Bild geteilt.
 struct FilmCard: View {
     static let size = CGSize(width: 360, height: 450)
     /// Zwischen Text und Rand der Fläche ist rundum gleich viel Platz, oben ab den Großbuchstaben, unten bis zur Grundlinie gemessen.
-    private static let inset = 21.0, margin = 14.0
+    private static let inset = 21.0, margin = 11.0
 
     /// Die Fläche unter dem Ergebnis, in Anteilen des Bildes.
     static func panel(for film: GameFilm) -> CGRect {
@@ -45,9 +45,12 @@ struct FilmCard: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Text("\(film.owner) in \(Text(Self.appName).fontWeight(.bold).foregroundStyle(Self.ink)), der Schach-App mit Coach")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(Self.quietInk).padding(.top, 17)
-                .frame(maxHeight: .infinity, alignment: .top)
+            HStack(spacing: 12) {
+                Text("\(film.owner) in").font(.system(size: 13, weight: .medium)).foregroundStyle(Self.quietInk)
+                sign
+            }
+            .padding(.top, 14)
+            .frame(maxHeight: .infinity, alignment: .top)
             ZStack {
                 Text(film.teaser).font(.system(size: 28, weight: .bold)).opacity(share(moment.opening))
                 if moment.number > 0 {
@@ -65,6 +68,29 @@ struct FilmCard: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .environment(\.colorScheme, .dark)
         .environment(\.dynamicTypeSize, .large)
+    }
+
+    /// Aus welcher App die Partie kommt, als Schild mit einer dicken Kante, das man anfassen möchte.
+    private var sign: some View {
+        HStack(spacing: 10) {
+            Image("FilmIcon").resizable().frame(width: 42, height: 42)
+                .clipShape(RoundedRectangle(cornerRadius: 9.5, style: .continuous))
+                .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Self.appName).font(.system(size: 19, weight: .bold))
+                Text("der Schach-App mit Coach").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Self.quietInk)
+            }
+        }
+        .padding(6)
+        .padding(.trailing, 11)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
+            ZStack {
+                shape.fill(Self.signEdge).offset(y: 2).shadow(color: .black.opacity(0.4), radius: 7, y: 6)
+                shape.fill(LinearGradient(colors: [Self.signTop, Self.signBottom], startPoint: .top, endPoint: .bottom))
+                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .center))
+            }
+        }
     }
 
     private var result: some View {
@@ -94,6 +120,10 @@ struct FilmCard: View {
 
     private static let ink = Color(red: 0xFB / 255, green: 0xF9 / 255, blue: 0xF4 / 255)
     private static let quietInk = Color(red: 0xDF / 255, green: 0xE7 / 255, blue: 0xDC / 255)
+
+    private static let signTop = Color(red: 0x24 / 255, green: 0x38 / 255, blue: 0x2D / 255)
+    private static let signBottom = Color(red: 0x18 / 255, green: 0x28 / 255, blue: 0x1F / 255)
+    private static let signEdge = Color(red: 0x0D / 255, green: 0x17 / 255, blue: 0x11 / 255)
 
     private static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ""
 }

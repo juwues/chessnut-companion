@@ -29,7 +29,7 @@ public struct MoveReel: Sendable {
         /// Auf welcher Höhe die Mitte des Bretts steht, von -1 am unteren bis 1 am oberen Bildrand.
         public var middle: Double
 
-        public init(turn: Double, tilt: Double, width: Double = 0.95, middle: Double = 0.2) {
+        public init(turn: Double, tilt: Double, width: Double = 0.95, middle: Double = 0.1) {
             (self.turn, self.tilt, self.width, self.middle) = (turn, tilt, width, middle)
         }
 
@@ -55,7 +55,7 @@ public struct MoveReel: Sendable {
         public var from = Camera(turn: 28, tilt: 38), to = Camera(turn: 17, tilt: 48)
         /// Zum Schluss etwas steiler, damit sich die Figuren weniger verdecken, und höher, damit darunter Platz für das Ergebnis ist.
         /// So gedreht, dass nur die vordere rechte Ecke in dessen Fläche ragt.
-        public var final = Camera(turn: 16, tilt: 53, width: 0.98, middle: 0.18)
+        public var final = Camera(turn: 16, tilt: 53, width: 0.94, middle: 0.05)
         /// Nach dem letzten Zug: wann der König zu kippen beginnt und wann das Schlussbild.
         public var fall = 0.45, finale = 0.75
         public init() {}

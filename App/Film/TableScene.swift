@@ -179,7 +179,7 @@ import UIKit
         }
     }
 
-    /// Eine fast durchsichtige Fläche mit runden Ecken. Sie liegt auf dem Tisch, damit das Brett mit seiner Ecke darüber ragt,
+    /// Eine dunkle, durchsichtige Fläche mit runden Ecken. Sie liegt auf dem Tisch, damit das Brett mit seiner Ecke darüber ragt,
     /// und ist so verzerrt, dass sie aus dem Blickwinkel `view` genau das Rechteck `frame` füllt.
     private func sheet(_ frame: CGRect, seenFrom view: MoveReel.Camera) -> ModelEntity? {
         let sight = self.sight(view), slope = Self.slope, height = Double(Self.ground) + 0.03, steps = 24
@@ -206,7 +206,7 @@ import UIKit
         let size = CGSize(width: 1328, height: 1328 * frame.height / (frame.width * aspect))
         guard let mesh = try? MeshResource.generate(from: [shape]), let image = Self.panelImage(size),
               let texture = try? TextureResource(image: image, options: .init(semantic: .raw)) else { return nil }
-        var material = UnlitMaterial(color: .white)
+        var material = UnlitMaterial(color: .black)
         material.faceCulling = .none
         material.blending = .transparent(opacity: .init(scale: 1, texture: .init(texture)))
         let sheet = ModelEntity(mesh: mesh, materials: [material])
@@ -215,7 +215,7 @@ import UIKit
         return sheet
     }
 
-    /// Deckkraft der Fläche. Die Werte sind klein, weil RealityKit in linearem Licht mischt.
+    /// Deckkraft der Fläche. RealityKit mischt in linearem Licht, dort wirkt Schwarz schwächer als in SwiftUI.
     private static func panelImage(_ size: CGSize) -> CGImage? {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -223,17 +223,8 @@ import UIKit
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             UIColor.black.setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            let unit = size.width / 332, outline = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: unit, dy: unit), cornerRadius: 30 * unit)
-            context.cgContext.saveGState()
-            outline.addClip()
-            let shades = [CGColor(gray: 0.035, alpha: 1), CGColor(gray: 0.06, alpha: 1)]
-            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(), colors: shades as CFArray, locations: [0, 1]) {
-                context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-            }
-            context.cgContext.restoreGState()
-            UIColor(white: 0.13, alpha: 1).setStroke()
-            outline.lineWidth = unit
-            outline.stroke()
+            UIColor(white: 0.47, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 30 * size.width / 338).fill()
         }.cgImage
     }
 
