@@ -37,7 +37,8 @@ private struct DeletionNotice: ViewModifier {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.top, 8)
+        .padding(.bottom, model.explainsDeletion ? 14 : 8)
         .frame(maxWidth: 560, minHeight: 60, alignment: .leading)
         .glassEffect(.regular.tint(Color.surface.opacity(0.8)), in: .rect(cornerRadius: 26, style: .continuous))
         .padding(.horizontal, 16)
