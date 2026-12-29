@@ -355,13 +355,13 @@ private struct Coordinates: View {
         // Um ein kleines Brett ist der Rahmen zu schmal, dort sucht auch niemand ein Feld.
         if rim >= BoardFrame.rim {
             // Dreht sich das Brett, fahren sie mit und wechseln auf halbem Weg die Seite. Dann sind sie gerade nicht zu sehen.
-            let isOver = cos(angle.radians) < 0, bottom = isTurned ? isOver ? Side.black : .white : bottom
+            let isOver = cos(angle.radians) < 0, bottom = isTurned ? isOver ? Side.black : .white : bottom, angle = angle
             Canvas { context, size in
                 func draw(_ text: String, at point: CGPoint) {
                     var context = context
                     context.translateBy(x: isOver ? size.width - point.x : point.x, y: isOver ? size.height - point.y : point.y)
                     context.rotate(by: -angle)
-                    context.draw(label(text), at: .zero)
+                    context.draw(Self.label(text), at: .zero)
                 }
                 for step in 0..<8 {
                     let index = bottom == .white ? step : 7 - step, middle = rim + (CGFloat(step) + 0.5) * side / 8
@@ -377,7 +377,7 @@ private struct Coordinates: View {
         }
     }
 
-    private func label(_ text: String) -> Text {
+    private nonisolated static func label(_ text: String) -> Text {
         Text(text).font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(red: 0.95, green: 0.88, blue: 0.74).opacity(0.8))
     }
 }
