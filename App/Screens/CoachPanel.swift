@@ -31,7 +31,9 @@ struct CoachPanel: View {
                     .transition(.rearranged)
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil && !TapProbe.isSilent }
+        .onChange(of: session.talk?.isOpen) { _, isOpen in TapProbe.note("talk offen=\(isOpen.map(String.init) ?? "nil")") }
+        .onChange(of: session.phase) { _, phase in TapProbe.note("phase \(phase)") }
         .onChange(of: session.talk?.teaser) { _, teaser in
             // Wird vorgelesen, hört man es schon.
             if let teaser, !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }
@@ -51,7 +53,7 @@ struct CoachPanel: View {
         let layout = isLarge ? AnyLayout(ZStackLayout(alignment: .bottomTrailing)) : AnyLayout(HStackLayout(spacing: 4))
         let label = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            Button { session.openTalk() } label: {
+            Button { TapProbe.note("aktion"); session.openTalk() } label: {
                 label {
                     Text(talk.teaser ?? "").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,11 +63,12 @@ struct CoachPanel: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { TapProbe.note("knopf \($0)") }
             .accessibilityHint("Zeigt den ganzen Hinweis")
             .accessibilityIdentifier("coach-meldung")
             Button { session.closeTalk() } label: {
                 Image(systemName: "xmark").frame(width: 32, height: 32).background {
-                    if let pause = session.opponentPause { CountdownRing(range: pause) }
+                    if let pause = session.opponentPause, !TapProbe.hidesRing { CountdownRing(range: pause) }
                 }
             }
             .buttonStyle(.quiet)
