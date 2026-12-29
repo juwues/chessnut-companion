@@ -90,6 +90,16 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
         #expect(result.isConcrete)
     }
 
+    /// In den ersten Zügen stehen fast alle Figuren noch auf ihrem Feld, „noch einmal ziehen“ passt da nicht.
+    @Test func firstPieceIsAskedForDifferently() {
+        let first = LocalCoach.hints(for: try! ChessGame(moves: line("e2e4 e7e5")), evaluation: evaluation("g1f3", .centipawns(30))).set
+        #expect(first.question.text == "Welche deiner Figuren soll als Erste ins Spiel kommen?")
+        #expect(first.idea.text == "Springer und Läufer bewirken auf ihrem Ausgangsfeld noch wenig. Hol einen davon ins Spiel.")
+        let next = LocalCoach.hints(for: try! ChessGame(moves: line("e2e4 e7e5 g1f3 b8c6")), evaluation: evaluation("f1c4", .centipawns(30))).set
+        #expect(next.question.text == "Welche deiner Figuren steht noch auf ihrem Ausgangsfeld?")
+        #expect(next.idea.text == "Hol eine weitere Figur ins Spiel, statt mit denselben noch einmal zu ziehen.")
+    }
+
     @Test func withoutEngineLine() {
         #expect(!LocalCoach.hints(for: ChessGame(), evaluation: PositionEvaluation(lines: [])).isConcrete)
     }
