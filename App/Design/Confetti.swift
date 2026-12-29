@@ -6,7 +6,7 @@ struct Confetti: View {
     static let duration: TimeInterval = 3
 
     /// Farben aus der App: Brett, Messing und Coach.
-    private static let colors = [
+    private nonisolated static let colors = [
         Color(red: 0.66, green: 0.82, blue: 0.61), Color(red: 0.93, green: 0.76, blue: 0.38),
         Color(red: 0.97, green: 0.94, blue: 0.86), Color(red: 0.85, green: 0.45, blue: 0.35), Color(red: 0.37, green: 0.56, blue: 0.34),
     ]

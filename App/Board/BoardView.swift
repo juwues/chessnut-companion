@@ -299,7 +299,7 @@ private struct TurnsWithSide: ViewModifier {
         content
             .environment(\.isBoardTurned, true)
             // Nur die Drehung läuft auf dieser Kurve, die Figuren ziehen auf ihrer eigenen.
-            .animation(reduceMotion ? nil : .smooth(duration: 0.6)) { $0.modifier(Turning(degrees: bottom == .white ? 0 : 180)) }
+            .animation(reduceMotion ? nil : .turnOver) { $0.modifier(Turning(degrees: bottom == .white ? 0 : 180)) }
     }
 }
 

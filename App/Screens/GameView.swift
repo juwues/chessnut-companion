@@ -184,7 +184,7 @@ struct GameView: View {
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
                             // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
                             .opacity(scrolled == .all ? 0 : 1)
-                            .animation(.easeOut(duration: 0.15), value: scrolled)
+                            .animation(.fade, value: scrolled)
                             .transition(.swap)
                     }
                 }
@@ -219,7 +219,7 @@ struct GameView: View {
             ToolbarItem(placement: .principal) {
                 Text(session.statusText).font(.headline).accessibilityIdentifier("status")
                     .opacity(showsTitle ? 1 : 0)
-                    .animation(.easeOut(duration: 0.15), value: showsTitle)
+                    .animation(.fade, value: showsTitle)
                     .accessibilityHidden(!showsTitle)
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -557,7 +557,7 @@ struct GameView: View {
             }
             if !session.readable.isEmpty { readAloud }
         }
-        .animation(.easeOut(duration: 0.15), value: coachOffersTakeBack)
+        .animation(.fade, value: coachOffersTakeBack)
         // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.horizontal, 16)
