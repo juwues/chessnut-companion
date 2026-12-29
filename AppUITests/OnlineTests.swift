@@ -72,11 +72,10 @@ final class OnlineTests: UITestCase {
         sleep(1)
         shoot("79b-partiedetails-menue")
         button(app, "Partie löschen").tap()
-        XCTAssertTrue(app.alerts.staticTexts["Bei Lichess bleibt sie erhalten."].waitForExistence(timeout: 5))
-        shoot("79c-partie-loeschen")
-        app.alerts.buttons["Löschen"].tap()
         XCTAssertTrue(app.navigationBars["Partiedetails"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sie verschwindet nur aus dieser App. Bei Lichess bleibt sie erhalten."].waitForExistence(timeout: 5))
+        XCTAssertFalse(row.exists)
+        shoot("79c-partie-geloescht")
     }
 
     /// Tippt einen Namen ein, der noch nicht in der Reihe steht.

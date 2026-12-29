@@ -1,3 +1,4 @@
+import ChessDomain
 import PlaySession
 import SwiftUI
 
@@ -30,11 +31,10 @@ struct InterruptedGameView: View {
             .padding(.top, 8)
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            Button("Weiterspielen") { model.resume(record) }
-                .buttonStyle(.primary)
+            // Wie auf der Startseite. Wo die Partie steht, sagt hier schon die Überschrift.
+            MainBar(piece: Piece(record.playerSide, .king), title: "Weiterspielen") { model.resume(record) }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .bottomBar()
         }
         .screen()
         .navigationTitle("Partiedetails")
