@@ -302,6 +302,22 @@ private struct QueenLoss: PositionAnalyzer {
         #expect(two.liveGame.piece == Piece(.black, .king))
     }
 
+    /// Gefeiert wird, wer vor diesem Gerät sitzt: gegen den Computer nur du, zu zweit beide.
+    @Test func celebratesWhoWinsHere() throws {
+        func isWonHere(computer: Bool, _ outcome: GameOutcome?) throws -> Bool {
+            let session = try session("e2e4 e7e5", computer: computer, outcome: outcome)
+            session.start()
+            defer { session.pause() }
+            return session.isWonHere
+        }
+        #expect(try isWonHere(computer: true, .win(.white, .resignation)))
+        #expect(try !isWonHere(computer: true, .win(.black, .resignation)))
+        #expect(try isWonHere(computer: false, .win(.white, .resignation)))
+        #expect(try isWonHere(computer: false, .win(.black, .resignation)))
+        #expect(try !isWonHere(computer: false, .draw(.agreement)))
+        #expect(try !isWonHere(computer: false, nil))
+    }
+
     @Test func survivesTheWayToTheLockScreen() throws {
         let session = try session("e2e4 e7e5", control: TimeControl(minutes: 5))
         session.start()
