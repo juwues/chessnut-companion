@@ -31,7 +31,8 @@ final class FilmTests: UITestCase {
         XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 180))
         shoot("\(name)-vorschau")
         let film = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Film der Partie'")).firstMatch
-        XCTAssertGreaterThan(brightShare(of: film), 0.08, "Im Film ist kein Brett zu sehen")
+        // Gemessen: ohne Brett 0,01 durch Schrift und Icon, mit Brett je nach Stelle im Film 0,07 bis 0,12.
+        XCTAssertGreaterThan(brightShare(of: film), 0.04, "Im Film ist kein Brett zu sehen")
     }
 
     /// Ein leerer Filztisch ist fast überall dunkel, die hellen Felder und weißen Figuren sind es nicht.
