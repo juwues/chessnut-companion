@@ -16,7 +16,7 @@ struct FilmPlayer: View {
             ZStack {
                 Rectangle().fill(.felt)
                 if let scene {
-                    FilmCanvas(scene: scene, frame: film.reel.frame(at: time))
+                    FilmCanvas(scene: scene, frame: film.reel.frame(at: time)).id(ObjectIdentifier(scene))
                 }
                 GeometryReader { proxy in
                     FilmCard(film: film, moment: .init(film: film, time: time))
@@ -37,11 +37,17 @@ struct FilmPlayer: View {
         .accessibilityLabel("Film der Partie. \(film.title). \(film.detail). \(film.facts.map { "\($0.label) \($0.value)" }.joined(separator: ", "))")
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(stoppedAt == nil ? "Hält an" : "Spielt ab")
-        .task {
-            if reduceMotion { stoppedAt = 0 }
-            guard let shapes = try? await TableScene.Shapes.load() else { return }
+        // Mit und ohne Eckdaten ist die Fläche verschieden hoch, sie gehört zur Szene. Bis die neue steht, bleibt die alte zu sehen.
+        .task(id: FilmCard.panel(for: film)) {
+            let isFirst = scene == nil
+            if isFirst, reduceMotion { stoppedAt = 0 }
+            guard let shapes = try? await TableScene.Shapes.load(), !Task.isCancelled else { return }
             scene = TableScene(reel: film.reel, aspect: FilmCard.size.width / FilmCard.size.height, shapes: shapes, panel: FilmCard.panel(for: film))
-            start = .now
+            if isFirst { start = .now }
+        }
+        // Was man an- oder ausschaltet, steht nur im Schlussbild. Also gleich dorthin, danach läuft der Film weiter.
+        .onChange(of: [film.detail] + film.facts.map(\.label)) {
+            if stoppedAt != nil { stoppedAt = film.reel.still } else { start = .now - film.reel.still }
         }
     }
 

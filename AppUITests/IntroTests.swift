@@ -3,10 +3,10 @@ import XCTest
 /// Einführung beim ersten Start.
 @MainActor
 final class IntroTests: UITestCase {
-    /// Erster Start: durch die Einführung bis zur Partiewahl, danach erscheint sie nur noch auf Wunsch.
+    /// Erster Start: durch die Einführung direkt in die erste Partie, mit dem, was eingestellt ist.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
-        let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Ein Coach, der mitdenkt", "Aus jeder Partie lernen", "Zu zweit, mit Schachuhr"]
+        let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Dein Smart Coach", "Zu zweit spielen"]
         XCTAssertTrue(app.staticTexts[titles[0]].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Intro überspringen"].exists)
         for (index, title) in titles.enumerated() {
@@ -24,7 +24,7 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(button(app, "Ab und zu").isSelected)
         XCTAssertTrue(button(app, "Maia 3").isSelected)
         // Wer noch lernt, sieht am Brett auch die Zielfelder, bis er sich anders entscheidet.
-        let targets = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hebst du eine Figur an'")).firstMatch
+        let targets = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Auf deinem physischen Brett leuchtet'")).firstMatch
         button(app, "Ich lerne noch").tap()
         XCTAssertTrue(targets.waitForExistence(timeout: 5))
         button(app, "Ab und zu").tap()
@@ -38,25 +38,22 @@ final class IntroTests: UITestCase {
         shoot("33-einfuehrung-engine")
         button(app, "Stockfish").tap()
         // So schwach spielt Stockfish nicht, das steht dann dabei.
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Stockfish beginnt")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Stockfish ist auch auf der leichtesten Stufe")).firstMatch.waitForExistence(timeout: 5))
         app.swipeUp()
         sleep(1)
         shoot("33-einfuehrung-unten")
-        // Zuletzt das Brett. Wer keins hat, lässt den Schritt aus.
-        button(app, "Weiter").tap()
-        XCTAssertTrue(app.staticTexts["Hast du ein physisches Brett?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Ohne Brett weiter"].exists)
-        // Den Knopf hat mit vollem Namen auch die Startseite. Ihr Inhalt dahinter muss ausgeblendet sein.
+        XCTAssertFalse(app.buttons["Intro überspringen"].exists)
+        // Ihr Inhalt dahinter muss ausgeblendet sein.
         XCTAssertFalse(app.buttons["Physisches Brett verbinden"].exists)
+        button(app, "Jetzt spielen").tap()
+        // Die Partie läuft, ohne Umweg über „Neue Partie“.
+        waitForStatus(app, "Dein Zug")
+        XCTAssertFalse(app.staticTexts["Für dein erstes Spiel"].exists)
         sleep(1)
-        shoot("35-einfuehrung-brett")
+        shoot("35-einfuehrung-erste-partie")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
         connectBoard(app)
-        XCTAssertTrue(app.staticTexts["Dein Brett ist verbunden"].waitForExistence(timeout: 5))
-        sleep(1)
-        shoot("35-einfuehrung-brett-verbunden")
-        XCTAssertFalse(app.buttons["Ohne Brett weiter"].exists)
-        // „Fertig“ schließt nur, die Partie beginnt wie sonst auf der Startseite.
-        finishIntro(app)
         button(app, "Neue Partie").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         // Engine und Stärke aus der Einführung sind übernommen.
@@ -73,27 +70,28 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(button(app, "LEDs und Ton testen").waitForExistence(timeout: 10))
     }
 
-    /// Hell, mit sehr großer Schrift. Überspringen führt zur Startseite.
+    /// Hell, mit sehr großer Schrift. Schließen führt zur Startseite.
     func testSkipIntroduction() throws {
         let app = launch("-einfuehrung", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
         sleep(3)
         shoot("30-hell-gross-einfuehrung")
-        for _ in 0..<5 { button(app, "Weiter").tap(); sleep(1) }
-        shoot("31-hell-gross-einrichten")
-        button(app, "Weiter").tap()
-        sleep(1)
-        shoot("35-hell-gross-brett")
-        app.buttons["Ohne Brett weiter"].tap()
-        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Ohne Brett weiter"].exists)
+        for index in 2...5 {
+            button(app, "Weiter").tap()
+            sleep(1)
+            shoot(index == 5 ? "31-hell-gross-einrichten" : "30-hell-gross-einfuehrung-\(index)")
+        }
+        // „Fertig“ schließt nur, auch ohne zu spielen.
+        app.buttons["Fertig"].tap()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Jetzt spielen"].exists)
     }
 
     /// Hell bei normaler Schrift. Herunterziehen schließt das Fenster nicht, nur der Knopf.
     func testIntroductionLight() throws {
         let app = launch("-einfuehrung", "-hell")
         XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
-        for index in 1...5 {
+        for index in 1...4 {
             sleep(3)
             shoot("30-hell-einfuehrung-\(index)")
             button(app, "Weiter").tap()
@@ -101,13 +99,10 @@ final class IntroTests: UITestCase {
         sleep(1)
         shoot("31-hell-einrichten")
         let title = app.staticTexts["Für dein erstes Spiel"]
-        title.press(forDuration: 0.1, thenDragTo: button(app, "Weiter"))
+        title.press(forDuration: 0.1, thenDragTo: button(app, "Jetzt spielen"))
         sleep(1)
         XCTAssertTrue(title.exists)
-        button(app, "Weiter").tap()
-        sleep(1)
-        shoot("35-hell-brett")
-        app.buttons["Ohne Brett weiter"].tap()
+        app.buttons["Fertig"].tap()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
         XCTAssertFalse(title.exists)
     }

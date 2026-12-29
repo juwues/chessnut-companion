@@ -3,43 +3,11 @@ import EngineKit
 import PlaySession
 import SwiftUI
 
-/// Die Einführung als großes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen.
-/// Eigene Ebene statt Systemfenster: Ein Sheet sähe aus, als ließe es sich nach unten wegziehen.
-struct IntroModal: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        // Passt zu den Knöpfen im Fenster: deren Ecken plus der Abstand zum Rand.
-        let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
-        Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true).zIndex(0).transition(.opacity)
-        IntroView()
-            .clipShape(shape)
-            .background { shape.fill(Color.ground).shadow(color: .black.opacity(0.4), radius: 28, y: 12) }
-            // Im Dunkeln trägt der Schatten nicht, dort hält die Kante das Fenster vom Hintergrund ab.
-            .overlay { shape.strokeBorder(.white.opacity(0.22)).allowsHitTesting(false) }
-            .frame(maxWidth: 520, maxHeight: 840)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isModal)
-            .accessibilityAction(.escape) { model.isShowingIntro = false }
-            .compositingGroup()
-            // Sonst rutscht die Abdunklung beim Ausblenden über das Fenster.
-            .zIndex(1)
-            // Geht schneller, als es kommt: Sonst stehen beim Ausblenden zwei Texte übereinander.
-            .transition(.asymmetric(insertion: appearance, removal: appearance.animation(.easeIn(duration: 0.18))))
-    }
-
-    private var appearance: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)) }
-}
-
-/// Erst was die App kann, dann das Wichtigste zum Einrichten, zuletzt das Brett für alle, die eins haben.
+/// Erst was die App kann, dann das Wichtigste zum Einrichten. Von dort geht es direkt in die erste Partie. Gezeigt in `pictureWindow`.
 struct IntroView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isSearchingBoard) private var isSearching
     @State private var page = IntroPage.board
 
     /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
@@ -48,17 +16,17 @@ struct IntroView: View {
     var body: some View {
         VStack(spacing: 0) {
             GeometryReader { proxy in
-                // Auf jeder Seite gleich hoch, damit das Bild beim Wischen nicht springt.
-                let height = proxy.size.height * (typeSize.isAccessibilitySize ? 0.36 : 0.58)
+                let height = pictureHeight(proxy.size.height)
                 TabView(selection: $page) {
                     ForEach(IntroPage.allCases, id: \.self) { item in
                         Group {
-                            if let feature = item.feature {
-                                FeaturePage(feature: feature, pictureHeight: height) { IntroPicture(page: item, isActive: page == item) }
-                            } else if item == .setup {
-                                SetupPage()
-                            } else {
-                                ConnectPage(pictureHeight: height)
+                            switch item {
+                            case .board, .opponents, .coach, .together:
+                                PicturePage(title: item.title, text: item.text, pictureHeight: height) {
+                                    IntroPicture(page: item, isActive: page == item, topInset: Self.closeButtonHeight(typeSize))
+                                } content: { features(of: item) }
+                                    .frame(maxHeight: .infinity, alignment: .top)
+                            case .setup: SetupPage()
                             }
                         }
                         .tag(item)
@@ -66,20 +34,43 @@ struct IntroView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
             }
-            .overlay(alignment: .topTrailing) {
-                // Mit Brett ist nichts mehr zu überspringen, unten steht „Fertig“.
-                if page.next != nil || offersConnection { closeButton.padding(.horizontal, 16).padding(.top, 8) }
-            }
+            .overlay(alignment: .topTrailing) { closeButton.padding(.horizontal, 16).padding(.top, 8) }
             footer
         }
-        .background(Color.ground)
-        .foregroundStyle(Color.ink)
         .sensoryFeedback(.selection, trigger: page)
     }
 
+    /// Auf jeder Seite gleich hoch, damit das Bild beim Wischen nicht springt. Erst bekommt der Text, was er braucht, das Bild den Rest.
+    private func pictureHeight(_ height: CGFloat) -> CGFloat {
+        typeSize.isAccessibilitySize ? height * 0.36 : min(max(height - 352, height * 0.4), height * 0.58)
+    }
+
+    @ViewBuilder private func features(of page: IntroPage) -> some View {
+        switch page {
+        case .board:
+            FeatureRow("Gegnerzüge leuchten auf", "Das Brett zeigt dir mit LEDs, welche Figur wohin zieht.") { FieldMark(piece: Piece(.black, .pawn)) }
+            FeatureRow("Jederzeit verbinden", "Über die Startseite oder mitten in der laufenden Partie.", symbol: "dot.radiowaves.left.and.right")
+            FeatureRow("Ohne App gespielt?", "Importiere die Partien später von deinem Brett.", symbol: "square.and.arrow.down")
+        case .opponents:
+            FeatureRow("Du wählst die Stärke", "Stell sie mit einem Regler so ein, wie es dir Spaß macht.", symbol: "slider.horizontal.3")
+            FeatureRow("Spielen wie Menschen", "Sie machen Fehler, wie sie auch Menschen deiner Stärke passieren.", symbol: "person.fill")
+            FeatureRow("Sie wachsen mit dir", "Wird es zu leicht, schlägt der Coach dir einen stärkeren vor.", symbol: "chart.line.uptrend.xyaxis")
+        case .coach:
+            FeatureRow("Meldet sich von selbst", "Nach schwachen Zügen erklärt er, was besser wäre.", symbol: "exclamationmark.bubble.fill")
+            FeatureRow("Bespricht deine Partien", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
+            FeatureRow("Erweiterte Intelligenz", "Eine KI erklärt auch Kniffliges, einschaltbar in den Einstellungen.", note: "Optional", symbol: "brain.fill")
+        case .together:
+            FeatureRow("An einem Tisch", "Am echten Brett oder gemeinsam an einem Bildschirm.", symbol: "person.2.fill")
+            FeatureRow("Mit Schachuhr", "Leg dein Gerät während der Partie quer, dann siehst du beide Zeiten.", symbol: "timer")
+            FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.", symbol: "globe")
+        case .setup: EmptyView()
+        }
+    }
+
+    /// Schließt nur. Auf der letzten Seite gibt es nichts mehr zu überspringen.
     private var closeButton: some View {
         Button { model.isShowingIntro = false } label: {
-            SwitchingLabel(page.next != nil ? "Intro überspringen" : "Ohne Brett weiter")
+            SwitchingLabel(page.next != nil ? "Intro überspringen" : "Fertig")
         }
             .buttonStyle(.compact)
             // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.
@@ -88,18 +79,20 @@ struct IntroView: View {
             .modifier(OnFelt(isOn: page != .setup))
     }
 
-    /// Auf der letzten Seite ist das Verbinden die Hauptaktion, bis es geklappt hat.
-    private var offersConnection: Bool { page == .connect && !model.hub.state.isConnected }
-
     private var footer: some View {
         VStack(spacing: 16) {
             PageDots(page: $page)
             Button {
-                if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } }
-                else if offersConnection { isSearching.wrappedValue = true }
-                else { model.isShowingIntro = false }
+                if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
+                    model.isShowingIntro = false
+                    // Erst ist das Fenster fort, dann kommt die Partie herein. Sonst schiene sie durch seinen Text.
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.2))
+                        model.startUsualGame()
+                    }
+                }
             } label: {
-                SwitchingLabel(page.next != nil ? "Weiter" : offersConnection ? "Brett verbinden" : "Fertig")
+                SwitchingLabel(page.next != nil ? "Weiter" : "Jetzt spielen")
             }
             .buttonStyle(.primary)
             .frame(maxWidth: 560)
@@ -119,19 +112,27 @@ struct IntroView: View {
 }
 
 enum IntroPage: Int, CaseIterable {
-    case board, opponents, coach, review, together, setup, connect
+    case board, opponents, coach, together, setup
 
     var next: IntroPage? { IntroPage(rawValue: rawValue + 1) }
 
-    /// `nil`, wo eingerichtet wird.
-    var feature: (title: String, text: String)? {
+    var title: String {
         switch self {
-        case .board: ("Spiel am echten Brett", "Mit einem Chessnut Board oder alternativ in der App.")
-        case .opponents: ("Gegner, die zu dir passen", "Vom Anfänger bis zum Großmeister ist alles dabei. Auf Wunsch verhalten sie sich menschlich und machen auch mal Fehler.")
-        case .coach: ("Ein Coach, der mitdenkt", "Er meldet sich selbstständig nach schwachen Zügen und erklärt, was besser wäre. Kommst du nicht weiter, gibt er dir einen Tipp.")
-        case .review: ("Aus jeder Partie lernen", "Der Coach bespricht die wichtigsten Züge mit dir. Auch Partien, die du ohne App am Brett gespielt hast, kannst du importieren.")
-        case .together: ("Zu zweit, mit Schachuhr", "Spielt gemeinsam an einem Brett. Leg dein Gerät quer, und es wird zur großen Schachuhr.")
-        case .setup, .connect: nil
+        case .board: "Spiel am echten Brett"
+        case .opponents: "Gegner, die zu dir passen"
+        case .coach: "Dein Smart Coach"
+        case .together: "Zu zweit spielen"
+        case .setup: "Für dein erstes Spiel"
+        }
+    }
+
+    var text: String {
+        switch self {
+        case .board: "Mit einem Chessnut Board oder alternativ in der App."
+        case .opponents: "Vom Anfänger bis zum Großmeister ist alles dabei."
+        case .coach: "Er denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
+        case .together: "Spielt am selben Tisch oder fordert euch aus der Ferne heraus."
+        case .setup: "Alles lässt sich später ändern."
         }
     }
 }
@@ -173,53 +174,6 @@ private struct PageDots: View {
     }
 }
 
-/// Letzter Schritt, den man auslassen kann: Viele spielen ohne Brett.
-private struct ConnectPage: View {
-    var pictureHeight: CGFloat
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let isConnected = model.hub.state.isConnected
-        FeaturePage(feature: isConnected ? ("Dein Brett ist verbunden", "Du kannst jetzt darauf spielen.")
-            : ("Hast du ein physisches Brett?", "Schalte es ein und leg es neben dein Gerät."), pictureHeight: pictureHeight) {
-            IntroPicture(page: .connect, isActive: true)
-        }
-    }
-}
-
-/// Oben das Bild, darunter Titel und kurzer Text.
-private struct FeaturePage<Picture: View>: View {
-    var feature: (title: String, text: String)
-    var pictureHeight: CGFloat
-    @ViewBuilder var picture: Picture
-
-    var body: some View {
-        VStack(spacing: 0) {
-            picture.frame(maxWidth: .infinity).frame(height: pictureHeight)
-            ScrollView {
-                VStack(spacing: 8) {
-                    IntroTitle(feature.title)
-                    Text(feature.text).foregroundStyle(Color.inkMuted)
-                }
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 420)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 24)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
-    }
-}
-
-private struct IntroTitle: View {
-    var text: String
-    init(_ text: String) { self.text = text }
-
-    var body: some View { Text(text).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader) }
-}
-
 // MARK: - Einrichten
 
 /// Was die erste Partie besser macht. Nichts davon ist Pflicht.
@@ -230,6 +184,7 @@ private struct SetupPage: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nur was diese Seite eingeschaltet hat, schaltet sie auch wieder aus.
     @State private var turnedOnTargets = false
 
@@ -238,19 +193,18 @@ private struct SetupPage: View {
         ScrollView {
             // So eng, dass die dritte Fläche auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
-                VStack(spacing: 4) {
-                    IntroTitle("Für dein erstes Spiel")
-                    Text("Alles lässt sich später ändern.").foregroundStyle(Color.inkMuted)
-                }
-                .multilineTextAlignment(.center)
+                if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                 VStack(spacing: 12) {
                     level
-                    engine
                     SetupPanel(text: Explanation.liveCoach) {
                         Toggle("Live-Coach", isOn: $settings.liveCoach).font(.headline)
                     }
+                    engine
                     lichess
                 }
+                // Kommt oder geht ein Hinweis, rücken die Flächen darunter ruhig nach.
+                .animation(reduceMotion ? nil : .page, value: turnedOnTargets)
+                .animation(reduceMotion ? nil : .page, value: isTooStrong)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 560)
@@ -264,7 +218,9 @@ private struct SetupPage: View {
         // Hier schwebt der Knopf oben rechts. Deckend wie die Leiste unten, sonst rollen Schalter und Texte unter ihm durch.
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.ground
-                .frame(height: IntroView.closeButtonHeight(typeSize))
+                .frame(height: typeSize.isAccessibilitySize ? IntroView.closeButtonHeight(typeSize) : 72)
+                // Neben dem Knopf statt darunter, so ist mehr von den Einstellungen zu sehen.
+                .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { heading.lineLimit(1).minimumScaleFactor(0.8).padding(.leading, 20).padding(.trailing, 116).padding(.top, 12) } }
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: 16)
                 }
@@ -272,8 +228,15 @@ private struct SetupPage: View {
         }
     }
 
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(IntroPage.setup.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(IntroPage.setup.text).font(.subheadline).foregroundStyle(Color.inkMuted)
+        }
+    }
+
     private var level: some View {
-        SetupPanel(title: "Wie oft spielst du?", text: "Danach richtet sich dein erster Gegner.") {
+        SetupPanel(title: "Wie spielst du bisher?", text: "Danach richtet sich dein erster Gegner.") {
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
                 ForEach(Self.levels, id: \.elo) { level in
                     ChoiceTile(isSelected: model.settings.opponentChoice.wish == level.elo) { choose(level.elo) } content: {
@@ -288,7 +251,7 @@ private struct SetupPage: View {
             }
             .padding(.top, 4)
             if turnedOnTargets {
-                Text("Hebst du eine Figur an, leuchten auf dem Brett die Felder, auf die sie ziehen darf.").font(.subheadline)
+                Text("Auf deinem physischen Brett leuchtet, wohin eine Figur ziehen darf.").font(.subheadline)
             }
         }
     }
@@ -307,6 +270,12 @@ private struct SetupPage: View {
         }
     }
 
+    /// Die Engine kann gar nicht so schwach spielen wie gewünscht.
+    private var isTooStrong: Bool {
+        let choice = model.settings.opponentChoice
+        return choice.wish.map { $0 < choice.scale.elo.lowerBound } ?? false
+    }
+
     private var engine: some View {
         let choice = model.settings.opponentChoice
         return SetupPanel(title: "Wie soll dein Gegner spielen?") {
@@ -317,7 +286,8 @@ private struct SetupPage: View {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(item.title).font(.subheadline.weight(.semibold))
                                 Spacer(minLength: 8)
-                                if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted) }
+                                // Rechts oben sitzt der Haken.
+                                if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted).padding(.trailing, 8) }
                             }
                             Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
                         }
@@ -327,9 +297,8 @@ private struct SetupPage: View {
                     }
                 }
                 // Sonst wundert sich, wer noch lernt, über einen zu starken Gegner.
-                if let wish = choice.wish, wish < choice.scale.elo.lowerBound {
-                    // Ohne `verbatim` bekäme die Elo-Zahl einen Tausenderpunkt.
-                    Text(verbatim: "\(choice.engine.title) beginnt bei Elo \(choice.scale.elo.lowerBound). Zum Lernen ist \(OpponentChoice.Engine.maia.title) leichter.")
+                if isTooStrong {
+                    Text("\(choice.engine.title) ist auch auf der leichtesten Stufe stärker, als du gewählt hast. \(OpponentChoice.Engine.maia.title) passt besser.")
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

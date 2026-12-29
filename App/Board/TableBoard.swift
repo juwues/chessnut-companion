@@ -6,6 +6,8 @@ import SwiftUI
 struct TableBoard: View {
     var placement: Placement
     var bottom: Side = .white
+    /// Felder, deren LEDs leuchten.
+    var lit: Set<Square> = []
 
     /// Größen in Feldern. Höher als das Brett, damit auch ein König auf der letzten Reihe ganz zu sehen ist.
     private static let extent = CGSize(width: 12.1, height: 9.6)
@@ -27,6 +29,14 @@ struct TableBoard: View {
                 context.draw(Image(name).interpolation(.high), in: rect)
             }
             draw("table-board", Self.boardImage, x: 0, y: 0)
+            // Flach gezeichnet und in die Lage des Bretts gedreht, damit sie genau auf ihren Feldern liegen.
+            var surface = context
+            surface.translateBy(x: size.width / 2, y: size.height / 2)
+            surface.scaleBy(x: 1, y: Self.flatness)
+            surface.rotate(by: .radians(Self.turn))
+            for square in lit.map({ bottom == .white ? $0 : $0.rotated }) {
+                BoardView.drawLED(surface, CGRect(x: (Double(square.file) - 4) * field, y: (3 - Double(square.rank)) * field, width: field, height: field), field)
+            }
             // Von hinten nach vorn, damit die vorderen Figuren die hinteren verdecken.
             let pieces = placement.pieces.map { (point: Self.point(bottom == .white ? $0.square : $0.square.rotated), name: "table-" + $0.piece.imageName) }
             for piece in pieces.sorted(by: { $0.point.y < $1.point.y }) {
