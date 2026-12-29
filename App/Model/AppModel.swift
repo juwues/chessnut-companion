@@ -248,6 +248,9 @@ final class AppModel {
         session?.pause()
     }
 
+    /// Zu zweit der Name der Seite, um die es in der offenen Auswertung geht. Sonst `nil`, dann ist es der Nutzer.
+    var reviewedPlayer: String? { openReview.flatMap { $0.record.isTwoPlayer ? $0.record.name(of: $0.side) : nil } }
+
     /// Dieselbe Auswertung für alle ihre Bildschirme, bis eine andere Partie geöffnet wird.
     func review(for id: UUID) -> ReviewSession? {
         if let openReview, openReview.record.id == id { return openReview }

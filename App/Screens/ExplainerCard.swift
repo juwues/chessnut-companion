@@ -45,8 +45,8 @@ struct ExplainerCard: View {
         switch explainer {
         case .board: BoardReplyPicture()
         case .clock:
-            // Mit etwas Rand auch auf dem kleinsten iPhone.
-            ClockPicture().scaleEffect(typeSize.isAccessibilitySize ? 0.6 : 0.84)
+            // So klein, dass sie auch auf dem kleinsten iPhone nicht unter das Kreuz reicht.
+            ClockPicture().scaleEffect(typeSize.isAccessibilitySize ? 0.56 : 0.72).offset(y: typeSize.isAccessibilitySize ? 8 : 12)
         case .analysis: CurvePicture()
         }
     }
@@ -54,15 +54,20 @@ struct ExplainerCard: View {
     @ViewBuilder private var rows: some View {
         switch explainer {
         case .board:
-            FeatureRow("Zwei Felder leuchten", "Dein Gegner hat gezogen. Zieh seine Figur vom einen aufs andere Feld.") { FieldMark() }
-            FeatureRow("Verzogen?", "Stell die Figur zurück, solange dein Gegner überlegt. Dann gilt der Zug nicht.", symbol: "arrow.uturn.backward")
+            FeatureRow("Dein Gegner hat gezogen", "Dann leuchten zwei Felder. Zieh seine Figur vom einen aufs andere.") { FieldMark() }
+            FeatureRow("Zug zurücknehmen", "Tipp auf „Zurücknehmen“ oder stell die Figur zurück, bevor dein Gegner zieht.", symbol: "arrow.uturn.backward")
             FeatureRow("Leg dein Gerät daneben", "Auch auf dem Sperrbildschirm steht, was am Brett zu tun ist.", symbol: "iphone")
         case .clock:
-            FeatureRow("Leg es quer", "Dann siehst du beide Zeiten groß. Grün ist, wer am Zug ist.", symbol: "rotate.right")
-            FeatureRow("Stell es wieder hochkant", "Dann ist das Schachbrett zurück.", symbol: "iphone")
+            FeatureRow("Leg es quer", "Dann stehen beide Zeiten groß da. Hochkant ist das Schachbrett zurück.", symbol: "rotate.right")
+            // Mit Ausrichtungssperre bliebe der Rat sonst ohne Wirkung.
+            FeatureRow("Dreht sich nichts?", "Dann wähl oben rechts im Menü „Große Schachuhr“.", symbol: "lock.rotation")
         case .analysis:
-            FeatureRow("Die Kurve ist die Gewinnchance", "Steigt sie, lief es gut. Fällt sie steil ab, war ein Zug schwach.", symbol: "chart.xyaxis.line")
-            FeatureRow("Punkte zeigen wichtige Züge", "Tipp einen an, und das Brett springt dorthin.", symbol: "hand.tap")
+            if let name = model.reviewedPlayer {
+                FeatureRow("Die Kurve ist die Gewinnchance", "Steigt sie, lief es gut für \(name). Fällt sie steil ab, war ein Zug von \(name) schwach.", symbol: "chart.xyaxis.line")
+            } else {
+                FeatureRow("Die Kurve ist deine Gewinnchance", "Steigt sie, lief es gut für dich. Fällt sie steil ab, war dein Zug schwach.", symbol: "chart.xyaxis.line")
+            }
+            FeatureRow("Punkte zeigen wichtige Züge", "Tipp einen an, um ihn zu sehen. Grün war stark, Rot ein Patzer.", symbol: "hand.tap")
             FeatureRow("Probier andere Züge aus", "Zieh auf dem Brett und sieh, was daraus geworden wäre.", symbol: "arrow.triangle.branch")
         }
     }
