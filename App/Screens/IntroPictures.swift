@@ -17,22 +17,23 @@ struct IntroPicture: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let scale = min((proxy.size.width - 32) / Self.canvas.width, proxy.size.height / Self.canvas.height)
-            // Auf großen iPhones ist oben Luft, dann rückt das Bild in die Mitte. Die Treppe steht immer auf dem Boden.
-            let alignment: Alignment = page == .opponents ? .bottom : .center
-            picture
-                .frame(width: Self.canvas.width, height: Self.canvas.height, alignment: alignment)
-                .scaleEffect(scale, anchor: page == .opponents ? .bottom : .center)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: alignment)
+            // Beim ersten Durchgang ist noch kein Platz vergeben.
+            let scale = max(0.01, min((proxy.size.width - 32) / Self.canvas.width, proxy.size.height / Self.canvas.height))
+            // Auf großen iPhones bleibt oben Luft, dann steht das Bild in der Mitte. Nur die Treppe wächst mit.
+            let height = proxy.size.height / scale
+            picture(height)
+                .frame(width: Self.canvas.width, height: height)
+                .scaleEffect(scale)
+                .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .padding(.top, topInset)
         .padding(.bottom, page == .opponents ? 0 : 16)
     }
 
-    @ViewBuilder private var picture: some View {
+    @ViewBuilder private func picture(_ height: CGFloat) -> some View {
         switch page {
         case .board: BoardPicture(isActive: isActive)
-        case .opponents: OpponentsPicture()
+        case .opponents: OpponentsPicture(height: height)
         case .coach: CoachPicture(isActive: isActive)
         case .together: ClockPicture()
         case .setup: EmptyView()
@@ -79,17 +80,22 @@ private struct BoardPicture: View {
     }
 }
 
-/// Je stärker der Gegner, desto höher die Stufe.
+/// Je stärker der Gegner, desto höher die Stufe. Steht auf dem unteren Rand.
 private struct OpponentsPicture: View {
-    private static let steps: [(level: StrengthLevel, piece: PieceKind, height: CGFloat)] = [(.beginner, .pawn, 44), (.hobby, .knight, 88), (.grandmaster, .king, 132)]
+    /// `share`: Höhe der Stufe, die oberste ist 1.
+    private static let steps: [(level: StrengthLevel, piece: PieceKind, share: CGFloat)] = [(.beginner, .pawn, 0.33), (.hobby, .knight, 0.66), (.grandmaster, .king, 1)]
+    private static let piece: CGFloat = 84
+    /// So viel Luft hat eine Figur in ihrem Bild unter sich.
+    private static let gap: CGFloat = 9
+
+    var height: CGFloat
 
     var body: some View {
+        let top = min(height - Self.piece + Self.gap, 190)
         HStack(alignment: .bottom, spacing: 0) {
             ForEach(Self.steps, id: \.level) { step in
                 VStack(spacing: 0) {
-                    Image(Piece(.white, step.piece).imageName).resizable().scaledToFit().frame(width: 84, height: 84)
-                        // Im Bild ist unter der Figur etwas Luft, sie soll auf der Stufe stehen.
-                        .padding(.bottom, -8)
+                    Image(Piece(.white, step.piece).imageName).resizable().scaledToFit().frame(width: Self.piece, height: Self.piece).padding(.bottom, -Self.gap)
                     Text(step.level.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.ink)
@@ -97,11 +103,13 @@ private struct OpponentsPicture: View {
                         .environment(\.colorScheme, .light)
                         .padding(.top, 14)
                         .frame(maxWidth: .infinity)
-                        .frame(height: step.height, alignment: .top)
+                        .frame(height: top * step.share, alignment: .top)
                         .background(step.level == .hobby ? Color.darkSquare : .lightSquare, in: UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12, style: .continuous))
+                        .zIndex(-1)
                 }
             }
         }
+        .frame(maxHeight: .infinity, alignment: .bottom)
     }
 }
 

@@ -127,7 +127,7 @@ enum IntroPage: Int, CaseIterable {
         case .board: "Mit einem Chessnut Board oder alternativ in der App."
         case .opponents: "Vom Anfänger bis zum Großmeister ist alles dabei."
         case .coach: "Er denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
-        case .together: "Am selben Tisch oder weit voneinander entfernt."
+        case .together: "Spielt am selben Tisch oder fordert euch aus der Ferne heraus."
         case .setup: "Alles lässt sich später ändern."
         }
     }
@@ -188,13 +188,7 @@ private struct SetupPage: View {
         ScrollView {
             // So eng, dass die dritte Fläche auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if typeSize.isAccessibilitySize { title }
-                    Text(IntroPage.setup.text).foregroundStyle(Color.inkMuted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Bündig mit dem Text der anderen Seiten.
-                .padding(.horizontal, 4)
+                if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading) }
                 VStack(spacing: 12) {
                     level
                     engine
@@ -216,9 +210,9 @@ private struct SetupPage: View {
         // Hier schwebt der Knopf oben rechts. Deckend wie die Leiste unten, sonst rollen Schalter und Texte unter ihm durch.
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.ground
-                .frame(height: IntroView.closeButtonHeight(typeSize))
+                .frame(height: typeSize.isAccessibilitySize ? IntroView.closeButtonHeight(typeSize) : 72)
                 // Neben dem Knopf statt darunter, so ist mehr von den Einstellungen zu sehen.
-                .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { title.padding(.leading, 20).padding(.trailing, 116).padding(.top, 4) } }
+                .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { heading.lineLimit(1).minimumScaleFactor(0.8).padding(.leading, 20).padding(.trailing, 116).padding(.top, 12) } }
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: 16)
                 }
@@ -226,8 +220,11 @@ private struct SetupPage: View {
         }
     }
 
-    private var title: some View {
-        Text(IntroPage.setup.title).font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(IntroPage.setup.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(IntroPage.setup.text).font(.subheadline).foregroundStyle(Color.inkMuted)
+        }
     }
 
     private var level: some View {
