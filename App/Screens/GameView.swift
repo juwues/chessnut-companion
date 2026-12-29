@@ -17,6 +17,7 @@ struct GameView: View {
     @State private var isCelebrating = false
     /// Titel in der Kopfleiste. Verschwindet er, behält er bis zuletzt seinen Text.
     @State private var shownTitle: String?
+    @State private var titleSwaps = 0
     /// Nach der Partie mit dem Coach vereinbart, gilt schon für die Revanche.
     @State private var nextOpponent: OpponentConfig?
     /// Ändert sich, wenn unter der Antwort des Nutzers die des Coachs steht.
@@ -222,15 +223,18 @@ struct GameView: View {
         // Nicht am Titel selbst: Nimmt iOS ihn aus der Leiste, erführe er dort nichts mehr.
         .onChange(of: showsTitle ? session.statusText : nil, initial: true) { old, new in
             guard let new else { return }
-            // War keiner zu sehen, gibt es keinen, der erst gehen müsste.
-            withAnimation(old == nil ? nil : .fade) { shownTitle = new }
+            // War keiner zu sehen, gibt es keinen, der erst gehen müsste. Dann bekommt dasselbe Feld nur einen neuen Text.
+            withAnimation(old == nil ? nil : .fade) {
+                shownTitle = new
+                if old != nil { titleSwaps += 1 }
+            }
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // Ganz leer nähme iOS das Feld aus der Leiste und spielte das Ausblenden erst nach, wenn wieder ein Titel kommt.
-                ZStack { Text(title).font(.headline).accessibilityIdentifier("status").id(title).transition(.swap) }
-                    .opacity(showsTitle ? 1 : 0)
-                    .animation(.fade, value: showsTitle)
+                ZStack { Text(title).font(.headline).accessibilityIdentifier("status").id(titleSwaps).transition(.swap) }
+                    // Nur die Deckkraft, sonst blendete der alte Text noch aus, während das Feld schon wieder erscheint.
+                    .animation(.fade) { $0.opacity(showsTitle ? 1 : 0) }
                     .accessibilityHidden(!showsTitle)
             }
             ToolbarItem(placement: .topBarTrailing) {
