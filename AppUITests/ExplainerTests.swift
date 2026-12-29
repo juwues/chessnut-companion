@@ -17,8 +17,8 @@ final class ExplainerTests: UITestCase {
     func testCardsForBoardAndClock() throws {
         let board = "So spielst du am Brett", clock = "Dein Gerät ist auch Schachuhr"
         let app = launch("-erklaeren")
-        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20) || app.buttons["Physisches Brett verbinden"].exists)
-        if !connectedBoard(app).exists { connectBoard(app) }
+        XCTAssertTrue(app.buttons["Physisches Brett verbinden"].waitForExistence(timeout: 20))
+        connectBoard(app)
         button(app, "Neue Partie").tap()
         let limit = button(app, "Bedenkzeit")
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
@@ -31,8 +31,10 @@ final class ExplainerTests: UITestCase {
         // Alles passt ohne Rollen auf das kleinste iPhone.
         let last = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Sperrbildschirm'")).firstMatch
         XCTAssertLessThan(last.frame.maxY, app.buttons["Verstanden"].frame.minY)
-        // Dahinter ist nichts antippbar.
-        XCTAssertFalse(app.buttons["Mehr"].isHittable)
+        // Dahinter ist nichts antippbar. XCUITest hält die Kopfleiste trotzdem für erreichbar, deshalb wirklich tippen.
+        app.buttons["Mehr"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertFalse(app.buttons["Große Schachuhr"].waitForExistence(timeout: 2))
+        XCTAssertTrue(card(app, board).exists)
         close(app, board)
         // Je Partie nur eine.
         XCTAssertFalse(card(app, clock).waitForExistence(timeout: 3))
