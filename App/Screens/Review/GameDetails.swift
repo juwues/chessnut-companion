@@ -2,6 +2,25 @@ import Analysis
 import PlaySession
 import SwiftUI
 
+/// Überschrift der Partiedetails: groß das Ergebnis, darunter der Gegner, dann leise, was dazu noch zu sagen ist.
+struct GameTitle: View {
+    var record: GameRecord
+    var detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(record.resultHeadline)
+                .font(.title.bold())
+                // Am Stück vorgelesen: „Verloren gegen den Computer“.
+                .accessibilityLabel(record.resultTitle)
+                .accessibilityAddTraits(.isHeader)
+            if let pairing = record.pairingText { Text(pairing).accessibilityHidden(true) }
+            if let detail { Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Technische Angaben zu einer Partie, am Ende ihrer Seite.
 struct GameDetails: View {
     var record: GameRecord
