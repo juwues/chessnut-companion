@@ -16,8 +16,8 @@ from shapely.ops import unary_union
 
 ASSETS = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Symbols"
 # Gedreht wie das gerenderte Brett, aber etwas mehr von oben, damit das Symbol so hoch wie breit wird.
-TURN, TILT = math.radians(32), math.radians(42)
-WEIGHTS = {"Regular": 0.29, "Semibold": 0.36}  # Rahmen in Feldern
+TURN, TILT = math.radians(32), math.radians(48)
+WEIGHTS = {"Regular": 0.36, "Semibold": 0.45}  # Rahmen in Feldern
 SCALES = {"S": (696, 0.79), "M": (1126, 1), "L": (1556, 1.28)}  # Grundlinie in Apples Vorlage, Größe
 COLUMNS = {"Regular": 1403, "Semibold": 1993}
 CAP_HEIGHT = 70.459
@@ -61,18 +61,20 @@ def physical_board(line):
     def place(x, y):
         return x * math.cos(TURN) + y * math.sin(TURN), (x * math.sin(TURN) - y * math.cos(TURN)) * math.sin(TILT)
 
-    # Nur die beiden dunklen Felder vorn. Mehr wird bei 20 Punkt Größe zu Krümeln zwischen den Figuren.
-    fields = [Polygon([place(x, y), place(x + 1, y), place(x + 1, y + 1), place(x, y + 1)]) for x, y in ((-.5, -1.5), (.5, -.5))]
-    result = unary_union([frame(1.84, line, .45, place), *fields])
-    for piece, height, x, y in ((king(), 2.55, -.7, -.4), (pawn(), 1.9, .88, -.2)):
+    # Hinter den Figuren bleiben die Felder leer, dort wären sie bei 20 Punkt Größe nur noch Krümel.
+    dark = [(x, y) for x in range(4) for y in range(4) if (x + y) % 2 == 1 and (x, y) not in ((0, 3), (2, 3))]
+    fields = [Polygon([place(x - 2, y - 2), place(x - 1, y - 2), place(x - 1, y - 1), place(x - 2, y - 1)]) for x, y in dark]
+    result = unary_union([frame(2.36, line, .5, place), *fields])
+    # Die Figuren stehen klein am hinteren Rand, damit das Brett zu sehen bleibt.
+    for piece, height, x, y in ((king(), 2, -.6, -1.2), (pawn(), 1.5, .85, -1.1)):
         piece = affinity.translate(scaled(piece, height), x, y)
-        result = without_slivers(soften(result.difference(piece.buffer(.25)), .05), .12).union(piece)
+        result = without_slivers(soften(result.difference(piece.buffer(.24)), .05), .12).union(piece)
     return result, 102
 
 
 def screen_board(line):
     fields = [box(x - 2, y - 2, x - 1, y - 1) for x in range(4) for y in range(4) if (x + y) % 2 == 0]
-    return soften(unary_union([frame(2.36, line * 1.2, .7), *fields]), .015), 90
+    return soften(unary_union([frame(2.36, line, .7), *fields]), .015), 90
 
 
 def symbol(draw):
