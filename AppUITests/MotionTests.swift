@@ -51,7 +51,7 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, Brett drehen, aufgeben, Revanche.
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, Brett hin und zurück drehen, aufgeben, Revanche.
     func testGameMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")
         button(app, "Weiterspielen").tap()
@@ -72,9 +72,11 @@ final class MotionTests: UITestCase {
         sleep(2)
         button(app, "Schließen").tap()
         sleep(2)
-        button(app, "Mehr").tap()
-        button(app, "Brett drehen").tap()
-        sleep(2)
+        for _ in 0..<2 {
+            button(app, "Mehr").tap()
+            button(app, "Brett drehen").tap()
+            sleep(2)
+        }
         button(app, "Mehr").tap()
         button(app, "Aufgeben").tap()
         app.alerts.buttons["Aufgeben"].tap()

@@ -296,15 +296,17 @@ private struct TurnsWithSide: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let degrees: Double = bottom == .white ? 0 : 180
         content
             .environment(\.isBoardTurned, true)
-            // Nur die Drehung läuft auf dieser Kurve, die Figuren ziehen auf ihrer eigenen.
-            .animation(reduceMotion ? nil : .turnOver) { $0.modifier(Turning(degrees: bottom == .white ? 0 : 180)) }
+            .modifier(BoardAngle(degrees: degrees))
+            .modifier(TurnEffect(degrees: degrees))
+            .animation(reduceMotion ? nil : .turnOver, value: bottom)
     }
 }
 
 /// Der Winkel geht über die Umgebung weiter, damit Figuren, Licht und Schatten in jedem Moment aufrecht bleiben.
-private struct Turning: ViewModifier, Animatable {
+private struct BoardAngle: ViewModifier, Animatable {
     var degrees: Double
 
     nonisolated var animatableData: Double {
@@ -312,13 +314,24 @@ private struct Turning: ViewModifier, Animatable {
         set { degrees = newValue }
     }
 
-    func body(content: Content) -> some View {
-        let angle = Angle.degrees(degrees), rest = 1 - abs(sin(angle.radians))
-        content
-            .environment(\.boardAngle, angle)
-            .rotationEffect(angle)
-            // Übereck wäre es breiter als der Bildschirm.
-            .scaleEffect(1 - 0.3 * (1 - rest * rest))
+    func body(content: Content) -> some View { content.environment(\.boardAngle, .degrees(degrees)) }
+}
+
+/// Neben `BoardAngle` statt darin: Eine Drehung in dessen Inhalt liefe dem Winkel der Figuren hinterher.
+private struct TurnEffect: GeometryEffect {
+    var degrees: Double
+
+    var animatableData: Double {
+        get { degrees }
+        set { degrees = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let angle = Angle.degrees(degrees).radians, rest = 1 - abs(sin(angle))
+        // Übereck wäre es breiter als der Bildschirm.
+        let scale = 1 - 0.3 * (1 - rest * rest)
+        return ProjectionTransform(CGAffineTransform(translationX: size.width / 2, y: size.height / 2)
+            .rotated(by: angle).scaledBy(x: scale, y: scale).translatedBy(x: -size.width / 2, y: -size.height / 2))
     }
 }
 
