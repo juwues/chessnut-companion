@@ -19,6 +19,8 @@ final class GameCoach {
     private(set) var hintFailed = false
     /// Der Zug, den der Coach gerade empfiehlt.
     @ObservationIgnored var onAdvice: ((ChessMove?) -> Void)?
+    /// Zu dieser Stellung hat er gerade etwas gesagt, auf Wunsch oder von selbst.
+    @ObservationIgnored var onHelp: ((CoachTalk, ChessGame) -> Void)?
 
     private let analyzer: any PositionAnalyzer
     /// Hilft nur dort nach, wo `LocalCoach` nichts Konkretes weiß.
@@ -54,6 +56,7 @@ final class GameCoach {
             // Die Frage ist sofort da. Während der Spieler darüber nachdenkt, entsteht der Rest.
             self?.talk?.upcoming = [local.set.question, local.set.idea, local.set.solution]
             self?.talk?.reveal()
+            if let self, let talk = self.talk { self.onHelp?(talk, game) }
             guard !local.isConcrete, let model = self?.model else { return }
             self?.isRefining = true
             do {
@@ -180,12 +183,14 @@ final class GameCoach {
         mistake = found
         talk = CoachTalk(kind: .mistake, side: found.facts.side, ply: game.moves.count, teaser: found.talk.teaser, isOpen: false, messages: [],
                          isWaiting: false, upcoming: [found.talk.problem, found.talk.better])
+        if let talk { onHelp?(talk, game) }
     }
 
-    /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg.
-    func comment(from before: ChessGame, to after: ChessGame) {
+    /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg,
+    /// ebenso, wenn sie nach der Suche nicht mehr gewünscht ist.
+    func comment(from before: ChessGame, to after: ChessGame, isWanted: @escaping @MainActor () -> Bool) {
         talking = Task { [weak self] in
-            guard let mistake = await self?.findMistake(from: before, to: after), !Task.isCancelled else { return }
+            guard let mistake = await self?.findMistake(from: before, to: after), !Task.isCancelled, isWanted() else { return }
             self?.announce(mistake, in: after)
         }
     }

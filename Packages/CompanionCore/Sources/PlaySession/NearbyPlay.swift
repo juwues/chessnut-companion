@@ -231,7 +231,7 @@ public final class NearbyPlay: RemotePlay {
                 game.undo(game.sideToMove == answerer ? 1 : 2)
                 takebacks += 1
             case .rematch:
-                let next = NearbyInvitation(hostSide: side.opposite)
+                let next = NearbyInvitation(hostSide: side.opposite, help: invitation.help, helpLimit: invitation.helpLimit)
                 send(.next(next))
                 onRematch?(next)
                 return
