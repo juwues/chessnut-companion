@@ -1,0 +1,385 @@
+import Analysis
+import ChessDomain
+import Coach
+import EngineKit
+import Foundation
+import Testing
+@testable import PlaySession
+
+/// Bewertet nach Stellung, damit auch gedachte Züge eine Antwort bekommen. Die Werte stammen von Stockfish; Unbekanntes gilt als ausgeglichen.
+private struct PositionBook: PositionAnalyzer {
+    var lines: [String: [EngineLine]]
+
+    static func key(_ game: ChessGame) -> String { game.fen.split(separator: " ").prefix(2).joined(separator: " ") }
+
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        var game = try #require(ChessGame(fen: position.startFEN))
+        for move in position.moves { try game.play(#require(ChessMove(uci: move))) }
+        return PositionEvaluation(lines: lines[Self.key(game)] ?? [EngineLine(score: .centipawns(0), pv: [], depth: 1)])
+    }
+}
+
+/// Zieht erst, wenn der Test es will.
+private actor Opponent: MoveProvider {
+    private var reply: String?
+    func answer(_ move: String) { reply = move }
+    func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove {
+        while reply == nil { try await Task.sleep(for: .milliseconds(5)) }
+        defer { reply = nil }
+        return try #require(reply.flatMap(ChessMove.init(uci:)))
+    }
+}
+
+private struct Writer: ConversationWriter {
+    var delay: Duration = .zero
+    var error: CoachError?
+    func script(for situation: TalkSituation) async throws -> ConversationScript {
+        try await Task.sleep(for: delay)
+        if let error { throw error }
+        let board = situation.facts.after.placement
+        return ConversationScript(problem: CoachAnswer(CoachMessage(text: "Ursache vom Modell."), on: board),
+                                  answers: [.better: CoachAnswer(CoachMessage(text: "Besser vom Modell."), on: board)])
+    }
+}
+
+private func line(_ score: Score, _ pv: String) -> EngineLine { EngineLine(score: score, pv: pv.split(separator: " ").map(String.init), depth: 10) }
+
+private struct Setup {
+    var start = ChessGame.standardFEN
+    var moves: String
+    var script: [String: [EngineLine]] = [:]
+
+    func book() throws -> PositionBook {
+        var lines: [String: [EngineLine]] = [:]
+        for (moves, answer) in script {
+            var game = try #require(ChessGame(fen: start))
+            for move in moves.split(separator: " ") {
+                // „-“ heißt: die Seite setzt aus.
+                game = move == "-" ? try #require(LocalCoach.flipped(game)) : game
+                if move != "-" { try game.play(#require(ChessMove(uci: String(move)))) }
+            }
+            lines[PositionBook.key(game)] = answer
+        }
+        return PositionBook(lines: lines)
+    }
+}
+
+/// 2. Dg4 stellt die Dame ein.
+private let queen = Setup(moves: "e2e4 d7d5", script: [
+    "e2e4 d7d5": [line(.centipawns(67), "e4d5 g8f6 g1f3 f6d5"), line(.centipawns(60), "b1c3 d5d4 c3e2"), line(.centipawns(-17), "e4e5 c7c5")],
+    "e2e4 d7d5 d1g4": [line(.centipawns(717), "c8g4 f2f3 g4h5")],
+    "e2e4 d7d5 g2g4": [line(.centipawns(300), "d5e4 h2h3")],
+    "e2e4 d7d5 e4d5 d8d5": [line(.centipawns(76), "b1c3 d5a5")],
+    "e2e4 d7d5 d1g4 a7a6": [line(.centipawns(-72), "g4g3 d5e4")],
+    "e2e4 d7d5 d1g4 a7a6 -": [line(.centipawns(700), "c8g4 f2f3")],
+    "e2e4 d7d5 d1g4 e7e6": [line(.centipawns(40), "g4g3 d5e4")],
+    "e2e4 d7d5 d1g4 e7e6 -": [line(.centipawns(10), "g8f6 g4g3")],
+    "e2e4 d7d5 d1g4 c8g4": [line(.centipawns(-742), "h2h3 g4h5")],
+])
+
+/// Dame schlägt e8 sieht nach Damenverlust aus. Wer zurückschlägt, wird matt.
+private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - - 0 1", moves: "", script: [
+    "": [line(.centipawns(516), "e2e8 b6d7 e8e7 d7e5"), line(.centipawns(330), "e2f1 e8b8 f1b5")],
+    "e2b5": [line(.centipawns(507), "e8e1 g1h2 e1e6 b3b4")],
+    "e2e8 f8e8": [line(.mate(1), "e1e8")],
+    "e2e8 b6d5": [line(.centipawns(589), "e8b5 d5f6 b3b4 h7h6")],
+])
+
+@MainActor private func eventually(_ what: String, _ condition: () async -> Bool) async {
+    for _ in 0..<400 {
+        if await condition() { return }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    Issue.record("Zeit abgelaufen: \(what)")
+}
+
+@MainActor private final class Play {
+    let session: GameSession
+    private let opponent = Opponent()
+    private let pause: Duration = .milliseconds(60)
+
+    init(_ setup: Setup, isTwoPlayer: Bool = false, nudgePatience: Duration = .seconds(60), writer: Writer? = nil) throws {
+        let record = GameRecord(opponent: isTwoPlayer ? nil : .maia(.small, elo: 1500), playerSide: .white, startFEN: setup.start,
+                                moves: setup.moves.split(separator: " ").compactMap { ChessMove(uci: String($0)) })
+        session = try GameSession(record: record, opponent: opponent, analyzer: setup.book(), isLiveCoachOn: { _, _ in true },
+                                  nudgePatience: nudgePatience, writer: writer)
+        session.start()
+    }
+
+    var said: [String] { session.talk?.messages.map(\.text) ?? [] }
+    var questions: [String] { session.talk?.questions.map(\.text) ?? [] }
+    var remarks: [String] { session.remark?.messages.map(\.text) ?? [] }
+
+    func move(_ uci: String) { #expect(session.play(ChessMove(uci: uci)!), "\(uci)") }
+    func blunder(_ uci: String) async {
+        move(uci)
+        await eventually("Meldung") { self.session.talk?.kind == .mistake }
+    }
+    func reply(_ uci: String) async {
+        let count = session.game.moves.count
+        await opponent.answer(uci)
+        await eventually("Gegenzug \(uci)") { self.session.game.moves.count == count + 1 }
+    }
+    func remark(_ count: Int) async { await eventually("Bemerkung \(count)") { self.remarks.count == count } }
+    /// Zeit, in der eine unerwünschte Bemerkung auftauchen würde.
+    func settle() async { try? await Task.sleep(for: pause) }
+}
+
+@MainActor @Suite struct CoachConversationTests {
+    // MARK: - Verläufe
+
+    @Test func better1_confirmsTheBestMoveAndRoundsOff() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        #expect(play.questions == ["Was wäre besser?"], "Die Ursache sagt schon, wie die Dame verloren geht")
+        play.session.ask(.better)
+        #expect(play.said.count == 2)
+        play.session.takeBack()
+        #expect(play.session.remark == nil)
+        play.move("e4d5")
+        await play.remark(1)
+        #expect(play.remarks == ["Genau. So verlierst du deine Dame nicht."])
+        #expect(play.session.phase == .opponentThinking, "Die Partie wartet nicht")
+        await play.reply("d8d5")
+        await play.remark(2)
+        #expect(play.remarks.last == "Hol als Nächstes eine weitere Figur ins Spiel.")
+        play.move("b1c3")
+        #expect(play.session.remark == nil)
+        await play.reply("d5a5")
+        await play.settle()
+        #expect(play.session.remark == nil, "Je Meldung nur einmal")
+    }
+
+    @Test func findingItAloneIsPraised() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        play.session.takeBack()
+        play.move("e4d5")
+        await play.remark(1)
+        #expect(play.remarks == ["Stark, den hast du selbst gefunden. So verlierst du deine Dame nicht."])
+    }
+
+    @Test func better2_anotherGoodMoveIsNoSecondChoice() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        play.session.ask(.better)
+        play.session.takeBack()
+        play.move("b1c3")
+        await play.remark(1)
+        #expect(play.remarks == ["Das ist genauso gut. So verlierst du deine Dame nicht."])
+    }
+
+    @Test func better3_anotherMistakeIsANewMessage() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        play.session.takeBack()
+        await play.blunder("g2g4")
+        #expect(play.session.talk?.isOpen == false)
+        #expect(play.session.remark == nil)
+        #expect(play.session.phase == .coachInterrupts)
+    }
+
+    @Test func better4_showsWhatWasMeantWhenPunished() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        play.session.closeTalk()
+        #expect(play.session.remark == nil)
+        await play.reply("c8g4")
+        await play.remark(1)
+        #expect(play.remarks == ["Deine Dame ist weg."])
+    }
+
+    @Test func replayingTheSameMoveCountsAsInsisting() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        play.session.takeBack()
+        play.move("d1g4")
+        await play.reply("c8g4")
+        await play.remark(1)
+        #expect(play.session.talk == nil)
+        #expect(play.remarks == ["Deine Dame ist weg."])
+    }
+
+    @Test(arguments: [("a7a6", "Dein Gegner hat das übersehen. Pass aber weiter auf deine Dame auf."),
+                      ("e7e6", "Dein Gegner hat das übersehen, die Gefahr ist vorbei."),
+                      ("e7e5", "Dein Gegner hat das übersehen. Ganz vorbei ist die Gefahr aber nicht.")])
+    func better5_tellsWhetherTheDangerRemains(reply: String, expected: String) async throws {
+        var setup = queen
+        // Nach e5 droht nichts Benennbares, der Gegner stünde ohne Gegenwehr aber viel besser.
+        setup.script["e2e4 d7d5 d1g4 e7e5 -"] = [line(.centipawns(400), "h7h5 g4g3")]
+        // Nach e6 ist der Weg des Läufers erst recht offen; hier zählt nur, was die Engine als Drohung meldet.
+        setup.script["e2e4 d7d5 d1g4 \(reply)"] = [line(.centipawns(0), "a2a3 d5e4")]
+        let play = try Play(setup)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        play.session.closeTalk()
+        await play.reply(reply)
+        await play.remark(1)
+        #expect(play.remarks == [expected])
+    }
+
+    @Test func better6_unopenedMeansSilence() async throws {
+        let ignored = try Play(queen, nudgePatience: .milliseconds(20))
+        await ignored.blunder("d1g4")
+        await ignored.reply("c8g4")
+        await ignored.settle()
+        #expect(ignored.session.remark == nil)
+
+        let dismissed = try Play(queen)
+        await dismissed.blunder("d1g4")
+        dismissed.session.closeTalk()
+        await dismissed.reply("a7a6")
+        await dismissed.settle()
+        #expect(dismissed.session.remark == nil)
+
+        let undone = try Play(queen)
+        await undone.blunder("d1g4")
+        undone.session.takeBack()
+        undone.move("e4d5")
+        await undone.reply("d8d5")
+        await undone.settle()
+        #expect(undone.session.remark == nil)
+    }
+
+    @Test func better7_twoPlayersGetAConfirmationWithoutAPlan() async throws {
+        let play = try Play(backRank, isTwoPlayer: true)
+        await play.blunder("e2b5")
+        play.session.openTalk()
+        #expect(play.questions == ["Was wäre besser?"])
+        play.session.ask(.better)
+        await play.settle()
+        #expect(play.questions.isEmpty, "Der andere liest mit")
+        play.session.takeBack()
+        play.move("e2e8")
+        await play.remark(1)
+        #expect(play.remarks.first?.hasPrefix("Genau.") == true)
+        play.move("b6d5")
+        await play.settle()
+        #expect(play.session.remark == nil)
+    }
+
+    @Test func better8_answersTheDoubtAndExplainsTheReply() async throws {
+        let play = try Play(backRank)
+        await play.blunder("e2b5")
+        play.session.openTalk()
+        play.session.ask(.better)
+        await eventually("Einwand") { !play.questions.isEmpty }
+        #expect(play.questions == ["Und wenn er zurückschlägt?"], "Keine andere Frage steht kurz davor da")
+        play.session.ask(.objection)
+        #expect(play.said.last == "Deine Dame ist dann weg. Dafür kannst du mit deinem Turm den Turm auf e8 schlagen.\n\nDas ist matt.")
+        #expect(play.session.talk?.turns.last?.question?.text == "Und wenn er zurückschlägt?")
+        // Auf dem Brett steht, wovon die Antwort handelt.
+        #expect(play.session.coachBoard?.placement[Square("e8")!] == Piece(.black, .rook))
+        #expect(play.session.coachBoard?.placement.pieces.contains { $0.piece == Piece(.white, .queen) } == false)
+        #expect(play.questions == ["Und wenn er nicht zurückschlägt?"])
+        play.session.ask(.continuation)
+        #expect(play.questions.isEmpty)
+        #expect(Set(play.said).count == play.said.count)
+
+        play.session.takeBack()
+        play.move("e2e8")
+        await play.remark(1)
+        await play.reply("b6d5")
+        await play.remark(2)
+        #expect(play.remarks.last == "Er hat nicht zurückgeschlagen, sonst wäre er jetzt matt. Kümmere dich jetzt um deine Dame.")
+    }
+
+    @Test func better8_pointsAtTheMateAfterTheCapture() async throws {
+        let play = try Play(backRank)
+        await play.blunder("e2b5")
+        play.session.openTalk()
+        play.session.ask(.better)
+        await eventually("Einwand") { !play.questions.isEmpty }
+        play.session.takeBack()
+        play.move("e2e8")
+        await play.reply("f8e8")
+        await play.remark(2)
+        #expect(play.remarks.last == "Er hat zurückgeschlagen. Jetzt kannst du matt setzen.")
+    }
+
+    // MARK: - Ränder
+
+    @Test func aHintInBetweenEndsTheConversation() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        play.session.takeBack()
+        play.session.requestHint()
+        await eventually("Tipp") { play.session.talk?.messages.isEmpty == false }
+        play.move("e4d5")
+        await play.reply("d8d5")
+        await play.settle()
+        #expect(play.session.remark == nil)
+    }
+
+    /// Wer die Meldung erst nach dem Gegenzug öffnet, fragt nicht mehr, was der Gegner tun könnte.
+    @Test func lateReadersGetNoOutdatedQuestion() async throws {
+        let play = try Play(queen, nudgePatience: .milliseconds(20))
+        await play.blunder("g2g4")
+        await play.reply("d5e4")
+        play.session.openTalk()
+        #expect(play.questions == ["Was wäre besser?"])
+        play.session.closeTalk()
+        await play.settle()
+        #expect(play.session.remark == nil)
+    }
+
+    @Test func remarksAreReadAloud() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        play.session.takeBack()
+        play.move("e4d5")
+        await play.remark(1)
+        #expect(play.session.narration.coach == play.remarks)
+    }
+
+    // MARK: - Texte vom Modell
+
+    @Test func aWriterReplacesTheTexts() async throws {
+        let play = try Play(queen, writer: Writer())
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        await eventually("Text") { !play.said.isEmpty }
+        #expect(play.said == ["Ursache vom Modell."])
+        play.session.ask(.better)
+        #expect(play.said.last == "Besser vom Modell.")
+    }
+
+    @Test func anOpenedMessageWaitsForTheWriter() async throws {
+        let play = try Play(queen, writer: Writer(delay: .milliseconds(80)))
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        #expect(play.said.isEmpty && play.session.talk?.isWaiting == true)
+        await eventually("Text") { play.said == ["Ursache vom Modell."] }
+        #expect(play.session.talk?.isWaiting == false)
+        #expect(play.questions == ["Was wäre besser?"])
+    }
+
+    @Test func aFailingWriterFallsBack() async throws {
+        let play = try Play(queen, writer: Writer(error: .offline))
+        await play.blunder("d1g4")
+        play.session.openTalk()
+        await eventually("Text") { !play.said.isEmpty }
+        #expect(play.said == ["Deine Dame steht dort ungedeckt. Dein Gegner kann sie mit dem Läufer schlagen."])
+        #expect(play.session.talk?.outage == .offline)
+    }
+
+    /// Höchstens 2 Sekunden, auch wenn das Modell nie antwortet.
+    @Test func aSlowWriterIsNotAwaited() async throws {
+        let play = try Play(queen, writer: Writer(delay: .seconds(60)))
+        await play.blunder("d1g4")
+        let start = ContinuousClock.now
+        play.session.openTalk()
+        try await Task.sleep(for: .milliseconds(1900))
+        await eventually("Text") { !play.said.isEmpty }
+        #expect(ContinuousClock.now - start < .milliseconds(3500))
+        #expect(play.questions == ["Was wäre besser?"])
+    }
+}

@@ -38,6 +38,8 @@ public final class GameSession: Identifiable {
     /// Von Hand angehalten. Der nächste Zug lässt die Uhr weiterlaufen.
     public private(set) var isClockHeld = false
     public var talk: CoachTalk? { coach?.talk }
+    /// Was der Coach nach dem Gespräch noch sagt, während die Partie weiterläuft.
+    public var remark: CoachRemark? { coach?.remark }
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public var hintFailed: Bool { coach?.hintFailed ?? false }
 
@@ -86,9 +88,11 @@ public final class GameSession: Identifiable {
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
     /// `remote`: Verbindung zum Gegner am anderen Gerät. Computerhilfe gibt es dort nicht, deshalb bleiben `analyzer` und `coach` dann ungenutzt.
     /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
+    /// `writer`: schreibt das Gespräch zu einem schwachen Zug anstelle von `LocalCoach`.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false }, board: BoardHub? = nil,
                 remote: (any RemotePlay)? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
+                writer: (any ConversationWriter)? = nil,
                 onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         self.record = record
         id = record.id
@@ -96,7 +100,7 @@ public final class GameSession: Identifiable {
         clock = record.clock ?? GameClock()
         self.opponent = opponent
         self.remote = remote
-        self.coach = record.mode.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience) } : nil
+        self.coach = record.mode.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience, writer: writer) } : nil
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
         self.board = board
@@ -158,7 +162,7 @@ public final class GameSession: Identifiable {
         checkTime()
         let before = game
         guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
-        coach?.end()
+        coach?.played(from: before)
         if let remote { remote.send(move, ply: before.moves.count) } else { finishClockMove() }
         changed(since: before)
         return true
@@ -170,7 +174,7 @@ public final class GameSession: Identifiable {
         thinking?.cancel()
         // Bis wieder ein Mensch am Zug ist: zu zweit ein Halbzug, gegen den Computer auch dessen Antwort.
         repeat { game.undo() } while !record.isHuman(game.sideToMove)
-        coach?.end()
+        coach?.tookBack(to: game)
         changed()
     }
 
@@ -325,6 +329,9 @@ public final class GameSession: Identifiable {
 
     public func showNext() { coach?.showNext() }
 
+    /// Stellt eine der Fragen aus `talk.questions`.
+    public func ask(_ question: TalkQuestion) { coach?.ask(question) }
+
     /// Öffnet die Meldung des Live-Coachs. Der Gegner wartet, bis sie geschlossen ist.
     public func openTalk() {
         guard let talk, !talk.isOpen else { return }
@@ -336,7 +343,7 @@ public final class GameSession: Identifiable {
     }
 
     public func closeTalk() {
-        coach?.end()
+        coach?.close(in: game)
         if phase == .coachInterrupts { letOpponentMove() }
     }
 
@@ -349,7 +356,7 @@ public final class GameSession: Identifiable {
         // iOS lässt der App im Hintergrund nur ein paar Sekunden, und darin muss auch der Gegner noch ziehen.
         let patience = isInBackground ? min(nudgePatience, .seconds(3)) : nudgePatience
         opponentPause = now..<now + patience
-        coach?.announce(mistake, in: game)
+        coach?.announce(mistake, in: game, isShared: false)
         // Wer nicht reagiert, spielt einfach weiter.
         thinking = Task { [weak self] in
             try? await Task.sleep(for: patience)
@@ -393,6 +400,7 @@ public final class GameSession: Identifiable {
             if isLiveCoachOn(record, game.sideToMove) { coach?.prepare(game) }
             // Zu zweit hält der Coach niemanden auf.
             if let before, isLiveCoachOn(record, before.sideToMove) { coach?.comment(from: before, to: game) }
+            if mode == .computer, isLiveCoachOn(record, game.sideToMove) { coach?.opponentPlayed(in: game) }
             return
         }
         phase = .opponentThinking
@@ -402,7 +410,7 @@ public final class GameSession: Identifiable {
         let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
         guard let before, isLiveCoachOn(record, before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
         thinking = Task { [weak self, coach, game] in
-            let mistake = await coach?.findMistake(from: before, to: game)
+            let mistake = await coach?.check(from: before, to: game)
             guard !Task.isCancelled, let self else { return }
             if let mistake { self.interrupt(with: mistake) } else { self.letOpponentMove(notBefore: earliest) }
         }
