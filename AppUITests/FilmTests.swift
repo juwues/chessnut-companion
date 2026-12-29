@@ -40,14 +40,14 @@ final class FilmTests: UITestCase {
         XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 180))
         checkFitsWithoutScrolling(app)
         shoot("teilen-online")
-        // Angehalten bleibt der Film auf dem Schlussbild stehen, das der Schalter zeigt.
+        // Umlegen lässt sich nur der Schalter selbst, ein Tipp auf die Mitte der Zeile geht daneben. Angehalten bleibt der Film auf dem Schlussbild stehen, das der Schalter zeigt.
         button(app, "Film der Partie").tap()
-        app.switches["Name des Gegners"].tap()
+        app.switches["Name des Gegners"].switches.firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Film der Partie' AND label CONTAINS 'gegen anna_b'")).firstMatch.waitForExistence(timeout: 5))
         sleep(3)
         shoot("teilen-online-name")
         // Ohne Zahlen ist die Fläche unter dem Ergebnis niedriger. Das neue Video zeigt, dass alles neu gebaut ist.
-        app.switches["Genauigkeit und Fehler"].tap()
+        app.switches["Genauigkeit und Fehler"].switches.firstMatch.tap()
         sleep(3)
         shoot("teilen-online-ohne-zahlen")
         XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 180))
