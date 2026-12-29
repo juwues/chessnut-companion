@@ -141,6 +141,7 @@ struct GameView: View {
     private var sizing: BoardSizing {
         if session.isEnded { return .over }
         if model.isAtBoard { return .atBoard }
+        if isTalkOpen { return .talking }
         return session.talk != nil || remoteHeight > 0 ? .sharing : .playing
     }
 
