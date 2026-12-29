@@ -1,0 +1,207 @@
+# Oberfläche im Einzelnen
+
+Ein Nachschlagewerk: Lies nur den Abschnitt zu dem, woran du arbeitest. Die Regeln dahinter stehen in [DESIGN.md](DESIGN.md). Was sich aus ihnen oder aus dem Code ergibt, gehört nicht hierher, nur Entscheidungen, die man beidem nicht ansieht. Ändert sich ein Bildschirm, ändert sich sein Abschnitt mit.
+
+## Bausteine
+
+Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hell zusätzlich `-hell`.
+
+| Zweck | Baustein |
+| --- | --- |
+| Start einer Partie, Einstieg in etwas Großes | `MainBar`. Sein Zeichen sagt, was passiert: Das Dreieck startet, die Person meldet an, die Lupe wertet aus |
+| Wichtigste Aktion / weitere Aktion, volle Breite | `.buttonStyle(.primary)` / `.secondary` |
+| Kleine Aktion als Pill / Nebensache als reiner Text | `.buttonStyle(.compact)` / `.quiet` |
+| Ein und aus | `Toggle`, Stil gilt überall |
+| Regler | `Slider` mit `.tint(Color.active)` |
+| Eine von wenigen Möglichkeiten | `SegmentedChoice`, bei Weiß oder Schwarz mit dem König davor, mit Bild `ChoiceTile` |
+| Inhalt gruppieren | `.panel()`, eigene tippbare Flächen `.outlined()` |
+| Selten geänderte Werte untereinander | `OptionList` mit `ChoiceRow` (Menü) und `ToggleRow` |
+| Person zur Wahl | `PersonTile` |
+| Technische Angaben am Ende | `DetailSection`, eine Zeile mit Erklärung dahinter in Grün mit Info-Zeichen |
+| Art und Herkunft einer Partie | `GameMark` |
+| Zug | `MoveLabel` (beim Schlagen liegt die schlagende Figur vorn, die geschlagene versetzt dahinter), im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
+| Brett verbinden | `ConnectBoardButton`, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
+| Physisches Brett ist gerade verbunden | `ConnectedLabel`, im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |
+| Schachbrett, immer im Holzrahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()` |
+| Physisches Brett als Gegenstand auf dem Tisch | `TableBoard`, Bilder aus `scripts/table-board.py` |
+| Brett als Symbol, einfarbig neben SF Symbols | `Image(.physicalBoard)` für das auf dem Tisch, `Image(.screenBoard)` für das auf dem Bildschirm, beide aus `scripts/board-symbols.py` |
+| Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
+| Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, andere Aktionen `.compact` mit `.onUserSide()` |
+| Werkzeug während der Partie | `ToolButton`, mit Auswahl `ToolMenu` |
+| Was am echten Brett zu tun ist, auf Armlänge lesbar, und nach jeder Partie das Ergebnis | `BoardHeadline` |
+| Etwas geht gleich von selbst weiter | `CountdownRing` um den Knopf, der es sofort auslöst |
+| Hier steht noch nichts | `EmptyNotice`: der Coach, ein Satz von ihm und die Aktion, die das ändert |
+| Text und Hauptaktion eines Fensters | `WindowMessage`, `.windowAction()` |
+| Fenster schließen, auch wenn dabei etwas abgebrochen wird | `CloseButton`, das runde X oben links |
+| Seite, unter der nicht der Bildschirm davor liegt, etwa die Partiedetails gleich nach der Partie | `CloseButton` zur Startseite an der Stelle von „Zurück“ |
+| Bild oben in einem Fenster, das sonst nur Text zeigte | `CoachedBoardPicture` für Partien von Plattformen, `DevicePairPicture` für alles zwischen zwei Geräten |
+| Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
+| Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
+| Einen Schritt zurück („Voriger“, „Voriges“) und die Hauptaktion in der Auswertung | `StepBar` |
+
+## Brett und Platz
+
+- **Ohne echtes Brett** hat das Brett in der Partie volle Breite, nichts liegt darüber.
+- **Mit echtem Brett** liegt das iPhone daneben: Groß steht, was zu tun ist oder wer dran ist, das Brett auf dem Bildschirm wird kleiner.
+- **Im Gespräch mit dem Coach** zählt die Erklärung: Der Text liegt auf einer Karte, die sich über das Brett ziehen lässt.
+- **In der vollständigen Analyse** rollt die ganze Seite. Das Brett wird dabei kleiner und bleibt oben stehen, damit der Zug zu sehen bleibt.
+- Das Brett wird verdeckt statt beschnitten, rückt so weit, dass der Zug zu sehen bleibt, und wird erst kleiner, wenn das nicht reicht.
+
+## Maße
+
+Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben keinen Rand, wie die Abschnitte in den Einstellungen. Das Glas der Kopfleiste kommt vom System. Zwischen Titel und Satz stehen 4, bis zum Brett darunter 24.
+
+
+Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Gesperrte Knöpfe sind flach mit leiser Schrift statt durchscheinend.
+
+Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführung `#2E4634` nach `#3A5841`, Grund des Coachs aus hellem Holz `#E2C79A`, Brettfelder `#E9E4D4` und `#7A9270`. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
+
+## Wörter und Zeichen
+
+- Feste Wörter: importieren, ansagen, besprechen, übergeben, Schachuhr, Mitspielende, Gerät (nicht „iPhone“).
+- Das Schachbrett auf dem Tisch heißt beim ersten Mal „Physisches Brett“. Steht es schon im Titel oder in der Überschrift darüber, genügt „Brett“, auch auf Knöpfen („Brett verbinden“).
+- Auch im Bild unterscheiden sie sich: Das Brett auf dem Tisch steht schräg in 3D und trägt Figuren, das auf dem Bildschirm liegt flach, auch als Symbol.
+- Eine Erklärung steht als Untertitel bei dem, was sie erklärt: ein Satz, was es ist, mit dem wichtigsten Nutzen. Begriffe, die es nur hier gibt (Live-Coach), haben sie immer dabei. Nur Zustimmung und Kosten dürfen länger sein.
+- Was sich in jeder Zeile einer Liste wiederholt, wie Art oder Herkunft, zeigt ein Zeichen vorn. Worte bleiben für das, was eine Zeile von der nächsten unterscheidet.
+- Ein Häkchen sagt, dass etwas einmal geklappt hat. Was sich jederzeit ändern kann, zeigt ein Punkt neben dem Text.
+
+## Coach
+
+### Figur
+
+Ein Springer mit Gesicht in vier Stimmungen (ruhig, denkt, freut sich, besorgt), als Avatar auf rundem Grund aus hellem Holz. Der Kreis schneidet ihn unten ab, oben ragt nur das Ohr heraus und zeigt die Stimmung mit: gespitzt oder angelegt. Neben jeder Sprechblase ist er gleich groß (44), nur wo er im Mittelpunkt steht, größer (72), und am größten (104), wo er sich in seinen Einstellungen vorstellt. Sie erscheint nur, wo der Coach etwas sagt, und nimmt nie dem Brett oder der Bedienung den Platz.
+
+### Gespräch
+
+Wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Er schreibt nicht, sondern tippt kurze, feste Fragen an, höchstens drei auf einmal und nur solche, die zum Zug passen. Die Fragen stehen in einer einzigen Reihe, die sich seitlich rollen lässt. Sie beginnt rechts mit der wichtigsten; die nächste ist links angeschnitten zu sehen. Nur bei sehr großer Schrift stehen sie untereinander. Was keine Frage ist („Ab hier weiterspielen“), steht darunter. Eine angetippte Frage wird über der Reihe zur eigenen Nachricht, die Antwort erscheint direkt darunter, die übrigen Fragen bleiben in der Reihe. Sagt der Coach, dass etwas besser gewesen wäre, sagt er auch, was es gebracht hätte; Wörter aus der Analyse wie „genauer“ gehören nicht in seine Sätze. Wo der Nutzer zieht, in der Partie und beim Suchen des besseren Zugs, bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
+
+### Sätze
+
+Erst warum, dann was zu tun ist. Ein Gedanke je Satz, höchstens zwei Sätze je Absatz. Züge gebeugt im Satz („mit dem Läufer den Bauern auf b7 zu schlagen“), nie als Etikett. Wer einen besseren Zug nennt, nennt den Grund. Was ein Knopf erst beantwortet, steht nicht schon im Text darüber.
+
+## Leisten
+
+Leisten oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Deckend sind nur die Knöpfe darin, damit nichts durch ihre Beschriftung scheint. Titel von Listen und Übersichten rollen mit dem Inhalt weg. Hat eine Seite eine eigene Überschrift, steht ihr Name nur klein in der Kopfleiste. Ausnahme ist die vollständige Analyse: Unter der Kopfleiste steht dort das kleine Brett und deckt zu, was durchrollt, sonst wäre seine oberste Reihe unscharf.
+
+## Bewegungen
+
+Mit „Bewegung reduzieren“ wird überblendet, sofern unten nichts anderes steht.
+
+Spürbar ist am Brett nur, was in der Partie passiert: dein Zug, der des Gegners und ihr Ende. In der Auswertung kommt die gelöste Aufgabe dazu. Beim Blättern in Zügen bleibt das iPhone still.
+
+Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch der Coach hält still; nur seine Miene regt sich, wenn sie etwas zu sagen hat, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
+
+| Moment | Bewegung |
+| --- | --- |
+| Der Coach öffnet oder schließt sich, die Partie endet | Der ganze Bildschirm rückt in einem Zug an seinen neuen Platz (`Animation.rearrange`). Was geht, ist fast fort, bevor es losgeht, was neu ist, kommt danach (`AnyTransition.rearranged`) |
+| Partie starten | Die Partie kommt von rechts herein wie jede andere Seite, auch wenn sie an die Stelle von „Neue Partie“ tritt |
+| Revanche, Brett drehen | Es bleibt dasselbe Brett: Es dreht sich, und für die Revanche gehen die Figuren auf ihre Plätze zurück |
+| Züge, Ende | Zwei Bildschirme, sie blenden ineinander über |
+| Zug zum nächsten | Die Seite blendet als Ganzes über. Bis sie steht, zählt beim Coach kein weiterer Schritt. Auf dem Brett steht erst die Lage davor, dann wird der Zug gespielt, dann erscheinen Pfeile |
+| Aufgabe gelöst oder Lösung gezeigt | Die Auflösung blendet als Ganzes über die Aufgabe, Überschrift und Brett bleiben stehen |
+| Einführung öffnen, schließen | Das Fenster blendet als Ganzes ein und aus und wächst dabei kaum merklich, die App dahinter wird dunkler und wieder hell |
+| Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
+| Frage angetippt | Der Knopf wird sofort zur Nachricht und rückt nach rechts an seinen Platz. Die übrigen Fragen weichen und kommen mit der Antwort darunter wieder, die Karte fährt hoch, bis die ganze Antwort zu lesen ist und die nächsten Fragen zu sehen sind |
+| Der Coach ändert seine Stimmung | Er kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue. Bleibt die Stimmung gleich, regt sich nichts |
+| Das physische Brett kommt oder geht | Auf der Startseite legt sich das flache Brett auf den Tisch oder richtet sich wieder auf. Erst gehen die Figuren, dann dreht sich das leere Brett, dann stehen die anderen da. Zwei Bilder sind nie durchscheinend übereinander zu sehen, und darunter bleibt alles an seinem Platz. Mit „Bewegung reduzieren“ blendet erst das eine aus, dann das andere ein |
+| Das Brett wird gesucht | Dünne, fast durchsichtige Kreise liegen auf dem Tisch, kommen langsam unter dem Brett hervor und verblassen. Mit „Bewegung reduzieren“ stehen sie |
+| Der Coach überlegt | Sein Blick wandert ab und zu, solange er rechnet oder auf eine Antwort wartet |
+| Der Coach schreibt | Drei Punkte heben sich nacheinander, wie in Chat-Apps. Steht noch nichts in der Blase, ist sie klein und wächst, sobald der Text da ist. Mit „Bewegung reduzieren“ werden die Punkte nur heller und dunkler |
+| Du gewinnst, zu zweit an einem Gerät jeder von euch | Der Coach freut sich neben dem Ergebnis, einmal fällt Konfetti, kurz und nur hier. Niederlage und Remis bleiben ruhig. Mit „Bewegung reduzieren“ fällt keins |
+| Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |
+
+## Bildschirme
+
+### Einführung
+
+Großes schwebendes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen. Es ist kein Sheet und lässt sich nicht wegziehen, „Intro überspringen“ schließt es. Fünf Seiten zeigen je eine Fähigkeit: oben gut zur Hälfte ein Bild auf Filz, darunter Titel und höchstens zwei kurze Sätze. Die Bilder bestehen aus echten Bausteinen der App, keine Symbole und keine Sammelbilder. Danach „Für dein erstes Spiel“: Spielstärke, Engine, Live-Coach, Lichess, jeweils mit einem Satz, zwischen festen Leisten oben und unten, alles freiwillig und schon so vorgewählt, dass es für Gelegenheitsspieler passt (Maia 3, „Ab und zu“, Live-Coach an). „Ich lerne noch“ schaltet auch die Zielfelder am Brett ein. Zuletzt das physische Brett als eigener Schritt, den man auslassen kann: „Brett verbinden“ ist die Hauptaktion, oben rechts steht „Ohne Brett weiter“. Ist es verbunden, heißen beide „Fertig“. Das schließt nur, die erste Partie beginnt wie jede andere auf der Startseite. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Seite, statt den Weg zu verlängern.
+
+### Gegner und Ergebnis in Worten
+
+Der Computer ist immer als Computer zu erkennen, am Wort oder in der Partienliste am Symbol, denn „Gelegenheitsspieler“ allein klingt nach einem Menschen. Seine Stärke steht nur, wo sie etwas nützt: wo man sie wählt und bei gespielten Partien, die Elo-Zahl leise dabei. Die Engine steht nur in den Details. Wie die Partie endete, steht in Worten da („Du hast nach einem Zug aufgegeben“), nie als Stichwort „Aufgabe“. In den Partiedetails, wo der Coach gleich weitererzählt, genügt „Matt nach 17 Zügen“.
+
+### Start
+
+Brettstatus (ohne Brett nur „Physisches Brett verbinden“, verbunden Name und Akku, antippen zeigt „Brett trennen“), Brettbild passend zur Hauptaktion (bei „Weiterspielen“ die letzte Stellung dieser Partie, sonst die Grundstellung; mit verbundenem Brett die Figuren, die gerade darauf stehen, schräg in 3D, bei gleicher Höhe, damit darunter nichts verrutscht), Hauptaktion „Neue Partie“ gegen den Computer, darunter als Nebenaktionen „Zu zweit“ und „Online“. Ist eine Partie unterbrochen, heißt die Hauptaktion „Weiterspielen“, und alle drei Wege stehen klein darunter. Dann letzte Partien.
+
+### Neue Partie
+
+Auf großen iPhones rücken die Teile auseinander und das Bild wird größer, statt dass unten alles leer bleibt (`NewGameScreen`). Je Art ein Bildschirm mit einer großen Frage, darunter eine Liste mit allem, was meist so bleiben kann. Der Wert steht in der Zeile, Auswahl und Erklärung erst im Menü. Die erste Zeile ist immer das Brett: „Verbunden“ mit „Brett trennen“ im Menü, sonst „Verbinden“.
+
+- **Gegen Computer:** groß die Stärke in Worten mit einem Satz zur Wirkung, der Elo-Zahl (antippen und genau eingeben) und dem Regler. Passt eine Engine den Wunsch an, steht das an der Stelle des Satzes. Liste: Farbe („Im Wechsel“ vorgewählt), Bedenkzeit, Engine (nur für diese Partie), Live-Coach. Alles passt ohne Rollen auf das kleinste iPhone.
+- **Zu zweit:** oben die Wahl „Zusammen an diesem Gerät“ oder „Jeder am eigenen Gerät“ als zwei Kacheln, jeder Rahmen im Bild ist ein Gerät. Sie bleibt fürs nächste Mal. Kommt „Mit Brettstellung weiter“ dazu, weicht das Bild. An einem: „Wer spielt?“ mit zwei freiwilligen Namen, Weiß oben, dazwischen der Knopf zum Tauschen. Liste: Bedenkzeit, Live-Coach (aus, für beide oder nur für einen). An zweien: „Wie heißt du?“ und die eigene Farbe, Hauptaktion „Einladen“, darunter „Code scannen“.
+- **Einladen und Beitreten:** Fenster mit einem Bild oben, dem Code oder der Kamera, und darunter einem Satz, was am anderen Gerät zu tun ist. Haben sich beide gefunden, schließt es sich von selbst, und die Partie steht da. Dauert es länger, sagt es, woran es liegen kann.
+- **Online:** „Gegen wen?“ mit Zufall (vorgewählt), „Per Link“, den letzten Gegnern und „Name“ nebeneinander. Liste: Farbe (außer beim Zufallsgegner), Bedenkzeit, Gewertet. Herausforderungen an dich stehen darüber. Während des Wartens steht an der Stelle der Hauptaktion, worauf, daneben „Abbrechen“, bei einem Link darunter „Link verschicken“ als Hauptaktion.
+- **Stellung vom physischen Brett:** Steht auf dem verbundenen Brett eine eigene Stellung, heißt die Hauptaktion bei „Gegen Computer“ und „Zu zweit“ „Mit Grundstellung starten“, darunter steht „Mit Brettstellung weiter“. Gegen den Computer weicht dafür die Figur über der Stärke, damit weiter alles ohne Rollen zu sehen ist. Das öffnet ein Fenster für das, was noch fehlt: das Brett, wie es gerade dasteht, mit deiner Farbe unten wie in der Partie danach, „Wer ist am Zug?“ mit der Wahl zwischen Weiß und Schwarz oder dem Satz, warum es feststeht, gegen den Computer dazu die schon gewählte Farbe. Hauptaktion „Ab hier starten“. Passt die Stellung nicht, steht statt der Frage, was am Brett zu ändern ist. „Stellung umdrehen“ steht nur unter dem Brett, wenn zu wenige Bauern zeigen, von welcher Seite Weiß spielt. Alle anderen sehen davon nichts, auch keinen Knopf.
+
+### Partie
+
+Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Statuszeile, Zugliste, Werkzeugleiste (Zurücknehmen, Tipp, Ansagen; dessen Symbol zeigt, ob etwas angesagt wird). Der Coach spricht unter dem Brett in einer einzigen Sprechblase: Neue Nachrichten kommen darunter dazu, ältere werden leiser. Das Brett kennt dabei nur zwei Größen: groß beim Spielen und klein, sobald der Coach etwas erklärt. Nur auf großen iPhones, wo beides Platz hat, bleibt es groß. Die Länge des Textes ändert daran nichts, er lässt sich rollen. Solange der Coach etwas erklärt, weichen ihm Zugliste und Spielerzeilen, mit Bedenkzeit und gegen ein anderes Gerät bleiben die Spielerzeilen stehen. Der Live-Coach beginnt als einzelne Zeile, die man übergehen kann. Zu zweit heißen die Seiten nach den eingetragenen Namen, sonst „Weiß“ und „Schwarz“ statt „Du“ und „Gegner“, weil beide auf denselben Bildschirm schauen. Die Übergabe zwischen Mensch und Computer steht unter „Mehr“, ebenso „Zu physischem Brett wechseln“ und „Zum Bildschirm wechseln“. Reißt die Verbindung ab, steht das direkt unter dem Brett. Meldet sich der Live-Coach, steht oben „Gegner wartet kurz“, und ein Ring um das Kreuz läuft ab, bis er zieht. „Zurücknehmen“ steht immer nur einmal da: in der Leiste oder, solange der Coach es anbietet, bei ihm. Sein Platz in der Leiste bleibt dann frei. Online stehen unten „Aufgeben“ (anfangs „Abbrechen“), „Remis anbieten“ und „Ansagen“; an der Stelle des Coachs erscheint, was der Gegner vorschlägt oder ob die Verbindung fehlt. Reicht der Platz dafür nicht, wird auch hier das Brett kleiner. An zwei iPhones ist es derselbe Bildschirm; fehlt der andere länger als zwei Sekunden, steht dort auch der Weg, an diesem iPhone zu zweit weiterzuspielen. In der ersten Partie mit Bedenkzeit weist eine Zeile einmalig auf die große Uhr hin.
+
+### Partie am echten Brett
+
+Oben groß (`BoardHeadline`) der Zug zum Nachziehen oder die Korrektur, sonst der Status mit dem letzten Zug darunter. Beim Aufstellen steht dort gleich, was fehlt („Auf e4 gehört der weiße Bauer“), denn „Brett aufstellen“ sagt schon die Kopfleiste. Was für die ganze Zeit gilt, steht leise unter dem Brett, damit oben nur der nächste Handgriff steht. Die Zugfolge kommt erst danach. Die Überschrift hält Platz für zwei Zeilen, damit das Brett nicht springt. Der Titel in der Kopfleiste sagt nie dasselbe wie sie. Spielerzeilen nur mit Bedenkzeit und online, denn die geschlagenen Figuren liegen neben dem Brett.
+
+### Partie, Anfang und Ende
+
+Vor deinem ersten Zug erinnert der Coach unter dem Brett an deinen Vorsatz, danach schweigt er dazu. Das Ende sieht mit und ohne echtes Brett gleich aus und beantwortet drei Fragen der Reihe nach. Wie ging es aus: groß das Ergebnis, direkt darunter der Satz, warum, dann die Schlussstellung in der Breite von Überschrift und Knöpfen. Wie geht es weiter: „Partie auswerten“ als Hauptaktion und gleich darunter die Revanche, beides ohne Rollen zu sehen; das Brett wird dafür notfalls kleiner. Was nehme ich mit: der Coach, nur wenn er etwas zu sagen hat, mit der Frage nach einem stärkeren oder schwächeren Gegner und deinem Vorsatz, die Bilanz in Worten statt als Zahlenreihe. Spielerzeilen und Züge fehlen, die gehören in die Auswertung. Räumt man am Brett schon ab, bleibt das Ergebnis stehen.
+
+### Schachuhr, Partie im Querformat
+
+Zwei gleich große Flächen, die laufende grün gefüllt, in den letzten 30 Sekunden rot. Ziffern so groß wie möglich, auf beiden Seiten gleich. Ist die Zeit einer Seite um, bleibt ihre Fläche rot. Darunter eine Zeile mit dem, was gerade zu tun ist, und die Werkzeuge Zum Brett, Anhalten, Tauschen. Kein Brett.
+
+### Live-Aktivität auf dem Sperrbildschirm
+
+Oben Figur, Überschrift und Satz wie bei `BoardHeadline`, darunter die Schachuhr mit denselben Farben wie im Querformat, du links. Kein Brett, das steht vor dir, und keine Knöpfe: Antippen öffnet die Partie. In der Dynamic Island stehen klein die Figur und die laufende Uhr.
+
+### An Computer übergeben
+
+Fenster aus denselben Bausteinen wie „Neue Partie“: für wen, Stärke, Engine in der Liste, Hauptaktion.
+
+### Partiedetails, Einstieg in die Auswertung
+
+Links klein die Schlussstellung, daneben groß das Ergebnis, darunter der Gegner und leise, wie es endete („Verloren“, „gegen den Computer“, „Matt nach 17 Zügen“), schon während der Coach noch rechnet. Das Brett dient hier nur zum Wiedererkennen, es rollt mit der Seite weg und lässt Fazit und Hauptaktion Platz auf dem ersten Bildschirm; bei sehr großer Schrift steht es in voller Breite über dem Ergebnis. Der Name der Seite steht klein in der Kopfleiste. Zu zweit gilt das Ergebnis für beide („Anna gewinnt“, „gegen Ben“). Bei Partien vom Brett lässt sich das Ergebnis gleich dort eintragen. Dann Coach-Figur mit Fazit, direkt darunter die Hauptaktion „Mit dem Coach besprechen“ und unter dem Knopf leise, was besprochen wird. Vergleich „Du“ und „Gegner“ mit deinem Schnitt der Partien davor leise unter deinen Werten („sonst 68 %“), darunter „Vollständige Analyse“, zuletzt Details mit Eröffnung, Engine und Spielstärke. Jeder Weg steht bei dem, was er vertieft, eine feste Leiste gibt es nicht. Zu zweit steht über dem Coach „Der Coach spricht mit“ und die Wahl zwischen beiden Seiten, mit König in der Farbe und Namen. Oben rechts „Mehr“ mit „In Lichess öffnen“ oder „In Chess.com öffnen“, sonst „Partie teilen“, und „Partie löschen“.
+
+### Eröffnung erklärt
+
+Antippen der Zeile „Eröffnung“ in den Details öffnet ein Fenster mit Name, Brett und zwei bis drei Sätzen: was die Eröffnung will und worauf beide Seiten spielen. Das Brett spielt die Züge einmal vor, deine Farbe unten, und bleibt dann stehen; die Züge in Kurzschreibweise stehen leise darunter. Gibt es zu einer seltenen Eröffnung keinen Text, ist die Zeile nicht tippbar.
+
+### Partiedetails, unterbrochene Partie
+
+Dieselbe Seite, solange die Partie nicht zu Ende ist, ohne Coach und Auswertung. Zuerst, welche es ist („Unterbrochene Partie“, „gegen den Computer“), darunter leise, wo sie steht („Zug 7, du bist dran“), dann groß die letzte Stellung, weil es von dort weitergeht, und Details, mit Bedenkzeit auch die Restzeiten. Einzige Aktion ist „Weiterspielen“, derselbe Startbalken wie auf der Startseite. Online steht dabei, dass es bei Lichess weitergegangen sein kann. Wer von hier zu Ende spielt, findet beim Zurückgehen die Auswertung.
+
+### Auswertung, mit dem Coach
+
+Beginnt sofort beim ersten Highlight. Brett, Zug in Worten, Sprechblase, darunter die Fragen des Nutzers, „Was wäre besser gewesen?“ zuerst. Bei Fehlern zieht er erst selbst: Das Brett zeigt die Lage davor, der Fehler ist als roter Pfeil eingezeichnet, die Karte liegt unten. Zur Wahl stehen „Gib mir einen Tipp“, „Zeig die Lösung“ und mit verbundenem Brett „Ich probiere es am Brett“. Der Coach sagt erst in einem kurzen Satz, warum der Zug nicht ideal war, ohne die Lösung zu verraten, dann die Aufgabe. Jede weitere Nachricht ersetzt die vorige: Die Antworten müssen unter dem Brett zu sehen sein, ohne zu rollen, bei sehr großer Schrift wenigstens die erste. Nach einem Fehlversuch genügt ein Tipp aufs Brett für den nächsten. Erklärt wird danach. Das Ende gehört dem Vorsatz: der Coach mit großer Figur und ohne Fragen, darunter klein die Stellung, an der die Partie hing, mit einem Satz dazu, und „Neue Partie“ als Nebenaktion. Keine Zugtabelle.
+
+### Auswertung, vollständig
+
+Zum Nachschlagen und Ausprobieren, ohne Coach und ohne Karte. Oben das Brett und direkt darunter der Verlauf der Gewinnchance mit Punkten an den Highlights, dem aktuellen Wert und der Bewertung von Stockfish. Alles rollt gemeinsam, auch vom Brett aus: Es schrumpft auf die Hälfte und bleibt oben links stehen, daneben erscheinen der gezeigte Zug und der Verlauf. Antippen holt das große Brett zurück. Darunter folgen: der gezeigte Zug mit Einstufung und höchstens einem Satz Zahlen, „Züge zur Wahl“ (was Stockfish spielen würde und wie oft Menschen dieser Stärke so ziehen, der gespielte Zug mittendrin), „So könnte es weitergehen“ als Zugfolge zum Antippen, die Tabelle aller Züge, die Einstufungen beider Seiten. Weiterblättern springt nicht nach oben: Was man gerade liest, bleibt stehen, und die Zugtabelle rollt mit dem gezeigten Zug mit. Alle Zahlen gelten aus Sicht des Nutzers, damit Verlauf und Bewertung dasselbe sagen. Auf dem Brett darf man jederzeit eigene Züge machen. Neben der Partie heißt die Hauptaktion „Zur Partie“.
+
+### Ab hier weiterspielen
+
+Kleine Aktion in beiden Analysen, beim Coach am Ende des Gesprächs, sie meint die gezeigte Stellung. Das Fenster hat dieselben Bausteine wie „An Computer übergeben“, nur ohne Farbwahl. Von der Partie führt „Zurück“ an dieselbe Stelle der Auswertung.
+
+### Leiste beider Analysen
+
+Beide Analysen haben unten dieselbe Leiste: einen Schritt zurück („Voriger“ Zug, „Voriges“ Highlight) und die Hauptaktion. „Zurück“ heißt nur der Pfeil oben, er verlässt die Seite. Keine Pfeiltasten. Die vollständige beginnt mit der Ausgangsstellung und geht Zug für Zug („Erster Zug“, „Nächster Zug“). Der Schalter „Nur Highlights“ (Standard aus) steht bei der Zugtabelle und gilt für beide: Er kürzt die Tabelle, und die Hauptaktion springt von Highlight zu Highlight. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
+
+### Physisches Brett verbinden
+
+Ein Fenster für alle Stellen, an denen man das Brett verbindet. Oben das Brett schräg in 3D, grau und mit leisen Kreisen auf dem Tisch, solange gesucht wird, darunter ein Satz und zwei Tipps. Verbunden bekommt es Farbe, ein grünes Häkchen und die echte Stellung, dann schließt sich das Fenster von selbst. Wird nichts gefunden, endet die Suche mit den zwei wahrscheinlichsten Ursachen und „Noch einmal suchen“. Sucht die App beim Start von selbst, bleibt sie still. Ein getrenntes Brett sucht sie erst wieder, wenn man es verbindet.
+
+### Partien vom Brett
+
+Fenster mit einem Satz zur Lage und einer Hauptaktion. Importiert wird die neueste Partie, auf dem Brett bleibt sie liegen. Liegen dort mehrere, gibt es den Schalter „Ältere Partien importieren“ (immer erst aus) mit dem Hinweis, dass die jüngeren dafür vom Brett gelöscht werden. Während der Übertragung bleibt es offen. Importierte Partien führen direkt zur Auswertung. Auf der Startseite steht der Weg dorthin nur, wenn etwas Neues auf dem Brett liegt, unter „Partien“ immer.
+
+### Partien von Lichess und Chess.com
+
+Dasselbe Fenster für beide, mit der Frage „Welche Partie möchtest du auswerten?“ und den eigenen Partien, darunter „Ältere Partien anzeigen“. Antippen führt direkt zur Auswertung, erst dann liegt die Partie in der App. Ohne Konto steht dort nur, wozu es gut ist, mit dem Coach am Brett als Bild darüber, das beim Tippen dem Feld Platz macht: bei Lichess mit der Anmeldung, bei Chess.com mit einem Feld für den Namen.
+
+### Partien
+
+Liste nach Monat, zuletzt gespielte zuerst. Unter dem Gegner steht, woran man die Partie wiedererkennt: der entscheidende Moment („Dame verloren in Zug 12“), sonst die Eröffnung. Vorn zeigt ein Zeichen die Art, mit denselben Symbolen wie die Wege zu einer neuen Partie; der Computer ist ein Prozessor, kein Bildschirm, denn gemeint ist die Intelligenz, nicht das Gerät. Vom Brett importierte tragen das Schachbrett aus dem Menü „Importieren“. Alle Zeichen haben denselben Stil und dieselbe leise Farbe, keins sticht heraus. In Fenstern, deren Titel die Herkunft schon nennt, fällt es weg. Rechts oben steht das Ergebnis oder „Unterbrochen“; ist es bei einer Partie vom Brett offen, steht dort nichts. Passt es nicht neben den Titel, rückt es darunter. Jede Zeile öffnet die Partiedetails, keine führt direkt ans Brett: Gleich aussehende Zeilen tun dasselbe. VoiceOver sagt alles in Worten. Löschen durch Wischen nach links, auf der Startseite durch langes Drücken, sonst in den Partiedetails unter „Mehr“. Gefragt wird nirgends, stattdessen steht danach kurz unten „Partie gelöscht“ mit „Rückgängig“ (`deletionNotice()`). Beim allerersten Mal steht dabei, was Löschen bedeutet und dass die Partie bei Lichess oder Chess.com bleibt.
+
+### Einstellungen
+
+Oben drei Zeilen, die auf eigene Seiten führen, darunter Ansagen, Schachplattformen, Darstellung, Einführung, Lizenzen. Links steht, worum es geht, davor ein leises Zeichen wie in der Partienliste, rechts die Aktion mit einem Wort („Lichess“, „Anmelden“). Auf den Seiten „Physisches Brett“ und „Coach“ steht oben, um wen es geht: das Brett auf dem Tisch, grau, solange es nicht verbunden ist, und der Coach, der vormacht, wie er sich in der Partie meldet. Auf eine Seite gehört nur, was ohne ihr Thema nichts bewirkt. Die Seiten: „Physisches Brett“ (Verbindung, LEDs, Töne; vorn steht nur, ob es verbunden ist), „Computer-Gegner“ (Engine, Tempo, Maia-Modelle) und „Coach“ (Live-Coach, „Erweiterte Intelligenz“ für die KI: vorn der Einladungscode, der eigene Claude-Schlüssel als leiser Wechsel darunter). Je Thema eine Fläche, die Erklärung als Untertitel in der Zeile. Darunter steht sie nur, wenn sie für einen Untertitel zu lang ist, und dann nur zu diesem Thema. Dienste und Geräte werden verbunden und getrennt; vom Schlüssel ist nur die Rede, wo man ihn eingibt. Bevor Daten das Gerät verlassen, fragt ein Dialog und nennt den Empfänger.

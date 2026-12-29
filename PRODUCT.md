@@ -41,6 +41,7 @@ Alles Wesentliche läuft auf dem Gerät: Stockfish, Maia 3 und die Coach-Texte. 
 ## Brand Commitments
 
 - **Ruhig im Alltag, mit Emotionen im richtigen Moment.** Beim Spielen, Lesen und Einstellen hält sich die App zurück. Diese Ruhe macht Platz für wenige Höhepunkte, und dort darf sie feiern und Spaß machen: Ein Sieg fühlt sich wie ein Sieg an.
+- **Verlässlich, hochwertig, schnell zu verstehen.** Man findet sich ohne Anleitung zurecht. Nichts wirkt halbfertig, keine Partie geht verloren, und wenn etwas nicht klappt, sagt die App, warum und wie es weitergeht.
 - **Sie ringt nicht um Aufmerksamkeit.** Keine Serien (Streaks), Punkte, Abzeichen oder Lootboxen, keine Mitteilungen, die zurücklocken. Wer wiederkommt, kommt wegen der nächsten Partie.
 - Der Coach ist ein Springer mit Gesicht, gezeichnet in vier Stimmungen. Er zeigt Emotionen: Er freut sich mit und bleibt nach einer Niederlage freundlich.
 - Nah an Apples eigenen Apps, warm statt kühl. Verbindliche Werte und Regeln: `docs/DESIGN.md`.
@@ -51,7 +52,7 @@ Beispielpartien in `App/Demo/Demo.swift`. Screenshots jedes Bildschirms entstehe
 
 ## Product Principles
 
-1. Usability geht vor Coach-Figur und Effekten. Auch der schönste Moment verdeckt keine Aktion und hält niemanden auf.
+1. Usability und Verlässlichkeit gehen vor Coach-Figur und Effekten. Auch der schönste Moment verdeckt keine Aktion und hält niemanden auf.
 2. Erst die Figur und was sie tut, Technik und Kürzel höchstens als Zweitinfo.
 3. Jede Behauptung des Coachs ist durch eine Engine-Variante belegt. Wer einen besseren Zug nennt, nennt auch den Grund.
 4. Die App entscheidet vor, statt viel zu fragen. Anpassen geht immer, Profi-Optionen stehen leiser.
