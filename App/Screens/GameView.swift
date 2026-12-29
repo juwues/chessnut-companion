@@ -16,7 +16,7 @@ struct GameView: View {
     @State private var isHandingOver = false
     @State private var isCelebrating = false
     /// Titel in der Kopfleiste. Verschwindet er, behält er bis zuletzt seinen Text.
-    @State private var shownTitle = ""
+    @State private var shownTitle: String?
     /// Nach der Partie mit dem Coach vereinbart, gilt schon für die Revanche.
     @State private var nextOpponent: OpponentConfig?
     /// Ändert sich, wenn unter der Antwort des Nutzers die des Coachs steht.
@@ -174,6 +174,7 @@ struct GameView: View {
 
     private var content: some View {
         @Bindable var settings = model.settings
+        let title = shownTitle ?? session.statusText
         return ScrollView {
             VStack(spacing: 8) {
                 VStack(spacing: 8) {
@@ -218,18 +219,19 @@ struct GameView: View {
         .screen()
         .safeAreaBar(edge: .bottom) { actions }
         .navigationBarTitleDisplayMode(.inline)
+        // Nicht am Titel selbst: Nimmt iOS ihn aus der Leiste, erführe er dort nichts mehr.
+        .onChange(of: showsTitle ? session.statusText : nil, initial: true) { old, new in
+            guard let new else { return }
+            // War keiner zu sehen, gibt es keinen, der erst gehen müsste.
+            withAnimation(old == nil ? nil : .fade) { shownTitle = new }
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // Ganz leer nähme iOS das Feld aus der Leiste und spielte das Ausblenden erst nach, wenn wieder ein Titel kommt.
-                ZStack { Text(shownTitle).font(.headline).accessibilityIdentifier("status").id(shownTitle).transition(.swap) }
+                ZStack { Text(title).font(.headline).accessibilityIdentifier("status").id(title).transition(.swap) }
                     .opacity(showsTitle ? 1 : 0)
                     .animation(.fade, value: showsTitle)
                     .accessibilityHidden(!showsTitle)
-                    .onChange(of: showsTitle ? session.statusText : nil, initial: true) { old, new in
-                        guard let new else { return }
-                        // War keiner zu sehen, gibt es keinen, der erst gehen müsste.
-                        withAnimation(old == nil ? nil : .fade) { shownTitle = new }
-                    }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
