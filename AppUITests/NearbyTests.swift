@@ -35,9 +35,11 @@ final class NearbyTests: UITestCase {
         waitForPiece(app, "f6", "schwarzer Springer", timeout: 10)
         XCTAssertTrue(app.staticTexts["Anna bietet Remis an."].waitForExistence(timeout: 10))
         sleep(1)
+        XCTAssertFalse(lastMove(app, "Springer nach f6").exists)
         shoot("113-remis")
         app.buttons["Ablehnen"].tap()
         XCTAssertTrue(app.staticTexts["Anna bietet Remis an."].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(lastMove(app, "Springer nach f6").waitForExistence(timeout: 5))
 
         button(app, "Mehr").tap()
         XCTAssertTrue(button(app, "Zug zurücknehmen").waitForExistence(timeout: 5))

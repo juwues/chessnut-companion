@@ -226,7 +226,9 @@ extension View {
 struct RemoteNote: View {
     var text: String
 
-    var body: some View { Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true) }
+    var body: some View {
+        Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true).transition(.rearranged)
+    }
 }
 
 struct RemoteQuestion<Buttons: View>: View {
@@ -243,6 +245,8 @@ struct RemoteQuestion<Buttons: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .panel()
+        // Die Zugfolge macht ihr Platz oder kommt danach an ihre Stelle.
+        .transition(.rearranged)
     }
 }
 
