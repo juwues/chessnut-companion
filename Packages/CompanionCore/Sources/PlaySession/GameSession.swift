@@ -54,10 +54,10 @@ public final class GameSession: Identifiable {
     public var playerSide: Side { record.playerSide }
     /// Zwei Menschen am selben Brett. Kann sich durch eine Übergabe mitten in der Partie ändern.
     public var isTwoPlayer: Bool { record.isTwoPlayer }
-    /// Zu zweit an einem Gerät gewinnt immer jemand, da feiert die App nicht mit.
-    public var isWon: Bool {
-        guard case .over(let outcome) = phase, !isTwoPlayer else { return false }
-        return outcome.winner == playerSide
+    /// An diesem Gerät hat jemand gewonnen, und das wird gefeiert. Zu zweit davor gilt das für jeden Sieg, sonst nur für deinen.
+    public var isWonHere: Bool {
+        guard case .over(let outcome) = phase, let winner = outcome.winner else { return false }
+        return record.isHuman(winner)
     }
     public var canTakeBack: Bool { mode.allowsTakeBack && phase != .settingUp && !game.isOver && game.moves.contains { record.isHuman($0.side) } }
     public var canHandOver: Bool { mode.allowsHandover && phase != .settingUp && !game.isOver }

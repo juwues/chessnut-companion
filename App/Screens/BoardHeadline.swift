@@ -9,7 +9,7 @@ struct BoardHeadline: View {
     var isTask: Bool
     /// Hält Platz für zwei Zeilen frei, damit das Brett darunter nicht bei jedem Zug springt. Kurze Überschriften stehen unten, direkt am Brett.
     var reservesSpace: Bool
-    /// Du hast gewonnen, der Coach freut sich mit.
+    /// An diesem Gerät hat jemand gewonnen, der Coach freut sich mit.
     var isWin = false
 
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36

@@ -94,11 +94,11 @@ struct GameView: View {
             .sensoryFeedback(.impact(weight: .light), trigger: session.game.moves.count) { old, new in new > old && !session.isEnded }
             .sensoryFeedback(trigger: session.isEnded) { _, isEnded in
                 guard isEnded, session.phase != .aborted else { return nil }
-                return session.isWon ? .success : .impact(weight: .medium)
+                return session.isWonHere ? .success : .impact(weight: .medium)
             }
             .overlay { if isCelebrating { Confetti() } }
-            .task(id: session.isWon) {
-                isCelebrating = session.isWon && !reduceMotion
+            .task(id: session.isWonHere) {
+                isCelebrating = session.isWonHere && !reduceMotion
                 try? await Task.sleep(for: .seconds(Confetti.duration))
                 if !Task.isCancelled { isCelebrating = false }
             }
@@ -306,7 +306,7 @@ struct GameView: View {
     private var headline: some View {
         let task = session.boardTask
         return BoardHeadline(title: task?.title ?? session.statusText, detail: task?.detail ?? session.statusDetail, isTask: task != nil,
-                             reservesSpace: session.talk == nil && !session.isEnded, isWin: session.isWon)
+                             reservesSpace: session.talk == nil && !session.isEnded, isWin: session.isWonHere)
     }
 
     /// Steht der Status schon groß darunter, bleibt die Kopfleiste leer, bis er aus dem Bild gerollt ist.
