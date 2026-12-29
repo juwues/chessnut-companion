@@ -23,8 +23,9 @@ public struct PieceTracker: Equatable, Sendable {
         return !isCastling
     }
 
-    public mutating func update(to placement: Placement) {
-        let isJump = isJump(to: placement)
+    /// `keepsPieces`: Dieselben Figuren gehen auch bei einer ganz anderen Stellung auf ihre neuen Plätze, etwa für die Revanche.
+    public mutating func update(to placement: Placement, keepsPieces: Bool = false) {
+        let isJump = !keepsPieces && isJump(to: placement)
         var kept: [Token] = [], loose: [Token] = []
         for token in tokens {
             if placement[token.square] == token.piece { kept.append(token) } else { loose.append(token) }

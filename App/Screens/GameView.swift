@@ -67,14 +67,20 @@ struct GameView: View {
                 #endif
             }
             .onDisappear {
-                // Bei einer Revanche ist schon die nächste Partie an der Reihe.
-                guard model.session === session else { return }
                 UIApplication.shared.isIdleTimerDisabled = false
                 ScreenOrientation.allowLandscape(false)
                 model.leaveGame()
             }
             .onChange(of: isLandscape) { _, isLandscape in if isLandscape { model.settings.hasSeenClockHint = true } }
             .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
+            .onChange(of: session.id) {
+                // Die Revanche läuft auf demselben Bildschirm. Was zur Partie davor gehörte, gilt nicht mehr.
+                isFlipped = false
+                promotions = []
+                nextOpponent = nil
+                clockLeft = nil
+                remoteHeight = 0
+            }
             .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
                 if isSettingUp, let boardInstruction { AccessibilityNotification.Announcement(boardInstruction).post() }
             }
@@ -93,7 +99,7 @@ struct GameView: View {
         ScrollViewReader { scroll in
             content.onChange(of: coachHeight) {
                 // Reicht der Platz auch mit kleinem Brett nicht, zählt die Nachricht, die der Spieler lesen will.
-                guard session.talk != nil, roomForBoard < smallestBoard else { return }
+                guard session.talk != nil, let boardWidth, boardWidth > viewport.height - takenHeight else { return }
                 withAnimation(.page) { scroll.scrollTo("coach") }
             }
             .onChange(of: session.talk == nil) { _, isOver in
@@ -115,33 +121,39 @@ struct GameView: View {
     private enum Scrolled { case none, headline, all }
 
     private var isTalkOpen: Bool { session.talk?.isOpen == true }
-    private var fullWidth: CGFloat { max(0, viewport.width - 8) }
-    /// Mit echtem Brett hat man die Stellung schon vor sich, dann zählt die Überschrift.
-    private var widestBoard: CGFloat { fullWidth * (model.isAtBoard ? 0.8 : 1) }
-    private var smallestBoard: CGFloat { fullWidth * (model.isAtBoard ? 0.5 : 0.7) }
     /// Am echten Brett zeigt sie, was zu tun ist, nach dem Ende überall das Ergebnis.
     private var showsHeadline: Bool { model.isAtBoard || session.isEnded }
     private var headlineHeight: CGFloat { showsHeadline ? measuredHeadline : 0 }
-    /// 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach, mit Überschrift darüber einer mehr.
-    private var roomForBoard: CGFloat {
-        // Zur Erinnerung vor dem ersten Zug gehört, was der Gegner gerade gezogen hat.
-        let below = session.talk != nil ? coachHeight : reminder != nil || model.isAtBoard ? belowHeight : max(64, remoteHeight)
-        return viewport.height - headlineHeight - (showsPlayers ? 2 * rowHeight : 0) - (model.isAtBoard && showsPlayers ? 44 : 36) - below
+
+    private var sizing: BoardSizing {
+        if session.isEnded { return .over }
+        if model.isAtBoard { return .atBoard }
+        return session.talk != nil || remoteHeight > 0 ? .sharing : .playing
     }
 
-    /// Spricht der Coach, macht das Brett Platz. Sonst läge gerade die Figur außerhalb des Bildes, um die es geht.
-    private var boardWidth: CGFloat? {
-        guard viewport != .zero else { return nil }
-        if session.isEnded { return finalBoardWidth }
-        guard session.talk != nil || reminder != nil || model.isAtBoard || remoteHeight > 0 else { return widestBoard }
-        return min(widestBoard, max(smallestBoard, roomForBoard))
+    /// Höhe, die Überschrift, Spielerzeilen und das brauchen, was mit dem Brett zusammen zu sehen sein soll.
+    private var takenHeight: CGFloat {
+        // Der Coach nach der Partie schaut nur mit seinen ersten Zeilen hervor.
+        if session.isEnded { return headlineHeight + nextStepsHeight + 32 + (hasAfterword ? 80 : 0) }
+        let below = session.talk != nil ? coachHeight : model.isAtBoard ? belowHeight : max(64, remoteHeight)
+        // 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach, mit Überschrift darüber einer mehr.
+        return headlineHeight + (showsPlayers ? 2 * rowHeight : 0) + (model.isAtBoard && showsPlayers ? 44 : 36) + below
     }
 
-    /// So breit wie Überschrift und Knöpfe. Kleiner nur, damit beide Wege ohne Rollen zu sehen sind und der Coach darunter mit
-    /// seinen ersten Zeilen hervorschaut.
-    private var finalBoardWidth: CGFloat {
-        let room = viewport.height - headlineHeight - nextStepsHeight - 32 - (hasAfterword ? 80 : 0)
-        return min(viewport.width - 32, max(fullWidth * 0.5, room))
+    private var boardWidth: CGFloat? { viewport == .zero ? nil : sizing.width(in: viewport, beside: takenHeight) }
+
+    /// Alles, wovon abhängt, was wo steht. Ändert sich etwas davon, bewegt sich der ganze Bildschirm in einem Zug.
+    private struct Arrangement: Equatable {
+        var game: UUID
+        var boardWidth: CGFloat?
+        var talk: CoachTalk?
+        var reminder: Resolution?
+        var isEnded, showsPlayers, showsHeadline, hintFailed: Bool
+    }
+
+    private var arrangement: Arrangement {
+        Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, reminder: reminder, isEnded: session.isEnded,
+                    showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
     }
 
     private var content: some View {
@@ -152,8 +164,7 @@ struct GameView: View {
                     if showsHeadline {
                         // Titel und Satz gehören zusammen, darunter beginnt etwas Neues.
                         headline.padding(.bottom, 16).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeadline = $0 }
-                            // Beim Schließen des Coachs gleitet das Brett nach unten, sie muss mit. Beim Öffnen rückt beides sofort hoch.
-                            .animation(reduceMotion || session.talk != nil ? nil : .page, value: session.talk == nil)
+                            .transition(.swap)
                     }
                     if showsPlayers {
                         playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.remote == nil)
@@ -161,25 +172,26 @@ struct GameView: View {
                             // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
                             .opacity(scrolled == .all ? 0 : 1)
                             .animation(.easeOut(duration: 0.15), value: scrolled)
+                            .transition(.swap)
                     }
                 }
                 .padding(.horizontal, 16)
                 BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
-                          checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation,
+                          checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation, keepsPieces: true,
                           legalMoves: legalMoves,
                           // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
                           onMove: session.isEnded ? nil : { move($0, $1) })
                     .boardFrame()
+                    .turns(with: bottom)
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
-                    .animation(reduceMotion ? nil : .page, value: boardWidth)
-                if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16) }
+                if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16).transition(.swap) }
                 below.padding(.horizontal, 16).padding(.top, session.isEnded ? 8 : 4)
             }
             .padding(.vertical, 4)
             // Samt Abstand, sonst rollt die Überschrift ein Stück unter die Kopfleiste und wird unscharf.
             .id("top")
-            .animation(reduceMotion ? nil : .page, value: session.isEnded)
+            .animation(reduceMotion ? nil : .rearrange, value: arrangement)
         }
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
@@ -272,8 +284,10 @@ struct GameView: View {
     }
 
     /// Am echten Brett sieht man die geschlagenen Figuren und weiß, wer mitspielt. Nur die Uhr und der Gegner am anderen Gerät fehlen dort.
-    /// Nach dem Ende sagt die Überschrift, wer gewonnen hat und wie.
-    private var showsPlayers: Bool { !session.isEnded && (!model.isAtBoard || session.clock.control != nil || session.remote != nil) }
+    /// Nach dem Ende sagt die Überschrift, wer gewonnen hat und wie. Erklärt der Coach etwas, gehört ihm der Platz.
+    private var showsPlayers: Bool {
+        !session.isEnded && (session.clock.control != nil || session.remote != nil || !model.isAtBoard && !isTalkOpen)
+    }
 
     private var isSettingUp: Bool { session.phase == .settingUp || model.hub.state.isConnected && model.hub.isSettingUp }
 
@@ -335,8 +349,8 @@ struct GameView: View {
             boardMessage
             switch session.phase {
             case .settingUp: setup
-            case .over: result
-            case .aborted: aborted
+            case .over: result.transition(.swap)
+            case .aborted: aborted.transition(.swap)
             case .opponentFailed(let reason):
                 HStack {
                     Text(reason).foregroundStyle(Color.inkMuted)
@@ -356,13 +370,16 @@ struct GameView: View {
                         if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
+                    .transition(.swap)
                 }
                 CoachPanel(session: session, reminder: reminder)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
+                    .transition(.swap)
             }
-            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung.
-            if !session.isEnded, !isSettingUp { moves }
+            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach, schaute sie nur
+            // halb unter den Werkzeugen hervor.
+            if !session.isEnded, !isSettingUp, !isTalkOpen { moves.transition(.swap) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }

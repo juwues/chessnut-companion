@@ -14,6 +14,8 @@ extension ShapeStyle where Self == LinearGradient {
 extension Animation {
     /// Alles, was zu einem Seitenwechsel gehört, bewegt sich mit dieser einen Kurve und wirkt so als eine Einheit.
     static let page = Animation.smooth(duration: 0.35)
+    /// Auf einem Bildschirm rückt alles zusammen an einen neuen Platz. Beginnt, wenn mit `AnyTransition.swap` das Alte fast fort ist.
+    static let rearrange = Animation.smooth(duration: 0.35).delay(0.08)
     /// Nur für `TurningBoard`, das seine Kurven selbst mitbringt. Länger, weil sich ein ganzes Brett dreht.
     static let turn = Animation.linear(duration: 0.65)
 }

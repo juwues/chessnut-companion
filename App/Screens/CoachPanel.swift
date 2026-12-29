@@ -10,7 +10,6 @@ struct CoachPanel: View {
     var reminder: Resolution?
 
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -18,18 +17,17 @@ struct CoachPanel: View {
             if let talk = session.talk {
                 // Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
                 CoachBubble(mood: mood(talk), title: session.isTwoPlayer ? "Für \(session.name(of: talk.side))" : nil) {
-                    if talk.isOpen { conversation(talk) } else { nudge(talk) }
+                    if talk.isOpen { conversation(talk).transition(.swap) } else { nudge(talk).transition(.swap) }
                 }
-                if talk.isOpen { answers(talk).padding(.top, 8) }
+                .transition(.swap)
+                if talk.isOpen { answers(talk).padding(.top, 8).transition(.swap) }
             } else if session.hintFailed {
-                Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted)
+                Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.swap)
             } else if let reminder {
                 CoachBubble(title: "Dein Vorsatz") { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
-                    .transition(.opacity)
+                    .transition(.swap)
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: session.talk)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: reminder)
         .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil }
         .onChange(of: session.talk?.teaser) { _, teaser in
             // Wird vorgelesen, hört man es schon.
