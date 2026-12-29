@@ -208,10 +208,10 @@ struct BoardSearchView: View {
         switch search.phase {
         case .searching: [
             ("power", "Schalte das Brett ein: Halte die Einschalttaste etwa drei Sekunden gedrückt."),
-            ("dot.radiowaves.left.and.right", "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
+            ("light.max", "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
         ]
         case .notFound: [
-            ("dot.radiowaves.left.and.right", "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
+            ("light.max", "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
             ("ipad.and.iphone", "Hängt das Brett noch an einer anderen App? Dann schalte es aus und wieder ein."),
         ]
         case .bluetoothOff, .unauthorized, .connected: []
@@ -287,7 +287,7 @@ private struct SearchPicture: View {
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(Color.ground)
                         .frame(width: 38, height: 38)
-                        .background(isDimmed ? Color.inkMuted : .connection, in: .circle)
+                        .background(isDimmed ? Color.outline : .connection, in: .circle)
                         .background(Color.ground, in: Circle().inset(by: -4))
                         .transition(.opacity)
                 }

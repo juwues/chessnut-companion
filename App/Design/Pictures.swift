@@ -30,10 +30,10 @@ struct DevicePairPicture: View {
         HStack(spacing: 20) {
             DevicePicture(kings: [.white], width: 72)
             Image(systemName: symbol)
-                .font(.system(size: 28, weight: .medium))
+                .font(.system(size: 34, weight: .medium))
                 .foregroundStyle(isConnection ? Color.connection : .inkMuted)
                 .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: isSearching && !reduceMotion)
-                .frame(width: 44)
+                .frame(width: 48)
             DevicePicture(kings: [.black], width: 72)
         }
         .frame(maxWidth: .infinity)
