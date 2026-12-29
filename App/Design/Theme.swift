@@ -184,7 +184,8 @@ private struct FloatingSurface<S: InsettableShape>: View {
             .fill(.regularMaterial)
             .fill(tint ?? .white.opacity(isDark ? 0.07 : 0.4))
             .strokeBorder(LinearGradient(colors: [light, .white.opacity(0), light], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-            .background { shape.inset(by: -0.5).fill(.black.opacity(isDark ? 0.7 : 0.25)) }
+            // Eine größere, deckende Fläche hebt sich im Hellen schon selbst ab, eine kräftige Linie wirkte dort hart.
+            .background { shape.inset(by: -0.5).fill(.black.opacity(isDark ? 0.7 : tint == nil ? 0.25 : 0.08)) }
     }
 }
 
