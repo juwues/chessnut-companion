@@ -15,6 +15,8 @@ struct GameView: View {
     @State private var isEnding = false
     @State private var isHandingOver = false
     @State private var isCelebrating = false
+    /// Titel in der Kopfleiste. Verschwindet er, behält er bis zuletzt seinen Text.
+    @State private var shownTitle = ""
     /// Nach der Partie mit dem Coach vereinbart, gilt schon für die Revanche.
     @State private var nextOpponent: OpponentConfig?
     /// Ändert sich, wenn unter der Antwort des Nutzers die des Coachs steht.
@@ -218,12 +220,16 @@ struct GameView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                ZStack {
-                    if showsTitle {
-                        Text(session.statusText).font(.headline).accessibilityIdentifier("status").id(session.statusText).transition(.swap)
+                // Ganz leer nähme iOS das Feld aus der Leiste und spielte das Ausblenden erst nach, wenn wieder ein Titel kommt.
+                ZStack { Text(shownTitle).font(.headline).accessibilityIdentifier("status").id(shownTitle).transition(.swap) }
+                    .opacity(showsTitle ? 1 : 0)
+                    .animation(.fade, value: showsTitle)
+                    .accessibilityHidden(!showsTitle)
+                    .onChange(of: showsTitle ? session.statusText : nil, initial: true) { old, new in
+                        guard let new else { return }
+                        // War keiner zu sehen, gibt es keinen, der erst gehen müsste.
+                        withAnimation(old == nil ? nil : .fade) { shownTitle = new }
                     }
-                }
-                .animation(.fade, value: showsTitle ? session.statusText : nil)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
