@@ -25,10 +25,12 @@ public struct BoardWindow: Equatable, Sendable {
         guard side > 0, let first = rows.first, let low = rows.min(), let high = rows.max() else { (scale, shift) = (1, 0); return }
         // Eine Viertelreihe Luft auf jeder Seite, sonst kleben die Figuren am Rand.
         let air = 0.25
+        // Unter der letzten Reihe stehen die Buchstaben im Rahmen. Dorthin kommt die ganze Luft, sonst schnitte die Karte sie an.
+        let below = high == 7 ? 2 * air : air, above = 2 * air - below
         let scale = min(1, max(Self.smallestScale, height / ((high - low + 1 + 2 * air) * side / 8)))
         let row = side * scale / 8, start = inset * scale
         self.scale = scale
         // Passt nicht alles hinein, zählt das wichtigste Feld.
-        shift = max(0, min(start + (high + 1 + air) * row - height, start + (first - air) * row))
+        shift = max(0, min(start + (high + 1 + below) * row - height, start + (first - above) * row))
     }
 }
