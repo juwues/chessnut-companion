@@ -110,6 +110,11 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
     @Test func onlyFinishedGames() {
         #expect(film(nil) == nil)
         #expect(film(.win(.white, .resignation), line: []) == nil)
+        // Ob es etwas zu teilen gibt, weiß die Kopfleiste ohne den Film.
+        func exists(_ outcome: GameOutcome?, _ line: [ChessMove] = scholar) -> Bool {
+            GameFilm.exists(for: GameRecord(opponent: nil, playerSide: .white, moves: line, outcome: outcome))
+        }
+        #expect(exists(.win(.white, .checkmate)) && !exists(nil) && !exists(.win(.white, .resignation), []))
     }
 
     @Test func offeredAfterSpecialEndings() {

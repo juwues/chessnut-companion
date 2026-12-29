@@ -96,7 +96,10 @@ public struct GameFilm: Sendable {
     /// Eine schwache Bilanz teilt niemand gern. Dann ist sie erst auf Wunsch dabei.
     public static func suggestsStats(for record: GameRecord) -> Bool { stats(of: record).map { $0.errors <= 2 } ?? false }
 
-    /// Nach einem Matt, einem Patt oder dem eigenen Sieg bietet die App den Film von selbst an. Sonst steht er nur unter „Mehr“:
+    /// Ob es zu dieser Partie einen Film gibt, ohne ihn schon zu bauen.
+    public static func exists(for record: GameRecord) -> Bool { record.outcome != nil && !record.moves.isEmpty }
+
+    /// Nach einem Matt, einem Patt oder dem eigenen Sieg bietet die App das Teilen von selbst an. Sonst steht nur das Zeichen in der Kopfleiste:
     /// Wer gerade aufgegeben hat, will das nicht als Erstes teilen.
     public static func isWorthShowing(_ record: GameRecord) -> Bool {
         switch record.outcome {
