@@ -88,7 +88,7 @@ Leisten oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf au
 
 Mit „Bewegung reduzieren“ wird überblendet, sofern unten nichts anderes steht.
 
-Spürbar ist am Brett nur, was in der Partie passiert: dein Zug, der des Gegners und ihr Ende. In der Auswertung kommt die gelöste Aufgabe dazu. Beim Blättern in Zügen bleibt das iPhone still.
+Spürbar ist am Brett nur, was in der Partie passiert: dein Zug, der des Gegners und ihr Ende. In der Auswertung kommt die gelöste Aufgabe dazu. Beim Blättern in Zügen bleibt das iPhone still. Welcher Klang dazu kommt, steht in der [Spezifikation](SPEC.md) unter P21.
 
 Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch der Coach hält still; nur seine Miene regt sich, wenn sie etwas zu sagen hat, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
 
@@ -99,7 +99,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Revanche, Brett drehen | Es bleibt dasselbe Brett: Es dreht sich, und für die Revanche gehen die Figuren auf ihre Plätze zurück |
 | Züge, Ende | Zwei Bildschirme, sie blenden ineinander über |
 | Zug zum nächsten | Die Seite blendet als Ganzes über. Bis sie steht, zählt beim Coach kein weiterer Schritt. Auf dem Brett steht erst die Lage davor, dann wird der Zug gespielt, dann erscheinen Pfeile |
-| Aufgabe gelöst oder Lösung gezeigt | Die Auflösung blendet als Ganzes über die Aufgabe, Überschrift und Brett bleiben stehen |
+| Aufgabe gelöst oder Lösung gezeigt | Die Auflösung blendet als Ganzes über die Aufgabe, Überschrift und Brett bleiben stehen. Selbst gelöst, klingen dazu zwei Töne auf Holz |
 | Einführung öffnen, schließen | Das Fenster blendet als Ganzes ein und aus und wächst dabei kaum merklich, die App dahinter wird dunkler und wieder hell |
 | Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
 | Frage angetippt | Der Knopf wird sofort zur Nachricht und rückt nach rechts an seinen Platz. Die übrigen Fragen weichen und kommen mit der Antwort darunter wieder, die Karte fährt hoch, bis die ganze Antwort zu lesen ist und die nächsten Fragen zu sehen sind |
@@ -108,7 +108,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Das Brett wird gesucht | Dünne, fast durchsichtige Kreise liegen auf dem Tisch, kommen langsam unter dem Brett hervor und verblassen. Mit „Bewegung reduzieren“ stehen sie |
 | Der Coach überlegt | Sein Blick wandert ab und zu, solange er rechnet oder auf eine Antwort wartet |
 | Der Coach schreibt | Drei Punkte heben sich nacheinander, wie in Chat-Apps. Steht noch nichts in der Blase, ist sie klein und wächst, sobald der Text da ist. Mit „Bewegung reduzieren“ werden die Punkte nur heller und dunkler |
-| Du gewinnst, zu zweit an einem Gerät jeder von euch | Der Coach freut sich neben dem Ergebnis, einmal fällt Konfetti, kurz und nur hier. Niederlage und Remis bleiben ruhig. Mit „Bewegung reduzieren“ fällt keins |
+| Du gewinnst, zu zweit an einem Gerät jeder von euch | Der Coach freut sich neben dem Ergebnis, einmal fällt Konfetti, kurz und nur hier, und eine kurze Fanfare erklingt. Niederlage und Remis bleiben ruhig. Mit „Bewegung reduzieren“ fällt keins |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz |
 
 ## Bildschirme
@@ -205,4 +205,4 @@ Liste nach Monat, zuletzt gespielte zuerst. Unter dem Gegner steht, woran man di
 
 ### Einstellungen
 
-Oben drei Zeilen, die auf eigene Seiten führen, darunter Ansagen, Schachplattformen, Darstellung, Einführung, Lizenzen. Links steht, worum es geht, davor ein leises Zeichen wie in der Partienliste, rechts die Aktion mit einem Wort („Lichess“, „Anmelden“). Auf den Seiten „Physisches Brett“ und „Coach“ steht oben, um wen es geht: das Brett auf dem Tisch, grau, solange es nicht verbunden ist, und der Coach, der vormacht, wie er sich in der Partie meldet. Auf eine Seite gehört nur, was ohne ihr Thema nichts bewirkt. Die Seiten: „Physisches Brett“ (Verbindung, LEDs, Töne; vorn steht nur, ob es verbunden ist), „Computer-Gegner“ (Engine, Tempo, Maia-Modelle) und „Coach“ (Live-Coach, „Erweiterte Intelligenz“ für die KI: vorn der Einladungscode, der eigene Claude-Schlüssel als leiser Wechsel darunter). Je Thema eine Fläche, die Erklärung als Untertitel in der Zeile. Darunter steht sie nur, wenn sie für einen Untertitel zu lang ist, und dann nur zu diesem Thema. Dienste und Geräte werden verbunden und getrennt; vom Schlüssel ist nur die Rede, wo man ihn eingibt. Bevor Daten das Gerät verlassen, fragt ein Dialog und nennt den Empfänger.
+Oben drei Zeilen, die auf eigene Seiten führen, darunter Ansagen und Klänge, Schachplattformen, Darstellung, Einführung, Lizenzen. Links steht, worum es geht, davor ein leises Zeichen wie in der Partienliste, rechts die Aktion mit einem Wort („Lichess“, „Anmelden“). Auf den Seiten „Physisches Brett“ und „Coach“ steht oben, um wen es geht: das Brett auf dem Tisch, grau, solange es nicht verbunden ist, und der Coach, der vormacht, wie er sich in der Partie meldet. Auf eine Seite gehört nur, was ohne ihr Thema nichts bewirkt. Die Seiten: „Physisches Brett“ (Verbindung, LEDs, Töne; vorn steht nur, ob es verbunden ist), „Computer-Gegner“ (Engine, Tempo, Maia-Modelle) und „Coach“ (Live-Coach, „Erweiterte Intelligenz“ für die KI: vorn der Einladungscode, der eigene Claude-Schlüssel als leiser Wechsel darunter). Je Thema eine Fläche, die Erklärung als Untertitel in der Zeile. Darunter steht sie nur, wenn sie für einen Untertitel zu lang ist, und dann nur zu diesem Thema. Dienste und Geräte werden verbunden und getrennt; vom Schlüssel ist nur die Rede, wo man ihn eingibt. Bevor Daten das Gerät verlassen, fragt ein Dialog und nennt den Empfänger.
