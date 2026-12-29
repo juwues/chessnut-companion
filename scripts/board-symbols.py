@@ -16,9 +16,9 @@ from shapely.ops import unary_union
 
 ASSETS = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Symbols"
 # Gedreht wie das gerenderte Brett, aber mehr von oben: So wird das Symbol fast so hoch wie breit, und man sieht mehr vom Karomuster.
-TURN, TILT = math.radians(32), math.radians(58)
-WEIGHTS = {"Regular": 0.4, "Semibold": 0.5}  # Rahmen in Feldern
-CONTOUR = 0.24  # Abstand um die Figuren, ebenfalls in Feldern
+TURN, TILT = math.radians(32), math.radians(54)
+WEIGHTS = {"Regular": 0.46, "Semibold": 0.56}  # Rahmen in Feldern
+CONTOUR = 0.22  # Abstand um die Figuren, ebenfalls in Feldern
 SCALES = {"S": (696, 0.79), "M": (1126, 1), "L": (1556, 1.28)}  # Grundlinie in Apples Vorlage, Größe
 COLUMNS = {"Regular": 1403, "Semibold": 1993}
 CAP_HEIGHT = 70.459
@@ -68,16 +68,21 @@ def physical_board(line):
     def place(x, y):
         return x * math.cos(TURN) + y * math.sin(TURN), (x * math.sin(TURN) - y * math.cos(TURN)) * math.sin(TILT)
 
-    size = 5
+    size = 6
     dark = [Polygon([place(x, y), place(x + 1, y), place(x + 1, y + 1), place(x, y + 1)])
-            for x, y in ((column - size / 2, row - size / 2) for column in range(size) for row in range(size) if (column + row) % 2 == 0)]
-    board = unary_union([frame(size / 2 + .4, line, .6, place), *dark])
-    # Frei stehend im Dreieck, von hinten nach vorn. Alle drei verdecken das Karomuster mit derselben Kontur.
-    pieces = [affinity.translate(scaled(piece, height), *place(x, y))
-              for piece, height, x, y in ((rook(), 2.2, -1.55, .82), (king(), 2.8, .36, .91), (pawn(), 1.9, .45, -1.27))]
+            for x, y in ((column - size / 2, row - size / 2) for column in range(size) for row in range(size) if (column + row) % 2)]
+    board = unary_union([frame(size / 2 + .46, line, .7, place), *dark])
+    # Angedeutete Grundaufstellung, von hinten nach vorn. Vorn stehen nur Bauern, weil sie am wenigsten vom Karomuster verdecken.
+    back, front = ((rook(), 1.92), (king(), 2.4), (rook(), 1.92)), ((pawn(), 1.73),) * 3
+    pieces = []
+    for y, row in (2.5, back), (-2.45, front):
+        for x, (piece, height) in zip((-1.95, 0, 1.95), row):
+            left, top = place(x, y)
+            # Der Fuß ist rund, seine Unterkante liegt also etwas vor der Mitte des Feldes.
+            pieces.append(affinity.translate(scaled(piece, height), left, top + .036 * height))
     gap = unary_union(pieces).buffer(CONTOUR)
     # Schmale Reste des Musters zwischen den Figuren sähen klein wie Pixelfehler aus.
-    board = without_slivers(soften(board.difference(gap.union(gap.buffer(.45).buffer(-.45))), .06), .2)
+    board = without_slivers(soften(board.difference(gap.union(gap.buffer(.8).buffer(-.8))), .08), .32)
     for index, piece in enumerate(pieces):
         pieces[:index] = [behind.difference(piece.buffer(CONTOUR)) for behind in pieces[:index]]
     result = unary_union([board, *pieces])
@@ -86,7 +91,7 @@ def physical_board(line):
 
 def screen_board(line):
     fields = [box(x - 2, y - 2, x - 1, y - 1) for x in range(4) for y in range(4) if (x + y) % 2 == 0]
-    return soften(unary_union([frame(2.36, line * .85, .7), *fields]), .015), 90
+    return soften(unary_union([frame(2.36, line * .74, .7), *fields]), .015), 90
 
 
 def symbol(draw):
