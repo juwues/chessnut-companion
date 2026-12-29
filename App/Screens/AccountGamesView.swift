@@ -44,7 +44,7 @@ struct AccountGamesView: View {
             case .lichess:
                 VStack(alignment: .leading, spacing: 16) {
                     picture
-                    WindowMessage("Werte deine Lichess-Partien aus", "Melde dich an, dann siehst du hier, was du dort gespielt hast. Coach-Besprechungen sind genauso möglich wie bei Partien in der App.")
+                    WindowMessage("Werte deine Lichess-Partien aus", "Melde dich an, dann siehst du hier, was du dort gespielt hast. Du kannst alles mit Jess besprechen, genau wie Partien aus der App.")
                     if let problem = model.lichess.problem { Text(problem.text) }
                 }
             case .chessCom:

@@ -44,7 +44,7 @@ struct TypingIndicator: View {
         }
         .frame(minHeight: 24)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Coach schreibt")
+        .accessibilityLabel("Jess schreibt")
     }
 
     /// 0 in Ruhe, 1 ganz oben. Nach jeder Welle ruhen kurz alle drei, sonst wirkt es gehetzt.

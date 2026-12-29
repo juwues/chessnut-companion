@@ -124,7 +124,7 @@ struct CoachBubble<Content: View>: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Coach")
+        .accessibilityLabel("Jess")
     }
 
     private func heading(_ text: String) -> some View {

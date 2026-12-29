@@ -15,6 +15,8 @@ struct ReviewOverviewView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var record: GameRecord { session.record }
+    /// Wer die Einführung übersprungen und in der Partie nichts von Jess gehört hat, erfährt es hier.
+    private var introducesJess: Bool { !model.settings.knowsJess }
     private var side: Side { session.side }
 
     var body: some View {
@@ -52,6 +54,7 @@ struct ReviewOverviewView: View {
         }
         .gameMenu(for: record)
         .onAppear { session.startReview() }
+        .onDisappear { if session.verdict != nil { model.settings.knowsJess = true } }
     }
 
     /// Steht vom ersten Moment an da, auch solange der Coach noch rechnet.
@@ -81,7 +84,7 @@ struct ReviewOverviewView: View {
     /// Zu zweit gehört die Auswertung beiden. „Du“ meint in allen Texten, wer hier gewählt ist.
     private var viewpoint: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Der Coach spricht mit").font(.headline)
+            Text("Jess spricht mit").font(.headline)
             SegmentedChoice(options: Side.allCases, selection: Binding { session.side } set: { session.look(from: $0) }) { record.name(of: $0) } piece: { Piece($0, .king) }
         }
     }
@@ -106,10 +109,11 @@ struct ReviewOverviewView: View {
                 let agenda = LocalCoach.agenda(session.highlights, errors: record.review?.stats(for: side).errors ?? 0)
                 VStack(spacing: 16) {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                        CoachParagraphs(agenda == nil ? "\(verdict.text)\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : verdict.text)
+                        CoachParagraphs((introducesJess ? "Ich bin Jess, dein Coach.\n\n" : "") + verdict.text
+                            + (agenda == nil ? "\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : ""))
                     }
                     VStack(spacing: 8) {
-                        NavigationLink("Mit dem Coach besprechen", value: Route.guidedReview(record.id))
+                        NavigationLink("Mit Jess besprechen", value: Route.guidedReview(record.id))
                             .buttonStyle(.primary)
                             .accessibilityValue(agenda ?? "")
                         if let agenda {

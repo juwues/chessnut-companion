@@ -11,7 +11,7 @@ extension Side {
 
 /// Was es nur in dieser App gibt, erklärt überall derselbe Satz, direkt beim Bedienelement.
 enum Explanation {
-    static let liveCoach = "Meldet sich zur Unterstützung, wenn ein Zug schwach war."
+    static let liveCoach = "Jess meldet sich zur Unterstützung, wenn ein Zug schwach war."
     static let lichess = "Spiele online und synchronisiere deine Partien"
     static let chessCom = "Werte Partien aus, die du dort gespielt hast"
 }
@@ -66,8 +66,8 @@ extension GameOutcome {
 extension CoachError {
     var text: String {
         switch self {
-        case .missingKey: "Verbinde die KI in den Einstellungen unter „Coach“."
-        case .invalidKey: "Dein Zugang zur KI wurde abgelehnt. Trenne ihn in den Einstellungen unter „Coach“ und verbinde dich neu."
+        case .missingKey: "Verbinde die KI in den Einstellungen unter „Coach Jess“."
+        case .invalidKey: "Dein Zugang zur KI wurde abgelehnt. Trenne ihn in den Einstellungen unter „Coach Jess“ und verbinde dich neu."
         case .rateLimited: "Dein Claude-Limit ist erreicht. Versuch es in einer Minute noch einmal."
         case .dailyLimit: "Das Tageslimit ist erreicht. Morgen geht es weiter."
         case .overloaded: "Die KI antwortet gerade nicht. Versuch es gleich noch einmal."
@@ -120,7 +120,7 @@ extension CoachAudience {
 
     /// Beide sollen wissen, wer Hilfe hat, denn am anderen Gerät sieht man sie nicht. `nil`, wenn es keine gibt.
     func note(partner: String?, limit: Int?) -> String? {
-        let help = limit.map { "höchstens \(HelpText.hints($0)) und \(HelpText.messages($0)) vom Coach" } ?? "Coach und Tipps"
+        let help = limit.map { "höchstens \(HelpText.hints($0)) und \(HelpText.messages($0)) von Jess" } ?? "Hilfe von Jess"
         return switch self {
         case .nobody: nil
         case .both: "Ihr habt beide \(help)."
@@ -147,9 +147,9 @@ extension ReadAloud {
     func title(of offered: ReadAloud = .all) -> String {
         switch self {
         case []: "Nichts"
-        case .coach: offered == .coach ? "Coach" : "Nur Coach"
+        case .coach: offered == .coach ? "Jess" : "Nur Jess"
         case .moves: offered == .moves ? "Züge" : "Nur Züge"
-        default: "Züge und Coach"
+        default: "Züge und Jess"
         }
     }
 }

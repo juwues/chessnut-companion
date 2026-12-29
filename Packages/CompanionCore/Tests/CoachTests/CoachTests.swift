@@ -104,7 +104,7 @@ func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 
         let config = body["output_config"] as? [String: Any]
         #expect(config?["effort"] as? String == "low")
         #expect((config?["format"] as? [String: Any])?["type"] as? String == "json_schema")
-        #expect((body["system"] as? String)?.contains("Schachtrainer") == true)
+        #expect((body["system"] as? String)?.contains("Du bist Jess") == true)
         #expect(body["tools"] == nil)
     }
 

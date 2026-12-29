@@ -71,13 +71,13 @@ final class NearbyTests: UITestCase {
         button(app, "Deine Farbe").tap()
         XCTAssertTrue(app.buttons["Weiß"].waitForExistence(timeout: 5))
         app.buttons["Weiß"].tap()
-        XCTAssertTrue(app.buttons["Coach und Tipps, Aus"].waitForExistence(timeout: 5))
-        app.buttons["Coach und Tipps, Aus"].tap()
+        XCTAssertTrue(app.buttons["Hilfe von Jess, Aus"].waitForExistence(timeout: 5))
+        app.buttons["Hilfe von Jess, Aus"].tap()
         XCTAssertTrue(app.buttons["Für beide"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("122-hilfe-auswahl")
         app.buttons["Für beide"].tap()
-        XCTAssertTrue(app.buttons["Coach und Tipps, Für beide"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Hilfe von Jess, Für beide"].waitForExistence(timeout: 5))
         let limit = app.buttons["Hilfe pro Person, Unbegrenzt"]
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
         reveal(limit, in: app)
@@ -90,7 +90,7 @@ final class NearbyTests: UITestCase {
         button(app, "Einladen").tap()
 
         waitForStatus(app, "Dein Zug", timeout: 20)
-        let note = app.staticTexts["Ihr habt beide höchstens 1 Tipp und 1 Meldung vom Coach."]
+        let note = app.staticTexts["Ihr habt beide höchstens 1 Tipp und 1 Meldung von Jess."]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         let hint = button(app, "1 Tipp")
         XCTAssertTrue(hint.exists)
@@ -168,12 +168,12 @@ final class NearbyTests: UITestCase {
     func testGoOnAtOnePhone() throws {
         let app = launch("-mitspieler", "-verlassen", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openTwoPhones(app)
-        let help = button(app, "Coach und Tipps")
+        let help = button(app, "Hilfe von Jess")
         reveal(help, in: app)
         help.tap()
         XCTAssertTrue(app.buttons["Nur für dein Gegenüber"].waitForExistence(timeout: 5))
         app.buttons["Nur für dein Gegenüber"].tap()
-        XCTAssertTrue(app.buttons["Coach und Tipps, Nur für dein Gegenüber"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Hilfe von Jess, Nur für dein Gegenüber"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("118-hell-zwei-iphones")
         button(app, "Code scannen").tap()

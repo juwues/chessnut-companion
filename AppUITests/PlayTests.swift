@@ -46,10 +46,10 @@ final class PlayTests: UITestCase {
         isOn.tap()
         XCTAssertTrue(isOn.waitForNonExistence(timeout: 5), "Antippen räumt den Hinweis weg")
         app.buttons["Ansagen"].tap()
-        button(app, "Züge und Coach").tap()
-        let spoken = app.staticTexts["Ansagen: Züge und Coach"]
+        button(app, "Züge und Jess").tap()
+        let spoken = app.staticTexts["Ansagen: Züge und Jess"]
         XCTAssertTrue(spoken.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["Ansagen"].value as? String, "Züge und Coach")
+        XCTAssertEqual(app.buttons["Ansagen"].value as? String, "Züge und Jess")
         sleep(1)
         shoot("03c-ansagen-an")
         XCTAssertTrue(spoken.waitForNonExistence(timeout: 20))

@@ -110,6 +110,8 @@ final class AppSettings: Observable {
     @Setting("coach.live") var liveCoach = true
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
     @Setting("coach.two") var coachForTwo = CoachAudience.nobody
+    /// Ob klar ist, dass Jess der Coach ist. Sonst stellt sich Jess beim ersten Gespräch vor.
+    @Setting("coach.introduced") var knowsJess = false
     @Setting("app.introSeen") var hasSeenIntro = false
     /// Der Hinweis auf die große Uhr kommt nur in der ersten Partie mit Bedenkzeit.
     @Setting("app.clockHintSeen") var hasSeenClockHint = false

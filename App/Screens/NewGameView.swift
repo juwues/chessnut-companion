@@ -226,7 +226,7 @@ struct TwoPlayerGameView: View {
             OptionList {
                 BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide) { $0.title }
-                ChoiceRow(title: "Coach und Tipps", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
+                ChoiceRow(title: "Hilfe von Jess", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
                 if settings.helpAtTwoPhones != .nobody { HelpLimitRow() }
             }
             Text("Wer einlädt, entscheidet über Farbe und Hilfe. Auswerten könnt ihr danach beide.")
@@ -290,7 +290,7 @@ private struct HelpLimitRow: View {
 
     var body: some View {
         @Bindable var settings = model.settings
-        ChoiceRow(title: "Hilfe pro Person", options: HelpText.limits, selection: $settings.helpLimit, menuNote: "Tipps und Coach-Meldungen zählen getrennt",
+        ChoiceRow(title: "Hilfe pro Person", options: HelpText.limits, selection: $settings.helpLimit, menuNote: "Tipps und Meldungen zählen getrennt",
                   valueTitle: HelpText.limit)
     }
 }

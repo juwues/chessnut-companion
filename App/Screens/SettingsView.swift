@@ -19,7 +19,7 @@ struct SettingsView: View {
                     }
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
-                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach", symbol: "text.bubble") }
+                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", symbol: "text.bubble") }
             }
 
             Section {
@@ -28,7 +28,7 @@ struct SettingsView: View {
                 } label: { SettingsLabel("Ansagen", symbol: "speaker.wave.2") }
                 SettingsToggle(title: "Klänge", detail: "Zu Zügen, gelösten Aufgaben und zum Sieg", symbol: "music.note", isOn: $settings.playsSounds)
             } footer: {
-                SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise des Coachs, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
+                SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise von Jess, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
             }
 
             Section {
@@ -172,7 +172,7 @@ struct CoachSettingsView: View {
         @Bindable var settings = model.settings
         let account = model.coachAccount
         // Neben der Tastatur ist auf kleinen iPhones nur Platz für das Feld und seinen Knopf.
-        SettingsPage(title: "Coach", showsPicture: !isTyping) {
+        SettingsPage(title: "Coach Jess", showsPicture: !isTyping) {
             introduction(isLive: settings.liveCoach)
         } content: {
             Section { SettingsToggle(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach) }
@@ -215,7 +215,7 @@ struct CoachSettingsView: View {
         }
     }
 
-    /// Er stellt sich selbst vor und macht vor, wie er sich in der Partie meldet. Der Schalter darunter ändert, was er sagt.
+    /// Jess macht vor, wie eine Meldung in der Partie klingt. Der Schalter darunter ändert den Text.
     private func introduction(isLive: Bool) -> some View {
         CoachBubble(style: .large, mood: isLive ? .pleased : .calm, title: isLive ? "Ich passe mit auf" : "Ich warte, bis du fragst", figure: 104, castsShadow: false) {
             Text(isLive ? "Zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
@@ -251,7 +251,7 @@ struct CoachSettingsView: View {
     private func problemText(_ text: String) -> some View { Text(text).foregroundStyle(Color.inkMuted) }
 
     private func note(_ access: CoachAccess) -> String {
-        let purpose = "Der Coach erklärt damit auch kniffligere Stellungen und beantwortet deine Fragen."
+        let purpose = "Jess erklärt damit auch kniffligere Stellungen und beantwortet deine Fragen."
         return switch access {
         case .invitation: "\(purpose) Der Einladungscode ersetzt ein eigenes Konto, die Zahl der Antworten am Tag ist begrenzt."
         case .claude: "\(purpose) Dein Schlüssel bleibt auf diesem Gerät, Anfragen rechnet Anthropic über dein Konto ab."
