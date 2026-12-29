@@ -27,6 +27,7 @@ struct LicensesView: View {
             Section {
                 LabeledContent("Version", value: "\(Bundle.main.text("CFBundleShortVersionString") ?? "") (\(Bundle.main.text("CFBundleVersion") ?? ""))")
                     .accessibilityElement(children: .combine)
+                    .listRowBackground(Color.surface)
                 row(Self.ownCode)
             } footer: {
                 SettingsNote("Diese App ist freie Software. Du darfst sie weitergeben und verändern, solange die Lizenz dieselbe bleibt.")
