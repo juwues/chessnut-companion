@@ -415,7 +415,12 @@ private struct NewestQuestion: PreferenceKey {
 /// Läuft, sobald der jetzige Durchlauf samt Layout auf dem Schirm ist. Nur aus `onChange` und Verwandten:
 /// Die gehören zu dem Durchlauf, ein Knopf kommt noch davor.
 @MainActor func afterLayout(_ action: @escaping @MainActor () -> Void) {
-    DispatchQueue.main.async { action() }
+    // Der nächste freie Moment der Hauptschleife wäre zu früh: Erst Core Animation legt die Ansichten von UIKit neu aus,
+    // vorher kennt ein Scrollbereich seine neue Höhe nicht. Das geschieht an Stelle 2.000.000, kurz bevor die Schleife ruht.
+    let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 2_000_001) { _, _ in
+        MainActor.assumeIsolated(action)
+    }
+    CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
 }
 
 extension ReviewTour {
