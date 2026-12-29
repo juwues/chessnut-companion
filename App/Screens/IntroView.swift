@@ -42,7 +42,7 @@ struct IntroView: View {
 
     /// Auf jeder Seite gleich hoch, damit das Bild beim Wischen nicht springt. Erst bekommt der Text, was er braucht, das Bild den Rest.
     private func pictureHeight(_ height: CGFloat) -> CGFloat {
-        typeSize.isAccessibilitySize ? height * 0.36 : min(max(height - 344, height * 0.4), height * 0.58)
+        typeSize.isAccessibilitySize ? height * 0.36 : min(max(height - 352, height * 0.4), height * 0.58)
     }
 
     @ViewBuilder private func features(of page: IntroPage) -> some View {
@@ -52,7 +52,7 @@ struct IntroView: View {
             FeatureRow("Jederzeit verbinden", "Auf der Startseite oder mitten in der Partie.", symbol: "dot.radiowaves.left.and.right")
             FeatureRow("Ohne App gespielt?", "Importiere die Partien später von deinem Brett.", symbol: "square.and.arrow.down")
         case .opponents:
-            FeatureRow("Du wählst die Stärke", "Vom Anfänger bis zum Großmeister ist alles dabei.") { PieceTile(piece: Piece(.white, .knight), size: 44) }
+            FeatureRow("Du wählst die Stärke", "Über einen Regler, so fein, wie du magst.") { PieceTile(piece: Piece(.white, .knight), size: 44) }
             FeatureRow("Auf Wunsch menschlich", "Dann machen sie auch mal Fehler, wie Menschen sie machen.", symbol: "person.fill")
             FeatureRow("Sie wachsen mit dir", "Wird es zu leicht, schlägt der Coach dir einen stärkeren vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
@@ -122,12 +122,12 @@ enum IntroPage: Int, CaseIterable {
         }
     }
 
-    var text: String? {
+    var text: String {
         switch self {
         case .board: "Mit einem Chessnut Board oder alternativ in der App."
-        case .opponents: nil
-        case .coach: "Er denkt mit und gibt dir Tipps."
-        case .together: nil
+        case .opponents: "Vom Anfänger bis zum Großmeister ist alles dabei."
+        case .coach: "Er denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
+        case .together: "Am selben Tisch oder weit voneinander entfernt."
         case .setup: "Alles lässt sich später ändern."
         }
     }
@@ -188,10 +188,13 @@ private struct SetupPage: View {
         ScrollView {
             // So eng, dass die dritte Fläche auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
-                WindowMessage(IntroPage.setup.title, IntroPage.setup.text)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // Bündig mit dem Text der anderen Seiten.
-                    .padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    if typeSize.isAccessibilitySize { title }
+                    Text(IntroPage.setup.text).foregroundStyle(Color.inkMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Bündig mit dem Text der anderen Seiten.
+                .padding(.horizontal, 4)
                 VStack(spacing: 12) {
                     level
                     engine
@@ -214,11 +217,17 @@ private struct SetupPage: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.ground
                 .frame(height: IntroView.closeButtonHeight(typeSize))
+                // Neben dem Knopf statt darunter, so ist mehr von den Einstellungen zu sehen.
+                .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { title.padding(.leading, 20).padding(.trailing, 116).padding(.top, 4) } }
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: 16)
                 }
                 .allowsHitTesting(false)
         }
+    }
+
+    private var title: some View {
+        Text(IntroPage.setup.title).font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
     }
 
     private var level: some View {
@@ -237,7 +246,7 @@ private struct SetupPage: View {
             }
             .padding(.top, 4)
             if turnedOnTargets {
-                Text("Hebst du eine Figur an, leuchten auf dem Brett die Felder, auf die sie ziehen darf.").font(.subheadline)
+                Text("Auf dem Brett leuchtet dann, wohin eine Figur ziehen darf.").font(.subheadline)
             }
         }
     }
@@ -266,7 +275,8 @@ private struct SetupPage: View {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(item.title).font(.subheadline.weight(.semibold))
                                 Spacer(minLength: 8)
-                                if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted) }
+                                // Rechts oben sitzt der Haken.
+                                if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted).padding(.trailing, 8) }
                             }
                             Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
                         }

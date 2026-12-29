@@ -36,8 +36,8 @@ private struct PictureWindow<Content: View>: View {
             // Im Dunkeln trägt der Schatten nicht, dort hält die Kante das Fenster vom Hintergrund ab.
             .overlay { shape.strokeBorder(.white.opacity(0.22)).allowsHitTesting(false) }
             .frame(maxWidth: fillsScreen ? 520 : 440, maxHeight: 840)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            // Schmaler als der Rand der Bildschirme dahinter, sonst schauten deren Knöpfe seitlich hervor.
+            .padding(12)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape, close)
@@ -139,11 +139,11 @@ struct FieldMark: View {
             if let symbol {
                 Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
             } else {
-                Canvas { context, size in BoardView.drawLED(context, CGRect(origin: .zero, size: size), size.width) }
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(RadialGradient(colors: [BoardView.ledCore, BoardView.led], center: .center, startRadius: 0, endRadius: 24))
             }
         }
         .frame(width: 44, height: 44)
-        .clipShape(.rect(cornerRadius: 12, style: .continuous))
         .boardSquare(12)
         .accessibilityHidden(true)
     }

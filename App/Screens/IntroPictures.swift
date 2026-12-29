@@ -88,6 +88,8 @@ private struct OpponentsPicture: View {
             ForEach(Self.steps, id: \.level) { step in
                 VStack(spacing: 0) {
                     Image(Piece(.white, step.piece).imageName).resizable().scaledToFit().frame(width: 84, height: 84)
+                        // Im Bild ist unter der Figur etwas Luft, sie soll auf der Stufe stehen.
+                        .padding(.bottom, -8)
                     Text(step.level.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.ink)
