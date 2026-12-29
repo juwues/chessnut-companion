@@ -55,7 +55,7 @@ private struct BoardPicture: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let width = min(360, height * 1.5)
+        let width = min(340, height * 1.5)
         ZStack {
             // Jeder Stand blendet über dem vorigen ein, das Brett selbst bleibt dabei stehen.
             TableBoard(placement: phase == .before ? .start : Self.afterMove, lit: phase == .answered ? Self.answer : [])
