@@ -36,8 +36,8 @@ extension ReviewSession {
         let drawing = moment?.message.annotation ?? .none
         // Nicht jede Antwort zeichnet etwas ein, dann bleibt die Zeichnung zum Zug stehen.
         let answer = answers.last { $0.ply == ply && $0.message != nil }?.message?.annotation ?? .none
-        let shown = answer == .none ? drawing : answer
-        return BoardScene(stand: stand, annotation: shown, focus: [move.to, move.from] + shown.arrows.flatMap { [$0.to, $0.from] } + shown.marks.map(\.square))
+        return BoardScene(stand: stand, annotation: answer == .none ? drawing : answer,
+                          focus: [move.to, move.from] + drawing.arrows.flatMap { [$0.to, $0.from] } + drawing.marks.map(\.square))
     }
 
     /// Solange der Nutzer den besseren Zug sucht: die Lage davor mit dem Fehler als Pfeil, nach einem Versuch dessen Folgen.
