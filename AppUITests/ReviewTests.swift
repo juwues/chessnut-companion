@@ -30,9 +30,7 @@ final class ReviewTests: UITestCase {
         XCTAssertFalse(app.switches["Nur Highlights"].exists)
         XCTAssertFalse(app.buttons["Zurück"].isEnabled)
         let better = app.buttons["Was wäre besser gewesen?"]
-        // Zu einem starken Zug gibt es keinen besseren, dann weiter zum nächsten Highlight.
-        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
-        XCTAssertTrue(better.exists)
+        goToRefinement(app)
         // Rechts daneben steht beim letzten Highlight „Zum Abschluss“.
         let bar = app.buttons["Zurück"], closing = app.buttons["Zum Abschluss"]
         sleep(1)
@@ -49,8 +47,8 @@ final class ReviewTests: UITestCase {
             sleep(1)
             XCTAssertLessThanOrEqual(point.frame.maxX, app.frame.maxX)
             shoot("10-coach-fragen-gerollt")
-            plan.swipeRight()
-            sleep(1)
+            // Auf der Frage, die jetzt ganz zu sehen ist. Vom linken Rand aus ginge es eine Seite zurück.
+            for _ in 0..<4 where better.frame.minX < 0 { point.swipeRight(); sleep(1) }
         }
         // Karte hochziehen und wieder ablegen: Das Brett wird zum Ausschnitt, der Text bekommt den Platz.
         let card = app.buttons["karte"]
@@ -87,6 +85,8 @@ final class ReviewTests: UITestCase {
         shoot("10e-coach-antwort")
         XCTAssertLessThan(reply.frame.maxY, bar.frame.minY - 16)
         XCTAssertFalse(point.exists, "Die Frage ist jetzt die Nachricht des Nutzers")
+        // Die letzte Frage passt ohne Rollen und steht rechts, bündig mit dem Knopf darunter.
+        XCTAssertEqual(plan.frame.maxX, onward.frame.maxX, accuracy: 1)
         // Das gilt auch, wenn die Karte beim Fragen schon oben ist.
         func ask(isRaised: Bool) {
             XCTAssertEqual(card.label, isRaised ? "Ganzes Brett zeigen" : "Mehr Platz zum Lesen")
@@ -428,9 +428,8 @@ final class ReviewTests: UITestCase {
         burst("42-uebergang")
         sleep(2)
         shoot("43-hell-coach-highlight")
-        let better = app.buttons["Was wäre besser gewesen?"], next = app.buttons["Nächstes Highlight"]
-        for _ in 0..<5 where !better.exists && next.exists { next.tap(); sleep(1) }
-        better.tap()
+        goToRefinement(app)
+        app.buttons["Was wäre besser gewesen?"].tap()
         burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")

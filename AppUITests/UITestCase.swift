@@ -116,6 +116,24 @@ class UITestCase: XCTestCase {
         link.tap()
     }
 
+    /// Blättert mit dem Coach bis zu einem Zug, zu dem man „Was wäre besser gewesen?“ fragen kann. Zu starken Zügen gibt es nichts Besseres,
+    /// Fehler sind Aufgaben. Stockfish rechnet mit zwei Threads nie ganz gleich: Selten zählen alle vier Highlights als Fehler, dann wird neu ausgewertet.
+    func goToRefinement(_ app: XCUIApplication) {
+        let better = app.buttons["Was wäre besser gewesen?"], next = app.buttons["Nächstes Highlight"]
+        for attempt in 0..<3 {
+            if attempt > 0 {
+                app.terminate()
+                app.launch()
+                openReview(app)
+                app.buttons["Mit dem Coach besprechen"].tap()
+                XCTAssertTrue(next.waitForExistence(timeout: 5))
+            }
+            for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
+            if better.exists { return }
+        }
+        XCTFail("In drei Auswertungen keine kleine Verbesserung")
+    }
+
     /// Steht in der Reihe zwischen „Was wäre besser gewesen?“ und „Worauf kommt es jetzt an?“. Welche es ist, hängt davon ab, wie schwach der Zug war.
     func secondQuestion(_ app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label IN %@", ["Was hat mein Gegner jetzt vor?", "Woran hätte ich das erkannt?"])).firstMatch
