@@ -60,6 +60,9 @@ final class FilmTests: UITestCase {
         sleep(1)
         shoot("\(name)-angebot")
         tile.tap()
+        XCTAssertTrue(button(app, "Video entsteht").waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("\(name)-entsteht")
         // Allein das Laden der Szene dauert bei GitHub fast eine Minute.
         XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 180))
         shoot("\(name)-vorschau")

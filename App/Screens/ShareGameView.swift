@@ -153,7 +153,7 @@ struct PGNLink: View {
     var body: some View {
         ShareLink(item: pgn) {
             Text("Als PGN teilen")
-            Text("Für andere Schachprogramme")
+            Text("Für andere Schach-Apps")
             Image(systemName: "doc.text")
         }
     }
