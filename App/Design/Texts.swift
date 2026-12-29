@@ -128,6 +128,36 @@ extension ReadAloud {
     }
 }
 
+extension Notice {
+    static func liveCoach(_ isOn: Bool) -> Notice {
+        Notice(text: isOn ? "Live-Coach eingeschaltet" : "Live-Coach ausgeschaltet", symbol: "text.bubble")
+    }
+
+    static func liveCoach(_ audience: CoachAudience, ownSide: Side, name: (Side) -> String) -> Notice {
+        switch audience {
+        case .nobody: .liveCoach(false)
+        case .both: Notice(text: "Live-Coach für beide", symbol: "text.bubble")
+        case .own: Notice(text: "Live-Coach nur für \(name(ownSide))", symbol: "text.bubble")
+        case .partner: Notice(text: "Live-Coach nur für \(name(ownSide.opposite))", symbol: "text.bubble")
+        }
+    }
+
+    static func readAloud(_ choice: ReadAloud) -> Notice {
+        switch choice {
+        case []: Notice(text: "Ansagen ausgeschaltet", symbol: "speaker.slash")
+        case .moves: Notice(text: "Züge werden angesagt", symbol: "speaker.wave.2")
+        case .coach: Notice(text: "Coach wird angesagt", symbol: "speaker.wave.2")
+        default: Notice(text: "Züge und Coach werden angesagt", symbol: "speaker.wave.2")
+        }
+    }
+
+    /// `toComputer`: die Seite, die er übernimmt. `nil`, wenn ab jetzt zwei Menschen spielen.
+    static func handover(toComputer side: Side?) -> Notice {
+        guard let side else { return Notice(text: "Ihr spielt jetzt zu zweit", symbol: "person.2") }
+        return Notice(text: "Der Computer spielt jetzt \(side.title)", symbol: GameKind.computer.symbol)
+    }
+}
+
 extension OpponentPace {
     var title: String {
         switch self {

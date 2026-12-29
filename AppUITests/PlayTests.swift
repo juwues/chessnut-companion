@@ -30,7 +30,27 @@ final class PlayTests: UITestCase {
             let turned = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { (corner.frame == home) == isBack } }, evaluatedWith: nil)
             wait(for: [turned], timeout: 5)
         }
-        button(app, "Tipp").tap()
+        // Das Menü schließt sich beim Wählen, erst der Hinweis zeigt, dass es geklappt hat.
+        button(app, "Mehr").tap()
+        app.buttons["Live-Coach"].tap()
+        let notice = app.staticTexts["Live-Coach ausgeschaltet"], hintButton = button(app, "Tipp"), board = corner.frame
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("03b-live-coach-aus")
+        XCTAssertLessThanOrEqual(notice.frame.maxY, hintButton.frame.minY)
+        XCTAssertEqual(corner.frame, board, "Für den Hinweis rückt nichts")
+        button(app, "Mehr").tap()
+        app.buttons["Live-Coach"].tap()
+        XCTAssertTrue(app.staticTexts["Live-Coach eingeschaltet"].waitForExistence(timeout: 5))
+        app.buttons["Ansagen"].tap()
+        button(app, "Züge und Coach").tap()
+        let spoken = app.staticTexts["Züge und Coach werden angesagt"]
+        XCTAssertTrue(spoken.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["Ansagen"].value as? String, "Züge und Coach")
+        sleep(1)
+        shoot("03c-ansagen-an")
+        XCTAssertTrue(spoken.waitForNonExistence(timeout: 20))
+        hintButton.tap()
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         button(app, "Mehr verraten").tap()
         XCTAssertTrue(button(app, "Zug zeigen").waitForExistence(timeout: 5))
