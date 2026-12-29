@@ -72,7 +72,8 @@ struct PicturePage<Picture: View, Content: View>: View {
                 .accessibilityHidden(true)
             ViewThatFits(in: .vertical) {
                 explanation
-                ScrollView { explanation }
+                // Zeigt kurz den Balken, sonst sieht die Seite bei großer Schrift zu Ende aus.
+                ScrollView { explanation }.scrollIndicatorsFlash(onAppear: true)
             }
         }
     }
@@ -130,9 +131,10 @@ extension FeatureRow where Mark == FieldMark {
     }
 }
 
-/// Ein Brettfeld mit einem weißen Zeichen, passend zu `PieceTile`. Ohne Zeichen leuchtet darauf die LED.
+/// Ein Brettfeld mit einem weißen Zeichen, passend zu `PieceTile`. Ohne Zeichen leuchtet darauf die LED, auf Wunsch unter einer Figur.
 struct FieldMark: View {
     var symbol: String?
+    var piece: Piece?
 
     var body: some View {
         ZStack {
@@ -141,6 +143,7 @@ struct FieldMark: View {
             } else {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(RadialGradient(colors: [BoardView.ledCore, BoardView.led], center: .center, startRadius: 0, endRadius: 24))
+                if let piece { Image(piece.imageName).resizable().scaledToFit().frame(width: 36, height: 36) }
             }
         }
         .frame(width: 44, height: 44)

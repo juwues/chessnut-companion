@@ -24,7 +24,7 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(button(app, "Ab und zu").isSelected)
         XCTAssertTrue(button(app, "Maia 3").isSelected)
         // Wer noch lernt, sieht am Brett auch die Zielfelder, bis er sich anders entscheidet.
-        let targets = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Auf dem Brett leuchtet dann'")).firstMatch
+        let targets = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Auf deinem physischen Brett leuchtet'")).firstMatch
         button(app, "Ich lerne noch").tap()
         XCTAssertTrue(targets.waitForExistence(timeout: 5))
         button(app, "Ab und zu").tap()
@@ -38,7 +38,7 @@ final class IntroTests: UITestCase {
         shoot("33-einfuehrung-engine")
         button(app, "Stockfish").tap()
         // So schwach spielt Stockfish nicht, das steht dann dabei.
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Stockfish beginnt")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Stockfish ist auch auf der leichtesten Stufe")).firstMatch.waitForExistence(timeout: 5))
         app.swipeUp()
         sleep(1)
         shoot("33-einfuehrung-unten")
