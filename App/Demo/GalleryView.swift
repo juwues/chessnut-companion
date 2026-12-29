@@ -31,12 +31,12 @@ struct GalleryView: View {
                     CoachBubble(mood: .thinking, isTyping: true) { TypingIndicator() }
                 }
                 ForEach(Self.moves, id: \.self) { MoveLabel($0, detail: "Zug 14") }
-                ForEach(Side.allCases, id: \.self) { CapturedPieces(placement: Self.endgame, by: $0) }
                 // Auf einer Fläche muss der Spalt zwischen den Figuren deren Farbe zeigen.
                 VStack(alignment: .leading, spacing: 16) { ForEach(Self.moves, id: \.self) { MoveLabel($0) } }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
                     .panel()
+                ForEach(Side.allCases, id: \.self) { CapturedPieces(placement: Self.endgame, by: $0) }
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
                     Button("Nebenaktion") {}.buttonStyle(.secondary)
