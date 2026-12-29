@@ -229,8 +229,8 @@ struct GameView: View {
             ToolbarItem(placement: .principal) {
                 // Ganz leer nähme iOS das Feld aus der Leiste und spielte das Ausblenden erst nach, wenn wieder ein Titel kommt.
                 ZStack { Text(title).font(.headline).accessibilityIdentifier("status").id(title).transition(.swap) }
-                    .opacity(showsTitle ? 1 : 0)
-                    .animation(.fade, value: showsTitle)
+                    // Nur die Deckkraft, sonst blendete der alte Text noch aus, während das Feld schon wieder erscheint.
+                    .animation(.fade) { $0.opacity(showsTitle ? 1 : 0) }
                     .accessibilityHidden(!showsTitle)
             }
             ToolbarItem(placement: .topBarTrailing) {
