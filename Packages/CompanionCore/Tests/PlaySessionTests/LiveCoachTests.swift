@@ -247,6 +247,16 @@ private let vague: [String: [EngineLine]] = [
         #expect(await coach.calls == 0)
     }
 
+    /// Unter fast gleich guten Zügen zählt der, den ein Einsteiger versteht. Idee und Lösung meinen denselben.
+    @Test func hintPrefersAMoveWithAReason() async throws {
+        let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "a2a3 a7a6"), line(.centipawns(50), "b1c3 a7a6")]]), coach: FakeCoach())
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        session.showNext()
+        session.showNext()
+        #expect(session.talk?.solution == ChessMove(uci: "b1c3"))
+    }
+
     @Test func askingAgainRevealsMore() async throws {
         let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "b1c3 a7a6")]]))
         session.requestHint()

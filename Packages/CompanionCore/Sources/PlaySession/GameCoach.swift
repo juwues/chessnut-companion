@@ -46,10 +46,11 @@ final class GameCoach {
         let side = game.sideToMove
         talk = CoachTalk(kind: .hint, side: side, ply: game.moves.count, teaser: nil, isOpen: true, messages: [], isWaiting: true, upcoming: [])
         talking = Task { [weak self] in
-            guard let evaluation = await self?.evaluation(of: game), !Task.isCancelled else {
+            guard let found = await self?.evaluation(of: game), !Task.isCancelled else {
                 if !Task.isCancelled { self?.failHint() }
                 return
             }
+            let evaluation = LocalCoach.advisable(found, in: game)
             let local = LocalCoach.hints(for: game, evaluation: evaluation)
             // Die Frage ist sofort da. Während der Spieler darüber nachdenkt, entsteht der Rest.
             self?.talk?.upcoming = [local.set.question, local.set.idea, local.set.solution]

@@ -95,6 +95,60 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     }
 }
 
+/// C4: Unter fast gleich guten Zügen rät der Coach zu dem, den ein Einsteiger versteht.
+@Suite struct AdvisableMoveTests {
+    private func advice(_ fen: String, _ lines: [(String, Score)]) -> String? {
+        let evaluation = PositionEvaluation(lines: lines.map { EngineLine(score: $1, pv: $0.split(separator: " ").map(String.init), depth: 12) })
+        let sorted = LocalCoach.advisable(evaluation, in: position(fen))
+        #expect(Set(sorted.lines) == Set(evaluation.lines), "Es fällt keine Variante weg")
+        return sorted.best?.pv.first
+    }
+
+    private static let kingsPawns = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+
+    @Test func developingBeatsAnEarlyQueen() {
+        #expect(advice(Self.kingsPawns, [("d1h5 b8c6", .centipawns(40)), ("g1f3 b8c6", .centipawns(35))]) == "g1f3")
+        // Auch wenn sie dabei etwas angreift: Sie wird gleich selbst gejagt.
+        #expect(advice("rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+                       [("d1f3 b8c6", .centipawns(40)), ("b1c3 b8c6", .centipawns(35))]) == "b1c3")
+    }
+
+    @Test func anEarlyQueenMayWinSomething() {
+        #expect(advice("rnbqkb1r/pppp1ppp/8/4p2n/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+                       [("d1h5 b8c6", .centipawns(500)), ("g1f3 b8c6", .centipawns(480))]) == "d1h5")
+    }
+
+    @Test func aReasonBeatsNone() {
+        #expect(advice("rnbqkb1r/pp1ppp1p/2p2np1/8/8/4PN2/PPPPBPPP/RNBQK2R w KQkq - 0 4",
+                       [("c2c4 f8g7", .centipawns(45)), ("e1g1 f8g7", .centipawns(44)), ("d2d4 f8g7", .centipawns(41))]) == "e1g1")
+    }
+
+    @Test func aGoodReasonStays() {
+        #expect(advice(Self.kingsPawns, [("d2d4 e5d4", .centipawns(40)), ("g1f3 b8c6", .centipawns(40))]) == "d2d4")
+    }
+
+    /// Ein schwacher Grund ist auch einer. Nur wo der Coach gar nichts zu sagen hätte, darf er abweichen.
+    @Test func aWeakReasonIsEnough() {
+        #expect(advice("rnbqkb1r/pp1ppppp/5n2/2p5/2PP4/6P1/PP2PP1P/RNBQKBNR b KQkq - 0 3",
+                       [("c5d4 d1d4", .centipawns(20)), ("d7d5 g1f3", .centipawns(0))]) == "c5d4")
+    }
+
+    @Test func clearlyWorseMovesNeverMoveUp() {
+        #expect(advice(Self.kingsPawns, [("a2a3 b8c6", .centipawns(80)), ("g1f3 b8c6", .centipawns(35))]) == "a2a3")
+        // In gewonnener Stellung unterscheidet sich die Gewinnchance kaum, obwohl eine ganze Figur dazwischen liegt.
+        #expect(advice(Self.kingsPawns, [("a2a3 b8c6", .centipawns(1300)), ("g1f3 b8c6", .centipawns(950))]) == "a2a3")
+    }
+
+    @Test func mateStaysMate() {
+        #expect(advice(Self.kingsPawns, [("a2a3 b8c6", .mate(9)), ("g1f3 b8c6", .centipawns(1000))]) == "a2a3")
+        #expect(advice(Self.kingsPawns, [("a2a3 b8c6", .centipawns(-1000)), ("g1f3 b8c6", .mate(-4))]) == "a2a3")
+    }
+
+    @Test func withoutLines() {
+        #expect(LocalCoach.advisable(PositionEvaluation(lines: []), in: ChessGame()).lines.isEmpty)
+    }
+}
+
 @Suite struct LocalMistakeTests {
     private func talk(_ fen: String, _ move: String, best: String, reply: String,
                       _ before: Score = .centipawns(20), _ after: Score = .centipawns(-400)) -> LocalCoach.MistakeTalk {

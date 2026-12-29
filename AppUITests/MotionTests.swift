@@ -93,6 +93,22 @@ final class MotionTests: UITestCase {
         sleep(3)
     }
 
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt.
+    func testBoardMotion() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 40))
+        sleep(2)
+        nudge.tap()
+        XCTAssertTrue(button(app, "Weiter").waitForExistence(timeout: 5))
+        sleep(3)
+        button(app, "Weiter").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
+        sleep(3)
+    }
+
     /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Aufgabe öffnen, Fehlversuch, Hinweis, lösen, nächste Aufgabe, Lösung zeigen lassen.
     func testExerciseMotion() throws {
         let app = launch("-falle")
