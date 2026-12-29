@@ -16,8 +16,8 @@ from shapely.ops import unary_union
 
 ASSETS = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Symbols"
 # Gedreht wie das gerenderte Brett, aber etwas mehr von oben, damit das Symbol so hoch wie breit wird.
-TURN, TILT = math.radians(32), math.radians(48)
-WEIGHTS = {"Regular": 0.36, "Semibold": 0.45}  # Rahmen in Feldern
+TURN, TILT = math.radians(32), math.radians(46)
+WEIGHTS = {"Regular": 0.34, "Semibold": 0.43}  # Rahmen in Feldern
 SCALES = {"S": (696, 0.79), "M": (1126, 1), "L": (1556, 1.28)}  # Grundlinie in Apples Vorlage, Größe
 COLUMNS = {"Regular": 1403, "Semibold": 1993}
 CAP_HEIGHT = 70.459
@@ -50,6 +50,18 @@ def king():
     return soften(unary_union([body.buffer(.025), *cross, box(-.17, -.47, .17, -.4).buffer(.015)]), .012)
 
 
+def rook():
+    body = Polygon([(-.3, 0), (.3, 0), (.3, -.1), (.17, -.24), (.15, -.62), (-.15, -.62), (-.17, -.24), (-.3, -.1)])
+    tower = box(-.25, -.95, .25, -.62).difference(unary_union([box(-.13, -1, -.05, -.82), box(.05, -1, .13, -.82)]))
+    return soften(unary_union([body.buffer(.02), tower]), .012)
+
+
+def bishop():
+    body = Polygon([(-.27, 0), (.27, 0), (.27, -.09), (.12, -.24), (.09, -.5), (-.09, -.5), (-.12, -.24), (-.27, -.09)])
+    head = [affinity.scale(Point(0, -.7).buffer(1), .17, .23), Point(0, -.95).buffer(.06)]
+    return soften(unary_union([body.buffer(.025), box(-.17, -.53, .17, -.46).buffer(.015), *head]), .012)
+
+
 # Bretter, ein Feld ist eine Einheit breit
 
 def frame(half, line, corner, place=lambda x, y: (x, y)):
@@ -61,14 +73,17 @@ def physical_board(line):
     def place(x, y):
         return x * math.cos(TURN) + y * math.sin(TURN), (x * math.sin(TURN) - y * math.cos(TURN)) * math.sin(TILT)
 
-    # Hinter den Figuren bleiben die Felder leer, dort wären sie bei 20 Punkt Größe nur noch Krümel.
-    dark = [(x, y) for x in range(4) for y in range(4) if (x + y) % 2 == 1 and (x, y) not in ((0, 3), (2, 3))]
-    fields = [Polygon([place(x - 2, y - 2), place(x - 1, y - 2), place(x - 1, y - 1), place(x - 2, y - 1)]) for x, y in dark]
-    result = unary_union([frame(2.36, line, .5, place), *fields])
-    # Die Figuren stehen klein am hinteren Rand, damit das Brett zu sehen bleibt.
-    for piece, height, x, y in ((king(), 2, -.6, -1.2), (pawn(), 1.5, .85, -1.1)):
-        piece = affinity.translate(scaled(piece, height), x, y)
-        result = without_slivers(soften(result.difference(piece.buffer(.24)), .05), .12).union(piece)
+    # Hinten steht auf jedem Feld eine Figur, davor bleibt das Karomuster frei.
+    row = [affinity.translate(scaled(piece, height), *place(x, 1.5))
+           for piece, height, x in ((rook(), 1.45, -1.5), (king(), 1.85, -.5), (bishop(), 1.65, .5), (pawn(), 1.3, 1.5))]
+    gap = unary_union(row).buffer(.17)
+    dark = [Polygon([place(x, y), place(x + 1, y), place(x + 1, y + 1), place(x, y + 1)]) for x in range(-2, 2) for y in range(-2, 2) if (x + y) % 2]
+    # Angeschnittene Felder sähen in 20 Punkt Größe wie Pixelfehler aus, deshalb gibt es nur ganze.
+    whole = [field for field in dark if field.difference(gap).area > .75 * field.area]
+    board = soften(unary_union([frame(2.36, line, .5, place).difference(gap), *whole]), .06)
+    for index, piece in enumerate(row):
+        row[:index] = [behind.difference(piece.buffer(.136)) for behind in row[:index]]
+    result = unary_union([without_slivers(board, .15), *row])
     return result, 102
 
 
