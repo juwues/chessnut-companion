@@ -157,7 +157,7 @@ enum Purpose {
     }
 
     /// Gründe zweiter Wahl: richtig, erklären aber selten den ganzen Unterschied.
-    private static func isStrong(_ kind: Kind) -> Bool {
+    static func isStrong(_ kind: Kind) -> Bool {
         switch kind {
         case .check, .pawnTension, .activates, .keepsCastling, .escapesCheck: false
         default: true
