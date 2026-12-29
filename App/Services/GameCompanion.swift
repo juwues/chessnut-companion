@@ -14,6 +14,7 @@ final class GameCompanion {
     @ObservationIgnored private let hub: BoardHub
     @ObservationIgnored private let narrator: Narrator
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var followed: UUID?
 
     init(settings: AppSettings, hub: BoardHub, narrator: Narrator) {
         self.settings = settings
@@ -27,9 +28,12 @@ final class GameCompanion {
     func follow(_ session: GameSession?) {
         tasks.forEach { $0.cancel() }
         tasks = []
+        let last = followed
+        followed = session?.id
         guard let session else {
             narrator.follow(nil)
-            tasks = [Task { await LiveActivity.clear() }]
+            // Nur ihre eigene, denn die nächste Partie kann inzwischen begonnen haben.
+            if let last { Task { await LiveActivity.clear { $0 == last } } }
             return
         }
         tasks = [
@@ -83,7 +87,7 @@ private struct LiveActivity {
     mutating func show(_ state: LiveGame?, isInForeground: Bool) async {
         guard let state, !(state.isOver && isInForeground) else {
             // Wer das Ergebnis in der App sieht, braucht es nicht noch einmal auf dem Sperrbildschirm.
-            await Self.clear()
+            await Self.clear { [game] in $0 == game }
             id = nil
             shown = nil
             return
@@ -99,14 +103,15 @@ private struct LiveActivity {
             }
             shown = state
         } else if isInForeground, !state.isOver, ActivityAuthorizationInfo().areActivitiesEnabled {
-            await Self.clear()
+            // Zuerst beginnen, dann aufräumen: Wer das iPhone gleich nach dem Start sperrt, bekäme sonst keine.
             id = Log.attempt("Live-Aktivität beginnen") { try Activity.request(attributes: GameActivity(game: game), content: content).id }
             if id != nil { shown = state }
+            await Self.clear { [game] in $0 != game }
         }
     }
 
-    nonisolated static func clear() async {
-        for activity in Activity<GameActivity>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+    nonisolated static func clear(where isOutdated: @Sendable (_ game: UUID) -> Bool = { _ in true }) async {
+        for activity in Activity<GameActivity>.activities where isOutdated(activity.attributes.game) { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
     private nonisolated static func update(_ id: String, with content: ActivityContent<LiveGame>, alert: LiveGame?) async {

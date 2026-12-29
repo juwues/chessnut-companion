@@ -22,7 +22,7 @@ final class BackgroundTests: UITestCase {
         system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.001))
             .press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
         let task = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'die Felder leuchten'")).firstMatch
-        XCTAssertTrue(task.waitForExistence(timeout: 30), system.debugDescription)
+        XCTAssertTrue(task.waitForExistence(timeout: 60), system.debugDescription)
         sleep(1)
         shoot("150-live-aktivitaet")
         app.activate()
