@@ -1,6 +1,7 @@
 import ChessDomain
 import PlaySession
 import SwiftUI
+import UIKit
 
 /// Brett oben, Text darunter auf einer Karte, die sich hochziehen lässt wie in Apples Karten-App.
 /// Das Brett liegt dahinter wie ein Gegenstand: Die Karte verdeckt es, es wird nie beschnitten.
@@ -29,8 +30,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
     @State private var standPosition = ScrollPosition(y: Self.lead)
     /// Ziel der Fahrt zu einer neuen Antwort. Sie beginnt erst, wenn der Inhalt so weit gewachsen ist, sonst endet sie zu früh.
     @State private var pending: CGFloat?
-    /// Weiter lässt sich gerade nicht rollen.
-    @State private var limit: CGFloat = 0
+    @State private var extent = ScrollExtent()
     /// Freie Höhe über der Karte, nach der sich die Länge des Inhalts richtet. Wird sie größer, erst wenn die Karte steht.
     @State private var settledStrip: CGFloat = 0
     @State private var isMoving = false
@@ -83,6 +83,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                             .background(Color.ground)
                             .overlay(alignment: .top) { if showsBoard { grip(isRaised: offset > travel / 2) { scroll(to: $0 ? travel : 0, settling: strip) } } }
                     }
+                    .background { ScrollProbe(extent: extent) { startPending(settling: strip) } }
                 }
                 .scrollPosition($position)
                 .scrollTargetBehavior(DrawerSnap(travel: travel))
@@ -98,12 +99,6 @@ struct BoardDrawer<Board: View, Content: View>: View {
                     } else if pending == nil {
                         settledStrip = strip
                     }
-                }
-                .onScrollGeometryChange(for: CGFloat.self) {
-                    $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height
-                } action: {
-                    limit = $1
-                    startPending(settling: strip)
                 }
                 ZStack(alignment: .top) {
                     // Ohne Brett rollt der Text selbst unter die Kopfleiste.
@@ -144,9 +139,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
     }
 
     private func startPending(settling strip: CGFloat) {
-        guard let target = pending, limit >= target - 1 else { return }
-        // Der Scrollbereich darunter erfährt die neue Höhe erst nach diesem Durchlauf. Steht er schon am alten Ende,
-        // endete die Fahrt sonst, bevor sie beginnt.
+        guard let target = pending, extent.limit >= target - 1 else { return }
         afterLayout {
             // Inzwischen kann der Nutzer selbst gewischt oder ein neues Ziel die Fahrt übernommen haben.
             guard pending == target else { return }
@@ -255,5 +248,47 @@ private struct DrawerSnap: ScrollTargetBehavior {
         let y = target.rect.minY
         guard y > 0, y < travel else { return }
         target.rect.origin.y = y > travel / 2 ? travel : 0
+    }
+}
+
+/// Wie weit sich ein Scrollbereich gerade rollen lässt, gefragt bei UIKit.
+@MainActor private final class ScrollExtent {
+    weak var view: UIScrollView?
+    var limit: CGFloat {
+        guard let view else { return 0 }
+        return view.contentSize.height + view.adjustedContentInset.top + view.adjustedContentInset.bottom - view.bounds.height
+    }
+}
+
+/// Liegt im Inhalt eines Scrollbereichs und meldet, wenn dessen Höhe dort angekommen ist.
+/// `onScrollGeometryChange` nennt sie schon ein paar Bilder früher. Eine Fahrt endete dann am alten Ende, also womöglich, bevor sie beginnt.
+private struct ScrollProbe: UIViewRepresentable {
+    var extent: ScrollExtent
+    var onResize: () -> Void
+
+    func makeUIView(context: Context) -> Probe { Probe() }
+
+    func updateUIView(_ view: Probe, context: Context) {
+        view.extent = extent
+        view.onResize = onResize
+    }
+
+    final class Probe: UIView {
+        var extent: ScrollExtent?
+        var onResize: () -> Void = {}
+        private var observation: NSKeyValueObservation?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            observation = nil
+            guard window != nil else { return }
+            let ancestors = sequence(first: self as UIView) { $0.superview }
+            guard let scroll = ancestors.lazy.compactMap({ $0 as? UIScrollView }).first else { return }
+            extent?.view = scroll
+            observation = scroll.observe(\.contentSize) { [weak self] _, _ in
+                // UIKit ändert die Höhe nur auf dem Hauptthread.
+                MainActor.assumeIsolated { self?.onResize() }
+            }
+        }
     }
 }
