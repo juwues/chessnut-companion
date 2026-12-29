@@ -124,6 +124,14 @@ public enum LocalCoach {
 
     private static let smallDifference = "Der Unterschied ist klein und zeigt sich erst einige Züge später."
 
+    /// Das wievielte Highlight ein Zug ist. Danach wechseln die Sätze ab, die nichts Eigenes über den Zug sagen:
+    /// Zwei Highlights hintereinander klingen so nie gleich, und beim Zurückblättern steht wieder derselbe Satz da.
+    static func turn(of ply: Int, in review: GameReview, for side: Side) -> Int {
+        review.highlights(for: side).firstIndex { $0.ply == ply } ?? 0
+    }
+
+    static func pick(_ sentences: [String], _ turn: Int) -> String { sentences[turn % sentences.count] }
+
     /// Warum der beste Zug mehr gebracht hätte. Ohne belegbaren Grund steht hier die Folge, nichts Erfundenes.
     static func reason(_ facts: MoveFacts, _ voice: Voice) -> String {
         let reasons = Purpose.advantages(facts, voice)
@@ -139,7 +147,8 @@ public enum LocalCoach {
 
     struct Problem { var lapse: Lapse; var title: String; var teaser: String; var text: String; var annotation: BoardAnnotation }
 
-    static func problem(_ facts: MoveFacts, _ voice: Voice) -> Problem {
+    /// `turn`: siehe `turn(of:in:for:)`.
+    static func problem(_ facts: MoveFacts, _ voice: Voice, turn: Int = 0) -> Problem {
         let board = facts.after.placement, before = facts.before.placement
         let me = facts.side
         let opponent = voice.isPlayer ? "dein Gegner" : "du"
@@ -192,19 +201,25 @@ public enum LocalCoach {
         case .mate, nil: break
         }
 
-        let text = switch (facts.winBefore, facts.winAfter, voice.isPlayer) {
-        case (_, 60..., true): "Du stehst weiter gut, aber dein Vorsprung ist kleiner geworden."
-        case (60..., 40..., true): "Damit ist dein Vorteil weg."
-        case (_, 40..., true): "Die Stellung bleibt spielbar, war vorher aber angenehmer für dich."
-        case (..<40, _, true): "Damit wird es für dich noch schwieriger."
-        case (_, _, true): "Damit steht jetzt dein Gegner besser."
-        case (_, 60..., false): "Dein Gegner steht weiter gut, aber sein Vorsprung ist kleiner geworden."
-        case (_, 40..., false): "Damit ist für dich wieder mehr drin."
-        case (_, _, false): "Damit stehst du jetzt besser."
+        // Zu eigenen Zügen mehrere Fassungen mit demselben Inhalt, über Züge des Gegners spricht der Coach nie mehrmals hintereinander.
+        let texts = switch (facts.winBefore, facts.winAfter, voice.isPlayer) {
+        case (_, 60..., true): ["Du stehst weiter gut, aber dein Vorsprung ist kleiner geworden.",
+                                "Damit gibst du etwas von deinem Vorsprung ab, stehst aber weiter gut.",
+                                "Dein Vorsprung schrumpft dadurch, gut stehst du trotzdem noch."]
+        case (60..., 40..., true): ["Damit ist dein Vorteil weg.", "Danach hat keiner mehr einen klaren Vorteil.", "Damit gibst du deinen Vorteil aus der Hand."]
+        case (_, 40..., true): ["Die Stellung bleibt spielbar, war vorher aber angenehmer für dich.",
+                                "Damit machst du es dir etwas schwerer, spielbar bleibt es.",
+                                "Du kannst gut weiterspielen, hattest es vorher aber leichter."]
+        case (..<40, _, true): ["Damit wird es für dich noch schwieriger.", "Dein Gegner stand schon besser und baut seinen Vorteil dadurch aus.",
+                                "Du warst schon im Nachteil, jetzt wird er größer."]
+        case (_, _, true): ["Damit steht jetzt dein Gegner besser.", "Danach liegt der Vorteil bei deinem Gegner.", "Damit überlässt du deinem Gegner den Vorteil."]
+        case (_, 60..., false): ["Dein Gegner steht weiter gut, aber sein Vorsprung ist kleiner geworden."]
+        case (_, 40..., false): ["Damit ist für dich wieder mehr drin."]
+        case (_, _, false): ["Damit stehst du jetzt besser."]
         }
         // Ohne Überschrift: Mehr als dieser Satz ließe sich nicht belegen.
         return Problem(lapse: .unclear, title: "",
-                       teaser: "Hier gäbe es einen stärkeren Zug.", text: text, annotation: .none)
+                       teaser: "Hier gäbe es einen stärkeren Zug.", text: pick(texts, turn), annotation: .none)
     }
 
     /// Warum eine Figur jetzt geschlagen werden kann.
@@ -252,9 +267,9 @@ public enum LocalCoach {
 
     private static func moment(_ ply: Int, _ review: GameReview, _ game: ChessGame, _ player: Side, isHighlight: Bool = false) -> Moment? {
         guard let facts = facts(ply, review, game) else { return nil }
-        let voice = Voice(isPlayer: facts.side == player)
+        let voice = Voice(isPlayer: facts.side == player), turn = turn(of: ply, in: review, for: player)
         guard facts.judgement == .best || facts.judgement == .good else {
-            let found = problem(facts, voice)
+            let found = problem(facts, voice, turn: turn)
             return Moment(ply: ply, title: found.title, message: CoachMessage(text: found.text, annotation: found.annotation), lapse: found.lapse)
         }
         let isBest = facts.judgement == .best
@@ -268,20 +283,23 @@ public enum LocalCoach {
                 : Purpose.find([facts.move] + facts.reply, score: isBest ? facts.scoreBefore : facts.scoreAfter, in: facts.before)
             text = purpose.map { Purpose.achieved($0, voice, variant: MovePhrase.variant(facts.move, of: 2)) } ?? (isBest ? "Das war hier der beste Zug." : "Ein ordentlicher Zug.")
             if voice.isPlayer, isBest, (review.moves[ply].alternativeLoss ?? 0) >= 12 { text = CoachText.join([text, "Alles andere wäre deutlich schwächer gewesen."]) }
-            if voice.isPlayer, !isBest { text = refined(text, facts, review.moves[ply], isHighlight: isHighlight) }
+            if voice.isPlayer, !isBest { text = refined(text, facts, review.moves[ply], turn: isHighlight ? turn : nil) }
         }
         return Moment(ply: ply, title: isBest ? "Starker Zug" : "Kleine Verbesserung",
                       message: CoachMessage(text: text, annotation: arrow(facts.move, .good)), lapse: nil)
     }
 
     /// Ein guter, aber nicht bester Zug: Nur bei spürbarem Abstand lohnt der Hinweis auf die Alternative.
-    private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove, isHighlight: Bool) -> String {
+    /// `turn` nur bei einem Highlight, siehe `turn(of:in:for:)`.
+    private static func refined(_ text: String, _ facts: MoveFacts, _ move: ReviewedMove, turn: Int?) -> String {
         guard let best = facts.best.first, best != facts.move else { return text }
         let voice = Voice(isPlayer: true)
         // Welcher Zug das war, fragt der Nutzer im Gespräch selbst. Was er gebracht hätte, muss er vorher wissen, sonst bleibt „besser“ leer.
-        if isHighlight {
+        if let turn {
+            let hint = pick(["Ein anderer Zug wäre aber noch etwas besser gewesen.", "Einen etwas besseren Zug gab es aber noch.",
+                             "Etwas mehr hättest du hier aber noch herausholen können."], turn)
             let gain = Purpose.advantages(facts, voice).first.map { Purpose.missed($0, voice, variant: MovePhrase.variant(best, of: 2)) }
-            return CoachText.join([text, "Ein anderer Zug wäre aber noch etwas besser gewesen. \(gain ?? smallDifference)"])
+            return CoachText.join([text, "\(hint) \(gain ?? smallDifference)"])
         }
         guard move.winLoss >= 2, let phrase = MovePhrase(best, in: facts.before) else { return text }
         return CoachText.join([text, "Noch etwas besser wäre es gewesen, \(phrase.toInfinitive).", reason(facts, voice)])

@@ -74,25 +74,39 @@ struct UserBubble: View {
 }
 
 /// Vorgeschlagene Fragen in einer Reihe, die sich seitlich rollen lässt. So brauchen auch drei nur eine Zeile.
-/// Liegt auf einem Rand von 16 und reicht darüber hinaus bis an die Kante, damit die nächste Frage angeschnitten zu sehen ist.
-struct SuggestedQuestions<Content: View>: View {
-    @ViewBuilder var content: Content
+/// Sie beginnt rechts wie alles, was der Nutzer sagt: Die erste Frage steht dort ganz, die nächste kommt links angeschnitten hervor.
+/// Liegt auf einem Rand von 16 und reicht darüber hinaus bis an die Kante.
+struct SuggestedQuestions<Question: Hashable, Pill: View>: View {
+    /// Die wichtigste zuerst.
+    var questions: [Question]
+    @ViewBuilder var pill: (Question) -> Pill
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if typeSize.isAccessibilitySize {
             // Hier ist eine Frage allein breiter als der Bildschirm. Untereinander darf sie umbrechen.
-            VStack(alignment: .trailing, spacing: 8) { content }.padding(.leading, 48).onUserSide()
+            VStack(alignment: .trailing, spacing: 8) { ForEach(questions, id: \.self, content: pill) }.padding(.leading, 48).onUserSide()
         } else {
             ViewThatFits(in: .horizontal) {
                 // Was ohne Rollen passt, steht auf der Seite des Nutzers. Ein Scrollbereich rechnete dabei den Rand nicht mit.
-                HStack(spacing: 8) { content }.onUserSide()
-                ScrollView(.horizontal) { HStack(spacing: 8) { content } }
+                row.onUserSide()
+                ScrollView(.horizontal) { row }
+                    .defaultScrollAnchor(.trailing)
                     .scrollIndicators(.hidden)
                     .contentMargins(.horizontal, 16, for: .scrollContent)
                     .padding(.horizontal, -16)
             }
         }
+    }
+
+    private var row: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(questions.enumerated().reversed()), id: \.element) { index, question in
+                // Vorgelesen wird trotzdem die wichtigste zuerst.
+                pill(question).accessibilitySortPriority(Double(-index))
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 

@@ -66,6 +66,11 @@ extension ReviewSession {
 
 /// Bei einem Sprung steht erst die Lage davor auf dem Brett, dann wird der Zug gespielt: So sieht man ihn, statt ihn zu suchen.
 struct ReviewBoard: View {
+    /// Lesetempo: So lange steht die Lage vor dem Zug still, damit man sieht, was er verändert.
+    private static let look = Duration.milliseconds(600)
+    /// Kommt das Brett gerade erst ins Bild, braucht das Auge länger.
+    private static let firstLook = Duration.milliseconds(900)
+
     var session: ReviewSession
     /// Eigens übergeben, damit ein Brett beim Ausblenden nicht schon zur nächsten Szene springt.
     var scene: BoardScene
@@ -88,7 +93,8 @@ struct ReviewBoard: View {
         let isReady = isSettled && now == target
         BoardView(placement: session.position(at: now.ply, now.showing).placement, bottom: session.side, lastMove: session.move(to: now),
                   lit: lit, annotation: isReady ? scene.annotation : .none,
-                  legalMoves: { isReady ? legalMoves($0) : [] }, onMove: input)
+                  legalMoves: { isReady ? legalMoves($0) : [] }, onMove: input,
+                  onSettled: { if shown == target { isSettled = true } })
             .task(id: target) { await play(to: target) }
             .promotionSheet($promotions, choose: make)
     }
@@ -116,8 +122,9 @@ struct ReviewBoard: View {
     private func fen(_ stand: BoardScene.Stand) -> String { session.position(at: stand.ply, stand.showing).fen }
 
     private func play(to target: BoardScene.Stand) async {
-        // Wer selbst den Zug aus der Partie macht, landet in derselben Stellung, nur unter anderem Namen.
-        guard !reduceMotion, shown.map({ fen($0) }) != fen(target) else {
+        // Steht sie schon da, gleitet nichts, und das Brett meldet auch kein Ende. Wer selbst den Zug aus der Partie macht,
+        // landet in derselben Stellung, nur unter anderem Namen.
+        guard !reduceMotion, fen(shown ?? target.before) != fen(target) else {
             shown = target
             isSettled = true
             return
@@ -125,15 +132,13 @@ struct ReviewBoard: View {
         isSettled = false
         let isStep = shown == target.before || shown?.before == target
         if target.ply > 0, !isStep {
-            // Kommt das Brett gerade erst ins Bild, braucht das Auge länger für die Lage davor.
-            let pause = shown == nil ? 900 : 600
+            let pause = shown == nil ? Self.firstLook : Self.look
             shown = target.before
-            try? await Task.sleep(for: .milliseconds(pause))
+            try? await Task.sleep(for: pause)
             guard !Task.isCancelled else { return }
         }
+        // Weiter geht es, wenn `BoardView` den Zug zu Ende gespielt hat.
         shown = target
-        try? await Task.sleep(for: .milliseconds(300))
-        if !Task.isCancelled { isSettled = true }
     }
 }
 
@@ -170,16 +175,26 @@ struct MoveHeading: View {
     }
 }
 
-/// Untere Leiste beider Analysen: links zurück, rechts die Hauptaktion.
+/// Untere Leiste beider Analysen: links einen Schritt zurück, rechts die Hauptaktion.
+/// „Zurück“ heißt hier nichts: So heißt schon der Pfeil oben, und der verlässt die Seite.
 struct StepBar<Main: View>: View {
+    enum Step {
+        case move, highlight
+
+        var title: String { self == .move ? "Voriger" : "Voriges" }
+        var spokenTitle: String { self == .move ? "Voriger Zug" : "Voriges Highlight" }
+    }
+
+    var step = Step.move
     var back: () -> Void
     var canGoBack = true
     @ViewBuilder var main: Main
 
     var body: some View {
         HStack(spacing: 8) {
-            Button("Zurück", action: back)
+            Button(step.title, action: back)
                 .buttonStyle(.secondary)
+                .accessibilityLabel(step.spokenTitle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .containerRelativeFrame(.horizontal) { width, _ in width * 0.3 }
@@ -197,6 +212,8 @@ struct TourControls: View {
     var session: ReviewSession
     /// Nach dem letzten Zug folgt noch eine eigene Seite.
     var hasClosingPage = false
+    /// Die Seite wechselt gerade. Ein weiterer Tipp zählt erst, wenn sie steht, sonst überspringt man eine und sieht drei Texte übereinander.
+    var isTurning = false
     /// Hauptknopf am Ende des Wegs.
     var finishTitle: String
     var finish: () -> Void
@@ -205,12 +222,12 @@ struct TourControls: View {
 
     var body: some View {
         let tour = session.tour
-        StepBar(back: { session.tour.goBack(); onStep() }, canGoBack: tour.previous != nil) {
+        StepBar(step: tour.highlightsOnly ? .highlight : .move, back: { go { session.tour.goBack(); onStep() } }, canGoBack: tour.previous != nil) {
             // Ohne eigene Seite am Ende führte ein weiterer Schritt vom letzten Zug nirgendwohin.
             if tour.next == nil || !hasClosingPage && tour.next == .end && tour.ply == tour.moveCount {
-                Button(finishTitle, action: finish).buttonStyle(.primary)
+                Button(finishTitle) { go(finish) }.buttonStyle(.primary)
             } else {
-                Button { session.tour.advance(); onStep() } label: {
+                Button { go { session.tour.advance(); onStep() } } label: {
                     // Zwei überblendete Beschriftungen wären kurz unleserlich.
                     Text(nextTitle).contentTransition(.identity).transaction { $0.animation = nil }
                 }
@@ -219,6 +236,9 @@ struct TourControls: View {
         }
         .sensoryFeedback(.selection, trigger: tour.stop)
     }
+
+    /// Gesperrt aussehen sollen die Knöpfe dabei nicht, sonst flackerte die Leiste bei jedem Schritt.
+    private func go(_ action: () -> Void) { if !isTurning { action() } }
 
     private var nextTitle: String {
         let tour = session.tour
@@ -312,11 +332,9 @@ struct QuestionSection<Own: View>: View {
             // Was als Nächstes möglich ist, weicht sofort und kommt mit der Antwort wieder. Sonst schöbe es sich quer über sie nach unten.
             VStack(alignment: .leading, spacing: 16) {
                 if !open.isEmpty {
-                    SuggestedQuestions {
-                        ForEach(open, id: \.self) { topic in
-                            SuggestionPill(text: topic.text) { ask(topic) }
-                                .matchedGeometryEffect(id: Match(topic: topic, round: asked.count), in: questions, properties: .position, anchor: .trailing)
-                        }
+                    SuggestedQuestions(questions: open) { topic in
+                        SuggestionPill(text: topic.text) { ask(topic) }
+                            .matchedGeometryEffect(id: Match(topic: topic, round: asked.count), in: questions, properties: .position, anchor: .trailing)
                     }
                 }
                 ContinueButton(session: session, stand: stand).onUserSide()
@@ -392,6 +410,12 @@ extension AnyTransition {
 private struct NewestQuestion: PreferenceKey {
     static var defaultValue: Anchor<CGRect>? { nil }
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// Läuft, sobald der jetzige Durchlauf samt Layout auf dem Schirm ist. Nur aus `onChange` und Verwandten:
+/// Die gehören zu dem Durchlauf, ein Knopf kommt noch davor.
+@MainActor func afterLayout(_ action: @escaping @MainActor () -> Void) {
+    DispatchQueue.main.async { action() }
 }
 
 extension ReviewTour {

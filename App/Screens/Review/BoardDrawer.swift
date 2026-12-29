@@ -31,8 +31,9 @@ struct BoardDrawer<Board: View, Content: View>: View {
     @State private var pending: CGFloat?
     /// Weiter lässt sich gerade nicht rollen.
     @State private var limit: CGFloat = 0
-    /// Freie Höhe über der Karte, nach der sich die Länge des Inhalts richtet. Folgt mit Verzögerung.
+    /// Freie Höhe über der Karte, nach der sich die Länge des Inhalts richtet. Wird sie größer, erst wenn die Karte steht.
     @State private var settledStrip: CGFloat = 0
+    @State private var isMoving = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -50,6 +51,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
         var page: AnyHashable?
         var answer: CGRect?
         var travel: CGFloat
+        var strip: CGFloat
     }
 
     var body: some View {
@@ -71,7 +73,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         // Ein Tipp auf das verdeckte Brett holt es wieder hervor.
-                        Color.clear.frame(height: stage).contentShape(Rectangle()).onTapGesture { if offset > travel / 2 { scroll(to: 0) } }
+                        Color.clear.frame(height: stage).contentShape(Rectangle()).onTapGesture { if offset > travel / 2 { scroll(to: 0, settling: strip) } }
                         VStack(alignment: .leading, spacing: 16) { content }
                             .padding(.horizontal, 16)
                             .padding(.top, Self.lip + Self.fade)
@@ -79,23 +81,29 @@ struct BoardDrawer<Board: View, Content: View>: View {
                             .coordinateSpace(.drawerText)
                             .frame(maxWidth: .infinity, minHeight: proxy.size.height - settled, alignment: .topLeading)
                             .background(Color.ground)
-                            .overlay(alignment: .top) { if showsBoard { grip(isRaised: offset > travel / 2, travel: travel) } }
+                            .overlay(alignment: .top) { if showsBoard { grip(isRaised: offset > travel / 2) { scroll(to: $0 ? travel : 0, settling: strip) } } }
                     }
                 }
                 .scrollPosition($position)
                 .scrollTargetBehavior(DrawerSnap(travel: travel))
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { offset = $1 }
                 .onScrollPhaseChange { last, phase in
-                    // Fängt auf, was ohne Schwung zwischen beiden Lagen stehen bleibt. Eigene Fahrten bleiben ungestört.
-                    if phase == .idle, last != .animating, offset > 1, offset < travel - 1 { scroll(to: offset > travel / 2 ? travel : 0) }
+                    isMoving = phase != .idle
                     // Wer selbst wischt, bestimmt die Lage.
                     if phase == .interacting { pending = nil }
+                    guard phase == .idle else { return }
+                    if last != .animating, offset > 1, offset < travel - 1 {
+                        // Fängt auf, was ohne Schwung zwischen beiden Lagen stehen bleibt. Eigene Fahrten bleiben ungestört.
+                        scroll(to: offset > travel / 2 ? travel : 0, settling: strip)
+                    } else if pending == nil {
+                        settledStrip = strip
+                    }
                 }
                 .onScrollGeometryChange(for: CGFloat.self) {
                     $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height
                 } action: {
                     limit = $1
-                    startPending()
+                    startPending(settling: strip)
                 }
                 ZStack(alignment: .top) {
                     // Ohne Brett rollt der Text selbst unter die Kopfleiste.
@@ -109,45 +117,48 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 // Sonst bewegt Wischen auf dem Brett die Karte.
                 .allowsHitTesting(isInHand)
             }
-            .onChange(of: Cue(page: page, answer: answer, travel: travel)) { old, new in
+            .onChange(of: Cue(page: page, answer: answer, travel: travel, strip: strip), initial: true) { old, new in
+                // Liegt die Karte auf der neuen Seite tiefer, wird der Inhalt erst kürzer, wenn sie dort ist. Sonst spränge der Text voraus.
+                settledStrip = min(settledStrip, new.strip)
                 let isRaised = old.travel > 0 && offset > old.travel / 2
                 if new.page != old.page {
                     // Erst wenn die neue Seite steht: Vorher fehlt dem Inhalt vielleicht noch Höhe, und die Fahrt begänne mit einem Satz.
                     pending = isRaised && !isPlayable ? new.travel : nil
-                    if pending == nil { scroll(to: 0) } else { startPending() }
+                    if pending == nil { scroll(to: 0, settling: new.strip) } else { startPending(settling: new.strip) }
                 } else if let answer = new.answer, abs(answer.height - (old.answer?.height ?? 0)) > 1 {
                     // Beim Rollen schwankt die Höhe um Bruchteile. Ohne Spielraum begänne die Fahrt dabei immer wieder von vorn.
                     // Nur so weit wie nötig, aber nie über den Anfang der Antwort hinaus.
                     let end = answer.maxY + 12 - (proxy.size.height - strip)
                     pending = new.travel + max(0, min(answer.minY - Self.lip - Self.fade, end))
-                    startPending()
+                    startPending(settling: new.strip)
                 } else if new.travel != old.travel, isRaised {
                     // Die Karte liegt höher oder tiefer, der Text bleibt an ihrer Kante stehen.
-                    scroll(to: max(0, offset + new.travel - old.travel))
+                    scroll(to: max(0, offset + new.travel - old.travel), settling: new.strip)
+                } else if pending == nil, !isMoving {
+                    settledStrip = new.strip
                 }
-            }
-            .task(id: strip) {
-                // Liegt die Karte auf der neuen Seite tiefer, wird der Inhalt erst kürzer, wenn sie dort ist. Sonst spränge der Text voraus.
-                if strip > settledStrip { try? await Task.sleep(for: .milliseconds(500)) }
-                if !Task.isCancelled { settledStrip = strip }
             }
         }
         // Unter der Leiste am unteren Rand geht die Karte weiter.
         .background(Color.ground.ignoresSafeArea())
     }
 
-    private func startPending() {
+    private func startPending(settling strip: CGFloat) {
         guard let target = pending, limit >= target - 1 else { return }
-        pending = nil
         // Der Scrollbereich darunter erfährt die neue Höhe erst nach diesem Durchlauf. Steht er schon am alten Ende,
         // endete die Fahrt sonst, bevor sie beginnt.
-        Task {
-            try? await Task.sleep(for: .milliseconds(50))
-            scroll(to: target)
+        afterLayout {
+            // Inzwischen kann der Nutzer selbst gewischt oder ein neues Ziel die Fahrt übernommen haben.
+            guard pending == target else { return }
+            pending = nil
+            scroll(to: target, settling: strip)
         }
     }
 
-    private func scroll(to y: CGFloat) {
+    /// `strip`: gilt für `settledStrip`, sobald die Karte steht.
+    private func scroll(to y: CGFloat, settling strip: CGFloat) {
+        // Ohne Fahrt meldet sich auch kein Ende.
+        if reduceMotion || abs(offset - y) <= 1 { settledStrip = strip }
         withAnimation(reduceMotion ? nil : .page) { position.scrollTo(y: y) }
     }
 
@@ -211,8 +222,8 @@ struct BoardDrawer<Board: View, Content: View>: View {
             }
     }
 
-    private func grip(isRaised: Bool, travel: CGFloat) -> some View {
-        Button { scroll(to: isRaised ? 0 : travel) } label: { Color.clear.frame(maxWidth: .infinity).frame(height: 44).contentShape(Rectangle()) }
+    private func grip(isRaised: Bool, raise: @escaping (Bool) -> Void) -> some View {
+        Button { raise(!isRaised) } label: { Color.clear.frame(maxWidth: .infinity).frame(height: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(isRaised ? "Ganzes Brett zeigen" : "Mehr Platz zum Lesen")
             .accessibilityIdentifier("karte")
