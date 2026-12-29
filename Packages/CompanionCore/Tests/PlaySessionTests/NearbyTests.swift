@@ -351,6 +351,14 @@ private struct NoEngine: MoveProvider {
         }
     }
 
+    /// Auf dem einen Gerät die App aus TestFlight, auf dem anderen eine selbst gebaute mit eigener Kennung.
+    @Test func codesOfOtherBuildsAreUnderstood() throws {
+        let invitation = NearbyInvitation(hostSide: .white)
+        #expect(invitation.url.scheme == AppLink.scheme)
+        let other = invitation.url.absoluteString.replacing(AppLink.scheme + "://", with: "io.github.juwues.chess://")
+        #expect(try NearbyInvitation(url: URL(string: other)!) == invitation)
+    }
+
     @Test func foreignCodesAreRecognized() throws {
         let good = NearbyInvitation(hostSide: .white).url.absoluteString
         for text in ["https://lichess.org", "io.github.juwues.chessnutcompanion://lichess?code=1", "io.github.juwues.chessnutcompanion://partie",

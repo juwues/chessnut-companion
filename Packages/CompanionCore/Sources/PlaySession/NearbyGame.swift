@@ -7,7 +7,6 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
 
     /// Steigt, sobald sich ältere und neuere Fassungen der App nicht mehr verstehen.
     static let version = 1
-    static let scheme = "io.github.juwues.chessnutcompanion"
     private static let host = "partie"
 
     /// Zufällig, denn im selben Netz sieht ihn jeder. Der Name des iPhones hätte dort nichts zu suchen.
@@ -28,7 +27,7 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
     /// Auch die Kamera-App versteht sie und öffnet damit diese App.
     public var url: URL {
         var parts = URLComponents()
-        parts.scheme = Self.scheme
+        parts.scheme = AppLink.scheme
         parts.host = Self.host
         parts.queryItems = [
             URLQueryItem(name: "v", value: "\(Self.version)"),
@@ -40,7 +39,8 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
     }
 
     public init(url: URL) throws(Problem) {
-        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.scheme?.lowercased() == Self.scheme, parts.host == Self.host else {
+        // Das Schema zählt nicht: Auf dem anderen Gerät kann eine Fassung der App mit anderer Kennung laufen.
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.host == Self.host else {
             throw .notAnInvitation
         }
         func value(_ name: String) -> String? { parts.queryItems?.first { $0.name == name }?.value }

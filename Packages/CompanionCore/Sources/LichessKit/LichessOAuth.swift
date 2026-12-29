@@ -11,10 +11,11 @@ import Crypto
 
 /// Ein Anmeldevorgang mit PKCE. Für jede Anmeldung eine neue Instanz anlegen.
 public struct LichessOAuth: Sendable {
-    public static let clientID = "io.github.juwues.chessnutcompanion"
+    /// Lichess verlangt keine Registrierung und zeigt den Namen beim Zustimmen an.
+    public static let clientID = AppLink.scheme
     /// Lichess lehnt eigene Schemata ohne Punkt ab, deshalb die umgekehrte Domain.
-    public static let callbackScheme = "io.github.juwues.chessnutcompanion"
-    public static let redirectURI = "io.github.juwues.chessnutcompanion://lichess"
+    public static let callbackScheme = AppLink.scheme
+    public static let redirectURI = "\(AppLink.scheme)://lichess"
     /// Einzige Berechtigung. Zum Speichern von Partien reicht die Anmeldung allein.
     public static let playScope = "board:play"
 

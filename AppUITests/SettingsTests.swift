@@ -153,7 +153,8 @@ final class SettingsTests: UITestCase {
             // Der Coach nimmt seine Miene erst kurz nach dem Erscheinen an.
             sleep(1)
             shoot("20-galerie-\(name)")
-            let action = app.buttons["Hauptaktion"]
+            // Zwei Knöpfe heißen so. Ohne firstMatch gilt keiner als erreichbar, und der Test rollt an allem vorbei.
+            let action = app.buttons["Hauptaktion"].firstMatch
             for _ in 0..<5 where !action.isHittable { app.swipeUp(velocity: .slow) }
             XCTAssertTrue(app.descendants(matching: .any)["Coach schreibt"].exists)
             sleep(1)
