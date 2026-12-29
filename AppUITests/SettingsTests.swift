@@ -71,6 +71,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("sprinter")
+        XCTAssertTrue(connect.isHittable, "Die Tastatur verdeckt den Knopf nicht")
         shoot("90-coach-einladungscode")
         connect.tap()
         XCTAssertTrue(app.alerts.buttons["Nicht erlauben"].waitForExistence(timeout: 5))

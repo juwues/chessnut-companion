@@ -12,7 +12,8 @@ struct SettingsView: View {
             Section {
                 NavigationLink(value: Route.boardSettings) {
                     LabeledContent {
-                        if model.hub.state.isConnected { ConnectedLabel("Verbunden") } else { Text("Nicht verbunden") }
+                        // Ohne Brett steht hier nichts: „Nicht verbunden“ passt auf kleinen iPhones nicht daneben.
+                        if model.hub.state.isConnected { ConnectedLabel("Verbunden") }
                     } label: {
                         SettingsLabel("Physisches Brett", icon: Image(.physicalBoard))
                     }
@@ -103,9 +104,9 @@ struct BoardSettingsView: View {
             }
 
             Section {
-                SettingsToggle(title: "Zielfelder leuchten lassen", detail: "Sobald du eine Figur anhebst", symbol: "target", isOn: $settings.showsLegalTargets)
-                SettingsToggle(title: "Gegnerzug blinken lassen", detail: "Bis du ihn auf dem Brett nachgezogen hast", symbol: "light.max", isOn: $settings.blinksOpponentMove)
-                SettingsToggle(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht oder beim Aufstellen übrig ist", symbol: "speaker.wave.2", isOn: $settings.playsBoardTones)
+                SettingsToggle(title: "Zielfelder leuchten lassen", detail: "Sobald du eine Figur anhebst", isOn: $settings.showsLegalTargets)
+                SettingsToggle(title: "Gegnerzug blinken lassen", detail: "Bis du ihn auf dem Brett nachgezogen hast", isOn: $settings.blinksOpponentMove)
+                SettingsToggle(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht oder beim Aufstellen übrig ist", isOn: $settings.playsBoardTones)
             }
         }
     }
@@ -159,6 +160,7 @@ struct CoachSettingsView: View {
     @State private var usesOwnKey = false
     @State private var asksForConsent = false
     @State private var problem: String?
+    @FocusState private var isTyping: Bool
 
     /// Womit der Nutzer sich verbinden würde.
     private var offered: CoachAccess { usesOwnKey || !model.coachAccount.offersInvitation ? .claude : .invitation }
@@ -168,7 +170,8 @@ struct CoachSettingsView: View {
     var body: some View {
         @Bindable var settings = model.settings
         let account = model.coachAccount
-        SettingsPage(title: "Coach") {
+        // Neben der Tastatur ist auf kleinen iPhones nur Platz für das Feld und seinen Knopf.
+        SettingsPage(title: "Coach", showsPicture: !isTyping) {
             introduction(isLive: settings.liveCoach)
         } content: {
             Section { SettingsToggle(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach) }
@@ -187,6 +190,7 @@ struct CoachSettingsView: View {
                             .buttonStyle(.compact)
                             .disabled(account.isConnecting || !canConnect)
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     if account.offersInvitation {
                         Button(usesOwnKey ? "Einladungscode verwenden" : "Eigenen Claude-Schlüssel verwenden") {
                             usesOwnKey.toggle()
@@ -235,6 +239,7 @@ struct CoachSettingsView: View {
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .submitLabel(.go)
+        .focused($isTyping)
         .onSubmit { if canConnect { asksForConsent = true } }
         .disabled(model.coachAccount.isConnecting)
     }
@@ -280,17 +285,19 @@ struct CoachSettingsView: View {
 private struct SettingsPage<Picture: View, Content: View>: View {
     var title: String
     var titleSize = NavigationBarItem.TitleDisplayMode.inline
+    var showsPicture = true
     /// Zeigt ohne eigene Fläche, worum es auf der Seite geht.
     @ViewBuilder var picture: Picture
     @ViewBuilder var content: Content
 
     var body: some View {
         Form {
-            if Picture.self != EmptyView.self {
-                Section { picture.foregroundStyle(Color.ink).listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)).listRowBackground(Color.clear) }
+            if showsPicture, Picture.self != EmptyView.self {
+                Section { picture.foregroundStyle(Color.ink).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             }
             Group { content }.listRowBackground(Color.surface)
         }
+        .animation(.page, value: showsPicture)
             .scrollContentBackground(.hidden)
             .screen()
             .navigationTitle(title)
@@ -418,14 +425,14 @@ struct ModelRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                 Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
                 if showsSize, model.library.state(item) != .ready { Text(item.sizeText).font(.subheadline).foregroundStyle(Color.inkMuted) }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Spacer()
+            Spacer(minLength: 0)
             switch model.library.state(item) {
             case .ready where item == .small: EmptyView()
             case .ready: Button("Löschen") { model.deleteModel(item) }
