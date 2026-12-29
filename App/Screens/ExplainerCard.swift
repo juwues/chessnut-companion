@@ -12,6 +12,10 @@ struct ExplainerCard: View {
         VStack(spacing: 0) {
             PicturePage(title: title, pictureHeight: typeSize.isAccessibilitySize ? 140 : 208) { picture } content: { rows }
             Button("Verstanden", action: close).buttonStyle(.primary).padding(.horizontal, 16).padding(.vertical, 12)
+                // Rollt der Text bei sehr großer Schrift, läuft er über dem Knopf weich aus.
+                .background(alignment: .top) {
+                    LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: -16).allowsHitTesting(false)
+                }
         }
         .overlay(alignment: .topTrailing) { closeButton }
     }

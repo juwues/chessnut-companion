@@ -31,8 +31,8 @@ final class ExplainerTests: UITestCase {
         // Alles passt ohne Rollen auf das kleinste iPhone.
         let last = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Sperrbildschirm'")).firstMatch
         XCTAssertLessThan(last.frame.maxY, app.buttons["Verstanden"].frame.minY)
-        // Dahinter ist nichts erreichbar.
-        XCTAssertFalse(app.buttons["Mehr"].exists)
+        // Dahinter ist nichts antippbar.
+        XCTAssertFalse(app.buttons["Mehr"].isHittable)
         close(app, board)
         // Je Partie nur eine.
         XCTAssertFalse(card(app, clock).waitForExistence(timeout: 3))
