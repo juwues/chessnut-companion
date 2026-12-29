@@ -29,6 +29,8 @@ struct GameView: View {
     @State private var belowHeight: CGFloat = 0
     /// Was der Gegner vorschlägt oder ob er fehlt, soll ohne Rollen zu sehen sein.
     @State private var remoteHeight: CGFloat = 0
+    /// Das andere iPhone fehlt so lange, dass es eine Meldung wert ist.
+    @State private var isPartnerAway = false
     @State private var nextStepsHeight: CGFloat = 0
     /// Wer auf der großen Uhr links steht. Ohne Tausch der Nutzer.
     @State private var clockLeft: Side?
@@ -137,8 +139,13 @@ struct GameView: View {
     private enum Scrolled { case none, headline, all }
 
     private var isTalkOpen: Bool { session.talk?.isOpen == true }
-    /// Wo sonst der Coach spricht, steht etwas zum Gegner am anderen Gerät.
-    private var isRemoteTalking: Bool { session.remote != nil && remoteHeight > 0 }
+    /// Wo sonst der Coach spricht, steht etwas zum Gegner am anderen Gerät. An der gemessenen Höhe wäre es erst zu erkennen, wenn die
+    /// Zugfolge schon verschoben ist, dann blitzte sie noch einmal unter den Werkzeugen auf.
+    private var isRemoteTalking: Bool {
+        if let online = session.online { return OnlinePanel.hasNews(of: online) }
+        if let nearby = session.nearby { return NearbyPanel.hasNews(of: nearby, isAway: isPartnerAway, isEnded: session.isEnded) }
+        return false
+    }
     /// Am echten Brett zeigt sie, was zu tun ist, nach dem Ende überall das Ergebnis.
     private var showsHeadline: Bool { model.isAtBoard || session.isEnded }
     private var headlineHeight: CGFloat { showsHeadline ? measuredHeadline : 0 }
@@ -399,7 +406,7 @@ struct GameView: View {
                 if session.remote != nil {
                     Group {
                         if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
-                        if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
+                        if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide), isAway: $isPartnerAway) }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                     .transition(.rearranged)
@@ -520,7 +527,7 @@ struct GameView: View {
                     if nearby.isConnected, nearby.offer == nil, nearby.asked == nil {
                         Button(rematchTitle) { nearby.ask(for: .rematch) }.buttonStyle(.secondary)
                     }
-                    NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide))
+                    NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide), isAway: $isPartnerAway)
                 } else if session.record.online?.isGuest != true {
                     Button(rematchTitle) { model.rematch(of: session.record, against: nextOpponent) }.buttonStyle(.secondary)
                 }

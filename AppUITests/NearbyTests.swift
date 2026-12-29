@@ -74,6 +74,8 @@ final class NearbyTests: UITestCase {
         waitForPiece(app, "e4", "weißer Bauer", timeout: 15)
         waitForStatus(app, "Dein Zug", timeout: 5)
         XCTAssertTrue(app.staticTexts["Nicht mit Anna verbunden"].waitForExistence(timeout: 10))
+        sleep(1)
+        XCTAssertFalse(lastMove(app, "Bauer nach e4").exists)
         shoot("117-getrennt")
         play(app, "e7", "e5", "schwarzer Bauer")
         waitForPiece(app, "f3", "weißer Springer", timeout: 25)
