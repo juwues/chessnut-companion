@@ -10,4 +10,5 @@
 - Rückmeldung zu einer einzelnen Stelle: erst fragen, welcher Grundsatz aus `docs/DESIGN.md` dahintersteckt, dann alle Bildschirme danach prüfen. Lieber einen Grundsatz schärfen als eine Regel ergänzen.
 - Coach-Texte: Züge mit `MovePhrase` beugen, nie `MoveWording.text` in einen Satz setzen. Wer einen besseren Zug nennt, nennt den Grund (`LocalCoach.betterAdvice`).
 - Zwischenstände und offene Fragen als kurzer Kommentar ins eigene Issue, nicht in neue Dateien.
+- In Threads des Claude-Projekts: nach jeder Übernahme in main und vor jedem neuen Auftrag im selben Thread die eigene Länge messen (`get_session` ohne ID, Feld `external_metadata.context_usage`). Ab 250.000 `used_tokens` oder sobald dort `after_boundary` steht (Verlauf wurde schon gekürzt): Stand im Projektgedächtnis sichern und dem Koordinator mit `message_coordinator` einen frischen Thread vorschlagen. Nie mitten in Tests oder einer Installation.
 - Fremdcode nur mit GPL-3.0-verträglicher Lizenz, Eintrag in `THIRD_PARTY.md`.
