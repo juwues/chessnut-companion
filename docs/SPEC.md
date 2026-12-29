@@ -175,13 +175,13 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 | Anlass | Klang |
 | --- | --- |
-| Zug auf dem Bildschirm, eigener und der des Gegners | Figur auf Holz, gedämpft, in drei leicht verschiedenen Fassungen; beim Schlagen stößt sie vorher an die andere, bei der Rochade setzen zwei Figuren auf |
+| Zug auf dem Bildschirm, eigener und der des Gegners | Figur auf Holz, gedämpft, in drei leicht verschiedenen Fassungen; beim Schlagen fällt die andere hörbar um, bei der Rochade setzen zwei Figuren auf |
 | Aufgabe in der Besprechung selbst gelöst (C15), auch am Brett | zwei Töne auf dem Marimba |
 | Sieg an diesem Gerät (`GameSession.isWonHere`), auch am Brett | kurze Fanfare |
 
 - Mit verbundenem Brett sind Züge der Partie still, dort klingt die echte Figur. An zwei Geräten klingt nur der eigene Zug, der andere ist schon von dort zu hören. Wer Züge ansagen lässt (P17), hört den des Gegners nur als Satz.
 - In der Besprechung und der vollständigen Analyse klingt, was der Nutzer selbst zieht. Blättern, Zurücknehmen und Fortsetzen sind still, ebenso Fehlversuche, Schach, Niederlage und Remis.
-- Die Melodie wartet, bis die Figur steht und ein angesagter Satz zu Ende ist. Im Hintergrund klingt nichts, und nichts wird nachgeholt. Nur ein Sieg am Brett meldet sich dort mit der Fanfare über die Live-Aktivität (P19).
+- Die Melodie wartet, bis die Figur steht, eine geschlagene liegt und ein angesagter Satz zu Ende ist. Im Hintergrund klingt nichts, und nichts wird nachgeholt. Nur ein Sieg am Brett meldet sich dort mit der Fanfare über die Live-Aktivität (P19).
 - Die Dateien erzeugt `scripts/sounds.py`.
 
 ## 8. Oberfläche

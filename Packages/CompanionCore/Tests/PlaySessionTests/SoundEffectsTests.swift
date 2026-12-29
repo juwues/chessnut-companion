@@ -31,7 +31,7 @@ private struct NoOpponent: MoveProvider {
     private func now(_ ply: Int, _ move: SoundCue? = .move, isWon: Bool = false) -> SoundMoment { SoundMoment(game: id, ply: ply, move: move, isWon: isWon) }
 
     private func effects(gap: Duration = .zero, isOn: Bool = true) -> SoundEffects {
-        SoundEffects(output: output, narrator: Narrator(output: speech), gap: gap) { isOn }
+        SoundEffects(output: output, narrator: Narrator(output: speech), pause: { _ in gap }) { isOn }
     }
 
     private func moment(_ moves: String, side: Side = .white, isTwoPlayer: Bool = false, outcome: GameOutcome? = nil,
@@ -103,6 +103,8 @@ private struct NoOpponent: MoveProvider {
         #expect(output.played == [.capture, .win])
     }
 
+    @Test func aFallenPieceNeedsLonger() { #expect(SoundCue.capture.pause > SoundCue.move.pause) }
+
     @Test func withoutAPieceTheWinSoundsAtOnce() {
         let effects = effects(gap: .seconds(60))
         effects.follow(now(6, nil))
@@ -112,7 +114,7 @@ private struct NoOpponent: MoveProvider {
 
     @Test func theWinLetsTheVoiceFinish() async {
         let narrator = Narrator(output: speech)
-        let effects = SoundEffects(output: output, narrator: narrator, gap: .zero) { true }
+        let effects = SoundEffects(output: output, narrator: narrator, pause: { _ in .zero }) { true }
         narrator.follow(Narration(game: id, ply: 6, move: "Bauer nach e5", coach: []))
         await eventually("Stimme") { speech.isSpeaking }
         effects.follow(now(6, nil))

@@ -38,7 +38,9 @@ def modes(low, high, count, quality, center, width, seed):
 
 # Unter 300 Hz gibt der Lautsprecher eines iPhones kaum etwas wieder. Der Körper des Klangs liegt deshalb darüber.
 BOARD = modes(200, 2400, 16, 20, 760, 0.85, 1)
-PIECE = modes(800, 5000, 12, 14, 1500, 0.8, 4)
+# Die umfallende Figur trifft mit blankem Holz auf, erst mit dem Rand des Fußes, dann mit dem Kopf. Das klingt heller als der Filz.
+FOOT = modes(420, 3600, 14, 24, 1150, 0.8, 4)
+HEAD = modes(560, 4600, 14, 22, 1600, 0.8, 5)
 
 
 def knock(random, resonances, felt, noise, length):
@@ -81,13 +83,27 @@ def landing(random):
     return mix(0.26, (0.002, 1, hit), (0.046 + random.uniform(-0.006, 0.006), 0.13, hit))
 
 
+def toppling(random, bounces):
+    """Eine Figur kippt um und klappert aus: jeder Aufprall früher und leiser als der davor."""
+    hits = []
+    for index, (start, level) in enumerate(bounces):
+        hit = knock(random, HEAD if index % 2 else FOOT, 0.8, (700, 3200, 4, 0.35), int(0.12 * RATE))
+        hits.append((start * random.uniform(0.96, 1.04), level, hit / np.abs(hit).max()))
+    return mix(bounces[-1][0] + 0.2, *hits)
+
+
+# Beginn in Sekunden nach dem ersten Aufprall und Lautstärke.
+FALL = [(0, 1), (0.085, 0.55), (0.14, 0.32), (0.178, 0.19), (0.205, 0.11)]
+
+
 def pieces():
     for take in range(3):
         save(f"move-{take + 1}", soften(landing(np.random.default_rng(take)), 2000), 0.42)
-    for take in range(2):
+    for take in range(3):
         random = np.random.default_rng(50 + take)
-        push = knock(random, PIECE, 1.05, (900, 3000, 4, 0.3), int(0.2 * RATE))
-        save(f"capture-{take + 1}", soften(mix(0.36, (0.002, 0.34, push / np.abs(push).max()), (0.085, 1, landing(random))), 2500), 0.47)
+        push = toppling(random, [(0, 1)])
+        # Erst stoßen die Figuren aneinander, dann steht die eine, und die andere fällt um.
+        save(f"capture-{take + 1}", soften(mix(0.62, (0.002, 0.4, push), (0.075, 1, landing(random)), (0.19, 0.8, toppling(random, FALL))), 3600), 0.47)
     random = np.random.default_rng(70)
     save("castle-1", soften(mix(0.46, (0, 1, landing(random)), (0.17, 0.85, landing(random))), 2000), 0.42)
 
@@ -118,8 +134,11 @@ def track(events):
     return b"MTrk" + struct.pack(">I", len(data)) + data
 
 
-def melody(name, parts, seconds, fade, peak):
-    """`parts`: Instrument, Lautstärke, Platz von links (0) nach rechts (127) und Noten als Beginn, Dauer, Töne, Anschlag. Ein Tick ist 1 ms."""
+def melody(name, parts, seconds, fade, peak, fades_early=False):
+    """`parts`: Instrument, Lautstärke, Platz von links (0) nach rechts (127) und Noten als Beginn, Dauer, Töne, Anschlag. Ein Tick ist 1 ms.
+
+    `fades_early`: wird gleich leiser und verklingt lang, statt erst zu halten und dann abzufallen.
+    """
     tracks = [track([(0, 0, b"\xff\x51\x03" + (1_000_000).to_bytes(3, "big"))])]
     for channel, (program, volume, pan, notes) in enumerate(parts):
         control = 0xB0 | channel
@@ -139,18 +158,19 @@ def melody(name, parts, seconds, fade, peak):
     first = max(0, np.argmax(np.abs(sound).max(axis=1) > 0.004) - int(0.004 * RATE))
     sound = sound[first:first + int(seconds * RATE)]
     count = int(fade * RATE)
-    sound[-count:] *= (np.cos(np.linspace(0, np.pi, count)) * 0.5 + 0.5)[:, None]
+    x = np.linspace(0, 1, count)
+    sound[-count:] *= ((1 - x) ** 2.4 if fades_early else np.cos(np.pi * x) * 0.5 + 0.5)[:, None]
     save(name, sound, peak)
 
 
 def melodies():
-    # Zwei Hörner steigen auf, ein Glockenspiel setzt den Punkt.
+    # Zwei Hörner steigen auf, ein Glockenspiel setzt den Punkt. Die Töne sind länger als das Ausklingen, sonst risse der Schluss ab.
     melody("win-1", [
-        (HORN, 112, 52, [(0, 0.17, "G3 C4", 84), (0.19, 0.17, "C4 E4", 88), (0.38, 0.17, "E4 G4", 92), (0.57, 1.2, "G4 C5", 104)]),
-        (TROMBONE, 72, 76, [(0.57, 1.2, "C3 G3 E4", 84)]),
-        (GLOCKENSPIEL, 64, 70, [(0.60, 0.8, "C6", 70), (0.70, 0.8, "E6", 66), (0.80, 1.0, "G6", 72)]),
-        (TIMPANI, 84, 64, [(0.57, 1.0, "C3", 96)]),
-    ], 2.6, 1.0, 0.6)
+        (HORN, 112, 52, [(0, 0.17, "G3 C4", 84), (0.19, 0.17, "C4 E4", 88), (0.38, 0.17, "E4 G4", 92), (0.57, 3.2, "G4 C5", 104)]),
+        (TROMBONE, 72, 76, [(0.57, 3.2, "C3 G3 E4", 84)]),
+        (GLOCKENSPIEL, 64, 70, [(0.60, 2.5, "C6", 70), (0.70, 2.5, "E6", 66), (0.80, 2.5, "G6", 72)]),
+        (TIMPANI, 84, 64, [(0.57, 2.0, "C3", 96)]),
+    ], 3.8, 2.6, 0.6, fades_early=True)
     # Dieselben letzten beiden Töne, aber nur auf Holz: Der große Klang bleibt dem Sieg.
     melody("solved-1", [(MARIMBA, 112, 60, [(0, 0.2, "G4", 80), (0.12, 0.5, "C5", 92)]), (MARIMBA, 70, 72, [(0.12, 0.5, "E5", 70)])], 0.9, 0.4, 0.4)
 
