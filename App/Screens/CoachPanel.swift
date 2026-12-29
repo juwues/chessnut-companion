@@ -17,15 +17,18 @@ struct CoachPanel: View {
             if let talk = session.talk {
                 // Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
                 CoachBubble(mood: mood(talk), title: session.isTwoPlayer ? "Für \(session.name(of: talk.side))" : nil) {
-                    if talk.isOpen { conversation(talk).transition(.swap) } else { nudge(talk).transition(.swap) }
+                    if talk.isOpen { conversation(talk).transition(.rearranged) } else { nudge(talk).transition(.rearranged) }
                 }
-                .transition(.swap)
-                if talk.isOpen { answers(talk).padding(.top, 8).transition(.swap) }
+                // Was darin neu ist, wandert so mit der Blase mit.
+                .geometryGroup()
+                .transition(.rearranged)
+                // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
+                if talk.isOpen { answers(talk).padding(.top, 8).id(talk.next).transition(.rearranged) }
             } else if session.hintFailed {
-                Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.swap)
+                Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
             } else if let reminder {
                 CoachBubble(title: "Dein Vorsatz") { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
-                    .transition(.swap)
+                    .transition(.rearranged)
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil }
@@ -76,11 +79,12 @@ struct CoachPanel: View {
             CoachParagraphs(message.text)
                 .foregroundStyle(index == talk.messages.count - 1 ? Color.ink : Color.inkMuted)
                 .accessibilityIdentifier("coach-nachricht-\(index + 1)")
+                .transition(.rearranged)
         }
         if let outage = talk.outage {
             Text(outage.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
         }
-        if talk.isWaiting { TypingIndicator().transition(.sentence) }
+        if talk.isWaiting { TypingIndicator().transition(.rearranged) }
     }
 
     /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs.

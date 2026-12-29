@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ein einzelner Wurf Konfetti, der von oben fällt und vergeht. Nur für den Sieg: Gäbe es ihn öfter, wäre er nichts Besonderes.
+/// Ein einzelner Wurf Konfetti, der über Ergebnis und Brett fällt und vergeht. Nur für den Sieg: Gäbe es ihn öfter, wäre er nichts Besonderes.
 struct Confetti: View {
     /// So lange ist etwas zu sehen.
     static let duration: TimeInterval = 3
@@ -29,10 +29,12 @@ struct Confetti: View {
                     let age = time - piece.delay
                     guard age > 0 else { continue }
                     var layer = context
-                    layer.opacity = min(1, max(0, (Self.duration - time) / 0.8))
+                    let y = piece.fall * age * size.height * 0.42 - 20
+                    // Vergeht über dem Brett, damit es nicht auf den Knöpfen liegt.
+                    layer.opacity = min(1, max(0, (0.68 - y / size.height) / 0.2)) * min(1, max(0, (Self.duration - time) / 0.8))
                     // Papier fällt gleichmäßig und schaukelt dabei. Beschleunigt sähe es aus wie Steine.
                     layer.translateBy(x: piece.x * size.width + piece.drift * age + piece.sway * sin(piece.phase + 3 * age),
-                                      y: -20 + piece.fall * age * size.height * 0.42)
+                                      y: y)
                     layer.rotate(by: .radians(piece.phase + piece.spin * age * 0.6))
                     // Das Blatt dreht sich um die eigene Achse und zeigt mal die Fläche, mal die Kante.
                     layer.scaleBy(x: 1, y: max(0.15, abs(cos(piece.phase + piece.spin * age))))

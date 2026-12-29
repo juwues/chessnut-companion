@@ -34,13 +34,16 @@ struct GamesView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Vom physischen Brett", systemImage: "checkerboard.rectangle") { model.showImport() }
+                    Button("Vom physischen Brett", image: .physicalBoard) { model.showImport() }
                     ForEach(ChessPlatform.allCases) { platform in
                         Button("Von \(platform.title)", systemImage: "globe") { model.showGames(from: platform) }
                     }
                 } label: {
-                    // Das Symbol allein sagt nicht, was hier in die App kommt.
-                    Label("Importieren", systemImage: "square.and.arrow.down").labelStyle(.titleAndIcon)
+                    // Das Symbol allein sagt nicht, was hier in die App kommt. Aus einem `Label` zeigt die Kopfleiste nur das Symbol, egal mit welchem Stil.
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.down")
+                        Text("Importieren")
+                    }
                 }
             }
         }

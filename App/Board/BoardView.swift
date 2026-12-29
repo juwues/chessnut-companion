@@ -327,9 +327,9 @@ private struct TurnEffect: GeometryEffect {
     }
 
     func effectValue(size: CGSize) -> ProjectionTransform {
-        let angle = Angle.degrees(degrees).radians, rest = 1 - abs(sin(angle))
-        // Übereck wäre es breiter als der Bildschirm.
-        let scale = 1 - 0.3 * (1 - rest * rest)
+        // Übereck wäre es breiter als der Bildschirm. Zwischen 45 und 135 Grad bleibt es klein, sonst pumpte es.
+        let angle = Angle.degrees(degrees).radians, tilt = Angle.degrees(min(degrees, 180 - degrees, 45)).radians
+        let scale = 1 / (cos(tilt) + sin(tilt))
         return ProjectionTransform(CGAffineTransform(translationX: size.width / 2, y: size.height / 2)
             .rotated(by: angle).scaledBy(x: scale, y: scale).translatedBy(x: -size.width / 2, y: -size.height / 2))
     }
@@ -354,19 +354,24 @@ private struct Coordinates: View {
     var body: some View {
         // Um ein kleines Brett ist der Rahmen zu schmal, dort sucht auch niemand ein Feld.
         if rim >= BoardFrame.rim {
-            // Dreht sich das Brett, wechseln sie auf halbem Weg die Seite. Dann sind sie gerade nicht zu sehen.
-            let bottom = isTurned ? cos(angle.radians) > 0 ? Side.white : .black : bottom
-            Canvas { context, _ in
+            // Dreht sich das Brett, fahren sie mit und wechseln auf halbem Weg die Seite. Dann sind sie gerade nicht zu sehen.
+            let isOver = cos(angle.radians) < 0, bottom = isTurned ? isOver ? Side.black : .white : bottom
+            Canvas { context, size in
+                func draw(_ text: String, at point: CGPoint) {
+                    var context = context
+                    context.translateBy(x: isOver ? size.width - point.x : point.x, y: isOver ? size.height - point.y : point.y)
+                    context.rotate(by: -angle)
+                    context.draw(label(text), at: .zero)
+                }
                 for step in 0..<8 {
                     let index = bottom == .white ? step : 7 - step, middle = rim + (CGFloat(step) + 0.5) * side / 8
-                    context.draw(label(String("abcdefgh".dropFirst(index).prefix(1))), at: CGPoint(x: middle, y: side + rim * 1.5))
-                    context.draw(label("\(index + 1)"), at: CGPoint(x: rim / 2, y: side + 2 * rim - middle))
+                    draw(String("abcdefgh".dropFirst(index).prefix(1)), at: CGPoint(x: middle, y: side + rim * 1.5))
+                    draw("\(index + 1)", at: CGPoint(x: rim / 2, y: side + 2 * rim - middle))
                 }
             }
             .frame(width: side + 2 * rim, height: side + 2 * rim)
             .position(x: side / 2, y: side / 2)
             .opacity(abs(cos(angle.radians)))
-            .rotationEffect(-angle)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }

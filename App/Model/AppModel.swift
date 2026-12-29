@@ -208,10 +208,11 @@ final class AppModel {
         }) else { return }
         // Abgebrochen, ohne dass beide gezogen haben. Der Bildschirm der Partie bleibt offen.
         new.onAbort = { [gameLibrary] in gameLibrary.delete(record.id) }
+        // Vor dem Zeigen, sonst stünde kurz „Dein Zug“ da, auch wenn der Gegner beginnt.
+        new.start()
         session = new
         // Wer aus der Liste oder einer Auswertung einsteigt, kommt auch dorthin zurück.
         path = path.filter { $0 == .games || $0.reviewedGame != nil } + [.game]
-        new.start()
         companion.follow(new)
         onGameStart?()
     }
