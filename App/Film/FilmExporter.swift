@@ -8,7 +8,12 @@ import SwiftUI
 @MainActor final class FilmExporter {
     enum Failure: Error { case noGraphics, writing(String) }
 
-    static let size = CGSize(width: 1080, height: 1350), framesPerSecond = 30
+    static let size = CGSize(width: 1080, height: 1350)
+    #if DEBUG
+    static let framesPerSecond = Demo.savesFrames ? 2 : 30
+    #else
+    static let framesPerSecond = 30
+    #endif
 
     private let film: GameFilm
     private let scene: TableScene
