@@ -226,7 +226,9 @@ extension View {
 struct RemoteNote: View {
     var text: String
 
-    var body: some View { Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true) }
+    var body: some View {
+        Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true).transition(.rearranged)
+    }
 }
 
 struct RemoteQuestion<Buttons: View>: View {
@@ -243,6 +245,8 @@ struct RemoteQuestion<Buttons: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .panel()
+        // Die Zugfolge macht ihr Platz oder kommt danach an ihre Stelle.
+        .transition(.rearranged)
     }
 }
 
@@ -251,11 +255,18 @@ struct NearbyPanel: View {
     let session: GameSession
     let nearby: NearbyPlay
     var name: String
+    /// Kurze Aussetzer, etwa beim Blick auf eine Nachricht, sind keine Meldung wert.
+    @Binding var isAway: Bool
 
     @Environment(AppModel.self) private var model
-    /// Kurze Aussetzer, etwa beim Blick auf eine Nachricht, sind keine Meldung wert.
-    @State private var isAway = false
     @State private var isGoingOn = false
+
+    /// Ob hier etwas steht.
+    static func hasNews(of nearby: NearbyPlay, isAway: Bool, isEnded: Bool) -> Bool {
+        if nearby.problem != nil { return true }
+        if nearby.isConnected { return nearby.offer != nil || nearby.asked != nil }
+        return isAway && (!isEnded || !nearby.isDelivered)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

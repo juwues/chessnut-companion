@@ -92,6 +92,7 @@ Weiche, durchgehende Rundungen. Haupt- und Nebenaktion sind Rechtecke mit runden
 - Dasselbe Element darf sich verwandeln. Verschiedenes wechselt mit klarem Schnitt oder nacheinander, nie durchscheinend übereinander.
 - Dauern und Kurven kommen aus `Theme.swift`, neue nur mit Grund.
 - Die Gesten steigern sich: Der Coach freut sich (Vorsatz gehalten), dazu eine Vibration (Aufgabe gelöst), dazu Konfetti (Sieg, auch zu zweit an einem Gerät). Konfetti bleibt dem Sieg vorbehalten. Niederlage und Remis bleiben ruhig.
+- Klänge folgen denselben Stufen: eine Figur auf Holz beim Zug, zwei Töne zur gelösten Aufgabe, die Fanfare zum Sieg. Was auf dem Tisch schon klingt, was man nur durchblättert und was misslingt, bleibt still.
 - Jede Bewegung hat eine Fassung für „Bewegung reduzieren“.
 
 ## Voice & Content Strategy
@@ -101,6 +102,8 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 ## Components
 
 Erst in der Galerie nachsehen (`-demo -galerie`), dann bauen. Welcher Baustein wofür da ist, steht in [UI.md](UI.md#bausteine).
+
+Das App-Icon ist `App/AppIcon.icon` (Icon Composer): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS, sie gehören nicht in die Zeichnung. Der König hat bewusst keine Glanzkante, sie stünde als heller Strich gegen das Brett. Nur Einstellungen verwenden, die auch Icon Composer 1 kennt, sonst baut Xcode 26 die App nicht.
 
 ## Do's and Don'ts
 

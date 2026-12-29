@@ -36,6 +36,7 @@ struct GalleryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
                     .panel()
+                ForEach(Side.allCases, id: \.self) { CapturedPieces(placement: Self.endgame, by: $0) }
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
                     Button("Nebenaktion") {}.buttonStyle(.secondary)
@@ -105,6 +106,8 @@ struct GalleryView: View {
             LiveGame(title: "Uhr", detail: nil, piece: nil, players: players(.down(until: .now), .stopped("0:42"))),
         ]
     }()
+
+    private static let endgame = Placement(fen: "4k3/ppp5/2n5/8/8/8/PPPP4/R3K3") ?? .start
 
     private static let moves: [MoveWording] = [
         ("e5g4", "4k3/8/8/4n3/6Q1/8/8/4K3 b - - 0 1"),

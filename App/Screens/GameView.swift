@@ -30,6 +30,8 @@ struct GameView: View {
     @State private var belowHeight: CGFloat = 0
     /// Was der Gegner vorschlägt oder ob er fehlt, soll ohne Rollen zu sehen sein.
     @State private var remoteHeight: CGFloat = 0
+    /// Das andere iPhone fehlt so lange, dass es eine Meldung wert ist.
+    @State private var isPartnerAway = false
     @State private var nextStepsHeight: CGFloat = 0
     /// Wer auf der großen Uhr links steht. Ohne Tausch der Nutzer.
     @State private var clockLeft: Side?
@@ -139,6 +141,13 @@ struct GameView: View {
     private enum Scrolled { case none, headline, all }
 
     private var isTalkOpen: Bool { session.talk?.isOpen == true }
+    /// Wo sonst der Coach spricht, steht etwas zum Gegner am anderen Gerät. An der gemessenen Höhe wäre es erst zu erkennen, wenn die
+    /// Zugfolge schon verschoben ist, dann blitzte sie noch einmal unter den Werkzeugen auf.
+    private var isRemoteTalking: Bool {
+        if let online = session.online { return OnlinePanel.hasNews(of: online) }
+        if let nearby = session.nearby { return NearbyPanel.hasNews(of: nearby, isAway: isPartnerAway, isEnded: session.isEnded) }
+        return false
+    }
     /// Am echten Brett zeigt sie, was zu tun ist, nach dem Ende überall das Ergebnis.
     private var showsHeadline: Bool { model.isAtBoard || session.isEnded }
     private var headlineHeight: CGFloat { showsHeadline ? measuredHeadline : 0 }
@@ -147,7 +156,7 @@ struct GameView: View {
         if session.isEnded { return .over }
         if model.isAtBoard { return .atBoard }
         if isTalkOpen { return .talking }
-        return session.talk != nil || remoteHeight > 0 ? .sharing : .playing
+        return session.talk != nil || isRemoteTalking ? .sharing : .playing
     }
 
     /// Höhe, die Überschrift, Spielerzeilen und das brauchen, was mit dem Brett zusammen zu sehen sein soll.
@@ -167,12 +176,12 @@ struct GameView: View {
         var boardWidth: CGFloat?
         var talk: CoachTalk?
         var reminder: Resolution?
-        var isEnded, showsPlayers, showsHeadline, hintFailed: Bool
+        var isEnded, isRemoteTalking, showsPlayers, showsHeadline, hintFailed: Bool
     }
 
     private var arrangement: Arrangement {
         Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, reminder: reminder, isEnded: session.isEnded,
-                    showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
+                    isRemoteTalking: isRemoteTalking, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
     }
 
     private var content: some View {
@@ -306,7 +315,8 @@ struct GameView: View {
     private var headline: some View {
         let task = session.boardTask
         return BoardHeadline(title: task?.title ?? session.statusText, detail: task?.detail ?? session.statusDetail, isTask: task != nil,
-                             reservesSpace: session.talk == nil && !session.isEnded, isWin: session.isWonHere)
+                             // Zieht der Gegner, während die Meldung des Coachs noch steht, darf sie nicht unter dem Finger wegrutschen.
+                             reservesSpace: !isTalkOpen && !session.isEnded, isWin: session.isWonHere)
     }
 
     /// Steht der Status schon groß darunter, bleibt die Kopfleiste leer, bis er aus dem Bild gerollt ist.
@@ -399,7 +409,7 @@ struct GameView: View {
                 if session.remote != nil {
                     Group {
                         if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
-                        if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
+                        if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide), isAway: $isPartnerAway) }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                     .transition(.rearranged)
@@ -409,9 +419,9 @@ struct GameView: View {
                     .id("coach")
                     .transition(.rearranged)
             }
-            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach, schaute sie nur
-            // halb unter den Werkzeugen hervor.
-            if !session.isEnded, !isSettingUp, session.talk == nil { moves.transition(.rearranged) }
+            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach oder meldet sich
+            // der Gegner, schaute sie nur halb unter den Werkzeugen hervor.
+            if !session.isEnded, !isSettingUp, session.talk == nil, !isRemoteTalking { moves.transition(.rearranged) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
@@ -520,7 +530,7 @@ struct GameView: View {
                     if nearby.isConnected, nearby.offer == nil, nearby.asked == nil {
                         Button(rematchTitle) { nearby.ask(for: .rematch) }.buttonStyle(.secondary)
                     }
-                    NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide))
+                    NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide), isAway: $isPartnerAway)
                 } else if session.record.online?.isGuest != true {
                     Button(rematchTitle) { model.rematch(of: session.record, against: nextOpponent) }.buttonStyle(.secondary)
                 }
@@ -611,11 +621,19 @@ struct CapturedPieces: View {
     var body: some View {
         let captured = Self.initial.flatMap { kind, count, _ in Array(repeating: kind, count: max(0, count - self.count(kind, by.opposite))) }
         let lead = material(by) - material(by.opposite)
-        HStack(spacing: -5) {
-            ForEach(Array(captured.enumerated()), id: \.offset) { _, kind in
-                Image(Piece(by.opposite, kind).imageName).resizable().frame(width: 18, height: 18)
+        HStack(spacing: 8) {
+            if !captured.isEmpty {
+                HStack(spacing: -5) {
+                    ForEach(Array(captured.enumerated()), id: \.offset) { _, kind in
+                        Image(Piece(by.opposite, kind).imageName).resizable().frame(width: 18, height: 18)
+                    }
+                }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 3)
+                // Auf dem dunklen Grund wären schwarze Figuren nicht zu sehen.
+                .boardSquare(7)
             }
-            if lead > 0 { Text("+\(lead)").font(.subheadline).monospacedDigit().foregroundStyle(Color.inkMuted).padding(.leading, 12) }
+            if lead > 0 { Text("+\(lead)").font(.subheadline).monospacedDigit().foregroundStyle(Color.inkMuted) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lead > 0 ? "\(lead) Bauerneinheiten Vorsprung" : "")

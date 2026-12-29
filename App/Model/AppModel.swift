@@ -49,6 +49,7 @@ final class AppModel {
     /// Läuft ohne eigenen Bildschirm. Wer dieselbe Partie öffnet, übernimmt sie mitten im Rechnen.
     @ObservationIgnored private var backgroundReview: ReviewSession?
     @ObservationIgnored private let companion: GameCompanion
+    @ObservationIgnored let sounds: SoundEffects
     @ObservationIgnored private let loginWindow = LichessLoginWindow()
 
     /// Ob die App zu sehen ist.
@@ -88,12 +89,14 @@ final class AppModel {
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach)? = nil,
          lichessStore: any LichessCredentialStore, lichessHTTP: any HTTPClient & HTTPLineClient = URLSessionHTTPClient(),
          chessComHTTP: any HTTPClient = URLSessionHTTPClient(),
-         speech: (any SpeechOutput)? = nil,
+         speech: (any SpeechOutput)? = nil, sound: (any SoundOutput)? = nil,
          nearbyLink: @escaping @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink = { NearbyNetworkLink(invitation: $0, isHost: $1) }) {
         self.settings = settings
         isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
-        companion = GameCompanion(settings: settings, hub: hub, narrator: Narrator(output: speech ?? SpeechService()))
+        let narrator = Narrator(output: speech ?? SpeechService())
+        sounds = SoundEffects(output: sound ?? SoundService(), narrator: narrator) { settings.playsSounds }
+        companion = GameCompanion(settings: settings, hub: hub, narrator: narrator, sounds: sounds)
         hub.keptGames = settings.keptOnBoard
         hub.onKeptGames = { settings.keptOnBoard = $0 }
         let store = EngineAssetStore()

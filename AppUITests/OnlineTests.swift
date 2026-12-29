@@ -50,6 +50,8 @@ final class OnlineTests: UITestCase {
         play(app, "f1", "c4", "weißer Läufer")
         XCTAssertTrue(app.staticTexts["anna_b bietet Remis an."].waitForExistence(timeout: 10))
         sleep(1)
+        // Sonst läge die Zugfolge halb unter den Werkzeugen.
+        XCTAssertFalse(lastMove(app, "Springer nach f6").exists)
         shoot("77-online-remis")
         app.buttons["Annehmen"].tap()
         waitForStatus(app, "Remis", timeout: 10)

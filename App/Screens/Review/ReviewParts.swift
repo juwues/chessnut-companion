@@ -84,6 +84,7 @@ struct ReviewBoard: View {
     @State private var isSettled = true
     @State private var promotions: [ChessMove] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppModel.self) private var model
 
     private var target: BoardScene.Stand { scene.stand }
 
@@ -110,6 +111,8 @@ struct ReviewBoard: View {
     }
 
     private func make(_ move: ChessMove) {
+        var position = session.position(at: target.ply, target.showing)
+        if let played = try? position.play(move) { model.sounds.play(SoundCue(played)) }
         // Sofort, sonst spränge eine gezogene Figur erst zurück.
         shown = if case .line(let moves) = target.showing {
             BoardScene.Stand(ply: target.ply, showing: .line(moves + [move]))

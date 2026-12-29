@@ -10,6 +10,7 @@ final class SettingsTests: UITestCase {
         app.buttons["Einstellungen"].tap()
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
         XCTAssertTrue(button(app, "Ansagen").exists)
+        XCTAssertEqual(app.switches["Klänge"].value as? String, "1")
         shoot("11-einstellungen")
         openSettingsPage(app, "Physisches Brett")
         XCTAssertTrue(app.buttons["Brett verbinden"].exists)
@@ -157,6 +158,11 @@ final class SettingsTests: UITestCase {
             XCTAssertTrue(app.descendants(matching: .any)["Coach schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
+            let captured = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Bauerneinheiten Vorsprung'")).firstMatch
+            for _ in 0..<3 where !captured.isHittable { app.swipeDown(velocity: .slow) }
+            XCTAssertTrue(captured.isHittable)
+            sleep(1)
+            shoot("20-galerie-\(name)-geschlagene")
             app.swipeUp(velocity: .slow)
             app.swipeUp(velocity: .slow)
             XCTAssertTrue(app.switches["Schalter an"].exists)

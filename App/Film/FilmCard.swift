@@ -74,7 +74,6 @@ struct FilmCard: View {
     private var sign: some View {
         HStack(spacing: 11) {
             Image("FilmIcon").resizable().frame(width: 52, height: 52)
-                .clipShape(RoundedRectangle(cornerRadius: 11.7, style: .continuous))
                 .shadow(color: .black.opacity(0.38), radius: 4.5, y: 4)
             VStack(alignment: .leading, spacing: 1) {
                 Text(Self.appName).font(.system(size: 23, weight: .bold))
