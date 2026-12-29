@@ -9,8 +9,7 @@ extension LocalCoach {
     // MARK: - Schwacher Zug
 
     public static func mistake(_ facts: MoveFacts, study: Study) -> MistakeTalk {
-        guard let facts = MoveFacts(before: facts.before, move: facts.move, scoreBefore: study.bestScore, scoreAfter: facts.scoreAfter,
-                                    best: study.best, reply: study.reply, judgement: facts.judgement) else { return mistake(facts) }
+        guard let facts = study.refined(facts) else { return mistake(facts) }
         let voice = Voice(isPlayer: true), found = problem(facts, voice), cause = cause(facts, found)
         var annotation = found.annotation
         if annotation == .none, cause.isThreat, let threat = facts.reply.first { annotation = arrow(threat, .bad) }
@@ -250,11 +249,7 @@ extension LocalCoach {
 
     public static func hints(for game: ChessGame, evaluation: PositionEvaluation, study: Study)
         -> (set: HintSet, isConcrete: Bool, objection: CoachMessage?) {
-        var checked = evaluation
-        if study.best.first?.uci != evaluation.best?.pv.first {
-            checked.lines.insert(EngineLine(score: study.bestScore, pv: study.best.map(\.uci), depth: 0), at: 0)
-        }
-        var found = hints(for: game, evaluation: checked)
+        var found = hints(for: game, evaluation: study.refined(evaluation))
         let me = game.sideToMove, start = Motif.balance(me, game.placement), course = Course(study.best, in: game, for: me)
         // Wo sonst nur „So stehst du am besten“ stünde, belegt die Variante oft einen kleinen Gewinn.
         if found.set.solution.text.hasSuffix(plainReason), let end = course.settled(above: start), end <= 6,

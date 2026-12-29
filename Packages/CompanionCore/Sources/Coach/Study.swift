@@ -23,6 +23,23 @@ public struct Study: Sendable {
         self.best = best; self.bestScore = bestScore; self.reply = reply; self.retaliation = retaliation; self.retry = retry
     }
 
+    // MARK: - Übernehmen
+
+    /// Dieselbe Lage mit den nachgerechneten Varianten. `nil`, wenn sie nicht zur Stellung passen.
+    func refined(_ facts: MoveFacts) -> MoveFacts? {
+        MoveFacts(before: facts.before, move: facts.move, scoreBefore: bestScore, scoreAfter: facts.scoreAfter,
+                  best: best, reply: reply, judgement: facts.judgement)
+    }
+
+    /// Hielt der beste Zug nicht stand, steht der bessere vorn.
+    func refined(_ evaluation: PositionEvaluation) -> PositionEvaluation {
+        guard let first = best.first?.uci, first != evaluation.best?.pv.first else { return evaluation }
+        var result = evaluation
+        result.lines.removeAll { $0.pv.first == first }
+        result.lines.insert(EngineLine(score: bestScore, pv: best.map(\.uci), depth: 0), at: 0)
+        return result
+    }
+
     // MARK: - Rechnen
 
     private static let quick = SearchLimit(moveTimeMilliseconds: 300, nodes: 100_000)

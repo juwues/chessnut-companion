@@ -80,7 +80,7 @@ struct FactPack {
     mutating func addCandidates(_ evaluation: PositionEvaluation, in game: ChessGame, after played: PlayedMove? = nil) {
         guard let best = evaluation.best, let position = ChessGame(fen: game.fen) else { return }
         for (index, line) in evaluation.lines.prefix(3).enumerated() {
-            guard let move = line.pv.first.flatMap(ChessMove.init(uci:)), let told = tell(line.pv, in: position, after: played.map { [$0] } ?? []) else { continue }
+            guard let move = line.pv.first.flatMap(ChessMove.init(uci:)), let told = tell(line.pv, in: position, after: played) else { continue }
             use(told)
             let actor = position.sideToMove == player ? "Dein" : "Sein"
             let loss = WinProbability.percent(for: best.score) - WinProbability.percent(for: line.score)
@@ -89,52 +89,71 @@ struct FactPack {
             let effects = effects(move, in: position)
             if !effects.isEmpty { add("- Wirkung: \(effects)") }
             let reasons = reasons(line, in: position)
-            if !reasons.isEmpty { addReason(reasons) }
+            if !reasons.isEmpty { addProven("Grund", reasons) }
             add("- So ginge es weiter: \(told.text)")
             add("- Danach: \(standing(line.score, sideToMove: position.sideToMove))")
         }
     }
 
     /// Ein gespielter Zug, seine beste Widerlegung und was besser gewesen wäre.
-    /// `keepsSecret`: Das Modell soll den besseren Zug kennen, aber nicht nennen.
-    mutating func addMistake(_ facts: MoveFacts, tellsEffect: Bool = true, keepsSecret: Bool = true) {
+    /// Ohne `talk` soll das Modell den besseren Zug kennen, aber nicht nennen. Mit `talk` stehen Ursache und Grund aus `LocalCoach` dabei.
+    mutating func addMistake(_ facts: MoveFacts, tellsEffect: Bool = true, talk: LocalCoach.MistakeTalk? = nil) {
         let voice = Voice(isPlayer: facts.side == player)
         let whose = voice.isPlayer ? "Dein" : "Sein"
         add("\n\(whose) gespielter Zug: \(step(facts.move, in: facts.before)) (\(Self.name(facts.judgement)))")
         let effects = effects(facts.move, in: facts.before)
         if tellsEffect { add("- Wirkung: \(effects.isEmpty ? "greift nichts Neues an und deckt nichts Neues" : effects)") }
         positions += [facts.before, facts.after]
-        if let told = tell(facts.reply.map(\.uci), in: facts.after, after: facts.after.moves.suffix(1), atLeast: 6) {
+        if let told = tell(facts.reply.map(\.uci), in: facts.after, after: facts.after.moves.last, atLeast: 6) {
             use(told)
             if let reply = facts.reply.first { add("- Stärkste Antwort: \(step(reply, in: facts.after)). \(self.effects(reply, in: facts.after))") }
             add("- So ginge es weiter: \(told.text)")
         }
+        if let talk, talk.isConcrete { addProven("Befund", talk.problem.text) }
         add("- Vorher: \(standing(facts.scoreBefore, sideToMove: facts.side)). Jetzt: \(standing(facts.scoreAfter, sideToMove: facts.side)).")
         guard let best = facts.best.first, best != facts.move, let told = tell(facts.best.map(\.uci), in: facts.before) else { return }
         use(told)
-        add("Besser gewesen wäre\(keepsSecret ? " (nur für dich, nicht verraten)" : ""): \(step(best, in: facts.before))")
+        add("Besser gewesen wäre\(talk == nil ? " (nur für dich, nicht verraten)" : ""): \(step(best, in: facts.before))")
         let better = self.effects(best, in: facts.before)
         if !better.isEmpty { add("- Wirkung: \(better)") }
-        // Ohne belegten Grund stünde hier nur die Gewinnchance. Die soll das Modell nicht nachsprechen, wenn es den Zug begründet.
-        if keepsSecret || !Purpose.advantages(facts, voice).isEmpty { addReason(LocalCoach.reason(facts, voice)) }
+        if let talk {
+            // Der erste Absatz nennt nur den Zug. Ohne belegten Grund folgt die Gewinnchance, und die soll das Modell nicht nachsprechen.
+            let reason = talk.better.text.components(separatedBy: "\n\n").dropFirst().joined(separator: " ")
+            if !reason.isEmpty, !reason.contains("%"), reason != LocalCoach.smallDifference { addProven("Grund", reason) }
+        } else {
+            addProven("Grund", LocalCoach.reason(facts, voice))
+        }
         add("- So wäre es weitergegangen: \(told.text)")
-        if !keepsSecret { add("- Danach: \(standing(facts.scoreBefore, sideToMove: facts.side)).") }
+        if talk != nil { add("- Danach: \(standing(facts.scoreBefore, sideToMove: facts.side)).") }
     }
 
-    /// Was folgt, wenn der Gegner die gezogene Figur einfach schlägt.
-    mutating func addObjection(_ objection: Objection) {
-        guard let capture = objection.position.lastMove, let board = Placement(fen: capture.fenBefore),
-              let told = tell(objection.line.pv, in: objection.position, after: objection.position.moves) else { return }
-        positions.append(objection.position)
+    /// Was der Gegner nach dem besten Zug versuchen kann: zurückschlagen (`objection`) oder dasselbe wie nach dem gespielten Zug.
+    mutating func addAnswers(_ study: Study, objection: CoachMessage?, in game: ChessGame) {
+        if let objection, let answer = study.retaliation, let (line, taken) = follow(study, answer, in: game) {
+            add("\nEinwand des Spielers gegen den besten Zug: Danach schlägt der Gegner \(taken).")
+            add(line)
+            addProven("Antwort", objection.text)
+            add("- Danach: \(standing(answer.score, sideToMove: player)).")
+        }
+        if let answer = study.retry, let (line, _) = follow(study, answer, in: game) {
+            add("\nVersucht der Gegner nach dem besten Zug dasselbe:")
+            add(line)
+        }
+    }
+
+    private mutating func follow(_ study: Study, _ answer: Study.Answer, in game: ChessGame) -> (line: String, taken: String)? {
+        var next = game
+        guard let best = study.best.first, (try? next.play(best)) != nil else { return nil }
+        let board = next.placement, taken = "\(Self.at(answer.move.to, board)) mit \(Self.at(answer.move.from, board))"
+        guard let told = tell(([answer.move] + answer.line).map(\.uci), in: next, after: next.moves.last, atLeast: 5) else { return nil }
+        positions.append(next)
         use(told)
-        add("\nEinwand des Spielers gegen den besseren Zug: Danach schlägt der Gegner \(Self.at(capture.move.to, board)) mit \(Self.at(capture.move.from, board)).")
-        add("- So ginge es weiter: \(told.text)")
-        add("- Danach: \(standing(objection.line.score, sideToMove: player)).")
+        return ("- So ginge es weiter: \(told.text)", taken)
     }
 
-    private mutating func addReason(_ reason: String) {
-        stakes.formUnion(PieceKind.allCases.filter { reason.contains($0.germanName) })
-        add("- Gesicherter Grund: \(reason)")
+    private mutating func addProven(_ what: String, _ text: String) {
+        stakes.formUnion(PieceKind.allCases.filter { text.contains($0.germanName) })
+        add("- Gesichert\(what == "Antwort" ? "e" : "er") \(what): \(text)")
     }
 
     private mutating func use(_ told: Told) {
@@ -176,13 +195,13 @@ struct FactPack {
     private struct Told { var text: String; var positions: [ChessGame]; var captured: [PieceKind]; var gain: Int }
 
     /// Eine Variante Zug für Zug, bis die Schlagzüge zu Ende sind, und was dabei vom Brett ging.
-    /// `after` sind die Züge davor: Was sie schlugen, gehört zur Bilanz, sonst sieht ein Tausch wie ein Verlust aus.
-    private func tell(_ line: [String], in game: ChessGame, after earlier: [PlayedMove] = [], atLeast count: Int = 4) -> Told? {
+    /// `after` ist der Zug davor: Was er schlug, gehört zur Bilanz, sonst sieht ein Tausch wie ein Verlust aus.
+    private func tell(_ line: [String], in game: ChessGame, after earlier: PlayedMove? = nil, atLeast count: Int = 4) -> Told? {
         guard var position = ChessGame(fen: game.fen) else { return nil }
         let mover = position.sideToMove
         var steps: [String] = [], positions: [ChessGame] = [], captured: [Side: [PieceKind]] = [:]
         let start = Motif.balance(mover, position.placement)
-        for played in earlier where played.isCapture {
+        if let played = earlier, played.isCapture {
             captured[played.side, default: []].append(Placement(fen: played.fenBefore)?[played.move.to]?.kind ?? .pawn)
         }
         for move in line.prefix(12).compactMap(ChessMove.init(uci:)) {
@@ -198,7 +217,7 @@ struct FactPack {
         let losses = [(player, "du schlägst"), (player.opposite, "der Gegner schlägt")].compactMap { side, verb in
             captured[side].map { "\(verb) \($0.map(\.germanName).joined(separator: ", "))" }
         }
-        let before = !earlier.contains(where: \.isCapture) ? "" : earlier.count == 1 ? " samt gespieltem Zug" : " samt den Zügen davor"
+        let before = earlier?.isCapture == true ? " samt dem Zug davor" : ""
         return Told(text: steps.joined(separator: ", ") + ". " + (losses.isEmpty ? "Dabei wird nichts geschlagen" : "Bilanz\(before): \(losses.joined(separator: "; "))"),
                     positions: positions, captured: captured.values.flatMap { $0 }, gain: Motif.balance(mover, position.placement) - start)
     }

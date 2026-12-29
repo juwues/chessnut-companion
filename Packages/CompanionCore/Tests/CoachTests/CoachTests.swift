@@ -405,7 +405,7 @@ func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 
         try game.play(ChessMove(uci: "d3c4")!)
         var facts = FactPack(player: .white, playerElo: 900)
         facts.addCandidates(PositionEvaluation(lines: [line("b5c4")]), in: game, after: game.lastMove)
-        #expect(facts.text.contains("Bilanz samt gespieltem Zug: du schlägst Läufer; der Gegner schlägt Läufer"))
+        #expect(facts.text.contains("Bilanz samt dem Zug davor: du schlägst Läufer; der Gegner schlägt Läufer"))
     }
 
     @Test func effectsNameLostGuardsAndWeakSquares() {
@@ -459,7 +459,7 @@ func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 
         let before = ChessGame(fen: "r1bqkb1r/pp3pp1/2np1n1p/2p1p1B1/3PP3/2P2N2/PP2BPPP/RN1QK2R w KQkq - 0 7")!
         facts.addMistake(MoveFacts(before: before, move: ChessMove(uci: "d4e5")!, scoreBefore: .centipawns(82), scoreAfter: .centipawns(-59),
                                    best: [ChessMove(uci: "g5f6")!], reply: ["h6g5", "e5f6", "d8f6"].map { ChessMove(uci: $0)! })!)
-        #expect(facts.text.contains("Bilanz samt gespieltem Zug: du schlägst Bauer, Springer; der Gegner schlägt Läufer, Bauer"))
+        #expect(facts.text.contains("Bilanz samt dem Zug davor: du schlägst Bauer, Springer; der Gegner schlägt Läufer, Bauer"))
     }
 }
 

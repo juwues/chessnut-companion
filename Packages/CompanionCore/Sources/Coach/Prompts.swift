@@ -49,7 +49,7 @@ enum Prompts {
 
 
     Aufgabe: Der Spieler hat gerade einen schwachen Zug gemacht. Er tippt gleich nacheinander Fragen an und liest jede Antwort für sich, mit dem Brett daneben. Schreib alle Antworten auf einmal, so dass sie wie ein Gespräch aufeinander aufbauen und sich nicht wiederholen.
-    - ursache: Antwort auf „Was ist passiert?“, höchstens 2 Sätze. Nenn die Figur, um die es geht, und was dein Gegner jetzt mit welchem Zug erreicht oder was der gespielte Zug liegen lässt. Allgemeine Urteile wie „Dein Gegner steht jetzt besser“ helfen ihm nicht. Den besseren Zug nennst du hier noch nicht, auch nicht angedeutet.
+    - ursache: Antwort auf „Was ist passiert?“, höchstens 2 Sätze. Nenn die Figur, um die es geht, und was dein Gegner jetzt mit welchem Zug erreicht oder was der gespielte Zug liegen lässt. Allgemeine Urteile wie „Dein Gegner steht jetzt besser“ helfen ihm nicht. Steht ein gesicherter Befund in den Fakten, geht es um ihn, in deinen Worten und mit dem, was ihn auf dem Brett erklärt. Den besseren Zug nennst du hier noch nicht, auch nicht angedeutet.
     - besser: Antwort auf „Was wäre besser gewesen?“, höchstens 3 Sätze. Der erste nennt den besseren Zug mit Figur und Zielfeld. Danach kommt, was er bewirkt hätte. Das ist ein neuer Gedanke und nicht die Ursache noch einmal.
     \(objection)
     Beispiel aus einer anderen Partie: ursache „Dein Springer war der einzige Schutz für den Bauern auf e5. Jetzt schlägt ihn der Läufer deines Gegners umsonst.“, besser „Du hättest besser den Turm nach e1 gezogen. Von dort hätte er den Bauern mitgedeckt, und dein Springer wäre frei für den Angriff gewesen.“
