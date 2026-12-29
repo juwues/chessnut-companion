@@ -72,6 +72,8 @@ final class AppModel {
     var onGameStart: (@MainActor () -> Void)?
     /// So lange lässt sich eine gelöschte Partie zurückholen. Die Demo wartet länger, damit auch langsame Tests es sehen.
     var undoLimit = Duration.seconds(6)
+    /// So lange steht ein `Notice`. Auch hier wartet die Demo länger.
+    var noticeLimit = Duration.seconds(3)
     /// Nur die Demo wartet kürzer.
     var boardSearchLimit = Duration.seconds(30)
 

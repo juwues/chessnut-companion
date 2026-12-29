@@ -182,10 +182,11 @@ final class GameCoach {
                          isWaiting: false, upcoming: [found.talk.problem, found.talk.better])
     }
 
-    /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg.
-    func comment(from before: ChessGame, to after: ChessGame) {
+    /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg,
+    /// ebenso, wenn sie nach der Suche nicht mehr gewünscht ist.
+    func comment(from before: ChessGame, to after: ChessGame, isWanted: @escaping @MainActor () -> Bool) {
         talking = Task { [weak self] in
-            guard let mistake = await self?.findMistake(from: before, to: after), !Task.isCancelled else { return }
+            guard let mistake = await self?.findMistake(from: before, to: after), !Task.isCancelled, isWanted() else { return }
             self?.announce(mistake, in: after)
         }
     }

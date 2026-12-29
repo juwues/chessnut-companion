@@ -13,7 +13,7 @@ private struct DeletionNotice: ViewModifier {
     func body(content: Content) -> some View {
         content.safeAreaBar(edge: .bottom, spacing: 0) {
             if let game = model.gameLibrary.trashed {
-                notice(game).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                notice(game).transition(.notice(reduceMotion: reduceMotion))
             }
         }
     }
@@ -40,9 +40,7 @@ private struct DeletionNotice: ViewModifier {
         .padding(.top, 8)
         .padding(.bottom, model.explainsDeletion ? 14 : 8)
         .frame(maxWidth: 560, minHeight: 60, alignment: .leading)
-        .floating(in: .rect(cornerRadius: 26, style: .continuous), tint: Color.surface.opacity(0.8))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .noticeSurface()
         .accessibilityElement(children: .contain)
     }
 
