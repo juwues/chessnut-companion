@@ -90,7 +90,7 @@ final class NearbyTests: UITestCase {
         button(app, "Einladen").tap()
 
         waitForStatus(app, "Dein Zug", timeout: 20)
-        let note = app.staticTexts["Ihr habt beide höchstens 1 Tipp und 1 Meldung vom Coach."]
+        let note = app.staticTexts["Ihr habt beide höchstens 1\u{00A0}Tipp und 1\u{00A0}Meldung vom Coach."]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         let hint = button(app, "1 Tipp")
         XCTAssertTrue(hint.exists)

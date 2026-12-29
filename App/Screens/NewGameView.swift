@@ -231,7 +231,7 @@ struct TwoPlayerGameView: View {
                 ChoiceRow(title: "Coach und Tipps", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
                 if settings.helpAtTwoPhones != .nobody { HelpLimitRow() }
             }
-            Text("Wer einlädt, entscheidet über Farbe und Hilfe. Auswerten könnt ihr danach beide.")
+            Text("Wer einlädt, entscheidet über Farbe und Hilfe.")
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
