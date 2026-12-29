@@ -5,7 +5,7 @@ Aufruf: pip install bpy numpy pillow && scripts/table-board.py
 Die Kamera hat keine Perspektive. Dadurch sieht eine Figur auf jedem Feld gleich aus, und zwölf Bilder genügen für jede Stellung.
 Winkel und Maßstab stehen auch in `TableBoard`.
 
-Mit `--models` entstehen stattdessen dieselben Formen als 3D-Modelle für RealityKit (`BoardScene`), mit gröberen Rundungen.
+Mit `--models` entstehen stattdessen dieselben Formen als 3D-Modelle für RealityKit (`TableScene`), mit gröberen Rundungen.
 """
 import json
 import math

@@ -1,12 +1,11 @@
 import PlaySession
-import RealityKit
 import SwiftUI
 
 /// Spielt einen Film direkt in der App, in einer Schleife. Braucht kein Video und eignet sich damit für jede Stelle, die eine Partie in Bewegung zeigt.
 struct FilmPlayer: View {
     var film: GameFilm
 
-    @State private var scene: BoardScene?
+    @State private var scene: TableScene?
     @State private var start = Date.now
     @State private var stoppedAt: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,12 +16,7 @@ struct FilmPlayer: View {
             ZStack {
                 Rectangle().fill(.felt)
                 if let scene {
-                    RealityView { content in
-                        content.camera = .virtual
-                        content.add(scene.root)
-                    }
-                    .onChange(of: time, initial: true) { scene.show(film.reel.frame(at: time)) }
-                    .allowsHitTesting(false)
+                    FilmCanvas(scene: scene, frame: film.reel.frame(at: time))
                 }
                 GeometryReader { proxy in
                     FilmCard(film: film, moment: .init(film: film, time: time))
@@ -45,8 +39,8 @@ struct FilmPlayer: View {
         .accessibilityHint(stoppedAt == nil ? "Hält an" : "Spielt ab")
         .task {
             if reduceMotion { stoppedAt = 0 }
-            guard let shapes = try? await BoardScene.Shapes.load() else { return }
-            scene = BoardScene(bottom: film.reel.bottom, aspect: FilmCard.size.width / FilmCard.size.height, shapes: shapes)
+            guard let shapes = try? await TableScene.Shapes.load() else { return }
+            scene = TableScene(bottom: film.reel.bottom, aspect: FilmCard.size.width / FilmCard.size.height, shapes: shapes)
             start = .now
         }
     }

@@ -2,16 +2,44 @@ import XCTest
 
 /// Partie als Film: entsteht, spielt und lässt sich teilen.
 final class FilmTests: UITestCase {
+    /// Die Opernpartie bis kurz vor das Matt mit d1d8.
+    private let line = "e2e4,e7e5,g1f3,d7d6,d2d4,c8g4,d4e5,g4f3,d1f3,d6e5,f1c4,g8f6,f3b3,d8e7,b1c3,c7c6,c1g5,b7b5,c3b5,c6b5,c4b5,b8d7,e1c1,a8d8,d1d7,d8d7,h1d1,e7e6,b5d7,f6d7,b3b8,d7b8"
+
     @MainActor func testFilmAfterMate() throws {
-        let line = "e2e4,e7e5,g1f3,d7d6,d2d4,c8g4,d4e5,g4f3,d1f3,d6e5,f1c4,g8f6,f3b3,d8e7,b1c3,c7c6,c1g5,b7b5,c3b5,c6b5,c4b5,b8d7,e1c1,a8d8,d1d7,d8d7,h1d1,e7e6,b5d7,f6d7,b3b8,d7b8"
-        let app = launch(["-partie", line])
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Weiterspielen'")).firstMatch.tap()
-        play(app, "d1", "d8", "Weißer Turm")
+        openFilm(launch(["-partie", line]), "film-dunkel")
+    }
+
+    /// Hell und mit sehr großer Schrift.
+    @MainActor func testFilmInLightModeWithLargeText() throws {
+        openFilm(launch(["-hell", "-partie", line, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]), "film-hell-gross")
+    }
+
+    @MainActor private func openFilm(_ app: XCUIApplication, _ name: String) {
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        play(app, "d1", "d8", "weißer Turm")
         let tile = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Partie als Film'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
-        shoot("film-angebot")
+        // Bis das Konfetti gefallen und das Vorschaubild da ist.
+        sleep(3)
+        shoot("\(name)-schluss")
+        for _ in 0..<3 where tile.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shoot("\(name)-angebot")
         tile.tap()
-        XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 120))
-        shoot("film-vorschau")
+        XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 60))
+        shoot("\(name)-vorschau")
+        let film = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Film der Partie'")).firstMatch
+        XCTAssertGreaterThan(brightShare(of: film), 0.08, "Im Film ist kein Brett zu sehen")
+    }
+
+    /// Ein leerer Filztisch ist fast überall dunkel, die hellen Felder und weißen Figuren sind es nicht.
+    @MainActor private func brightShare(of element: XCUIElement) -> Double {
+        guard let image = element.screenshot().image.cgImage else { return 0 }
+        let width = 72, height = 90
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0) else { return 0 }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return Double(pixels.count { $0 > 190 }) / Double(pixels.count)
     }
 }

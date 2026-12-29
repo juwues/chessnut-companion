@@ -11,18 +11,19 @@ import SwiftUI
     static let size = CGSize(width: 1080, height: 1350), framesPerSecond = 30
 
     private let film: GameFilm
-    private let scene: BoardScene
+    private let scene: TableScene
     private let renderer: RealityRenderer
     private var textures: CVMetalTextureCache
     private var card: (moment: FilmCard.Moment, image: CGImage)?
+    #if DEBUG
+    /// Wofür die Zeit draufgeht.
+    private(set) var cost = (scene: Duration.zero, text: Duration.zero)
+    #endif
 
     init(film: GameFilm) async throws {
         self.film = film
-        scene = BoardScene(bottom: film.reel.bottom, aspect: Self.size.width / Self.size.height, shapes: try await .load())
-        renderer = try RealityRenderer()
-        renderer.entities.append(scene.root)
-        renderer.activeCamera = scene.camera
-        renderer.cameraSettings.antialiasing = .multisample4X
+        scene = TableScene(bottom: film.reel.bottom, aspect: Self.size.width / Self.size.height, shapes: try await .load())
+        renderer = try scene.makeRenderer()
         guard let device = MTLCreateSystemDefaultDevice() else { throw Failure.noGraphics }
         var cache: CVMetalTextureCache?
         CVMetalTextureCacheCreate(nil, nil, device, nil, &cache)
@@ -56,6 +57,9 @@ import SwiftUI
         writer.add(input)
         guard writer.startWriting() else { throw Failure.writing("\(String(describing: writer.error))") }
         writer.startSession(atSourceTime: .zero)
+        #if DEBUG
+        cost = (.zero, .zero)
+        #endif
         do {
             let count = Int(film.reel.duration * Double(Self.framesPerSecond))
             for index in 0..<count {
@@ -88,9 +92,12 @@ import SwiftUI
     ]
 
     private func draw(_ frame: MoveReel.Frame, at time: Double, into buffer: CVPixelBuffer) async throws {
+        #if DEBUG
+        let start = ContinuousClock.now
+        #endif
         scene.show(frame)
         var wrapped: CVMetalTexture?
-        CVMetalTextureCacheCreateTextureFromImage(nil, textures, buffer, nil, .bgra8Unorm_srgb, Int(Self.size.width), Int(Self.size.height), 0, &wrapped)
+        CVMetalTextureCacheCreateTextureFromImage(nil, textures, buffer, nil, TableScene.pixelFormat, Int(Self.size.width), Int(Self.size.height), 0, &wrapped)
         guard let texture = wrapped.flatMap(CVMetalTextureGetTexture) else { throw Failure.noGraphics }
         let output = try RealityRenderer.CameraOutput(.singleProjection(colorTexture: texture))
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
@@ -98,6 +105,11 @@ import SwiftUI
                 try renderer.updateAndRender(deltaTime: 1 / Double(Self.framesPerSecond), cameraOutput: output, onComplete: { _ in done.resume() })
             } catch { done.resume(throwing: error) }
         }
+        #if DEBUG
+        let drawn = ContinuousClock.now
+        cost.scene += drawn - start
+        defer { cost.text += ContinuousClock.now - drawn }
+        #endif
         guard let context = context(for: buffer) else { throw Failure.noGraphics }
         if let text = text(at: time) { context.draw(text, in: CGRect(origin: .zero, size: Self.size)) }
         CVPixelBufferUnlockBaseAddress(buffer, [])

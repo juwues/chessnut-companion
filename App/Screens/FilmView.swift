@@ -74,7 +74,9 @@ struct FilmView: View {
             let started = ContinuousClock.now
             try await exporter.write(to: url) { progress = $0 }
             #if DEBUG
-            print("Film: \(ContinuousClock.now - started), \((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) Byte, \(film.reel.duration) s")
+            let took = ContinuousClock.now - started, cost = exporter.cost
+            print("Film: \(film.reel.duration) s lang, \((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) Byte, entstanden in \(took): 3D \(cost.scene), Text \(cost.text), Rest und Kodieren \(took - cost.scene - cost.text), \(url.path)")
+            fflush(stdout)
             #endif
             video = Video(url: url, still: Image(decorative: still, scale: 3))
         } catch is CancellationError {

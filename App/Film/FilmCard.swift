@@ -10,6 +10,8 @@ struct FilmCard: View {
         var number: Int
         /// In Zwanzigsteln, feiner sieht man es beim Blenden nicht.
         var opening: Int
+        /// Die Zugnummer geht ganz, bevor der Schlusstext kommt.
+        var counting: Int
         var closing: Int
 
         init(film: GameFilm, time: Double) {
@@ -17,7 +19,8 @@ struct FilmCard: View {
             func steps(_ value: Double) -> Int { Int((min(max(value, 0), 1) * 20).rounded()) }
             number = reel.frame(at: time).number
             opening = steps((reel.style.opening - time) / 0.3)
-            closing = steps((time - reel.settled - 0.25) / 0.4)
+            counting = steps(1 - (time - reel.settled) / 0.25)
+            closing = steps((time - reel.settled - 0.3) / 0.4)
         }
     }
 
@@ -36,7 +39,7 @@ struct FilmCard: View {
                     Text(film.teaser).font(.system(size: 30, weight: .bold)).padding(.bottom, 48).opacity(Double(moment.opening) / 20)
                     if moment.opening == 0, moment.number > 0 {
                         Text("Zug \(moment.number)").font(.system(size: 22, weight: .semibold)).monospacedDigit().padding(.bottom, 52)
-                            .opacity(0.85 * (1 - Double(moment.closing) / 20))
+                            .opacity(0.85 * Double(moment.counting) / 20)
                     }
                     ending.opacity(Double(moment.closing) / 20)
                 }
@@ -55,17 +58,17 @@ struct FilmCard: View {
     private var ending: some View {
         VStack(spacing: 4) {
             Text(film.title).font(.system(size: 28, weight: .bold))
-            Text(film.detail).font(.system(size: 16)).opacity(0.85)
+            Text(film.detail).font(.system(size: 17)).opacity(0.85)
             HStack(spacing: 24) {
                 ForEach(film.facts, id: \.self) { fact in
                     VStack(spacing: 0) {
                         Text(fact.value).font(.system(size: 19, weight: .semibold)).monospacedDigit()
-                        Text(fact.label).font(.system(size: 11)).opacity(0.75)
+                        Text(fact.label).font(.system(size: 13)).opacity(0.8)
                     }
                 }
             }
             .padding(.top, 8)
-            Text(Self.appName).font(.system(size: 11, weight: .medium)).opacity(0.6).padding(.top, 6)
+            Text(Self.appName).font(.system(size: 13, weight: .medium)).opacity(0.7).padding(.top, 6)
         }
         .padding(.bottom, 14)
     }

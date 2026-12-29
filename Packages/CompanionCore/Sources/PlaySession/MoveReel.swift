@@ -36,7 +36,7 @@ public struct MoveReel: Sendable {
         public var step = 0.42
         public var slowMotion = 1.9
         /// Bewusst klein: Die Bewegung gibt Tiefe, soll aber nicht von den Zügen ablenken.
-        public var from = Camera(turn: 20, tilt: 37), to = Camera(turn: 4, tilt: 45)
+        public var from = Camera(turn: 22, tilt: 38), to = Camera(turn: 6, tilt: 48)
         public init() {}
     }
 
