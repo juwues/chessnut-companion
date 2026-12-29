@@ -51,7 +51,7 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
-    /// Nur zum Filmen: Partie starten, der Coach meldet sich, erklärt und schließt, Brett drehen, aufgeben, Revanche.
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, Brett drehen, aufgeben, Revanche.
     func testGameMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")
         button(app, "Weiterspielen").tap()
