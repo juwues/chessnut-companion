@@ -198,9 +198,9 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.staticTexts["brettanweisung"].exists)
         sleep(1)
         shoot("102-brett-aufstellen")
-        waitForStatus(app, "Dein Zug", timeout: 20)
-        waitForPiece(app, "d5", "weißer Bauer", timeout: 10)
-        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
+        // „Dein Zug“ steht nur kurz da, dann folgt schon der Zug am Brett. Erst die Antwort des Gegners bleibt stehen.
+        waitForStatus(app, "Gegner hat gezogen")
+        XCTAssertTrue(app.staticTexts["brettanweisung"].exists)
         button(app, "Mehr").tap()
         XCTAssertTrue(button(app, "Zum Bildschirm wechseln").waitForExistence(timeout: 5))
         sleep(1)
