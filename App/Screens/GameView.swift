@@ -178,7 +178,7 @@ struct GameView: View {
                     if showsHeadline {
                         // Titel und Satz gehören zusammen, darunter beginnt etwas Neues.
                         headline.padding(.bottom, 16).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeadline = $0 }
-                            .transition(.swap)
+                            .transition(.rearranged)
                     }
                     if showsPlayers {
                         playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.remote == nil)
@@ -186,7 +186,7 @@ struct GameView: View {
                             // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
                             .opacity(scrolled == .all ? 0 : 1)
                             .animation(.fade, value: scrolled)
-                            .transition(.swap)
+                            .transition(.rearranged)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -199,7 +199,7 @@ struct GameView: View {
                     .turns(with: bottom)
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
-                if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16).transition(.swap) }
+                if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16).transition(.rearranged) }
                 below.padding(.horizontal, 16).padding(.top, session.isEnded ? 8 : 4)
             }
             .padding(.vertical, 4)
@@ -218,10 +218,12 @@ struct GameView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(session.statusText).font(.headline).accessibilityIdentifier("status")
-                    .opacity(showsTitle ? 1 : 0)
-                    .animation(.fade, value: showsTitle)
-                    .accessibilityHidden(!showsTitle)
+                ZStack {
+                    if showsTitle {
+                        Text(session.statusText).font(.headline).accessibilityIdentifier("status").id(session.statusText).transition(.swap)
+                    }
+                }
+                .animation(.fade, value: showsTitle ? session.statusText : nil)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -364,8 +366,8 @@ struct GameView: View {
             boardMessage
             switch session.phase {
             case .settingUp: setup
-            case .over: result.transition(.swap)
-            case .aborted: aborted.transition(.swap)
+            case .over: result.transition(.rearranged)
+            case .aborted: aborted.transition(.rearranged)
             case .opponentFailed(let reason):
                 HStack {
                     Text(reason).foregroundStyle(Color.inkMuted)
@@ -385,16 +387,16 @@ struct GameView: View {
                         if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
-                    .transition(.swap)
+                    .transition(.rearranged)
                 }
                 CoachPanel(session: session, reminder: reminder)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
-                    .transition(.swap)
+                    .transition(.rearranged)
             }
             // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach, schaute sie nur
             // halb unter den Werkzeugen hervor.
-            if !session.isEnded, !isSettingUp, !isTalkOpen { moves.transition(.swap) }
+            if !session.isEnded, !isSettingUp, !isTalkOpen { moves.transition(.rearranged) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }

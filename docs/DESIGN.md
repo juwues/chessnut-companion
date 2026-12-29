@@ -91,7 +91,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 
 | Moment | Bewegung |
 | --- | --- |
-| Der Coach öffnet oder schließt sich, die Partie endet | Der ganze Bildschirm rückt in einem Zug an seinen neuen Platz (`Animation.rearrange`). Was geht, ist fast fort, bevor es losgeht, was neu ist, kommt danach (`AnyTransition.swap`) |
+| Der Coach öffnet oder schließt sich, die Partie endet | Der ganze Bildschirm rückt in einem Zug an seinen neuen Platz (`Animation.rearrange`). Was geht, ist fast fort, bevor es losgeht, was neu ist, kommt danach (`AnyTransition.rearranged`) |
 | Partie starten | Die Partie kommt von rechts herein wie jede andere Seite, auch wenn sie an die Stelle von „Neue Partie“ tritt |
 | Revanche, Brett drehen | Es bleibt dasselbe Brett: Es dreht sich, und für die Revanche gehen die Figuren auf ihre Plätze zurück |
 | Züge, Ende | Zwei Bildschirme, sie blenden ineinander über |
