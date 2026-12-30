@@ -437,7 +437,7 @@ final class ReviewTests: UITestCase {
         app.buttons["Mehr"].tap()
         XCTAssertTrue(app.buttons["Was die Zahlen bedeuten"].waitForExistence(timeout: 5))
         let isOffered = app.buttons["Ab hier weiterspielen"].exists
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         XCTAssertTrue(app.buttons["Was die Zahlen bedeuten"].waitForNonExistence(timeout: 5))
         return isOffered
     }

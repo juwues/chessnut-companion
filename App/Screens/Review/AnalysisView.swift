@@ -214,7 +214,7 @@ struct AnalysisView: View {
                 .overlay(alignment: .top) {
                     ZStack(alignment: .top) {
                         if isOffGame {
-                            trial.fixedSize(horizontal: false, vertical: true).offset(y: -6).transition(.trial(isCalm: reduceMotion))
+                            trial.fixedSize(horizontal: false, vertical: true).offset(y: -4).transition(.trial(isCalm: reduceMotion))
                         } else {
                             // Erst geht das eine, dann kommt das andere. Sonst stünden zwei Züge durchscheinend übereinander.
                             played.transition(.swap)
@@ -235,7 +235,7 @@ struct AnalysisView: View {
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .frame(height: typeSize.isAccessibilitySize ? nil : 36)
-                .padding(.top, 6)
+                .padding(.top, typeSize.isAccessibilitySize ? 16 : 6)
         }
     }
 

@@ -31,6 +31,8 @@ struct TrialCard: View {
             back.padding(.horizontal, 12)
             card.padding(.horizontal, -8)
         }
+        // Beim Einblenden schiene sonst der Zug dahinter durch die Karte.
+        .compositingGroup()
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, goBack)
     }
@@ -146,8 +148,11 @@ private struct LineStrip: View {
                                 // In Schriftfarbe wie in der Zugliste: Sechs grüne Züge nähmen der Auswahl das Gewicht.
                                 .foregroundStyle(isShown ? Color.action : .ink)
                                 .padding(.horizontal, 8)
-                                .frame(minWidth: 44, minHeight: 44)
+                                .frame(minWidth: 44, minHeight: 34)
                                 .marked(isShown)
+                                // Die Markierung hält Abstand zum Zug darüber, tippen lässt sich trotzdem die ganze Höhe.
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(PressStyle())
                         .accessibilityLabel(MoveWording(move).text)
