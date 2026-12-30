@@ -37,6 +37,14 @@ public final class GameSession: Identifiable {
     public private(set) var clock: GameClock
     /// Von Hand angehalten. Der nächste Zug lässt die Uhr weiterlaufen.
     public private(set) var isClockHeld = false
+    /// Eine Karte erklärt gerade etwas (`Explainer`). Solange steht die Uhr. Der eigene Zug beendet es.
+    public var isExplaining = false {
+        didSet {
+            if isExplaining { hasExplained = true }
+            updateClock()
+        }
+    }
+    private(set) var hasExplained = false
     public var talk: CoachTalk? { coach?.talk }
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public var hintFailed: Bool { coach?.hintFailed ?? false }
@@ -107,6 +115,7 @@ public final class GameSession: Identifiable {
     }
 
     private var mode: GameMode { record.mode }
+    var isAtBoard: Bool { board?.state.isConnected == true }
     public var hasCoach: Bool { coach != nil }
 
     /// Beginnt oder setzt fort. Zieht die Engine zuerst, denkt sie sofort los.
@@ -161,6 +170,7 @@ public final class GameSession: Identifiable {
         guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
         coach?.end()
         if let remote { remote.send(move, ply: before.moves.count) } else { finishClockMove() }
+        isExplaining = false
         changed(since: before)
         return true
     }
@@ -281,7 +291,7 @@ public final class GameSession: Identifiable {
     private var clockSide: Side? {
         // Wie bei Lichess läuft sie, sobald beide einmal gezogen haben.
         if let remote { return remote.isTimeRunning && !isEnded && game.moves.count >= 2 ? game.sideToMove : nil }
-        guard !isClockHeld, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
+        guard !isClockHeld, !isExplaining, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
         return switch phase {
         case .playerToMove, .opponentThinking: game.sideToMove
         case .settingUp, .connecting, .coachInterrupts, .opponentFailed, .over, .aborted: nil

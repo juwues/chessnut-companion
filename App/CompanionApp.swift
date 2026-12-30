@@ -63,8 +63,8 @@ struct RootView: View {
         @Bindable var gameLibrary = model.gameLibrary
         NavigationStack(path: $model.path) {
             HomeView()
-                // Hinter der Einführung nur Hintergrund, auch für VoiceOver. Am `NavigationStack` selbst wirkt das nicht.
-                .accessibilityHidden(model.isShowingIntro)
+                // Hinter der Einführung und den Karten nur Hintergrund, auch für VoiceOver. Am `NavigationStack` selbst wirkt das nicht.
+                .accessibilityHidden(model.isShowingIntro || model.explainer != nil)
                 .navigationDestination(for: Route.self) { route in
                     Group {
                         switch route {
@@ -92,10 +92,13 @@ struct RootView: View {
                             if let review = model.review(for: id) { GuidedReviewView(session: review) }
                         }
                     }
-                    .accessibilityHidden(model.isShowingIntro)
+                    .accessibilityHidden(model.isShowingIntro || model.explainer != nil)
                 }
         }
         .pictureWindow(isPresented: $model.isShowingIntro, fillsScreen: true) { IntroView() }
+        .pictureWindow(isPresented: Binding { model.explainer != nil } set: { if !$0 { model.explainer = nil } }) {
+            if let explainer = model.explainer { ExplainerCard(explainer: explainer) }
+        }
         .boardSearchWindow()
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }

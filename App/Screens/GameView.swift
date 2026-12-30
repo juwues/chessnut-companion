@@ -47,6 +47,11 @@ struct GameView: View {
     /// Dann zieht man höchstens noch am Brett. Der Gegner am anderen Gerät wartet nicht, bis hier ein Brett gefunden ist.
     private var isAway: Bool { scenePhase == .background || isSearching.wrappedValue && session.remote == nil }
 
+    /// Was in dieser Partie zum ersten Mal vorkommt. Nicht hinter dem Fenster, in dem man das Brett verbindet.
+    private var dueExplainer: Explainer? {
+        isSearching.wrappedValue || isLandscape || scenePhase != .active ? nil : session.explainer(seen: model.settings.explained)
+    }
+
     /// Auf jedem iPhone genau im Querformat.
     private var isLandscape: Bool { verticalSizeClass == .compact }
 
@@ -84,8 +89,22 @@ struct GameView: View {
             .onChange(of: isLandscape) { _, isLandscape in
                 // Sonst stünde er nach dem Zurückdrehen noch einmal da.
                 notice = nil
-                if isLandscape { model.settings.hasSeenClockHint = true }
+                guard isLandscape else { return }
+                // Wer das Gerät dreht, hat die große Uhr gefunden, auch ohne Karte.
+                if model.explainer == .clock { model.explainer = nil } else { model.settings.explained.insert(.clock) }
             }
+            .task(id: dueExplainer) {
+                // Erst soll die Partie dastehen, dann die Karte.
+                guard let dueExplainer, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+                model.explainer = dueExplainer
+            }
+            .onChange(of: model.explainer) { _, explainer in
+                session.isExplaining = explainer != nil
+                // Die Karte zum Brett ist fürs Hochformat gemacht. Bei der zur Uhr ist das Drehen gerade die Antwort.
+                ScreenOrientation.allowLandscape(explainer != .board)
+            }
+            // Wer am Brett schon zieht, braucht die Karte nicht mehr. Dahinter ginge die Partie sonst ungesehen weiter.
+            .onChange(of: session.isExplaining) { _, isExplaining in if !isExplaining { model.explainer = nil } }
             .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
             .onChange(of: session.id) {
                 // Die Revanche läuft auf demselben Bildschirm. Was zur Partie davor gehörte, gilt nicht mehr.
@@ -438,8 +457,6 @@ struct GameView: View {
             default:
                 if session.online != nil, isSettingUp {
                     note("Deine Uhr läuft beim Aufstellen weiter.")
-                } else if showsClockHint {
-                    clockHint
                 }
                 // Eine leere Gruppe bekäme im Stapel trotzdem ihren Abstand.
                 if session.remote != nil {
@@ -465,26 +482,9 @@ struct GameView: View {
 
     /// Wer schon gezogen hat, ist in der Partie und braucht keine Erinnerung mehr.
     private var reminder: Resolution? {
-        guard !session.isTwoPlayer, !session.record.startsFromPosition, !showsClockHint,
+        guard !session.isTwoPlayer, !session.record.startsFromPosition,
               session.nearby.flatMap({ NearbyPanel.helpNote(for: $0, in: session) }) == nil, !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
         return model.progress.resolution()
-    }
-
-    private var showsClockHint: Bool { session.record.clock?.control != nil && !model.settings.hasSeenClockHint && session.talk == nil }
-
-    /// Einmalig. Wer das iPhone dreht oder „Verstanden“ tippt, kennt die große Uhr.
-    private var clockHint: some View {
-        HStack(spacing: 12) {
-            Text("Leg dein Gerät quer, dann zeigt es eine große Schachuhr.")
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Verstanden") { model.settings.hasSeenClockHint = true }.buttonStyle(.compact).fixedSize()
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 12)
-        .padding(.vertical, 8)
-        .panel()
     }
 
     /// Beim Fortsetzen und nach dem Verbinden: Erst wenn die Figuren stehen, geht es weiter.
