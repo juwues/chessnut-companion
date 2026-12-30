@@ -176,7 +176,7 @@ final class MotionTests: UITestCase {
     /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: die ganze Einführung im Lesetempo.
     func testIntroMotion() throws {
         let app = launch("-einfuehrung", "-getrennt")
-        XCTAssertTrue(app.staticTexts["Willkommen bei Revanche"].waitForExistence(timeout: 20))
+        XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
         // Nach dem Start ruckelt der Rechner noch, sonst fehlt die erste Seite im Film.
         sleep(4)
         for index in 0..<6 {

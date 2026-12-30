@@ -91,7 +91,7 @@ struct IntroView: View {
                 CoachFigure(size: 80)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Willkommen bei").font(.headline).accessibilityHidden(true)
-                    Text("Revanche").font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(Bundle.main.appName).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.7)
                         .accessibilityLabel(IntroPage.title.title).accessibilityAddTraits(.isHeader)
                     Text(IntroPage.title.text).foregroundStyle(Color.inkMuted)
                 }
@@ -173,7 +173,7 @@ enum IntroPage: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .title: "Willkommen bei Revanche"
+        case .title: "Willkommen bei \(Bundle.main.appName)"
         case .board: "Spiele, wo du magst"
         case .opponents: "Gegner, die zu dir passen"
         case .coach: "Jess, dein Smart Coach"

@@ -6,16 +6,16 @@ final class IntroTests: UITestCase {
     /// Erster Start: durch die Einführung direkt in die erste Partie, mit dem, was eingestellt ist.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
-        let titles = ["Willkommen bei Revanche", "Spiele, wo du magst", "Gegner, die zu dir passen", "Jess, dein Smart Coach", "Zu zweit spielen", "Online spielen mit Lichess"]
-        XCTAssertTrue(app.staticTexts[titles[0]].waitForExistence(timeout: 20))
+        let titles = ["Spiele, wo du magst", "Gegner, die zu dir passen", "Jess, dein Smart Coach", "Zu zweit spielen", "Online spielen mit Lichess"]
+        XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Intro überspringen"].exists)
-        for (index, title) in titles.enumerated() {
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
+        for (index, title) in ([welcome(app)] + titles.map { app.staticTexts[$0] }).enumerated() {
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
             // Bis das Licht aufgegangen ist und im Bild alles steht.
             sleep(3)
             shoot("30-einfuehrung-\(index + 1)")
             // Anmelden geht gleich hier, muss aber nicht.
-            if title == titles.last { XCTAssertTrue(app.buttons["Bei Lichess anmelden"].isHittable) }
+            if index == titles.count { XCTAssertTrue(app.buttons["Bei Lichess anmelden"].isHittable) }
             // Blättern geht mit dem Knopf und durch Wischen.
             if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
         }
@@ -132,7 +132,7 @@ final class IntroTests: UITestCase {
     /// Hell, mit sehr großer Schrift. Schließen führt zur Startseite.
     func testSkipIntroduction() throws {
         let app = launch("-einfuehrung", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
-        XCTAssertTrue(app.staticTexts["Willkommen bei Revanche"].waitForExistence(timeout: 20))
+        XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
         sleep(3)
         shoot("30-hell-gross-einfuehrung")
         for index in 2...7 {
@@ -154,7 +154,7 @@ final class IntroTests: UITestCase {
     /// Hell bei normaler Schrift. Herunterziehen schließt das Fenster nicht, nur der Knopf.
     func testIntroductionLight() throws {
         let app = launch("-einfuehrung", "-hell")
-        XCTAssertTrue(app.staticTexts["Willkommen bei Revanche"].waitForExistence(timeout: 20))
+        XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
         for index in 1...6 {
             sleep(3)
             shoot("30-hell-einfuehrung-\(index)")
