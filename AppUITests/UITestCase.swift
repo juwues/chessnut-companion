@@ -151,6 +151,11 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(solution.exists)
     }
 
+    /// Überschrift der Titelkarte. Wie die App heißt, legt erst der Bau fest (`APP_NAME`).
+    func welcome(_ app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Willkommen bei .+")).firstMatch
+    }
+
     func openSettingsPage(_ app: XCUIApplication, _ title: String) {
         // Beim Brett steht der Status mit in der Zeile.
         let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")).firstMatch

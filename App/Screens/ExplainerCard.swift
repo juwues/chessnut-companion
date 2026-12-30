@@ -19,14 +19,12 @@ struct ExplainerCard: View {
 
     private func close() { model.explainer = nil }
 
-    /// Auf dem Filz, der immer dunkel ist.
     private var closeButton: some View {
         Button(action: close) {
-            Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
+            Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).onPicture(in: .circle)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Schließen")
-        .environment(\.colorScheme, .dark)
         .padding(12)
     }
 

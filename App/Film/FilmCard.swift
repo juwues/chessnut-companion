@@ -76,7 +76,7 @@ struct FilmCard: View {
             Image("FilmIcon").resizable().frame(width: 52, height: 52)
                 .shadow(color: .black.opacity(0.38), radius: 4.5, y: 4)
             VStack(alignment: .leading, spacing: 1) {
-                Text(Self.appName).font(.system(size: 23, weight: .bold))
+                Text(Bundle.main.appName).font(.system(size: 23, weight: .bold))
                 Text("der Schach-App mit Coach").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Self.quietInk)
             }
         }
@@ -109,8 +109,11 @@ struct FilmCard: View {
 
     private static let ink = Color(red: 0xFB / 255, green: 0xF9 / 255, blue: 0xF4 / 255)
     private static let quietInk = Color(red: 0xDF / 255, green: 0xE7 / 255, blue: 0xDC / 255)
+}
 
-    private static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ""
+extension Bundle {
+    /// Der Name unter dem Icon, aus `APP_NAME` in Config/App.xcconfig.
+    var appName: String { object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "" }
 }
 
 private extension View {

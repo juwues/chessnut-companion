@@ -1,7 +1,6 @@
-import ChessDomain
 import SwiftUI
 
-// Fenster, das etwas zeigt und erklärt: oben ein Bild auf Filz, darunter der Text. Die Einführung füllt damit den Bildschirm, eine einzelne Karte ist so hoch wie ihr Inhalt.
+// Fenster, das etwas zeigt und erklärt: oben ein Bild auf frischem Grün, darunter der Text. Die Einführung füllt damit den Bildschirm, eine einzelne Karte ist so hoch wie ihr Inhalt.
 
 extension View {
     /// Schwebt über dem Bildschirm, die App dahinter bleibt abgedunkelt zu sehen. Eigene Ebene statt Systemfenster: Ein Sheet sähe aus, als ließe es sich nach unten wegziehen.
@@ -27,8 +26,8 @@ private struct PictureWindow<Content: View>: View {
     var body: some View {
         // Passt zu den Knöpfen im Fenster: deren Ecken plus der Abstand zum Rand.
         let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
-        // Um eine einzelne Karte bleibt mehr vom Bildschirm zu sehen. Dessen Hauptaktion darf ihr keine Konkurrenz machen.
-        Color.black.opacity(fillsScreen ? 0.4 : 0.6).ignoresSafeArea().accessibilityHidden(true).zIndex(0).transition(.opacity)
+        // So dunkel, dass keine Hauptaktion dahinter Konkurrenz macht und kein Knopf unter dem Rand hervorleuchtet.
+        Color.black.opacity(0.6).ignoresSafeArea().accessibilityHidden(true).zIndex(0).transition(.opacity)
         content
             .background(Color.ground)
             .foregroundStyle(Color.ink)
@@ -54,25 +53,58 @@ private struct PictureWindow<Content: View>: View {
     private var appearance: AnyTransition { reduceMotion ? .opacity : .opacity.animation(.easeOut(duration: 0.12)).combined(with: .scale(scale: 0.96)) }
 }
 
-/// Zweigeteilte Seite: oben das Bild auf Filz, darunter Titel und Inhalt. Rollt erst, wenn der Inhalt nicht passt.
+/// Zweigeteilte Seite: oben das Bild, darunter Titel und Inhalt. Rollt erst, wenn der Inhalt nicht passt.
 /// Das Bild ist Zierde, seine Aussage steht im Text.
 struct PicturePage<Picture: View, Content: View>: View {
-    var title: String
+    /// Fehlt er, bringt der Inhalt seine Überschrift selbst mit.
+    var title: String?
     var text: String?
     var pictureHeight: CGFloat
+    /// Siehe `PictureGround`.
+    var lightRises = false
+    /// Bei sehr großer Schrift rollt das Bild mit, damit der Text Platz hat. Nur ein Streifen in dieser Höhe bleibt oben stehen, für den Knopf darauf.
+    var fixedStrip: CGFloat?
     @ViewBuilder var picture: Picture
     /// Meist `FeatureRow`.
     @ViewBuilder var content: Content
 
     var body: some View {
+        if let fixedStrip {
+            ScrollView {
+                VStack(spacing: 0) {
+                    illustration
+                    explanation
+                }
+            }
+            .scrollIndicatorsFlash(onAppear: true)
+            .overlay(alignment: .top) {
+                // Derselbe Grund an derselben Stelle: Solange nichts rollt, sieht man den Streifen nicht.
+                PictureGround(lightRises: lightRises)
+                    .frame(height: pictureHeight)
+                    .frame(height: fixedStrip, alignment: .top)
+                    .clipped()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        } else {
+            page
+        }
+    }
+
+    private var illustration: some View {
+        picture
+            .frame(maxWidth: .infinity)
+            .frame(height: pictureHeight)
+            .background { PictureGround(lightRises: lightRises) }
+            .clipped()
+            .dynamicTypeSize(.large)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private var page: some View {
         VStack(spacing: 0) {
-            picture
-                .frame(maxWidth: .infinity)
-                .frame(height: pictureHeight)
-                .background(.felt, ignoresSafeAreaEdges: [])
-                .dynamicTypeSize(.large)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            illustration
             ViewThatFits(in: .vertical) {
                 explanation
                 // Zeigt kurz den Balken, sonst sieht die Seite bei großer Schrift zu Ende aus.
@@ -82,14 +114,39 @@ struct PicturePage<Picture: View, Content: View>: View {
     }
 
     private var explanation: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            WindowMessage(title, text)
-            VStack(alignment: .leading, spacing: 16) { content }
+        VStack(alignment: .leading, spacing: 16) {
+            if let title { WindowMessage(title, text) }
+            VStack(alignment: .leading, spacing: 14) { content }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 440, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .padding(20)
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 12)
+    }
+}
+
+/// Grund hinter allen Bildern: ein Verlauf in frischem Grün, in den von links oben ein großer Lichtkegel fällt, wie auf den gerenderten Szenen.
+/// Hell und dunkel gleich.
+private struct PictureGround: View {
+    /// Das Licht geht einmal auf und steht dann. Sonst ist es von Anfang an da.
+    var lightRises: Bool
+
+    @State private var isLit = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Color.clear
+            .overlay(alignment: .top) {
+                ZStack {
+                    Image(.introGround).resizable()
+                    Image(.introLight).resizable().opacity(isLit || !lightRises || reduceMotion ? 1 : 0)
+                }
+                .aspectRatio(440 / 345, contentMode: .fill)
+            }
+            .clipped()
+            .onAppear { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 4)) { isLit = true } }
     }
 }
 
@@ -116,7 +173,8 @@ struct FeatureRow<Mark: View>: View {
         layout {
             mark.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                line {
                     Text(title).fontWeight(.semibold)
                     if let note { Text(note).foregroundStyle(Color.inkMuted) }
                 }
@@ -130,23 +188,32 @@ struct FeatureRow<Mark: View>: View {
 
 extension FeatureRow where Mark == FieldMark {
     init(_ title: String, _ text: String, note: String? = nil, symbol: String) {
-        self.init(title, text, note: note) { FieldMark(symbol: symbol) }
+        self.init(title, text, note: note) { FieldMark(Image(systemName: symbol)) }
     }
 }
 
-/// Ein Brettfeld mit einem weißen Zeichen, passend zu `PieceTile`. Ohne Zeichen leuchtet darauf die LED, auf Wunsch unter einer Figur.
+/// Ein Brettfeld mit einem weißen Zeichen oder zwei gleichen nebeneinander, passend zu `PieceTile`. Ohne Zeichen leuchtet darauf die LED.
 struct FieldMark: View {
-    var symbol: String?
-    var piece: Piece?
+    private var icon: Image?
+    private var count: Int
+    private var size: CGFloat
+
+    /// `size` nur für Zeichen, die sonst zu fein oder zu breit wären.
+    init(_ icon: Image? = nil, count: Int = 1, size: CGFloat = 20) {
+        self.icon = icon
+        self.count = count
+        self.size = size
+    }
 
     var body: some View {
         ZStack {
-            if let symbol {
-                Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+            if let icon {
+                HStack(spacing: 3) { ForEach(0..<count, id: \.self) { _ in icon } }
+                    .symbolRenderingMode(.monochrome)
+                    .font(.system(size: size, weight: .semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
             } else {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(RadialGradient(colors: [BoardView.ledCore, BoardView.led], center: .center, startRadius: 0, endRadius: 24))
-                if let piece { Image(piece.imageName).resizable().scaledToFit().frame(width: 36, height: 36) }
             }
         }
         .frame(width: 44, height: 44)
