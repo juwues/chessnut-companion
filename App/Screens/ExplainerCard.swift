@@ -64,7 +64,7 @@ struct ExplainerCard: View {
             } else {
                 FeatureRow("Die Kurve ist deine Gewinnchance", "Steigt sie, lief es gut für dich. Fällt sie steil ab, war dein Zug schwach.", symbol: "chart.xyaxis.line")
             }
-            FeatureRow("Punkte zeigen wichtige Züge", "Tipp sie an. Grün war stark, Orange ein Fehler, Rot ein Patzer.", symbol: "hand.tap")
+            FeatureRow("Punkte zeigen wichtige Züge", "Tipp sie an. Grün war stark, die anderen Farben zeigen Fehler.", symbol: "hand.tap")
             FeatureRow("Probier andere Züge aus", "Zieh auf dem Bildschirm und sieh, was daraus geworden wäre.", symbol: "arrow.triangle.branch")
         }
     }

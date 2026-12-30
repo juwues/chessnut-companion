@@ -112,6 +112,7 @@ struct Demo {
         }
         model.seed(running + (showsIntro ? [] : hasHistory ? Self.history : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
         model.undoLimit = .seconds(20)
+        model.noticeLimit = .seconds(12)
         if hasNoBoard { model.boardSearchLimit = .seconds(6) }
         model.onGameStart = { [boardMoves, liftedSquares] in
             Task {

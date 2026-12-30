@@ -36,6 +36,7 @@ struct GameView: View {
     /// Wer auf der großen Uhr links steht. Ohne Tausch der Nutzer.
     @State private var clockLeft: Side?
     @State private var scrolled = Scrolled.none
+    @State private var notice: Notice?
 
     @Environment(\.isSearchingBoard) private var isSearching
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -86,6 +87,8 @@ struct GameView: View {
                 model.leaveGame()
             }
             .onChange(of: isLandscape) { _, isLandscape in
+                // Sonst stünde er nach dem Zurückdrehen noch einmal da.
+                notice = nil
                 guard isLandscape else { return }
                 // Wer das Gerät dreht, hat die große Uhr gefunden, auch ohne Karte.
                 if model.explainer == .clock { model.explainer = nil } else { model.settings.explained.insert(.clock) }
@@ -109,7 +112,9 @@ struct GameView: View {
                 nextOpponent = nil
                 clockLeft = nil
                 remoteHeight = 0
+                notice = nil
             }
+            .onChange(of: session.isTwoPlayer) { _, isTwoPlayer in notice = .handover(toComputer: isTwoPlayer ? nil : opponentSide) }
             .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
                 if isSettingUp, let boardInstruction { AccessibilityNotification.Announcement(boardInstruction).post() }
             }
@@ -144,8 +149,9 @@ struct GameView: View {
                 withAnimation(.page) { scroll.scrollTo("coach") }
             }
             .onChange(of: session.talk == nil) { _, isOver in
+                // Der Coach hat Vorrang vor einem Hinweis, der auf seinen Knöpfen läge.
+                guard isOver else { return notice = nil }
                 // Danach geht es am Brett weiter.
-                guard isOver else { return }
                 withAnimation(.page) { scroll.scrollTo("top", anchor: .top) }
             }
             .onChange(of: session.isEnded) { withAnimation(.page) { scroll.scrollTo("top", anchor: .top) } }
@@ -206,7 +212,6 @@ struct GameView: View {
     }
 
     private var content: some View {
-        @Bindable var settings = model.settings
         let title = shownTitle ?? session.statusText
         return ScrollView {
             VStack(spacing: 8) {
@@ -250,6 +255,7 @@ struct GameView: View {
             return offset <= 0 ? .none : offset <= height ? .headline : .all
         } action: { _, value in scrolled = value }
         .screen()
+        .notice($notice)
         .safeAreaBar(edge: .bottom) { actions }
         .navigationBarTitleDisplayMode(.inline)
         // Nicht am Titel selbst: Nimmt iOS ihn aus der Leiste, erführe er dort nichts mehr.
@@ -272,17 +278,20 @@ struct GameView: View {
             ShareToolbarItem(record: session.record, isSharing: $isSharing)
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen mit Häkchen.
-                    if !session.isEnded, session.remote == nil {
-                        if session.isTwoPlayer {
-                            Picker("Live-Coach", selection: $settings.coachForTwo) {
-                                ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
+                    // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen, in der Auswahl für zwei auch noch gesperrt.
+                    Group {
+                        if !session.isEnded, session.remote == nil {
+                            if session.isTwoPlayer {
+                                Picker("Live-Coach", selection: coachForTwo) {
+                                    ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
+                                }
+                                .pickerStyle(.menu)
+                            } else {
+                                Toggle("Live-Coach", isOn: liveCoach)
                             }
-                            .pickerStyle(.menu)
-                        } else {
-                            Toggle("Live-Coach", isOn: $settings.liveCoach).toggleStyle(.automatic)
                         }
                     }
+                    .toggleStyle(.automatic)
                     if !session.isEnded { boardSwitch }
                     if session.canHandOver { handover }
                     if let remote = session.remote, canAskForTakeBack {
@@ -304,6 +313,26 @@ struct GameView: View {
                     .accessibilityLabel("Mehr")
                     .tint(Color.ink)
             }
+        }
+    }
+
+    // Ein Menü schließt sich beim Wählen. Erst der Hinweis danach zeigt, dass die Wahl angekommen ist.
+
+    private var liveCoach: Binding<Bool> {
+        let settings = model.settings
+        return Binding { settings.liveCoach } set: {
+            settings.liveCoach = $0
+            session.liveCoachChanged()
+            notice = .liveCoach($0)
+        }
+    }
+
+    private var coachForTwo: Binding<CoachAudience> {
+        let settings = model.settings
+        return Binding { settings.coachForTwo } set: {
+            settings.coachForTwo = $0
+            session.liveCoachChanged()
+            notice = .liveCoach($0, ownSide: session.playerSide, name: session.name)
         }
     }
 
@@ -598,7 +627,10 @@ struct GameView: View {
 
     private var readAloud: some View {
         let settings = model.settings, offered = session.readable
-        let selection = Binding { settings.readAloud.intersection(offered) } set: { settings.readAloud = settings.readAloud.choosing($0, of: offered) }
+        let selection = Binding { settings.readAloud.intersection(offered) } set: {
+            settings.readAloud = settings.readAloud.choosing($0, of: offered)
+            notice = .readAloud($0, of: offered)
+        }
         return ToolMenu(title: "Ansagen", symbol: selection.wrappedValue.isEmpty ? "speaker.slash" : "speaker.wave.2",
                         options: offered.choices, selection: selection) { $0.title(of: offered) }
     }

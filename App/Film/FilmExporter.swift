@@ -49,7 +49,11 @@ import SwiftUI
 
     func write(to url: URL, progress: (Double) -> Void) async throws {
         #if DEBUG
-        if Demo.filmFails { throw Failure.writing("-film-scheitert") }
+        if Demo.filmFails {
+            // Sofort zu scheitern wäre zu schnell: „Video entsteht“ wäre weg, bevor der Test hinsieht.
+            try await Task.sleep(for: .seconds(10))
+            throw Failure.writing("-film-scheitert")
+        }
         #endif
         try? FileManager.default.removeItem(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)

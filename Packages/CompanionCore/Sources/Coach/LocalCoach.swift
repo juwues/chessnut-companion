@@ -55,8 +55,13 @@ public enum LocalCoach {
             idea = "Dein Gegner greift \(German.own("dein", kind, .accusative)) an. Kümmere dich zuerst darum."
             marks = target.map { [$0] } ?? []
         case .develops:
-            question = "Welche deiner Figuren steht noch auf ihrem Ausgangsfeld?"
-            idea = "Hol eine weitere Figur ins Spiel, statt mit denselben noch einmal zu ziehen."
+            // In den ersten Zügen stehen fast alle dort, und noch keine hat gezogen.
+            let home = me == .white ? 0 : 7
+            let waiting = board.pieces.filter { [Piece(me, .knight), Piece(me, .bishop)].contains($0.piece) && $0.square.rank == home }
+            question = waiting.count == 4 ? "Welche deiner Figuren soll als Erste ins Spiel kommen?"
+                : "Welche deiner Figuren steht noch auf ihrem Ausgangsfeld?"
+            idea = waiting.count == 4 ? "Springer und Läufer bewirken auf ihrem Ausgangsfeld noch wenig. Hol einen davon ins Spiel."
+                : "Hol eine weitere Figur ins Spiel, statt mit denselben noch einmal zu ziehen."
         case .escapesCheck:
             question = "Du stehst im Schach. Ausweichen, dazwischenstellen oder schlagen, was passt am besten?"
             idea = piece.kind == .king ? "Hier ist es am besten, mit dem König selbst zu ziehen."
