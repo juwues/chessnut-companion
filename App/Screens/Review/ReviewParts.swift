@@ -231,6 +231,40 @@ struct ReportOutage: View {
     }
 }
 
+/// Führt von einem anderen Zug zurück zu dem, was gespielt wurde. Dasselbe Zeichen wie beim Zurücknehmen in der Partie.
+struct ReturnLabel: View {
+    var title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "arrow.uturn.backward").accessibilityHidden(true)
+            Text(title)
+        }
+    }
+}
+
+/// Wechselt auf dem Brett zwischen dem gespielten Zug und einem anderen, unter der Antwort von Jess.
+struct MoveSwitch: View {
+    /// Welchen anderen Zug der Knopf zeigt. `nil`: Es geht zurück zum gespielten.
+    var onward: String?
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            // Beim Fragen wechselt die Beschriftung mit. Überblendet stünden beide kurz unleserlich übereinander.
+            Group {
+                if let onward { Text(onward) } else { ReturnLabel("Zurück zum gespielten Zug") }
+            }
+            .transition(.identity)
+            .transaction { $0.animation = nil }
+        }
+        .buttonStyle(.compact)
+        .onUserSide()
+    }
+}
+
 /// Eine Frage des Nutzers zum gezeigten Zug.
 struct AskedQuestion: Equatable {
     enum Topic: Hashable {

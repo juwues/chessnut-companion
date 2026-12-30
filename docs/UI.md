@@ -42,6 +42,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
 | Ein Highlight zurück und die Hauptaktion in der Besprechung | `TourControls` |
+| Von einem anderen Zug zurück zu dem, was gespielt wurde | `ReturnLabel` mit dem Zeichen von „Zurücknehmen“. Wechselt der Knopf zwischen beiden Zügen, `MoveSwitch` |
 | Zwei weitere Aktionen in einer Reihe, auch mit langem Namen | `.buttonStyle(.slim)` |
 | Führt zu Jess: Knopf, der ein Gespräch öffnet, oder Zeile | `JessLabel`, das Gesicht allein `JessMark` |
 
@@ -226,7 +227,7 @@ Aktion in beiden Analysen, beim Coach klein am Ende des Gesprächs, sie meint di
 
 ### Leiste der Besprechung
 
-Unten ein Highlight zurück („Vorheriges“) und die Hauptaktion. „Zurück“ heißt nur der Pfeil oben, er verlässt die Seite. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
+Unten ein Highlight zurück („Vorheriges“) und die Hauptaktion. „Zurück“ allein heißt nur der Pfeil oben, er verlässt die Seite. Jeder andere Weg zurück nennt sein Ziel („Zurück zum gespielten Zug“). Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
 
 ### Physisches Brett verbinden
 
