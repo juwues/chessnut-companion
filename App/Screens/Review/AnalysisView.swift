@@ -74,8 +74,9 @@ struct AnalysisView: View {
         .screen()
         // Auf der Karte zu einem anderen Zug sitzt die Hauptaktion an derselben Stelle. Sonst liegt eine Fläche über den Knöpfen, und es gibt nichts freizuhalten.
         .notice($notice, lift: panel == nil || isTrying && !typeSize.isAccessibilitySize ? max(0, page - actionsTop) : 0)
-        // Solange die Knöpfe der Kopfleiste noch gehen, wäre für den längeren Titel kein Platz, und er stünde abgeschnitten da.
-        .navigationTitle(!isTrying ? "Analyse" : hasOpened ? "Was wäre, wenn?" : "")
+        // Erst wenn die Karte steht: Solange die Knöpfe der Kopfleiste noch gehen, wäre der längere Titel abgeschnitten.
+        // Leer bleiben darf er nicht, sonst verschwindet die Leiste, und das Brett springt nach oben.
+        .navigationTitle(isTrying && hasOpened ? "Was wäre, wenn?" : "Analyse")
         .navigationBarTitleDisplayMode(.inline)
         // Der Pfeil verließe die ganze Analyse, gemeint wäre aber der Weg zurück zur Partie.
         .navigationBarBackButtonHidden(isTrying)
