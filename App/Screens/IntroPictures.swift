@@ -114,7 +114,11 @@ private struct SideFade: View {
 
     var body: some View {
         // Sanft an beiden Enden, eine gerade Rampe sähe man wieder als Kante.
-        let stops = stride(from: 0, through: 1, by: 0.125).map { t in Gradient.Stop(color: .black.opacity(share == 0 ? 1 : t * t * (3 - 2 * t)), location: t * share) }
-        LinearGradient(stops: stops + stops.reversed().map { .init(color: $0.color, location: 1 - $0.location) }, startPoint: .leading, endPoint: .trailing)
+        let rise: [Gradient.Stop] = (0...8).map { step in
+            let t = Double(step) / 8
+            return Gradient.Stop(color: .black.opacity(share == 0 ? 1 : t * t * (3 - 2 * t)), location: CGFloat(t) * share)
+        }
+        let fall: [Gradient.Stop] = rise.reversed().map { Gradient.Stop(color: $0.color, location: 1 - $0.location) }
+        return LinearGradient(stops: rise + fall, startPoint: .leading, endPoint: .trailing)
     }
 }
