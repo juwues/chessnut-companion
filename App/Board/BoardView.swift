@@ -5,8 +5,9 @@ import SwiftUI
 
 extension View {
     /// Rahmen, das Aussehen jedes Bretts in der App. Um ein kleines Brett wird er mit ihm schmaler.
-    func boardFrame(rim: CGFloat = BoardFrame.rim) -> some View {
-        environment(\.boardRim, rim).padding(rim).background { BoardFrame(rim: rim) }
+    /// Unsichtbar hält er nur den Platz, für eine Ebene, die über dem Brett liegt.
+    func boardFrame(rim: CGFloat = BoardFrame.rim, isVisible: Bool = true) -> some View {
+        environment(\.boardRim, rim).padding(rim).background { if isVisible { BoardFrame(rim: rim) } }
             // Verschiebt sich das Brett, dann als Ganzes. Sonst stünde eine Figur, die unterwegs dazukommt, schon am Ziel.
             // Die Größe hält `Resizing` zusammen, sie gibt diese Gruppe nicht weiter.
             .geometryGroup()
@@ -15,7 +16,7 @@ extension View {
 
 struct BoardFrame: View {
     /// Breit genug für die Koordinaten.
-    static let rim: CGFloat = 14
+    nonisolated static let rim: CGFloat = 14
 
     var rim = BoardFrame.rim
 
@@ -62,32 +63,40 @@ struct BoardView: View {
     /// Die Figuren stehen nach einem Wechsel der Stellung auf ihren Plätzen.
     var onSettled: () -> Void = {}
 
+    // Für `TurningBoard`, das Holz und stehende Figuren selbst zeigt.
+    var hasSurface = true
+    /// Darüber stehen Figuren in 3D. Dann zählt, welche davon man berührt.
+    var isOnTable = false
+    var onLift: (LiftedPiece?) -> Void = { _ in }
+
     /// Das Brett sieht hell und dunkel gleich aus, daher keine der anpassbaren Farben.
     private static let checkRed = Color(red: 0xD9 / 255, green: 0x63 / 255, blue: 0x4F / 255)
 
     @Environment(\.boardStyle) private var style
     @State private var tracker = PieceTracker(.empty)
     @State private var selected: Square?
-    @State private var drag: (id: Int, from: Square, location: CGPoint)?
+    @State private var drag: Drag?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isBoardOnPage) private var isOnPage
     @Environment(\.isBoardTurned) private var isTurned
 
     private static let space = "brett"
 
+    private struct Drag { var id: Int, from: Square, location: CGPoint }
+
     var body: some View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height), cell = side / 8
             ZStack(alignment: .topLeading) {
-                Coordinates(bottom: bottom).modifier(Resizing(side: side, isClipped: false))
+                Coordinates(bottom: bottom).modifier(OnlyOnFlatBoard()).modifier(Resizing(side: side, isClipped: false))
                 layers(cell).modifier(Resizing(side: side))
                 fields(cell)
             }
             .frame(width: side, height: side, alignment: .topLeading)
-            .contentShape(Rectangle())
+            .contentShape(Path(touchArea(side)))
             .coordinateSpace(.named(Self.space))
             .gesture(touch(cell), isEnabled: onMove != nil && !isOnPage)
-            .gesture(SpatialTapGesture().onEnded { if let target = square(at: $0.location, cell) { tap(target) } }, isEnabled: onMove != nil && isOnPage)
+            .gesture(SpatialTapGesture().onEnded { if let target = touchedSquare(at: $0.location, cell) { tap(target) } }, isEnabled: onMove != nil && isOnPage)
         }
         .aspectRatio(1, contentMode: .fit)
         .onAppear {
@@ -150,22 +159,26 @@ struct BoardView: View {
                 let shape = placement[target] == nil
                     ? Path(ellipseIn: rect.insetBy(dx: cell * 0.35, dy: cell * 0.35))
                     : Path(ellipseIn: rect.insetBy(dx: cell * 0.05, dy: cell * 0.05)).strokedPath(.init(lineWidth: cell * 0.08))
-                context.fill(shape, with: .color(.black.opacity(0.22)))
+                // Heller gingen sie auf Marmor und in der Maserung unter, besonders schräg in 3D.
+                context.fill(shape, with: .color(.black.opacity(0.4)))
             }
         }
-        .background { BoardSurface() }
+        .background { if hasSurface { BoardSurface() } }
         .accessibilityHidden(true)
     }
 
     /// Start und Ziel des letzten Zugs. Leuchtet dort eine LED, genügt sie.
     private var trace: some View {
         Canvas { context, size in
-            let cell = size.width / 8
-            for square in [lastMove?.from, lastMove?.to].compactMap({ $0 }) where !lit.contains(square) {
-                context.fill(Path(rect(square, cell)), with: .color(Color(red: 0.96, green: 0.84, blue: 0.36).opacity(0.42)))
-            }
+            Self.drawTrace(context, of: lastMove, except: lit, cell: size.width / 8, bottom: base)
         }
         .accessibilityHidden(true)
+    }
+
+    static func drawTrace(_ context: GraphicsContext, of move: ChessMove?, except lit: Set<Square>, cell: CGFloat, bottom: Side) {
+        for square in [move?.from, move?.to].compactMap({ $0 }) where !lit.contains(square) {
+            context.fill(Path(square.rect(cell: cell, bottom: bottom)), with: .color(Color(red: 0.96, green: 0.84, blue: 0.36).opacity(0.42)))
+        }
     }
 
     /// Bernstein der LEDs, in der Mitte heller.
@@ -187,6 +200,7 @@ struct BoardView: View {
                 .resizable()
                 .scaleEffect(isDragged ? 1.35 : 1)
                 .modifier(Upright())
+                .modifier(OnlyOnFlatBoard())
                 .modifier(PiecePlace(center: finger.map { CGPoint(x: $0.x / cell, y: $0.y / cell) } ?? rect(token.square, 1).center))
                 // Über dem Grund: Verschwindende Figuren rutschen sonst darunter und sind sofort weg, statt auszublenden.
                 .zIndex(isDragged ? 2 : 1)
@@ -226,30 +240,36 @@ struct BoardView: View {
     private func touch(_ cell: CGFloat, minimumDistance: CGFloat = 0) -> some Gesture {
         DragGesture(minimumDistance: minimumDistance, coordinateSpace: .named(Self.space))
             .onChanged { value in
-                guard drag == nil else {
-                    drag?.location = value.location
-                    return
-                }
-                guard let from = square(at: value.startLocation, cell), !legalMoves(from).isEmpty,
+                if let drag { return hold(Drag(id: drag.id, from: drag.from, location: value.location), cell) }
+                guard let from = touchedSquare(at: value.startLocation, cell), !legalMoves(from).isEmpty,
                       let token = tracker.tokens.first(where: { $0.square == from }),
                       hypot(value.translation.width, value.translation.height) > 6 else { return }
                 selected = from
-                drag = (token.id, from, value.location)
+                hold(Drag(id: token.id, from: from, location: value.location), cell)
             }
             .onEnded { value in
-                let target = square(at: value.location, cell)
                 if let drag {
-                    self.drag = nil
-                    if let target, target != drag.from { finish(drag.from, target) }
-                } else if let target {
+                    hold(nil, cell)
+                    if let target = square(at: value.location, cell), target != drag.from { finish(drag.from, target) }
+                } else if let from = touchedSquare(at: value.startLocation, cell), let field = square(at: value.location, cell), from != field,
+                          hypot(value.translation.width, value.translation.height) > 6, placement[from] != nil, legalMoves(from).isEmpty {
                     // Eine Figur, die festhängt, lässt sich nicht mitnehmen. Gemeint war trotzdem der Zug.
-                    if let from = square(at: value.startLocation, cell), from != target, placement[from] != nil, legalMoves(from).isEmpty {
-                        onRefused(from, target)
-                    } else {
-                        tap(target)
-                    }
+                    onRefused(from, field)
+                } else if let target = touchedSquare(at: value.location, cell) {
+                    tap(target)
                 }
             }
+    }
+
+    /// Auf dem Tisch ragen die Köpfe der hintersten Figuren über das Brett hinaus.
+    private func touchArea(_ side: CGFloat) -> CGRect {
+        let beyond = isOnTable ? side * 0.19 : 0
+        return CGRect(x: 0, y: base == bottom ? -beyond : 0, width: side, height: side + beyond)
+    }
+
+    private func hold(_ new: Drag?, _ cell: CGFloat) {
+        drag = new
+        if isOnTable || new == nil { onLift(new.map { LiftedPiece(square: $0.from, point: onScreen($0.location, cell)) }) }
     }
 
     private func tap(_ square: Square) {
@@ -270,6 +290,20 @@ struct BoardView: View {
     }
 
     private func rect(_ square: Square, _ cell: CGFloat) -> CGRect { square.rect(cell: cell, bottom: base) }
+
+    /// In Feldern, so wie das Brett auf dem Bildschirm liegt. Gedreht rechnet es selbst noch mit Weiß unten.
+    private func onScreen(_ point: CGPoint, _ cell: CGFloat) -> CGPoint {
+        let point = CGPoint(x: point.x / cell, y: point.y / cell)
+        return base == bottom ? point : CGPoint(x: 8 - point.x, y: 8 - point.y)
+    }
+
+    /// Was der Finger meint: das Feld, auf dem Tisch auch die Figur, die davor in die Höhe ragt.
+    private func touchedSquare(at point: CGPoint, _ cell: CGFloat) -> Square? {
+        guard isOnTable else { return square(at: point, cell) }
+        let targets = selected.map { legalMoves($0).map(\.to) } ?? []
+        let pieces = placement.pieces.map(\.square).filter { targets.contains($0) || !legalMoves($0).isEmpty }
+        return TableGeometry.square(at: onScreen(point, cell), bottom: bottom, placement: placement, pieces: Set(pieces))
+    }
 
     private func square(at point: CGPoint, _ cell: CGFloat) -> Square? {
         guard point.x >= 0, point.y >= 0 else { return nil }
@@ -315,11 +349,12 @@ private struct Resizing: ViewModifier, Animatable {
 
 extension View {
     /// Dreht das Brett samt Rahmen auf die andere Seite, wie auf dem Tisch. Die Figuren bleiben dabei aufrecht.
-    func turns(with bottom: Side) -> some View { modifier(TurnsWithSide(bottom: bottom)) }
+    func turns(with bottom: Side, isAnimated: Bool = true) -> some View { modifier(TurnsWithSide(bottom: bottom, isAnimated: isAnimated)) }
 }
 
 private struct TurnsWithSide: ViewModifier {
     var bottom: Side
+    var isAnimated: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -329,7 +364,7 @@ private struct TurnsWithSide: ViewModifier {
             .environment(\.isBoardTurned, true)
             .modifier(BoardAngle(degrees: degrees))
             .modifier(TurnEffect(degrees: degrees))
-            .animation(reduceMotion ? nil : .turnOver, value: bottom)
+            .animation(reduceMotion || !isAnimated ? nil : .turnOver, value: bottom)
     }
 }
 

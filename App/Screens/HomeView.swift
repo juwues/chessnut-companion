@@ -80,26 +80,18 @@ struct HomeView: View {
 }
 
 /// Womit es bei der Hauptaktion losgeht: die Stellung der Partie zum Weiterspielen, sonst die Grundstellung.
-/// Mit Bluetooth-Schachbrett stattdessen das Brett auf dem Tisch, wie es gerade dasteht.
+/// Mit Bluetooth-Schachbrett stattdessen, was gerade darauf steht.
 private struct HomeBoard: View {
     var game: GameRecord?
-    /// Kommt erst kurz nach dem Verbinden. Bis dahin bleibt das flache Brett, sonst spränge die Stellung.
+    /// Kommt erst kurz nach dem Verbinden.
     var live: Placement?
-
-    /// Reißt die Verbindung ab, ist die Stellung sofort weg, das Bild braucht sie aber noch, bis es gewechselt hat.
-    @State private var lastLive: Placement?
 
     var body: some View {
         let placement = (try? game?.game().placement) ?? .start
-        // Beide Bretter nehmen gleich viel Höhe ein. Das mit Bluetooth kann jederzeit kommen und gehen, da darf die Hauptaktion nicht unter
-        // dem Finger wegrutschen.
-        TurningBoard(progress: live == nil ? 0 : 1, flat: placement, onTable: live ?? lastLive ?? placement, bottom: game?.playerSide ?? .white,
-                     lastMove: game?.moves.last)
-            .animation(.turn, value: live == nil)
-            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.8, 440) }
+        TableBoard(placement: live ?? placement, bottom: game?.playerSide ?? .white, lastMove: live == nil ? game?.moves.last : nil)
+            .containerRelativeFrame(.horizontal) { width, _ in min(width * TableBoard.share, 500) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
-            .onChange(of: live, initial: true) { _, new in if let new { lastLive = new } }
     }
 }
 
