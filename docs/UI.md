@@ -41,7 +41,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einem Brettfeld, auch unter einer Figur) oder eine Figur als `PieceTile` in 44 |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
-| Einen Schritt zurück („Voriger“, „Voriges“) und die Hauptaktion in der Auswertung | `StepBar` |
+| Einen Schritt zurück („Vorheriger“, „Vorheriges“) und die Hauptaktion in der Auswertung | `StepBar` |
 
 ## Brett und Platz
 
@@ -203,7 +203,7 @@ Kleine Aktion in beiden Analysen, beim Coach am Ende des Gesprächs, sie meint d
 
 ### Leiste beider Analysen
 
-Beide Analysen haben unten dieselbe Leiste: einen Schritt zurück („Voriger“ Zug, „Voriges“ Highlight) und die Hauptaktion. „Zurück“ heißt nur der Pfeil oben, er verlässt die Seite. Keine Pfeiltasten. Die vollständige beginnt mit der Ausgangsstellung und geht Zug für Zug („Erster Zug“, „Nächster Zug“). Der Schalter „Nur Highlights“ (Standard aus) steht bei der Zugtabelle und gilt für beide: Er kürzt die Tabelle, und die Hauptaktion springt von Highlight zu Highlight. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
+Beide Analysen haben unten dieselbe Leiste: einen Schritt zurück („Vorheriger“ Zug, „Vorheriges“ Highlight) und die Hauptaktion. „Zurück“ heißt nur der Pfeil oben, er verlässt die Seite. Keine Pfeiltasten. Die vollständige beginnt mit der Ausgangsstellung und geht Zug für Zug („Erster Zug“, „Nächster Zug“). Der Schalter „Nur Highlights“ (Standard aus) steht bei der Zugtabelle und gilt für beide: Er kürzt die Tabelle, und die Hauptaktion springt von Highlight zu Highlight. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
 
 ### Physisches Brett verbinden
 
