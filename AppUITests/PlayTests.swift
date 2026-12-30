@@ -120,27 +120,78 @@ final class PlayTests: UITestCase {
         waitForStatus(app, "Dein Zug")
         waitForPiece(app, "d1", "weiße Dame")
         XCTAssertFalse(app.descendants(matching: .any)["coach-nachricht-1"].exists)
+        // Zum neuen Zug sagt Jess noch etwas, ohne dass die Partie darauf wartet.
+        tapSquare(app, "e4")
+        tapSquare(app, "d5")
+        let remark = app.descendants(matching: .any)["coach-bemerkung-1"]
+        XCTAssertTrue(remark.waitForExistence(timeout: 30))
+        shoot("24b-live-coach-bemerkung")
+        waitForStatus(app, "Dein Zug")
+        // Zum Gegenzug kommt womöglich ein zweiter Satz.
+        sleep(4)
+        XCTAssertTrue(remark.exists, "Sie bleibt bis zum nächsten eigenen Zug")
+        XCTAssertLessThanOrEqual(remark.frame.maxY, button(app, "Tipp").frame.minY)
+        shoot("24c-live-coach-bemerkung-danach")
+        play(app, "b1", "c3", "weißer Springer")
+        XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
+    }
+
+    /// Der beste Zug sieht nach Figurenverlust aus: Der Springer schlägt auf e5, wo ihn der Bauer nehmen kann. Nach dem Tipp darf man daran zweifeln.
+    /// Die Stellung ist eindeutig, auch wenn der Rechner nur wenige Züge tief kommt.
+    func testHintAnswersTheDoubt() throws {
+        for (name, arguments) in [("dunkel", []), ("hell-gross", ["-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] {
+            let app = launch(["-partie", "e2e4,e7e5,g1f3,f7f6,f1c4,h7h6"] + arguments)
+            let resume = button(app, "Weiterspielen")
+            XCTAssertTrue(resume.waitForExistence(timeout: 20))
+            resume.tap()
+            waitForStatus(app, "Dein Zug")
+            button(app, "Tipp").tap()
+            for step in ["Mehr verraten", "Zug zeigen"] {
+                let next = button(app, step)
+                XCTAssertTrue(next.waitForExistence(timeout: 30))
+                reveal(next, in: app, above: button(app, "Tipp"), velocity: .slow)
+                next.tap()
+            }
+            let doubt = button(app, "Und wenn er zurückschlägt?"), answer = app.descendants(matching: .any)["coach-nachricht-4"]
+            XCTAssertTrue(doubt.waitForExistence(timeout: 30))
+            sleep(1)
+            shoot("26-\(name)-tipp-einwand")
+            reveal(doubt, in: app, above: button(app, "Tipp"), velocity: .slow)
+            doubt.tap()
+            XCTAssertTrue(answer.waitForExistence(timeout: 5))
+            XCTAssertTrue(answer.label.contains("mit der Dame auf h5 Schach"), answer.label)
+            sleep(1)
+            shoot("26-\(name)-tipp-einwand-antwort")
+            app.terminate()
+        }
     }
 
     /// Spricht der Coach länger, läuft sein Text unter den Werkzeugen durch, ohne sie unlesbar zu machen. Zum Ansehen, dunkel und hell.
     func testToolsFloatAboveTheCoach() throws {
         for (name, arguments) in [("dunkel", []), ("hell", ["-hell"])] {
-            let app = launch(["-partie", "e2e4,d7d5"] + arguments)
+            // Nach g4 steht das Matt fest. So gibt es beide Fragen, egal welchen besseren Zug die Engine findet.
+            let app = launch(["-partie", "f2f3,e7e5"] + arguments)
             let resume = button(app, "Weiterspielen")
             XCTAssertTrue(resume.waitForExistence(timeout: 20))
             resume.tap()
             waitForStatus(app, "Dein Zug")
-            tapSquare(app, "d1")
+            tapSquare(app, "g2")
             tapSquare(app, "g4")
             XCTAssertTrue(app.buttons["coach-meldung"].waitForExistence(timeout: 30))
             app.buttons["coach-meldung"].tap()
-            button(app, "Was wäre besser?").tap()
-            let message = app.descendants(matching: .any)["coach-nachricht-2"], hint = button(app, "Tipp")
-            XCTAssertTrue(message.waitForExistence(timeout: 5))
+            let hint = button(app, "Tipp")
+            for (index, question) in ["Wie macht er das?", "Und was wäre besser?"].enumerated() {
+                XCTAssertTrue(button(app, question).waitForExistence(timeout: 10))
+                button(app, question).tap()
+                XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-\(index + 2)"].waitForExistence(timeout: 5))
+            }
             sleep(1)
             shoot("25-\(name)-werkzeuge-1")
-            let place = hint.frame
-            message.swipeUp(velocity: .slow)
+            // Passt das Gespräch auf kleinen iPhones nicht mehr ganz hin, folgt das Bild der neuesten Antwort.
+            let newest = app.descendants(matching: .any)["coach-nachricht-3"], place = hint.frame
+            XCTAssertLessThan(newest.frame.minY, place.minY)
+            XCTAssertGreaterThanOrEqual(newest.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+            newest.swipeUp(velocity: .slow)
             sleep(1)
             shoot("25-\(name)-werkzeuge-2")
             XCTAssertEqual(hint.frame, place, "Die Werkzeuge rollen nicht mit")

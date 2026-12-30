@@ -50,6 +50,23 @@ enum German {
         return words.indices.contains(count) ? words[count] : "\(count)-mal"
     }
 
+    /// „einen Turm“, „zwei Bauern“
+    static func some(_ count: Int, _ kind: PieceKind) -> String {
+        guard count > 1 else { return own("ein", kind, .accusative) }
+        let words = [2: "zwei", 3: "drei", 4: "vier", 5: "fünf"]
+        return "\(words[count] ?? "\(count)") \(plural(kind))"
+    }
+
+    static func plural(_ kind: PieceKind) -> String {
+        switch kind {
+        case .queen: "Damen"
+        case .rook: "Türme"
+        case .pawn: "Bauern"
+        case .king: "Könige"
+        default: kind.germanName
+        }
+    }
+
     static func capitalized(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
 
     private static func noun(_ kind: PieceKind, _ grammar: Case) -> String {

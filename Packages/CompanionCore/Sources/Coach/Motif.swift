@@ -23,7 +23,8 @@ enum Motif: Equatable {
     static let longestMate = 5
 
     /// `baseline`: Materialstand, mit dem verglichen wird. Nach einem Schlagzug des Gegners liegt er eine Stellung zurück.
-    static func find(_ line: [ChessMove], score: Score, in game: ChessGame, baseline: Int? = nil) -> Motif? {
+    /// `given`: was der Gegner mit diesem Schlagzug schon geholt hat.
+    static func find(_ line: [ChessMove], score: Score, in game: ChessGame, baseline: Int? = nil, given: PieceKind? = nil) -> Motif? {
         if case .mate(let moves) = score, (1...longestMate).contains(moves) { return .mate(in: moves) }
         let mover = game.sideToMove
         let start = baseline ?? balance(mover, game.placement)
@@ -53,7 +54,12 @@ enum Motif: Equatable {
               !steps.indices.contains(where: { $0 > end && $0 % 2 == 1 && steps[$0].isQuiet && steps[$0].gain < threshold })
         else { return nil }
         let own = steps.indices.filter { $0 <= end && $0 % 2 == 0 }
-        guard let best = own.filter({ steps[$0].victim != nil })
+        // Dame gegen Dame oder Springer gegen Läufer ist ein Tausch. Gewonnen ist nur, was darüber hinausgeht.
+        let lost = steps.indices.filter { $0 <= end && $0 % 2 == 1 }.compactMap { steps[$0].victim?.kind } + [given].compactMap(\.self)
+        func isGained(_ kind: PieceKind) -> Bool {
+            own.count { steps[$0].victim.map { value($0.kind) } == value(kind) } > lost.count { value($0) == value(kind) }
+        }
+        guard let best = own.filter({ steps[$0].victim.map { isGained($0.kind) } ?? false })
             .max(by: { value(steps[$0].victim!.kind) < value(steps[$1].victim!.kind) }),
             let victim = steps[best].victim, value(victim.kind) >= threshold
         else { return own.contains { steps[$0].promotes } ? .promotes : nil }

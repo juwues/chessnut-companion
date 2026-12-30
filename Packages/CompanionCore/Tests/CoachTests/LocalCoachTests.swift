@@ -10,6 +10,15 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     PositionEvaluation(lines: [EngineLine(score: score, pv: pv.split(separator: " ").map(String.init), depth: 12)])
 }
 
+extension LocalCoach {
+    /// Ursache und besserer Zug, wie sie in der Auswertung stehen, ohne nachzurechnen.
+    static func mistake(_ facts: MoveFacts) -> MistakeTalk {
+        let voice = Voice(isPlayer: true), found = problem(facts, voice)
+        return MistakeTalk(teaser: found.teaser, problem: CoachMessage(text: found.text, annotation: found.annotation),
+                           better: better(facts, voice), isConcrete: found.lapse != .unclear)
+    }
+}
+
 @Suite struct MotifTests {
     @Test func freePiece() {
         let game = position("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1")
@@ -52,6 +61,7 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     private static let cases: [(fen: String, pv: String, score: Score, solution: String, isConcrete: Bool)] = [
         ("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1", "d1d5", .centipawns(500), "Schlag mit dem Turm den Springer auf d5. Das gewinnt den Springer.", true),
         ("r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", "d5c7 e8d7 c7a8", .centipawns(500), "Zieh den Springer nach c7. Das greift zwei Ziele zugleich an und gewinnt den Turm.", true),
+        ("4r3/8/8/4k3/8/8/8/R5K1 w - - 0 1", "a1e1 e5d6 e1e8", .centipawns(500), "Zieh den Turm nach e1. Damit gewinnst du wenig später den Turm.", true),
         ("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", .mate(1), "Zieh den Turm nach a8. Das ist matt.", true),
         ("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "g1f3 b8c6", .centipawns(30), "Zieh den Springer nach f3. Das bringt eine neue Figur ins Spiel.", true),
         ("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", "e1g1", .centipawns(20),

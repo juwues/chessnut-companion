@@ -116,14 +116,17 @@ private struct QueenLoss: PositionAnalyzer {
     }
 
     /// Wach ist die App nur ein paar Sekunden je Signal vom Brett.
+    /// Ohne Stoppuhr: Auf vollen Rechnern käme die Antwort selbst später.
     @Test func opponentHurriesInTheBackground() async throws {
-        let session = try await start("e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1 g8f6", opponent: Reply(move: "d7d6"), thinkTime: ThinkTime(pace: .relaxed))
-        session.setInBackground(true)
-        let begin = ContinuousClock.now
-        #expect(session.play(ChessMove(uci: "d2d3")!))
-        await eventually("Antwort") { session.game.moves.count == 10 }
-        #expect(ContinuousClock.now - begin < .milliseconds(2500))
-        session.pause()
+        for (isInBackground, range) in [(false, 3.0...12), (true, 0.0...2)] {
+            let session = try await start("e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1 g8f6", opponent: Reply(move: "d7d6"), thinkTime: ThinkTime(pace: .relaxed))
+            session.setInBackground(isInBackground)
+            let begin = ContinuousClock.now
+            #expect(session.play(ChessMove(uci: "d2d3")!))
+            let played = ContinuousClock.now, earliest = try #require(session.earliestReply)
+            #expect(earliest >= begin + .seconds(range.lowerBound) && earliest <= played + .seconds(range.upperBound), "Hintergrund: \(isInBackground)")
+            session.pause()
+        }
     }
 
     @Test func coachHoldsTheOpponentOnlyBriefly() async throws {

@@ -145,8 +145,10 @@ struct GameView: View {
         ScrollViewReader { scroll in
             content.onChange(of: coachHeight) {
                 // Reicht der Platz auch mit kleinem Brett nicht, zählt die Nachricht, die der Spieler lesen will.
-                guard session.talk != nil, let boardWidth, boardWidth > viewport.height - takenHeight else { return }
-                withAnimation(.page) { scroll.scrollTo("coach") }
+                guard isCoachTalking, let boardWidth, boardWidth > viewport.height - takenHeight else { return }
+                // Ein langes Gespräch passt auch ohne Brett nicht ganz hin. Dann beginnt das Bild mit der Antwort, nach der gerade gefragt wurde.
+                let last = (session.talk?.messages.count ?? 0) - 1, isTooLong = coachHeight > viewport.height && last > 0
+                withAnimation(.page) { scroll.scrollTo(isTooLong ? CoachPanel.place(ofMessage: last) : "coach", anchor: isTooLong ? .top : nil) }
             }
             .onChange(of: session.talk == nil) { _, isOver in
                 // Der Coach hat Vorrang vor einem Hinweis, der auf seinen Knöpfen läge.
@@ -168,6 +170,7 @@ struct GameView: View {
     private enum Scrolled { case none, headline, all }
 
     private var isTalkOpen: Bool { session.talk?.isOpen == true }
+    private var isCoachTalking: Bool { session.talk != nil || session.remark != nil }
     /// Wo sonst der Coach spricht, steht etwas zum Gegner am anderen Gerät. An der gemessenen Höhe wäre es erst zu erkennen, wenn die
     /// Zugfolge schon verschoben ist, dann blitzte sie noch einmal unter den Werkzeugen auf.
     private var isRemoteTalking: Bool {
@@ -183,7 +186,7 @@ struct GameView: View {
         if session.isEnded { return .over }
         if model.isAtBoard { return .atBoard }
         if isTalkOpen { return .talking }
-        return session.talk != nil || isRemoteTalking ? .sharing : .playing
+        return isCoachTalking || isRemoteTalking ? .sharing : .playing
     }
 
     /// Höhe, die Überschrift, Spielerzeilen und das brauchen, was mit dem Brett zusammen zu sehen sein soll.
@@ -191,7 +194,7 @@ struct GameView: View {
         // Der Coach nach der Partie schaut nur mit seinen ersten Zeilen hervor.
         if session.isEnded { return headlineHeight + nextStepsHeight + 32 + (hasAfterword ? 80 : 0) }
         // Am anderen Gerät kann der Gegner etwas vorschlagen, während der Coach spricht.
-        let below = session.talk != nil ? coachHeight + (isRemoteTalking ? remoteHeight + 12 : 0) : model.isAtBoard ? belowHeight : max(64, remoteHeight)
+        let below = isCoachTalking ? coachHeight + (isRemoteTalking ? remoteHeight + 12 : 0) : model.isAtBoard ? belowHeight : max(64, remoteHeight)
         // 36 Punkte sind die Abstände zwischen Spielerzeilen, Brett und Coach, mit Überschrift darüber einer mehr.
         return headlineHeight + (showsPlayers ? 2 * rowHeight : 0) + (model.isAtBoard && showsPlayers ? 44 : 36) + below
     }
@@ -203,13 +206,14 @@ struct GameView: View {
         var game: UUID
         var boardWidth: CGFloat?
         var talk: CoachTalk?
+        var remark: CoachRemark?
         var reminder: Resolution?
-        var isEnded, isRemoteTalking, showsPlayers, showsHeadline, hintFailed: Bool
+        var isEnded, isRemoteTalking, isCoachReacting, showsPlayers, showsHeadline, hintFailed: Bool
     }
 
     private var arrangement: Arrangement {
-        Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, reminder: reminder, isEnded: session.isEnded,
-                    isRemoteTalking: isRemoteTalking, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
+        Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, remark: session.remark, reminder: reminder, isEnded: session.isEnded,
+                    isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
     }
 
     private var content: some View {
@@ -271,7 +275,11 @@ struct GameView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // Ganz leer nähme iOS das Feld aus der Leiste und spielte das Ausblenden erst nach, wenn wieder ein Titel kommt.
-                ZStack { Text(title).font(.headline).accessibilityIdentifier("status").id(titleSwaps).transition(.swap) }
+                ZStack {
+                    // Hält den Platz des längsten Titels. Sonst spränge der alte beim Wechsel zur Seite, bevor er ausgeblendet ist. Nach dem Ende steht rechts ein Knopf mehr.
+                    if !session.isEnded { Text(verbatim: "Gegner wartet auf dich").font(.headline).hidden() }
+                    Text(title).font(.headline).accessibilityIdentifier("status").id(titleSwaps).transition(.swap)
+                }
                     // Nur die Deckkraft, sonst blendete der alte Text noch aus, während das Feld schon wieder erscheint.
                     .animation(.fade) { $0.opacity(showsTitle ? 1 : 0) }
                     .accessibilityHidden(!showsTitle)
@@ -472,9 +480,9 @@ struct GameView: View {
                     .id("coach")
                     .transition(.rearranged)
             }
-            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach oder meldet sich
+            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach gleich oder meldet sich
             // der Gegner, schaute sie nur halb unter den Werkzeugen hervor.
-            if !session.isEnded, !isSettingUp, session.talk == nil, !isRemoteTalking { moves.transition(.rearranged) }
+            if !session.isEnded, !isSettingUp, !isCoachTalking, !session.isCoachReacting, !isRemoteTalking { moves.transition(.rearranged) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }

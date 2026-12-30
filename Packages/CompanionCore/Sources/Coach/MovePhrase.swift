@@ -38,6 +38,12 @@ struct MovePhrase {
     /// „Zieh den Bauern nach c3“
     var imperative: String { "\(verb.imperative) \(object)" + (promotion.map { " und hol dir \(German.own("ein", $0, .accusative))" } ?? "") }
 
+    /// „Ziehst du den Bauern nach c3“, für Sätze, die mit der Folge weitergehen
+    var ifYou: String {
+        let start = switch verb.infinitive { case "schlagen": "Schlägst"; case "rochieren": "Rochierst"; default: "Ziehst" }
+        return "\(start) du \(object)" + (promotion.map { " und holst dir \(German.own("ein", $0, .accusative))" } ?? "")
+    }
+
     private func also(_ verb: String) -> String {
         promotion.map { " und \(German.own("ein", $0, .accusative)) \(verb)" } ?? ""
     }

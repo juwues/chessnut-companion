@@ -5,6 +5,8 @@ import EngineKit
 /// Coach-Texte ohne LLM: aus Engine-Varianten erkannte Motive, in Worte gefasst.
 /// Sagt nur, was die Varianten belegen. `isConcrete` meldet, ob ein LLM noch etwas beitragen könnte.
 public enum LocalCoach {
+    static let plainReason = "So stehst du am besten."
+
     // MARK: - Tipp
 
     public static func hints(for game: ChessGame, evaluation: PositionEvaluation) -> (set: HintSet, isConcrete: Bool) {
@@ -82,7 +84,7 @@ public enum LocalCoach {
                 : "\(German.capitalized(German.own("dein", piece.kind, .nominative))) kann mehr. Such \(German.pronoun(piece.kind, .dative)) eine bessere Aufgabe."
         }
 
-        let reason = purpose.map { " " + Purpose.sentence($0, voice) } ?? " So stehst du am besten."
+        let reason = purpose.map { " " + Purpose.sentence($0, voice) } ?? " " + plainReason
         return (HintSet(
             question: CoachMessage(text: question),
             idea: CoachMessage(text: idea, annotation: BoardAnnotation(marks: marks.map { .init(square: $0, tone: .neutral) })),
@@ -100,14 +102,10 @@ public enum LocalCoach {
         /// Was besser gewesen wäre. Die Zeichnung passt zur Stellung vor dem Zug.
         public var better: CoachMessage
         public var isConcrete: Bool
-    }
-
-    /// Für einen Zug des Spielers.
-    public static func mistake(_ facts: MoveFacts) -> MistakeTalk {
-        let voice = Voice(isPlayer: true)
-        let found = problem(facts, voice)
-        return MistakeTalk(teaser: found.teaser, problem: CoachMessage(text: found.text, annotation: found.annotation),
-                           better: better(facts, voice), isConcrete: found.lapse != .unclear)
+        /// Antwort auf „Und wenn er zurückschlägt?“. `nil`, wenn sich die Frage nicht stellt oder niemand nachgerechnet hat.
+        public var objection: CoachMessage?
+        /// Die Ursache nennt nicht, wie der Gegner den Zug ausnutzt. Danach darf man fragen.
+        var leavesWayOpen = false
     }
 
     /// Womit der Gegner den Zug bestraft. Was der Nutzer stattdessen verpasst, steht hier nicht, das verriete den besseren Zug.
@@ -119,7 +117,7 @@ public enum LocalCoach {
         }
     }
 
-    private static func better(_ facts: MoveFacts, _ voice: Voice) -> CoachMessage {
+    static func better(_ facts: MoveFacts, _ voice: Voice) -> CoachMessage {
         guard let best = facts.best.first, best != facts.move, let phrase = MovePhrase(best, in: facts.before, voice) else {
             return CoachMessage(text: "Einen besseren Zug gab es hier nicht.")
         }
@@ -127,7 +125,7 @@ public enum LocalCoach {
         return CoachMessage(text: CoachText.join([statement, reason(facts, voice)]), annotation: arrow(best, .good))
     }
 
-    private static let smallDifference = "Der Unterschied ist klein und zeigt sich erst einige Züge später."
+    static let smallDifference = "Der Unterschied ist klein und zeigt sich erst einige Züge später."
 
     /// Das wievielte Highlight ein Zug ist. Danach wechseln die Sätze ab, die nichts Eigenes über den Zug sagen:
     /// Zwei Highlights hintereinander klingen so nie gleich, und beim Zurückblättern steht wieder derselbe Satz da.
@@ -147,7 +145,7 @@ public enum LocalCoach {
             return "Der Vorteil zeigt sich erst einige Züge später. \(whose) wäre bei \(before) % geblieben, jetzt sind es \(after) %."
         }
         let variant = MovePhrase.variant(best, of: 2)
-        return reasons.enumerated().map { Purpose.missed($1, voice, variant: variant, isSecond: $0 > 0) }.joined(separator: " ")
+        return reasons.enumerated().map { Purpose.missed($1, voice, variant: variant, after: $0 > 0 ? reasons[$0 - 1] : nil) }.joined(separator: " ")
     }
 
     struct Problem { var lapse: Lapse; var title: String; var teaser: String; var text: String; var annotation: BoardAnnotation }
@@ -194,6 +192,10 @@ public enum LocalCoach {
 
         let could = voice.isPlayer ? "Du hättest" : "Dein Gegner hätte"
         switch Motif.find(facts.best, score: facts.scoreBefore, in: facts.before) {
+        case .wins(let kind, let square, true) where square == facts.move.to:
+            return Problem(lapse: .unclear, title: "Mit der falschen Figur geschlagen", teaser: "Hier gäbe es einen stärkeren Zug.",
+                           text: wrongTaker(of: kind, facts, voice), annotation: BoardAnnotation(arrows: threat))
+        case .wins(_, let square, _) where square == facts.move.to: break
         case .wins(let kind, _, let isImmediate):
             return Problem(lapse: .missesPiece(kind), title: "\(kind.germanName) nicht gewonnen", teaser: "Da wäre mehr drin gewesen.",
                            text: "\(could) \(voice.other(kind, .accusative)) \(isImmediate ? "schlagen" : "gewinnen") können.", annotation: .none)
@@ -211,6 +213,8 @@ public enum LocalCoach {
         case (_, 60..., true): ["Du stehst weiter gut, aber dein Vorsprung ist kleiner geworden.",
                                 "Damit gibst du etwas von deinem Vorsprung ab, stehst aber weiter gut.",
                                 "Dein Vorsprung schrumpft dadurch, gut stehst du trotzdem noch."]
+        case (60..., 55..., true): ["Von deinem Vorteil bleibt damit nur ein kleiner Rest.", "Damit gibst du den größten Teil deines Vorteils ab.",
+                                   "Du stehst noch etwas besser, aber längst nicht mehr so gut wie vorher."]
         case (60..., 40..., true): ["Damit ist dein Vorteil weg.", "Danach hat keiner mehr einen klaren Vorteil.", "Damit gibst du deinen Vorteil aus der Hand."]
         case (_, 40..., true): ["Die Stellung bleibt spielbar, war vorher aber angenehmer für dich.",
                                 "Damit machst du es dir etwas schwerer, spielbar bleibt es.",
@@ -227,8 +231,17 @@ public enum LocalCoach {
                        teaser: "Hier gäbe es einen stärkeren Zug.", text: pick(texts, turn), annotation: .none)
     }
 
+    /// Geschlagen hat der Spieler, nur mit der falschen Figur. „Du hättest schlagen können“ wäre dann falsch.
+    static func wrongTaker(of victim: PieceKind, _ facts: MoveFacts, _ voice: Voice) -> String {
+        let board = facts.before.placement
+        guard let taker = board[facts.move.from]?.kind else { return "" }
+        let isSameKind = facts.best.first.flatMap { board[$0.from]?.kind } == taker
+        let tool = isSameKind ? (taker == .queen ? "mit dieser Dame" : "mit diesem \(taker == .pawn ? "Bauern" : taker.germanName)") : "mit \(German.the(taker, .dative))"
+        return "\(German.capitalized(voice.other(victim, .accusative))) zu schlagen war richtig, aber nicht \(tool)."
+    }
+
     /// Warum eine Figur jetzt geschlagen werden kann.
-    private static func loss(of kind: PieceKind, on square: Square, _ facts: MoveFacts, _ voice: Voice) -> String {
+    static func loss(of kind: PieceKind, on square: Square, _ facts: MoveFacts, _ voice: Voice) -> String {
         let before = facts.before.placement, after = facts.after.placement
         let me = facts.side, taker = facts.reply.first.flatMap { after[$0.from]?.kind } ?? .pawn
         let opponent = voice.isPlayer ? "dein Gegner" : "du", can = voice.isPlayer ? "kann" : "kannst"
@@ -358,20 +371,11 @@ public enum LocalCoach {
     private static func names(_ squares: [Square], _ board: Placement) -> String {
         let kinds = squares.compactMap { board[$0]?.kind }
         // „Turm und Turm“ klingt nach einem Versehen.
-        if kinds.count == 2, kinds[0] == kinds[1] { return "beide \(plural(kinds[0]))" }
+        if kinds.count == 2, kinds[0] == kinds[1] { return "beide \(German.plural(kinds[0]))" }
         return German.list(kinds.reduce(into: [PieceKind]()) { if !$0.contains($1) { $0.append($1) } }.map(\.germanName))
     }
 
-    private static func plural(_ kind: PieceKind) -> String {
-        switch kind {
-        case .queen: "Damen"
-        case .rook: "Türme"
-        case .pawn: "Bauern"
-        default: kind.germanName
-        }
-    }
-
-    private static func arrow(_ move: ChessMove, _ tone: BoardAnnotation.Tone) -> BoardAnnotation {
+    static func arrow(_ move: ChessMove, _ tone: BoardAnnotation.Tone) -> BoardAnnotation {
         BoardAnnotation(arrows: [.init(from: move.from, to: move.to, tone: tone)])
     }
 }
@@ -380,6 +384,6 @@ extension MoveFacts {
     /// Was die Antwort auf den Zug die ziehende Seite kostet, aus Sicht der Gegenseite.
     var loss: Motif? {
         // Verglichen wird mit dem Stand vor dem Zug, sonst sähe jeder Abtausch wie ein Verlust aus.
-        Motif.find(reply, score: scoreAfter.negated, in: after, baseline: -Motif.balance(side, before.placement))
+        Motif.find(reply, score: scoreAfter.negated, in: after, baseline: -Motif.balance(side, before.placement), given: before.placement[move.to]?.kind)
     }
 }
