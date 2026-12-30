@@ -137,7 +137,7 @@ struct AnalysisView: View {
             if let review = session.record.review {
                 HStack(spacing: 8) {
                     StepArrow(symbol: "chevron.left", label: filter.kind.previous, isPossible: explorer.canStepBack) { explorer.stepBack() }
-                    WinGraph(review: review, marks: marks(review), player: session.side, title: chanceTitle, ply: session.ply, select: session.tour.show).frame(height: 52)
+                    WinGraph(review: review, marks: marks(review), player: session.side, title: chanceTitle, ply: session.ply, select: { session.tour.show(ply: $0) }).frame(height: 52)
                     StepArrow(symbol: "chevron.right", label: filter.kind.next, isPossible: explorer.canAdvance) { explorer.advance() }
                 }
                 .padding(.top, 4)
@@ -357,7 +357,7 @@ struct AnalysisView: View {
         switch panel {
         case .moves:
             UnderBoard(title: filter.kind.title, close: { open(nil) }) {
-                MoveList(session: session, filter: filter, ply: session.ply, select: session.tour.show)
+                MoveList(session: session, filter: filter, ply: session.ply, select: { session.tour.show(ply: $0) })
             }
         case .coach:
             UnderBoard(title: session.ply == 0 ? "Die ganze Partie" : MoveWording(session.game.moves[session.ply - 1]).text, close: { open(nil) }) {
