@@ -167,8 +167,8 @@ extension View {
     /// Schwebt mit Text über dem Inhalt: die Werkzeuge in der Partie und kurze Hinweise. Bewusst ohne `glassEffect` und `.glass`: Steht eigenes Glas
     /// auf einem Bildschirm, stürzt iOS 27 beim Wechsel zum nächsten gelegentlich in Apples Code ab (#138). Knöpfe mit Systemlook gehören
     /// deshalb in die Kopfleiste, dort bringt iOS das Glas mit.
-    func floating(in shape: some InsettableShape) -> some View {
-        background { FloatingSurface(shape: shape) }.contentShape(shape)
+    func floating(in shape: some InsettableShape, tint: Color = .surface.opacity(0.8)) -> some View {
+        background { FloatingSurface(shape: shape, tint: tint) }.contentShape(shape)
     }
 
     /// Leiste am unteren Rand, in `safeAreaBar`: durchsichtig wie die Kopfleiste. Die Unschärfe darunter kommt von `.screen()`.
@@ -243,6 +243,7 @@ private struct LeadingPart: Shape {
 
 private struct FloatingSurface<S: InsettableShape>: View {
     var shape: S
+    var tint: Color
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -251,7 +252,7 @@ private struct FloatingSurface<S: InsettableShape>: View {
         let light = Color.white.opacity(isDark ? 0.24 : 1)
         shape
             .fill(.regularMaterial)
-            .fill(Color.surface.opacity(0.8))
+            .fill(tint)
             .strokeBorder(LinearGradient(colors: [light, .white.opacity(0), light], startPoint: .top, endPoint: .bottom), lineWidth: 1)
             // Im Hellen hebt sich die Fläche schon selbst ab, eine kräftige Linie wirkte dort hart.
             .background { shape.inset(by: -0.5).fill(.black.opacity(isDark ? 0.7 : 0.08)) }
