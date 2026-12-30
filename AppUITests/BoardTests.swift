@@ -209,6 +209,30 @@ final class BoardTests: UITestCase {
         XCTAssertEqual(nudge.frame.minY, place, accuracy: 1)
     }
 
+    /// Am Brett bleibt der Hinweis, bis der Gegnerzug nachgezogen ist. Geöffnet zeigt der Bildschirm noch einmal die Stellung davor.
+    func testMissedCoachMessageOnBoard() throws {
+        let app = launch("-hell", "-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        let task = app.staticTexts["brettanweisung"]
+        let missed = button(app, "Verpassten Hinweis ansehen")
+        XCTAssertTrue(missed.waitForExistence(timeout: 60))
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("113c-am-brett-hinweis-verpasst")
+        missed.tap()
+        waitForStatus(app, "Vor dem Gegnerzug", timeout: 5)
+        waitForPiece(app, "g4", "weiße Dame")
+        XCTAssertTrue(app.staticTexts["Dein Zug war: Dame nach g4"].exists)
+        XCTAssertFalse(task.exists, "Beim Ansehen gibt es am Brett nichts zu tun")
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("113d-am-brett-hinweis-nachgeholt")
+        button(app, "Weiter").tap()
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "Danach ist wieder der Gegnerzug dran")
+        XCTAssertTrue(missed.waitForNonExistence(timeout: 5))
+    }
+
     /// Mitten in der Partie ein Brett verbinden, aufbauen, dort ziehen, wieder trennen und auf dem Bildschirm weiterspielen.
     func testSwitchBoardDuringTheGame() throws {
         let app = launch("-partie", "e2e4,d7d5", "-getrennt", "-boardMoves", "b1c3,c3b1,e2e4,d7d5,e4d5")

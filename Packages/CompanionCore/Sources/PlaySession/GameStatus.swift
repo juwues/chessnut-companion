@@ -19,6 +19,7 @@ extension GameSession {
 
     /// Wer dran ist oder wie es ausging.
     public var statusText: String {
+        if talk?.looksBack == true { return "Vor dem Gegnerzug" }
         // Erst nachziehen, dann bist du dran.
         if case .playerToMove = phase, let board, case .executeOpponentMove = board.status, board.state.isConnected, !board.isSettingUp,
            let last = game.lastMove, isTwoPlayer || last.side != playerSide {
@@ -40,6 +41,7 @@ extension GameSession {
 
     /// Ein Satz dazu, wenn am Brett nichts zu tun ist.
     public var statusDetail: String? {
+        if let lookedBackMove { return "Dein Zug war: \(MoveWording(lookedBackMove).text)" }
         switch phase {
         case .over: return record.resultText
         case .aborted: return "Ihr habt noch nicht beide gezogen, deshalb zählt sie nicht."

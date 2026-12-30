@@ -141,6 +141,20 @@ public final class BoardHub {
         light()
     }
 
+    /// Auf dem Bildschirm steht die Stellung vor dem letzten Zug, das Brett darf sie dann auch zeigen.
+    func lookBack(_ isLookingBack: Bool) {
+        guard attached != nil, state.isConnected else { return }
+        apply(synchronizer.lookBack(isLookingBack, now: .now))
+    }
+
+    /// Kehrt zurück, sobald der Gegnerzug auf dem Brett steht oder keines mehr verbunden ist.
+    func untilOpponentMoveIsPlayed() async {
+        let isMissing = Observations { [weak self] in
+            if let self, state.isConnected, case .executeOpponentMove = status { true } else { false }
+        }
+        for await isMissing in isMissing where !isMissing { return }
+    }
+
     public func detach() {
         attached = nil
         advice = nil

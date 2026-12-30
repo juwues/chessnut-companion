@@ -60,6 +60,10 @@ public struct BoardSynchronizer: Sendable {
     private var reported: ChessMove?
     /// Es stimmte schon mehr nicht, als ein Zug erklärt. Wer dann aufräumt, versucht keinen Zug.
     private var isTidying = false
+    /// Der Spieler schaut sich die Stellung vor dem letzten Zug noch einmal an.
+    private var isLookingBack = false
+    /// Das Brett zeigte dabei diese oder die aktuelle Stellung. Nur dann kann es danach etwas zurückstellen.
+    private var hasFollowedBack = false
     private var standIns = StandIns()
     private var hand = PiecesInHand()
 
@@ -79,6 +83,7 @@ public struct BoardSynchronizer: Sendable {
         game = new
         let sideChanged = playerSide != side
         playerSide = side
+        isLookingBack = false
 
         if let old, old.startFEN == new.startFEN, old.uciMoves == new.uciMoves {
             guard sideChanged else { return settleDeadline == nil ? evaluate(now: now) : [] }
@@ -100,6 +105,15 @@ public struct BoardSynchronizer: Sendable {
         }
         if settleDeadline == nil { outputs += evaluate(now: now) }
         return outputs
+    }
+
+    /// Solange der Spieler zurückschaut, darf auch das Brett die Stellung vor dem letzten Zug zeigen, und stellt er seinen eigenen Zug
+    /// dazu zurück, nimmt er ihn zurück. Danach gehört der letzte Zug wieder aufs Brett. Endet mit der nächsten Änderung der Partie.
+    public mutating func lookBack(_ isLookingBack: Bool, now: ContinuousClock.Instant) -> [BoardSyncOutput] {
+        guard isLookingBack != self.isLookingBack else { return [] }
+        self.isLookingBack = isLookingBack
+        hasFollowedBack = false
+        return settleDeadline == nil ? evaluate(now: now) : []
     }
 
     private mutating func adoptHistory(from old: ChessGame?, to new: ChessGame) {
@@ -180,9 +194,18 @@ public struct BoardSynchronizer: Sendable {
         let isRested = lastChange + Self.restTime <= now
         var outputs: [BoardSyncOutput] = []
 
-        if acceptGame(reading, isRested, &outputs) { return outputs }
+        if acceptGame(reading, isRested, &outputs) {
+            hasFollowedBack = true
+            return outputs
+        }
         passSeenMove(&outputs)
-        if isTakenBack(board, game) {
+        if isLookingBack, let reply = game.lastMove, shows(board, before: [reply]) {
+            hasFollowedBack = true
+            pending = Pending(played: reply, isSeen: false)
+            show(.inSync, [], into: &outputs)
+            return outputs
+        }
+        if isTakenBack(board, game) || isTakenBackWithReply(board, game) {
             show(.inSync, [], into: &outputs)
             outputs.append(.takeBack)
             return outputs
@@ -255,9 +278,21 @@ public struct BoardSynchronizer: Sendable {
     /// Das Brett zeigte den letzten Zug schon und steht jetzt wieder wie davor. Es muss ein Zug sein, den hier ein Mensch gemacht hat.
     private func isTakenBack(_ board: Placement, _ game: ChessGame) -> Bool {
         guard allowsTakeBack, phase == .matched, !game.isOver, let last = game.lastMove,
-              playerSide == nil || playerSide == last.side, let before = Placement(fen: last.fenBefore) else { return false }
+              playerSide == nil || playerSide == last.side else { return false }
+        return shows(board, before: [last])
+    }
+
+    /// Beim Zurückschauen steht auch der eigene Zug davor wieder zurück.
+    private func isTakenBackWithReply(_ board: Placement, _ game: ChessGame) -> Bool {
+        guard allowsTakeBack, isLookingBack, hasFollowedBack, !game.isOver, game.moves.count >= 2 else { return false }
+        return shows(board, before: Array(game.moves.suffix(2)))
+    }
+
+    /// Zeigt das Brett die Stellung, bevor diese letzten Züge der Partie gespielt wurden?
+    private func shows(_ board: Placement, before moves: [PlayedMove]) -> Bool {
+        guard let first = moves.first, let before = Placement(fen: first.fenBefore) else { return false }
         var standIns = standIns
-        standIns.takeBack(last.move)
+        for played in moves.reversed() { standIns.takeBack(played.move) }
         return standIns.matches(board, before)
     }
 
@@ -331,8 +366,9 @@ public struct BoardSynchronizer: Sendable {
 
     private mutating func fault(in reading: BoardReading) -> BoardSyncStatus {
         let wrong = reading.wrongSquares
+        // Beim Zurückschauen stellt man eigene Figuren zurück, das ist kein Zugversuch.
         // Das Bild einer Rochade entsteht nicht zufällig, auch wenn sie in Etappen kam.
-        if phase == .matched, pending == nil, !isTidying || wrong.count == 4, let move = reading.forbiddenMove(by: playerSide) {
+        if phase == .matched, pending == nil, !isLookingBack, !isTidying || wrong.count == 4, let move = reading.forbiddenMove(by: playerSide) {
             return .forbiddenMove(move, squares: wrong)
         }
         if reading.isDisordered { isTidying = true }

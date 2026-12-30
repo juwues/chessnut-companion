@@ -53,7 +53,7 @@ struct ExtraPackageCard: View {
     @ViewBuilder private var unlocking: some View {
         if let note { Text(note).font(.subheadline).foregroundStyle(Color.inkMuted).multilineTextAlignment(.center).padding(.bottom, 8) }
         Button(title) { Task { await isUnreachable ? package.loadPrice() : package.unlock() } }
-            .buttonStyle(.primary)
+            .buttonStyle(.unlock)
             .disabled(package.isWorking || package.isAwaitingApproval || package.offer == .purchase && package.price == .loading)
         if package.offer == .purchase {
             Button("Kauf wiederherstellen") { Task { await package.restore() } }.buttonStyle(.quiet).disabled(package.isWorking)

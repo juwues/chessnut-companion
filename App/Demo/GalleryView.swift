@@ -53,6 +53,7 @@ struct GalleryView: View {
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
                     Button {} label: { JessLabel("Mit Jess besprechen") }.buttonStyle(.primary)
+                    Button("Freischalten") {}.buttonStyle(.unlock)
                     Button("Nebenaktion") {}.buttonStyle(.secondary)
                     Button("Nebenaktion gesperrt") {}.buttonStyle(.secondary).disabled(true)
                     HStack {
