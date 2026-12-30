@@ -213,7 +213,7 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 | --- | --- |
 | Zug auf dem Bildschirm, eigener und der des Gegners | Figur auf Holz, gedämpft, in drei leicht verschiedenen Fassungen; beim Schlagen fällt die andere hörbar um, bei der Rochade setzen zwei Figuren auf |
 | Aufgabe in der Besprechung selbst gelöst (C15), auch am Brett | zwei Töne auf dem Marimba |
-| Der Live-Coach meldet sich, nur mit verbundenem Brett | zwei leise Tropfen wie bei einer Chatnachricht |
+| Der Live-Coach meldet sich, nur mit verbundenem Brett | zwei tiefe, gedämpfte Töne auf dem Marimba, gut zu überhören |
 | Sieg an diesem Gerät (`GameSession.isWonHere`), auch am Brett | kurze Fanfare |
 
 - Mit verbundenem Brett sind Züge der Partie still, dort klingt die echte Figur. An zwei Geräten klingt nur der eigene Zug, der andere ist schon von dort zu hören. Wer Züge ansagen lässt (P17), hört den des Gegners nur als Satz, und wer Jess vorlesen lässt, auch die Meldung.

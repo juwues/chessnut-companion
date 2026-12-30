@@ -108,22 +108,6 @@ def pieces():
     save("castle-1", soften(mix(0.46, (0, 1, landing(random)), (0.17, 0.85, landing(random))), 2000), 0.42)
 
 
-# --- Meldung des Live-Coachs ---
-
-
-def bubble(low, high, rise, decay, length):
-    """Ein Tropfen: Der Ton gleitet schnell nach oben und ist gleich vorbei. Ohne Obertöne klingt er rund statt nach Glocke."""
-    t = np.arange(int(length * RATE)) / RATE
-    frequency = low + (high - low) * (1 - np.exp(-t / rise))
-    phase = 2 * np.pi * np.cumsum(frequency) / RATE
-    return (np.sin(phase) + 0.12 * np.sin(2 * phase)) * np.exp(-t / decay) * np.minimum(1, t / 0.004)
-
-
-def message():
-    """Zwei Tropfen wie bei einer Nachricht im Chat, leise genug für den Platz neben dem Brett."""
-    save("nudge-1", soften(mix(0.42, (0.002, 0.8, bubble(430, 700, 0.022, 0.050, 0.3)), (0.105, 1, bubble(620, 1050, 0.024, 0.060, 0.3))), 5000), 0.4)
-
-
 # --- Melodien ---
 
 GLOCKENSPIEL, MARIMBA, TIMPANI, TROMBONE, HORN = 9, 12, 47, 57, 60
@@ -150,7 +134,7 @@ def track(events):
     return b"MTrk" + struct.pack(">I", len(data)) + data
 
 
-def melody(name, parts, seconds, fade, peak, fades_early=False):
+def perform(parts, seconds, fade, fades_early=False):
     """`parts`: Instrument, Lautstärke, Platz von links (0) nach rechts (127) und Noten als Beginn, Dauer, Töne, Anschlag. Ein Tick ist 1 ms.
 
     `fades_early`: wird gleich leiser und verklingt lang, statt erst zu halten und dann abzufallen.
@@ -176,7 +160,17 @@ def melody(name, parts, seconds, fade, peak, fades_early=False):
     count = int(fade * RATE)
     x = np.linspace(0, 1, count)
     sound[-count:] *= ((1 - x) ** 2.4 if fades_early else np.cos(np.pi * x) * 0.5 + 0.5)[:, None]
-    save(name, sound, peak)
+    return sound
+
+
+def melody(name, parts, seconds, fade, peak, fades_early=False):
+    save(name, perform(parts, seconds, fade, fades_early), peak)
+
+
+def message():
+    """Meldung des Live-Coachs: Marimba wie bei der gelösten Aufgabe, aber nach unten, tiefer und gedämpft. Man soll den Ton am Brett bemerken und gut überhören können."""
+    sound = perform([(MARIMBA, 110, 64, [(0, 0.4, "A4", 46), (0.17, 0.6, "E4", 52)])], 0.75, 0.4).mean(axis=1)
+    save("nudge-1", soften(soften(sound, 1200), 1200), 0.41)
 
 
 def melodies():
@@ -194,5 +188,5 @@ def melodies():
 if __name__ == "__main__":
     TARGET.mkdir(exist_ok=True)
     pieces()
-    message()
     melodies()
+    message()
