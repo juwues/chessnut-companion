@@ -38,6 +38,8 @@ public struct CoachTalk: Equatable, Sendable {
     public var messages: [CoachMessage] { turns.map(\.message) }
     /// Was jetzt zur Wahl steht, höchstens zwei. Nach einem Tipp nur der Zweifel an seinem Zug.
     public internal(set) var questions: [Question] = []
+    /// Die nächste Frage gehört zum Zusatzpaket. Jess hätte darauf eine Antwort.
+    public internal(set) var lockedQuestion: Question?
     /// Gestellt, aber noch nicht beantwortet.
     public internal(set) var asking: Question?
     /// Eine weitere Nachricht ist unterwegs.

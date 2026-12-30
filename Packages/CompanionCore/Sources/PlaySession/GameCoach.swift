@@ -40,6 +40,10 @@ final class GameCoach {
     @ObservationIgnored var onAdvice: ((ChessMove?) -> Void)?
     /// Zu dieser Stellung hat er gerade etwas gesagt, auf Wunsch oder von selbst.
     @ObservationIgnored var onHelp: ((CoachTalk, ChessGame) -> Void)?
+    /// Ob in dieser Partie alle Fragen zu einer Meldung offen sind, siehe `CoachAllowance`.
+    @ObservationIgnored var asksFreely: () -> Bool = { true }
+    /// Der Spieler hat zu einer Meldung etwas gefragt.
+    @ObservationIgnored var onQuestion: (() -> Void)?
 
     private let analyzer: any PositionAnalyzer
     /// Formuliert, was `LocalCoach` weiß, mit einem Sprachmodell.
@@ -168,11 +172,13 @@ final class GameCoach {
     func ask(_ kind: TalkQuestion) {
         guard let talk, talk.asking == nil, let question = talk.questions.first(where: { $0.kind == kind }) else { return }
         self.talk?.questions = []
+        self.talk?.lockedQuestion = nil
         if let doubt, talk.kind == .hint {
             self.talk?.turns.append(.init(question: question, message: doubt.answer.message, placement: doubt.answer.placement))
             return
         }
         self.talk?.asking = question
+        onQuestion?()
         when(.texts) { [weak self] in
             guard let self else { return }
             conversation?.memory.asked.append(kind)
@@ -195,12 +201,15 @@ final class GameCoach {
         return conversation.script?.answers[question]?.adding(to: conversation.memory.said)
     }
 
-    private func offerQuestions() {
+    func offerQuestions() {
         guard let conversation, let talk, talk.kind == .mistake, talk.isOpen, !talk.turns.isEmpty, talk.asking == nil else { return }
-        let last = conversation.memory.asked.last
+        let asked = conversation.memory.asked, last = asked.last
         let open = TalkQuestion.following(last).filter { answer(to: $0) != nil }
         // Nach dem besseren Zug kommt nur eine Frage in Betracht: Der Einwand geht dem Ausblick vor.
-        self.talk?.questions = open.prefix(last == nil ? 2 : 1).map { .init(kind: $0, text: conversation.memory.situation.text(of: $0, after: last)) }
+        let next = open.prefix(last == nil ? 2 : 1).map { CoachTalk.Question(kind: $0, text: conversation.memory.situation.text(of: $0, after: last)) }
+        let isLocked = { [isUnlimited = asksFreely()] (question: CoachTalk.Question) in !isUnlimited && !CoachAllowance.isFree(question.kind, after: asked) }
+        self.talk?.questions = next.filter { !isLocked($0) }
+        self.talk?.lockedQuestion = next.first(where: isLocked)
     }
 
     // MARK: - Texte vorbereiten
