@@ -65,6 +65,7 @@ extension LocalCoach {
         case .missesPiece(let kind): .missesPiece(kind)
         default: .turningPoint
         }
+        if event == .turningPoint, review.verdict(for: first.side, in: game).story.rulesOutTurningPoint { return nil }
         return DecisiveMoment(side: first.side, event: event, ply: first.ply, in: game)
     }
 

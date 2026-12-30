@@ -326,11 +326,20 @@ struct MenuChevron: View {
 struct RowLabel: View {
     var title: String
     var detail: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            if let detail { Text(detail).font(.footnote).foregroundStyle(Color.inkMuted).multilineTextAlignment(.leading) }
+            if let detail {
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkMuted)
+                    .multilineTextAlignment(.leading)
+                    // Deutsche Texte trennt iOS von selbst, neben einem Knopf schon bei „syn-chronisiere“. Als englisch gesetzt bleibt das Wort ganz.
+                    // Bei sehr großer Schrift passt ein langes Wort in keine Zeile, dann ist die Trennung besser.
+                    .typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: !typeSize.isAccessibilitySize)
+            }
         }
     }
 }

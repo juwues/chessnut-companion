@@ -20,11 +20,12 @@ final class DemoPartner {
     static func link(for invitation: NearbyInvitation, isHost: Bool, absence: Duration?) -> any NearbyLink {
         let ends = SimulatedNearbyLink.pair()
         let seat = NearbyGame(invitation: invitation, isHost: !isHost, partnerName: nil)
-        current = try? DemoPartner(seat, link: isHost ? ends.guest : ends.host, absence: absence)
+        current = try? DemoPartner(seat, link: isHost ? ends.guest : ends.host, delay: isHost ? .seconds(3) : .seconds(8), absence: absence)
         return isHost ? ends.host : ends.guest
     }
 
-    private init(_ seat: NearbyGame, link: SimulatedNearbyLink, absence: Duration?) throws {
+    /// `delay`: bis er sich verbindet, lang genug für ein Bild davon. Wer beitritt, kommt über eine Adresse. Auf langsamen Rechnern sieht der Test erst nach Sekunden wieder hin.
+    private init(_ seat: NearbyGame, link: SimulatedNearbyLink, delay: Duration, absence: Duration?) throws {
         play = try NearbyPlay(seat, ownName: "Anna", link: link)
         side = seat.side
         self.absence = absence
@@ -37,8 +38,7 @@ final class DemoPartner {
             }
         }
         Task { [play] in
-            // Lang genug für ein Bild vom Code.
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: delay)
             play.connect()
         }
     }

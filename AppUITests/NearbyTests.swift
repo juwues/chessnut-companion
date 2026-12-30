@@ -154,7 +154,7 @@ final class NearbyTests: UITestCase {
         app.open(try XCTUnwrap(URL(string: "io.github.juwues.chessnutcompanion://partie?v=1&i=11111111-2222-4333-8444-555555555555&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&f=white")))
         XCTAssertTrue(app.staticTexts["Geräte werden verbunden"].waitForExistence(timeout: 5))
         shoot("116-beitreten")
-        waitForPiece(app, "e4", "weißer Bauer", timeout: 15)
+        waitForPiece(app, "e4", "weißer Bauer", timeout: 25)
         waitForStatus(app, "Dein Zug", timeout: 5)
         XCTAssertTrue(app.staticTexts["Nicht mit Anna verbunden"].waitForExistence(timeout: 10))
         sleep(1)

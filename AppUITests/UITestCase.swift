@@ -109,9 +109,9 @@ class UITestCase: XCTestCase {
         sleep(1)
     }
 
-    /// Der Knopf des Coachs erscheint erst mit seinem Fazit.
+    /// Dieser Weg erscheint erst mit dem Fazit, und anders als „Mit Jess besprechen“ auch, wenn es nichts zu besprechen gibt.
     func waitForReview(_ app: XCUIApplication, timeout: TimeInterval = 180) {
-        XCTAssertTrue(app.buttons["Mit Jess besprechen"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.buttons["Vollständige Analyse"].waitForExistence(timeout: timeout))
     }
 
     /// Steht unter den Vergleichswerten, auf kleinen iPhones erst nach dem Rollen.

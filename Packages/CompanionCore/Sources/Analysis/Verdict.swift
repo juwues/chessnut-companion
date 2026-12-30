@@ -10,6 +10,9 @@ public struct Verdict: Hashable, Sendable {
         case evenDraw, missedWinDraw, savedDraw
         /// Ohne bekanntes Ergebnis, etwa aus dem Speicher des Bretts.
         case openBetter, openWorse, openEven
+
+        /// Das Fazit sagt ausdrücklich, dass kein einzelner Zug die Partie entschied. Dann darf auch sonst nirgends von einem Wendepunkt die Rede sein.
+        public var rulesOutTurningPoint: Bool { self == .outplayed || self == .evenDraw }
     }
 
     public var story: Story

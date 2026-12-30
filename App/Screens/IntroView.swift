@@ -122,7 +122,7 @@ enum IntroPage: Int, CaseIterable {
     var text: String {
         switch self {
         case .board: "Mit einem Chessnut Board oder alternativ in der App."
-        case .opponents: "Vom Anfänger bis zum Großmeister ist alles dabei."
+        case .opponents: "Vom Anfänger bis zum Turnierspieler ist alles dabei."
         case .coach: "Denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
         case .together: "Spielt am selben Tisch oder fordert euch aus der Ferne heraus."
         case .setup: "Alles lässt sich später ändern."

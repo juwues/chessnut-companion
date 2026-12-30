@@ -97,6 +97,18 @@ import Testing
         #expect(moment.text(naming: "Weiß") == "Weiß lässt in Zug 2 ein Matt zu")
     }
 
+    /// Das Fazit sagt „Es lag nicht an einem einzelnen Zug“ oder „Keiner von euch kam entscheidend in Vorteil“. Ein Wendepunkt widerspräche dem.
+    @Test(arguments: [
+        ([0, 0, 0, -130, -130, -260, -400], GameOutcome.win(.black, .resignation), Verdict.Story.outplayed),
+        ([0, 0, 0, -200, 0, 0, 0], .draw(.agreement), .evenDraw),
+    ])
+    func turningPointNeverContradictsTheVerdict(scores: [Int], outcome: GameOutcome, story: Verdict.Story) throws {
+        let (game, review) = try played("e2e4 e7e5 a2a3 a7a6 b2b3 b7b6", scores.map(Score.centipawns), outcome: outcome)
+        #expect(!review.errors(of: .white).isEmpty)
+        #expect(review.verdict(for: .white, in: game).story == story)
+        #expect(LocalCoach.decisiveMoment(of: game, review: review) == nil)
+    }
+
     @Test func noSingleMoveDecided() throws {
         // Zug um Zug schlechter, ohne einen Fehler.
         let slow = try played("e2e4 e7e5 a2a3 a7a6 b2b3 b7b6", [even, even, even, .centipawns(-60), .centipawns(-60), .centipawns(-120), .centipawns(-200)], outcome: .win(.black, .resignation))
