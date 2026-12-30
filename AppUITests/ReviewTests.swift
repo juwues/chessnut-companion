@@ -341,6 +341,19 @@ final class ReviewTests: UITestCase {
         waitForPiece(app, "b1", "weißer Springer")
         XCTAssertTrue(home.waitForNonExistence(timeout: 5))
 
+        // Nach einem Schach sagt das Brett auch hier, warum eine Figur nicht darf.
+        sleep(1)
+        play(app, "f1", "b5", "weißer Läufer")
+        sleep(1)
+        tapSquare(app, "h7")
+        let reason = app.staticTexts["Dein König bleibt so im Schach. Der Läufer auf b5 greift ihn an."]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        shoot("161-zug-geht-nicht-analyse")
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 20))
+        back.tap()
+        waitForPiece(app, "f1", "weißer Läufer")
+        XCTAssertTrue(home.waitForNonExistence(timeout: 5))
+
         // Gedrückt gehalten läuft die Partie weiter. Waagerecht über den Verlauf gestrichen wählt der Finger einen Zug.
         next.press(forDuration: 3)
         XCTAssertFalse(app.staticTexts["Zug 2 von 17"].exists || app.staticTexts["Zug 3 von 17"].exists)
