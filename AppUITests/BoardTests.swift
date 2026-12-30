@@ -479,6 +479,18 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(button(app, "Neue Partie").isHittable)
     }
 
+    /// Mit großer Schrift muss man rollen, die beiden Wege bleiben aber unten stehen.
+    func testBluetoothDeniedLargeText() throws {
+        let app = launch("-ohne-bluetooth", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].waitForExistence(timeout: 20))
+        tapConnectBoard(app)
+        XCTAssertTrue(app.staticTexts["Dein Brett braucht Bluetooth"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("124-hell-bluetooth-abgelehnt-grosse-schrift")
+        XCTAssertTrue(app.buttons["Einstellungen öffnen"].isHittable)
+        XCTAssertTrue(app.buttons["Ohne Brett weiter"].isHittable)
+    }
+
     /// Ohne Brett in der Nähe hört die Suche auf und lässt sich wiederholen.
     func testBoardNotFound() throws {
         let app = launch("-hell", "-ohne-brett")

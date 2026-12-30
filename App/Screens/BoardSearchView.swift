@@ -230,7 +230,7 @@ struct BoardSearchView: View {
         // iOS fragt nur ein einziges Mal. Danach führt der Weg allein über die Einstellungen.
         case .unauthorized: [
             ("gearshape", "Öffne die Einstellungen und schalte Bluetooth ein."),
-            ("arrow.uturn.backward", "Komm zurück, dann geht die Suche weiter."),
+            ("magnifyingglass", "Danach geht die Suche weiter."),
         ]
         case .bluetoothOff, .connected: []
         }
@@ -281,7 +281,7 @@ private struct SearchPicture: View {
 
     private static let sign = Color(red: 0, green: 0x82 / 255, blue: 0xFC / 255)
     private static let signOff = Color(red: 0x7A / 255, green: 0x76 / 255, blue: 0x6E / 255)
-    private static let signGround = Color(red: 0xEC / 255, green: 0xEA / 255, blue: 0xE5 / 255)
+    private static let signGround = Color(red: 0xE1 / 255, green: 0xDE / 255, blue: 0xD7 / 255)
 
     private var isFound: Bool { if case .connected = phase { true } else { false } }
     private var shown: Placement? { isFound ? placement : nil }

@@ -67,7 +67,7 @@ Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein
 
 Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#64B059` nach `#3B8040`, frischer als die Felder des Bretts und passend zu allem Eingeschalteten.
 
-Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern der Einführung (`scripts/intro-pictures/grund.py`), Filz im Film `#2E4634` nach `#3A5841`, Grund von Jess auf Dunkel `#A09B90` nach `#88837A`, auf Hell `#E6E4DE` nach `#D2CFC7` (auf der Hauptaktion also umgekehrt zum übrigen Bildschirm), Brettfelder `#E9E4D4` und `#7A9270`, Bluetooth-Zeichen `#0082FC` (ohne Verbindung `#7A766E`) auf `#ECEAE5`. Die Brettdesigns des Zusatzpakets sind Bilder aus `scripts/board-styles.py`, dort stehen ihre Farben. Im Mittel hat jedes Feld genau die angegebene, damit sich beide Figurenfarben überall gleich gut abheben. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
+Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern der Einführung (`scripts/intro-pictures/grund.py`), Filz im Film `#2E4634` nach `#3A5841`, Grund von Jess auf Dunkel `#A09B90` nach `#88837A`, auf Hell `#E6E4DE` nach `#D2CFC7` (auf der Hauptaktion also umgekehrt zum übrigen Bildschirm), Brettfelder `#E9E4D4` und `#7A9270`, Bluetooth-Zeichen `#0082FC` (ohne Verbindung `#7A766E`) auf `#E1DED7`. Die Brettdesigns des Zusatzpakets sind Bilder aus `scripts/board-styles.py`, dort stehen ihre Farben. Im Mittel hat jedes Feld genau die angegebene, damit sich beide Figurenfarben überall gleich gut abheben. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
 
 ## Wörter und Zeichen
 
