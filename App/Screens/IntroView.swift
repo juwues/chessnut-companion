@@ -372,7 +372,7 @@ private struct SetupPage: View {
 
     private var engine: some View {
         let choice = model.settings.opponentChoice
-        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Wähle zwischen 2 bewährten Schachengines.") {
+        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Wähle zwischen zwei bewährten Schachengines.") {
             VStack(spacing: 8) {
                 ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
                     ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
