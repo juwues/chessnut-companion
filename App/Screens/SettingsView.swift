@@ -17,19 +17,18 @@ struct SettingsView: View {
                         // Ohne Brett steht hier nichts: „Nicht verbunden“ passt auf kleinen iPhones nicht daneben.
                         if model.hub.state.isConnected { ConnectedLabel("Verbunden") }
                     } label: {
-                        SettingsLabel("Physisches Brett", icon: Image(.physicalBoard))
+                        SettingsLabel("Bluetooth-Schachbrett", icon: Image(.physicalBoard))
                     }
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
                 NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", isJess: true) }
-                PlatformsLink()
             }
 
             Section {
                 Picker(selection: $settings.readAloud) {
                     ForEach(ReadAloud.all.choices, id: \.self) { Text($0.title()).tag($0) }
                 } label: { SettingsLabel("Ansagen", symbol: "speaker.wave.2") }
-                SettingsToggle(title: "Klänge", detail: "Zu Zügen, gelösten Aufgaben und zum Sieg", symbol: "music.note", isOn: $settings.playsSounds)
+                SettingsToggle(title: "Klänge", detail: "Zu Zügen, Hinweisen, Aufgaben und Siegen", symbol: "music.note", isOn: $settings.playsSounds)
             } footer: {
                 SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise von Jess, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
             }
@@ -50,45 +49,6 @@ struct SettingsView: View {
     }
 }
 
-/// Konten bei Lichess und Chess.com.
-struct PlatformSettingsView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        @Bindable var settings = model.settings
-        SettingsPage(title: "Online-Plattformen") {
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let name = model.lichess.name {
-                        SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)", icon: Image(ChessPlatform.lichess.icon)) {
-                            Button("Abmelden") { model.lichess.signOut() }.accessibilityLabel("Bei Lichess abmelden")
-                        }
-                        SettingsToggle(title: "Beendete Partien dort speichern", symbol: "square.and.arrow.up", isOn: $settings.uploadsToLichess)
-                    } else {
-                        SettingsEntry(title: "Lichess", detail: Explanation.lichess, icon: Image(ChessPlatform.lichess.icon)) {
-                            Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Anmelden") { model.signInToLichess() }
-                                .accessibilityLabel(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden")
-                                .disabled(model.lichess.isSigningIn)
-                        }
-                    }
-                    if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
-                }
-                if let name = model.chessCom.name {
-                    SettingsEntry(title: "Chess.com", detail: "Verbunden als \(name)", icon: Image(ChessPlatform.chessCom.icon)) {
-                        Button("Trennen") { model.chessCom.disconnect() }.accessibilityLabel("Chess.com trennen")
-                    }
-                } else {
-                    SettingsEntry(title: "Chess.com", detail: Explanation.chessCom, icon: Image(ChessPlatform.chessCom.icon)) {
-                        Button("Verbinden") { model.showGames(from: .chessCom) }.accessibilityLabel("Chess.com verbinden")
-                    }
-                }
-            } footer: {
-                SettingsNote("Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com.")
-            }
-        }
-    }
-}
-
 /// Verbindung zum Brett und was es während der Partie zeigt.
 struct BoardSettingsView: View {
     @Environment(AppModel.self) private var model
@@ -96,7 +56,7 @@ struct BoardSettingsView: View {
     var body: some View {
         @Bindable var settings = model.settings
         let live = model.hub.state.isConnected ? model.hub.livePlacement : nil
-        SettingsPage(title: "Physisches Brett") {
+        SettingsPage(title: "Bluetooth-Schachbrett") {
             // Wie im Fenster, das es sucht: Farbe hat es erst verbunden, dann steht darauf, was wirklich darauf steht.
             TableBoard(placement: live ?? .start)
                 .saturation(live == nil ? 0 : 1)
@@ -387,7 +347,7 @@ struct SettingsLabel: View {
 }
 
 /// Schalter in einem Formular, das seinen Zeilen schon Abstand gibt.
-private struct SettingsToggle: View {
+struct SettingsToggle: View {
     var title: String
     var detail: String?
     var symbol: String?

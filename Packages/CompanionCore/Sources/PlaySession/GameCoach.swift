@@ -20,6 +20,8 @@ final class GameCoach {
         enum Stage { case unopened, talking, retrying, playedOn, reacted }
 
         let mistake: Mistake
+        /// Stellung nach dem Zug, um den es geht.
+        let placement: Placement
         /// Halbzüge der Partie nach dem Zug, um den es zuletzt ging.
         var ply: Int
         var stage = Stage.unopened
@@ -137,10 +139,11 @@ final class GameCoach {
         when(.texts) { [weak self] in self?.reveal() }
     }
 
-    /// Klappt die Bemerkung zum letzten Zug auf.
-    func open(elo: Int) {
+    /// Klappt die Bemerkung zum letzten Zug auf. `looksBack`: Inzwischen hat der Gegner gezogen.
+    func open(elo: Int, looksBack: Bool) {
         guard let talk, !talk.isOpen, conversation != nil else { return }
         self.talk?.isOpen = true
+        self.talk?.looksBack = looksBack
         conversation?.stage = .talking
         when(.study) { [weak self] in
             guard let self, let conversation else { return }
@@ -304,6 +307,14 @@ final class GameCoach {
         go(on: isCurrent, .playedOn)
     }
 
+    /// Der Spieler schließt die Bemerkung danach. Damit ist die Sache erledigt, auch ein zweiter Satz käme ungebeten.
+    func closeRemark() {
+        guard remark != nil else { return }
+        concluding?.cancel()
+        conversation = nil
+        remark = nil
+    }
+
     /// `game`: Stand nach dem Zurücknehmen.
     func tookBack(to game: ChessGame) {
         let isOpened = conversation?.stage == .talking || conversation?.stage == .playedOn || conversation?.stage == .retrying
@@ -369,9 +380,10 @@ final class GameCoach {
 
     /// Stellung und Zeichnung, von denen der Coach gerade spricht. `nil`, sobald die Partie weitergegangen ist.
     func board(for game: ChessGame) -> (placement: Placement, annotation: BoardAnnotation)? {
-        guard let talk, talk.isOpen, talk.ply == game.moves.count else { return nil }
+        guard let talk, talk.isOpen, talk.looksBack || talk.ply == game.moves.count else { return nil }
         let turn = talk.turns.last { $0.message.annotation != .none }
-        return (turn?.placement ?? game.placement, turn?.message.annotation ?? .none)
+        let own = talk.looksBack ? conversation?.placement : nil
+        return (turn?.placement ?? own ?? game.placement, turn?.message.annotation ?? .none)
     }
 
     /// Einmal je Partie und Grund genügt, sonst stünde der Satz unter jedem Tipp.
@@ -422,7 +434,7 @@ final class GameCoach {
     /// Meldet sich zugeklappt zum letzten Zug von `game`.
     func announce(_ found: Mistake, in game: ChessGame) {
         excused.insert(EnginePosition(game))
-        conversation = Conversation(mistake: found, ply: game.moves.count, memory: TalkMemory(found.situation))
+        conversation = Conversation(mistake: found, placement: game.placement, ply: game.moves.count, memory: TalkMemory(found.situation))
         talk = CoachTalk(kind: .mistake, side: found.situation.facts.side, ply: game.moves.count, teaser: found.situation.talk.teaser, isOpen: false, isWaiting: false)
         if let talk { onHelp?(talk, game) }
         study()

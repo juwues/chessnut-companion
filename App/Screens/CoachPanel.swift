@@ -26,8 +26,9 @@ struct CoachPanel: View {
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
                 if talk.isOpen { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions, locked: talk.lockedQuestion)).transition(.rearranged) }
             } else if let remark = session.remark {
-                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) { paragraphs(remark.messages, name: "bemerkung") }
+                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) { closable(remark) }
                     .geometryGroup()
+                    .accessibilityAction(.escape) { session.closeRemark() }
                     .transition(.rearranged)
             } else if session.hintFailed {
                 Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
@@ -79,24 +80,50 @@ struct CoachPanel: View {
         return layout {
             Button { session.openTalk() } label: {
                 label {
-                    Text(talk.teaser ?? "").multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ZStack(alignment: .leading) {
+                        // Hält den Platz, sonst rückte alles darüber, wenn der Gegner zieht.
+                        teaser(talk.teaser ?? "").opacity(session.isTalkMissed ? 0 : 1)
+                        if session.isTalkMissed { teaser(Self.missed).transition(.opacity) }
+                    }
+                    .animation(.fade, value: session.isTalkMissed)
                     Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(minHeight: isLarge ? 44 : nil)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
-            .accessibilityHint("Zeigt den ganzen Hinweis")
+            .accessibilityLabel(session.isTalkMissed ? Self.missed : talk.teaser ?? "")
+            .accessibilityHint(session.isTalkMissed ? "Zeigt ihn mit der Stellung vor dem Gegnerzug" : "Zeigt den ganzen Hinweis")
             .accessibilityIdentifier("coach-meldung")
             Button { session.closeTalk() } label: {
                 Image(systemName: "xmark").frame(width: 32, height: 32).background {
-                    if let pause = session.opponentPause { CountdownRing(range: pause) }
+                    if let pause = session.opponentPause ?? session.missedTalkTime { CountdownRing(range: pause) }
                 }
             }
             .buttonStyle(.quiet)
             .accessibilityLabel("Hinweis schließen")
             .accessibilityHint(session.opponentPause == nil ? "" : "Dein Gegner zieht dann sofort")
+        }
+    }
+
+    private static let missed = "Verpassten Hinweis ansehen"
+
+    private func teaser(_ text: String) -> some View {
+        Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Hier gibt es nichts zu antworten, nur zu schließen. Dann gehört der Platz wieder dem Brett.
+    private func closable(_ remark: CoachRemark) -> some View {
+        // Bei sehr großer Schrift steht das Kreuz darunter, wie bei der Meldung.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+        return layout {
+            paragraphs(remark.messages, name: "bemerkung").frame(maxWidth: .infinity, alignment: .leading)
+            Button { session.closeRemark() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.quiet)
+                .accessibilityLabel("Hinweis schließen")
+                // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der ersten Zeile steht.
+                .padding(.vertical, isLarge ? 0 : -11)
         }
     }
 

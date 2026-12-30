@@ -12,7 +12,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(button(app, "Ansagen").exists)
         XCTAssertEqual(app.switches["Klänge"].value as? String, "1")
         shoot("11-einstellungen")
-        openSettingsPage(app, "Physisches Brett")
+        openSettingsPage(app, "Bluetooth-Schachbrett")
         XCTAssertTrue(app.buttons["Brett verbinden"].exists)
         shoot("11-einstellungen-brett")
         app.navigationBars.buttons.firstMatch.tap()
@@ -82,20 +82,23 @@ final class SettingsTests: UITestCase {
         reveal(load, in: app, swipes: 8, velocity: .slow)
         load.tap()
         XCTAssertTrue(app.buttons["Laden von Modell Mittel abbrechen"].waitForExistence(timeout: 5))
+        sleep(1)
         shoot("12-hell-modelle-laden")
         XCTAssertTrue(app.buttons["Modell Mittel erneut laden"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Laden hat nicht geklappt. Versuch es noch einmal."].exists)
+        sleep(1)
         shoot("12-hell-modelle-gescheitert")
     }
 
     /// Die Logos stehen wie jedes andere Symbol davor, und die App gibt sich nicht als Teil der Plattformen aus.
     func testPlatforms() throws {
         let app = launch()
-        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
-        app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Online-Plattformen")
-        XCTAssertTrue(app.buttons["Bei Lichess anmelden"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com."].exists)
+        openProfile(app)
+        let note = app.staticTexts["Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com."]
+        reveal(note, in: app)
+        XCTAssertTrue(note.exists)
+        XCTAssertTrue(app.staticTexts["Online-Konten"].exists)
+        XCTAssertTrue(app.buttons["Bei Lichess anmelden"].isHittable)
         shoot("12-einstellungen-plattformen")
     }
 

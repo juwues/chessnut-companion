@@ -125,7 +125,7 @@ final class BoardTests: UITestCase {
     }
 
     private func boardShowing(_ app: XCUIApplication, _ bottom: String) -> XCUIElement {
-        app.descendants(matching: .any)["Stellung auf deinem physischen Brett, \(bottom) unten"]
+        app.descendants(matching: .any)["Stellung auf deinem Bluetooth-Schachbrett, \(bottom) unten"]
     }
 
     /// Am Brett steht groß, was zu tun ist, und die Lösung eines Tipps leuchtet dort.
@@ -192,6 +192,30 @@ final class BoardTests: UITestCase {
         XCTAssertEqual(nudge.frame.minY, place, accuracy: 1)
     }
 
+    /// Am Brett bleibt der Hinweis, bis der Gegnerzug nachgezogen ist. Geöffnet zeigt der Bildschirm noch einmal die Stellung davor.
+    func testMissedCoachMessageOnBoard() throws {
+        let app = launch("-hell", "-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        let task = app.staticTexts["brettanweisung"]
+        let missed = button(app, "Verpassten Hinweis ansehen")
+        XCTAssertTrue(missed.waitForExistence(timeout: 60))
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("113c-am-brett-hinweis-verpasst")
+        missed.tap()
+        waitForStatus(app, "Vor dem Gegnerzug", timeout: 5)
+        waitForPiece(app, "g4", "weiße Dame")
+        XCTAssertTrue(app.staticTexts["Dein Zug war: Dame nach g4"].exists)
+        XCTAssertFalse(task.exists, "Beim Ansehen gibt es am Brett nichts zu tun")
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("113d-am-brett-hinweis-nachgeholt")
+        button(app, "Weiter").tap()
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "Danach ist wieder der Gegnerzug dran")
+        XCTAssertTrue(missed.waitForNonExistence(timeout: 5))
+    }
+
     /// Mitten in der Partie ein Brett verbinden, aufbauen, dort ziehen, wieder trennen und auf dem Bildschirm weiterspielen.
     func testSwitchBoardDuringTheGame() throws {
         let app = launch("-partie", "e2e4,d7d5", "-getrennt", "-boardMoves", "b1c3,c3b1,e2e4,d7d5,e4d5")
@@ -199,10 +223,10 @@ final class BoardTests: UITestCase {
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Dein Zug")
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Zu physischem Brett wechseln").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
         sleep(1)
         shoot("100-brett-verbinden-menue")
-        button(app, "Zu physischem Brett wechseln").tap()
+        button(app, "Zum Bluetooth-Schachbrett wechseln").tap()
         XCTAssertTrue(app.staticTexts["Brett wird gesucht"].waitForExistence(timeout: 4))
         sleep(1)
         shoot("101-brett-suche")
@@ -237,11 +261,11 @@ final class BoardTests: UITestCase {
         let search = app.staticTexts["Brett wird gesucht"]
         for isCancelled in [true, false] {
             button(app, "Mehr").tap()
-            XCTAssertTrue(button(app, "Zu physischem Brett wechseln").waitForExistence(timeout: 5))
-            button(app, "Zu physischem Brett wechseln").tap()
+            XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
+            button(app, "Zum Bluetooth-Schachbrett wechseln").tap()
             XCTAssertTrue(search.waitForExistence(timeout: 4))
             guard isCancelled else { break }
-            app.navigationBars["Physisches Brett"].buttons["Schließen"].tap()
+            app.navigationBars["Bluetooth-Schachbrett"].buttons["Schließen"].tap()
             XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         }
         XCTAssertTrue(app.staticTexts["Die App sucht es über Bluetooth. Danach stellst du die Figuren auf, deine Uhr läuft dabei weiter."].exists)
@@ -264,8 +288,8 @@ final class BoardTests: UITestCase {
         resume.tap()
         waitForStatus(app, "Dein Zug")
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Zu physischem Brett wechseln").waitForExistence(timeout: 5))
-        button(app, "Zu physischem Brett wechseln").tap()
+        XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
+        button(app, "Zum Bluetooth-Schachbrett wechseln").tap()
         XCTAssertTrue(app.staticTexts["Brett wird gesucht"].waitForExistence(timeout: 4))
         sleep(1)
         shoot("108-brett-suche-grosse-schrift")
@@ -277,8 +301,14 @@ final class BoardTests: UITestCase {
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
         sleep(1)
         shoot("110-brett-aufstellen-grosse-schrift-unten")
-        button(app, "Auf dem Bildschirm weiterspielen").tap()
+        button(app, "Zum Bildschirm wechseln").tap()
         waitForStatus(app, "Dein Zug", timeout: 5)
+        // Vom Brett ist nichts mehr übrig: keine Anweisung, keine leuchtenden Felder, und unter „Mehr“ steht der Weg dorthin.
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        shoot("110b-ohne-aufstellen-auf-dem-bildschirm")
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
     }
 
     /// Das Brett geht auf der Startseite aus und wieder an. Wird für ci.yml auch gefilmt.
@@ -308,7 +338,7 @@ final class BoardTests: UITestCase {
         shoot("41-start-weiterspielen-verbunden")
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Brett aufstellen", timeout: 5)
-        XCTAssertTrue(button(app, "Auf dem Bildschirm weiterspielen").exists)
+        XCTAssertTrue(button(app, "Zum Bildschirm wechseln").exists)
         // „Brett aufstellen“ steht schon oben, die Überschrift sagt gleich, was fehlt.
         let instruction = app.staticTexts["brettanweisung"]
         wait(for: [expectation(for: NSPredicate(format: "label MATCHES %@", "Noch \\d+ Felder stimmen nicht"), evaluatedWith: instruction)], timeout: 5)
@@ -387,7 +417,7 @@ final class BoardTests: UITestCase {
         shoot("86-partieliste")
         let load = app.buttons["Importieren"].frame
         XCTAssertGreaterThan(load.width, load.height * 2, "Neben dem Symbol fehlt das Wort")
-        loadGames(app, from: "Vom physischen Brett", shot: "86-importieren")
+        loadGames(app, from: "Vom Bluetooth-Schachbrett", shot: "86-importieren")
         XCTAssertTrue(app.staticTexts["Keine neue Partie auf dem Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("87-keine-neue-partie")
@@ -403,8 +433,8 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.buttons["Importieren"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("88-hell-partieliste-gross")
-        loadGames(app, from: "Vom physischen Brett")
-        XCTAssertTrue(app.staticTexts["Verbinde zuerst dein physisches Brett"].waitForExistence(timeout: 5))
+        loadGames(app, from: "Vom Bluetooth-Schachbrett")
+        XCTAssertTrue(app.staticTexts["Verbinde zuerst dein Bluetooth-Schachbrett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("88-hell-ohne-brett")
         connectBoard(app)
@@ -421,7 +451,7 @@ final class BoardTests: UITestCase {
         XCTAssertLessThanOrEqual(app.switches["Live-Coach"].frame.maxY, button(app, "Partie starten").frame.minY, "Alles soll ohne Rollen zu sehen sein")
         shoot("115-neue-partie-ohne-brett")
         connectBoard(app, shot: "116-neue-partie-brett-suche")
-        let row = app.descendants(matching: .any)["Physisches Brett, Chessnut Simulator verbunden"].firstMatch
+        let row = app.descendants(matching: .any)["Bluetooth-Schachbrett, Chessnut Simulator verbunden"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertLessThan(row.frame.height, 55, "Der Status des Bretts soll in eine Zeile passen")
         shoot("117-neue-partie-mit-brett")
@@ -439,12 +469,12 @@ final class BoardTests: UITestCase {
         checkNote(disconnect, "Kann jederzeit wieder verbunden werden")
         shoot("121-start-brett-trennen")
         disconnect.tap()
-        XCTAssertTrue(app.buttons["Physisches Brett verbinden"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].waitForExistence(timeout: 5))
         XCTAssertFalse(connectedBoard(app).waitForExistence(timeout: 5), "Ein getrenntes Brett bleibt getrennt")
         button(app, "Neue Partie").tap()
         XCTAssertTrue(app.navigationBars["Gegen Computer"].waitForExistence(timeout: 5))
         connectBoard(app)
-        let row = app.buttons["Physisches Brett, Chessnut Simulator verbunden"]
+        let row = app.buttons["Bluetooth-Schachbrett, Chessnut Simulator verbunden"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
@@ -453,12 +483,42 @@ final class BoardTests: UITestCase {
         shoot("122-neue-partie-brett-trennen")
         disconnect.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Physisches Brett verbinden"].exists)
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].exists)
     }
 
     /// Unter iOS 26 zeigt das Menü den Zusatz, gibt ihn aber nirgends als Text heraus. Dort hilft nur das Bild.
     private func checkNote(_ item: XCUIElement, _ note: String) {
         if #available(iOS 27, *) { XCTAssertTrue(item.label.contains(note), item.label) }
+    }
+
+    /// Bluetooth abgelehnt: Das Fenster erklärt, wozu es gut ist, und lässt einen auch ohne Brett weiter.
+    func testBluetoothDenied() throws {
+        let app = launch("-ohne-bluetooth")
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].waitForExistence(timeout: 20))
+        shoot("122-start-ohne-bluetooth")
+        tapConnectBoard(app)
+        let reason = app.staticTexts["Dein Brett braucht Bluetooth"]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Einstellungen öffnen"].isHittable)
+        sleep(1)
+        shoot("123-bluetooth-abgelehnt")
+        let optional = app.staticTexts["Das Brett ist optional. Spielen kannst du jederzeit auch ohne."]
+        XCTAssertLessThanOrEqual(optional.frame.maxY, app.buttons["Einstellungen öffnen"].frame.minY, "Alles soll ohne Rollen zu sehen sein")
+        app.buttons["Ohne Brett weiter"].tap()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Neue Partie").isHittable)
+    }
+
+    /// Mit großer Schrift muss man rollen, die beiden Wege bleiben aber unten stehen.
+    func testBluetoothDeniedLargeText() throws {
+        let app = launch("-ohne-bluetooth", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].waitForExistence(timeout: 20))
+        tapConnectBoard(app)
+        XCTAssertTrue(app.staticTexts["Dein Brett braucht Bluetooth"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("124-hell-bluetooth-abgelehnt-grosse-schrift")
+        XCTAssertTrue(app.buttons["Einstellungen öffnen"].isHittable)
+        XCTAssertTrue(app.buttons["Ohne Brett weiter"].isHittable)
     }
 
     /// Ohne Brett in der Nähe hört die Suche auf und lässt sich wiederholen.
@@ -480,7 +540,7 @@ final class BoardTests: UITestCase {
         app.buttons["Noch einmal suchen"].tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertTrue(failure.waitForExistence(timeout: 15))
-        app.navigationBars["Physisches Brett"].buttons["Schließen"].tap()
+        app.navigationBars["Bluetooth-Schachbrett"].buttons["Schließen"].tap()
         XCTAssertTrue(failure.waitForNonExistence(timeout: 5))
         XCTAssertTrue(button(app, "Partie starten").isHittable)
     }

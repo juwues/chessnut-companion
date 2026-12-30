@@ -79,6 +79,37 @@ final class PlayTests: UITestCase {
         shoot("05-ergebnis")
     }
 
+    /// Der Gegner hat schon gezogen: Der Hinweis lässt sich noch nachholen, auch samt Zurücknehmen. Danach geht er von selbst.
+    func testMissedCoachMessage() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        let resume = button(app, "Weiterspielen")
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        waitForStatus(app, "Dein Zug")
+        play(app, "d1", "g4", "weiße Dame")
+        let missed = button(app, "Verpassten Hinweis ansehen")
+        XCTAssertTrue(missed.waitForExistence(timeout: 60))
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        sleep(1)
+        shoot("22b-live-coach-verpasst")
+        missed.tap()
+        waitForStatus(app, "Vor dem Gegnerzug", timeout: 5)
+        waitForPiece(app, "g4", "weiße Dame")
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("22c-live-coach-nachgeholt")
+        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
+        button(app, "Zug zurücknehmen").tap()
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        waitForPiece(app, "d1", "weiße Dame")
+        waitForPiece(app, "d5", "schwarzer Bauer")
+
+        play(app, "f1", "a6", "weißer Läufer")
+        XCTAssertTrue(missed.waitForExistence(timeout: 60))
+        XCTAssertTrue(missed.waitForNonExistence(timeout: 30), "Beim Überlegen soll er nicht stehen bleiben")
+        waitForStatus(app, "Dein Zug", timeout: 2)
+    }
+
     /// Dg4 stellt die Dame ein: Der Coach meldet sich, zeigt den besseren Zug, und der Zug lässt sich zurücknehmen.
     func testLiveCoach() throws {
         let app = launch("-partie", "e2e4,d7d5")
@@ -133,6 +164,41 @@ final class PlayTests: UITestCase {
         shoot("24c-live-coach-bemerkung-danach")
         play(app, "b1", "c3", "weißer Springer")
         XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
+    }
+
+    /// Mit größerer Schrift passt die Bemerkung nicht mehr neben das große Brett. Gelesen und geschlossen bekommt es den Platz zurück, die Partie bleibt, wo sie ist.
+    func testCloseRemark() throws {
+        let app = launch("-hell", "-partie", "e2e4,d7d5", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL")
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        let corner = app.descendants(matching: .any)["feld-a8"]
+        let wide = corner.frame.width
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        nudge.tap()
+        // Mit dem Text rücken die Knöpfe an ihren Platz.
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        button(app, "Zug zurücknehmen").tap()
+        waitForPiece(app, "d1", "weiße Dame")
+        tapSquare(app, "e4")
+        tapSquare(app, "d5")
+        let remark = app.descendants(matching: .any)["coach-bemerkung-1"]
+        XCTAssertTrue(remark.waitForExistence(timeout: 30))
+        waitForStatus(app, "Dein Zug")
+        // Zum Gegenzug kommt womöglich ein zweiter Satz.
+        _ = app.descendants(matching: .any)["coach-bemerkung-2"].waitForExistence(timeout: 10)
+        sleep(1)
+        shoot("24d-hell-bemerkung-grosse-schrift")
+        XCTAssertLessThan(corner.frame.width, wide)
+        button(app, "Hinweis schließen").tap()
+        XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
+        sleep(1)
+        shoot("24e-hell-bemerkung-geschlossen")
+        XCTAssertEqual(corner.frame.width, wide, accuracy: 0.5)
+        waitForStatus(app, "Dein Zug", timeout: 2)
     }
 
     /// Der beste Zug sieht nach Figurenverlust aus: Der Springer schlägt auf e5, wo ihn der Bauer nehmen kann. Nach dem Tipp darf man daran zweifeln.

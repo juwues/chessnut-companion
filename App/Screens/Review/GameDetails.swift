@@ -59,7 +59,7 @@ struct GameDetails: View {
             rows.append(("Übergabe", lines.joined(separator: "\n")))
         }
         if let number = record.continuedFrom { rows.append(("Begonnen", "ab Zug \(number) einer anderen Partie")) }
-        if record.isFromBoard { rows.append(("Begonnen", "ab einer Stellung vom physischen Brett")) }
+        if record.isFromBoard { rows.append(("Begonnen", "ab einer Stellung vom Bluetooth-Schachbrett")) }
         if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide.title)) }
         let date = record.isInterrupted ? record.lastPlayedAt : record.startedAt
         rows.append((record.isImported ? "Vom Brett importiert" : record.isInterrupted ? "Zuletzt gespielt" : "Gespielt am",

@@ -128,6 +128,9 @@ final class NearbyTests: UITestCase {
         XCTAssertTrue(button(app, "Zug zurücknehmen").waitForExistence(timeout: 5))
         sleep(1)
         shoot("127-hilfe-gespraech")
+        // Zu sehen ist die Stellung, bevor der andere geantwortet hat.
+        waitForPiece(app, "b8", "schwarzer Springer")
+        waitForPiece(app, "a6", "weißer Läufer")
         button(app, "Zug zurücknehmen").tap()
         waitForPiece(app, "f1", "weißer Läufer", timeout: 10)
         waitForPiece(app, "b8", "schwarzer Springer")

@@ -13,6 +13,7 @@ struct PressStyle: ButtonStyle {
 
 /// Die wichtigste Aktion, volle Breite. Höchstens eine je Bildschirm.
 struct PrimaryButtonStyle: ButtonStyle {
+    var material = RaisedMaterial.main
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
 
@@ -21,7 +22,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .wideLabel(height: controlSize == .small ? 48 : 56)
-            .mainSurface(in: shape, isEnabled: isEnabled)
+            .mainSurface(material, in: shape, isEnabled: isEnabled)
             .pressable(configuration.isPressed)
             .opaqueInBar(shape)
     }
@@ -93,7 +94,11 @@ struct CloseButton: View {
     var body: some View { Button("Schließen", systemImage: "xmark", role: .close, action: action).tint(Color.ink) }
 }
 
-extension ButtonStyle where Self == PrimaryButtonStyle { static var primary: PrimaryButtonStyle { .init() } }
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var primary: PrimaryButtonStyle { .init() }
+    /// Hauptaktion, die das Zusatzpaket freischaltet.
+    static var unlock: PrimaryButtonStyle { .init(material: .extra) }
+}
 extension ButtonStyle where Self == SecondaryButtonStyle { static var secondary: SecondaryButtonStyle { .init() } }
 extension ButtonStyle where Self == CompactButtonStyle { static var compact: CompactButtonStyle { .init() } }
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { .init() } }
@@ -276,8 +281,8 @@ struct DownloadButton: View {
 
     /// Die Aufschrift vor dem Antippen. Ihre Breite bleibt auch dem Ring.
     @State private var lastTitle: String?
-    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 36
     @ScaledMetric(relativeTo: .subheadline) private var cross: CGFloat = 13
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isLoading: Bool { progress != nil }
@@ -286,7 +291,13 @@ struct DownloadButton: View {
         Button(action: isLoading ? cancel : start) {
             // Der Ring behält den Platz der Pill, sonst bräche der Text daneben beim Antippen neu um.
             label(isLoading ? lastTitle ?? title : title).hidden()
-                .overlay { surface }
+                .overlay {
+                    // Der Ring ist so hoch wie die Pill, bei jeder Schriftgröße. Bei sehr großer steht er unter dem Text und beginnt mit ihm.
+                    GeometryReader { pill in
+                        surface(ringSide: pill.size.height)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
+                    }
+                }
                 // Sichtbar 36 pt, tippbar 44.
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
@@ -303,14 +314,14 @@ struct DownloadButton: View {
         Text(title).font(.subheadline.weight(.semibold)).fixedSize().padding(.horizontal, 18).padding(.vertical, 6).frame(minHeight: 36)
     }
 
-    private var surface: some View {
+    private func surface(ringSide: CGFloat) -> some View {
         Capsule()
             .fill(Color.action.opacity(isLoading ? 0 : 0.14))
             .overlay { Capsule().inset(by: ProgressArc.width / 2).stroke(Color.action.opacity(isLoading ? 0.2 : 0), lineWidth: ProgressArc.width) }
-            .frame(maxWidth: isLoading ? side : .infinity, maxHeight: isLoading ? side : .infinity)
+            .frame(maxWidth: isLoading ? ringSide : .infinity)
             .overlay {
                 if let progress {
-                    ring(progress).padding(ProgressArc.width / 2).frame(width: side, height: side)
+                    ring(progress).padding(ProgressArc.width / 2).frame(width: ringSide, height: ringSide)
                         .overlay { Image(systemName: "xmark").font(.system(size: cross, weight: .bold)) }
                         .transition(.swap)
                 } else {

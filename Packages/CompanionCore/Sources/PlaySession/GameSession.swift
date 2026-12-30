@@ -34,6 +34,8 @@ public final class GameSession: Identifiable {
     }
     /// So lange lässt der Gegner Zeit, auf den Live-Coach zu reagieren. `nil`, wenn er nicht oder ohne Frist wartet.
     public private(set) var opponentPause: Range<ContinuousClock.Instant>?
+    /// So lange lässt sich eine verpasste Meldung noch öffnen. `nil`, solange die Zeit nicht läuft, etwa weil der Gegnerzug noch auf dem Brett fehlt.
+    public private(set) var missedTalkTime: Range<ContinuousClock.Instant>?
     public private(set) var clock: GameClock
     /// Von Hand angehalten. Der nächste Zug lässt die Uhr weiterlaufen.
     public private(set) var isClockHeld = false
@@ -86,6 +88,7 @@ public final class GameSession: Identifiable {
     private let coach: GameCoach?
     private let isLiveCoachOn: @MainActor (GameRecord, Side) -> Bool
     private let nudgePatience: Duration
+    private let missedPatience: Duration
     let board: BoardHub?
     private let thinkTime: ThinkTime
     private let onChange: @MainActor (GameChange) -> Void
@@ -94,17 +97,19 @@ public final class GameSession: Identifiable {
     /// Vorher antwortet der Computer-Gegner nicht. Für Tests lesbar.
     @ObservationIgnored private(set) var earliestReply: ContinuousClock.Instant?
     @ObservationIgnored private var expiry: Task<Void, Never>?
+    @ObservationIgnored private var missing: Task<Void, Never>?
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
+    /// `missedPatience`: So lange lässt sich die Meldung nach seinem Zug noch nachholen.
     /// `remote`: Verbindung zum Gegner am anderen Gerät. Wo Computerhilfe nicht erlaubt ist, bleiben `analyzer` und `writer` ungenutzt.
     /// `asksFreely`: ob es in dieser Partie zu Meldungen des Coachs beliebig viele Fragen gibt. `onQuestion`: Der Spieler hat eine gestellt.
     /// `writer`: formuliert die Texte des Coachs mit einem Sprachmodell. `coachPatience`: So lange darf er nach einer Frage höchstens auf sich warten lassen.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 writer: (any ConversationWriter)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false },
                 asksFreely: @escaping @MainActor (GameRecord) -> Bool = { _ in true }, onQuestion: @escaping @MainActor (GameRecord) -> Void = { _ in }, board: BoardHub? = nil,
-                remote: (any RemotePlay)? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(3),
+                remote: (any RemotePlay)? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), missedPatience: Duration = .seconds(20), coachPatience: Duration = .seconds(3),
                 onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         self.record = record
         id = record.id
@@ -115,11 +120,16 @@ public final class GameSession: Identifiable {
         self.coach = record.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, writer: writer, patience: coachPatience) } : nil
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
+        self.missedPatience = missedPatience
         self.board = board
         self.thinkTime = thinkTime
         self.onChange = onChange
         self.coach?.onAdvice = { [weak board] in board?.advise($0) }
-        self.coach?.onHelp = { [weak self] in self?.count($0, $1) }
+        self.coach?.onHelp = { [weak self] in
+            self?.count($0, $1)
+            // Am anderen Gerät hat der Gegner vielleicht schon gezogen, während der Coach noch prüfte.
+            self?.offerMissedTalk()
+        }
         self.coach?.asksFreely = { [weak self] in self.map { asksFreely($0.record) } ?? true }
         self.coach?.onQuestion = { [weak self] in if let self { onQuestion(self.record) } }
     }
@@ -154,8 +164,8 @@ public final class GameSession: Identifiable {
         phase = .settingUp
     }
 
-    /// Weiter, sobald das Brett stimmt oder getrennt ist, oder auf Wunsch auf dem Bildschirm.
-    public func finishSetup() {
+    /// Weiter, sobald das Brett stimmt oder getrennt ist. Einen anderen Weg gibt es nicht: Bliebe es verbunden, leuchtete es weiter.
+    private func finishSetup() {
         guard phase == .settingUp else { return }
         advance()
     }
@@ -163,6 +173,7 @@ public final class GameSession: Identifiable {
     /// Hält Engine und Brett an, die Partie bleibt gespeichert.
     public func pause() {
         thinking?.cancel()
+        missing?.cancel()
         coach?.stop()
         board?.detach()
         remote?.disconnect()
@@ -189,6 +200,7 @@ public final class GameSession: Identifiable {
     public func takeBack() {
         if let remote {
             coach?.end()
+            board?.lookBack(false)
             return remote.ask(for: .takeback)
         }
         checkTime()
@@ -295,13 +307,15 @@ public final class GameSession: Identifiable {
         if let remote { if hasChanged { remote.setInBackground(isInBackground) } } else { updateClock() }
         // Hat iOS die Suche mittendrin angehalten, gilt sie danach als gescheitert.
         if hasChanged, !isInBackground { retryOpponent() }
+        // Wer das iPhone erst jetzt in die Hand nimmt, soll die Meldung noch vorfinden.
+        if hasChanged { offerMissedTalk() }
     }
 
     /// Es läuft die Zeit der Seite, die gerade ziehen kann. Vor dem ersten Zug steht die Uhr, da sitzt noch nicht jeder.
     private var clockSide: Side? {
         // Wie bei Lichess läuft sie, sobald beide einmal gezogen haben.
         if let remote { return remote.isTimeRunning && !isEnded && game.moves.count >= 2 ? game.sideToMove : nil }
-        guard !isClockHeld, !isExplaining, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
+        guard !isClockHeld, !isExplaining, talk?.looksBack != true, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
         return switch phase {
         case .playerToMove, .opponentThinking: game.sideToMove
         case .settingUp, .connecting, .coachInterrupts, .opponentFailed, .over, .aborted: nil
@@ -369,7 +383,9 @@ public final class GameSession: Identifiable {
     /// Noch einmal gefragt, verrät der Coach mehr, statt dieselbe Frage zu wiederholen.
     public func requestHint() {
         guard canRequestHint else { return }
-        if talk?.kind == .hint { showNext() } else { coach?.hint(for: game, elo: record.referenceElo, isShared: isTwoPlayer) }
+        if talk?.kind == .hint { return showNext() }
+        if talk?.kind == .mistake { closeTalk() }
+        coach?.hint(for: game, elo: record.referenceElo, isShared: isTwoPlayer)
     }
 
     public func showNext() { coach?.showNext() }
@@ -387,13 +403,54 @@ public final class GameSession: Identifiable {
             thinking?.cancel()
             opponentPause = nil
         }
-        coach?.open(elo: record.referenceElo)
+        let looksBack = isTalkMissed
+        coach?.open(elo: record.referenceElo, looksBack: looksBack)
+        offerMissedTalk()
+        guard looksBack else { return }
+        board?.lookBack(true)
+        updateClock()
+    }
+
+    /// Der Gegner hat gezogen, bevor der Spieler die Meldung geöffnet hat.
+    public var isTalkMissed: Bool {
+        guard let talk, talk.kind == .mistake, !talk.isOpen, !isEnded else { return false }
+        return talk.ply < game.moves.count
+    }
+
+    /// Der eigene Zug, um den es in einer verspätet geöffneten Meldung geht.
+    public var lookedBackMove: PlayedMove? {
+        guard let talk, talk.looksBack, game.moves.indices.contains(talk.ply - 1) else { return nil }
+        return game.moves[talk.ply - 1]
+    }
+
+    /// Nach einer Weile geht sie von selbst, damit sie beim Überlegen nicht stört. Die Zeit läuft erst, wenn der Spieler
+    /// den Gegnerzug nachgezogen hat und das iPhone vor sich hat.
+    private func offerMissedTalk() {
+        missing?.cancel()
+        missedTalkTime = nil
+        guard isTalkMissed, !isInBackground else { return }
+        missing = Task { [weak self, board, missedPatience] in
+            await board?.untilOpponentMoveIsPlayed()
+            guard !Task.isCancelled else { return }
+            let now = ContinuousClock.now
+            self?.missedTalkTime = now..<now + missedPatience
+            try? await Task.sleep(for: missedPatience)
+            if !Task.isCancelled { self?.closeTalk() }
+        }
     }
 
     public func closeTalk() {
+        let looksBack = talk?.looksBack == true
         coach?.close(in: game)
+        offerMissedTalk()
+        if looksBack {
+            board?.lookBack(false)
+            updateClock()
+        }
         if phase == .coachInterrupts { letOpponentMove() }
     }
+
+    public func closeRemark() { coach?.closeRemark() }
 
     /// Nach jeder Änderung der Einstellung aufrufen: Wer den Live-Coach ausschaltet, will auch die Meldung von eben nicht mehr sehen.
     /// Ein Tipp bleibt stehen, um den hat man gebeten.
@@ -437,6 +494,7 @@ public final class GameSession: Identifiable {
         advance(since: before)
         // Zuletzt, denn zu zweit kann das Brett hier schon den nächsten Zug melden.
         board?.update(game, playerSide: boardSide)
+        offerMissedTalk()
     }
 
     private func advance(since before: ChessGame? = nil) {

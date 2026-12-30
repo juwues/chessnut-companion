@@ -181,13 +181,17 @@ private actor ScriptedOpponent: MoveProvider {
         }
     }
 
+    /// Wer nicht aufbauen will, trennt das Brett. Danach leuchtet dort nichts mehr.
     @Test func setupCanBeSkipped() async throws {
-        let (_, hub) = await connected(.empty)
+        let (board, hub) = await connected(.empty)
         let session = try session(ScriptedOpponent([]), moves: Self.moves + ["b8c6"], board: hub)
         session.start()
         #expect(!session.play(ChessMove(uci: "f1c4")!))
-        session.finishSetup()
-        #expect(session.phase == .playerToMove)
+        await eventually("leuchtet") { !board.leds.squares.isEmpty }
+        hub.disconnect()
+        await eventually("weiter") { session.phase == .playerToMove }
+        await eventually("dunkel") { board.leds == .off }
+        #expect(hub.litSquares.isEmpty && !hub.isSettingUp)
         #expect(session.play(ChessMove(uci: "f1c4")!))
         session.pause()
     }
@@ -205,8 +209,8 @@ private actor ScriptedOpponent: MoveProvider {
 
     @Test func instructions() throws {
         let game = try ChessGame(moves: Self.moves.map { ChessMove(uci: $0)! })
-        #expect(BoardGuide.setupText(for: .inSync, on: .empty, game: game) == "Stell die gezeigte Stellung auf, noch 32 Felder")
-        #expect(BoardGuide.setupText(for: .inSync, on: .start, game: game) == "Stell die gezeigte Stellung auf, noch 6 Felder")
+        #expect(BoardGuide.setupText(for: .inSync, on: .empty, game: game) == "Stell das Brett auf, noch 32 Felder")
+        #expect(BoardGuide.setupText(for: .inSync, on: .start, game: game) == "Stell das Brett auf, noch 6 Felder")
         #expect(BoardGuide.setupText(for: .inSync, on: nil, game: game) == "Stell die gezeigte Stellung auf")
         var almost = game.placement
         almost[Square("e4")!] = nil

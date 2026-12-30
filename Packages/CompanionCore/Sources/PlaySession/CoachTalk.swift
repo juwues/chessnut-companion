@@ -34,6 +34,8 @@ public struct CoachTalk: Equatable, Sendable {
     /// Kurzfassung, solange die Meldung zugeklappt ist.
     public let teaser: String?
     public internal(set) var isOpen: Bool
+    /// Erst nach dem Zug des Gegners geöffnet. Das Brett zeigt solange die Stellung davor.
+    public internal(set) var looksBack = false
     public internal(set) var turns: [Turn] = []
     public var messages: [CoachMessage] { turns.map(\.message) }
     /// Was jetzt zur Wahl steht, höchstens zwei. Nach einem Tipp nur der Zweifel an seinem Zug.
@@ -83,7 +85,7 @@ public struct TalkPage: Equatable, Sendable {
 }
 
 /// Was der Coach nach dem Gespräch noch sagt: die Bestätigung des neuen Zugs und ein Satz nach dem Gegenzug.
-/// Hält die Partie nicht an und verschwindet mit dem nächsten Zug des Spielers.
+/// Hält die Partie nicht an und verschwindet mit dem nächsten Zug des Spielers oder wenn er sie schließt.
 public struct CoachRemark: Equatable, Sendable {
     public let side: Side
     public internal(set) var messages: [CoachMessage]

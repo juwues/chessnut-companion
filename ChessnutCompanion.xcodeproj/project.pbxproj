@@ -372,7 +372,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Die App liest über Bluetooth die Stellung deines Chessnut Go und steuert seine LEDs.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "So sieht die App deine Züge auf deinem Bluetooth-Schachbrett und zeigt dir dort die des Gegners. In der App spielen kannst du auch ohne.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -396,7 +396,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_NAME)";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Die App liest über Bluetooth die Stellung deines Chessnut Go und steuert seine LEDs.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "So sieht die App deine Züge auf deinem Bluetooth-Schachbrett und zeigt dir dort die des Gegners. In der App spielen kannst du auch ohne.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
