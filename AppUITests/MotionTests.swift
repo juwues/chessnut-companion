@@ -67,7 +67,7 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, sagt etwas zum neuen Zug, gibt einen Tipp bis zur Lösung, Brett hin und zurück drehen, aufgeben, Revanche.
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, sagt etwas zum neuen Zug, Brett hin und zurück drehen, aufgeben, Revanche.
     func testGameMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")
         button(app, "Weiterspielen").tap()
@@ -91,11 +91,6 @@ final class MotionTests: UITestCase {
         button(app, "Tipp").tap()
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 30))
         sleep(2)
-        // Mit der Lösung wird es zu lang, die älteren Nachrichten weichen.
-        for step in ["Mehr verraten", "Zug zeigen"] {
-            button(app, step).tap()
-            sleep(2)
-        }
         button(app, "Schließen").tap()
         sleep(2)
         for _ in 0..<2 {
