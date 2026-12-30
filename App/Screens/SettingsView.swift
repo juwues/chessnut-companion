@@ -17,7 +17,7 @@ struct SettingsView: View {
                         // Ohne Brett steht hier nichts: „Nicht verbunden“ passt auf kleinen iPhones nicht daneben.
                         if model.hub.state.isConnected { ConnectedLabel("Verbunden") }
                     } label: {
-                        SettingsLabel("Physisches Brett", icon: Image(.physicalBoard))
+                        SettingsLabel("Bluetooth-Schachbrett", icon: Image(.physicalBoard))
                     }
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
@@ -29,7 +29,7 @@ struct SettingsView: View {
                 Picker(selection: $settings.readAloud) {
                     ForEach(ReadAloud.all.choices, id: \.self) { Text($0.title()).tag($0) }
                 } label: { SettingsLabel("Ansagen", symbol: "speaker.wave.2") }
-                SettingsToggle(title: "Klänge", detail: "Zu Zügen, gelösten Aufgaben und zum Sieg", symbol: "music.note", isOn: $settings.playsSounds)
+                SettingsToggle(title: "Klänge", detail: "Zu Zügen, Hinweisen, Aufgaben und Siegen", symbol: "music.note", isOn: $settings.playsSounds)
             } footer: {
                 SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise von Jess, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
             }
@@ -60,12 +60,12 @@ struct PlatformSettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 16) {
                     if let name = model.lichess.name {
-                        SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)", symbol: ChessPlatform.lichess.symbol) {
+                        SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)", icon: Image(ChessPlatform.lichess.icon)) {
                             Button("Abmelden") { model.lichess.signOut() }.accessibilityLabel("Bei Lichess abmelden")
                         }
                         SettingsToggle(title: "Beendete Partien dort speichern", symbol: "square.and.arrow.up", isOn: $settings.uploadsToLichess)
                     } else {
-                        SettingsEntry(title: "Lichess", detail: Explanation.lichess, symbol: ChessPlatform.lichess.symbol) {
+                        SettingsEntry(title: "Lichess", detail: Explanation.lichess, icon: Image(ChessPlatform.lichess.icon)) {
                             Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Anmelden") { model.signInToLichess() }
                                 .accessibilityLabel(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden")
                                 .waiting(model.lichess.isSigningIn)
@@ -74,14 +74,16 @@ struct PlatformSettingsView: View {
                     if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
                 }
                 if let name = model.chessCom.name {
-                    SettingsEntry(title: "Chess.com", detail: "Verbunden als \(name)", symbol: ChessPlatform.chessCom.symbol) {
+                    SettingsEntry(title: "Chess.com", detail: "Verbunden als \(name)", icon: Image(ChessPlatform.chessCom.icon)) {
                         Button("Trennen") { model.chessCom.disconnect() }.accessibilityLabel("Chess.com trennen")
                     }
                 } else {
-                    SettingsEntry(title: "Chess.com", detail: Explanation.chessCom, symbol: ChessPlatform.chessCom.symbol) {
+                    SettingsEntry(title: "Chess.com", detail: Explanation.chessCom, icon: Image(ChessPlatform.chessCom.icon)) {
                         Button("Verbinden") { model.showGames(from: .chessCom) }.accessibilityLabel("Chess.com verbinden")
                     }
                 }
+            } footer: {
+                SettingsNote("Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com.")
             }
         }
     }
@@ -94,7 +96,7 @@ struct BoardSettingsView: View {
     var body: some View {
         @Bindable var settings = model.settings
         let live = model.hub.state.isConnected ? model.hub.livePlacement : nil
-        SettingsPage(title: "Physisches Brett") {
+        SettingsPage(title: "Bluetooth-Schachbrett") {
             // Wie im Fenster, das es sucht: Farbe hat es erst verbunden, dann steht darauf, was wirklich darauf steht.
             TableBoard(placement: live ?? .start)
                 .saturation(live == nil ? 0 : 1)
@@ -156,13 +158,14 @@ struct OpponentSettingsView: View {
             }
 
             Section {
+                ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0) }
                 let ready = MaiaModel.allCases.filter { model.library.state($0) == .ready }
+                // Unter den Modellen, damit sie nicht wegrücken, sobald eines fertig geladen ist.
                 if ready.count > 1 {
                     Picker("Modell für neue Partien", selection: $settings.opponentChoice.maiaModel) {
                         ForEach(ready, id: \.self) { Text($0.title).tag($0) }
                     }
                 }
-                ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0, showsSize: true) }
             } header: { SettingsHeader("Maia-Modelle") } footer: {
                 SettingsNote("Bei Maia 3 entspricht die Elo-Zahl der Wertung auf Lichess.")
             }
@@ -424,15 +427,26 @@ private struct SettingsChoice<Value: Hashable>: View {
 struct SettingsEntry<Action: View>: View {
     var title: String
     var detail: String?
-    var symbol: String?
-    @ViewBuilder var action: Action
+    var icon: Image?
+    var action: Action
 
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(title: String, detail: String? = nil, icon: Image? = nil, @ViewBuilder action: () -> Action) {
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+        self.action = action()
+    }
+
+    init(title: String, detail: String? = nil, symbol: String, @ViewBuilder action: () -> Action) {
+        self.init(title: title, detail: detail, icon: Image(systemName: symbol), action: action)
+    }
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            SettingsLabel(title, detail: detail, symbol: symbol).frame(maxWidth: .infinity, alignment: .leading)
+            SettingsLabel(title, detail: detail, icon: icon).frame(maxWidth: .infinity, alignment: .leading)
             action.buttonStyle(.compact).fixedSize()
         }
     }
@@ -465,26 +479,40 @@ struct BoardTestButton: View {
 /// Ein Maia-Modell mit Laden, Fortschritt und Löschen.
 struct ModelRow: View {
     var item: MaiaModel
-    var showsSize = false
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var state: ModelLibrary.State { model.library.state(item) }
+    private var progress: Double? { if case .loading(let progress) = state { progress } else { nil } }
+
+    /// Was über das Laden zu sagen ist. Ist das Modell da, nichts mehr.
+    private var note: String? {
+        switch state {
+        case .ready: nil
+        case .failed: "Laden hat nicht geklappt. Versuch es noch einmal."
+        case .missing, .loading: item.sizeText
+        }
+    }
 
     var body: some View {
-        HStack(spacing: 12) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                 Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-                if showsSize, model.library.state(item) != .ready { Text(item.sizeText).font(.subheadline).foregroundStyle(Color.inkMuted) }
+                if let note { Text(note).font(.subheadline).foregroundStyle(Color.inkMuted) }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            switch model.library.state(item) {
-            case .ready where item == .small: EmptyView()
-            case .ready: Button("Löschen") { model.deleteModel(item) }
-            case .loading(let progress):
-                Button("\(Int(progress * 100)) %") { model.library.cancel(item) }.monospacedDigit().accessibilityHint("Bricht den Download ab")
-            case .missing: Button("Laden") { model.library.download(item) }
-            case .failed: Button("Erneut laden") { model.library.download(item) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if state != .ready {
+                DownloadButton(name: "Modell \(item.title)", title: state == .failed ? "Erneut laden" : "Laden", progress: progress) {
+                    model.library.download(item)
+                } cancel: {
+                    model.library.cancel(item)
+                }
+            } else if item != .small {
+                Button("Löschen") { model.deleteModel(item) }.accessibilityLabel("Modell \(item.title) löschen")
             }
         }
         .buttonStyle(.compact)

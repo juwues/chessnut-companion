@@ -1,6 +1,6 @@
 /// Was sich nicht von selbst erschließt und deshalb beim ersten Mal eine Karte erklärt (P22).
 public enum Explainer: String, Codable, Hashable, Sendable, CaseIterable {
-    /// Gegen den Computer am physischen Brett: ihn nachziehen und einen Zug zurücknehmen.
+    /// Gegen den Computer am Bluetooth-Schachbrett: ihn nachziehen und einen Zug zurücknehmen.
     case board
     /// Quer gelegt wird das Gerät zur Schachuhr.
     case clock
