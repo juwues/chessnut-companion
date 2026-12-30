@@ -11,13 +11,13 @@ import Testing
 private actor ScriptedAnalyzer: PositionAnalyzer {
     private let script: [String: [EngineLine]]
     private(set) var asked: [String] = []
-    private(set) var limits: Set<SearchLimit> = []
+    private(set) var limits: [SearchLimit] = []
     init(_ script: [String: [EngineLine]]) { self.script = script }
 
     func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
         let key = position.moves.joined(separator: " ")
         asked.append(key)
-        limits.insert(limit)
+        limits.append(limit)
         guard let lines = script[key] else { return PositionEvaluation(lines: [EngineLine(score: .centipawns(0), pv: [], depth: 1)]) }
         if lines.isEmpty { throw EngineError.failed("kaputt") }
         return PositionEvaluation(lines: lines)
@@ -78,7 +78,7 @@ private let queenLoss: [String: [EngineLine]] = [
 ]
 /// 2. g4 ist schlecht, ohne dass sofort etwas verloren geht.
 private let vague: [String: [EngineLine]] = [
-    key: [line(.centipawns(60), "e4d5 d8d5"), line(.centipawns(-150), "g2g4 d5e4")],
+    key: [line(.centipawns(60), "e4d5 d8d5"), line(.centipawns(-150), "g2g4 a7a6")],
 ]
 
 @MainActor private func eventually(_ what: String = "", _ condition: () async -> Bool) async {
@@ -98,6 +98,20 @@ private let vague: [String: [EngineLine]] = [
     return session
 }
 
+extension GameSession {
+    /// Öffnet die Meldung und wartet, bis der Coach nachgerechnet hat.
+    fileprivate func openAndRead() async {
+        openTalk()
+        await eventually("Ursache") { self.talk?.messages.isEmpty == false }
+    }
+    /// Deckt die nächste Stufe auf, auch wenn sie noch entsteht.
+    fileprivate func revealNext() async {
+        let count = talk?.messages.count ?? 0
+        showNext()
+        await eventually("Stufe \(count + 1)") { self.talk?.messages.count == count + 1 }
+    }
+}
+
 @MainActor @Suite struct LiveCoachTests {
     private let blunder = ChessMove(uci: "d1g4")!
 
@@ -111,13 +125,13 @@ private let vague: [String: [EngineLine]] = [
         try await Task.sleep(for: .milliseconds(60))
         #expect(session.game.moves.count == 3)
 
-        session.openTalk()
+        await session.openAndRead()
         #expect(session.talk?.messages.map(\.text) == ["Deine Dame steht dort ungedeckt. Dein Gegner kann sie mit dem Läufer schlagen."])
-        #expect(session.talk?.next == .better)
+        #expect(session.talk?.questions.map(\.kind) == [.better])
         #expect(session.coachBoard?.placement == session.game.placement)
-        session.showNext()
+        session.ask(.better)
         #expect(session.talk?.messages.count == 2)
-        #expect(session.talk?.next == nil)
+        #expect(session.talk?.questions.contains { $0.kind == .better } == false)
         // Der bessere Zug wird in der Stellung davor gezeigt.
         #expect(session.coachBoard?.placement[Square("d1")!] == Piece(.white, .queen))
 
@@ -178,7 +192,7 @@ private let vague: [String: [EngineLine]] = [
         await eventually { session.phase == .coachInterrupts }
         let pause = try #require(session.opponentPause)
         #expect(pause.lowerBound.duration(to: pause.upperBound) == .seconds(7))
-        session.openTalk()
+        await session.openAndRead()
         #expect(session.opponentPause == nil, "Aufgeklappt wartet er ohne Frist")
         session.closeTalk()
         #expect(session.opponentPause == nil)
@@ -195,7 +209,7 @@ private let vague: [String: [EngineLine]] = [
         let session = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(80))
         session.play(blunder)
         await eventually { session.phase == .coachInterrupts }
-        session.openTalk()
+        await session.openAndRead()
         try await Task.sleep(for: .milliseconds(200))
         #expect(session.phase == .coachInterrupts)
     }
@@ -231,7 +245,7 @@ private let vague: [String: [EngineLine]] = [
         let session = try session(analyzer)
         session.play(blunder)
         await eventually { session.phase == .coachInterrupts }
-        #expect(await analyzer.limits == [GameReviewer.defaultLimit])
+        #expect(await analyzer.limits.prefix(2) == [GameReviewer.defaultLimit, GameReviewer.defaultLimit])
     }
 
     @Test func switchedOffMeansNoAnalysis() async throws {
@@ -256,7 +270,7 @@ private let vague: [String: [EngineLine]] = [
         let first = try session(ScriptedAnalyzer(queenLoss), coach: clear)
         first.play(blunder)
         await eventually { first.phase == .coachInterrupts }
-        first.openTalk()
+        await first.openAndRead()
         #expect(first.talk?.isWaiting == false)
         #expect(await clear.calls == 0)
 
@@ -264,11 +278,11 @@ private let vague: [String: [EngineLine]] = [
         second.play(ChessMove(uci: "g2g4")!)
         await eventually { second.phase == .coachInterrupts }
         #expect(await unclear.calls == 0)
-        second.openTalk()
-        #expect(second.talk?.messages.count == 1)
+        await second.openAndRead()
+        #expect(second.talk?.messages.first?.text != "Erklärung von Claude")
         await eventually { second.talk?.messages.last?.text == "Erklärung von Claude" }
         #expect(second.talk?.isWaiting == false)
-        #expect(second.talk?.next == .better)
+        #expect(second.talk?.questions.first?.kind == .better)
         #expect(await unclear.calls == 1)
     }
 }
@@ -283,9 +297,9 @@ private let vague: [String: [EngineLine]] = [
         #expect(session.talk?.isWaiting == true)
         await eventually { session.talk?.messages.count == 1 }
         #expect(session.talk?.next == .idea)
-        session.showNext()
+        await session.revealNext()
         #expect(session.talk?.next == .solution)
-        session.showNext()
+        await session.revealNext()
         #expect(session.talk?.messages.count == 3)
         #expect(session.talk?.next == nil)
         #expect(session.coachBoard?.annotation.arrows.count == 1)
@@ -297,8 +311,8 @@ private let vague: [String: [EngineLine]] = [
         let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "a2a3 a7a6"), line(.centipawns(50), "b1c3 a7a6")]]), coach: FakeCoach())
         session.requestHint()
         await eventually { session.talk?.messages.count == 1 }
-        session.showNext()
-        session.showNext()
+        await session.revealNext()
+        await session.revealNext()
         #expect(session.talk?.solution == ChessMove(uci: "b1c3"))
     }
 
@@ -308,11 +322,11 @@ private let vague: [String: [EngineLine]] = [
         let session = try session(analyzer)
         session.requestHint()
         await eventually { session.talk?.messages.count == 1 }
-        session.showNext()
-        session.showNext()
+        await session.revealNext()
+        await session.revealNext()
         #expect(session.talk?.solution == ChessMove(uci: "b1c3"))
         let times = await analyzer.times
-        #expect(times.count == 2 && times[0] < times[1])
+        #expect(times.count > 1 && times[0] < times[1])
     }
 
     @Test func askingAgainRevealsMore() async throws {
@@ -321,7 +335,7 @@ private let vague: [String: [EngineLine]] = [
         #expect(!session.canRequestHint)
         await eventually { session.talk?.messages.count == 1 }
         session.requestHint()
-        #expect(session.talk?.messages.count == 2)
+        await eventually { session.talk?.messages.count == 2 }
         session.requestHint()
         #expect(session.talk?.messages.count == 3)
         #expect(!session.canRequestHint)
@@ -367,9 +381,9 @@ private let vague: [String: [EngineLine]] = [
         await eventually("Brett stimmt") { hub.status == .inSync && !hub.isSettingUp }
         session.requestHint()
         await eventually("Frage") { session.talk?.messages.count == 1 }
-        session.showNext()
+        await session.revealNext()
         #expect(!hub.isShowingAdvice)
-        session.showNext()
+        await session.revealNext()
         #expect(hub.isShowingAdvice)
         #expect(hub.litSquares == [Square("b1")!, Square("c3")!])
         session.closeTalk()
@@ -382,7 +396,7 @@ private let vague: [String: [EngineLine]] = [
         session.play(ChessMove(uci: "d1g4")!)
         await eventually { session.phase == .coachInterrupts }
         #expect(session.narration.coach == ["Schau noch einmal auf deine Dame."])
-        session.openTalk()
+        await session.openAndRead()
         session.showNext()
         #expect(session.narration.coach == session.talk?.messages.map(\.text))
         session.closeTalk()

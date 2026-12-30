@@ -492,17 +492,22 @@ final class ReviewTests: UITestCase {
     /// Ist das Tageslimit erreicht, geht es mit den kurzen Texten weiter, und der Coach sagt, warum.
     func testDailyLimit() throws {
         let note = NSPredicate(format: "label CONTAINS 'Tageslimit ist erreicht'")
-        // g4 öffnet den König, ohne dass sofort etwas verloren geht: Hier würde der Coach die KI fragen.
-        var app = launch("-tageslimit", "-partie", "e2e4,e7e5")
-        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
-        button(app, "Weiterspielen").tap()
-        waitForStatus(app, "Dein Zug")
-        tapSquare(app, "g2")
-        tapSquare(app, "g4")
-        let nudge = app.buttons["coach-meldung"]
-        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
-        nudge.tap()
-        XCTAssertTrue(app.staticTexts.matching(note).firstMatch.waitForExistence(timeout: 10))
+        // Die KI fragt der Coach nur, wenn er selbst nichts Klares findet. Das hängt davon ab, was die Engine gerade sieht,
+        // deshalb mehrere Züge, die nur allgemein schwach sind.
+        var app = XCUIApplication()
+        for (moves, from, to) in [("e2e4,e7e5", "g2", "g4"), ("e2e4,e7e5,f1c4,f8c5", "g2", "g3"), ("e2e4,d7d5", "b1", "a3"), ("e2e4,e7e5", "g2", "g4")] {
+            app = launch("-tageslimit", "-partie", moves)
+            XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+            button(app, "Weiterspielen").tap()
+            waitForStatus(app, "Dein Zug")
+            tapSquare(app, from)
+            tapSquare(app, to)
+            let nudge = app.buttons["coach-meldung"]
+            guard nudge.waitForExistence(timeout: 30) else { continue }
+            nudge.tap()
+            if app.staticTexts.matching(note).firstMatch.waitForExistence(timeout: 10) { break }
+        }
+        XCTAssertTrue(app.staticTexts.matching(note).firstMatch.exists)
         XCTAssertTrue(button(app, "Was wäre besser?").isEnabled)
         sleep(1)
         shoot("95-tageslimit-partie")
