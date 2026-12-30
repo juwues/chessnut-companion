@@ -50,7 +50,7 @@ spacing:
 
 # Gestaltung
 
-Die Regeln für jeden Bildschirm, kurz genug, um sie ganz zu lesen. Für wen die App ist und welchen Charakter sie hat, steht in [PRODUCT.md](../PRODUCT.md), Bausteine, Bewegungen und Bildschirme im Einzelnen in [UI.md](UI.md).
+Die Regeln für jeden Bildschirm, kurz genug, um sie ganz zu lesen. Zielgruppe und Charakter stehen in [PRODUCT.md](../PRODUCT.md), Bausteine, Bewegungen und Bildschirme im Einzelnen in [UI.md](UI.md).
 
 ## Overview
 
@@ -109,7 +109,7 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 
 Erst in der Galerie nachsehen (`-demo -galerie`), dann bauen. Welcher Baustein wofür da ist, steht in [UI.md](UI.md#bausteine).
 
-Das App-Icon ist `App/AppIcon.icon` (Icon Composer): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als heller Strich gegen das Brett. Nur Einstellungen verwenden, die auch Icon Composer 1 kennt, sonst baut Xcode 26 die App nicht.
+Das App-Icon ist `App/AppIcon.icon` (Icon Composer): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als Strich vor dem Brett. Nur Einstellungen aus Icon Composer 1 verwenden, sonst baut Xcode 26 die App nicht.
 
 ## Do's and Don'ts
 
