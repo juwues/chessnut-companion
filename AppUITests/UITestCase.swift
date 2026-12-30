@@ -84,9 +84,9 @@ class UITestCase: XCTestCase {
     }
 
     /// Rollt nach oben, bis das Element ganz zu sehen ist. Ganz unten gehört der Rand dem System: Dort gilt ein Element, das nur
-    /// ein Stück hervorschaut, schon als antippbar, der Tipp ginge aber ins Leere.
-    func reveal(_ element: XCUIElement, in app: XCUIApplication, swipes: Int = 4, velocity: XCUIGestureVelocity = .default) {
-        for _ in 0..<swipes where !element.exists || !element.isHittable || element.frame.maxY > app.frame.maxY - 40 {
+    /// ein Stück hervorschaut, schon als antippbar, der Tipp ginge aber ins Leere. Ebenso unter festen Tasten, `bar` ist die oberste davon.
+    func reveal(_ element: XCUIElement, in app: XCUIApplication, above bar: XCUIElement? = nil, swipes: Int = 4, velocity: XCUIGestureVelocity = .default) {
+        for _ in 0..<swipes where !element.exists || !element.isHittable || element.frame.maxY > (bar?.frame.minY ?? app.frame.maxY - 40) {
             app.swipeUp(velocity: velocity)
         }
     }

@@ -92,7 +92,7 @@ public final class GameSession: Identifiable {
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
-    /// `remote`: Verbindung zum Gegner am anderen Gerät. Computerhilfe gibt es dort nicht, deshalb bleiben `analyzer` und `coach` dann ungenutzt.
+    /// `remote`: Verbindung zum Gegner am anderen Gerät. Wo Computerhilfe nicht erlaubt ist, bleiben `analyzer` und `coach` ungenutzt.
     /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false }, board: BoardHub? = nil,
@@ -104,13 +104,14 @@ public final class GameSession: Identifiable {
         clock = record.clock ?? GameClock()
         self.opponent = opponent
         self.remote = remote
-        self.coach = record.mode.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience) } : nil
+        self.coach = record.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience) } : nil
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
         self.board = board
         self.thinkTime = thinkTime
         self.onChange = onChange
         self.coach?.onAdvice = { [weak board] in board?.advise($0) }
+        self.coach?.onHelp = { [weak self] in self?.count($0, $1) }
     }
 
     private var mode: GameMode { record.mode }
@@ -174,7 +175,12 @@ public final class GameSession: Identifiable {
         return true
     }
 
+    /// Am anderen Gerät muss der Gegner erst zustimmen.
     public func takeBack() {
+        if let remote {
+            coach?.end()
+            return remote.ask(for: .takeback)
+        }
         checkTime()
         guard canTakeBack else { return }
         thinking?.cancel()
@@ -244,6 +250,8 @@ public final class GameSession: Identifiable {
         game.undo(old.count - common)
         for move in new.dropFirst(common) { guard (try? game.play(move)) != nil else { break } }
         game.settle(snapshot.outcome(game))
+        // Zurückgenommen oder zu Ende: Worüber der Coach gerade spricht, gibt es nicht mehr.
+        if common < old.count || game.isOver { coach?.end() }
         if let clock = snapshot.clock { self.clock = clock }
         if snapshot.isAborted {
             phase = .aborted
@@ -325,7 +333,28 @@ public final class GameSession: Identifiable {
     // MARK: - Coach
 
     /// Steht die Lösung schon da, gibt es nichts mehr zu verraten.
-    public var canRequestHint: Bool { phase == .playerToMove && (talk?.kind != .hint || talk?.next != nil) }
+    public var canRequestHint: Bool {
+        guard phase == .playerToMove else { return false }
+        if talk?.kind == .hint { return talk?.next != nil }
+        return hintsLeft != 0 || record.helpUse?.contains(HelpUse(kind: .hint, side: game.sideToMove, fen: game.fen)) == true
+    }
+
+    /// Was von der Höchstzahl noch übrig ist, `nil` ohne eine. Zu zweit an einem Gerät gilt es für den, der am Zug ist.
+    public var hintsLeft: Int? { helpLeft(.hint, for: isTwoPlayer ? game.sideToMove : playerSide) }
+    /// Ebenso für Meldungen des Live-Coachs.
+    public func messagesLeft(for side: Side) -> Int? { helpLeft(.message, for: side) }
+
+    private func helpLeft(_ kind: HelpUse.Kind, for side: Side) -> Int? {
+        record.helpLimit.map { limit in max(0, limit - (record.helpUse ?? []).count { $0.kind == kind && $0.side == side }) }
+    }
+
+    private func count(_ talk: CoachTalk, _ game: ChessGame) {
+        guard record.helpLimit != nil else { return }
+        let use = HelpUse(kind: talk.kind == .hint ? .hint : .message, side: talk.side, fen: game.fen)
+        change { $0.helpUse = ($0.helpUse ?? []).union([use]) }
+    }
+
+    private func isCoached(_ side: Side) -> Bool { isLiveCoachOn(record, side) && messagesLeft(for: side) != 0 }
 
     /// Noch einmal gefragt, verrät der Coach mehr, statt dieselbe Frage zu wiederholen.
     public func requestHint() {
@@ -407,19 +436,19 @@ public final class GameSession: Identifiable {
         guard !record.isHuman(game.sideToMove) else {
             phase = .playerToMove
             // Während der Spieler überlegt, entsteht die Grundlage für Live-Coach und Tipp.
-            if isLiveCoachOn(record, game.sideToMove) { coach?.prepare(game) }
-            // Zu zweit hält der Coach niemanden auf.
-            if let before, isLiveCoachOn(record, before.sideToMove) {
-                coach?.comment(from: before, to: game) { [weak self] in self.map { $0.isLiveCoachOn($0.record, before.sideToMove) } ?? false }
-            }
+            if isCoached(game.sideToMove) { coach?.prepare(game) }
+            comment(since: before)
             return
         }
         phase = .opponentThinking
         // Am anderen Gerät zieht ein Mensch, sein Zug kommt über die Verbindung.
-        guard mode == .computer else { return }
+        guard mode == .computer else {
+            comment(since: before)
+            return
+        }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
-        guard let before, isLiveCoachOn(record, before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
+        guard let before, isCoached(before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
         thinking = Task { [weak self, coach, game] in
             let mistake = await coach?.findMistake(from: before, to: game)
             guard !Task.isCancelled, let self else { return }
@@ -430,6 +459,12 @@ public final class GameSession: Identifiable {
                 self.letOpponentMove(notBefore: earliest)
             }
         }
+    }
+
+    /// Zwischen zwei Menschen hält der Live-Coach niemanden auf, an einem Gerät wie an zweien.
+    private func comment(since before: ChessGame?) {
+        guard let before, isCoached(before.sideToMove) else { return }
+        coach?.comment(from: before, to: game) { [weak self] in self?.isCoached(before.sideToMove) ?? false }
     }
 
     private func letOpponentMove(notBefore earliest: ContinuousClock.Instant = .now) {

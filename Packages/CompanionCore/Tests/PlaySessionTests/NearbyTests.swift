@@ -1,3 +1,4 @@
+import Analysis
 import BoardLink
 import ChessDomain
 import EngineKit
@@ -9,6 +10,18 @@ private struct NoEngine: MoveProvider {
     func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove { throw EngineError.noLegalMove }
 }
 
+/// 2. Dg4 verliert die Dame, alles andere ist ausgeglichen.
+private struct QueenAnalyzer: PositionAnalyzer {
+    func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
+        let line = switch position.moves {
+        case ["e2e4", "d7d5"]: EngineLine(score: .centipawns(60), pv: ["e4d5"], depth: 10)
+        case ["e2e4", "d7d5", "d1g4"]: EngineLine(score: .centipawns(900), pv: ["c8g4", "f2f3"], depth: 10)
+        default: EngineLine(score: .centipawns(0), pv: [], depth: 10)
+        }
+        return PositionEvaluation(lines: [line])
+    }
+}
+
 /// Ein iPhone mit seiner Seite der Partie.
 @MainActor private final class Phone {
     let play: NearbyPlay
@@ -16,10 +29,10 @@ private struct NoEngine: MoveProvider {
     private(set) var saved: GameRecord?
     private(set) var next: NearbyInvitation?
 
-    init(_ record: GameRecord, name: String, link: SimulatedNearbyLink, board: BoardHub? = nil, heartbeat: Duration = .seconds(60)) throws {
+    init(_ record: GameRecord, name: String, link: SimulatedNearbyLink, board: BoardHub? = nil, usesLiveCoach: Bool = true, heartbeat: Duration = .seconds(60)) throws {
         play = try NearbyPlay(record.nearby!, moves: record.moves, ownName: name, link: link, heartbeat: heartbeat)
         var save: (GameRecord) -> Void = { _ in }
-        session = try GameSession(record: record, opponent: NoEngine(), board: board, remote: play) { save($0.record) }
+        session = try GameSession(record: record, opponent: NoEngine(), analyzer: QueenAnalyzer(), isLiveCoachOn: { _, _ in usesLiveCoach }, board: board, remote: play) { save($0.record) }
         save = { [weak self] in self?.saved = $0 }
         play.onRematch = { [weak self] in self?.next = $0 }
         session.start()
@@ -31,16 +44,17 @@ private struct NoEngine: MoveProvider {
 
 /// Zwei iPhones, die sich jederzeit verlieren, wiederfinden und neu starten können. Das einladende spielt Weiß.
 @MainActor private final class Room {
-    let invitation = NearbyInvitation(hostSide: .white)
+    let invitation: NearbyInvitation
     private(set) var host: Phone
     private(set) var guest: Phone
     private(set) var hostLink: SimulatedNearbyLink
     private(set) var guestLink: SimulatedNearbyLink
 
     /// `heartbeat`: Nur wo es um Lebenszeichen geht kurz, sonst rissen sie auf einem ausgelasteten Rechner von selbst ab.
-    init(guestBoard: BoardHub? = nil, heartbeat: Duration = .seconds(60)) async throws {
+    init(help: CoachAudience = .nobody, limit: Int? = nil, usesLiveCoach: Bool = true, guestBoard: BoardHub? = nil, heartbeat: Duration = .seconds(60)) async throws {
+        invitation = NearbyInvitation(hostSide: .white, help: help, helpLimit: limit)
         (hostLink, guestLink) = SimulatedNearbyLink.pair()
-        host = try Phone(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: true, partnerName: "Anna")), name: "Julius", link: hostLink, heartbeat: heartbeat)
+        host = try Phone(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: true, partnerName: "Anna")), name: "Julius", link: hostLink, usesLiveCoach: usesLiveCoach, heartbeat: heartbeat)
         guest = try Phone(GameRecord(nearby: NearbyGame(invitation: invitation, isHost: false, partnerName: "Julius")), name: "Anna", link: guestLink, board: guestBoard, heartbeat: heartbeat)
         await connected()
     }
@@ -96,7 +110,7 @@ private struct NoEngine: MoveProvider {
         #expect(room.guest.session.soundMoment(isAtBoard: false, readsMoves: false).move == nil)
     }
 
-    /// An zwei iPhones sähe nur einer die Hilfe.
+    /// Hilfe gibt es nur, wenn der Einladende sie erlaubt.
     @Test func noHelpAndNoHandover() async throws {
         let room = try await Room()
         await room.play("e2e4 e7e5")
@@ -105,6 +119,150 @@ private struct NoEngine: MoveProvider {
         session.takeBack()
         session.agreeDraw()
         #expect(session.game.moves.count == 2 && !session.isEnded)
+    }
+
+    // MARK: - Coach und Tipps
+
+    /// Wer einlädt, legt fest, wer sie verwenden darf. Beide Geräte wissen es voneinander.
+    @Test(arguments: [(CoachAudience.nobody, false, false), (.both, true, true), (.own, true, false), (.partner, false, true)])
+    func hostDecidesWhoGetsHelp(help: CoachAudience, host: Bool, guest: Bool) async throws {
+        let room = try await Room(help: help)
+        #expect(room.host.session.hasCoach == host && room.guest.session.hasCoach == guest)
+        #expect(room.host.play.nearbyGame.help == help)
+        #expect(room.guest.play.nearbyGame.help.includes(.black, ownSide: .black) == guest)
+        #expect(room.guest.play.nearbyGame.help.includes(.white, ownSide: .black) == host)
+        await room.play("e2e4 e7e5")
+        room.host.session.requestHint()
+        #expect((room.host.session.talk?.kind == .hint) == host)
+        // Zurücknehmen und Übergeben hängen nicht daran.
+        #expect(!room.host.session.canTakeBack && !room.host.session.canHandOver)
+    }
+
+    /// Der Live-Coach meldet sich nur bei dem, der gezogen hat, und hält niemanden auf.
+    @Test func liveCoachSpeaksOnlyOnThePhoneOfTheMove() async throws {
+        let room = try await Room(help: .both)
+        await room.play("e2e4 d7d5 d1g4")
+        await eventually("Meldung") { room.host.session.talk?.kind == .mistake }
+        #expect(room.host.session.phase == .opponentThinking && room.host.session.opponentPause == nil)
+        #expect(room.guest.session.phase == .playerToMove && room.guest.session.talk == nil)
+        // Zieht der andere inzwischen, bleibt die Meldung stehen, bis hier jemand zieht oder sie schließt.
+        room.guest.move("c8g4")
+        await room.bothHave("e2e4 d7d5 d1g4 c8g4")
+        #expect(room.host.session.talk?.kind == .mistake)
+        room.host.move("f2f3")
+        #expect(room.host.session.talk == nil)
+    }
+
+    @Test func liveCoachCanBeOffWhileHintsStay() async throws {
+        let room = try await Room(help: .both, usesLiveCoach: false)
+        await room.play("e2e4 d7d5 d1g4")
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(room.host.session.talk == nil && room.host.session.hasCoach)
+    }
+
+    /// Auch nach einer Meldung des Coachs muss der andere zustimmen.
+    @Test func takingBackAfterTheCoachNeedsThePartner() async throws {
+        let room = try await Room(help: .own)
+        await room.play("e2e4 d7d5 d1g4")
+        await eventually("Meldung") { room.host.session.talk != nil }
+        room.host.session.takeBack()
+        #expect(room.host.session.talk == nil && room.host.moves.count == 3)
+        await eventually("Bitte") { room.guest.play.offer == .takeback && room.host.play.asked == .takeback }
+        room.guest.play.answer(true)
+        await room.bothHave("e2e4 d7d5")
+        #expect(room.host.session.phase == .playerToMove)
+    }
+
+    /// Nimmt der andere zurück oder gibt er auf, spricht der Coach nicht weiter über eine Stellung, die es nicht mehr gibt.
+    @Test func coachFallsSilentWhenTheGameChangesElsewhere() async throws {
+        let room = try await Room(help: .own)
+        await room.play("e2e4 d7d5")
+        room.host.session.requestHint()
+        #expect(room.host.session.talk?.kind == .hint)
+        room.guest.play.ask(for: .takeback)
+        await eventually("Bitte") { room.host.play.offer == .takeback }
+        room.host.play.answer(true)
+        #expect(room.host.session.talk == nil)
+        await room.bothHave("e2e4")
+        room.guest.move("d7d5")
+        await room.bothHave("e2e4 d7d5")
+        room.host.session.requestHint()
+        #expect(room.host.session.talk?.kind == .hint)
+        room.guest.session.resign()
+        await eventually("aufgegeben") { room.host.session.isEnded }
+        #expect(room.host.session.talk == nil)
+    }
+
+    /// Hilfe hängt am Menschen, nicht an der Farbe.
+    @Test func helpSurvivesRestartAndRematch() async throws {
+        let room = try await Room(help: .partner, limit: 3)
+        await room.play("e2e4 e7e5")
+        try room.restart()
+        await room.connected()
+        #expect(!room.host.session.hasCoach && room.guest.session.hasCoach)
+        room.guest.session.resign()
+        await eventually("zu Ende") { room.guest.session.isEnded && room.host.session.isEnded }
+        room.guest.play.ask(for: .rematch)
+        await eventually("Vorschlag") { room.host.play.offer == .rematch }
+        room.host.play.answer(true)
+        await eventually("Revanche") { room.guest.next != nil }
+        let next = try #require(room.guest.next)
+        #expect(next.hostSide == .black && next.help == .partner && next.helpLimit == 3)
+        #expect(NearbyGame(invitation: next, isHost: false, partnerName: nil).help == .own)
+    }
+
+    /// Je Stellung zählt ein Tipp einmal, egal wie viel er verrät und wie oft man nachsieht.
+    @Test func hintsRunOut() async throws {
+        let room = try await Room(help: .both, limit: 1)
+        await room.play("e2e4 e7e5")
+        func hint() async {
+            room.host.session.requestHint()
+            await eventually("Tipp") { room.host.session.talk?.messages.isEmpty == false }
+        }
+        #expect(room.host.session.hintsLeft == 1 && room.host.session.canRequestHint)
+        await hint()
+        #expect(room.host.session.hintsLeft == 0 && room.guest.session.hintsLeft == 1)
+        room.host.session.closeTalk()
+        #expect(room.host.session.canRequestHint)
+        await hint()
+        #expect(room.host.session.hintsLeft == 0)
+        room.host.move("g1f3")
+        await room.bothHave("e2e4 e7e5 g1f3")
+        room.guest.move("b8c6")
+        await room.bothHave("e2e4 e7e5 g1f3 b8c6")
+        #expect(!room.host.session.canRequestHint)
+        room.host.session.requestHint()
+        #expect(room.host.session.talk == nil)
+        // Auch ein Neustart gibt keine neuen.
+        try room.restart()
+        await room.connected()
+        #expect(room.host.session.hintsLeft == 0 && room.guest.session.hintsLeft == 1 && !room.host.session.canRequestHint)
+    }
+
+    /// Meldungen des Live-Coachs zählen getrennt von den Tipps, und Zurücknehmen gibt keine zurück.
+    @Test func coachMessagesRunOut() async throws {
+        let room = try await Room(help: .own, limit: 1)
+        await room.play("e2e4 d7d5 d1g4")
+        await eventually("Meldung") { room.host.session.talk?.kind == .mistake }
+        #expect(room.host.session.messagesLeft(for: .white) == 0 && room.host.session.hintsLeft == 1)
+        room.host.session.takeBack()
+        await eventually("Bitte") { room.guest.play.offer == .takeback }
+        room.guest.play.answer(true)
+        await room.bothHave("e2e4 d7d5")
+        // Nach dem Neustart weiß der Coach nicht mehr, wozu er schon etwas gesagt hat, die Zahl gilt trotzdem.
+        try room.restart()
+        await room.connected()
+        room.host.move("d1g4")
+        await room.bothHave("e2e4 d7d5 d1g4")
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(room.host.session.talk == nil && room.host.session.messagesLeft(for: .white) == 0)
+    }
+
+    @Test func withoutLimitNothingIsCounted() async throws {
+        let room = try await Room(help: .own)
+        await room.play("e2e4 d7d5 d1g4")
+        await eventually("Meldung") { room.host.session.talk != nil }
+        #expect(room.host.session.hintsLeft == nil && room.host.session.messagesLeft(for: .white) == nil && room.host.saved?.helpUse == nil)
     }
 
     @Test func checkmateEndsBothGames() async throws {
@@ -287,6 +445,10 @@ private struct NoEngine: MoveProvider {
         record.playOnOneDevice(ownName: "Anna")
         #expect(record.isTwoPlayer && record.isInterrupted && record.playerSide == .black)
         #expect(record.name(of: .white) == "Julius" && record.name(of: .black) == "Anna")
+        // Was vereinbart war, gilt auch an einem Gerät.
+        var limited = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white, help: .both, helpLimit: 2), isHost: true, partnerName: nil))
+        limited.playOnOneDevice(ownName: "")
+        #expect(limited.helpLimit == 2)
     }
 
     /// Doppelte, überholte und regelwidrige Nachrichten ändern nichts.
@@ -351,6 +513,26 @@ private struct NoEngine: MoveProvider {
         }
     }
 
+    /// Eine Fassung, die Hilfe noch nicht kennt, soll das sagen, statt ohne sie zu spielen. Ohne Hilfe versteht sie den Code weiter.
+    @Test func helpTravelsWithTheCode() throws {
+        #expect(NearbyInvitation(hostSide: .white).url.absoluteString.contains("v=1&"))
+        for help in CoachAudience.allCases where help != .nobody {
+            #expect(try NearbyInvitation(url: NearbyInvitation(hostSide: .white, help: help).url).helpLimit == nil)
+            let invitation = NearbyInvitation(hostSide: .white, help: help, helpLimit: 10), text = invitation.url.absoluteString
+            #expect(try NearbyInvitation(url: invitation.url) == invitation)
+            #expect(text.contains("v=2&") && text.count < 180)
+            #expect(throws: NearbyInvitation.Problem.notAnInvitation) { try NearbyInvitation(url: URL(string: text.replacing("h=\(help.rawValue)", with: "h=x"))!) }
+            #expect(throws: NearbyInvitation.Problem.notAnInvitation) { try NearbyInvitation(url: URL(string: text.replacing("m=10", with: "m=0"))!) }
+        }
+    }
+
+    /// Partien aus Fassungen, die Hilfe noch nicht kannten, gehen ohne sie weiter.
+    @Test func earlierGamesGoOnWithoutHelp() throws {
+        let invitation = NearbyInvitation(hostSide: .white), data = try JSONEncoder().encode(invitation)
+        #expect(try #require(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys.sorted() == ["hostSide", "id", "key"])
+        #expect(try JSONDecoder().decode(NearbyInvitation.self, from: data).help == .nobody)
+    }
+
     /// Auf dem einen Gerät die App aus TestFlight, auf dem anderen eine selbst gebaute mit eigener Kennung.
     @Test func codesOfOtherBuildsAreUnderstood() throws {
         let invitation = NearbyInvitation(hostSide: .white)
@@ -365,7 +547,7 @@ private struct NoEngine: MoveProvider {
                      good.replacing("k=", with: "k=x"), good.replacing("f=white", with: "f=rot")] {
             #expect(throws: NearbyInvitation.Problem.notAnInvitation) { try NearbyInvitation(url: URL(string: text)!) }
         }
-        #expect(throws: NearbyInvitation.Problem.differentVersion) { try NearbyInvitation(url: URL(string: good.replacing("v=1", with: "v=2"))!) }
+        #expect(throws: NearbyInvitation.Problem.differentVersion) { try NearbyInvitation(url: URL(string: good.replacing("v=1", with: "v=3"))!) }
     }
 
     @Test func recordRemembersThePartnerButNoKeyLeavesTheDevice() throws {

@@ -51,9 +51,10 @@ private struct QueenAnalyzer: PositionAnalyzer {
 }
 
 @MainActor private func session(_ computer: any MoveProvider = SleepyComputer(), opponent: OpponentConfig? = nil, side: Side = .white,
-                                moves: [String] = [], analyzer: (any PositionAnalyzer)? = nil, coached: @escaping @autoclosure @MainActor () -> CoachAudience = .nobody, board: BoardHub? = nil,
+                                moves: [String] = [], analyzer: (any PositionAnalyzer)? = nil, coached: @escaping @autoclosure @MainActor () -> CoachAudience = .nobody, limit: Int? = nil,
+                                board: BoardHub? = nil,
                                 onChange: @escaping @MainActor (GameRecord) -> Void = { _ in }) throws -> GameSession {
-    let record = GameRecord(opponent: opponent, playerSide: side, moves: moves.map { ChessMove(uci: $0)! })
+    let record = GameRecord(opponent: opponent, playerSide: side, moves: moves.map { ChessMove(uci: $0)! }, helpLimit: limit)
     let session = try GameSession(record: record, opponent: computer, analyzer: analyzer, isLiveCoachOn: { coached().includes($1, ownSide: $0.playerSide) }, board: board,
                                   thinkTime: .none, nudgePatience: .seconds(60), onChange: { onChange($0.record) })
     session.start()
@@ -174,6 +175,30 @@ private struct QueenAnalyzer: PositionAnalyzer {
             try await Task.sleep(for: .milliseconds(80))
             #expect(other.talk == nil)
         }
+    }
+
+    /// Zu zweit hat jeder seine eigenen Tipps, gezählt wird nach dem, der am Zug ist.
+    @Test func hintsRunOutForEachSide() async throws {
+        let session = try session(analyzer: QueenAnalyzer(), limit: 1)
+        #expect(session.hintsLeft == 1)
+        session.requestHint()
+        await eventually { session.talk?.messages.isEmpty == false }
+        #expect(session.hintsLeft == 0)
+        play(session, "e2e4")
+        #expect(session.hintsLeft == 1 && session.canRequestHint)
+        play(session, "e7e5")
+        #expect(session.hintsLeft == 0 && !session.canRequestHint)
+        // Übernimmt der Computer eine Seite, gilt für den anderen weiter, was vereinbart war.
+        session.letComputerTakeOver(.black, as: stockfish)
+        #expect(session.hintsLeft == 0 && !session.canRequestHint)
+        #expect(GameRecord(repeating: session.record).helpLimit == 1)
+    }
+
+    @Test func coachMessagesRunOutForEachSide() async throws {
+        let session = try session(moves: ["e2e4", "d7d5"], analyzer: QueenAnalyzer(), coached: .both, limit: 1)
+        play(session, "d1g4")
+        await eventually { session.talk != nil }
+        #expect(session.messagesLeft(for: .white) == 0 && session.messagesLeft(for: .black) == 1 && session.hintsLeft == 1)
     }
 
     /// Wer ihn nur für den anderen anlässt, schließt die eigene Meldung, auch eine, nach der noch gesucht wird.

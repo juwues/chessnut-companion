@@ -52,6 +52,21 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Jess groß und klein, jede Miene, beim Überlegen auch die Blicke, zuletzt ein Wechsel mitten im anderen.
+    func testCoachMotion() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-galerie", "-hell", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        let next = app.buttons["Nächste Miene"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20))
+        for pause: UInt32 in [2, 5, 2, 2, 2] {
+            next.tap()
+            sleep(pause)
+        }
+        next.doubleTap()
+        sleep(2)
+    }
+
     /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, Brett hin und zurück drehen, aufgeben, Revanche.
     func testGameMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")

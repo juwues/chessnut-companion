@@ -15,8 +15,7 @@ struct CoachPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let talk = session.talk {
-                // Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
-                CoachBubble(mood: mood(talk), title: session.isTwoPlayer ? "Für \(session.name(of: talk.side))" : nil) {
+                CoachBubble(mood: mood(talk), title: title(talk)) {
                     if talk.isOpen { conversation(talk).transition(.rearranged) } else { nudge(talk).transition(.rearranged) }
                 }
                 // Was darin neu ist, wandert so mit der Blase mit.
@@ -36,6 +35,14 @@ struct CoachPanel: View {
             // Wird vorgelesen, hört man es schon.
             if let teaser, !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }
         }
+    }
+
+    private func title(_ talk: CoachTalk) -> String? {
+        // Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
+        let reader = session.isTwoPlayer ? "Für \(session.name(of: talk.side))" : nil
+        let left = talk.kind == .mistake ? session.messagesLeft(for: talk.side).map(HelpText.messagesAfterThis) : nil
+        guard let reader, let left else { return reader ?? left.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
+        return "\(reader), \(left)"
     }
 
     private func mood(_ talk: CoachTalk) -> CoachMood {
@@ -114,6 +121,8 @@ struct CoachPanel: View {
             Button("Schließen") { session.closeTalk() }.buttonStyle(.quiet)
         case .mistake:
             Button("Zug zurücknehmen") { session.takeBack() }.buttonStyle(.compact)
+                // Am anderen Gerät muss der Gegner zustimmen, dafür braucht es ihn.
+                .disabled(session.remote.map { !$0.isConnected || $0.asked != nil } ?? false)
             Button("Weiter") { session.closeTalk() }.buttonStyle(.quiet)
         }
     }
