@@ -14,12 +14,13 @@ struct PressStyle: ButtonStyle {
 /// Die wichtigste Aktion, volle Breite. Höchstens eine je Bildschirm.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         configuration.label
             .font(.headline)
-            .wideLabel()
+            .wideLabel(height: controlSize == .small ? 48 : 56)
             .mainSurface(in: shape, isEnabled: isEnabled)
             .pressable(configuration.isPressed)
             .opaqueInBar(shape)
@@ -38,25 +39,6 @@ struct SecondaryButtonStyle: ButtonStyle {
             .tinted(configuration.role, in: shape, isEnabled: isEnabled)
             .pressable(configuration.isPressed)
             .opaqueInBar(shape)
-    }
-}
-
-/// Weitere Aktionen, die sich eine Reihe teilen. Niedriger und mit kleinerer Schrift, damit auch ein langer Name hineinpasst.
-struct SlimButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            .minimumScaleFactor(0.8)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .tinted(configuration.role, in: .rect(cornerRadius: 20, style: .continuous), isEnabled: isEnabled)
-            .pressable(configuration.isPressed)
     }
 }
 
@@ -113,7 +95,6 @@ struct CloseButton: View {
 
 extension ButtonStyle where Self == PrimaryButtonStyle { static var primary: PrimaryButtonStyle { .init() } }
 extension ButtonStyle where Self == SecondaryButtonStyle { static var secondary: SecondaryButtonStyle { .init() } }
-extension ButtonStyle where Self == SlimButtonStyle { static var slim: SlimButtonStyle { .init() } }
 extension ButtonStyle where Self == CompactButtonStyle { static var compact: CompactButtonStyle { .init() } }
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { .init() } }
 
@@ -163,11 +144,11 @@ extension View {
             .environment(\.colorScheme, .dark)
     }
 
-    fileprivate func wideLabel() -> some View {
+    fileprivate func wideLabel(height: CGFloat = 56) -> some View {
         multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: .infinity, minHeight: height)
     }
 
     /// In einer Leiste läuft Inhalt unter dem Knopf durch. Er darf nicht durch die zarte Tönung scheinen.

@@ -178,7 +178,7 @@ struct MoveHeading: View {
     }
 }
 
-/// Untere Leiste der Besprechung: links ein Highlight zurück, rechts die Hauptaktion. Nach dem letzten folgt der Abschluss.
+/// Untere Leiste der Besprechung: links ein Highlight zurück, sobald es eines gibt, rechts die Hauptaktion. Nach dem letzten folgt der Abschluss.
 /// „Zurück“ heißt hier nichts: So heißt schon der Pfeil oben, und der verlässt die Seite.
 struct TourControls: View {
     var session: ReviewSession
@@ -189,13 +189,14 @@ struct TourControls: View {
     var body: some View {
         let tour = session.tour
         HStack(spacing: 8) {
-            Button("Vorheriges") { go { session.tour.goBack() } }
-                .buttonStyle(.secondary)
-                .accessibilityLabel("Vorheriges Highlight")
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .containerRelativeFrame(.horizontal) { width, _ in width * 0.35 }
-                .disabled(tour.previous == nil)
+            if tour.previous != nil {
+                Button("Vorheriges") { go { session.tour.goBack() } }
+                    .buttonStyle(.secondary)
+                    .accessibilityLabel("Vorheriges Highlight")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .containerRelativeFrame(.horizontal) { width, _ in width * 0.35 }
+            }
             if tour.next == nil {
                 Button("Fertig") { go(finish) }.buttonStyle(.primary)
             } else {

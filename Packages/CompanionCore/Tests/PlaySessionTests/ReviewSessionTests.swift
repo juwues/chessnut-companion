@@ -35,6 +35,20 @@ import Testing
         #expect(tour.previous == .move(0))
     }
 
+    @Test func selectionCanBeginAtTheStart() {
+        var tour = ReviewTour(moveCount: 10, highlights: [3, 7], selection: [1, 3])
+        tour.includesStart = true
+        tour.advance()
+        #expect(tour.stop == .move(1) && tour.previous == .start)
+        tour.goBack()
+        #expect(tour.stop == .start && tour.previous == nil)
+        // Zwischen zwei Halten, etwa nach einem Tipp in die Zugliste, geht es zum nächsten in jeder Richtung.
+        tour.show(ply: 3)
+        #expect(tour.previous == .move(1) && tour.next == .move(3))
+        tour.restartAtHighlight()
+        #expect(tour.previous == nil)
+    }
+
     @Test func coachStartsAtTheFirstHighlight() {
         var tour = ReviewTour(moveCount: 10, highlights: [3, 7])
         tour.restartAtHighlight()

@@ -18,6 +18,7 @@ struct AnalysisView: View {
     @State private var panel: Panel?
     @State private var position = ScrollPosition(edge: .top)
     @State private var explainsNumbers = false
+    @State private var isContinuing = false
     @State private var hasStarted = false
     /// Was unter dem Brett steht, vom Status bis zu den Knöpfen. Wächst mit der Schrift.
     @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 378
@@ -57,7 +58,7 @@ struct AnalysisView: View {
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { open(panel == .moves ? nil : .moves) } label: {
                     // Von sich aus zeigte die Kopfleiste nur das Symbol.
                     HStack(spacing: 6) {
@@ -67,8 +68,10 @@ struct AnalysisView: View {
                     .padding(.horizontal, 6)
                 }
                 .tint(Color.ink)
-                FilterMenu(session: session, filter: $filter)
             }
+            // Auf einer gemeinsamen Fläche läsen sich Text und Symbol wie ein einziger Knopf.
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) { FilterMenu(session: session, filter: $filter) }
         }
         .onAppear {
             // Wer aus einer hier begonnenen Partie zurückkommt, ist noch an derselben Stelle.
@@ -76,9 +79,9 @@ struct AnalysisView: View {
             hasStarted = true
             // Beide Wege teilen sich den Rundgang, jeder beginnt vorn.
             session.tour.restart()
-            session.tour.selection = nil
+            aimArrows()
         }
-        .onChange(of: filter) { _, filter in session.tour.selection = filter.isActive ? session.plies(matching: filter) : nil }
+        .onChange(of: filter) { aimArrows() }
         .sensoryFeedback(.selection, trigger: explorer.path)
         .task(id: explorer.path) { await explorer.look() }
         .task {
@@ -98,6 +101,12 @@ struct AnalysisView: View {
             .boardFrame()
     }
 
+    /// Die Pfeile führen durch die eigenen Züge. Die Grundstellung gehört dazu, solange der Filter keine Art auswählt.
+    private func aimArrows() {
+        session.tour.selection = session.steps(through: filter)
+        session.tour.includesStart = filter.kind == .all
+    }
+
     // MARK: - Darunter
 
     private var details: some View {
@@ -105,17 +114,17 @@ struct AnalysisView: View {
             status
             if let review = session.record.review {
                 HStack(spacing: 8) {
-                    arrow("chevron.left", explorer.isOffGame ? "Vorheriger Zug" : filter.kind.previous, isEnabled: explorer.canStepBack) { explorer.stepBack() }
+                    arrow("chevron.left", explorer.isOffGame ? "Vorheriger Zug" : filter.kind.previous, isPossible: explorer.canStepBack) { explorer.stepBack() }
                     WinGraph(review: review, marks: marks(review), player: session.side, title: chanceTitle, ply: session.ply, select: browse).frame(height: 52)
-                    arrow("chevron.right", explorer.isOffGame ? "Nächster Zug" : filter.kind.next, isEnabled: explorer.canAdvance) { explorer.advance() }
+                    arrow("chevron.right", explorer.isOffGame ? "Nächster Zug" : filter.kind.next, isPossible: explorer.canAdvance) { explorer.advance() }
                 }
                 .padding(.top, 4)
             }
-            headline.padding(.top, 10)
-            Group { if explorer.isOffGame { LineStrip(line: explorer.line) { explorer.follow(to: $0) } } else { note } }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
-                .padding(.top, 4)
-            choices.padding(.top, 6)
+            layers.padding(.top, 10)
+            choices
+                // Über den Kacheln, sonst verdeckte die Erklärung genau die Zahlen, um die es geht.
+                .popover(isPresented: showsNumbers(!typeSize.isAccessibilitySize), attachmentAnchor: .point(.top)) { numbers }
+                .padding(.top, 6)
             actions.padding(.top, 12)
         }
         .padding(.horizontal, 16)
@@ -154,21 +163,32 @@ struct AnalysisView: View {
     private var place: String {
         if explorer.isOffGame { return "Ausprobiert" }
         let moves = session.game.moves, ply = session.ply
-        guard filter.isActive else { return ply == 0 ? "Vor dem ersten Zug" : "Zug \(moves[ply - 1].number) von \(moves.last?.number ?? 0)" }
-        let plies = session.plies(matching: filter), noun = filter.kind.noun
-        guard let index = plies.firstIndex(of: ply - 1) else { return plies.count == 1 ? "1 \(noun.one)" : "\(plies.count) \(noun.many)" }
-        return "\(noun.one) \(index + 1) von \(plies.count)"
+        guard filter.kind != .all else { return ply == 0 ? "Vor dem ersten Zug" : "Zug \(moves[ply - 1].number) von \(moves.last?.number ?? 0)" }
+        let steps = session.steps(through: filter), noun = filter.kind.noun
+        // Zeigt die Liste auch welche des Gegners, zählt sie mehr als die Pfeile. Dann steht dabei, um wessen es geht.
+        let isOwn = steps != session.plies(matching: filter)
+        if let index = steps.firstIndex(of: ply - 1) {
+            let title = isOwn ? "Dein \(noun.one)" : noun.one.prefix(1).uppercased() + noun.one.dropFirst()
+            return "\(title) \(index + 1) von \(steps.count)"
+        }
+        let count = steps.isEmpty ? "Kein \(noun.one)" : steps.count == 1 ? "1 \(noun.one)" : "\(steps.count) \(noun.many)"
+        return isOwn ? "\(count) von dir" : count
     }
 
-    private func arrow(_ symbol: String, _ label: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle, isEnabled: isEnabled)
+    /// Wohin es nicht weitergeht, dorthin zeigt auch kein Pfeil. Sein Platz bleibt frei, damit der Verlauf nicht breiter wird.
+    private func arrow(_ symbol: String, _ label: String, isPossible: Bool, action: @escaping () -> Void) -> some View {
+        ZStack {
+            if isPossible {
+                Button(action: action) {
+                    Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
+                }
+                .buttonStyle(PressStyle())
+                // Gedrückt gehalten geht es weiter, wie bei den Pfeiltasten einer Tastatur.
+                .buttonRepeatBehavior(.enabled)
+                .accessibilityLabel(label)
+            }
         }
-        .buttonStyle(PressStyle())
-        // Gedrückt gehalten geht es weiter, wie bei den Pfeiltasten einer Tastatur.
-        .buttonRepeatBehavior(.enabled)
-        .disabled(!isEnabled)
-        .accessibilityLabel(label)
+        .frame(width: 44, height: 44)
     }
 
     /// Stellen, die sich lohnen: die Highlights und jeder weitere Fehler des Nutzers. Wer filtert, sieht genau das Gefilterte.
@@ -185,29 +205,63 @@ struct AnalysisView: View {
 
     // MARK: - Der gezeigte Zug
 
-    private var headline: some View {
-        let shown = explorer.isOffGame ? explorer.position.lastMove : session.ply > 0 ? session.game.moves[session.ply - 1] : nil
-        let wording = shown.map { MoveWording($0) }
-        return HStack(spacing: 12) {
-            PieceTile(piece: wording?.piece ?? Piece(session.side, .king), size: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(wording?.text ?? (session.record.startsFromPosition ? "Ausgangsstellung" : "Grundstellung")).font(.headline)
-                sideBySide(8) {
-                    Text(detail(wording)).foregroundStyle(Color.inkMuted)
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                    // Nur das Wort: Mit den Schachzeichen läse sich „Fehler ?“ wie eine Frage.
-                    if !explorer.isOffGame, let move = session.shownMove {
-                        let isStrength = session.record.review?.isStrength(move) == true
-                        Text(isStrength ? Highlight.Kind.strength.title : move.judgement.title)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(isStrength ? Color.good : move.judgement.color ?? .inkMuted)
+    /// Der Zug der Partie. Ein ausprobierter legt sich als Karte darüber, genau auf denselben Platz: Darunter verrutscht nichts.
+    @ViewBuilder private var layers: some View {
+        let isOffGame = explorer.isOffGame
+        if typeSize.isAccessibilitySize {
+            // Hier rollt die Seite ohnehin, und die Karte wird höher als ihr Platz.
+            if isOffGame { trial } else { played }
+        } else {
+            // Hält den Platz, und zwar für beide denselben.
+            played.hidden()
+                .overlay(alignment: .top) {
+                    ZStack(alignment: .top) {
+                        if isOffGame {
+                            trial.fixedSize(horizontal: false, vertical: true).offset(y: -4).transition(.trial(isCalm: reduceMotion))
+                        } else {
+                            // Erst geht das eine, dann kommt das andere. Sonst stünden zwei Züge durchscheinend übereinander.
+                            played.transition(.swap)
+                        }
                     }
+                    .animation(.page, value: isOffGame)
                 }
-                .font(.subheadline)
+        }
+    }
+
+    private var played: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            headline
+            note
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+                .padding(.top, 4)
+            Text("Züge zur Wahl")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .frame(height: typeSize.isAccessibilitySize ? nil : 36)
+                .padding(.top, typeSize.isAccessibilitySize ? 16 : 6)
+        }
+    }
+
+    private var trial: some View {
+        TrialCard(move: explorer.position.lastMove, line: explorer.line, replacesOrigin: explorer.returnPly == explorer.place.ply,
+                  winChance: explorer.winChance, playedWinChance: explorer.playedWinChance,
+                  continuation: explorer.choices.first(where: \.candidate.isPlayed)?.candidate.wording,
+                  origin: session.ply > 0 ? MoveWording(session.game.moves[session.ply - 1]) : nil, start: startTitle, name: viewpoint,
+                  follow: { explorer.follow(to: $0) }, goBack: { explorer.returnToGame() })
+    }
+
+    private var startTitle: String { session.record.startsFromPosition ? "Ausgangsstellung" : "Grundstellung" }
+
+    private var headline: some View {
+        let wording = session.ply > 0 ? MoveWording(session.game.moves[session.ply - 1]) : nil
+        return MoveHeadline(piece: wording?.piece ?? Piece(session.side, .king), title: wording?.text ?? startTitle, detail: detail(wording)) {
+            // Nur das Wort: Mit den Schachzeichen läse sich „Fehler ?“ wie eine Frage.
+            if let move = session.shownMove {
+                let isStrength = session.record.review?.isStrength(move) == true
+                Text(isStrength ? Highlight.Kind.strength.title : move.judgement.title)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(isStrength ? Color.good : move.judgement.color ?? .inkMuted)
             }
-            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("gezeigter-zug")
@@ -215,18 +269,11 @@ struct AnalysisView: View {
 
     private func detail(_ wording: MoveWording?) -> String {
         guard let wording else { return session.record.isTwoPlayer ? "Vor dem ersten Zug" : "Du spielst \(session.side == .white ? "Weiß" : "Schwarz")" }
-        var parts = [wording.notation]
-        if !explorer.isOffGame {
-            parts.insert(session.record.name(of: wording.piece.side), at: 0)
-        } else if explorer.line.current == 0, let played = explorer.choices.first(where: \.candidate.isPlayed) {
-            parts = ["\(wording.notation) statt \(played.candidate.wording.notation)"]
-        }
-        if wording.isCheckmate { parts.append("Schachmatt") } else if wording.isCheck { parts.append("Schach") }
-        return parts.joined(separator: ", ")
+        return "\(session.record.name(of: wording.piece.side)), \(wording.notationWithCheck)"
     }
 
     private var note: some View {
-        Text(session.shownNote ?? "Der Pfeil rechts zeigt den ersten Zug. Tipp in den Verlauf, um an eine Stelle zu springen.")
+        Text(session.shownNote ?? "Der Pfeil rechts zeigt \(session.record.isTwoPlayer ? "den" : "deinen") ersten Zug. Tipp in den Verlauf, um an eine Stelle zu springen.")
             .font(.subheadline)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             .minimumScaleFactor(0.8)
@@ -237,29 +284,14 @@ struct AnalysisView: View {
 
     private var choices: some View {
         let choices = explorer.choices
-        return VStack(alignment: .leading, spacing: 6) {
-            // Bei sehr großer Schrift braucht der Knopf eine eigene Zeile, sonst bricht er mitten im Wort um.
-            sideBySide(8) {
-                HStack(spacing: 0) {
-                    Text("Züge zur Wahl").font(.headline).accessibilityAddTraits(.isHeader)
-                    Button("Was die Zahlen bedeuten", systemImage: "info.circle") { explainsNumbers = true }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.quiet)
-                        .popover(isPresented: $explainsNumbers) { numbers }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if explorer.isOffGame { Button { explorer.returnToGame() } label: { ReturnLabel("Zur Partie") }.buttonStyle(.compact) }
+        return sideBySide(8) {
+            ForEach(choices) { choice in
+                ChoiceCard(choice: choice, isOnBoard: choice.candidate.isShown && (explorer.line.current ?? 0) == 0, isKnown: !explorer.isLooking, name: viewpoint) { choose(choice) }
             }
-            .frame(height: typeSize.isAccessibilitySize ? nil : 36)
-            sideBySide(8) {
-                ForEach(choices) { choice in
-                    ChoiceCard(choice: choice, isOnBoard: choice.candidate.isShown && (explorer.line.current ?? 0) == 0, isKnown: !explorer.isLooking, name: viewpoint) { choose(choice) }
-                }
-                // Der Platz steht von Anfang an fest, sonst rückten die Kacheln, sobald der dritte Zug gefunden ist.
-                if !typeSize.isAccessibilitySize {
-                    ForEach(choices.count..<max(MoveExplorer.choiceCount, choices.count), id: \.self) { _ in
-                        ChoiceCard.Frame(isLooking: explorer.isLooking)
-                    }
+            // Der Platz steht von Anfang an fest, sonst rückten die Kacheln, sobald der dritte Zug gefunden ist.
+            if !typeSize.isAccessibilitySize {
+                ForEach(choices.count..<max(MoveExplorer.choiceCount, choices.count), id: \.self) { _ in
+                    ChoiceCard.Frame(isLooking: explorer.isLooking)
                 }
             }
         }
@@ -271,6 +303,11 @@ struct AnalysisView: View {
         explorer.show(choice)
         // Bei großer Schrift ist das Brett vielleicht weggerollt, und um das geht es.
         withAnimation(reduceMotion ? nil : .page) { position.scrollTo(edge: .top) }
+    }
+
+    /// Bei sehr großer Schrift stehen die Kacheln untereinander und sind vielleicht weggerollt. Dann hängt die Erklärung am Knopf.
+    private func showsNumbers(_ isHere: Bool) -> Binding<Bool> {
+        Binding { explainsNumbers && isHere } set: { explainsNumbers = $0 }
     }
 
     private var numbers: some View {
@@ -288,14 +325,33 @@ struct AnalysisView: View {
 
     // MARK: - Wie es weitergeht
 
+    /// Immer genau eine Hauptaktion: zum Zug der Partie Jess, beim Ausprobieren das Weiterspielen. Alles andere steht unter „Mehr“.
     private var actions: some View {
-        sideBySide(8) {
-            Button { ask() } label: { JessLabel("Jess fragen") }
-                .buttonStyle(.slim)
-                // Nur so breit wie nötig, der lange Name daneben braucht den Rest.
-                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-            ContinueButton(session: session, stand: .init(ply: explorer.place.ply, showing: explorer.place.showing), isWide: true)
+        let stand = BoardScene.Stand(ply: explorer.place.ply, showing: explorer.place.showing)
+        let position = session.positionToContinue(from: stand), isTrying = explorer.isOffGame && position != nil
+        return HStack(spacing: 8) {
+            Group {
+                if isTrying { Button("Ab hier weiterspielen") { isContinuing = true } } else { Button { ask() } label: { JessLabel("Jess fragen") } }
+            }
+            .buttonStyle(.primary)
+            // Etwas niedriger als sonst, das Brett darüber braucht den Platz.
+            .controlSize(.small)
+            Menu {
+                if isTrying {
+                    // Im Menü ist kein Platz für das Gesicht, dort stehen überall einfarbige Zeichen.
+                    Button("Jess zum gespielten Zug fragen", systemImage: "bubble.left", action: ask)
+                } else if position != nil {
+                    Button("Ab hier weiterspielen", systemImage: "play") { isContinuing = true }
+                }
+                Button("Was die Zahlen bedeuten", systemImage: "info.circle") { explainsNumbers = true }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.ink).frame(width: 48, height: 48).outlined(24)
+            }
+            .tint(Color.ink)
+            .accessibilityLabel("Mehr")
+            .popover(isPresented: showsNumbers(typeSize.isAccessibilitySize)) { numbers }
         }
+        .continueSheet(isPresented: $isContinuing, session: session, stand: stand)
     }
 
     /// Jess spricht über den Zug der Partie. Also steht der auch auf dem Brett.
@@ -451,46 +507,6 @@ private struct ChoiceCard: View {
         if let score = candidate.score { parts.append("Bewertung \(score.spokenText(for: name ?? "dich"))") }
         if candidate.likelihood != nil { parts.append("ziehen \(share.replacing("<", with: "unter")) der Spieler") }
         return parts.joined(separator: ", ")
-    }
-}
-
-/// Zugfolge zum Antippen: wo man in der ausprobierten Variante steht und wie es weitergehen könnte.
-private struct LineStrip: View {
-    var line: MoveExplorer.Line
-    var select: (Int) -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ScrollViewReader { reader in
-            ScrollView(.horizontal) {
-                HStack(spacing: 4) {
-                    ForEach(Array(line.moves.enumerated()), id: \.offset) { index, move in
-                        if index == 0 || move.side == .white {
-                            Text(move.side == .white ? "\(move.number)." : "\(move.number)…").foregroundStyle(Color.inkMuted).accessibilityHidden(true)
-                        }
-                        let isShown = index == line.current
-                        Button { select(index) } label: {
-                            Text(GermanNotation.display(move.san))
-                                .fontWeight(.semibold)
-                                .foregroundStyle(Color.action)
-                                .padding(.horizontal, 8)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .marked(isShown)
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityLabel(MoveWording(move).text)
-                        .accessibilityAddTraits(isShown ? .isSelected : [])
-                        .id(index)
-                    }
-                }
-                .monospacedDigit()
-                .padding(.horizontal, 16)
-            }
-            .scrollIndicators(.hidden)
-            // Läuft bis zum Bildschirmrand, damit man sieht, dass es weitergeht.
-            .padding(.horizontal, -16)
-            .onChange(of: line.current) { _, current in if let current { withAnimation(reduceMotion ? nil : .page) { reader.scrollTo(current, anchor: .center) } } }
-        }
     }
 }
 

@@ -20,7 +20,7 @@ final class MotionTests: UITestCase {
         let better = app.buttons["Was wäre besser gewesen?"]
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
         // Vielleicht lag die einzige kleine Verbesserung schon davor, das kann von Auswertung zu Auswertung wechseln.
-        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && back.isEnabled { back.tap() }
+        for _ in 0..<5 where !better.waitForExistence(timeout: 2) && back.exists { back.tap() }
         if !better.exists { goToRefinement(app) }
         better.tap()
         sleep(2)

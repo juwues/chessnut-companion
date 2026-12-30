@@ -1,7 +1,7 @@
 import Analysis
 import ChessDomain
 
-/// Welche Züge die vollständige Analyse zeigt. Gilt für die Liste, die Punkte im Verlauf und die Pfeile zum Blättern (A9).
+/// Welche Züge die vollständige Analyse zeigt. Gilt für die Liste und die Punkte im Verlauf, die Pfeile halten davon nur bei den eigenen (A9).
 public struct MoveFilter: Hashable, Sendable {
     public enum Kind: Hashable, Sendable, CaseIterable {
         case all, highlights
@@ -39,5 +39,14 @@ extension ReviewSession {
     /// Züge, die ein Filter zeigt.
     public func plies(matching filter: MoveFilter) -> [Int] {
         record.review.map { filter.plies(in: $0, highlights: highlights, side: side) } ?? []
+    }
+
+    /// Halbzüge, an denen die Pfeile halten: die eigenen, so weit der Filter sie zeigt. Zu zweit gehört die Partie beiden, dann zählen beide Seiten.
+    /// Ohne Einschränkung auf eine Art endet der Weg mit der Schlussstellung, auch wenn der Gegner zuletzt zog. Sonst fehlte ausgerechnet das Matt.
+    public func steps(through filter: MoveFilter) -> [Int] {
+        if record.isTwoPlayer { return plies(matching: filter) }
+        let own = plies(matching: MoveFilter(filter.kind, ownOnly: true))
+        guard filter.kind == .all, let last = plies(matching: MoveFilter()).last, own.last != last else { return own }
+        return own + [last]
     }
 }

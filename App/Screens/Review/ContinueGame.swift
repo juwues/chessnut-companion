@@ -3,22 +3,45 @@ import EngineKit
 import PlaySession
 import SwiftUI
 
-/// Spielt die gezeigte Stellung gegen den Computer weiter (P15): „Hätte ich das gewonnen?“
+/// Spielt die gezeigte Stellung gegen den Computer weiter (P15): „Hätte ich das gewonnen?“ Fehlt, wo es nichts weiterzuspielen gibt.
 struct ContinueButton: View {
     var session: ReviewSession
     var stand: BoardScene.Stand
-    /// In einer Reihe mit anderen Knöpfen. Dort bleibt er stehen, auch wenn es nichts weiterzuspielen gibt.
-    var isWide = false
-    @Environment(AppModel.self) private var model
     @State private var isChoosing = false
 
     var body: some View {
-        let position = session.position(at: stand.ply, stand.showing), isPossible = stand.ply > 0 && !position.isOver
-        let button = Button("Ab hier weiterspielen") { isChoosing = true }
         Group {
-            if isWide { button.buttonStyle(.slim).disabled(!isPossible) } else if isPossible { button.buttonStyle(.compact) }
+            if session.positionToContinue(from: stand) != nil { Button("Ab hier weiterspielen") { isChoosing = true }.buttonStyle(.compact) }
         }
-        .sheet(isPresented: $isChoosing) { ContinueGameView(session: session, position: position, settings: model.settings) }
+        .continueSheet(isPresented: $isChoosing, session: session, stand: stand)
+    }
+}
+
+extension ReviewSession {
+    /// `nil` am Anfang, dort begänne nur eine neue Partie, und wo die Stellung schon entschieden ist.
+    func positionToContinue(from stand: BoardScene.Stand) -> ChessGame? {
+        let position = position(at: stand.ply, stand.showing)
+        return stand.ply > 0 && !position.isOver ? position : nil
+    }
+}
+
+extension View {
+    /// Fragt nach dem Gegner und spielt dann ab `stand` weiter.
+    func continueSheet(isPresented: Binding<Bool>, session: ReviewSession, stand: BoardScene.Stand) -> some View {
+        modifier(ContinueSheet(isPresented: isPresented, session: session, stand: stand))
+    }
+}
+
+private struct ContinueSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    var session: ReviewSession
+    var stand: BoardScene.Stand
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
+            ContinueGameView(session: session, position: session.position(at: stand.ply, stand.showing), settings: model.settings)
+        }
     }
 }
 

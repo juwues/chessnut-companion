@@ -58,10 +58,7 @@ struct GalleryView: View {
                         Button("Klein") {}.buttonStyle(.compact)
                         Button("Leise") {}.buttonStyle(.quiet)
                     }
-                    HStack(spacing: 8) {
-                        Button {} label: { JessLabel("Jess fragen") }.buttonStyle(.slim)
-                        Button("In einer Reihe") {}.buttonStyle(.slim)
-                    }
+                    Button {} label: { JessLabel("Jess fragen") }.buttonStyle(.primary).controlSize(.small)
                 }
                 VStack(spacing: 12) {
                     Toggle("Schalter an", isOn: $isOn)
