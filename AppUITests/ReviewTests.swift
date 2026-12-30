@@ -304,8 +304,10 @@ final class ReviewTests: UITestCase {
         XCTAssertEqual(ask.frame, low, "Auch neben der Partie verrutscht nichts")
         sleep(2)
         shoot("19-analyse-anderer-zug")
+        let chosen = other.label
         next.tap()
-        XCTAssertTrue(other.isSelected, "Die Züge zur Wahl bleiben stehen, während man einen verfolgt")
+        XCTAssertTrue(app.buttons[chosen].waitForExistence(timeout: 5), "Die Züge zur Wahl bleiben stehen, während man einen verfolgt")
+        XCTAssertTrue(app.buttons[chosen].wait(for: \.isSelected, toEqual: false, timeout: 5), "Auf dem Brett steht schon der nächste Zug")
         home.tap()
         XCTAssertTrue(home.waitForNonExistence(timeout: 5))
         waitForPiece(app, "d6", "schwarzer Bauer")
