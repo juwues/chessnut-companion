@@ -56,7 +56,7 @@ extension GameReview {
     }
 
     /// Stark ist ein Zug, wenn er der beste war und jede Alternative spürbar schlechter gewesen wäre.
-    private func isStrength(_ move: ReviewedMove) -> Bool {
+    public func isStrength(_ move: ReviewedMove) -> Bool {
         guard move.judgement == .best, let gap = move.alternativeLoss, gap >= 12, move.winAfter >= 30 else { return false }
         let isRecapture = previous(move).map { $0.move.to == move.move.to } ?? false
         return !isRecapture

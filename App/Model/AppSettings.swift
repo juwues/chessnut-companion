@@ -92,8 +92,6 @@ final class AppSettings: Observable {
     /// Schachuhr für neue Partien, `nil` ohne Limit.
     @Setting("game.timeControl") var timeControl: TimeControl? = nil
     @Setting("board.legalTargets") var showsLegalTargets = false
-    /// Auswertung springt von Highlight zu Highlight statt von Zug zu Zug.
-    @Setting("review.highlightsOnly") var highlightsOnly = false
     @Setting("board.blink") var blinksOpponentMove = false
     @Setting("board.tones") var playsBoardTones = false
     @Setting("spoken") var readAloud: ReadAloud = []

@@ -1,4 +1,4 @@
-/// Weg durch die Auswertung: von der Ausgangsstellung über Highlights oder alle Züge bis zum Abschluss.
+/// Weg durch die Auswertung: von der Ausgangsstellung über alle oder ausgewählte Züge bis zum Abschluss.
 public struct ReviewTour: Hashable, Sendable {
     public enum Stop: Hashable, Sendable {
         case start
@@ -10,16 +10,15 @@ public struct ReviewTour: Hashable, Sendable {
     public let moveCount: Int
     /// Halbzüge der Highlights, aufsteigend.
     public let highlights: [Int]
+    /// Halbzüge, an denen der Weg hält. `nil` heißt an jedem. Der Weg beginnt dann beim ersten davon, davor gibt es nichts.
     /// Umschalten lässt die gezeigte Stellung stehen, nur der nächste Schritt ändert sich.
-    public var highlightsOnly: Bool
+    public var selection: [Int]? { didSet { selection = selection.map(inGame) } }
     public private(set) var stop: Stop = .start
-    /// Der Weg beginnt beim ersten Highlight, davor gibt es nichts.
-    private var skipsStart = false
 
-    public init(moveCount: Int, highlights: [Int], highlightsOnly: Bool = true) {
+    public init(moveCount: Int, highlights: [Int], selection: [Int]? = nil) {
         self.moveCount = moveCount
-        self.highlights = highlights.filter { (0..<moveCount).contains($0) }.sorted()
-        self.highlightsOnly = highlightsOnly
+        self.highlights = Self.valid(highlights, moveCount)
+        self.selection = selection.map { Self.valid($0, moveCount) }
     }
 
     /// Anzahl gespielter Halbzüge in der gezeigten Stellung.
@@ -40,10 +39,11 @@ public struct ReviewTour: Hashable, Sendable {
     }
 
     public var previous: Stop? {
-        switch stop {
+        let first: Stop? = selection == nil ? .start : nil
+        return switch stop {
         case .start: nil
-        case .move(let index): stops.last { $0 < index }.map(Stop.move) ?? (skipsStart ? nil : .start)
-        case .end: stops.last.map(Stop.move) ?? (skipsStart ? nil : .start)
+        case .move(let index): stops.last { $0 < index }.map(Stop.move) ?? first
+        case .end: stops.last.map(Stop.move) ?? first
         }
     }
 
@@ -56,24 +56,22 @@ public struct ReviewTour: Hashable, Sendable {
     public mutating func advance() { if let next { stop = next } }
     public mutating func goBack() { if let previous { stop = previous } }
 
-    public mutating func restart() {
-        skipsStart = false
-        stop = .start
-    }
+    public mutating func restart() { stop = .start }
 
-    /// Beginnt gleich beim ersten Highlight und zeigt nur Highlights. Ohne eines steht man schon am Ende.
+    /// Beginnt gleich beim ersten Highlight und hält nur an Highlights. Ohne eines steht man schon am Ende.
     public mutating func restartAtHighlight() {
         restart()
-        highlightsOnly = true
+        selection = highlights
         advance()
-        skipsStart = true
     }
 
-    /// Springt zur Stellung nach `ply` Halbzügen, etwa aus Zugtabelle oder Verlauf.
+    /// Springt zur Stellung nach `ply` Halbzügen, etwa aus Zugliste oder Verlauf.
     public mutating func show(ply: Int) {
         let ply = min(max(ply, 0), moveCount)
         stop = ply == 0 ? .start : .move(ply - 1)
     }
 
-    private var stops: [Int] { highlightsOnly ? highlights : Array(0..<moveCount) }
+    private var stops: [Int] { selection ?? Array(0..<moveCount) }
+    private func inGame(_ plies: [Int]) -> [Int] { Self.valid(plies, moveCount) }
+    private static func valid(_ plies: [Int], _ count: Int) -> [Int] { plies.filter { (0..<count).contains($0) }.sorted() }
 }

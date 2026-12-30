@@ -178,76 +178,41 @@ struct MoveHeading: View {
     }
 }
 
-/// Untere Leiste beider Analysen: links einen Schritt zurück, rechts die Hauptaktion.
+/// Untere Leiste der Besprechung: links ein Highlight zurück, rechts die Hauptaktion. Nach dem letzten folgt der Abschluss.
 /// „Zurück“ heißt hier nichts: So heißt schon der Pfeil oben, und der verlässt die Seite.
-struct StepBar<Main: View>: View {
-    enum Step {
-        case move, highlight
-
-        var title: String { self == .move ? "Vorheriger" : "Vorheriges" }
-        var spokenTitle: String { self == .move ? "Vorheriger Zug" : "Vorheriges Highlight" }
-    }
-
-    var step = Step.move
-    var back: () -> Void
-    var canGoBack = true
-    @ViewBuilder var main: Main
+struct TourControls: View {
+    var session: ReviewSession
+    /// Die Seite wechselt gerade. Ein weiterer Tipp zählt erst, wenn sie steht, sonst überspringt man eine und sieht drei Texte übereinander.
+    var isTurning = false
+    var finish: () -> Void
 
     var body: some View {
+        let tour = session.tour
         HStack(spacing: 8) {
-            Button(step.title, action: back)
+            Button("Vorheriges") { go { session.tour.goBack() } }
                 .buttonStyle(.secondary)
-                .accessibilityLabel(step.spokenTitle)
+                .accessibilityLabel("Vorheriges Highlight")
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .containerRelativeFrame(.horizontal) { width, _ in width * 0.35 }
-                .disabled(!canGoBack)
-            main
+                .disabled(tour.previous == nil)
+            if tour.next == nil {
+                Button("Fertig") { go(finish) }.buttonStyle(.primary)
+            } else {
+                Button { go { session.tour.advance() } } label: {
+                    // Zwei überblendete Beschriftungen wären kurz unleserlich.
+                    Text(tour.next == .end ? "Zum Abschluss" : "Nächstes Highlight").contentTransition(.identity).transaction { $0.animation = nil }
+                }
+                .buttonStyle(.primary)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .bottomBar()
     }
-}
-
-/// Weiter und zurück auf dem Weg durch die Partie.
-struct TourControls: View {
-    var session: ReviewSession
-    /// Nach dem letzten Zug folgt noch eine eigene Seite.
-    var hasClosingPage = false
-    /// Die Seite wechselt gerade. Ein weiterer Tipp zählt erst, wenn sie steht, sonst überspringt man eine und sieht drei Texte übereinander.
-    var isTurning = false
-    /// Hauptknopf am Ende des Wegs.
-    var finishTitle: String
-    var finish: () -> Void
-    /// Nach jedem Tipp auf einen der beiden Knöpfe.
-    var onStep: () -> Void = {}
-
-    var body: some View {
-        let tour = session.tour
-        StepBar(step: tour.highlightsOnly ? .highlight : .move, back: { go { session.tour.goBack(); onStep() } }, canGoBack: tour.previous != nil) {
-            // Ohne eigene Seite am Ende führte ein weiterer Schritt vom letzten Zug nirgendwohin.
-            if tour.next == nil || !hasClosingPage && tour.next == .end && tour.ply == tour.moveCount {
-                Button(finishTitle) { go(finish) }.buttonStyle(.primary)
-            } else {
-                Button { go { session.tour.advance(); onStep() } } label: {
-                    // Zwei überblendete Beschriftungen wären kurz unleserlich.
-                    Text(nextTitle).contentTransition(.identity).transaction { $0.animation = nil }
-                }
-                .buttonStyle(.primary)
-            }
-        }
-    }
 
     /// Gesperrt aussehen sollen die Knöpfe dabei nicht, sonst flackerte die Leiste bei jedem Schritt.
     private func go(_ action: () -> Void) { if !isTurning { action() } }
-
-    private var nextTitle: String {
-        let tour = session.tour
-        if tour.next == .end { return hasClosingPage ? "Zum Abschluss" : "Zur Schlussstellung" }
-        let isFirst = tour.stop == .start
-        return tour.highlightsOnly ? (isFirst ? "Erstes Highlight" : "Nächstes Highlight") : (isFirst ? "Erster Zug" : "Nächster Zug")
-    }
 }
 
 /// Warum die ausführlichen Erklärungen fehlen, in beiden Analysen gleich.
@@ -286,7 +251,7 @@ struct AskedQuestion: Equatable {
     var topic: Topic
 }
 
-/// Das Gespräch zum gezeigten Zug: oben, was der Nutzer gefragt hat, je mit Antwort, darunter in einer Reihe, was er noch fragen kann, und zuletzt „Ab hier weiterspielen“.
+/// Das Gespräch zum gezeigten Zug: oben, was der Nutzer gefragt hat, je mit Antwort, darunter in einer Reihe, was er noch fragen kann, und zuletzt auf Wunsch „Ab hier weiterspielen“.
 struct QuestionSection<Own: View>: View {
     var session: ReviewSession
     /// Stellung, zu der die Fragen gehören.
@@ -299,8 +264,8 @@ struct QuestionSection<Own: View>: View {
     @Binding var newest: AskedQuestion?
     /// Lage der neuesten Frage auf der Karte, samt Antwort und allem darunter.
     @Binding var answerFrame: CGRect?
-    /// Stellung auf dem Brett, ab der sich weiterspielen lässt.
-    var stand: BoardScene.Stand
+    /// Stellung auf dem Brett, ab der sich weiterspielen lässt. `nil`, wo es den Knopf dafür schon gibt.
+    var stand: BoardScene.Stand?
     var onAsk: (AskedQuestion.Topic) -> Void
     /// Antwort auf eine der eigenen Fragen.
     @ViewBuilder var ownAnswer: (AskedQuestion.Topic) -> Own
@@ -339,7 +304,7 @@ struct QuestionSection<Own: View>: View {
                             .matchedGeometryEffect(id: Match(topic: topic, round: asked.count), in: questions, properties: .position, anchor: .trailing)
                     }
                 }
-                ContinueButton(session: session, stand: stand).onUserSide()
+                if let stand { ContinueButton(session: session, stand: stand).onUserSide() }
             }
             .id(asked.count)
             .transition(.asymmetric(insertion: .answer, removal: .identity))
