@@ -251,6 +251,8 @@ private struct SetupPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nur was diese Seite eingeschaltet hat, schaltet sie auch wieder aus.
     @State private var turnedOnTargets = false
+    /// Wo der Finger den Griff des Reglers gerade hält.
+    @State private var dragged: Double?
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -321,15 +323,17 @@ private struct SetupPage: View {
                     .foregroundStyle(Color.inkMuted)
                 }
             }
-            // Vier Raststufen. Der Finger spürt jede, und wer probiert, sieht sofort, was sie bedeutet.
-            Slider(value: Binding { Double(levelIndex) } set: { choose(Int($0.rounded())) }, in: 0...Double(Self.levels.count - 1), step: 1)
+            // Vier Stufen, wer probiert, sieht sofort, was jede bedeutet. Ohne `step`, denn damit vibriert der Regler von selbst.
+            // Der Griff folgt deshalb dem Finger und rückt erst beim Loslassen auf die Stufe.
+            Slider(value: Binding { dragged ?? Double(levelIndex) } set: { dragged = $0; choose(Int($0.rounded())) },
+                   in: 0...Double(Self.levels.count - 1),
+                   onEditingChanged: { isDragging in if !isDragging { withAnimation(reduceMotion ? nil : .snappy) { dragged = nil } } })
                 .tint(Color.active)
                 .background { stops(upTo: index) }
                 .padding(.bottom, -4)
                 .accessibilityLabel("Wie spielst du bisher?")
                 .accessibilityValue(Self.levels[index].title)
                 .accessibilityAdjustableAction { direction in choose(index + (direction == .increment ? 1 : -1)) }
-                .sensoryFeedback(.selection, trigger: index)
         }
     }
 
