@@ -18,6 +18,9 @@ struct AnalysisView: View {
     @State private var panel: Panel?
     /// Die Fläche ist ganz aufgegangen.
     @State private var hasOpened = false
+    /// Wie weit die Seite gerollt ist, und wie weit sie es war, bevor sich eine Fläche öffnete. Nur bei großer Schrift nicht 0.
+    @State private var scrolled: CGFloat = 0
+    @State private var scrolledBefore: CGFloat = 0
     /// Kachel, aus der ein ausprobierter Zug aufgegangen ist. `nil`: Er wurde auf dem Brett gezogen.
     @State private var origin: ChessMove?
     /// Lage der Kacheln auf der Seite.
@@ -55,6 +58,7 @@ struct AnalysisView: View {
             }
             .scrollPosition($position)
             .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { scrolled = $1 }
             // Das Brett darüber bleibt frei und bedienbar: Dort sieht man, was man in der Liste antippt.
             .scrollDisabled(panel != nil)
             .overlay(alignment: .top) {
@@ -286,8 +290,8 @@ struct AnalysisView: View {
         }
     }
 
-    private func card(_ choice: MoveExplorer.Choice) -> ChoiceCard {
-        ChoiceCard(choice: choice, isKnown: !explorer.isLooking, name: viewpoint) { choose(choice) }
+    private func card(_ choice: MoveExplorer.Choice, isBare: Bool = false) -> ChoiceCard {
+        ChoiceCard(choice: choice, isKnown: !explorer.isLooking, name: viewpoint, isBare: isBare) { choose(choice) }
     }
 
     private func choose(_ choice: MoveExplorer.Choice) {
@@ -349,22 +353,26 @@ struct AnalysisView: View {
     // MARK: - Unter dem Brett
 
     private func open(_ panel: Panel?) {
-        // Bei großer Schrift ist die Seite vielleicht gerollt. Die Fläche beginnt aber genau unter dem Brett.
-        if panel != nil { withAnimation(reduceMotion ? nil : .page) { position.scrollTo(edge: .top) } }
+        // Bei großer Schrift ist die Seite vielleicht gerollt. Die Fläche beginnt aber genau unter dem Brett. Danach geht es dort weiter, wo man war.
+        if self.panel == nil { scrolledBefore = max(0, scrolled.rounded()) }
+        if scrolledBefore > 0 {
+            withAnimation(reduceMotion ? nil : .page) {
+                if panel == nil { position.scrollTo(y: scrolledBefore) } else { position.scrollTo(edge: .top) }
+            }
+        }
         hasOpened = false
         withAnimation(reduceMotion ? .fade : .page) { self.panel = panel } completion: { hasOpened = self.panel != nil }
         // Alles außer dem Ausprobieren handelt von der Partie, also steht die auch auf dem Brett.
-        // Erst danach: Sonst wäre die Karte schon leer, bevor sie sich schließt, und verschwände einfach.
         if panel != .trial { explorer.returnToGame() }
     }
 
     /// Ein angetippter Zug geht zur Karte auf und kehrt an seinen Platz zurück, wie eine App vom Home-Bildschirm. Alles andere kommt von unten.
     private func entrance(of panel: Panel, page: CGRect, bottom: CGFloat) -> AnyTransition {
         if reduceMotion { return .opacity }
-        // Bei sehr großer Schrift rollt die Seite beim Öffnen, dann stünde die Kachel schon woanders.
-        guard panel == .trial, !typeSize.isAccessibilitySize, let origin, let tile = tiles[origin],
+        // Rollt die Seite beim Öffnen, stünde die Kachel schon woanders.
+        guard panel == .trial, !typeSize.isAccessibilitySize, scrolledBefore == 0, let origin, let tile = tiles[origin],
               let choice = explorer.choices.first(where: { $0.id == origin }) else { return .move(edge: .bottom) }
-        return .unfold(card(choice), from: tile, to: page, bottom: bottom)
+        return .unfold(card(choice, isBare: true), from: tile, to: page, bottom: bottom)
     }
 
     /// Kein Sheet: Das zeichnet iOS etwas kleiner, und unter dem Brett schaute ein Streifen der Seite hervor.
@@ -379,13 +387,14 @@ struct AnalysisView: View {
                 MoveTalk(session: session, explorer: explorer, ply: session.ply).id(session.ply).fades(at: .top)
             }
         case .trial:
-            // Werte statt `MoveExplorer`: Geht die Karte, ist der schon wieder bei der Partie, und sie zeigte dabei kurz etwas anderes.
-            if let trial = explorer.trial, let first = trial.moves.first {
-                let instead = trial.instead.map { "Gespielt: \(MoveWording($0).text)" } ?? "Nach dem Ende der Partie"
-                // Bei sehr großer Schrift rollt die zweite Zeile mit, sonst füllte der Kopf die halbe Karte.
-                UnderBoard(title: MoveWording(first).text, subtitle: typeSize.isAccessibilitySize ? nil : instead, close: { open(nil) }) {
-                    TrialPanel(trial: trial, instead: instead, record: session.record, viewpoint: viewpoint, follow: { explorer.follow(to: $0) },
-                               resume: session.positionToContinue(from: shownStand) == nil ? nil : { isContinuing = true })
+            Lasting(value: explorer.trial) { trial in
+                if let first = trial.moves.first {
+                    let instead = trial.instead.map { "Gespielt: \(MoveWording($0).text)" } ?? "Nach dem Ende der Partie"
+                    // Bei sehr großer Schrift rollt die zweite Zeile mit, sonst füllte der Kopf die halbe Karte.
+                    UnderBoard(title: MoveWording(first).text, subtitle: typeSize.isAccessibilitySize ? nil : instead, close: { open(nil) }) {
+                        TrialPanel(trial: trial, instead: instead, record: session.record, viewpoint: viewpoint, follow: { explorer.follow(to: $0) },
+                                   resume: session.positionToContinue(from: shownStand) == nil ? nil : { isContinuing = true })
+                    }
                 }
             }
         }
@@ -400,6 +409,19 @@ extension View {
                 .frame(height: 16)
                 .allowsHitTesting(false)
         }
+    }
+}
+
+/// Zeigt den letzten Wert weiter, wenn es keinen mehr gibt. Schließt sich die Karte, ist `MoveExplorer` schon wieder bei der Partie, und ohne das wäre sie sofort leer.
+private struct Lasting<Value: Equatable, Content: View>: View {
+    var value: Value?
+    @ViewBuilder var content: (Value) -> Content
+    @State private var last: Value?
+
+    var body: some View {
+        // Der Rahmen bleibt auch ohne Inhalt da, sonst hinge `onChange` an nichts.
+        ZStack { if let shown = value ?? last { content(shown) } }
+            .onChange(of: value, initial: true) { if let value { last = value } }
     }
 }
 
@@ -484,6 +506,8 @@ private struct ChoiceCard: View {
     var isKnown: Bool
     /// Zu zweit wird vorgelesen, aus wessen Sicht bewertet wird.
     var name: String?
+    /// Ohne eigene Fläche, solange sie beim Aufgehen in einer anderen steht.
+    var isBare: Bool
     var action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -526,8 +550,8 @@ private struct ChoiceCard: View {
             .foregroundStyle(Color.ink)
             .padding(10)
             .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
-            .outlined(14)
-            .marked(candidate.isShown, radius: 14)
+            .background { if !isBare { Color.clear.outlined(14) } }
+            .marked(candidate.isShown && !isBare, radius: 14)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(spoken)

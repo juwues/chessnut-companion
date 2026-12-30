@@ -555,6 +555,8 @@ final class ReviewTests: UITestCase {
         let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bewertung' AND NOT label CONTAINS 'Gespielt'")).firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 30))
         for _ in 0..<4 where !other.isHittable { app.swipeDown(velocity: .slow) }
+        sleep(1)
+        let left = other.frame.minY
         other.tap()
         let close = app.buttons["Schließen"], resume = app.buttons["Ab hier weiterspielen"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))
@@ -568,6 +570,8 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(resume.isHittable)
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        sleep(1)
+        XCTAssertEqual(other.frame.minY, left, accuracy: 2, "Zurück an derselben Stelle der Seite")
         app.buttons["Züge"].tap()
         XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5))
         sleep(1)
