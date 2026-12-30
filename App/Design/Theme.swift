@@ -29,8 +29,8 @@ extension AnyTransition {
 }
 
 extension Color {
-    /// Schrift eines gesperrten Knopfs: dieselbe Farbe, fast bis zur leisen Schrift gedämpft und noch gut zu lesen.
-    var locked: Color { mix(with: .inkMuted, by: 0.7) }
+    /// Schrift eines gesperrten Knopfs: dieselbe Farbe, stark gedämpft und noch gut zu lesen. `inkMuted` wäre dafür im Dunkeln zu hell.
+    var locked: Color { mix(with: .inkLocked, by: 0.7) }
 }
 
 extension MoveJudgement {

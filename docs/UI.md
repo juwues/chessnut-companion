@@ -67,7 +67,7 @@ Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben
 
 Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
 
-Ein gesperrter Knopf bleibt als er selbst erkennbar: gleiche Form, gleiche Farbe, nur leise und ohne Tiefe. Von der Hauptaktion bleiben 14 % ihres Verlaufs, von der Tönung der Nebenaktion die Hälfte, die Schrift ist zu 70 % zur leisen gemischt (`Color.locked`). Wartet er nur, bis etwas fertig ist, sieht man das an ihm: Ist bekannt, wie weit es ist, füllt sich die Hauptaktion von links mit ihrer vollen Farbe und wölbt sich, sobald sie bereit ist. Sonst dreht sich vor der Beschriftung ein kleiner Ladekreis, beim Startbalken anstelle seines Zeichens.
+Ein gesperrter Knopf bleibt als er selbst erkennbar: gleiche Form, gleiche Farbe, nur leise und ohne Tiefe. Von der Hauptaktion bleiben 14 % ihres Verlaufs, von der Tönung der Nebenaktion die Hälfte, die Schrift ist zu 70 % mit `ink-locked` gedämpft (`Color.locked`). Wartet er nur, bis etwas fertig ist, sieht man das an ihm: Ist bekannt, wie weit es ist, füllt sich die Hauptaktion von links mit ihrer vollen Farbe und wölbt sich, sobald sie bereit ist. Sonst dreht sich vor der Beschriftung ein kleiner Ladekreis, beim Startbalken anstelle seines Zeichens.
 
 Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#64B059` nach `#3B8040`, frischer als die Felder des Bretts und passend zu allem Eingeschalteten.
 

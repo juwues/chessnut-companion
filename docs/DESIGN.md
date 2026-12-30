@@ -17,6 +17,8 @@ colors:
   ink-light: "#1C1B19"
   ink-muted: "#A8A5AC"
   ink-muted-light: "#65625B"
+  ink-locked: "#8C8990"
+  ink-locked-light: "#65625B"
   main-top: "#FFFEFA"
   main-top-light: "#45423B"
   main-bottom: "#E3DDCD"
