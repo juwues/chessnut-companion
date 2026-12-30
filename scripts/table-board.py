@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Rendert das Bluetooth-Schachbrett und seine Figuren für `TableBoard`.
 
-Aufruf: pip install bpy numpy pillow && scripts/table-board.py
+Aufruf: pip install bpy numpy pillow && scripts/table-board.py [--styles | --models]
 Die Kamera hat keine Perspektive. Dadurch sieht eine Figur auf jedem Feld gleich aus, und zwölf Bilder genügen für jede Stellung.
 Winkel und Maßstab stehen auch in `TableBoard`.
 
+Mit `--styles` entstehen nur die Bretter des Zusatzpakets, aus den Texturen von `scripts/board-styles.py`.
 Mit `--models` entstehen stattdessen dieselben Formen als 3D-Modelle für RealityKit (`TableScene`), mit gröberen Rundungen.
 """
 import json
@@ -20,8 +21,9 @@ from PIL import Image
 TURN, TILT = math.radians(32), math.radians(38)
 PIXELS = 100  # je Feld, reicht bei dreifacher Auflösung für Felder bis 33 pt
 BOARD, PIECE = (13, 8.6), 3.6  # Bildgrößen in Feldern
-MODELS = "--models" in sys.argv
+MODELS, STYLES = "--models" in sys.argv, "--styles" in sys.argv
 TARGET = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Table"
+STYLE_SOURCE = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/BoardStyles"
 MODEL_TARGET = pathlib.Path(__file__).parent.parent / "App/Models"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -194,8 +196,34 @@ def king(paint):
     box((0, 0, 1.73), (0.2, 0.075, 0.065), paint, 0.015)
 
 
-def board():
-    frame = box((0, 0, -0.21), (9, 9, 0.44), WOOD, 0.08)
+def picture(name, size, roughness, coat, folds=False):
+    """Eine Textur des flachen Bretts, von oben aufgelegt und `size` Felder breit. `folds`: An den Seiten knickt sie um, statt zu verlaufen."""
+    result = material("FFFFFF", roughness, coat)
+    nodes, links = result.node_tree.nodes, result.node_tree.links
+    place, image, spot = nodes.new("ShaderNodeNewGeometry"), nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeVectorMath")
+    image.image = bpy.data.images.load(str(STYLE_SOURCE / f"{name}.imageset/{name}.jpg"))
+    image.extension = "EXTEND"
+    point = place.outputs["Position"]
+    if folds:
+        # Je tiefer der Punkt, desto weiter innen liegt seine Stelle im Bild.
+        split, depth, fold = nodes.new("ShaderNodeSeparateXYZ"), nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeVectorMath")
+        depth.operation, depth.inputs[1].default_value, depth.inputs[2].default_value = "MULTIPLY_ADD", 2 / size, 1
+        fold.operation = "SCALE"
+        links.new(point, split.inputs[0])
+        links.new(split.outputs["Z"], depth.inputs[0])
+        links.new(point, fold.inputs[0])
+        links.new(depth.outputs[0], fold.inputs["Scale"])
+        point = fold.outputs[0]
+    spot.operation = "MULTIPLY_ADD"
+    spot.inputs[1].default_value, spot.inputs[2].default_value = (1 / size, 1 / size, 0), (0.5, 0.5, 0)
+    links.new(point, spot.inputs[0])
+    links.new(spot.outputs[0], image.inputs["Vector"])
+    links.new(image.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+    return result
+
+
+def board(style=None):
+    frame = box((0, 0, -0.21), (9, 9, 0.44), picture(f"frame-{style}", 9, 0.5, 0.15, folds=True) if style else WOOD, 0.08)
     corners = frame.modifiers.new("corners", "BEVEL")
     corners.width, corners.segments, corners.limit_method = 0.5, 10, "WEIGHT"
     frame.modifiers.move(1, 0)
@@ -203,6 +231,10 @@ def board():
     for index, edge in enumerate(frame.data.edges):
         a, b = (frame.data.vertices[v].co for v in edge.vertices)
         weights.data[index].value = 1 if abs(a.z - b.z) > 0.1 else 0
+    if style:
+        # Weiß sitzt vorn, im Bild also unten.
+        mesh([(-4, -4, 0.012), (4, -4, 0.012), (4, 4, 0.012), (-4, 4, 0.012)], [(0, 1, 2, 3)], picture(f"board-{style}", 8, 0.6, 0), smooth=False)
+        return
     for x in range(-4, 4):
         for y in range(-4, 4):
             mesh([(x, y, 0.012), (x + 1, y, 0.012), (x + 1, y + 1, 0.012), (x, y + 1, 0.012)], [(0, 1, 2, 3)], LIGHT if (x + y) % 2 else DARK, smooth=False)
@@ -255,6 +287,15 @@ def shoot(name, width, height, lift=0.0):
         if thing.type != "LIGHT":
             bpy.data.objects.remove(thing, do_unlink=True)
     return folder / f"{name}.png"
+
+
+def shoot_styles():
+    light_up()
+    for style in ("walnut", "slate", "bog-oak"):
+        board(style)
+        folder = shoot(f"table-board-{style}", *BOARD).parent
+        # Die Maserung lässt sich verlustfrei kaum verkleinern, in der App wären es sonst mehrere Megabyte.
+        write(folder, {"images": [{"filename": f"table-board-{style}.png", "idiom": "universal", "scale": "3x"}], "properties": {"compression-type": "lossy"}})
 
 
 def write(folder, content):
@@ -355,5 +396,7 @@ def export_models():
 
 if MODELS:
     export_models()
+elif STYLES:
+    shoot_styles()
 else:
     take_photos()
