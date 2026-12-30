@@ -100,7 +100,7 @@ struct IntroView: View {
         }
     }
 
-    /// Freiwillig, geht auch später in den Einstellungen.
+    /// Freiwillig, geht auch später im Profil.
     private var signIn: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let name = model.lichess.name {

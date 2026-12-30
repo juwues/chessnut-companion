@@ -22,7 +22,6 @@ struct SettingsView: View {
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
                 NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", isJess: true) }
-                PlatformsLink()
             }
 
             Section {
@@ -45,45 +44,6 @@ struct SettingsView: View {
                     Button("Ansehen") { model.isShowingIntro = true }.accessibilityLabel("Einführung ansehen")
                 }
                 NavigationLink { LicensesView() } label: { SettingsLabel("Lizenzen", symbol: "doc.text") }
-            }
-        }
-    }
-}
-
-/// Konten bei Lichess und Chess.com.
-struct PlatformSettingsView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        @Bindable var settings = model.settings
-        SettingsPage(title: "Online-Plattformen") {
-            Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let name = model.lichess.name {
-                        SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)", icon: Image(ChessPlatform.lichess.icon)) {
-                            Button("Abmelden") { model.lichess.signOut() }.accessibilityLabel("Bei Lichess abmelden")
-                        }
-                        SettingsToggle(title: "Beendete Partien dort speichern", symbol: "square.and.arrow.up", isOn: $settings.uploadsToLichess)
-                    } else {
-                        SettingsEntry(title: "Lichess", detail: Explanation.lichess, icon: Image(ChessPlatform.lichess.icon)) {
-                            Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Anmelden") { model.signInToLichess() }
-                                .accessibilityLabel(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden")
-                                .disabled(model.lichess.isSigningIn)
-                        }
-                    }
-                    if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
-                }
-                if let name = model.chessCom.name {
-                    SettingsEntry(title: "Chess.com", detail: "Verbunden als \(name)", icon: Image(ChessPlatform.chessCom.icon)) {
-                        Button("Trennen") { model.chessCom.disconnect() }.accessibilityLabel("Chess.com trennen")
-                    }
-                } else {
-                    SettingsEntry(title: "Chess.com", detail: Explanation.chessCom, icon: Image(ChessPlatform.chessCom.icon)) {
-                        Button("Verbinden") { model.showGames(from: .chessCom) }.accessibilityLabel("Chess.com verbinden")
-                    }
-                }
-            } footer: {
-                SettingsNote("Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com.")
             }
         }
     }
@@ -386,7 +346,7 @@ struct SettingsLabel: View {
 }
 
 /// Schalter in einem Formular, das seinen Zeilen schon Abstand gibt.
-private struct SettingsToggle: View {
+struct SettingsToggle: View {
     var title: String
     var detail: String?
     var symbol: String?

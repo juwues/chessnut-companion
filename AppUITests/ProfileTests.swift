@@ -1,6 +1,6 @@
 import XCTest
 
-/// Profil: Name, Spielstärke, Vorsatz und der Weg zu den Online-Plattformen.
+/// Profil: Name, Spielstärke, Vorsatz und Online-Konten.
 @MainActor
 final class ProfileTests: UITestCase {
     /// Anfangs weiß die App nichts über den Spieler. Was er im Profil einträgt, gilt in der ganzen App.
@@ -70,15 +70,12 @@ final class ProfileTests: UITestCase {
         XCTAssertLessThan(heading.frame.maxY, app.otherElements["Jess"].firstMatch.frame.minY, "Überschrift des Abschnitts, nicht Teil der Sprechblase")
         sleep(1)
         shoot("166-profil-mit-vorsatz")
-        let platforms = button(app, "Online-Plattformen")
-        reveal(platforms, in: app)
-        XCTAssertEqual(platforms.label, "Online-Plattformen, Verbunden mit Lichess")
-        platforms.tap()
-        XCTAssertTrue(app.buttons["Bei Lichess abmelden"].waitForExistence(timeout: 5))
+        let chessCom = app.buttons["Chess.com verbinden"]
+        reveal(chessCom, in: app)
+        XCTAssertTrue(chessCom.isHittable)
+        XCTAssertTrue(app.staticTexts["Angemeldet als springer64"].exists)
         sleep(1)
-        shoot("167-online-plattformen")
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
+        shoot("167-online-konten")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5), "Zurück geht es dorthin, wo man herkam")
     }

@@ -3,7 +3,7 @@ import EngineKit
 import PlaySession
 import SwiftUI
 
-/// Wer hier spielt: Name, Spielstärke und woran man gerade arbeitet. Kein Konto, alles bleibt auf dem Gerät.
+/// Wer hier spielt: Name, Spielstärke, woran man gerade arbeitet und die Konten bei Lichess und Chess.com. Die App selbst hat kein Konto.
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @State private var isRating = false
@@ -40,7 +40,7 @@ struct ProfileView: View {
                 }
             } header: { SettingsHeader("Dein Vorsatz") }
 
-            Section { PlatformsLink() }
+            OnlineAccounts()
         }
         .sheet(isPresented: $isRating) { StrengthSheet(strength: model.strength) }
     }
@@ -148,7 +148,44 @@ private struct StrengthSheet: View {
     }
 }
 
-/// Oberste Zeile der Einstellungen, wie in iOS.
+/// Die Zugänge zu Lichess und Chess.com.
+private struct OnlineAccounts: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        Section {
+            VStack(alignment: .leading, spacing: 16) {
+                if let name = model.lichess.name {
+                    SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)", icon: Image(ChessPlatform.lichess.icon)) {
+                        Button("Abmelden") { model.lichess.signOut() }.accessibilityLabel("Bei Lichess abmelden")
+                    }
+                    SettingsToggle(title: "Beendete Partien dort speichern", symbol: "square.and.arrow.up", isOn: $settings.uploadsToLichess)
+                } else {
+                    SettingsEntry(title: "Lichess", detail: Explanation.lichess, icon: Image(ChessPlatform.lichess.icon)) {
+                        Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Anmelden") { model.signInToLichess() }
+                            .accessibilityLabel(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden")
+                            .disabled(model.lichess.isSigningIn)
+                    }
+                }
+                if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
+            }
+            if let name = model.chessCom.name {
+                SettingsEntry(title: "Chess.com", detail: "Verbunden als \(name)", icon: Image(ChessPlatform.chessCom.icon)) {
+                    Button("Trennen") { model.chessCom.disconnect() }.accessibilityLabel("Chess.com trennen")
+                }
+            } else {
+                SettingsEntry(title: "Chess.com", detail: Explanation.chessCom, icon: Image(ChessPlatform.chessCom.icon)) {
+                    Button("Verbinden") { model.showGames(from: .chessCom) }.accessibilityLabel("Chess.com verbinden")
+                }
+            }
+        } header: { SettingsHeader("Online-Konten") } footer: {
+            SettingsNote("Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com.")
+        }
+    }
+}
+
+/// Oberste Zeile der Einstellungen, wie in iOS. Nennt die Plattformen, weil man sie sonst in den Einstellungen sucht.
 struct ProfileLink: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -163,14 +200,14 @@ struct ProfileLink: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.playerName ?? "Profil").font(.title3.weight(.semibold)).lineLimit(2)
-                    Text(model.playerName == nil ? "Name, Spielstärke und Vorsatz" : "Profil, Spielstärke und Vorsatz")
+                    Text(model.playerName == nil ? "Name, Lichess und Chess.com" : "Profil, Lichess und Chess.com")
                         .font(.footnote).foregroundStyle(Color.inkMuted)
                 }
             }
             .padding(.vertical, 4)
         }
         .accessibilityLabel(ProfileButton.spoken(model.playerName))
-        .accessibilityHint("Name, Spielstärke und Vorsatz")
+        .accessibilityHint("Name, Spielstärke, Vorsatz und Online-Konten")
     }
 }
 
@@ -198,22 +235,6 @@ struct ProfileButton: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel(Self.spoken(name))
         .accessibilityShowsLargeContentViewer { Label(name ?? "Profil", systemImage: Self.symbol) }
-    }
-}
-
-/// Führt zu Lichess und Chess.com und sagt, was davon schon verbunden ist.
-struct PlatformsLink: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        NavigationLink(value: Route.platformSettings) {
-            SettingsLabel("Online-Plattformen", detail: detail, symbol: GameKind.online.symbol)
-        }
-    }
-
-    private var detail: String {
-        let connected = ChessPlatform.allCases.filter { model.accountName($0) != nil }.map(\.title)
-        return connected.isEmpty ? "Lichess und Chess.com" : "Verbunden mit \(connected.joined(separator: " und "))"
     }
 }
 
