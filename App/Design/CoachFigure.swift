@@ -1,9 +1,9 @@
 import SwiftUI
 
-enum CoachMood: String, CaseIterable {
+enum CoachMood: String, CaseIterable, Sendable {
     case calm, thinking, pleased, concerned
 
-    var face: CoachFace {
+    var film: CoachFilm {
         switch self {
         case .calm: .calm
         case .thinking: .thinking
@@ -13,29 +13,33 @@ enum CoachMood: String, CaseIterable {
     }
 }
 
-/// Der Coach: ein Springer mit Gesicht auf rundem Grund. Reine Zierde, die Aussage steht immer im Text daneben.
+/// Jess, der Coach: ein Springer mit Gesicht, in 3D. Reine Zierde, die Aussage steht immer im Text daneben.
 ///
-/// Der Kopf hält still, nur die Miene bewegt sich, und nur wenn sie etwas sagt: Sie wechselt mit einem Blinzeln in die neue
-/// Stimmung. Während er überlegt, wandert sein Blick.
+/// Jess regt sich nur, wenn es etwas sagt: Die Stimmung wechselt mit einem Blinzeln, der Kopf findet dabei in seine neue Haltung. Beim
+/// Überlegen wandert der Blick.
 struct CoachFigure: View {
-    /// Durchmesser des Kreises. Das Ohr ragt darüber hinaus.
+    /// Durchmesser des Kreises. Die Ohren ragen darüber hinaus.
     var size: CGFloat = 44
     var mood: CoachMood = .calm
-    /// Mit dieser Miene erscheint er. Beim Seitenwechsel ist es die der alten Seite, damit beim Überblenden alles an ihm gleich bleibt.
+    /// Mit dieser Miene erscheint Jess. Beim Seitenwechsel ist es die der alten Seite, damit beim Überblenden alles gleich bleibt.
     var former: CoachMood = .calm
 
-    @State private var face: CoachFace?
+    @State private var shot: CoachShot?
+    /// Wohin Jess beim Überlegen zuletzt sah. Die nächste Seite beginnt dort, sonst lägen beim Überblenden zwei Blicke übereinander.
+    private static var lastThought = CoachShot.rest(.thinking)
+    @State private var thought = Self.lastThought
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        CoachDrawing(face: reduceMotion ? mood.face : face ?? former.face)
-            // Sonst zöge eine Animation des Bildschirms ringsum die Miene mit.
-            .transaction { if reduceMotion { $0.animation = nil } }
-            .frame(width: size, height: size)
+        CoachPortrait(shot: reduceMotion ? .rest(mood) : shot ?? arrival, size: size)
+            // Der Film hat seinen eigenen Takt. Eine Animation des Bildschirms ringsum blendete sonst zwei Bilder ineinander.
+            .animation(nil, value: shot)
             .accessibilityHidden(true)
-            // Verschwindet er oder wechselt die Stimmung erneut, endet die Aufgabe, und die nächste beginnt bei der jetzigen Miene.
+            // Verschwindet die Figur oder wechselt die Stimmung erneut, endet die Aufgabe, und die nächste beginnt beim jetzigen Bild.
             .task(id: Trigger(mood: mood, isStill: reduceMotion)) { try? await express() }
     }
+
+    private var arrival: CoachShot { former == .thinking ? thought : .rest(former) }
 
     private struct Trigger: Equatable {
         var mood: CoachMood
@@ -43,35 +47,45 @@ struct CoachFigure: View {
     }
 
     private func express() async throws {
-        let target = mood.face
         guard !reduceMotion else {
-            face = target
+            shot = .rest(mood)
             return
         }
-        let current = face ?? former.face
-        if current != target {
-            if face == nil {
-                face = current
-                // Erst steht die neue Seite, dann regt sich das Gesicht. Sonst ginge die Regung im Überblenden unter.
-                try await pause(0.4)
-            }
-            var change = target - current
-            change.scale(by: 0.35)
-            withAnimation(.easeIn(duration: 0.1)) { face = (current + change).blinking }
-            try await pause(0.11)
-            withAnimation(.spring(duration: 0.45, bounce: 0.3)) { face = target }
+        let current = shot ?? arrival
+        if mood == .thinking { Self.lastThought = current }
+        let path = current.path(to: mood)
+        if path.isEmpty {
+            // Ab jetzt steht die Seite, die nächste Regung kommt ohne Warten.
+            shot = current
+        } else {
+            // Erst steht die neue Seite, dann regt sich das Gesicht. Sonst ginge die Regung im Überblenden unter.
+            if shot == nil { try await pause(0.4) }
+            try await play(path)
         }
-        // Einzelne Blicke mit Pausen statt einer Dauerbewegung: Man sieht, dass er noch dran ist, ohne dass es ablenkt.
+        // Einzelne Blicke mit Pausen statt einer Dauerbewegung: Man sieht, dass Jess noch dran ist, ohne dass es ablenkt.
+        let glance = CoachFilm.glance.frames.indices.map { CoachShot(film: .glance, index: $0) }
         while mood == .thinking {
-            for pupil in [CGPoint(x: 58.5, y: 34), target.pupil] {
-                try await pause(1.4)
-                withAnimation(.smooth(duration: 0.3)) { face = target.looking(to: pupil) }
-            }
+            try await pause(1.4)
+            try await play(glance)
+            try await pause(1.4)
+            try await play(glance.dropLast().reversed())
         }
     }
 
-    /// Wechselt die Stimmung genau am Ende der Pause, bricht `sleep` nicht mehr ab. Ohne die Prüfung schlösse die alte
-    /// Aufgabe noch das Auge, und niemand öffnete es wieder.
+    /// Hält den Takt auch auf einem langsamen Gerät: Kommt ein Bild zu spät, fällt es weg, das letzte nie.
+    private func play(_ shots: [CoachShot]) async throws {
+        let start = ContinuousClock.now
+        for (index, next) in shots.enumerated() {
+            let end = start + .seconds(Double(index + 1) / CoachFilm.rate)
+            if index < shots.count - 1, ContinuousClock.now > end { continue }
+            shot = next
+            if mood == .thinking { Self.lastThought = next }
+            try await Task.sleep(until: end, tolerance: .milliseconds(4))
+            try Task.checkCancellation()
+        }
+    }
+
+    /// Endet die Aufgabe genau am Ende der Pause, bricht `sleep` nicht mehr ab. Ohne die Prüfung spielte sie noch ein Bild.
     private func pause(_ seconds: Double) async throws {
         try await Task.sleep(for: .seconds(seconds))
         try Task.checkCancellation()

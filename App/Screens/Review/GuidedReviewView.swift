@@ -249,7 +249,8 @@ struct GuidedReviewView: View {
         } ownAnswer: { topic in
             switch topic {
             case .better:
-                CoachBubble(mood: .pleased) { CoachParagraphs(page.advice ?? "") }
+                // Kein Lachen: Es geht darum, was der Nutzer verpasst hat.
+                CoachBubble { CoachParagraphs(page.advice ?? "") }
                 boardSwitch
             case .flaw:
                 CoachBubble(mood: .concerned, title: session.bubbleTitle(flaw, highlight: page.highlight)) { CoachParagraphs(flaw?.message.text ?? "") }

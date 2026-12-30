@@ -13,7 +13,7 @@ final class TwoPlayerTests: UITestCase {
         XCTAssertLessThanOrEqual(limit.frame.maxY, button(app, "Partie starten").frame.minY - 16, "Alles soll ohne Rollen zu sehen sein")
         shoot("50-zu-zweit-neue-partie")
         limit.tap()
-        XCTAssertTrue(app.staticTexts["Tipps und Coach-Meldungen zählen getrennt"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Tipps und Meldungen getrennt"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("50b-hilfe-pro-person")
         app.buttons["Unbegrenzt"].tap()

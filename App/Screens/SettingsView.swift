@@ -217,7 +217,7 @@ struct CoachSettingsView: View {
 
     /// Jess macht vor, wie eine Meldung in der Partie klingt. Der Schalter darunter ändert den Text.
     private func introduction(isLive: Bool) -> some View {
-        CoachBubble(style: .large, mood: isLive ? .pleased : .calm, title: isLive ? "Ich passe mit auf" : "Ich warte, bis du fragst", figure: 104, castsShadow: false) {
+        CoachBubble(style: .large, title: isLive ? "Ich passe mit auf" : "Ich warte, bis du fragst", figure: 104, castsShadow: false) {
             Text(isLive ? "Zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
                 : "Während der Partie melde ich mich nicht von selbst. Danach gehe ich sie gern mit dir durch.")
                 .fixedSize(horizontal: false, vertical: true)

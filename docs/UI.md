@@ -26,7 +26,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Schachbrett, immer im Holzrahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()` |
 | Physisches Brett als Gegenstand auf dem Tisch, auch mit leuchtenden Feldern | `TableBoard`, Bilder aus `scripts/table-board.py` |
 | Brett als Symbol, einfarbig neben SF Symbols | `Image(.physicalBoard)` für das auf dem Tisch, `Image(.screenBoard)` für das auf dem Bildschirm, beide aus `scripts/board-symbols.py` |
-| Coach | `CoachBubble`, Figur allein `CoachFigure`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
+| Coach | `CoachBubble`, Figur allein `CoachFigure`, Filme aus `scripts/coach-figure.py`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, andere Aktionen `.compact` mit `.onUserSide()` |
 | Werkzeug während der Partie | `ToolButton`, mit Auswahl `ToolMenu` |
 | Was am echten Brett zu tun ist, auf Armlänge lesbar, und nach jeder Partie das Ergebnis | `BoardHeadline` |
@@ -58,7 +58,7 @@ Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben
 
 Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Gesperrte Knöpfe sind flach mit leiser Schrift statt durchscheinend.
 
-Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführung `#2E4634` nach `#3A5841`, Grund des Coachs aus hellem Holz `#E2C79A`, Brettfelder `#E9E4D4` und `#7A9270`. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
+Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführung `#2E4634` nach `#3A5841`, Grund von Jess aus hellem Holz `#E9D2A8` nach `#C99F68`, Brettfelder `#E9E4D4` und `#7A9270`. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
 
 ## Wörter und Zeichen
 
@@ -74,7 +74,9 @@ Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführu
 
 ### Figur
 
-Ein Springer mit Gesicht in vier Stimmungen (ruhig, denkt, freut sich, besorgt), als Avatar auf rundem Grund aus hellem Holz. Der Kreis schneidet ihn unten ab, oben ragt nur das Ohr heraus und zeigt die Stimmung mit: gespitzt oder angelegt. Neben jeder Sprechblase ist er gleich groß (44), nur wo er im Mittelpunkt steht, größer (72), und am größten (104) auf der Seite „Coach Jess“. Sie erscheint nur, wo der Coach etwas sagt, und nimmt nie dem Brett oder der Bedienung den Platz.
+Jess ist eine gedrechselte Schachfigur in 3D: ein cremefarbener Springer mit grüner Mähne, Ring am Hals und Gesicht, schräg von vorn, der Blick geht zur Sprechblase. Vier Stimmungen: ruhig, denkt, freut sich, besorgt. Der runde Grund ist aus hellem Holz, unten schneidet der Kreis die Figur ab, oben ragen nur die Ohren heraus und zeigen die Stimmung mit: gespitzt oder angelegt. Neben jeder Sprechblase ist Jess gleich groß (44), im Mittelpunkt größer (72), am größten (104) auf der eigenen Seite in den Einstellungen. Jess erscheint nur, wo es etwas zu sagen gibt, und nimmt nie dem Brett oder der Bedienung den Platz.
+
+Form und Mienen stehen als Zahlen in `scripts/coach-figure.py`. Das Skript rendert sie zu kurzen Filmen in `App/Jess`, die `CoachFigure` abspielt, denn 3D in Echtzeit wäre für 44 Punkt zu teuer. Eine neue Miene ist eine neue Haltung im Skript und passt durch das gemeinsame Blinzeln von selbst zu allen anderen.
 
 ### Gespräch
 
@@ -94,7 +96,7 @@ Mit „Bewegung reduzieren“ wird überblendet, sofern unten nichts anderes ste
 
 Spürbar ist am Brett nur, was in der Partie passiert: dein Zug, der des Gegners und ihr Ende. In der Auswertung kommt die gelöste Aufgabe dazu. Beim Blättern in Zügen bleibt das iPhone still. Welcher Klang dazu kommt, steht in der [Spezifikation](SPEC.md) unter P21.
 
-Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch der Coach hält still; nur seine Miene regt sich, wenn sie etwas zu sagen hat, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
+Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch Jess steht still; Miene und Haltung des Kopfes ändern sich nur mit der Stimmung, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
 
 | Moment | Bewegung |
 | --- | --- |
@@ -108,10 +110,10 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | „Jetzt spielen“ am Ende der Einführung | Erst geht das Fenster, dann kommt die Partie von rechts herein wie jede andere |
 | Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
 | Frage angetippt | Der Knopf wird sofort zur Nachricht und rückt nach rechts an seinen Platz. Die übrigen Fragen weichen und kommen mit der Antwort darunter wieder, die Karte fährt hoch, bis die ganze Antwort zu lesen ist und die nächsten Fragen zu sehen sind |
-| Der Coach ändert seine Stimmung | Er kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue. Bleibt die Stimmung gleich, regt sich nichts |
+| Jess wechselt die Stimmung | Jess kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue, der Kopf federt dabei leicht in seine Haltung. Bleibt die Stimmung gleich, regt sich nichts. Mit „Bewegung reduzieren“ steht sofort die neue Miene da |
 | Das physische Brett kommt oder geht | Auf der Startseite legt sich das flache Brett auf den Tisch oder richtet sich wieder auf. Erst gehen die Figuren, dann dreht sich das leere Brett, dann stehen die anderen da. Zwei Bilder sind nie durchscheinend übereinander zu sehen, und darunter bleibt alles an seinem Platz. Mit „Bewegung reduzieren“ blendet erst das eine aus, dann das andere ein |
 | Das Brett wird gesucht | Dünne, fast durchsichtige Kreise liegen auf dem Tisch, kommen langsam unter dem Brett hervor und verblassen. Mit „Bewegung reduzieren“ stehen sie |
-| Der Coach überlegt | Sein Blick wandert ab und zu, solange er rechnet oder auf eine Antwort wartet |
+| Jess überlegt | Der Blick wandert ab und zu, solange gerechnet oder auf eine Antwort gewartet wird |
 | Der Coach schreibt | Drei Punkte heben sich nacheinander, wie in Chat-Apps. Steht noch nichts in der Blase, ist sie klein und wächst, sobald der Text da ist. Mit „Bewegung reduzieren“ werden die Punkte nur heller und dunkler |
 | Du gewinnst, zu zweit an einem Gerät jeder von euch | Der Coach freut sich neben dem Ergebnis, einmal fällt Konfetti, kurz und nur hier, und eine kurze Fanfare erklingt. Niederlage und Remis bleiben ruhig. Mit „Bewegung reduzieren“ fällt keins |
 | Ende des Films | Der König kippt, die Kamera hebt sich leicht, und die Fläche für das Ergebnis gleitet unter dem Brett hervor, danach kommen die Zeilen darauf. Dann steht alles still |

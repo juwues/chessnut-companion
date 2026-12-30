@@ -290,7 +290,7 @@ private struct HelpLimitRow: View {
 
     var body: some View {
         @Bindable var settings = model.settings
-        ChoiceRow(title: "Hilfe pro Person", options: HelpText.limits, selection: $settings.helpLimit, menuNote: "Tipps und Meldungen zählen getrennt",
+        ChoiceRow(title: "Hilfe pro Person", options: HelpText.limits, selection: $settings.helpLimit, menuNote: "Tipps und Meldungen getrennt",
                   valueTitle: HelpText.limit)
     }
 }
