@@ -27,8 +27,6 @@ struct AnalysisView: View {
     /// Was unter dem Brett steht, vom Status bis zu den Knöpfen. Wächst mit der Schrift.
     @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 378
 
-    private static let space = "analyse"
-
     init(session: ReviewSession) {
         self.session = session
         _explorer = State(initialValue: MoveExplorer(session: session))
@@ -60,7 +58,7 @@ struct AnalysisView: View {
                 }
             }
         }
-        .coordinateSpace(.named(Self.space))
+        .coordinateSpace(.analysisPage)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { page = $0 }
         .screen()
         // Liegt eine Fläche über den Knöpfen, gibt es dort nichts freizuhalten.
@@ -136,7 +134,7 @@ struct AnalysisView: View {
                 .popover(isPresented: showsNumbers(!typeSize.isAccessibilitySize), attachmentAnchor: .point(.top)) { numbers }
                 .padding(.top, 6)
             actions
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).minY } action: { actionsTop = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .analysisPage).minY } action: { actionsTop = $0 }
                 .padding(.top, 12)
         }
         .padding(.horizontal, 16)
@@ -529,4 +527,8 @@ extension View {
             .overlay { if isShown { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.action, lineWidth: 1.5) } }
             .contentShape(Rectangle())
     }
+}
+
+private extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
+    static var analysisPage: NamedCoordinateSpace { .named("analysisPage") }
 }
