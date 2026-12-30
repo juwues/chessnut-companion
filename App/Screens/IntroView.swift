@@ -100,7 +100,7 @@ struct IntroView: View {
         }
     }
 
-    /// Freiwillig, geht auch später in den Einstellungen.
+    /// Freiwillig, geht auch später im Profil.
     private var signIn: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let name = model.lichess.name {
@@ -251,6 +251,8 @@ private struct SetupPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nur was diese Seite eingeschaltet hat, schaltet sie auch wieder aus.
     @State private var turnedOnTargets = false
+    /// Wo der Finger den Griff des Reglers gerade hält.
+    @State private var dragged: Double?
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -321,15 +323,17 @@ private struct SetupPage: View {
                     .foregroundStyle(Color.inkMuted)
                 }
             }
-            // Vier Raststufen. Der Finger spürt jede, und wer probiert, sieht sofort, was sie bedeutet.
-            Slider(value: Binding { Double(levelIndex) } set: { choose(Int($0.rounded())) }, in: 0...Double(Self.levels.count - 1), step: 1)
+            // Vier Stufen, wer probiert, sieht sofort, was jede bedeutet. Ohne `step`: Damit bringt iOS womöglich eine eigene Vibration mit.
+            // Der Griff folgt deshalb dem Finger und rückt erst beim Loslassen auf die Stufe.
+            Slider(value: Binding { dragged ?? Double(levelIndex) } set: { dragged = $0; choose(Int($0.rounded())) },
+                   in: 0...Double(Self.levels.count - 1),
+                   onEditingChanged: { isDragging in if !isDragging { withAnimation(reduceMotion ? nil : .snappy) { dragged = nil } } })
                 .tint(Color.active)
                 .background { stops(upTo: index) }
                 .padding(.bottom, -4)
                 .accessibilityLabel("Wie spielst du bisher?")
                 .accessibilityValue(Self.levels[index].title)
                 .accessibilityAdjustableAction { direction in choose(index + (direction == .increment ? 1 : -1)) }
-                .sensoryFeedback(.selection, trigger: index)
         }
     }
 
@@ -368,7 +372,7 @@ private struct SetupPage: View {
 
     private var engine: some View {
         let choice = model.settings.opponentChoice
-        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "2 starke, bewährte Schach-Engines") {
+        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Wähle zwischen 2 bewährten Schachengines.") {
             VStack(spacing: 8) {
                 ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
                     ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
@@ -409,12 +413,15 @@ private struct SetupPanel<Control: View>: View {
     var text: String?
     @ViewBuilder var control: Control
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
-                    explanation
+                    // In normaler Schriftgröße eine Zeile, sonst rutscht auf kleinen iPhones die zweite Engine aus dem Bild. Größere Schrift bricht um.
+                    explanation.lineLimit(typeSize > .large ? nil : 1).minimumScaleFactor(0.85)
                 }
                 control
             } else {

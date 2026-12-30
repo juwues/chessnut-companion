@@ -167,6 +167,15 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
     }
 
+    /// Lichess und Chess.com stehen im Profil, hier über die Einstellungen erreicht.
+    func openProfile(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        button(app, "Profil").tap()
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
+    }
+
     func loadGames(_ app: XCUIApplication, from source: String, shot: String? = nil) {
         app.buttons["Importieren"].tap()
         XCTAssertTrue(app.buttons[source].waitForExistence(timeout: 5))

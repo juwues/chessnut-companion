@@ -4,7 +4,7 @@ import PlaySession
 import RealityKit
 import UIKit
 
-/// Brett und Figuren als 3D-Szene auf dem Filztisch, ein Feld ist eine Einheit breit.
+/// Brett und Figuren als 3D-Szene auf demselben Grün und unter demselben Licht wie die Bilder der Einführung (`scripts/intro-pictures/`), ein Feld ist eine Einheit breit.
 /// Zeigt ein Bild aus `MoveReel` und weiß nicht, ob es auf dem Bildschirm oder in einem Video landet.
 @MainActor final class TableScene {
     /// Alles, was gezeichnet wird, samt Licht und Kamera.
@@ -22,9 +22,9 @@ import UIKit
     private let aspect: Double
 
     static let fieldOfView = 24.0
-    /// Der Tisch. Das Brett ist so dick, seine Felder liegen auf 0.
+    /// Die Unterlage. Das Brett ist so dick, seine Felder liegen auf 0.
     private static let ground: Float = -0.43
-    nonisolated private static let shadeSize: Float = 44
+    nonisolated private static let shadeSize: Float = 14
 
     /// Die Modelle werden einmal geladen und von allen Szenen geteilt.
     struct Shapes {
@@ -33,14 +33,24 @@ import UIKit
         /// Die Netze liegen auf der Seite, in der Datei richtet sie erst ihr Elternobjekt auf.
         var upright: simd_quatf
         var wood: TextureResource
-        var felt: TextureResource, shade: TextureResource
+        var backdrop: TextureResource, shade: TextureResource
         var surroundings: EnvironmentResource
 
-        @MainActor private static var loaded: Shapes?
+        @MainActor private static var loading: Task<Shapes, Error>?
 
+        /// Vorschau und Video fragen gleichzeitig, geladen wird trotzdem nur einmal.
         @MainActor static func load() async throws -> Shapes {
-            if let loaded { return loaded }
-            guard let models = Bundle.main.url(forResource: "board", withExtension: "usdc"), let wood = Bundle.main.url(forResource: "wood", withExtension: "jpg") else {
+            let task = loading ?? Task { try await read() }
+            loading = task
+            do { return try await task.value } catch {
+                loading = nil
+                throw error
+            }
+        }
+
+        @MainActor private static func read() async throws -> Shapes {
+            guard let models = Bundle.main.url(forResource: "board", withExtension: "usdc"), let wood = Bundle.main.url(forResource: "wood", withExtension: "jpg").flatMap({ UIImage(contentsOfFile: $0.path(percentEncoded: false))?.cgImage?.unconverted }),
+                  let backdrop = UIImage(resource: .introFilm).cgImage?.unconverted, let shade = shade() else {
                 throw CocoaError(.fileNoSuchFile)
             }
             let scene = try await Entity(contentsOf: models)
@@ -54,65 +64,48 @@ import UIKit
             }
             var pieces: [PieceKind: MeshResource] = [:]
             for (name, kind) in [("P", PieceKind.pawn), ("N", .knight), ("B", .bishop), ("R", .rook), ("Q", .queen), ("K", .king)] { pieces[kind] = try mesh(name) }
-            let result = Shapes(pieces: pieces, light: try mesh("light"), dark: try mesh("dark"), frame: try mesh("frame"),
-                                upright: scene.findEntity(named: "frame")?.orientation(relativeTo: nil) ?? simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]),
-                                wood: try await TextureResource(contentsOf: wood),
-                                felt: try await TextureResource(image: felt(), options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
-                                shade: try await TextureResource(image: shade(), options: .init(semantic: .raw)), surroundings: try await EnvironmentResource(equirectangular: studio()))
-            loaded = result
-            return result
+            return Shapes(pieces: pieces, light: try mesh("light"), dark: try mesh("dark"), frame: try mesh("frame"),
+                          upright: scene.findEntity(named: "frame")?.orientation(relativeTo: nil) ?? simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]),
+                          wood: try await TextureResource(image: wood, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
+                          backdrop: try await TextureResource(image: backdrop, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
+                          shade: try await TextureResource(image: shade, options: .init(semantic: .raw)), surroundings: try await EnvironmentResource(equirectangular: studio()))
         }
 
-        /// Feines Korn. Ohne es wirkt der Tisch wie eine leere Fläche, und die Kompression macht aus dem Verlauf Flecken.
-        private static func felt() -> CGImage {
-            var random = SystemRandomNumberGenerator()
-            return picture(256) { context in
-                for x in 0..<256 { for y in 0..<256 {
-                    context.setFillColor(gray: .random(in: 0.8...1, using: &random), alpha: 1)
-                    context.fill(CGRect(x: x, y: y, width: 1, height: 1))
-                } }
+        /// Deckkraft des Schattens, den das Brett auf den Grund wirft: nach rechts vorn, weich wie von einer großen Lampe, dazu ein zarter Saum ringsum.
+        /// Maße an einem gerenderten Bild der Einführung abgenommen. Der Grund selbst kann keinen Schatten auffangen, er ist ein fertiges Bild.
+        private static func shade() -> CGImage? {
+            let count = 512
+            /// Abstand zum Umriss des Bretts, innen negativ.
+            func distance(_ x: Float, _ z: Float) -> Float {
+                let corner: Float = 0.5, x = abs(x) - 4.5 + corner, z = abs(z) - 4.5 + corner
+                return simd_length(simd_max(SIMD2(x, z), .zero)) + min(max(x, z), 0) - corner
+            }
+            var pixels = [UInt8](repeating: 0, count: count * count)
+            for row in 0..<count { for column in 0..<count {
+                let x = (Float(column) + 0.5) / Float(count) * shadeSize - shadeSize / 2, z = (Float(row) + 0.5) / Float(count) * shadeSize - shadeSize / 2
+                let cast = 0.56 * (1 - simd_smoothstep(-0.28, 0.28, distance(x - 0.26, z - 0.1)))
+                let seam = 0.1 * exp(-max(distance(x, z), 0) / 0.6)
+                // RealityKit mischt in linearem Licht, dort wirkt Schwarz schwächer als in den Bildern der Einführung.
+                pixels[row * count + column] = UInt8(255 * (1 - pow((1 - cast) * (1 - seam), 2.2)))
+            } }
+            return CGDataProvider(data: Data(pixels) as CFData).flatMap {
+                CGImage(width: count, height: count, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: count, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [], provider: $0,
+                        decode: nil, shouldInterpolate: true, intent: .defaultIntent)
             }
         }
 
-        /// Deckkraft für den Schatten unter dem Brett und das Abdunkeln zum Rand hin. Das Bild ist `shadeSize` Felder breit.
-        private static func shade() -> CGImage {
-            picture(1024) { context in
-                context.setFillColor(gray: 0, alpha: 1)
-                context.fill(CGRect(x: 0, y: 0, width: 1024, height: 1024))
-                let colors = [CGColor(gray: 0, alpha: 1), CGColor(gray: 0.6, alpha: 1)]
-                if let falloff = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(), colors: colors as CFArray, locations: [0.2, 1]) {
-                    context.drawRadialGradient(falloff, startCenter: CGPoint(x: 512, y: 512), startRadius: 0, endCenter: CGPoint(x: 512, y: 512), endRadius: 512, options: .drawsAfterEndLocation)
-                }
-                let side = 9 * 1024 / CGFloat(TableScene.shadeSize)
-                let board = UIBezierPath(roundedRect: CGRect(x: 512 - side / 2, y: 512 - side / 2, width: side, height: side), cornerRadius: side / 18).cgPath
-                for blur in [18.0, 60] {
-                    context.setShadow(offset: .zero, blur: blur, color: CGColor(gray: 0.75, alpha: 0.7))
-                    context.setFillColor(gray: 0.7, alpha: 1)
-                    context.addPath(board)
-                    context.fillPath()
-                }
-            }
-        }
-
-        private static func picture(_ side: CGFloat, draw: (CGContext) -> Void) -> CGImage {
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            format.opaque = true
-            return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { draw($0.cgContext) }.cgImage!
-        }
-
-        /// Weiches Fensterlicht von oben links, damit der Lack der Figuren etwas zu spiegeln hat.
+        /// Weiches Licht von hinten links oben, damit der Lack der Figuren etwas zu spiegeln hat, und grüner Widerschein von unten.
         private static func studio() -> CGImage {
             let size = CGSize(width: 512, height: 256)
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             return UIGraphicsImageRenderer(size: size, format: format).image { context in
-                let colors = [UIColor(white: 0.95, alpha: 1).cgColor, UIColor(red: 0.8, green: 0.78, blue: 0.75, alpha: 1).cgColor, UIColor(red: 0.3, green: 0.32, blue: 0.28, alpha: 1).cgColor]
+                let colors = [UIColor(white: 0.95, alpha: 1).cgColor, UIColor(red: 0.8, green: 0.78, blue: 0.75, alpha: 1).cgColor, UIColor(red: 0.27, green: 0.42, blue: 0.27, alpha: 1).cgColor]
                 let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray, locations: [0, 0.5, 1])
                 if let gradient { context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: []) }
                 UIColor.white.setFill()
-                UIBezierPath(roundedRect: CGRect(x: 70, y: 40, width: 90, height: 60), cornerRadius: 14).fill()
-            }.cgImage!
+                UIBezierPath(roundedRect: CGRect(x: 125, y: 40, width: 90, height: 60), cornerRadius: 14).fill()
+            }.cgImage!.unconverted
         }
     }
 
@@ -151,29 +144,33 @@ import UIKit
             part.orientation = shapes.upright
             board.addChild(part)
         }
-        // Wer Schwarz spielte, sieht seine Seite vorn. Das Licht bleibt dabei stehen.
+        // Wer Schwarz spielte, sieht seine Seite vorn. Licht und Schatten bleiben dabei stehen.
         if reel.bottom == .black { board.orientation = simd_quatf(angle: .pi, axis: [0, 1, 0]) }
 
-        var cloth = paint(0x3F6049, 1)
-        cloth.baseColor = .init(tint: UIColor(rgb: 0x3F6049), texture: .init(shapes.felt))
-        cloth.textureCoordinateTransform = .init(scale: [30, 30])
-        let table = ModelEntity(mesh: .generatePlane(width: 90, depth: 90), materials: [cloth])
-        table.position.y = Self.ground
+        // Der Grund hängt fest hinter allem und füllt das Bild, wie bei der Einführung. Nur das Brett bewegt sich.
+        var picture = UnlitMaterial(applyPostProcessToneMap: false)
+        picture.color = .init(tint: .white, texture: .init(shapes.backdrop))
+        let far: Float = 200, height = 2 * far * Float(Self.slope)
+        let backdrop = ModelEntity(mesh: .generatePlane(width: height * Float(aspect), height: height), materials: [picture])
+        backdrop.position.z = -far
+        backdrop.components.set(DynamicLightShadowComponent(castsShadow: false))
+        camera.addChild(backdrop)
         var dim = UnlitMaterial(color: .black)
         dim.blending = .transparent(opacity: .init(scale: 1, texture: .init(shapes.shade)))
         let shade = ModelEntity(mesh: .generatePlane(width: Self.shadeSize, depth: Self.shadeSize), materials: [dim])
         shade.position.y = Self.ground + 0.01
+        // Dieselbe Lampe wie in der Einführung, gesehen im Schlussbild: hinten links oben. Im Film dreht sich die Kamera so wenig, dass es überall passt.
+        let turn = Float(reel.style.final.turn * .pi / 180)
         let sun = DirectionalLight()
-        sun.light.intensity = 2600
-        sun.light.color = UIColor(red: 1, green: 0.96, blue: 0.9, alpha: 1)
+        sun.light.intensity = 2900
+        sun.light.color = UIColor(rgb: 0xFFF2DE)
         sun.shadow = .init(maximumDistance: 60, depthBias: 1)
-        sun.look(at: .zero, from: [-9, 14, 5], relativeTo: nil)
+        sun.look(at: .zero, from: simd_quatf(angle: turn, axis: [0, 1, 0]).act([-9, 15, -5]), relativeTo: nil)
         camera.camera.fieldOfViewInDegrees = Float(Self.fieldOfView)
-        for part in [board, table, shade, sun, camera] { root.addChild(part) }
+        for part in [board, shade, sun, camera] { root.addChild(part) }
         root.components.set(ImageBasedLightComponent(source: .single(shapes.surroundings), intensityExponent: 0))
         root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: root))
         if let panel, let sheet = self.sheet(panel, seenFrom: reel.style.final) {
-            let turn = Float(reel.style.final.turn * .pi / 180)
             self.panel = (sheet, sheet.position, [-sin(turn), 0, -cos(turn)])
             root.addChild(sheet)
         }
@@ -328,8 +325,15 @@ import UIKit
     }
 }
 
+// RealityKit rechnet und liefert in Display P3, Bildschirm und Video lesen die Werte als sRGB. Umgerechnet kämen alle Farben blasser an.
+// Deshalb gelten sie hier von Anfang an als P3: Dann bleiben die Zahlen, wie sie sind.
+
+private extension CGImage {
+    var unconverted: CGImage { CGColorSpace(name: CGColorSpace.displayP3).flatMap { copy(colorSpace: $0) } ?? self }
+}
+
 private extension UIColor {
     convenience init(rgb: UInt32) {
-        self.init(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+        self.init(displayP3Red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 }

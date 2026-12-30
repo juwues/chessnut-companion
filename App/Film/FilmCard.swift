@@ -46,7 +46,8 @@ struct FilmCard: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             HStack(spacing: 14) {
-                Text("\(film.owner) in").font(.system(size: 13, weight: .medium)).foregroundStyle(Self.quietInk)
+                // Steht mitten im Licht, dort wäre helle Schrift nicht zu lesen.
+                Text("\(film.owner) in").font(.system(size: 13, weight: .medium)).foregroundStyle(Self.inkInLight)
                 sign
             }
             .padding(.top, 14)
@@ -74,10 +75,11 @@ struct FilmCard: View {
     private var sign: some View {
         HStack(spacing: 11) {
             Image("FilmIcon").resizable().frame(width: 52, height: 52)
-                .shadow(color: .black.opacity(0.38), radius: 4.5, y: 4)
+                // Fällt wie der des Bretts nach rechts unten.
+                .shadow(color: .black.opacity(0.38), radius: 4.5, x: 4, y: 3)
             VStack(alignment: .leading, spacing: 1) {
                 Text(Bundle.main.appName).font(.system(size: 23, weight: .bold))
-                Text("der Schach-App mit Coach").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Self.quietInk)
+                Text("der Schach-App mit Coach").font(.system(size: 11.5, weight: .medium))
             }
         }
     }
@@ -109,6 +111,7 @@ struct FilmCard: View {
 
     private static let ink = Color(red: 0xFB / 255, green: 0xF9 / 255, blue: 0xF4 / 255)
     private static let quietInk = Color(red: 0xDF / 255, green: 0xE7 / 255, blue: 0xDC / 255)
+    private static let inkInLight = Color(red: 0x12 / 255, green: 0x30 / 255, blue: 0x1C / 255)
 }
 
 extension Bundle {

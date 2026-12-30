@@ -91,11 +91,12 @@ final class SettingsTests: UITestCase {
     /// Die Logos stehen wie jedes andere Symbol davor, und die App gibt sich nicht als Teil der Plattformen aus.
     func testPlatforms() throws {
         let app = launch()
-        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
-        app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Online-Plattformen")
-        XCTAssertTrue(app.buttons["Bei Lichess anmelden"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com."].exists)
+        openProfile(app)
+        let note = app.staticTexts["Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com."]
+        reveal(note, in: app)
+        XCTAssertTrue(note.exists)
+        XCTAssertTrue(app.staticTexts["Online-Konten"].exists)
+        XCTAssertTrue(app.buttons["Bei Lichess anmelden"].isHittable)
         shoot("12-einstellungen-plattformen")
     }
 
@@ -235,13 +236,15 @@ final class SettingsTests: UITestCase {
             XCTAssertTrue(app.descendants(matching: .any)["Jess schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
-            // Der letzte in der Reihe der gesperrten und wartenden Knöpfe, darüber stehen die übrigen.
-            let waiting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Startbalken wartet'")).firstMatch
-            for _ in 0..<4 where !waiting.isHittable { app.swipeUp(velocity: .slow) }
-            XCTAssertTrue(waiting.isHittable)
-            XCTAssertFalse(waiting.isEnabled)
-            sleep(1)
-            shoot("20-galerie-\(name)-gesperrt")
+            // Ein Bild mit der Hauptaktion, eins mit den übrigen Knöpfen, gesperrt und wartend.
+            for (last, shot) in [("Nebenaktion wartet", "gesperrt"), ("Startbalken wartet", "gesperrt-klein")] {
+                let waiting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", last)).firstMatch
+                for _ in 0..<4 where !waiting.isHittable { app.swipeUp(velocity: .slow) }
+                XCTAssertTrue(waiting.isHittable)
+                XCTAssertFalse(waiting.isEnabled)
+                sleep(1)
+                shoot("20-galerie-\(name)-\(shot)")
+            }
             let captured = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Bauerneinheiten Vorsprung'")).firstMatch
             for _ in 0..<6 where !captured.isHittable { app.swipeDown(velocity: .slow) }
             XCTAssertTrue(captured.isHittable)
