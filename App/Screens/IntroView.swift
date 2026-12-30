@@ -323,7 +323,7 @@ private struct SetupPage: View {
                     .foregroundStyle(Color.inkMuted)
                 }
             }
-            // Vier Stufen, wer probiert, sieht sofort, was jede bedeutet. Ohne `step`, denn damit vibriert der Regler von selbst.
+            // Vier Stufen, wer probiert, sieht sofort, was jede bedeutet. Ohne `step`: Damit bringt iOS womöglich eine eigene Vibration mit.
             // Der Griff folgt deshalb dem Finger und rückt erst beim Loslassen auf die Stufe.
             Slider(value: Binding { dragged ?? Double(levelIndex) } set: { dragged = $0; choose(Int($0.rounded())) },
                    in: 0...Double(Self.levels.count - 1),
