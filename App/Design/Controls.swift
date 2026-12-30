@@ -43,6 +43,8 @@ struct SecondaryButtonStyle: ButtonStyle {
 
 /// Kleine Aktion in einer Zeile als Pill, wie „Laden“ im App Store.
 struct CompactButtonStyle: ButtonStyle {
+    /// Siehe `onPicture(in:)`.
+    var isOnPicture = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -51,11 +53,21 @@ struct CompactButtonStyle: ButtonStyle {
             .padding(.horizontal, 18)
             .padding(.vertical, 6)
             .frame(minWidth: 44, minHeight: 36)
-            .tinted(configuration.role, in: .capsule, isEnabled: isEnabled)
+            .modifier(CompactSurface(isOnPicture: isOnPicture, role: configuration.role, isEnabled: isEnabled))
             // Sichtbar 36 pt hoch, tippbar 44.
             .padding(.vertical, 4)
             .contentShape(Rectangle())
             .pressable(configuration.isPressed)
+    }
+}
+
+private struct CompactSurface: ViewModifier {
+    var isOnPicture: Bool
+    var role: ButtonRole?
+    var isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isOnPicture { content.onPicture(in: .capsule) } else { content.tinted(role, in: .capsule, isEnabled: isEnabled) }
     }
 }
 
@@ -119,6 +131,16 @@ extension View {
             .background(isEnabled ? color.opacity(0.14) : .surface, in: shape)
             .overlay { shape.stroke(Color.hairline, lineWidth: 1).opacity(isEnabled ? 0 : 1) }
             .contentShape(shape)
+    }
+
+    /// Knopf auf einem Bild: Weiß auf dunklem Milchglas bleibt lesbar, was auch immer dahinter liegt. Eine zarte Tönung ginge dort unter.
+    func onPicture(in shape: some Shape) -> some View {
+        foregroundStyle(.white)
+            .background(Color(red: 0x0C / 255, green: 0x22 / 255, blue: 0x13 / 255).opacity(0.5), in: shape)
+            .background(.ultraThinMaterial, in: shape)
+            .overlay { shape.stroke(.white.opacity(0.22), lineWidth: 0.5) }
+            .contentShape(shape)
+            .environment(\.colorScheme, .dark)
     }
 
     fileprivate func wideLabel() -> some View {

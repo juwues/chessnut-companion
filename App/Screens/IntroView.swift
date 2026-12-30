@@ -8,123 +8,179 @@ struct IntroView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var page = IntroPage.board
+    @State private var page = IntroPage.title
     @State private var startsGame = false
+
+    /// Leiste unten ohne „Fertig“, das nur auf der letzten Seite dazukommt, und mit ihm.
+    @State private var footerHeight: CGFloat = 104
+    @State private var fullFooterHeight: CGFloat = 104
 
     /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
     static func closeButtonHeight(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 76 : 56 }
 
     var body: some View {
-        VStack(spacing: 0) {
-            GeometryReader { proxy in
-                let height = pictureHeight(proxy.size.height)
-                TabView(selection: $page) {
-                    ForEach(IntroPage.allCases, id: \.self) { item in
-                        Group {
-                            switch item {
-                            case .board, .opponents, .coach, .together:
-                                PicturePage(title: item.title, text: item.text, pictureHeight: height) {
-                                    IntroPicture(page: item, isActive: page == item, topInset: Self.closeButtonHeight(typeSize))
-                                } content: { features(of: item) }
-                                    .frame(maxHeight: .infinity, alignment: .top)
-                            case .setup: SetupPage()
-                            }
+        GeometryReader { proxy in
+            TabView(selection: $page) {
+                ForEach(IntroPage.allCases, id: \.self) { item in
+                    Group {
+                        if item == .setup { SetupPage(bottomInset: max(0, fullFooterHeight - footerHeight)) } else {
+                            PicturePage(title: item == .title ? nil : item.title, text: item.text, pictureHeight: pictureHeight(item, in: proxy.size), lightRises: item == .title) {
+                                IntroPicture(page: item, isActive: page == item).padding(.top, typeSize.isAccessibilitySize ? 24 : 0)
+                            } content: { content(of: item) }
+                                .frame(maxHeight: .infinity, alignment: .top)
                         }
-                        .tag(item)
                     }
+                    .tag(item)
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
             }
-            .overlay(alignment: .topTrailing) { closeButton.padding(.horizontal, 16).padding(.top, 8) }
-            footer
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
+        .overlay(alignment: .topTrailing) { closeButton.padding(.horizontal, 16).padding(.top, 8) }
+        // Auf der letzten Seite wächst die Leiste über die Seiten statt sie zu stauchen, sonst schrumpften beim Blättern die Bilder.
+        .padding(.bottom, footerHeight)
+        .overlay(alignment: .bottom) { footer }
         .sensoryFeedback(.selection, trigger: page)
         // Erst wenn das Fenster ganz fort ist: Der Start der Partie hält kurz an, und bis dahin stünde sein Rest über der Startseite.
         .onDisappear { if startsGame { model.startUsualGame() } }
         .onChange(of: page) { _, page in if page == .coach { model.settings.knowsJess = true } }
     }
 
-    /// Auf jeder Seite gleich hoch, damit das Bild beim Wischen nicht springt. Erst bekommt der Text, was er braucht, das Bild den Rest.
-    private func pictureHeight(_ height: CGFloat) -> CGFloat {
-        typeSize.isAccessibilitySize ? height * 0.36 : min(max(height - 352, height * 0.4), height * 0.58)
+    /// Erst bekommt der Text, was er braucht, das Bild den Rest. Größer als nötig wird es kaum, sonst stünde über der Szene nur leerer Grund.
+    /// Alle Karten nach dem Titel sind gleich hoch, damit das Bild beim Wischen nicht springt.
+    private func pictureHeight(_ page: IntroPage, in size: CGSize) -> CGFloat {
+        let least = size.height * 0.36
+        guard !typeSize.isAccessibilitySize else { return least }
+        return min(max(size.height - (page == .title ? 240 : 358), least), IntroPicture.height(of: page, width: size.width) + 40)
     }
 
-    @ViewBuilder private func features(of page: IntroPage) -> some View {
+    @ViewBuilder private func content(of page: IntroPage) -> some View {
         switch page {
+        case .title: welcome
         case .board:
-            FeatureRow("Gegnerzüge leuchten auf", "Das Brett zeigt dir mit LEDs, welche Figur wohin zieht.") { FieldMark(piece: Piece(.black, .pawn)) }
-            FeatureRow("Jederzeit verbinden", "Über die Startseite oder mitten in der laufenden Partie.", symbol: "dot.radiowaves.left.and.right")
-            FeatureRow("Ohne App gespielt?", "Importiere die Partien später von deinem Brett.", symbol: "square.and.arrow.down")
+            FeatureRow("Verbinde dein Bluetooth-Brett", "App und Chessnut Boards arbeiten reibungslos zusammen.") { FieldMark(Image(.physicalBoard)) }
+            FeatureRow("Spiel direkt in der App", "Töne und Vibrationen machen auch das zu einem haptischen Erlebnis.", symbol: "iphone.radiowaves.left.and.right")
+            FeatureRow("Jederzeit wechseln", "Fang am Brett an und spiele in der App weiter, oder umgekehrt.", symbol: "arrow.left.arrow.right")
         case .opponents:
-            FeatureRow("Du wählst die Stärke", "Stell sie mit einem Regler so ein, wie es dir Spaß macht.", symbol: "slider.horizontal.3")
-            FeatureRow("Spielen wie Menschen", "Sie machen Fehler, wie sie auch Menschen deiner Stärke passieren.", symbol: "person.fill")
-            FeatureRow("Sie wachsen mit dir", "Wird es zu leicht, schlägt dein Coach dir einen stärkeren vor.", symbol: "chart.line.uptrend.xyaxis")
+            FeatureRow("Bewährte, offene Engines", "Dahinter steckt die großartige Arbeit an Stockfish und Maia.", symbol: "checkmark.seal")
+            FeatureRow("Sie spielen so wie du", "Auf Wunsch auch menschlich, mit Fehlern und Zeit zum Nachdenken.", symbol: "person.fill")
+            FeatureRow("Die Spielstärke wächst mit dir", "Wird es zu leicht, schlägt dein Coach dir eine höhere vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
-            FeatureRow("Meldet sich von selbst", "Nach schwachen Zügen erklärt Jess, was besser wäre.", symbol: "exclamationmark.bubble.fill")
-            FeatureRow("Bespricht deine Partien", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
-            FeatureRow("Erweiterte Intelligenz", "Eine KI erklärt auch Kniffliges, einschaltbar in den Einstellungen.", note: "Optional", symbol: "brain.fill")
+            FeatureRow("Hilft dir im Spiel", "Auf Wunsch meldet sich Jess, um deine Züge zu verbessern.", note: "Optional", symbol: "text.bubble")
+            FeatureRow("Bespricht deine Partien mit dir", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
+            FeatureRow("Funktioniert offline", "Jess läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
         case .together:
-            FeatureRow("An einem Tisch", "Am echten Brett oder gemeinsam an einem Bildschirm.", symbol: "person.2.fill")
-            FeatureRow("Mit Schachuhr", "Leg dein Gerät während der Partie quer, dann siehst du beide Zeiten.", symbol: "timer")
-            FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.", symbol: "globe")
+            FeatureRow("Am echten Brett", "Ohne App gespielt? Hol die Partie später von deinem Brett.") { FieldMark(Image(.physicalBoard)) }
+            FeatureRow("Gemeinsam in der App", "Ihr teilt euch ein Gerät und zieht abwechselnd.", symbol: "iphone")
+            FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.") { FieldMark(Image(systemName: "iphone"), count: 2) }
+        case .lichess:
+            FeatureRow("Online am echten Brett", "Tritt über Lichess gegen Freunde oder neue Gegner an.", symbol: "globe")
+            FeatureRow("Gespielte Partien besprechen", "Jess gibt dir Tipps zu Partien, die du außerhalb der App gespielt hast.", symbol: "magnifyingglass")
+            FeatureRow("Automatisch gesichert", "Was du in der App spielst, landet auch in deinem Lichess-Konto.", note: "Optional", symbol: "arrow.triangle.2.circlepath")
+            signIn
         case .setup: EmptyView()
         }
     }
 
-    /// Schließt nur. Auf der letzten Seite gibt es nichts mehr zu überspringen.
-    private var closeButton: some View {
-        Button { model.isShowingIntro = false } label: {
-            SwitchingLabel(page.next != nil ? "Intro überspringen" : "Fertig")
+    /// Wer da spricht, wie die App heißt und was man davon hat.
+    private var welcome: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
+        return VStack(alignment: .leading, spacing: 20) {
+            layout {
+                CoachFigure(size: 80)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Willkommen bei").font(.headline).accessibilityHidden(true)
+                    Text("Revanche").font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                        .accessibilityLabel(IntroPage.title.title).accessibilityAddTraits(.isHeader)
+                    Text(IntroPage.title.text).foregroundStyle(Color.inkMuted)
+                }
+            }
+            Text("Spiele am echten Brett oder in der App und lerne mit jeder Partie dazu.").font(.title3)
         }
-            .buttonStyle(.compact)
-            // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.
-            .animation(nil, value: page)
-            // Der Filz hinter den Bildern ist immer dunkel.
-            .modifier(OnFelt(isOn: page != .setup))
     }
 
-    private var footer: some View {
-        VStack(spacing: 16) {
-            PageDots(page: $page)
-            Button {
-                if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
-                    startsGame = true
-                    model.isShowingIntro = false
-                }
-            } label: {
-                SwitchingLabel(page.next != nil ? "Weiter" : "Jetzt spielen")
+    /// Freiwillig, geht auch später in den Einstellungen.
+    private var signIn: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let name = model.lichess.name {
+                Text("Angemeldet als \(name)").font(.subheadline)
+            } else {
+                Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
+                    .buttonStyle(.compact)
+                    .disabled(model.lichess.isSigningIn)
+                if let problem = model.lichess.problem { Text(problem.text).font(.subheadline) }
             }
-            .buttonStyle(.primary)
-            .frame(maxWidth: 560)
         }
+        // Unter den Texten der Zeilen darüber.
+        .padding(.leading, typeSize.isAccessibilitySize ? 0 : 56)
+        .padding(.top, -4)
+    }
+
+    /// Schließt nur. Auf der letzten Seite gibt es nichts mehr zu überspringen.
+    private var closeButton: some View {
+        Button(action: close) { SwitchingLabel(page.next != nil ? "Intro überspringen" : "Fertig") }
+            .buttonStyle(CompactButtonStyle(isOnPicture: page.next != nil))
+            // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.
+            .animation(nil, value: page)
+    }
+
+    private func close() { model.isShowingIntro = false }
+
+    private var footer: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 16) {
+                PageDots(page: $page)
+                Button {
+                    if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
+                        startsGame = true
+                        close()
+                    }
+                } label: {
+                    SwitchingLabel(page.next != nil ? "Weiter" : "Jetzt spielen")
+                }
+                .buttonStyle(.primary)
+            }
+            .padding(.vertical, 12)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+            // Wer nicht sofort spielen will, muss den Ausgang nicht oben suchen.
+            if page.next == nil {
+                Button("Fertig", action: close).buttonStyle(.secondary).padding(.top, -4).padding(.bottom, 12).transition(.opacity)
+            }
+        }
+        .frame(maxWidth: 560)
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullFooterHeight = $0 }
         // Deckend: Das Fenster schwebt schon selbst, seine Seiten enden über den Knöpfen.
         .background { FooterGround() }
+        .animation(reduceMotion ? nil : .page, value: page.next == nil)
     }
 }
 
 enum IntroPage: Int, CaseIterable {
-    case board, opponents, coach, together, setup
+    case title, board, opponents, coach, together, lichess, setup
 
     var next: IntroPage? { IntroPage(rawValue: rawValue + 1) }
 
     var title: String {
         switch self {
-        case .board: "Spiel am echten Brett"
+        case .title: "Willkommen bei Revanche"
+        case .board: "Spiele, wo du magst"
         case .opponents: "Gegner, die zu dir passen"
         case .coach: "Jess, dein Smart Coach"
         case .together: "Zu zweit spielen"
+        case .lichess: "Online spielen mit Lichess"
         case .setup: "Für dein erstes Spiel"
         }
     }
 
     var text: String {
         switch self {
-        case .board: "Mit einem Chessnut Board oder alternativ in der App."
+        case .title: "Die Schach-App mit Coach"
+        case .board: "Am Brett, in der App oder im Wechsel."
         case .opponents: "Vom Anfänger bis zum Turnierspieler ist alles dabei."
         case .coach: "Denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
         case .together: "Spielt am selben Tisch oder fordert euch aus der Ferne heraus."
+        case .lichess: "Kostenlos, mit Gegnern aus aller Welt."
         case .setup: "Alles lässt sich später ändern."
         }
     }
@@ -136,13 +192,6 @@ private struct SwitchingLabel: View {
     init(_ text: String) { self.text = text }
 
     var body: some View { Text(text).contentTransition(.identity).transaction { $0.animation = nil } }
-}
-
-private struct OnFelt: ViewModifier {
-    var isOn: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View { content.environment(\.colorScheme, isOn ? .dark : scheme) }
 }
 
 /// Wo man steht. Für VoiceOver ein einziges Element, mit dem sich blättern lässt.
@@ -171,9 +220,15 @@ private struct PageDots: View {
 
 /// Was die erste Partie besser macht. Nichts davon ist Pflicht.
 private struct SetupPage: View {
-    private static let levels: [(title: String, piece: PieceKind, elo: Int)] = [
-        ("Ich lerne noch", .pawn, 800), ("Ab und zu", .knight, 1200), ("Regelmäßig", .rook, 1600), ("Im Verein", .queen, 2000),
+    private static let levels: [(title: String, piece: PieceKind, elo: Int, effect: String)] = [
+        ("Ich lerne noch", .pawn, 800, "Dein Gegner übersieht viel, dein Brett zeigt dir mögliche Züge."),
+        ("Ab und zu", .knight, 1200, "Dein Gegner kennt Grundideen, übersieht aber einiges."),
+        ("Regelmäßig", .rook, 1600, "Dein Gegner spielt solide und bestraft grobe Fehler."),
+        ("Im Verein", .queen, 2000, "Dein Gegner plant voraus und nutzt auch kleine Fehler aus."),
     ]
+
+    /// So viel verdeckt unten der zusätzliche Knopf.
+    var bottomInset: CGFloat
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -184,19 +239,17 @@ private struct SetupPage: View {
     var body: some View {
         @Bindable var settings = model.settings
         ScrollView {
-            // So eng, dass die dritte Fläche auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
+            // So eng, dass die zweite Engine auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
                 if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
-                VStack(spacing: 12) {
+                VStack(spacing: 8) {
                     level
                     SetupPanel(text: Explanation.liveCoach) {
                         Toggle("Live-Coach", isOn: $settings.liveCoach).font(.headline)
                     }
                     engine
-                    lichess
                 }
                 // Kommt oder geht ein Hinweis, rücken die Flächen darunter ruhig nach.
-                .animation(reduceMotion ? nil : .page, value: turnedOnTargets)
                 .animation(reduceMotion ? nil : .page, value: isTooStrong)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -207,6 +260,7 @@ private struct SetupPage: View {
             .padding(.top, 16)
             .padding(.bottom, 24)
         }
+        .safeAreaPadding(.bottom, bottomInset)
         .background(Color.ground)
         // Hier schwebt der Knopf oben rechts. Deckend wie die Leiste unten, sonst rollen Schalter und Texte unter ihm durch.
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -228,32 +282,45 @@ private struct SetupPage: View {
         }
     }
 
+    /// Die Stufe, die der gewählten Stärke am nächsten liegt.
+    private var levelIndex: Int {
+        let wish = model.settings.opponentChoice.wish ?? Self.levels[Self.levels.count - 1].elo
+        return Self.levels.indices.min { abs(Self.levels[$0].elo - wish) < abs(Self.levels[$1].elo - wish) } ?? 0
+    }
+
     private var level: some View {
-        SetupPanel(title: "Wie spielst du bisher?", text: "Danach richtet sich dein erster Gegner.") {
-            LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
-                ForEach(Self.levels, id: \.elo) { level in
-                    ChoiceTile(isSelected: model.settings.opponentChoice.wish == level.elo) { choose(level.elo) } content: {
-                        VStack(spacing: 6) {
-                            PieceTile(piece: Piece(.white, level.piece), size: 32)
-                            Text(level.title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
-                        }
-                        .padding(8)
-                        .frame(maxWidth: .infinity)
+        let index = levelIndex
+        return SetupPanel(title: "Wie spielst du bisher?") {
+            HStack(alignment: .top, spacing: 12) {
+                if !typeSize.isAccessibilitySize { PieceTile(piece: Piece(.white, Self.levels[index].piece), size: 44) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Self.levels[index].title).font(.title3.weight(.semibold))
+                    ZStack(alignment: .topLeading) {
+                        // Platz für den längsten Satz, damit der Regler beim Ziehen nicht springt.
+                        ForEach(Self.levels, id: \.elo) { Text($0.effect).hidden() }
+                        Text(Self.levels[index].effect)
                     }
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkMuted)
                 }
             }
             .padding(.top, 4)
-            if turnedOnTargets {
-                Text("Auf deinem physischen Brett leuchtet, wohin eine Figur ziehen darf.").font(.subheadline)
-            }
+            // Vier Raststufen. Der Finger spürt jede, und wer probiert, sieht sofort, was sie bedeutet.
+            Slider(value: Binding { Double(levelIndex) } set: { choose(Int($0.rounded())) }, in: 0...Double(Self.levels.count - 1), step: 1)
+                .tint(Color.active)
+                .accessibilityLabel("Wie spielst du bisher?")
+                .accessibilityValue(Self.levels[index].title)
+                .accessibilityAdjustableAction { direction in choose(index + (direction == .increment ? 1 : -1)) }
+                .sensoryFeedback(.selection, trigger: index)
         }
     }
 
     /// Wer noch lernt, sieht am Brett auch, wohin eine Figur ziehen darf.
-    private func choose(_ elo: Int) {
+    private func choose(_ index: Int) {
+        guard Self.levels.indices.contains(index), index != levelIndex else { return }
         let settings = model.settings
-        settings.opponentChoice.wish = elo
-        let isLearning = elo == Self.levels[0].elo
+        settings.opponentChoice.wish = Self.levels[index].elo
+        let isLearning = index == 0
         if isLearning, !settings.showsLegalTargets {
             turnedOnTargets = true
             settings.showsLegalTargets = true
@@ -271,7 +338,7 @@ private struct SetupPage: View {
 
     private var engine: some View {
         let choice = model.settings.opponentChoice
-        return SetupPanel(title: "Wie soll dein Gegner spielen?") {
+        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "2 starke, bewährte Schach-Engines") {
             VStack(spacing: 8) {
                 ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
                     ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
@@ -295,23 +362,15 @@ private struct SetupPage: View {
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                Text("Maia ist eine Entwicklung des CSSLab der Universität Toronto. Stockfish ist eine Entwicklung der Stockfish-Community.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 4)
             }
             .padding(.top, 4)
         }
     }
-
-    private var lichess: some View {
-        SetupPanel(title: "Lichess", text: model.lichess.problem?.text ?? Explanation.lichess) {
-            if let name = model.lichess.name {
-                Text("Angemeldet als \(name)").fixedSize(horizontal: false, vertical: true)
-            } else {
-                Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
-                    .buttonStyle(.compact)
-                    .disabled(model.lichess.isSigningIn)
-            }
-        }
-    }
-
 }
 
 /// Ein Thema: worum es geht, wozu es gut ist, und das Bedienelement. Ohne Titel trägt ihn das Bedienelement selbst und steht oben.

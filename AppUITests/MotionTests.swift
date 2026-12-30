@@ -176,15 +176,15 @@ final class MotionTests: UITestCase {
     /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: die ganze Einführung im Lesetempo.
     func testIntroMotion() throws {
         let app = launch("-einfuehrung", "-getrennt")
-        XCTAssertTrue(app.staticTexts["Spiel am echten Brett"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Willkommen bei Revanche"].waitForExistence(timeout: 20))
         // Nach dem Start ruckelt der Rechner noch, sonst fehlt die erste Seite im Film.
         sleep(4)
-        for index in 0..<4 {
+        for index in 0..<6 {
             sleep(4)
             if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
         }
         sleep(2)
-        button(app, "Regelmäßig").tap()
+        app.sliders["Wie spielst du bisher?"].adjust(toNormalizedSliderPosition: 0.67)
         sleep(2)
         app.swipeUp(velocity: .slow)
         sleep(3)

@@ -35,11 +35,11 @@ extension Piece {
 }
 
 extension View {
-    /// Feld eines Schachbretts als Unterlage für Figuren.
+    /// Kachel unter Figuren und Zeichen, dem Feld eines Schachbretts nachempfunden. Frischer als die Felder des Bretts, passend zu `Color.active`.
     func boardSquare(_ radius: CGFloat = 12) -> some View {
         background {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0x8B / 255, green: 0xA4 / 255, blue: 0x80 / 255), Color(red: 0x6F / 255, green: 0x87 / 255, blue: 0x65 / 255)],
+                .fill(LinearGradient(colors: [Color(red: 0x64 / 255, green: 0xB0 / 255, blue: 0x59 / 255), Color(red: 0x3B / 255, green: 0x80 / 255, blue: 0x40 / 255)],
                                      startPoint: .top, endPoint: .bottom))
                 .strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
         }

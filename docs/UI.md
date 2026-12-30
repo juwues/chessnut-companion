@@ -37,8 +37,8 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Fenster schließen, auch wenn dabei etwas abgebrochen wird | `CloseButton`, das runde X oben links |
 | Seite, unter der nicht der Bildschirm davor liegt, etwa die Partiedetails gleich nach der Partie | `CloseButton` zur Startseite an der Stelle von „Zurück“ |
 | Bild oben in einem Fenster, das sonst nur Text zeigte | `CoachedBoardPicture` für Partien von Plattformen, `DevicePairPicture` für alles zwischen zwei Geräten, dazwischen in Blau, was sie verbindet (WLAN oder Internet). Solange sie sich suchen, laufen die Bögen des Zeichens durch |
-| Fenster, das etwas zeigt und erklärt, statt etwas abzufragen | `.pictureWindow(isPresented:)`, darin `PicturePage`: oben ein Bild auf Filz, darunter Titel und Inhalt |
-| Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einem Brettfeld, auch unter einer Figur) oder eine Figur als `PieceTile` in 44 |
+| Fenster, das etwas zeigt und erklärt, statt etwas abzufragen | `.pictureWindow(isPresented:)`, darin `PicturePage`: oben ein Bild auf frischem Grün, darunter Titel und Inhalt |
+| Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einer grünen Kachel) oder eine Figur als `PieceTile` in 44 |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
 | Einen Schritt zurück („Vorheriger“, „Vorheriges“) und die Hauptaktion in der Auswertung | `StepBar` |
@@ -58,7 +58,9 @@ Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben
 
 Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Gesperrte Knöpfe sind flach mit leiser Schrift statt durchscheinend.
 
-Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführung `#2E4634` nach `#3A5841`, Grund von Jess aus Nussbaum `#8F6440` nach `#573823`, Brettfelder `#E9E4D4` und `#7A9270`. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
+Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#64B059` nach `#3B8040`, frischer als die Felder des Bretts und passend zu allem Eingeschalteten.
+
+Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern der Einführung (`scripts/intro-pictures/grund.py`), Filz im Film `#2E4634` nach `#3A5841`, Grund von Jess aus Nussbaum `#8F6440` nach `#573823`, Brettfelder `#E9E4D4` und `#7A9270`. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
 
 ## Wörter und Zeichen
 
@@ -108,7 +110,9 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Aufgabe gelöst oder Lösung gezeigt | Die Auflösung blendet als Ganzes über die Aufgabe, Überschrift und Brett bleiben stehen. Selbst gelöst, klingen dazu zwei Töne auf Holz |
 | Einführung öffnen, schließen | Das Fenster blendet als Ganzes ein und aus und wächst dabei kaum merklich, die App dahinter wird dunkler und wieder hell |
 | „Jetzt spielen“ am Ende der Einführung | Erst geht das Fenster, dann kommt die Partie von rechts herein wie jede andere |
-| Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
+| Titelkarte der Einführung | Das Licht hinter Brett und Telefon geht einmal auf und steht dann. Mit „Bewegung reduzieren“ ist es gleich da |
+| Bild in der Einführung | Zeigt einmal, was der Text sagt, und bleibt dann stehen: Das Brett leuchtet auf, Jess hat eine Idee |
+| Letzte Seite der Einführung | „Fertig“ kommt unter „Jetzt spielen“ dazu, die Leiste wächst dafür nach oben über die Seite |
 | Frage angetippt | Der Knopf wird sofort zur Nachricht und rückt nach rechts an seinen Platz. Die übrigen Fragen weichen und kommen mit der Antwort darunter wieder, die Karte fährt hoch, bis die ganze Antwort zu lesen ist und die nächsten Fragen zu sehen sind |
 | Jess wechselt die Stimmung | Jess kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue, der Kopf federt dabei leicht in seine Haltung. Bleibt die Stimmung gleich, regt sich nichts. Mit „Bewegung reduzieren“ steht sofort die neue Miene da |
 | Das physische Brett kommt oder geht | Auf der Startseite legt sich das flache Brett auf den Tisch oder richtet sich wieder auf. Erst gehen die Figuren, dann dreht sich das leere Brett, dann stehen die anderen da. Zwei Bilder sind nie durchscheinend übereinander zu sehen, und darunter bleibt alles an seinem Platz. Mit „Bewegung reduzieren“ blendet erst das eine aus, dann das andere ein |
@@ -125,11 +129,15 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 
 ### Einführung
 
-Großes schwebendes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen. Es ist kein Sheet und lässt sich nicht wegziehen, „Intro überspringen“ schließt es. Vier Seiten zeigen, was die App kann: oben ein Bild auf Filz, darunter Titel und drei Fähigkeiten mit je einem Satz (`FeatureRow`). Das Bild besteht aus echten Bausteinen der App und spielt vor, was am meisten zählt; die Zeichen in der Liste stehen auf Brettfeldern. Eine einzige Seite stellt den Coach vor: „Jess, dein Smart Coach“. „Smart“ steht nur hier. Zuletzt „Für dein erstes Spiel“, der Titel neben dem Knopf statt darunter, damit mehr zu sehen ist: Spielstärke, Live-Coach, Engine, Lichess, jeweils mit einem Satz, zwischen festen Leisten oben und unten, alles freiwillig und schon so vorgewählt, dass es für Gelegenheitsspieler passt (Maia 3, „Ab und zu“, Live-Coach an). „Ich lerne noch“ schaltet auch die Zielfelder am Brett ein. „Jetzt spielen“ beginnt sofort eine Partie gegen den Computer mit diesen Einstellungen, „Fertig“ oben rechts schließt nur. Das Brett verbindet man nicht hier, sondern auf der Startseite oder in der Partie, das sagt die erste Seite. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Zeile oder Seite, statt den Weg zu verlängern.
+Großes schwebendes Fenster mit Rand ringsum, dahinter bleibt die App abgedunkelt zu sehen. Es ist kein Sheet und lässt sich nicht wegziehen, „Intro überspringen“ schließt es. Zuerst die Titelkarte: Jess neben dem Namen und ein Satz, was man von der App hat. Dann fünf Seiten mit je einem Thema, oben ein Bild, darunter Titel und drei Fähigkeiten mit je einem Satz (`FeatureRow`). Brett und App sind gleich viel wert: Niemand soll glauben, ohne Brett, ohne Internet oder ohne Anmeldung ginge es nicht. Was freiwillig ist, heißt „Optional“.
+
+Die Bilder sagen die Hauptsache ohne Text: das echte Brett, Telefone mit echten Bildschirmen der App, Figuren auf Stufen aus Milchglas, alles gerendert (`scripts/intro-pictures/`). Der Grund ist ein Verlauf in frischem Grün mit einem einzigen großen, weichen Lichtkegel von links oben; mehrere Strahlen wirken wie unter Wasser. Holz steht nur, wo es etwas Echtes zeigt, am Rahmen des Bretts und hinter Jess.
+
+Eine einzige Seite stellt den Coach vor: „Jess, dein Smart Coach“. „Smart“ steht nur hier. Bei Lichess meldet man sich gleich auf der Seite an, die es erklärt. Zuletzt „Für dein erstes Spiel“, der Titel neben dem Knopf statt darunter, damit mehr zu sehen ist: Spielstärke als Regler mit vier Raststufen, Live-Coach, Engine, alles freiwillig und schon so vorgewählt, dass es für Gelegenheitsspieler passt (Maia 3, „Ab und zu“, Live-Coach an). „Ich lerne noch“ schaltet auch die Zielfelder am Brett ein. „Jetzt spielen“ beginnt sofort eine Partie gegen den Computer mit diesen Einstellungen. „Fertig“ schließt nur und steht oben und unten, damit niemand den Ausgang sucht. Das Brett verbindet man nicht hier, sondern auf der Startseite oder in der Partie. Kommt eine wichtige Fähigkeit dazu, ersetzt sie eine Zeile oder Seite, statt den Weg zu verlängern.
 
 ### Karten beim ersten Mal
 
-Dasselbe schwebende Fenster wie die Einführung, nur so hoch wie sein Inhalt: oben ein Bild auf Filz, darunter Titel und zwei bis drei Zeilen mit Zeichen, je ein Handgriff und was er bewirkt. Geschlossen wird mit dem X oben rechts oder „Verstanden“, beides tut dasselbe. Wann welche kommt, steht in der Spezifikation (P22). Was beim ersten Löschen gilt, steht weiter in der Meldung mit „Rückgängig“, denn dort braucht man es.
+Dasselbe schwebende Fenster wie die Einführung, nur so hoch wie sein Inhalt: oben ein Bild auf demselben Grün, darunter Titel und zwei bis drei Zeilen mit Zeichen, je ein Handgriff und was er bewirkt. Geschlossen wird mit dem X oben rechts oder „Verstanden“, beides tut dasselbe. Wann welche kommt, steht in der Spezifikation (P22). Was beim ersten Löschen gilt, steht weiter in der Meldung mit „Rückgängig“, denn dort braucht man es.
 
 ### Gegner und Ergebnis in Worten
 
