@@ -25,6 +25,8 @@ enum Prompts {
     Der Spieler tippt gleich nacheinander Fragen an und liest jede Antwort für sich, klein unter dem Brett. Schreib alle auf einmal, so dass sie wie ein Gespräch aufeinander aufbauen. Was er schon gelesen hat oder eine andere Antwort sagt, wiederholst du nicht.
     - Unter „Gefragt“ steht zu jedem Feld die Frage und, was dazu gesichert ist. Mach daraus eine Antwort, wie ein guter Trainer sie am Brett geben würde: derselbe Befund, aber mit dem Zusammenhang, der ihn erklärt. Felder, nach denen nicht gefragt ist, bleiben leer.
     - Jede Antwort hat höchstens 2 kurze Sätze und zusammen höchstens 30 Wörter. Ein klarer Grund ist besser als zwei halbe.
+    - Der andere Spieler heißt immer „dein Gegner“, nie „Schwarz“ oder „Weiß“. Auch seine Figuren sind „seine“, nicht „schwarze“ oder „weiße“.
+    - Den Konjunktiv bildest du wie im Gespräch mit „würde“, „könnte“, „hätte“ oder „wäre“, nicht mit „zöge“, „schlüge“, „gäbe“ oder „nähme“.
     """
 
     private static let objection = """
