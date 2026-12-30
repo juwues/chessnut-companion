@@ -35,14 +35,17 @@ final class ProfileTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Noch kein Vorsatz"].exists)
         sleep(1)
         shoot("163-profil-ohne-vorsatz")
+        // Von hier geht es gleich zur Partie, und der Computer-Gegner ist so stark wie angegeben.
+        let play = app.buttons["Neue Partie"].firstMatch
+        reveal(play, in: app)
+        play.tap()
+        XCTAssertTrue(app.buttons[chosen].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
 
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["Profil, Mika"].waitForExistence(timeout: 5))
         shoot("164-start-mit-name")
-        // Der Computer-Gegner ist jetzt so stark wie angegeben.
-        button(app, "Neue Partie").tap()
-        XCTAssertTrue(app.buttons[chosen].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.firstMatch.tap()
         let two = app.buttons["Zu zweit"]
         XCTAssertTrue(two.waitForExistence(timeout: 5))
         reveal(two, in: app)

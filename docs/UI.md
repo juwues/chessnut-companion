@@ -255,7 +255,7 @@ Liste nach Monat, zuletzt gespielte zuerst. Unter dem Gegner steht, woran man di
 
 ### Profil
 
-Wer hier spielt, erreichbar von der Startseite und als oberste Zeile der Einstellungen. Kein Konto, deshalb nirgends „anmelden“. Drei Dinge der Reihe nach: der Name mit dem Satz, wofür er gut ist, die Spielstärke in denselben Worten wie beim Computer-Gegner, und der Vorsatz. Ob die Spielstärke geschätzt oder angegeben ist, steht immer dabei, denn eine Wertung ist sie nicht. „Ändern“ öffnet ein niedriges Fenster mit dem Regler aus „Neue Partie“ und sagt, was die Änderung bewirkt. Den Vorsatz sagt Jess in derselben Blase wie vor der Partie. Gibt es keinen, steht Jess größer in der Mitte und erklärt, wie einer entsteht; dass noch Partien fehlen, ist etwas anderes, als dass sich gerade kein Fehler wiederholt. Zuletzt der Weg zu den Schachplattformen.
+Wer hier spielt, erreichbar von der Startseite und als oberste Zeile der Einstellungen. Kein Konto, deshalb nirgends „anmelden“. Drei Dinge der Reihe nach: der Name mit dem Satz, wofür er gut ist, die Spielstärke in denselben Worten wie beim Computer-Gegner, und der Vorsatz. Ob die Spielstärke geschätzt oder angegeben ist, steht immer dabei, denn eine Wertung ist sie nicht. „Ändern“ öffnet ein niedriges Fenster mit dem Regler aus „Neue Partie“ und sagt, was die Änderung bewirkt. Den Vorsatz sagt Jess in derselben Blase wie vor der Partie. Gibt es keinen, steht Jess größer in der Mitte und erklärt, wie einer entsteht; dass noch Partien fehlen, ist etwas anderes, als dass sich gerade kein Fehler wiederholt, und nur dann führt ein Knopf zur neuen Partie. Zuletzt der Weg zu den Schachplattformen.
 
 ### Einstellungen
 

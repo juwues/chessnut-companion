@@ -58,7 +58,7 @@ struct PlatformSettingsView: View {
         @Bindable var settings = model.settings
         SettingsPage(title: "Schachplattformen") {
             Section {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 16) {
                     if let name = model.lichess.name {
                         SettingsEntry(title: "Lichess", detail: "Angemeldet als \(name)", symbol: ChessPlatform.lichess.symbol) {
                             Button("Abmelden") { model.lichess.signOut() }.accessibilityLabel("Bei Lichess abmelden")

@@ -14,12 +14,11 @@ struct ProfileView: View {
             Section {
                 NameField(prompt: "Dein Name", text: $settings.ownName, contentType: .givenName)
             } header: { SettingsHeader("Name") } footer: {
-                SettingsNote("So nennt dich die App, wenn ihr zu zweit spielt, auch auf dem Gerät deines Gegenübers. \(nameSource)")
+                SettingsNote("So nennt dich die App, wenn ihr zu zweit spielt, auch auf dem Gerät deines Gegenübers.\(nameSource)")
             }
 
             Section { strength } header: { SettingsHeader("Spielstärke") } footer: {
-                SettingsNote(model.strength == nil ? "Gibst du sie selbst an, spielt auch der Computer in neuen Partien auf dieser Stärke."
-                    : "Eine Schätzung, keine offizielle Wertung. Mit Tipps und zurückgenommenen Zügen fällt sie etwas zu hoch aus.")
+                SettingsNote(strengthNote)
             }
 
             if let resolution = model.progress.resolution() {
@@ -27,6 +26,7 @@ struct ProfileView: View {
                     CoachBubble(title: "Dein Vorsatz", castsShadow: false) {
                         Text(resolution.advice).fixedSize(horizontal: false, vertical: true)
                         Text("Er folgt aus den Fehlern in deinen letzten Partien und ändert sich mit ihnen. Vor deinem ersten Zug erinnere ich dich daran.")
+                            .font(.subheadline)
                             .foregroundStyle(Color.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -47,10 +47,18 @@ struct ProfileView: View {
 
     /// Ohne eigenen Namen zeigt die Startseite den eines Kontos. Hier steht, woher er kommt.
     private var nameSource: String {
-        guard PlayerNames.tidy(model.settings.ownName) == nil,
-              let platform = ChessPlatform.allCases.first(where: { model.accountName($0) != nil }), let name = model.accountName(platform)
-        else { return "Die Angabe ist freiwillig." }
-        return "Solange du nichts einträgst, steht auf der Startseite dein Name bei \(platform.title), \(name)."
+        guard PlayerNames.tidy(model.settings.ownName) == nil else { return "" }
+        guard let platform = ChessPlatform.allCases.first(where: { model.accountName($0) != nil }), let name = model.accountName(platform)
+        else { return " Die Angabe ist freiwillig." }
+        return " Solange du nichts einträgst, steht auf der Startseite dein Name bei \(platform.title), \(name)."
+    }
+
+    private var strengthNote: String {
+        switch model.strength?.games {
+        case nil: "Gibst du sie selbst an, spielt auch der Computer in neuen Partien auf dieser Stärke."
+        case 0: "Deine nächsten Ergebnisse passen den Wert weiter an."
+        default: "Eine Schätzung, keine offizielle Wertung. Mit Tipps und zurückgenommenen Zügen fällt sie etwas zu hoch aus."
+        }
     }
 
     @ViewBuilder private var strength: some View {
@@ -71,20 +79,20 @@ private struct NoResolution: View {
     /// Zu wenige ausgewertete Partien. Sonst wiederholt sich gerade kein Fehler.
     var awaitsGames: Bool
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         VStack(spacing: 12) {
             CoachFigure(size: 72)
             VStack(spacing: 8) {
                 Text(awaitsGames ? "Noch kein Vorsatz" : "Gerade kein Vorsatz").font(.headline).accessibilityAddTraits(.isHeader)
-                Group {
-                    Text(awaitsGames ? "Wiederholt sich ein Fehler, mache ich daraus einen Vorsatz für deine nächsten Partien. Er steht dann hier, und vor deinem ersten Zug erinnere ich dich daran."
+                Text(awaitsGames ? "Wiederholt sich ein Fehler, mache ich daraus einen Vorsatz und erinnere dich vor deinem ersten Zug daran. Dafür sehe ich mir mindestens drei Partien an, gegen den Computer oder online."
                         : "In deinen letzten Partien hat sich kein Fehler oft genug wiederholt. Fällt mir wieder einer auf, steht hier dein nächster Vorsatz.")
-                    if awaitsGames { Text("Dafür brauche ich drei ausgewertete Partien, gegen den Computer oder online.") }
-                }
-                .font(.subheadline)
-                .foregroundStyle(Color.inkMuted)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkMuted)
             }
             .fixedSize(horizontal: false, vertical: true)
+            if awaitsGames { Button("Neue Partie") { model.path.append(.newGame(.computer)) }.buttonStyle(.compact) }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -132,8 +140,10 @@ private struct StrengthSheet: View {
     }
 
     private func apply() {
-        // Wer nichts ändert, behält die Schätzung aus seinen Partien.
-        if let elo = choice.elo, elo != strength?.elo { model.settings.state(strength: elo) }
+        if let elo = choice.elo {
+            // Wer nichts ändert, behält die Schätzung aus seinen Partien. Der Computer richtet sich trotzdem danach.
+            if elo == strength?.elo { model.settings.opponentChoice.wish = elo } else { model.settings.state(strength: elo) }
+        }
         dismiss()
     }
 }

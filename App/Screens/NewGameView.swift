@@ -346,6 +346,6 @@ struct NameField: View {
             .submitLabel(.done)
             .frame(minHeight: 44)
             // Was nicht mehr passt, soll man beim Tippen merken und nicht erst an einem gekürzten Namen anderswo.
-            .onChange(of: text) { if text.count > PlayerNames.maxLength { text = String(text.prefix(PlayerNames.maxLength)) } }
+            .onChange(of: text, initial: true) { if text.count > PlayerNames.maxLength { text = String(text.prefix(PlayerNames.maxLength)) } }
     }
 }
