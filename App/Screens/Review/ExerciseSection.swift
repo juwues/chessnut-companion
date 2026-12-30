@@ -35,7 +35,12 @@ struct ExerciseSection: View {
                     }
                     SuggestionPill(text: "Zeig die Lösung") { exercise.reveal() }
                 }
-                if offersBoard { SuggestionPill(text: "Ich probiere es am Brett") { exercise.moveToBoard() } }
+                // An derselben Stelle geht es wieder zurück, sonst müsste man erst alle Figuren aufstellen.
+                if exercise.isOnBoard {
+                    SuggestionPill(text: "Doch lieber am Bildschirm") { exercise.leaveBoard() }.transition(.sentence)
+                } else if offersBoard {
+                    SuggestionPill(text: "Ich probiere es am Brett") { exercise.moveToBoard() }.transition(.sentence)
+                }
             }
             // Wächst die Blase darüber, rücken alte und neue Knöpfe gemeinsam.
             .geometryGroup()
@@ -62,7 +67,7 @@ struct ExerciseSection: View {
         }
     }
 
-    private var offersBoard: Bool { model.hub.state.isConnected && !exercise.isOnBoard && exercise.state == .searching }
+    private var offersBoard: Bool { model.hub.state.isConnected && exercise.state == .searching }
 
     private var instruction: String? {
         guard exercise.isOnBoard, case .connected = model.hub.state else { return nil }

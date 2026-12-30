@@ -12,6 +12,7 @@ struct GuidedReviewView: View {
     @Bindable var session: ReviewSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppModel.self) private var model
     /// Was auf der Karte steht. Folgt dem Rundgang als Ganzes: Brett, Karte und Text lesen nur hier, nie direkt aus der Sitzung.
     @State private var page = Page()
@@ -94,7 +95,8 @@ struct GuidedReviewView: View {
         // Der Stapel hält die Leiste fest. Hinge sie direkt am Scrollbereich, blendete sie mit ihm über und blitzte dabei auf.
         ZStack {
             BoardDrawer(showsBoard: showsBoard, focus: scene.focus, rows: (others + [scene]).map { BoardWindow.rows(for: $0.focus) }.max() ?? 0,
-                        bottom: session.side, page: AnyHashable(page.stop), answer: answerFrame, isPlayable: search != nil) {
+                        bottom: session.side, page: AnyHashable(page.stop), answer: answerFrame, isPlayable: search != nil,
+                        isAtBoard: search?.isOnBoard == true) {
                 if showsBoard {
                     ReviewBoard(session: session, scene: scene, lit: search?.isOnBoard == true ? model.hub.litSquares : [],
                                 legalMoves: { search?.legalMoves(from: $0) ?? [] }, onMove: search == nil ? nil : { search?.play($0) })
@@ -148,6 +150,7 @@ struct GuidedReviewView: View {
             turnPage(to: session.tour.stop)
         }
         .onDisappear { releaseBoard() }
+        .onChange(of: scenePhase == .background) { _, isInBackground in search?.setInBackground(isInBackground) }
         .onChange(of: session.tour.stop) { _, stop in
             guard stop != page.stop else { return }
             releaseBoard()
