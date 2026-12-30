@@ -6,8 +6,10 @@ final class ProfileTests: UITestCase {
     /// Anfangs weiß die App nichts über den Spieler. Was er im Profil einträgt, gilt in der ganzen App.
     func testNameAndStrength() throws {
         let app = launch()
-        let profile = app.buttons["Profil"]
+        // In der Kopfleiste von iOS, nur dort folgt ihr Glas den Einstellungen des iPhones.
+        let profile = app.navigationBars.buttons["Profil"]
         XCTAssertTrue(profile.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars.buttons["Einstellungen"].exists)
         XCTAssertLessThan(profile.frame.maxX, app.buttons["Einstellungen"].frame.minX)
         shoot("160-start-ohne-name")
         profile.tap()
