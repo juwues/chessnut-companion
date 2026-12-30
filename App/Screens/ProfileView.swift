@@ -166,7 +166,7 @@ private struct OnlineAccounts: View {
                     SettingsEntry(title: "Lichess", detail: Explanation.lichess, icon: Image(ChessPlatform.lichess.icon)) {
                         Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Anmelden") { model.signInToLichess() }
                             .accessibilityLabel(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden")
-                            .disabled(model.lichess.isSigningIn)
+                            .waiting(model.lichess.isSigningIn)
                     }
                 }
                 if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
