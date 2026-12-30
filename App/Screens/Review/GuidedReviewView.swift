@@ -40,8 +40,10 @@ struct GuidedReviewView: View {
         var moment: CoachMoment?
         var advice: String?
         var exercise: Exercise?
-        /// Miene des Coachs auf der Seite davor, bei der Auflösung die aus der Aufgabe. Mit ihr beginnt er.
+        /// Miene des Coachs auf der Seite davor. Mit ihr beginnt er hier.
         var formerMood = CoachMood.calm
+        /// Seine Miene in der noch offenen Aufgabe. Mit ihr beginnt er die Auflösung, also muss sie vorher feststehen.
+        var searchMood: CoachMood?
     }
 
     /// Wie weit der Nutzer auf dieser Seite ist. Beim Blättern zu einem schon gelösten Fehler gibt es nichts zu melden.
@@ -158,7 +160,7 @@ struct GuidedReviewView: View {
         }
         .onChange(of: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
             guard old.turn == new.turn else { return }
-            if page.exercise?.isOver == true { page.formerMood = mood(old.state) }
+            if search != nil { page.searchMood = mood(new.state) }
             guard let text = verdict(new.state) else { return }
             if case .solved = new.state { model.sounds.play(.solved) }
             AccessibilityNotification.Announcement("Jess: \(text)").post()
@@ -174,6 +176,7 @@ struct GuidedReviewView: View {
         let exercise = session.exercise(at: session.ply)
         page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
                     moment: session.shownMoment, advice: session.betterAdvice, exercise: stop == .end ? nil : exercise, formerMood: mood)
+        if search != nil { page.searchMood = mood }
         // Antworten des Modells bleiben über die Seite hinaus erhalten, sie kosten jedes Mal eine Anfrage.
         asked = session.answers.filter { $0.ply == session.ply }.map { .coach($0.question) }
         flaw = nil
@@ -238,7 +241,7 @@ struct GuidedReviewView: View {
     }
 
     @ViewBuilder private func solution(_ exercise: Exercise) -> some View {
-        CoachBubble(mood: mood, former: page.formerMood) { CoachParagraphs(verdict(exercise.state) ?? "") }
+        CoachBubble(mood: mood, former: page.searchMood ?? page.formerMood) { CoachParagraphs(verdict(exercise.state) ?? "") }
         boardSwitch
         conversation(about: [.flaw])
     }
