@@ -62,6 +62,25 @@ public struct StrengthAdvice: Hashable, Sendable {
     }
 }
 
+/// Wie stark der Nutzer sich selbst einschätzt, und seit wann.
+public struct StatedStrength: Codable, Hashable, Sendable {
+    public var elo: Int
+    public var since: Date
+
+    public init(elo: Int, since: Date = Date()) { self.elo = elo; self.since = since }
+}
+
+/// Geschätzte Spielstärke, auf der Skala der Gegner. Keine offizielle Wertung.
+public struct PlayerStrength: Hashable, Sendable {
+    public var elo: Int
+    /// So viele Partien stecken darin.
+    public var games: Int
+    /// Ausgangspunkt ist, was der Nutzer angegeben hat.
+    public var isStated: Bool
+
+    public init(elo: Int, games: Int, isStated: Bool) { self.elo = elo; self.games = games; self.isStated = isStated }
+}
+
 extension GameRecord {
     /// Kurze Partien sagen über das eigene Spiel nichts, außer sie endeten matt.
     private static let shortest = 10
@@ -80,6 +99,8 @@ extension GameRecord {
 public final class PlayerProgress {
     private static let averaged = 10
     private static let window = 5
+    /// Ältere Ergebnisse sagen wenig darüber, wie stark man heute spielt.
+    private static let rated = 20
     /// Weniger Partien ergeben kein Muster.
     private static let minimum = 3
 
@@ -154,6 +175,42 @@ public final class PlayerProgress {
 
     private func slips(before record: GameRecord?, limit: Int) -> [[Slip]] {
         Array(games(before: record).lazy.filter { $0.review != nil }.compactMap { self[$0.id]?.slips }.prefix(limit))
+    }
+
+    /// Es sind noch zu wenige Partien ausgewertet, um etwas zu erkennen, das sich wiederholt.
+    public var awaitsResolutionGames: Bool { games().lazy.filter { $0.review != nil }.prefix(Self.minimum).count < Self.minimum }
+
+    // MARK: - Eigene Spielstärke
+
+    /// Geschätzt aus Ergebnissen gegen Gegner bekannter Stärke. Nach einer eigenen Angabe zählt nur, was danach gespielt wurde.
+    /// `nil`, solange die App dafür zu wenig weiß.
+    public func strength(stated: StatedStrength? = nil) -> PlayerStrength? {
+        let results = games().lazy.filter { game in stated.map { game.lastPlayedAt > $0.since } ?? true }
+            .compactMap { game -> (elo: Double, points: Double)? in
+                guard let elo = game.opponent?.referenceElo ?? game.online?.opponentRating, let outcome = game.outcome else { return nil }
+                return (Double(elo), outcome.winner.map { $0 == game.playerSide ? 1 : 0 } ?? 0.5)
+            }.prefix(Self.rated)
+        let played = Array(results)
+        guard stated != nil || played.count >= Self.minimum else { return nil }
+        if let stated, played.isEmpty { return PlayerStrength(elo: stated.elo, games: 0, isStated: true) }
+        let start = stated.map { Double($0.elo) } ?? played.map(\.elo).reduce(0, +) / Double(played.count)
+        // Eine Angabe wiegt mehr, sonst kippte sie schon mit der ersten Niederlage.
+        return PlayerStrength(elo: Self.estimate(played, from: start, draws: stated == nil ? 2 : 6), games: played.count, isStated: stated != nil)
+    }
+
+    /// Die Stärke, bei der genau diese Ergebnisse zu erwarten wären. Der Ausgangspunkt zählt wie einige Remis (`draws`),
+    /// sonst wäre sie nach lauter Siegen unendlich.
+    private static func estimate(_ results: [(elo: Double, points: Double)], from start: Double, draws: Int) -> Int {
+        let all = results + Array(repeating: (start, 0.5), count: draws)
+        let points = all.map(\.points).reduce(0, +)
+        var range = Double(StrengthScale.maia.elo.lowerBound)...Double(StrengthScale.maia.elo.upperBound)
+        while range.upperBound - range.lowerBound > 1 {
+            let middle = (range.lowerBound + range.upperBound) / 2
+            let expected = all.map { 1 / (1 + pow(10, ($0.elo - middle) / 400)) }.reduce(0, +)
+            range = expected < points ? middle...range.upperBound : range.lowerBound...middle
+        }
+        // Genauer, als es ein paar Partien hergeben, wäre geflunkert.
+        return Int((range.lowerBound / 50).rounded()) * 50
     }
 
     // MARK: - Passende Stärke

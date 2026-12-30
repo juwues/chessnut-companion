@@ -287,7 +287,7 @@ final class OnlineTests: UITestCase {
     private func openPlatforms(_ app: XCUIApplication) {
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        openSettingsPage(app, "Schachplattformen")
     }
 
     private func openGames(_ app: XCUIApplication) {
