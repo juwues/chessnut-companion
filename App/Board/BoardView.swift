@@ -132,7 +132,11 @@ struct BoardView: View {
             let cell = size.width / 8
             for square in Square.allCases {
                 let rect = self.rect(square, cell)
-                if square == selected { context.fill(Path(rect), with: .color(style.selection)) }
+                if square == selected {
+                    context.fill(Path(rect), with: .color(style.selection))
+                    // Auf Nussbaum ist das Grün so hell wie das Holz. Die Kante erkennt auch, wer die Farben nicht unterscheidet.
+                    if style != .green { context.stroke(Path(rect.insetBy(dx: 1, dy: 1)), with: .color(.white.opacity(0.85)), lineWidth: 2) }
+                }
                 if square == checkedKing {
                     context.fill(Path(rect), with: .radialGradient(Gradient(colors: [Self.checkRed, Self.checkRed.opacity(0)]),
                                                                   center: rect.center, startRadius: cell * 0.1, endRadius: cell * 0.68))

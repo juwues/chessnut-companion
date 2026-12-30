@@ -24,8 +24,8 @@ struct BoardStyleView: View {
                 .animation(.fade, value: shown)
                 .frame(maxWidth: 420)
                 .frame(maxWidth: .infinity)
-                // Platz für den Schatten, sonst schneidet ihn die Zeile ab.
-                .padding(.bottom, 24)
+                // Platz für den Schatten, sonst schneidet ihn die Zeile ringsum ab.
+                .padding(EdgeInsets(top: 20, leading: 24, bottom: 32, trailing: 24))
                 .allowsHitTesting(false)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Vorschau, \(shown.title)")
@@ -48,7 +48,7 @@ struct BoardStyleView: View {
         // Bei sehr großer Schrift zwei je Reihe, sonst bräche „Mooreiche“ um.
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 12) {
             ForEach(BoardStyle.allCases, id: \.self) { style in
-                Button { choose(style) } label: { 
+                Button { choose(style) } label: {
                     let isLocked = style.isInPackage && !model.package.isUnlocked
                     BoardStyleTile(style: style, isSelected: style == model.boardStyle, isPreview: isLocked && style == preview, isLocked: isLocked)
                 }
@@ -91,7 +91,7 @@ private struct BoardStyleTile: View {
                 .padding(5)
                 .overlay {
                     if isSelected || isPreview {
-                        RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(isPreview ? Color.extra : .active, lineWidth: isPreview ? 2 : 3)
+                        RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(isPreview ? Color.extra.opacity(0.75) : .active, lineWidth: isPreview ? 2 : 3)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) { if isLocked { lock } }
