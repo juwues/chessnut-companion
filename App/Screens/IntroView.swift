@@ -9,6 +9,7 @@ struct IntroView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = IntroPage.board
+    @State private var startsGame = false
 
     /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
     static func closeButtonHeight(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 76 : 56 }
@@ -38,6 +39,8 @@ struct IntroView: View {
             footer
         }
         .sensoryFeedback(.selection, trigger: page)
+        // Erst wenn das Fenster ganz fort ist: Der Start der Partie hält kurz an, und bis dahin stünde sein Rest über der Startseite.
+        .onDisappear { if startsGame { model.startUsualGame() } }
     }
 
     /// Auf jeder Seite gleich hoch, damit das Bild beim Wischen nicht springt. Erst bekommt der Text, was er braucht, das Bild den Rest.
@@ -84,12 +87,8 @@ struct IntroView: View {
             PageDots(page: $page)
             Button {
                 if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
+                    startsGame = true
                     model.isShowingIntro = false
-                    // Erst ist das Fenster fort, dann kommt die Partie herein. Sonst schiene sie durch seinen Text.
-                    Task {
-                        try? await Task.sleep(for: .seconds(0.2))
-                        model.startUsualGame()
-                    }
                 }
             } label: {
                 SwitchingLabel(page.next != nil ? "Weiter" : "Jetzt spielen")

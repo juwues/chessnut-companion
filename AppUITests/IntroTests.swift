@@ -49,6 +49,7 @@ final class IntroTests: UITestCase {
         // Die Partie läuft, ohne Umweg über „Neue Partie“.
         waitForStatus(app, "Dein Zug")
         XCTAssertFalse(app.staticTexts["Für dein erstes Spiel"].exists)
+        XCTAssertFalse(app.buttons["Jetzt spielen"].exists)
         sleep(1)
         shoot("35-einfuehrung-erste-partie")
         app.navigationBars.buttons.firstMatch.tap()
