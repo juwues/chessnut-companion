@@ -11,7 +11,7 @@ final class MotionTests: UITestCase {
         sleep(1)
         openReview(app)
         app.buttons["Mit Jess besprechen"].tap()
-        let next = app.buttons["Nächstes Highlight"], back = app.buttons["Voriges Highlight"], card = app.buttons["karte"]
+        let next = app.buttons["Nächstes Highlight"], back = app.buttons["Vorheriges Highlight"], card = app.buttons["karte"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         for button in [next, next, back, card, next, back] {
             sleep(2)

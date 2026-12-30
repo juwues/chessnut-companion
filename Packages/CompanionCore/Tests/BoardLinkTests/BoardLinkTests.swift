@@ -243,6 +243,17 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         #expect(rig.leds == squares("g8"))
     }
 
+    @Test func surplusPieceIsNamedEachTimeItIsLifted() {
+        var rig = settingUp("rnbqkb1r/ppp1pppp/3p1n2/3P4/8/8/PPPP1PPP/RNBQKBNR", for: "e2e4 d7d5 e4d5")
+        for _ in 0..<3 {
+            rig.lift("d6")
+            #expect(rig.status == .placing(Piece(.black, .pawn), from: sq("d6"), on: nil))
+            rig.wait(.seconds(2))
+            #expect(rig.status == .placing(Piece(.black, .pawn), from: sq("d6"), on: nil))
+            rig.place("p", "d6")
+        }
+    }
+
     @Test func forgottenPieceBringsBackAllWrongSquares() {
         var rig = settingUp("rnbqkbnr/pppppppp/8/8/3N4/8/PPPPPPPP/RNBQKB1R")
         rig.lift("d4")

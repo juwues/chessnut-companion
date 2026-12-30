@@ -28,19 +28,19 @@ final class ReviewTests: UITestCase {
         let next = app.buttons["Nächstes Highlight"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         XCTAssertFalse(app.switches["Nur Highlights"].exists)
-        XCTAssertFalse(app.buttons["Voriges Highlight"].isEnabled)
+        XCTAssertFalse(app.buttons["Vorheriges Highlight"].isEnabled)
         // Wer zu schnell tippt, überspringt nichts.
         next.doubleTap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '2 von '")).firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '2 von '")).firstMatch.exists)
-        app.buttons["Voriges Highlight"].tap()
+        app.buttons["Vorheriges Highlight"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1 von '")).firstMatch.waitForExistence(timeout: 5))
         sleep(1)
         let better = app.buttons["Was wäre besser gewesen?"]
         goToRefinement(app)
         // Rechts daneben steht beim letzten Highlight „Zum Abschluss“.
-        let bar = app.buttons["Voriges Highlight"], closing = app.buttons["Zum Abschluss"]
+        let bar = app.buttons["Vorheriges Highlight"], closing = app.buttons["Zum Abschluss"]
         sleep(1)
         shoot("10-coach-highlight")
         // Alle Fragen stehen in einer Reihe, die sich seitlich rollen lässt. Weiterspielen ist keine Frage und steht darunter.
@@ -108,7 +108,7 @@ final class ReviewTests: UITestCase {
         // das kann von Auswertung zu Auswertung wechseln.
         (next.exists ? next : closing).tap()
         sleep(1)
-        app.buttons["Voriges Highlight"].tap()
+        app.buttons["Vorheriges Highlight"].tap()
         XCTAssertTrue(better.waitForExistence(timeout: 5))
         sleep(1)
         if card.label == "Mehr Platz zum Lesen" {
@@ -208,7 +208,7 @@ final class ReviewTests: UITestCase {
         shoot("116-fehler-aufgeloest")
 
         let onward = app.buttons["Ab hier weiterspielen"]
-        for _ in 0..<4 where !onward.exists || onward.frame.maxY > app.buttons["Voriges Highlight"].frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !onward.exists || onward.frame.maxY > app.buttons["Vorheriges Highlight"].frame.minY - 16 { app.swipeUp(velocity: .slow) }
         shoot("117-weiterspielen-knopf")
         onward.tap()
         let start = button(app, "Weiterspielen")
@@ -231,8 +231,8 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("121-weiterspielen-zurueck")
         // Zurückgeblättert bleibt der gelöste Fehler gelöst.
-        app.buttons["Voriges Highlight"].tap()
-        if !flaw.waitForExistence(timeout: 3) { app.buttons["Voriges Highlight"].tap() }
+        app.buttons["Vorheriges Highlight"].tap()
+        if !flaw.waitForExistence(timeout: 3) { app.buttons["Vorheriges Highlight"].tap() }
         XCTAssertTrue(flaw.waitForExistence(timeout: 5))
         XCTAssertFalse(solution.exists)
     }
@@ -246,7 +246,7 @@ final class ReviewTests: UITestCase {
         sleep(2)
         shoot("122-hell-fehler-suchen")
         let board = app.buttons["Ich probiere es am Brett"]
-        for _ in 0..<4 where !board.exists || board.frame.maxY > app.buttons["Voriges Highlight"].frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !board.exists || board.frame.maxY > app.buttons["Vorheriges Highlight"].frame.minY - 16 { app.swipeUp(velocity: .slow) }
         shoot("123-hell-fehler-antworten")
         board.tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 5))
@@ -260,7 +260,7 @@ final class ReviewTests: UITestCase {
         let app = launch()
         openReview(app)
         openFullAnalysis(app)
-        let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Voriger Zug"], home = app.buttons["Zur Partie"]
+        let first = app.buttons["Erster Zug"], next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], home = app.buttons["Zur Partie"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         sleep(1)
         shoot("17-analyse-anfang")
@@ -444,7 +444,7 @@ final class ReviewTests: UITestCase {
         burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")
-        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Voriges Highlight"].frame.minY - 16)
+        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Vorheriges Highlight"].frame.minY - 16)
         app.navigationBars.buttons.firstMatch.tap()
         openFullAnalysis(app)
         XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))

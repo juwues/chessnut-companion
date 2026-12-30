@@ -41,7 +41,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einem Brettfeld, auch unter einer Figur) oder eine Figur als `PieceTile` in 44 |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
-| Einen Schritt zurück („Voriger“, „Voriges“) und die Hauptaktion in der Auswertung | `StepBar` |
+| Einen Schritt zurück („Vorheriger“, „Vorheriges“) und die Hauptaktion in der Auswertung | `StepBar` |
 
 ## Brett und Platz
 
@@ -179,7 +179,7 @@ Fenster aus denselben Bausteinen wie „Neue Partie“: für wen, Stärke, Engin
 
 ### Partiedetails, Einstieg in die Auswertung
 
-Links klein die Schlussstellung, daneben groß das Ergebnis, darunter der Gegner und leise, wie es endete („Verloren“, „gegen den Computer“, „Matt nach 17 Zügen“), schon während der Coach noch rechnet. Das Brett dient hier nur zum Wiedererkennen, es rollt mit der Seite weg und lässt Fazit und Hauptaktion Platz auf dem ersten Bildschirm; bei sehr großer Schrift steht es in voller Breite über dem Ergebnis. Der Name der Seite steht klein in der Kopfleiste. Zu zweit gilt das Ergebnis für beide („Anna gewinnt“, „gegen Ben“). Bei Partien vom Brett lässt sich das Ergebnis gleich dort eintragen. Dann Coach-Figur mit Fazit, direkt darunter die Hauptaktion „Mit Jess besprechen“ und unter dem Knopf leise, was besprochen wird. Vergleich „Du“ und „Gegner“ mit deinem Schnitt der Partien davor leise unter deinen Werten („sonst 68 %“), darunter „Vollständige Analyse“, zuletzt Details mit Eröffnung, Engine und Spielstärke. Jeder Weg steht bei dem, was er vertieft, eine feste Leiste gibt es nicht. Zu zweit steht über dem Coach „Jess spricht mit“ und die Wahl zwischen beiden Seiten, mit König in der Farbe und Namen. Oben rechts das Teilen-Zeichen und „Mehr“ mit „In Lichess öffnen“ oder „In Chess.com öffnen“ und „Partie löschen“.
+Links klein die Schlussstellung, daneben groß das Ergebnis, darunter der Gegner und leise, wie es endete („Verloren“, „gegen den Computer“, „Matt nach 17 Zügen“), schon während der Coach noch rechnet. Das Brett dient hier nur zum Wiedererkennen, es rollt mit der Seite weg und lässt Fazit und Hauptaktion Platz auf dem ersten Bildschirm; bei sehr großer Schrift steht es in voller Breite über dem Ergebnis. Der Name der Seite steht klein in der Kopfleiste. Zu zweit gilt das Ergebnis für beide („Anna gewinnt“, „gegen Ben“). Bei Partien vom Brett lässt sich das Ergebnis gleich dort eintragen. Dann Coach-Figur mit Fazit, direkt darunter die Hauptaktion „Mit Jess besprechen“ und unter dem Knopf leise, was besprochen wird. Ist Jess kein Zug aufgefallen, etwa nach sehr wenigen Zügen, steht dort stattdessen „Vollständige Analyse“ als Hauptaktion. Vergleich „Du“ und „Gegner“ mit deinem Schnitt der Partien davor leise unter deinen Werten („sonst 68 %“), darunter „Vollständige Analyse“, zuletzt Details mit Eröffnung, Engine und Spielstärke. Jeder Weg steht bei dem, was er vertieft, eine feste Leiste gibt es nicht. Zu zweit steht über dem Coach „Jess spricht mit“ und die Wahl zwischen beiden Seiten, mit König in der Farbe und Namen. Oben rechts das Teilen-Zeichen und „Mehr“ mit „In Lichess öffnen“ oder „In Chess.com öffnen“ und „Partie löschen“.
 
 ### Eröffnung erklärt
 
@@ -203,7 +203,7 @@ Kleine Aktion in beiden Analysen, beim Coach am Ende des Gesprächs, sie meint d
 
 ### Leiste beider Analysen
 
-Beide Analysen haben unten dieselbe Leiste: einen Schritt zurück („Voriger“ Zug, „Voriges“ Highlight) und die Hauptaktion. „Zurück“ heißt nur der Pfeil oben, er verlässt die Seite. Keine Pfeiltasten. Die vollständige beginnt mit der Ausgangsstellung und geht Zug für Zug („Erster Zug“, „Nächster Zug“). Der Schalter „Nur Highlights“ (Standard aus) steht bei der Zugtabelle und gilt für beide: Er kürzt die Tabelle, und die Hauptaktion springt von Highlight zu Highlight. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
+Beide Analysen haben unten dieselbe Leiste: einen Schritt zurück („Vorheriger“ Zug, „Vorheriges“ Highlight) und die Hauptaktion. „Zurück“ heißt nur der Pfeil oben, er verlässt die Seite. Keine Pfeiltasten. Die vollständige beginnt mit der Ausgangsstellung und geht Zug für Zug („Erster Zug“, „Nächster Zug“). Der Schalter „Nur Highlights“ (Standard aus) steht bei der Zugtabelle und gilt für beide: Er kürzt die Tabelle, und die Hauptaktion springt von Highlight zu Highlight. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
 
 ### Physisches Brett verbinden
 
