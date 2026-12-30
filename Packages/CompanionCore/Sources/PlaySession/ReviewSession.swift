@@ -97,7 +97,7 @@ public final class ReviewSession {
         self.side = side
         comments = [:]
         advice = [:]
-        exercises.values.forEach { $0.leaveBoard() }
+        leaveBoard()
         exercises = [:]
         answers = []
         localReport = nil
@@ -292,7 +292,10 @@ public final class ReviewSession {
         (tasks + reportTasks).forEach { $0.cancel() }
         (tasks, reportTasks) = ([], [])
         localReportTask?.cancel()
-        exercises.values.forEach { $0.leaveBoard() }
+        leaveBoard()
         if reportState == .loading { reportState = .idle }
     }
+
+    /// Gibt das echte Brett frei, bevor eine Partie es übernimmt.
+    public func leaveBoard() { exercises.values.forEach { $0.leaveBoard() } }
 }

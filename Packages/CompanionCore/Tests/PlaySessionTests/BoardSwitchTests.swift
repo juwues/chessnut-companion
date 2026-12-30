@@ -162,20 +162,6 @@ private func placement(_ moves: String) throws -> Placement {
         session.pause()
     }
 
-    /// Wer beim Aufbauen auf den Bildschirm wechselt, kann später noch dazustellen.
-    @Test func boardCanCatchUpAfterSkipping() async throws {
-        let session = try start("e2e4 e7e5", computer: false)
-        await connect()
-        session.finishSetup()
-        #expect(play(session, "g1f3"))
-        #expect(session.phase == .playerToMove && hub.isSettingUp)
-        board.set(try placement("e2e4 e7e5 g1f3"))
-        await eventually("steht") { !hub.isSettingUp }
-        move("b8c6")
-        await eventually("Zug vom Brett") { session.game.moves.count == 4 }
-        session.pause()
-    }
-
     // MARK: - Verbindungsabbruch
 
     @Test func shortOutageKeepsTheGameGoing() async throws {

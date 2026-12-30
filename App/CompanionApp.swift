@@ -42,7 +42,7 @@ enum GameKind: Hashable { case computer, twoPlayer, online }
 
 enum Route: Hashable {
     case newGame(GameKind)
-    case game, games, settings, profile, boardSettings, opponentSettings, coachSettings, platformSettings, boardStyle
+    case game, games, settings, profile, boardSettings, opponentSettings, coachSettings, boardStyle
     /// `closes`: direkt vom Ende der Partie aus geöffnet. Darunter liegt die Startseite, nicht die Partie.
     case review(UUID, closes: Bool = false)
     case analysis(UUID), guidedReview(UUID)
@@ -51,7 +51,7 @@ enum Route: Hashable {
     var reviewedGame: UUID? {
         switch self {
         case .review(let id, _), .analysis(let id), .guidedReview(let id): id
-        case .newGame, .game, .games, .settings, .profile, .boardSettings, .opponentSettings, .coachSettings, .platformSettings, .boardStyle: nil
+        case .newGame, .game, .games, .settings, .profile, .boardSettings, .opponentSettings, .coachSettings, .boardStyle: nil
         }
     }
 }
@@ -83,7 +83,6 @@ struct RootView: View {
                         case .boardSettings: BoardSettingsView()
                         case .opponentSettings: OpponentSettingsView()
                         case .coachSettings: CoachSettingsView()
-                        case .platformSettings: PlatformSettingsView()
                         case .boardStyle: BoardStyleView()
                         case .review(let id, let closes):
                             // Aus der Partiensammlung gelesen: Wer von hier weiterspielt, findet beim Zurückgehen den neuen Stand.
@@ -106,7 +105,7 @@ struct RootView: View {
             if let explainer = model.explainer { ExplainerCard(explainer: explainer) }
         }
         .pictureWindow(isPresented: Binding { model.packageOccasion != nil } set: { if !$0 { model.packageOccasion = nil } }) { ExtraPackageCard(package: model.package) }
-        .boardSearchWindow()
+        .boardSearchWindow(resumes: true)
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
             // Von hier fortgesetzt und dann abgebrochen: Die Seite gehörte zu einer Partie, die es nicht mehr gibt.

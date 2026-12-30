@@ -10,6 +10,7 @@ struct ExerciseSection: View {
     var former: CoachMood
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -27,6 +28,8 @@ struct ExerciseSection: View {
                     .overlay(alignment: .topLeading) { if isChecking { TypingIndicator().transition(.identity) } }
             }
             VStack(alignment: .trailing, spacing: 8) {
+                // Bei sehr großer Schrift passt nur die erste Antwort über die Leiste, und am Brett ist der Rückweg die wichtigste.
+                if exercise.isOnBoard, typeSize.isAccessibilitySize { wayBack }
                 SuggestedReplies {
                     if exercise.isRejected {
                         SuggestionPill(text: "Noch ein Versuch") { exercise.retry() }.transition(.sentence)
@@ -35,7 +38,12 @@ struct ExerciseSection: View {
                     }
                     SuggestionPill(text: "Zeig die Lösung") { exercise.reveal() }
                 }
-                if offersBoard { SuggestionPill(text: "Ich probiere es am Brett") { exercise.moveToBoard() } }
+                // An derselben Stelle geht es wieder zurück, sonst müsste man erst alle Figuren aufstellen.
+                if exercise.isOnBoard {
+                    if !typeSize.isAccessibilitySize { wayBack }
+                } else if offersBoard {
+                    SuggestionPill(text: "Ich probiere es am Brett") { exercise.moveToBoard() }.transition(.sentence)
+                }
             }
             // Wächst die Blase darüber, rücken alte und neue Knöpfe gemeinsam.
             .geometryGroup()
@@ -44,6 +52,10 @@ struct ExerciseSection: View {
         }
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: text)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: instruction)
+    }
+
+    private var wayBack: some View {
+        SuggestionPill(text: "Doch lieber am Bildschirm") { exercise.leaveBoard() }.transition(.sentence)
     }
 
     private var text: String {
@@ -62,7 +74,7 @@ struct ExerciseSection: View {
         }
     }
 
-    private var offersBoard: Bool { model.hub.state.isConnected && !exercise.isOnBoard && exercise.state == .searching }
+    private var offersBoard: Bool { model.hub.state.isConnected && exercise.state == .searching }
 
     private var instruction: String? {
         guard exercise.isOnBoard, case .connected = model.hub.state else { return nil }

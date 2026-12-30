@@ -52,11 +52,13 @@ struct GalleryView: View {
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
                     Button {} label: { JessLabel("Mit Jess besprechen") }.buttonStyle(.primary)
+                    Button("Freischalten") {}.buttonStyle(.unlock)
                     Button("Nebenaktion") {}.buttonStyle(.secondary)
                     Button("Nebenaktion gesperrt") {}.buttonStyle(.secondary).disabled(true)
                     HStack {
                         Button("Klein") {}.buttonStyle(.compact)
                         Button("Leise") {}.buttonStyle(.quiet)
+                        ForEach([nil, 0, 0.4] as [Double?], id: \.self) { DownloadButton(name: "Beispiel", progress: $0) {} cancel: {} }
                     }
                     Button {} label: { JessLabel("Jess fragen") }.buttonStyle(.primary).controlSize(.small)
                 }

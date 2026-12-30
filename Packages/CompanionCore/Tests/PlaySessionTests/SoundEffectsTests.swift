@@ -42,7 +42,7 @@ private struct NoOpponent: MoveProvider {
         let session = try GameSession(record: record, opponent: NoOpponent())
         session.start()
         defer { session.pause() }
-        return session.soundMoment(isAtBoard: isAtBoard, readsMoves: readsMoves)
+        return session.soundMoment(isAtBoard: isAtBoard, reads: readsMoves ? .moves : [])
     }
 
     // MARK: - Welcher Klang
@@ -90,6 +90,25 @@ private struct NoOpponent: MoveProvider {
         #expect(output.played == [.capture, .move])
         effects.follow(SoundMoment(game: UUID(), ply: 9, move: .move, isWon: true))
         #expect(output.played.count == 2, "Eine andere Partie")
+    }
+
+    /// Am Brett liegt das iPhone daneben, da soll man die Meldung des Live-Coachs hören. Einmal, auch wenn der Gegner danach zieht.
+    @Test func theCoachIsHeardAtTheBoard() {
+        let effects = effects()
+        func nudge(_ ply: Int, _ nudge: Int?, isAudible: Bool = true) -> SoundMoment {
+            SoundMoment(game: id, ply: ply, move: nil, isWon: false, nudge: nudge, isNudgeAudible: isAudible)
+        }
+        effects.follow(nudge(5, nil))
+        effects.follow(nudge(5, 5))
+        effects.follow(nudge(6, 5))
+        effects.follow(nudge(6, nil))
+        #expect(output.played == [.nudge])
+        effects.follow(nudge(7, 7, isAudible: false))
+        effects.follow(nudge(7, 7))
+        #expect(output.played == [.nudge], "Wer das Brett erst danach verbindet, sieht sie schon")
+        effects.follow(nudge(4, nil))
+        effects.follow(nudge(5, 5))
+        #expect(output.played == [.nudge, .nudge], "Nach dem Zurücknehmen ist es eine neue")
     }
 
     @Test func theWinComesOnceAndAfterThePiece() async {
