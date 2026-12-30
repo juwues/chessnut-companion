@@ -86,6 +86,20 @@ import Testing
         await eventually("sucht") { hub.state == .scanning }
         board.report(.unauthorized)
         await eventually("gesperrt") { search.phase == .unauthorized }
+        // Wer in den Einstellungen war und es erlaubt hat, muss nichts noch einmal antippen.
+        board.report(.scanning)
+        await eventually("sucht von selbst weiter") { search.phase == .searching }
+    }
+
+    /// iOS fragt kein zweites Mal, die Suche sagt es aber bei jedem Versuch wieder.
+    @Test func deniedPermissionIsReportedEveryTime() async {
+        let hub = BoardHub(connection: SimulatedBoard(isAllowed: false)), search = BoardSearch(hub: hub)
+        for _ in 1...2 {
+            search.start()
+            await eventually("abgelehnt") { search.phase == .unauthorized }
+            search.stop()
+            await eventually("Suche beendet") { hub.state == .disconnected }
+        }
     }
 
     @Test func stoppingEndsTheSearch() async {

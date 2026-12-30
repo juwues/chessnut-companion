@@ -24,6 +24,16 @@ struct GameMark: View {
     private var symbol: Image { record.isImported ? Image(.physicalBoard) : Image(systemName: record.kind.symbol) }
 }
 
+extension ChessPlatform {
+    /// Das Logo, einfarbig wie die Symbole ringsum. Nur wo die Plattform selbst gemeint ist: Es ist ihre Marke, siehe THIRD_PARTY.md.
+    var icon: ImageResource {
+        switch self {
+        case .lichess: .lichess
+        case .chessCom: .chessCom
+        }
+    }
+}
+
 /// Trennt Partien untereinander und beginnt dort, wo der Text beginnt.
 struct GameDivider: View {
     var showsMark = true

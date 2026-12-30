@@ -17,7 +17,7 @@ final class ExplainerTests: UITestCase {
     func testCardsForBoardAndClock() throws {
         let board = "So spielst du am Brett", clock = "Dein Gerät ist auch Schachuhr"
         let app = launch("-erklaeren")
-        XCTAssertTrue(app.buttons["Physisches Brett verbinden"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].waitForExistence(timeout: 20))
         connectBoard(app)
         button(app, "Neue Partie").tap()
         let limit = button(app, "Bedenkzeit")
