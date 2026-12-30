@@ -14,7 +14,7 @@ struct ProfileView: View {
             Section {
                 NameField(prompt: "Dein Name", text: $settings.ownName, contentType: .givenName)
             } header: { SettingsHeader("Name") } footer: {
-                SettingsNote("So nennt dich die App, wenn ihr zu zweit spielt, auch auf dem Gerät deines Gegenübers. Die Angabe ist freiwillig.")
+                SettingsNote("So nennt dich die App, wenn ihr zu zweit spielt, auch auf dem Gerät deines Gegenübers. \(nameSource)")
             }
 
             Section { strength } header: { SettingsHeader("Spielstärke") } footer: {
@@ -43,6 +43,14 @@ struct ProfileView: View {
             Section { PlatformsLink() }
         }
         .sheet(isPresented: $isRating) { StrengthSheet(strength: model.strength) }
+    }
+
+    /// Ohne eigenen Namen zeigt die Startseite den eines Kontos. Hier steht, woher er kommt.
+    private var nameSource: String {
+        guard PlayerNames.tidy(model.settings.ownName) == nil,
+              let platform = ChessPlatform.allCases.first(where: { model.accountName($0) != nil }), let name = model.accountName(platform)
+        else { return "Die Angabe ist freiwillig." }
+        return "Solange du nichts einträgst, steht auf der Startseite dein Name bei \(platform.title), \(name)."
     }
 
     @ViewBuilder private var strength: some View {

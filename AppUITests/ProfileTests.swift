@@ -85,6 +85,7 @@ final class ProfileTests: UITestCase {
         shoot("118-hell-start-lichess-name")
         app.buttons["Profil, springer64"].tap()
         XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'dein Name bei Lichess, springer64.'")).firstMatch.exists)
         sleep(1)
         shoot("119-hell-profil")
         app.terminate()
