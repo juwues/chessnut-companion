@@ -34,8 +34,10 @@ private final class FakeBoard: Sendable {
     var games: Int { state.withLock { $0.games.count } }
 
     func makeStorage() -> ChessnutStorage {
-        // Auf einem ausgelasteten Rechner bleibt eine Antwort leicht ein paar hundert Millisekunden liegen.
-        let storage = ChessnutStorage(timing: .init(settle: .milliseconds(5), answer: .seconds(2), stall: .seconds(2))) { [self] in answer($0) }
+        // Auf einem ausgelasteten Rechner bleibt eine Antwort auch mal Sekunden liegen. Kurz ist die Frist nur, wo der Test ihr Ende abwartet.
+        let staysSilent = quirks.waitsForRealtime || quirks.ignoresDelete || quirks.isSilent
+        let timing = ChessnutStorage.Timing(settle: .milliseconds(5), answer: .seconds(staysSilent ? 2 : 60), stall: .seconds(quirks.dropsEnd ? 2 : 60))
+        let storage = ChessnutStorage(timing: timing) { [self] in answer($0) }
         state.withLock { $0.storage = storage }
         return storage
     }
@@ -55,7 +57,10 @@ private final class FakeBoard: Sendable {
                 state.isInStorage = false
                 packets.append((.placement, ChessnutCodec.encodePlacement(.empty)))
             case ChessnutCodec.readGameCommand where state.isInStorage && !quirks.waitsForRealtime: packets = file(state)
-            case ChessnutCodec.deleteGameCommand where state.isInStorage && !quirks.ignoresDelete: state.games.removeLast()
+            case ChessnutCodec.deleteGameCommand where state.isInStorage && !quirks.ignoresDelete:
+                state.games.removeLast()
+                // Nicht jede Firmware bestätigt das Löschen.
+                if !quirks.waitsForRealtime { packets = [(.response, [0x23, 0x01, 0x00])] }
             default: break
             }
             return (packets, state.storage)
