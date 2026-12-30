@@ -36,6 +36,11 @@ extension AnyTransition {
                                                                 removal: .opacity.animation(.easeIn(duration: 0.12)))
 }
 
+extension Color {
+    /// Schrift eines gesperrten Knopfs: dieselbe Farbe, fast bis zur leisen Schrift gedämpft und noch gut zu lesen.
+    var locked: Color { mix(with: .inkMuted, by: 0.7) }
+}
+
 extension MoveJudgement {
     var color: Color? {
         switch self {
@@ -77,6 +82,7 @@ struct MainBar: View {
     var action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.waiting) private var waiting
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -91,10 +97,11 @@ struct MainBar: View {
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .bold))
-                    .frame(width: 44, height: 44)
-                    .background((isEnabled ? Color.ground : .inkMuted).opacity(0.14), in: .circle)
+                Group {
+                    if waiting != nil { WaitingIndicator() } else { Image(systemName: symbol).font(.system(size: 17, weight: .bold)) }
+                }
+                .frame(width: 44, height: 44)
+                .background(.foreground.opacity(0.14), in: .circle)
             }
             .padding(9)
             .padding(.leading, piece == nil || typeSize.isAccessibilitySize ? 12 : 0)
@@ -119,6 +126,9 @@ enum RaisedMaterial {
         case .active: [Color(red: 0x4F / 255, green: 0x84 / 255, blue: 0x47 / 255), Color(red: 0x3F / 255, green: 0x70 / 255, blue: 0x37 / 255)]
         }
     }
+
+    /// Schrift auf dem Abdruck der gesperrten Hauptaktion.
+    fileprivate var lockedText: Color { colors[1].locked }
 
     fileprivate var shadow: (opacity: Double, radius: CGFloat, y: CGFloat) {
         switch self {
@@ -148,18 +158,9 @@ extension View {
         .contentShape(shape)
     }
 
-    /// Hauptaktion. Gesperrt flach statt durchscheinend: Sie schwebt oft über dem Inhalt, und ihre Beschriftung sagt, was noch fehlt.
+    /// Hauptaktion. Gesperrt bleibt von ihr ein flacher, zarter Abdruck in derselben Farbe. Er deckt, denn sie schwebt oft über dem Inhalt.
     func mainSurface(in shape: some InsettableShape, isEnabled: Bool) -> some View {
-        foregroundStyle(isEnabled ? Color.ground : .inkMuted)
-            .background {
-                if isEnabled {
-                    Color.clear.raised(.main, in: shape)
-                } else {
-                    shape.fill(Color.surface).strokeBorder(Color.hairline, lineWidth: 1)
-                }
-            }
-            .contentShape(shape)
-            .environment(\.isOnMain, isEnabled)
+        modifier(MainSurface(shape: shape, isEnabled: isEnabled))
     }
 
     /// Fläche für Inhalte: flach, wie die Abschnitte in den Einstellungen. Tiefe bleibt der Hauptaktion und dem Coach.
@@ -181,6 +182,62 @@ extension View {
             .foregroundStyle(Color.ink)
             // Kopf- und Fußleiste bleiben durchsichtig, der Inhalt läuft darunter weich aus.
             .scrollEdgeEffectStyle(.soft, for: .vertical)
+    }
+}
+
+/// Der Abdruck füllt sich mit der Farbe der fertigen Hauptaktion, soweit das ist, worauf sie wartet. Fertig wölbt sie sich.
+private struct MainSurface<S: InsettableShape>: ViewModifier {
+    var shape: S
+    var isEnabled: Bool
+
+    @Environment(\.waiting) private var waiting
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let gradient = LinearGradient(colors: RaisedMaterial.main.colors, startPoint: .top, endPoint: .bottom)
+        let progress = isEnabled ? nil : waiting?.progress
+        let filled = LeadingPart(share: progress ?? 1)
+        let filling = reduceMotion ? nil : Animation.linear(duration: 0.2)
+        content
+            .foregroundStyle(isEnabled ? Color.ground : RaisedMaterial.main.lockedText)
+            .environment(\.isOnMain, isEnabled)
+            // Über der Füllung steht dieselbe Beschriftung in der Farbe der fertigen Hauptaktion, sonst wäre sie dort nicht zu lesen.
+            .overlay {
+                if progress != nil {
+                    content
+                        .foregroundStyle(Color.ground)
+                        .environment(\.isOnMain, true)
+                        .clipShape(filled)
+                        .animation(filling, value: progress)
+                        .accessibilityHidden(true)
+                }
+            }
+            .background {
+                ZStack {
+                    shape.fill(Color.ground).fill(gradient.opacity(0.14))
+                    // Bleibt unter der fertigen Fläche liegen, damit die volle Füllung ohne Aufhellen in sie übergeht.
+                    shape.fill(gradient).clipShape(filled)
+                        .animation(filling, value: progress)
+                        .opacity(isEnabled || progress != nil ? 1 : 0)
+                    Color.clear.raised(.main, in: shape).opacity(isEnabled ? 1 : 0)
+                }
+                .animation(.fade, value: isEnabled)
+            }
+            .contentShape(shape)
+    }
+}
+
+/// Der linke Teil einer Fläche, von 0 bis 1.
+private struct LeadingPart: Shape {
+    var share: Double
+
+    var animatableData: Double {
+        get { share }
+        set { share = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width * min(1, max(0, share)), height: rect.height))
     }
 }
 
@@ -208,6 +265,8 @@ extension EnvironmentValues {
     @Entry var isInBar = false
     /// Auf der Hauptaktion, der einzigen Fläche, die im dunklen Design hell ist.
     @Entry var isOnMain = false
+    /// Der Knopf ist nur gesperrt, bis etwas fertig ist. Wird mit `waiting(_:progress:)` gesetzt.
+    @Entry var waiting: Waiting?
 }
 
 extension Shape {

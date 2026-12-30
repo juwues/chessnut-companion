@@ -6,6 +6,7 @@ struct ExtraPackageCard: View {
     let package: ExtraPackage
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var isRestoring = false
 
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize
@@ -54,9 +55,19 @@ struct ExtraPackageCard: View {
         if let note { Text(note).font(.subheadline).foregroundStyle(Color.inkMuted).multilineTextAlignment(.center).padding(.bottom, 8) }
         Button(title) { Task { await isUnreachable ? package.loadPrice() : package.unlock() } }
             .buttonStyle(.primary)
-            .disabled(package.isWorking || package.isAwaitingApproval || package.offer == .purchase && package.price == .loading)
+            .waiting(package.isWorking && !isRestoring || package.offer == .purchase && package.price == .loading)
+            .disabled(package.isWorking || package.isAwaitingApproval)
         if package.offer == .purchase {
-            Button("Kauf wiederherstellen") { Task { await package.restore() } }.buttonStyle(.quiet).disabled(package.isWorking)
+            Button("Kauf wiederherstellen") {
+                isRestoring = true
+                Task {
+                    await package.restore()
+                    isRestoring = false
+                }
+            }
+            .buttonStyle(.quiet)
+            .waiting(isRestoring)
+            .disabled(package.isWorking)
         }
     }
 

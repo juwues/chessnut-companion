@@ -175,8 +175,15 @@ final class SettingsTests: UITestCase {
             XCTAssertTrue(app.descendants(matching: .any)["Jess schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
+            // Der letzte in der Reihe der gesperrten und wartenden Knöpfe, darüber stehen die übrigen.
+            let waiting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Startbalken wartet'")).firstMatch
+            for _ in 0..<4 where !waiting.isHittable { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(waiting.isHittable)
+            XCTAssertFalse(waiting.isEnabled)
+            sleep(1)
+            shoot("20-galerie-\(name)-gesperrt")
             let captured = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Bauerneinheiten Vorsprung'")).firstMatch
-            for _ in 0..<3 where !captured.isHittable { app.swipeDown(velocity: .slow) }
+            for _ in 0..<6 where !captured.isHittable { app.swipeDown(velocity: .slow) }
             XCTAssertTrue(captured.isHittable)
             sleep(1)
             shoot("20-galerie-\(name)-geschlagene")

@@ -68,7 +68,7 @@ struct PlatformSettingsView: View {
                         SettingsEntry(title: "Lichess", detail: Explanation.lichess, symbol: ChessPlatform.lichess.symbol) {
                             Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Anmelden") { model.signInToLichess() }
                                 .accessibilityLabel(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden")
-                                .disabled(model.lichess.isSigningIn)
+                                .waiting(model.lichess.isSigningIn)
                         }
                     }
                     if let problem = model.lichess.problem { Text(problem.text).foregroundStyle(Color.inkMuted) }
@@ -221,7 +221,8 @@ struct CoachSettingsView: View {
                         if let problem { problemText(problem) }
                         Button(account.isConnecting ? "Code wird geprüft" : "Verbinden") { asksForConsent = true }
                             .buttonStyle(.compact)
-                            .disabled(account.isConnecting || !canConnect)
+                            .waiting(account.isConnecting)
+                            .disabled(!canConnect)
                     }
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     if account.offersInvitation {
@@ -457,7 +458,7 @@ struct BoardTestButton: View {
 
     var body: some View {
         Button(model.hub.isTesting ? "Test läuft" : "LEDs und Ton testen") { model.hub.runSelfTest() }
-            .disabled(model.hub.isTesting)
+            .waiting(model.hub.isTesting)
     }
 }
 

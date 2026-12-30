@@ -52,12 +52,23 @@ struct GalleryView: View {
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
                     Button {} label: { JessLabel("Mit Jess besprechen") }.buttonStyle(.primary)
+                    Button("Hauptaktion gesperrt") {}.buttonStyle(.primary).disabled(true)
+                    Button("Hauptaktion wartet") {}.buttonStyle(.primary).waiting(true)
+                    Button("Hauptaktion zu 45 % fertig") {}.buttonStyle(.primary).waiting(true, progress: 0.45)
                     Button("Nebenaktion") {}.buttonStyle(.secondary)
                     Button("Nebenaktion gesperrt") {}.buttonStyle(.secondary).disabled(true)
+                    Button("Nebenaktion wartet") {}.buttonStyle(.secondary).waiting(true)
                     HStack {
                         Button("Klein") {}.buttonStyle(.compact)
                         Button("Leise") {}.buttonStyle(.quiet)
                     }
+                    HStack {
+                        Button("Gesperrt") {}.buttonStyle(.compact).disabled(true)
+                        Button("Wartet") {}.buttonStyle(.compact).waiting(true)
+                        Button("Gesperrt") {}.buttonStyle(.quiet).disabled(true)
+                    }
+                    MainBar(piece: Piece(.white, .knight), title: "Startbalken gesperrt", subtitle: "Mit einem Satz dazu") {}.disabled(true)
+                    MainBar(piece: Piece(.white, .knight), title: "Startbalken wartet", subtitle: "Mit einem Satz dazu") {}.waiting(true)
                     Button {} label: { JessLabel("Jess fragen") }.buttonStyle(.primary).controlSize(.small)
                 }
                 VStack(spacing: 12) {
