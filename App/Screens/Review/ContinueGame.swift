@@ -7,16 +7,18 @@ import SwiftUI
 struct ContinueButton: View {
     var session: ReviewSession
     var stand: BoardScene.Stand
+    /// In einer Reihe mit anderen Knöpfen. Dort bleibt er stehen, auch wenn es nichts weiterzuspielen gibt.
+    var isWide = false
     @Environment(AppModel.self) private var model
     @State private var isChoosing = false
 
     var body: some View {
-        let position = session.position(at: stand.ply, stand.showing)
-        if stand.ply > 0, !position.isOver {
-            Button("Ab hier weiterspielen") { isChoosing = true }
-                .buttonStyle(.compact)
-                .sheet(isPresented: $isChoosing) { ContinueGameView(session: session, position: position, settings: model.settings) }
+        let position = session.position(at: stand.ply, stand.showing), isPossible = stand.ply > 0 && !position.isOver
+        let button = Button("Ab hier weiterspielen") { isChoosing = true }
+        Group {
+            if isWide { button.buttonStyle(.slim).disabled(!isPossible) } else if isPossible { button.buttonStyle(.compact) }
         }
+        .sheet(isPresented: $isChoosing) { ContinueGameView(session: session, position: position, settings: model.settings) }
     }
 }
 

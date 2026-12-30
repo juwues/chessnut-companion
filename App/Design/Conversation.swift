@@ -3,6 +3,27 @@ import SwiftUI
 
 // Gespräch mit dem Coach: Er spricht links mit Figur und Blase, der Nutzer antwortet rechts.
 
+/// Das Gesicht von Jess als Zeichen, ohne Regung. Auf Knöpfen und in Zeilen, die zu Jess führen.
+struct JessMark: View {
+    var size: CGFloat = 28
+
+    var body: some View { CoachPortrait(shot: .rest(.calm), size: size).accessibilityHidden(true) }
+}
+
+/// Beschriftung eines Knopfs, der ein Gespräch mit Jess öffnet. Im Gespräch selbst nicht, dort steht Jess schon daneben.
+struct JessLabel: View {
+    var title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            JessMark()
+            Text(title)
+        }
+    }
+}
+
 /// Coach-Text in kurzen Absätzen.
 struct CoachParagraphs: View {
     var text: String

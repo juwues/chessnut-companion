@@ -16,6 +16,17 @@ public enum CoachText {
             }
     }
 
+    /// So viele ganze Sätze vom Anfang, wie in `limit` Zeichen passen, mindestens einer.
+    public static func opening(_ text: String, limit: Int = 90) -> String {
+        let all = paragraphs(text).flatMap(sentences)
+        var result = all.first ?? ""
+        for sentence in all.dropFirst() {
+            guard result.count + 1 + sentence.count <= limit else { break }
+            result += " " + sentence
+        }
+        return result
+    }
+
     /// Modelle liefern gelegentlich Platzhalter oder brechen mitten im Satz ab.
     static func isComplete(_ text: String) -> Bool {
         text.contains(where: \.isLetter) && text.trimmingCharacters(in: .whitespacesAndNewlines).last.map { ".!?“\"".contains($0) } ?? false

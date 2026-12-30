@@ -118,7 +118,7 @@ struct ReviewOverviewView: View {
                     }
                     if let agenda {
                         VStack(spacing: 8) {
-                            NavigationLink("Mit Jess besprechen", value: Route.guidedReview(record.id))
+                            NavigationLink(value: Route.guidedReview(record.id)) { JessLabel("Mit Jess besprechen") }
                                 .buttonStyle(.primary)
                                 .accessibilityValue(agenda)
                             Text(agenda)

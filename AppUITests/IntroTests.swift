@@ -107,7 +107,7 @@ final class IntroTests: UITestCase {
         XCTAssertFalse(app.buttons["Mit Jess besprechen"].exists)
         XCTAssertLessThan(app.buttons["Vollständige Analyse"].frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         openFullAnalysis(app)
-        XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Nächster Zug"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         waitForReview(app)
         XCTAssertFalse(greeting.exists)

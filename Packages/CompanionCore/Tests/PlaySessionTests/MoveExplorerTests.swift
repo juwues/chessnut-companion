@@ -78,7 +78,7 @@ private struct Crowd: HumanMovePredictor {
     @Test func triesAnotherMoveAndReturns() async throws {
         let (explorer, session) = try await explorer(at: 3)
         await explorer.look()
-        explorer.show(explorer.candidates[0])
+        explorer.show(move("b1c3"))
         #expect(explorer.isOffGame && explorer.score?.text == "−0,6")
         #expect(explorer.place.ply == 3 && explorer.place.showing == .line([move("b1c3")]))
         #expect(session.position(at: explorer.place.ply, explorer.place.showing).fen == explorer.position.fen)
@@ -114,6 +114,56 @@ private struct Crowd: HumanMovePredictor {
         explorer.play(move("g2g4"))
         #expect(!explorer.isOffGame && session.ply == 3)
         #expect(explorer.line.moves.map(\.san) == ["Qh4#"] && explorer.line.current == nil)
+    }
+
+    /// Drei Kacheln: der beste, der gespielte und der häufigste Zug. Sie wechseln nicht, während man einen davon verfolgt.
+    @Test func offersThreeChoicesThatStay() async throws {
+        let (explorer, session) = try await explorer(at: 3)
+        func choices() -> [String] { explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } }
+        #expect(choices() == ["Sc3 best", "g4 played"] && explorer.isLooking)
+        await explorer.look()
+        let all = ["Sc3 best", "a3 popular", "g4 played"]
+        #expect(choices() == all && !explorer.isLooking)
+        #expect(explorer.choices.map(\.candidate.isShown) == [false, false, true])
+        explorer.show(explorer.choices[0])
+        #expect(choices() == all && explorer.choices.map(\.candidate.isShown) == [true, false, false])
+        explorer.advance()
+        #expect(explorer.line.current == 1 && explorer.path.count == 4 && choices() == all)
+        #expect(explorer.choices.map(\.candidate.isShown) == [true, false, false])
+        // Derselbe Zug noch einmal: zurück an den Anfang der Variante. Der gespielte führt zur Partie.
+        explorer.show(explorer.choices[0])
+        #expect(explorer.path.count == 3 && explorer.isOffGame)
+        explorer.show(explorer.choices[2])
+        #expect(!explorer.isOffGame && session.ply == 3)
+        // Ein eigener Zug bekommt seinen Platz, der häufigste weicht.
+        explorer.show(move("d2d3"))
+        #expect(choices() == ["Sc3 best", "d3 other", "g4 played"])
+        session.tour.show(ply: 0)
+        explorer.returnToGame()
+        #expect(explorer.choices.isEmpty && !explorer.isLooking)
+    }
+
+    /// Dieselben zwei Pfeile führen durch die Partie und durch eine Variante.
+    @Test func arrowsFollowGameOrLine() async throws {
+        let (explorer, session) = try await explorer(at: 0)
+        #expect(explorer.canAdvance && !explorer.canStepBack)
+        for _ in 0..<3 { explorer.advance() }
+        #expect(session.ply == 3)
+        await explorer.look()
+        explorer.show(move("b1c3"))
+        explorer.advance()
+        explorer.advance()
+        #expect(explorer.path.count == 5 && !explorer.canAdvance)
+        explorer.advance()
+        #expect(explorer.path.count == 5)
+        for _ in 0..<3 { explorer.stepBack() }
+        #expect(!explorer.isOffGame && session.ply == 3 && explorer.canStepBack)
+        explorer.advance()
+        // Nach dem letzten Zug ist Schluss.
+        #expect(session.ply == 4 && !explorer.canAdvance)
+        session.tour.selection = [2]
+        explorer.stepBack()
+        #expect(session.ply == 3 && !explorer.canStepBack && !explorer.canAdvance)
     }
 
     /// Nach der Aufgabe lässt sich vom Ende aus weiterprobieren, und Stockfish zeigt, wie es ausgegangen wäre.

@@ -267,7 +267,6 @@ final class AppModel {
             stopBackgroundReview()
             openReview = makeReview(of: record)
         }
-        openReview?.tour.highlightsOnly = settings.highlightsOnly
         return openReview
     }
 

@@ -339,6 +339,14 @@ extension LocalCoach {
 }
 
 @Suite struct NotationTests {
+    /// Für die zwei Zeilen unter dem Zug in der vollständigen Analyse: nur ganze Sätze, der erste immer.
+    @Test func openingKeepsWholeSentences() {
+        let text = "Damit entwickelst du eine Figur. Sie greift den Bauern auf e5 an.\n\nNoch etwas besser wäre es gewesen, gleich zu rochieren."
+        #expect(CoachText.opening(text) == "Damit entwickelst du eine Figur. Sie greift den Bauern auf e5 an.")
+        #expect(CoachText.opening(text, limit: 10) == "Damit entwickelst du eine Figur.")
+        #expect(CoachText.opening("") == "")
+    }
+
     @Test func squaresInText() {
         #expect(MoveText.squares(in: "Springer nach f3, dann Dxd8 und g1f3.") == Set(["f3", "d8", "g1"].compactMap(Square.init)))
         #expect(MoveText.squares(in: "Lob1 und a12 sind keine Felder").isEmpty)

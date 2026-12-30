@@ -1,0 +1,251 @@
+import Analysis
+import ChessDomain
+import PlaySession
+import SwiftUI
+
+// Was sich in der vollständigen Analyse unter das Brett legt oder aus der Kopfleiste kommt.
+
+extension MoveFilter.Kind {
+    var title: String {
+        switch self {
+        case .all: "Alle Züge"
+        case .highlights: "Highlights"
+        case .errors: "Fehler, auch kleine"
+        case .strengths: "Starke Züge"
+        }
+    }
+
+    var noun: (one: String, many: String) {
+        switch self {
+        case .all: ("Zug", "Züge")
+        case .highlights: ("Highlight", "Highlights")
+        case .errors: ("Fehler", "Fehler")
+        case .strengths: ("Starker Zug", "starke Züge")
+        }
+    }
+
+    var next: String {
+        switch self {
+        case .all: "Nächster Zug"
+        case .highlights: "Nächstes Highlight"
+        case .errors: "Nächster Fehler"
+        case .strengths: "Nächster starker Zug"
+        }
+    }
+
+    var previous: String {
+        switch self {
+        case .all: "Vorheriger Zug"
+        case .highlights: "Vorheriges Highlight"
+        case .errors: "Vorheriger Fehler"
+        case .strengths: "Vorheriger starker Zug"
+        }
+    }
+}
+
+/// Welche Züge Liste, Verlauf und Pfeile zeigen. Was in dieser Partie nicht vorkommt, ist gesperrt.
+struct FilterMenu: View {
+    var session: ReviewSession
+    @Binding var filter: MoveFilter
+
+    var body: some View {
+        Menu {
+            ForEach(MoveFilter.Kind.allCases, id: \.self) { kind in
+                let count = session.plies(matching: MoveFilter(kind, ownOnly: filter.ownOnly)).count
+                Toggle("\(kind.title) (\(count))", isOn: Binding { filter.kind == kind } set: { _ in filter.kind = kind })
+                    .disabled(count == 0 && filter.kind != kind)
+            }
+            Divider()
+            Toggle(session.record.isTwoPlayer ? "Nur Züge von \(session.record.name(of: session.side))" : "Nur meine Züge", isOn: $filter.ownOnly)
+                .menuActionDismissBehavior(.disabled)
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+                .foregroundStyle(filter.isActive ? Color.white : Color.ink)
+                .frame(width: 32, height: 32)
+                .background(filter.isActive ? Color.active : .clear, in: .circle)
+        }
+        .accessibilityLabel("Filter")
+        .accessibilityValue(filter.isActive ? (filter.ownOnly ? "\(filter.kind.title), nur eigene" : filter.kind.title) : "Aus")
+    }
+}
+
+/// Züge der Partie mit Einstufung, so weit der Filter sie zeigt, und zuletzt die Einstufungen beider Seiten.
+struct MoveList: View {
+    var session: ReviewSession
+    var filter: MoveFilter
+    /// Gezeigte Stellung, `nil` neben der Partie.
+    var ply: Int?
+    var select: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if let review = session.record.review {
+                        if rows(review).isEmpty {
+                            Text("Dazu gibt es in dieser Partie keinen Zug.").foregroundStyle(Color.inkMuted)
+                        } else {
+                            table(review)
+                        }
+                        JudgementTable(session: session, review: review)
+                    }
+                }
+                .padding(16)
+            }
+            // Wer die Liste öffnet, will sehen, wo er steht.
+            .onAppear { if let ply, ply > 0 { reader.scrollTo(session.game.moves[ply - 1].number, anchor: .center) } }
+        }
+        .navigationTitle(filter.kind.title)
+    }
+
+    private func table(_ review: GameReview) -> some View {
+        Grid(horizontalSpacing: 4, verticalSpacing: 0) {
+            ForEach(rows(review), id: \.number) { row in
+                GridRow {
+                    Text("\(row.number).").foregroundStyle(Color.inkMuted).gridColumnAlignment(.trailing).id(row.number)
+                    cell(row.white)
+                    cell(row.black)
+                }
+            }
+        }
+        .monospacedDigit()
+    }
+
+    private func rows(_ review: GameReview) -> [(number: Int, white: ReviewedMove?, black: ReviewedMove?)] {
+        let plies = Set(session.plies(matching: filter))
+        return Dictionary(grouping: review.moves.filter { plies.contains($0.ply) }) { session.game.moves[$0.ply].number }
+            .map { number, pair in (number, pair.first { $0.side == .white }, pair.first { $0.side == .black }) }
+            .sorted { $0.number < $1.number }
+    }
+
+    @ViewBuilder private func cell(_ move: ReviewedMove?) -> some View {
+        if let move {
+            let wording = MoveWording(session.game.moves[move.ply])
+            let isShown = ply == move.ply + 1
+            Button { select(move.ply + 1) } label: {
+                HStack(spacing: 6) {
+                    // Bei sehr großer Schrift zählt die Breite für das Kürzel.
+                    if !typeSize.isAccessibilitySize { PieceTile(piece: wording.piece, size: 26) }
+                    Text(wording.notation).foregroundStyle(Color.ink)
+                    Text(move.judgement.glyph).fontWeight(.semibold).foregroundStyle(move.judgement.color ?? .clear)
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .marked(isShown)
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("\(wording.text), \(move.judgement.title)")
+            .accessibilityAddTraits(isShown ? .isSelected : [])
+        } else {
+            Color.clear.frame(height: 44)
+        }
+    }
+}
+
+/// Wie oft jede Einstufung vorkam, beide Seiten nebeneinander. Was nie vorkam, fehlt.
+private struct JudgementTable: View {
+    var session: ReviewSession
+    var review: GameReview
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric private var scale: CGFloat = 1
+
+    var body: some View {
+        // Bei sehr großer Schrift bräche die Überschrift neben den Namen mitten im Wort um.
+        let isLarge = typeSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: 8) {
+            if isLarge { Text("Einstufungen").font(.headline) }
+            table(isTitled: !isLarge)
+        }
+    }
+
+    private func table(isTitled: Bool) -> some View {
+        // Zu zweit bleibt Weiß links, wie in der Übersicht.
+        let first = session.record.isTwoPlayer ? Side.white : session.side
+        return Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 0) {
+            GridRow {
+                Text(isTitled ? "Einstufungen" : "").font(.headline)
+                Text(session.record.name(of: first)).gridColumnAlignment(.trailing)
+                Text(session.record.name(of: first.opposite)).gridColumnAlignment(.trailing)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.bottom, 8)
+            ForEach(MoveJudgement.allCases.filter { review.count($0, for: .white) + review.count($0, for: .black) > 0 }, id: \.self) { judgement in
+                let own = review.count(judgement, for: first), other = review.count(judgement, for: first.opposite)
+                Divider().overlay(Color.hairline)
+                GridRow {
+                    HStack(spacing: 8) {
+                        // Das Zeichen steht vorn, als Legende zur Liste. Hinter dem Wort läse es sich wie ein Satzzeichen.
+                        Text(judgement.glyph).fontWeight(.semibold).foregroundStyle(judgement.color ?? .clear).frame(width: 24 * scale, alignment: .leading)
+                        Text(judgement.title)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .accessibilityElement()
+                    .accessibilityLabel("\(judgement.title): \(session.record.name(of: first)) \(own), \(session.record.name(of: first.opposite)) \(other)")
+                    Text("\(own)").accessibilityHidden(true)
+                    Text("\(other)").accessibilityHidden(true)
+                }
+                .monospacedDigit()
+            }
+        }
+    }
+}
+
+/// Jess zu einem einzelnen Zug, mit denselben Fragen wie in der Besprechung. Vor dem ersten Zug geht es um die ganze Partie.
+struct MoveTalk: View {
+    var session: ReviewSession
+    var explorer: MoveExplorer
+    var ply: Int
+    /// Beim Öffnen festgehalten, damit die Fassung des Modells nicht beim Lesen den Text austauscht.
+    @State private var moment: CoachMoment?
+    @State private var advice: String?
+    @State private var asked: [AskedQuestion.Topic] = []
+    @State private var newest: AskedQuestion?
+    @State private var answerFrame: CGRect?
+    @State private var position = ScrollPosition(edge: .top)
+
+    var body: some View {
+        let highlight = session.highlights.first { $0.ply == ply - 1 }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                CoachBubble(mood: highlight?.kind.mood ?? .calm, title: ply == 0 ? session.verdict?.title : session.bubbleTitle(moment, highlight: nil)) {
+                    CoachParagraphs((ply == 0 ? session.summary : moment?.message.text) ?? "")
+                }
+                if ply > 0 {
+                    QuestionSection(session: session, ply: ply, own: advice == nil ? [] : [.better], asked: asked, newest: $newest, answerFrame: $answerFrame, stand: nil) { topic in
+                        if !asked.contains(topic) { asked.append(topic) }
+                        // Die übrigen Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
+                        if topic == .better { showBetter() } else { explorer.returnToGame() }
+                    } ownAnswer: { _ in
+                        CoachBubble { CoachParagraphs(advice ?? "") }
+                        Button(explorer.isOffGame ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") {
+                            if explorer.isOffGame { explorer.returnToGame() } else { showBetter() }
+                        }
+                        .buttonStyle(.compact)
+                        .onUserSide()
+                    }
+                }
+            }
+            .padding(16)
+            .coordinateSpace(.drawerText)
+        }
+        .scrollPosition($position)
+        .onChange(of: answerFrame) { _, frame in
+            // Die neue Frage rückt nach oben, damit ihre Antwort ganz zu lesen ist.
+            if let frame { withAnimation(.page) { position.scrollTo(y: max(0, frame.minY - 16)) } }
+        }
+        .navigationTitle(ply == 0 ? "Deine Partie" : MoveWording(session.game.moves[ply - 1]).text)
+        .onAppear {
+            moment = session.shownMoment
+            advice = session.betterAdvice
+            // Antworten des Modells bleiben erhalten, sie kosten jedes Mal eine Anfrage.
+            asked = session.answers.filter { $0.ply == ply }.map { .coach($0.question) }
+        }
+    }
+
+    private func showBetter() { if let best = session.betterMove(at: ply) { explorer.show(best) } }
+}
