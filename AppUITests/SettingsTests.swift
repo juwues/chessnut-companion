@@ -80,7 +80,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In der Partie klingt das'")).firstMatch.exists)
         let live = app.switches["Live-Coach"].switches.firstMatch
         (live.exists ? live : app.switches["Live-Coach"]).tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In der Partie warte ich'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch."].waitForExistence(timeout: 5))
         XCTAssertTrue(greeting.exists)
         sleep(1)
         shoot("46-coach-wartet")
