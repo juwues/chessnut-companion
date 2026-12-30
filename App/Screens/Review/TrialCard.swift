@@ -179,7 +179,8 @@ extension MoveWording {
 extension AnyTransition {
     /// Die Karte kommt von unten und legt sich auf den Zug der Partie, zurück geht sie denselben Weg.
     static func trial(isCalm: Bool) -> AnyTransition {
-        let slide = AnyTransition.offset(y: isCalm ? 0 : 28).combined(with: .opacity)
+        // Nicht weiter als der Abstand zu den Kacheln, sonst schöbe sie sich darunter hervor.
+        let slide = AnyTransition.offset(y: isCalm ? 0 : 8).combined(with: .opacity)
         return .asymmetric(insertion: slide.animation(.page.delay(0.1)), removal: slide.animation(.fade))
     }
 }
