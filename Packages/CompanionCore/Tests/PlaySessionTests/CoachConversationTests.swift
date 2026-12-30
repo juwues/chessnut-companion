@@ -191,6 +191,39 @@ private let mate = Setup(moves: "f2f3 e7e5", script: [
         #expect(play.session.remark == nil, "Je Meldung nur einmal")
     }
 
+    @Test func aClosedRemarkIsGoneForGood() async throws {
+        let play = try Play(queen)
+        await play.blunder("d1g4")
+        await play.open()
+        play.session.takeBack()
+        play.move("e4d5")
+        await play.remark(1)
+        play.session.closeRemark()
+        #expect(play.session.remark == nil)
+        #expect(play.session.phase == .opponentThinking, "Die Partie läuft weiter")
+        await play.reply("d8d5")
+        await play.settle()
+        #expect(play.session.remark == nil, "Geschlossen heißt, es kommt auch kein zweiter Satz")
+    }
+
+    @Test func closingBothSentencesKeepsTheLiveCoachOn() async throws {
+        var setup = queen
+        setup.script["e2e4 d7d5 e4d5 d8d5"] = [line(.centipawns(50), "b1c3"), line(.centipawns(-900), "d1g4 d5g2")]
+        let play = try Play(setup)
+        await play.blunder("d1g4")
+        await play.open()
+        play.session.takeBack()
+        play.move("e4d5")
+        await play.remark(1)
+        await play.reply("d8d5")
+        await play.remark(2)
+        play.session.closeRemark()
+        #expect(play.session.remark == nil)
+        #expect(play.session.narration.coach.isEmpty, "Auch vorgelesen wird sie nicht weiter")
+        await play.blunder("d1g4")
+        #expect(play.session.talk?.isOpen == false, "Zum nächsten Fehler meldet sich Jess wieder")
+    }
+
     @Test func findingItAloneIsPraised() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")

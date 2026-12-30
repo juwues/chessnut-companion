@@ -501,6 +501,27 @@ extension GameSession {
         #expect(session.talk?.messages.count == 3)
     }
 
+    /// Spec P23: Am Brett steht der Grund da und wird angesagt, beim Zurückstellen ist er wieder weg.
+    @Test func forbiddenMoveOnTheBoardIsExplained() async throws {
+        let game = try ChessGame(moves: opening.map { ChessMove(uci: $0)! })
+        let board = SimulatedBoard(placement: game.placement)
+        let hub = BoardHub(connection: board)
+        hub.options.playsTones = true
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        let session = try session(ScriptedAnalyzer(unclear), board: hub)
+        // So lange braucht ein ruhendes Brett, bis es gilt.
+        try await Task.sleep(for: .milliseconds(500))
+        board.move(from: Square("a1")!, to: Square("a5")!)
+        await eventually("Grund") { session.boardTask?.title == "Der Weg ist versperrt" }
+        #expect(session.narration.refusal == "Der Weg ist versperrt. Auf a2 steht ein Bauer. Stell den Turm zurück auf a1.")
+        #expect(session.liveGame.piece == Piece(.white, .rook))
+        await eventually("Ton") { board.tones == [.attention] }
+        board.move(from: Square("a5")!, to: Square("a1")!)
+        await eventually("wieder richtig") { session.boardTask == nil }
+        #expect(session.narration.refusal == nil && session.game.moves.count == opening.count)
+    }
+
     /// Spec C4: Erst die Lösung leuchtet am Brett, die Stufen davor verraten nichts.
     @Test func onlyTheSolutionLightsUp() async throws {
         let game = try ChessGame(moves: opening.map { ChessMove(uci: $0)! })

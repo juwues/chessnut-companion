@@ -23,6 +23,10 @@ struct AnalysisView: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var explainsNumbers = false
     @State private var isContinuing = false
+    @State private var notice: Notice?
+    /// Höhe der Seite und darin die Oberkante der Knöpfe ganz unten.
+    @State private var page: CGFloat = 0
+    @State private var actionsTop: CGFloat = 0
     @State private var hasStarted = false
     /// Was unter dem Brett steht, vom Status bis zu den Knöpfen. Wächst mit der Schrift.
     @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 378
@@ -51,7 +55,6 @@ struct AnalysisView: View {
             .scrollBounceBehavior(.basedOnSize)
             // Das Brett darüber bleibt frei und bedienbar: Dort sieht man, was man in der Liste antippt.
             .scrollDisabled(panel != nil)
-            .coordinateSpace(.analysisPage)
             .overlay(alignment: .top) {
                 if let panel {
                     covering(panel)
@@ -62,9 +65,13 @@ struct AnalysisView: View {
                 }
             }
         }
+        .coordinateSpace(.analysisPage)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { page = $0 }
         // Beim Ausprobieren wird es ringsum dunkler, das Brett und die Karte treten hervor.
         .background { Color.stage.opacity(isTrying ? 1 : 0).ignoresSafeArea() }
         .screen()
+        // Auf der Karte zu einem anderen Zug sitzt die Hauptaktion an derselben Stelle. Sonst liegt eine Fläche über den Knöpfen, und es gibt nichts freizuhalten.
+        .notice($notice, lift: panel == nil || isTrying && !typeSize.isAccessibilitySize ? max(0, page - actionsTop) : 0)
         .navigationTitle(isTrying ? "Was wäre, wenn?" : "Analyse")
         .navigationBarTitleDisplayMode(.inline)
         // Der Pfeil verließe die ganze Analyse, gemeint wäre aber der Weg zurück zur Partie.
@@ -109,7 +116,7 @@ struct AnalysisView: View {
     private func board(side: CGFloat) -> some View {
         let place = explorer.place, field = max(0, side - 2 * BoardFrame.rim)
         return ReviewBoard(session: session, scene: BoardScene(stand: .init(ply: place.ply, showing: place.showing)),
-                           legalMoves: { explorer.position.legalMoves(from: $0) }, onMove: play)
+                           legalMoves: { explorer.position.legalMoves(from: $0) }, onMove: play, notice: $notice)
             .environment(\.isBoardOnPage, true)
             .frame(width: field, height: field)
             .boardFrame()
@@ -147,7 +154,9 @@ struct AnalysisView: View {
                 // Über den Kacheln, sonst verdeckte die Erklärung genau die Zahlen, um die es geht.
                 .popover(isPresented: showsNumbers(!typeSize.isAccessibilitySize), attachmentAnchor: .point(.top)) { numbers }
                 .padding(.top, 6)
-            actions.padding(.top, 12)
+            actions
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .analysisPage).minY } action: { actionsTop = $0 }
+                .padding(.top, 12)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
@@ -357,11 +366,11 @@ struct AnalysisView: View {
         switch panel {
         case .moves:
             UnderBoard(title: filter.kind.title, close: { open(nil) }) {
-                MoveList(session: session, filter: filter, ply: session.ply, select: { session.tour.show(ply: $0) })
+                MoveList(session: session, filter: filter, ply: session.ply, select: { session.tour.show(ply: $0) }).fadesAtTop()
             }
         case .coach:
             UnderBoard(title: session.ply == 0 ? "Die ganze Partie" : MoveWording(session.game.moves[session.ply - 1]).text, close: { open(nil) }) {
-                MoveTalk(session: session, explorer: explorer, ply: session.ply).id(session.ply)
+                MoveTalk(session: session, explorer: explorer, ply: session.ply).id(session.ply).fadesAtTop()
             }
         case .trial:
             // Werte statt `MoveExplorer`: Geht die Karte, ist der schon wieder bei der Partie, und sie zeigte dabei kurz etwas anderes.
@@ -371,6 +380,15 @@ struct AnalysisView: View {
                                resume: session.positionToContinue(from: shownStand) == nil ? nil : { isContinuing = true })
                 }
             }
+        }
+    }
+}
+
+extension View {
+    /// Was rollt, läuft oben ein kurzes Stück weich aus. Liefe es hinter dem durch, was darüber steht, wäre das nicht zu lesen.
+    func fadesAtTop() -> some View {
+        overlay(alignment: .top) {
+            LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false)
         }
     }
 }
@@ -411,10 +429,6 @@ private struct UnderBoard<Content: View>: View {
             .gesture(DragGesture().updating($pull) { value, pull, _ in pull = max(0, value.translation.height) }
                 .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } })
             content
-                // Weich nur ein kurzes Stück unter dem Kopf. Liefe die Liste hinter dem Titel durch, wäre er nicht zu lesen.
-                .overlay(alignment: .top) {
-                    LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false)
-                }
         }
         .background { shape.fill(Color.ground).overlay { shape.stroke(Color.hairline, lineWidth: 1) }.padding(.horizontal, -1).ignoresSafeArea(edges: .bottom) }
         .offset(y: reduceMotion ? 0 : pull)
@@ -541,4 +555,8 @@ extension View {
             .overlay { if isShown { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.action, lineWidth: 1.5) } }
             .contentShape(Rectangle())
     }
+}
+
+private extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
+    static var analysisPage: NamedCoordinateSpace { .named("analysisPage") }
 }

@@ -1,3 +1,4 @@
+import PlaySession
 import SwiftUI
 
 enum CoachMood: String, CaseIterable, Sendable {
@@ -17,27 +18,38 @@ enum CoachMood: String, CaseIterable, Sendable {
 /// Jess, der Coach: ein Springer mit Gesicht, in 3D. Reine Zierde, die Aussage steht immer im Text daneben.
 ///
 /// Jess regt sich nur, wenn es etwas sagt: Die Stimmung wechselt mit einem Blinzeln, der Kopf findet dabei in seine neue Haltung. Beim
-/// Überlegen wandert der Blick.
+/// Überlegen wandert der Blick. Nur auf der eigenen Seite in den Einstellungen ist Jess von sich aus lebendig (`isLively`).
 struct CoachFigure: View {
     /// Durchmesser des Kreises. Die Ohren ragen darüber hinaus.
     var size: CGFloat = 44
     var mood: CoachMood = .calm
     /// Mit dieser Miene erscheint Jess. Beim Seitenwechsel ist es die der alten Seite, damit beim Überblenden alles gleich bleibt.
     var former: CoachMood = .calm
+    /// Regt sich ab und zu von selbst und überrascht beim Antippen. Nur, wo man Jess in Ruhe ansieht und nichts zu lesen oder zu spielen ist.
+    var isLively = false
 
     @State private var shot: CoachShot?
     /// Wohin Jess beim Überlegen zuletzt sah. Die nächste Seite beginnt dort, sonst lägen beim Überblenden zwei Blicke übereinander.
     private static var lastThought = CoachShot.rest(.thinking)
     @State private var thought = Self.lastThought
+    @State private var habits = ShuffleBag(CoachScene.habits)
+    @State private var surprises = ShuffleBag(CoachScene.surprises)
+    /// Eine Überraschung läuft immer zu Ende, Tipps dazwischen zählen nicht.
+    @State private var gate = TapGate()
+    /// Mit „Bewegung reduzieren“ statt einer Überraschung kurz ihr schönstes Bild.
+    @State private var still: CoachShot?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        CoachPortrait(shot: reduceMotion ? .rest(mood) : shot ?? arrival, size: size)
+        CoachPortrait(shot: reduceMotion ? still ?? .rest(mood) : shot ?? arrival, size: size)
             // Der Film hat seinen eigenen Takt. Eine Animation des Bildschirms ringsum blendete sonst zwei Bilder ineinander.
             .animation(nil, value: shot)
+            // Sonst bliebe ein Tipp auf Jess in einem Knopf hier hängen.
+            .gesture(TapGesture().onEnded { gate.tap() }, isEnabled: isLively)
+            .sensoryFeedback(.impact(weight: .light), trigger: gate.taps)
             .accessibilityHidden(true)
             // Verschwindet die Figur oder wechselt die Stimmung erneut, endet die Aufgabe, und die nächste beginnt beim jetzigen Bild.
-            .task(id: Trigger(mood: mood, isStill: reduceMotion)) { try? await express() }
+            .task(id: Trigger(mood: mood, isStill: reduceMotion, taps: gate.taps)) { try? await express() }
     }
 
     private var arrival: CoachShot { former == .thinking ? thought : .rest(former) }
@@ -45,11 +57,15 @@ struct CoachFigure: View {
     private struct Trigger: Equatable {
         var mood: CoachMood
         var isStill: Bool
+        var taps: Int
     }
 
     private func express() async throws {
+        let asked = isLively ? gate.begin() : nil
+        defer { if let asked { gate.finish(asked) } }
         guard !reduceMotion else {
             shot = .rest(mood)
+            if asked != nil, let surprise = surprises.next() { try await show(surprise) }
             return
         }
         let current = shot ?? arrival
@@ -71,6 +87,35 @@ struct CoachFigure: View {
             try await pause(1.4)
             try await play(glance.dropLast().reversed())
         }
+        guard isLively, mood == .calm else { return }
+        if let asked {
+            if let surprise = surprises.next() { try await perform(surprise) }
+            // Schon jetzt, nicht erst am Ende der Aufgabe: Danach laufen darin die Regungen weiter, und die darf ein Tipp unterbrechen.
+            gate.finish(asked)
+        }
+        while let habit = habits.next() {
+            // Lang genug, dass man in Ruhe lesen kann, und nie im selben Takt.
+            try await pause(.random(in: 3...6.5))
+            try await perform(habit)
+        }
+    }
+
+    private func perform(_ scene: CoachScene) async throws {
+        await scene.film.prepare()
+        try Task.checkCancellation()
+        for beat in scene.beats {
+            let indices = Array(stride(from: beat.from, through: beat.to, by: beat.from <= beat.to ? 1 : -1))
+            try await play(indices.map { CoachShot(film: scene.film, index: $0) })
+            if beat.pause > 0 { try await pause(beat.pause) }
+        }
+        shot = .rest(.calm)
+    }
+
+    private func show(_ scene: CoachScene) async throws {
+        defer { still = nil }
+        await scene.film.prepare()
+        still = CoachShot(film: scene.film, index: scene.still)
+        try await pause(2)
     }
 
     /// Hält den Takt auch auf einem langsamen Gerät: Kommt ein Bild zu spät, fällt es weg, das letzte nie.
@@ -112,6 +157,8 @@ struct CoachBubble<Content: View>: View {
     var figure: CGFloat = 72
     /// In der Zeile einer Liste aus, sie schnitte den Schatten mit gerader Kante ab.
     var castsShadow = true
+    /// Siehe `CoachFigure.isLively`.
+    var isLively = false
     /// Solange nur `TypingIndicator` darin steht, bleibt die Blase klein.
     var isTyping = false
     @ViewBuilder var content: Content
@@ -131,7 +178,7 @@ struct CoachBubble<Content: View>: View {
                 VStack(alignment: .leading, spacing: 14) {
                     // Unten bündig, damit er bei mehrzeiliger Überschrift auf seiner Sprechblase sitzen bleibt.
                     HStack(alignment: .bottom, spacing: 14) {
-                        CoachFigure(size: figure, mood: mood, former: former)
+                        CoachFigure(size: figure, mood: mood, former: former, isLively: isLively)
                         if let title { heading(title).font(.title3.weight(.semibold)).frame(minHeight: figure) }
                     }
                     bubble(.top(figure / 2 - 2)) { content }

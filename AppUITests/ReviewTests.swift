@@ -165,6 +165,15 @@ final class ReviewTests: UITestCase {
         // Die Antworten sind immer zu sehen, ohne dass man rollt.
         let bar = app.buttons["Nächstes Highlight"]
         XCTAssertLessThan(solution.frame.maxY, bar.frame.minY)
+        // Auf d2 stünde der König im Schach. Auch hier steht der Grund.
+        tapSquare(app, "e1")
+        tapSquare(app, "d2")
+        let reason = app.staticTexts["Der Springer auf e4 bedroht das Feld."]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("161-zug-geht-nicht-aufgabe")
+        reason.tap()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
         tapSquare(app, "f3")
         shoot("111b-fehler-figur-gewaehlt")
         tapSquare(app, "d4")
@@ -391,12 +400,28 @@ final class ReviewTests: UITestCase {
         shoot("19b-analyse-eigene-zuege")
         back.tap()
         waitForPiece(app, "b8", "schwarzer Springer")
+        sleep(1)
         // Herunterziehen schließt wie das X.
-        let title = app.staticTexts["Springer nach c3"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let title = app.staticTexts["Springer nach c3"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 160)))
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         waitForPiece(app, "b1", "weißer Springer")
+
+        // Nach einem Schach sagt das Brett auch hier, warum eine Figur nicht darf.
         sleep(1)
+        play(app, "f1", "b5", "weißer Läufer")
+        sleep(1)
+        tapSquare(app, "h7")
+        let reason = app.staticTexts["Der Läufer auf b5 greift ihn an."]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("161-zug-geht-nicht-analyse")
+        XCTAssertLessThan(reason.frame.maxY, resume.frame.minY, "Die Knöpfe bleiben frei")
+        reason.tap()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
+        close.tap()
+        waitForPiece(app, "f1", "weißer Läufer")
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
 
         // Gedrückt gehalten läuft die Partie weiter. Waagerecht über den Verlauf gestrichen wählt der Finger einen Zug.
         next.press(forDuration: 3)

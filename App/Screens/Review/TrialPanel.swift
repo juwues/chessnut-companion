@@ -27,11 +27,12 @@ struct TrialPanel: View {
                         }
                         .padding(.vertical, 16)
                     }
+                    .fadesAtTop()
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         verdict.padding(.top, 4)
                         heading.padding(.top, 12)
-                        ScrollView { moves.padding(.vertical, 4) }.scrollBounceBehavior(.basedOnSize)
+                        ScrollView { moves.padding(.top, 8).padding(.bottom, 4) }.scrollBounceBehavior(.basedOnSize).fadesAtTop()
                         button.padding(.top, 8)
                     }
                     .padding(.bottom, 4)
@@ -171,11 +172,6 @@ struct StepArrow: View {
 }
 
 // MARK: - Aufgehen
-
-extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
-    /// Sichtbarer Teil der Analyse, von der Oberkante des Bretts an.
-    static var analysisPage: NamedCoordinateSpace { .named("analysisPage") }
-}
 
 extension AnyTransition {
     /// Eine Kachel wächst zur Seite auf, die sie öffnet, und die Seite schrumpft wieder auf sie zurück. Beide Lagen in den Koordinaten des Inhalts.
