@@ -13,6 +13,7 @@ struct PressStyle: ButtonStyle {
 
 /// Die wichtigste Aktion, volle Breite. Höchstens eine je Bildschirm.
 struct PrimaryButtonStyle: ButtonStyle {
+    var material = RaisedMaterial.main
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
 
@@ -21,7 +22,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .wideLabel(height: controlSize == .small ? 48 : 56)
-            .mainSurface(in: shape, isEnabled: isEnabled)
+            .mainSurface(material, in: shape, isEnabled: isEnabled)
             .pressable(configuration.isPressed)
             .opaqueInBar(shape)
     }
@@ -93,7 +94,11 @@ struct CloseButton: View {
     var body: some View { Button("Schließen", systemImage: "xmark", role: .close, action: action).tint(Color.ink) }
 }
 
-extension ButtonStyle where Self == PrimaryButtonStyle { static var primary: PrimaryButtonStyle { .init() } }
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var primary: PrimaryButtonStyle { .init() }
+    /// Hauptaktion, die das Zusatzpaket freischaltet.
+    static var unlock: PrimaryButtonStyle { .init(material: .extra) }
+}
 extension ButtonStyle where Self == SecondaryButtonStyle { static var secondary: SecondaryButtonStyle { .init() } }
 extension ButtonStyle where Self == CompactButtonStyle { static var compact: CompactButtonStyle { .init() } }
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { .init() } }
