@@ -43,6 +43,46 @@ final class SettingsTests: UITestCase {
         shoot("14-gegen-stockfish")
     }
 
+    /// Laden wie im App Store: Der Knopf zeigt den Fortschritt und bricht ab. Die Attrappe lädt das große Modell nie zu Ende.
+    func testModelDownload() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Computer-Gegner")
+        let large = app.buttons["Modell Groß laden"], cancel = app.buttons["Laden von Modell Groß abbrechen"]
+        XCTAssertTrue(large.waitForExistence(timeout: 5))
+        reveal(large, in: app)
+        shoot("12-modelle")
+        large.tap()
+        burst("12-modelle-laden")
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        let loading = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '63 Prozent'"), object: cancel)
+        XCTAssertEqual(XCTWaiter.wait(for: [loading], timeout: 30), .completed)
+        app.buttons["Modell Mittel laden"].tap()
+        shoot("12-modelle-fortschritt")
+        let delete = app.buttons["Modell Mittel löschen"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 30))
+        shoot("12-modelle-fertig")
+        // Darüber ist die Wahl des Modells dazugekommen.
+        reveal(cancel, in: app)
+        cancel.tap()
+        XCTAssertTrue(large.waitForExistence(timeout: 5), "Nach dem Abbrechen lässt es sich neu laden")
+        XCTAssertFalse(cancel.exists)
+        delete.tap()
+        XCTAssertTrue(app.buttons["Modell Mittel laden"].waitForExistence(timeout: 5))
+    }
+
+    /// Die Logos stehen wie jedes andere Symbol davor, und die App gibt sich nicht als Teil der Plattformen aus.
+    func testPlatforms() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Online-Plattformen")
+        XCTAssertTrue(app.buttons["Bei Lichess anmelden"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com."].exists)
+        shoot("12-einstellungen-plattformen")
+    }
+
     /// Der volle Wortlaut liegt der App bei, auch der lange zu ONNX Runtime.
     func testLicenses() throws {
         let app = launch()
