@@ -12,6 +12,7 @@ struct AnalysisView: View {
     var session: ReviewSession
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var explorer: MoveExplorer
     @State private var filter = MoveFilter()
     @State private var panel: Panel?
@@ -19,7 +20,7 @@ struct AnalysisView: View {
     @State private var explainsNumbers = false
     @State private var hasStarted = false
     /// Was unter dem Brett steht, vom Status bis zu den Knöpfen. Wächst mit der Schrift.
-    @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 372
+    @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 378
 
     init(session: ReviewSession) {
         self.session = session
@@ -34,20 +35,38 @@ struct AnalysisView: View {
             ScrollView {
                 VStack(spacing: 8) {
                     board(side: side)
-                    details
+                    details.accessibilityHidden(panel != nil)
                 }
                 .frame(maxWidth: .infinity)
             }
             .scrollPosition($position)
             .scrollBounceBehavior(.basedOnSize)
-            .sheet(isPresented: showsPanel) { sheet(height: proxy.size.height - side - 8) }
+            // Das Brett darüber bleibt frei und bedienbar: Dort sieht man, was man in der Liste antippt.
+            .scrollDisabled(panel != nil)
+            .overlay(alignment: .top) {
+                if let panel {
+                    covering(panel)
+                        .frame(height: max(0, proxy.size.height - side - 8))
+                        .padding(.top, side + 8)
+                        .id(panel)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                }
+            }
         }
         .screen()
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { open(panel == .moves ? nil : .moves) } label: { Label("Züge", systemImage: "list.bullet").labelStyle(.titleAndIcon) }
+                Button { open(panel == .moves ? nil : .moves) } label: {
+                    // Von sich aus zeigte die Kopfleiste nur das Symbol.
+                    HStack(spacing: 6) {
+                        Image(systemName: "list.bullet").accessibilityHidden(true)
+                        Text("Züge")
+                    }
+                    .padding(.horizontal, 6)
+                }
+                .tint(Color.ink)
                 FilterMenu(session: session, filter: $filter)
             }
         }
@@ -96,7 +115,7 @@ struct AnalysisView: View {
             Group { if explorer.isOffGame { LineStrip(line: explorer.line) { explorer.follow(to: $0) } } else { note } }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
                 .padding(.top, 4)
-            choices.padding(.top, 2)
+            choices.padding(.top, 6)
             actions.padding(.top, 12)
         }
         .padding(.horizontal, 16)
@@ -217,7 +236,7 @@ struct AnalysisView: View {
 
     private var choices: some View {
         let choices = explorer.choices
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 0) {
                 Text("Züge zur Wahl").font(.headline).accessibilityAddTraits(.isHeader)
                 Button("Was die Zahlen bedeuten", systemImage: "info.circle") { explainsNumbers = true }
@@ -240,15 +259,11 @@ struct AnalysisView: View {
                 }
             }
         }
-        // Vor dem ersten Zug gibt es nichts zu wählen. Die Knöpfe darunter bleiben trotzdem an ihrem Platz.
-        .opacity(choices.isEmpty ? 0 : 1)
-        .allowsHitTesting(!choices.isEmpty)
-        .accessibilityHidden(choices.isEmpty)
     }
 
     private func choose(_ choice: MoveExplorer.Choice) {
-        // Der gespielte Zug gehört zur Partie, auch wenn er schon zu sehen ist.
-        if choice.candidate.isPlayed, !explorer.isOffGame { return }
+        // Schon zu sehen, dann bliebe nur, was schon da ist.
+        if choice.candidate.isPlayed, choice.candidate.isShown, !explorer.isOffGame { return }
         explorer.show(choice)
     }
 
@@ -268,9 +283,10 @@ struct AnalysisView: View {
 
     private var actions: some View {
         sideBySide(8) {
-            Button { ask() } label: { JessLabel("Jess fragen").fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false) }
+            Button { ask() } label: { JessLabel("Jess fragen") }
                 .buttonStyle(.slim)
-                .layoutPriority(1)
+                // Nur so breit wie nötig, der lange Name daneben braucht den Rest.
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
             ContinueButton(session: session, stand: .init(ply: explorer.place.ply, showing: explorer.place.showing), isWide: true)
         }
     }
@@ -288,32 +304,66 @@ struct AnalysisView: View {
 
     // MARK: - Unter dem Brett
 
-    private var showsPanel: Binding<Bool> { Binding { panel != nil } set: { if !$0 { panel = nil } } }
-
     private func open(_ panel: Panel?) {
-        self.panel = panel
-        // Bei großer Schrift ist die Seite vielleicht gerollt. Die Fläche beginnt aber genau unter dem Brett.
-        if panel != nil { withAnimation(.page) { position.scrollTo(edge: .top) } }
+        withAnimation(reduceMotion ? .fade : .page) {
+            // Bei großer Schrift ist die Seite vielleicht gerollt. Die Fläche beginnt aber genau unter dem Brett.
+            if panel != nil { position.scrollTo(edge: .top) }
+            self.panel = panel
+        }
     }
 
-    private func sheet(height: CGFloat) -> some View {
-        NavigationStack {
-            Group {
-                switch panel {
-                case .moves: MoveList(session: session, filter: filter, ply: explorer.isOffGame ? nil : session.ply, select: browse)
-                case .coach: MoveTalk(session: session, explorer: explorer, ply: session.ply).id(session.ply)
-                case nil: Color.clear
-                }
+    /// Kein Sheet: Darüber sperrt iOS das Filtermenü, und es ließe einen Streifen der Seite unter dem Brett hervorschauen.
+    @ViewBuilder private func covering(_ panel: Panel) -> some View {
+        switch panel {
+        case .moves:
+            UnderBoard(title: filter.kind.title, close: { open(nil) }) {
+                MoveList(session: session, filter: filter, ply: explorer.isOffGame ? nil : session.ply, select: browse)
             }
-            .screen()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { panel = nil } } }
+        case .coach:
+            UnderBoard(title: session.ply == 0 ? "Die ganze Partie" : MoveWording(session.game.moves[session.ply - 1]).text, close: { open(nil) }) {
+                MoveTalk(session: session, explorer: explorer, ply: session.ply).id(session.ply)
+            }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.height(height), .large] : [.height(height)])
-        // Das Brett darüber bleibt hell und bedienbar: Dort sieht man, was man in der Liste antippt.
-        .presentationBackgroundInteraction(.enabled)
-        .presentationContentInteraction(.scrolls)
-        .presentationBackground(Color.ground)
+    }
+}
+
+/// Fläche, die sich genau unter das Brett legt. Schließen mit dem X oder nach unten ziehen.
+private struct UnderBoard<Content: View>: View {
+    var title: String
+    var close: () -> Void
+    @ViewBuilder var content: Content
+    @GestureState(resetTransaction: Transaction(animation: .page)) private var pull: CGFloat = 0
+
+    var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Schließen")
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
+                // Hält den Titel in der Mitte.
+                Color.clear.frame(width: 44, height: 44)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+            .gesture(DragGesture().updating($pull) { value, pull, _ in pull = max(0, value.translation.height) }
+                .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } })
+            content
+        }
+        .background { shape.fill(Color.ground).overlay { shape.stroke(Color.hairline, lineWidth: 1) }.padding(.horizontal, -1).ignoresSafeArea(edges: .bottom) }
+        .offset(y: pull)
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape, close)
     }
 }
 

@@ -97,7 +97,6 @@ struct MoveList: View {
             // Wer die Liste öffnet, will sehen, wo er steht.
             .onAppear { if let ply, ply > 0 { reader.scrollTo(session.game.moves[ply - 1].number, anchor: .center) } }
         }
-        .navigationTitle(filter.kind.title)
     }
 
     private func table(_ review: GameReview) -> some View {
@@ -239,7 +238,6 @@ struct MoveTalk: View {
             // Die neue Frage rückt nach oben, damit ihre Antwort ganz zu lesen ist.
             if let frame { withAnimation(.page) { position.scrollTo(y: max(0, frame.minY - 16)) } }
         }
-        .navigationTitle(ply == 0 ? "Deine Partie" : MoveWording(session.game.moves[ply - 1]).text)
         .onAppear {
             moment = session.shownMoment
             advice = session.betterAdvice

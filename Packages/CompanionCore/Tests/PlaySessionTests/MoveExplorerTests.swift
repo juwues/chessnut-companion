@@ -140,7 +140,12 @@ private struct Crowd: HumanMovePredictor {
         #expect(choices() == ["Sc3 best", "d3 other", "g4 played"])
         session.tour.show(ply: 0)
         explorer.returnToGame()
-        #expect(explorer.choices.isEmpty && !explorer.isLooking)
+        // Vor dem ersten Zug steht hier, womit man hätte beginnen können. Zu sehen ist davon noch keiner.
+        await explorer.look()
+        #expect(explorer.choices.map(\.role).contains(.played) && explorer.choices.count == 3 && !explorer.isLooking)
+        #expect(!explorer.choices.contains { $0.candidate.isShown })
+        explorer.show(explorer.choices.first { $0.role == .played }!)
+        #expect(!explorer.isOffGame && session.ply == 1)
     }
 
     /// Dieselben zwei Pfeile führen durch die Partie und durch eine Variante.

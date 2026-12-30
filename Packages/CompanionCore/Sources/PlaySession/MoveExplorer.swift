@@ -161,19 +161,20 @@ public final class MoveExplorer {
     }
 
     /// Züge zur Wahl, der beste zuerst. Vor dem ersten Zug leer.
-    public var candidates: [Candidate] { candidates(for: path) }
+    public var candidates: [Candidate] { path.last.map { candidates(after: Array(path.dropLast()), shown: $0) } ?? [] }
 
     /// Züge bis vor die Stelle, um die es geht: vor dem gezeigten Zug der Partie oder vor dem ersten abweichenden.
+    /// In der Ausgangsstellung geht es um den ersten Zug, der noch bevorsteht.
     private var crossroads: [ChessMove]? {
         if let detour { return Array(detour.path.prefix(shared(detour.path))) }
-        return path.isEmpty ? nil : Array(path.dropLast())
+        return path.isEmpty && gameMoves.isEmpty ? nil : Array(path.dropLast())
     }
 
     /// Die drei wichtigsten Züge zur Wahl, der beste zuerst: gespielt, bester, ausprobiert, der häufigste, dann die nächstbesten.
-    /// Sie bleiben stehen, solange der Nutzer einer Variante folgt. Vor dem ersten Zug leer.
+    /// Sie bleiben stehen, solange der Nutzer einer Variante folgt.
     public var choices: [Choice] {
         guard let before = crossroads else { return [] }
-        let all = candidates(for: Array(path.prefix(before.count + 1))), known = findings[before]
+        let all = candidates(after: before, shown: path.dropFirst(before.count).first), known = findings[before]
         func has(_ move: ChessMove?) -> Candidate? { move.flatMap { move in all.first { $0.move == move } } }
         let best = all.first { $0.score != nil }, played = all.first(where: \.isPlayed), favourite = has(known?.favourite)
         var chosen: [Candidate] = []
@@ -191,9 +192,8 @@ public final class MoveExplorer {
     /// Ob zu `choices` noch etwas dazukommen kann.
     public var isLooking: Bool { crossroads.map { findings[$0]?.isComplete != true } ?? false }
 
-    private func candidates(for path: [ChessMove]) -> [Candidate] {
-        guard let shown = path.last else { return [] }
-        let before = Array(path.dropLast()), position = position(after: before), known = findings[before] ?? Findings()
+    private func candidates(after before: [ChessMove], shown: ChessMove?) -> [Candidate] {
+        let position = position(after: before), known = findings[before] ?? Findings()
         let reviewed = reviewed(after: before)
 
         var scores: [ChessMove: Score] = [:]
@@ -248,13 +248,14 @@ public final class MoveExplorer {
     /// Rechnet nach, was zur gezeigten Stellung noch fehlt. Beim Weiterblättern bricht der Aufrufer ab.
     public func look() async {
         // Erst die Züge zur Wahl: Sie sind auch dann zu sehen, wenn man einer Variante folgt.
-        if let crossroads, crossroads.count + 1 < path.count { await look(at: Array(path.prefix(crossroads.count + 1))) }
-        await look(at: path)
+        if let crossroads, crossroads.count + 1 != path.count, let move = path.dropFirst(crossroads.count).first ?? gameMoves.first {
+            await look(at: move, after: crossroads)
+        }
+        if let shown = path.last { await look(at: shown, after: Array(path.dropLast())) }
     }
 
-    private func look(at path: [ChessMove]) async {
-        let before = Array(path.dropLast())
-        guard let shown = path.last, !Task.isCancelled else { return }
+    private func look(at shown: ChessMove, after before: [ChessMove]) async {
+        guard !Task.isCancelled else { return }
         var known = findings[before] ?? Findings()
         let position = position(after: before)
         if known.lines.isEmpty {

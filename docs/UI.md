@@ -50,7 +50,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 - **Ohne echtes Brett** hat das Brett in der Partie volle Breite, nichts liegt darüber.
 - **Mit echtem Brett** liegt das iPhone daneben: Groß steht, was zu tun ist oder wer dran ist, das Brett auf dem Bildschirm wird kleiner.
 - **Im Gespräch mit dem Coach** zählt die Erklärung: Der Text liegt auf einer Karte, die sich über das Brett ziehen lässt.
-- **In der vollständigen Analyse** steht das Brett fest und ist immer gleich groß. Alles zu einem Zug passt darunter, ohne zu rollen; was mehr Platz braucht, legt sich als Fläche unter das Brett.
+- **In der vollständigen Analyse** steht das Brett fest und ist immer gleich groß. Alles zu einem Zug passt darunter, ohne zu rollen; was mehr Platz braucht, legt sich als Fläche genau unter das Brett.
 - Das Brett wird verdeckt statt beschnitten, rückt so weit, dass der Zug zu sehen bleibt, und wird erst kleiner, wenn das nicht reicht.
 
 ## Maße

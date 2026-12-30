@@ -267,6 +267,7 @@ final class ReviewTests: UITestCase {
         XCTAssertFalse(back.isEnabled)
         XCTAssertFalse(resume.isEnabled)
         let field = app.descendants(matching: .any)["feld-e4"], place = field.frame, low = ask.frame
+        XCTAssertGreaterThan(resume.frame.width, low.width, "Der lange Name braucht den meisten Platz")
         XCTAssertLessThan(low.maxY, app.frame.maxY - 20, "Alles soll ohne Rollen zu sehen sein")
 
         // 1. e4 e5 2. Sf3 d6: Der Nutzer spielt Schwarz und steht am eigenen Zug.
@@ -348,11 +349,11 @@ final class ReviewTests: UITestCase {
         for _ in 0..<6 { next.tap() }
         let field = app.descendants(matching: .any)["feld-a1"], place = field.frame
         list.tap()
-        XCTAssertTrue(app.navigationBars["Alle Züge"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Alle Züge"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("20-analyse-liste")
         XCTAssertEqual(field.frame, place)
-        XCTAssertGreaterThan(app.navigationBars["Alle Züge"].frame.minY, place.maxY)
+        XCTAssertGreaterThan(close.frame.minY, place.maxY)
         // Antippen wirkt sofort auf das Brett darüber, die Liste bleibt offen.
         let row = app.buttons.matching(NSPredicate(format: "label MATCHES '.+, (Bester Zug|Guter Zug|Ungenau|Fehler|Patzer)'")).element(boundBy: 0)
         row.tap()
@@ -370,7 +371,7 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("20b-analyse-filter")
         errors.tap()
-        XCTAssertTrue(app.navigationBars["Fehler, auch kleine"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Fehler, auch kleine"].waitForExistence(timeout: 5))
         close.tap()
         let nextError = app.buttons["Nächster Fehler"]
         XCTAssertTrue(nextError.waitForExistence(timeout: 5))
