@@ -91,11 +91,12 @@ final class SettingsTests: UITestCase {
     /// Die Logos stehen wie jedes andere Symbol davor, und die App gibt sich nicht als Teil der Plattformen aus.
     func testPlatforms() throws {
         let app = launch()
-        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
-        app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Online-Plattformen")
-        XCTAssertTrue(app.buttons["Bei Lichess anmelden"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com."].exists)
+        openProfile(app)
+        let note = app.staticTexts["Diese App ist unabhängig und gehört weder zu Lichess noch zu Chess.com."]
+        reveal(note, in: app)
+        XCTAssertTrue(note.exists)
+        XCTAssertTrue(app.staticTexts["Online-Konten"].exists)
+        XCTAssertTrue(app.buttons["Bei Lichess anmelden"].isHittable)
         shoot("12-einstellungen-plattformen")
     }
 
