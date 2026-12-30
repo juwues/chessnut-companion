@@ -308,7 +308,7 @@ final class BoardTests: UITestCase {
         sleep(1)
         shoot("110b-ohne-aufstellen-auf-dem-bildschirm")
         button(app, "Mehr").tap()
-        XCTAssertTrue(button(app, "Zu physischem Brett wechseln").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
     }
 
     /// Das Brett geht auf der Startseite aus und wieder an. Wird für ci.yml auch gefilmt.

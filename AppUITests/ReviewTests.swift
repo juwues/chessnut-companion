@@ -287,6 +287,12 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("124-hell-fehler-am-brett")
         XCTAssertFalse(board.exists)
+        // Auch der Weg zurück ist erreichbar.
+        let back = app.buttons["Doch lieber am Bildschirm"]
+        for _ in 0..<4 where back.frame.maxY > tourBar(app).frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        XCTAssertLessThanOrEqual(back.frame.maxY, tourBar(app).frame.minY)
+        back.tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForNonExistence(timeout: 5))
     }
 
     /// Vollständige Analyse: Das Brett bleibt gleich groß, alles zu einem Zug passt ohne Rollen auf den Schirm. Blättern, andere Züge zur Wahl, eigene Versuche.
