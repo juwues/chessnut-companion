@@ -198,13 +198,16 @@ struct TurningBoard: View {
             let side = proxy.size.width, width = min(side * Self.tableWidth, maxTableWidth)
             // Wie viel breiter ein Feld auf dem Tisch ist als eines auf dem flachen Brett.
             let ratio = width / TableBoard.extent.width / max(1, (side - 2 * BoardFrame.rim) / 8)
+            // Jede Ebene meldet dieselbe Größe. Sonst zieht die breitere Tischansicht die anderen in die Länge, und Holz und Figuren passen nicht zusammen.
             ZStack {
                 BoardSurface().clipShape(.rect(cornerRadius: 6)).boardFrame()
                     .turns(with: bottom, isAnimated: !isOnTable)
                     .modifier(LyingDown(ratio: ratio))
                     .modifier(Fading(part: \.flatBoard))
                     .allowsHitTesting(false)
-                TableSlab().frame(width: width).modifier(Fading(part: \.table)).allowsHitTesting(false)
+                TableSlab().frame(width: width)
+                    .frame(width: side, height: side)
+                    .modifier(Fading(part: \.table)).allowsHitTesting(false)
                 touchable(bottom)
                     .boardFrame(isVisible: false)
                     .turns(with: bottom, isAnimated: !isOnTable)
@@ -213,6 +216,7 @@ struct TurningBoard: View {
                     .opacity(isClearing ? 0 : 1)
                 TablePieces(placement: board.placement, bottom: bottom, lifted: lifted, keepsPieces: board.keepsPieces)
                     .frame(width: width)
+                    .frame(width: side, height: side)
                     .modifier(Fading(part: \.table))
                     .opacity(isClearing ? 0 : 1)
                 // Der Pfeil liegt unter den Figuren. Damit keine sein Ziel ganz verdeckt, schimmert er durch sie hindurch.
@@ -290,9 +294,12 @@ private struct LyingDown: ViewModifier {
         var ratio: Double
 
         func effectValue(size: CGSize) -> ProjectionTransform {
-            let upright = Double.pi / 2, scale = 1 + (ratio - 1) * lying
+            let upright = Double.pi / 2, angle = TableGeometry.turn * lying
+            // So breit wie das Brett mit seinen Ecken ist, wächst es gleichmäßig. Unterwegs ragt es so nie über den Bildschirm hinaus.
+            let breadth = { (angle: Double) in cos(angle) + sin(angle) }
+            let scale = (1 + (ratio * breadth(TableGeometry.turn) - 1) * lying) / breadth(angle)
             return ProjectionTransform(CGAffineTransform(translationX: -size.width / 2, y: -size.height / 2)
-                .concatenating(CGAffineTransform(rotationAngle: TableGeometry.turn * lying))
+                .concatenating(CGAffineTransform(rotationAngle: angle))
                 .concatenating(CGAffineTransform(scaleX: scale, y: scale * sin(upright + (TableGeometry.tilt - upright) * lying)))
                 .concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2)))
         }
