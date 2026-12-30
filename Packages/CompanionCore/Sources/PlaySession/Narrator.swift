@@ -39,10 +39,10 @@ extension GameSession {
     public var narration: Narration {
         // Eigene Züge kommen vom Brett, die muss niemand hören. Zu zweit gilt das für beide.
         let move = game.lastMove.flatMap { isTwoPlayer || $0.side == playerSide ? nil : MoveWording($0).spoken }
-        guard let talk else { return Narration(game: id, ply: game.moves.count, move: move, coach: []) }
-        var coach = talk.isOpen ? talk.messages.map(\.text) : [talk.teaser].compactMap(\.self)
+        guard let side = talk?.side ?? remark?.side else { return Narration(game: id, ply: game.moves.count, move: move, coach: []) }
+        var coach = talk.map { talk in talk.isOpen ? talk.messages.map(\.text) : [talk.teaser].compactMap(\.self) } ?? remark?.messages.map(\.text) ?? []
         // Zu zweit hören beide mit, da muss klar sein, wer gemeint ist.
-        if isTwoPlayer, let first = coach.first { coach[0] = "Für \(name(of: talk.side)): \(first)" }
+        if isTwoPlayer, let first = coach.first { coach[0] = "Für \(name(of: side)): \(first)" }
         return Narration(game: id, ply: game.moves.count, move: move, coach: coach)
     }
 }
