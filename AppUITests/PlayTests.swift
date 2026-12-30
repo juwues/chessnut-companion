@@ -166,6 +166,41 @@ final class PlayTests: UITestCase {
         XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
     }
 
+    /// Mit größerer Schrift passt die Bemerkung nicht mehr neben das große Brett. Gelesen und geschlossen bekommt es den Platz zurück, die Partie bleibt, wo sie ist.
+    func testCloseRemark() throws {
+        let app = launch("-hell", "-partie", "e2e4,d7d5", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL")
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        let corner = app.descendants(matching: .any)["feld-a8"]
+        let wide = corner.frame.width
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        nudge.tap()
+        // Mit dem Text rücken die Knöpfe an ihren Platz.
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        button(app, "Zug zurücknehmen").tap()
+        waitForPiece(app, "d1", "weiße Dame")
+        tapSquare(app, "e4")
+        tapSquare(app, "d5")
+        let remark = app.descendants(matching: .any)["coach-bemerkung-1"]
+        XCTAssertTrue(remark.waitForExistence(timeout: 30))
+        waitForStatus(app, "Dein Zug")
+        // Zum Gegenzug kommt womöglich ein zweiter Satz.
+        _ = app.descendants(matching: .any)["coach-bemerkung-2"].waitForExistence(timeout: 10)
+        sleep(1)
+        shoot("24d-hell-bemerkung-grosse-schrift")
+        XCTAssertLessThan(corner.frame.width, wide)
+        button(app, "Hinweis schließen").tap()
+        XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
+        sleep(1)
+        shoot("24e-hell-bemerkung-geschlossen")
+        XCTAssertEqual(corner.frame.width, wide, accuracy: 0.5)
+        waitForStatus(app, "Dein Zug", timeout: 2)
+    }
+
     /// Der beste Zug sieht nach Figurenverlust aus: Der Springer schlägt auf e5, wo ihn der Bauer nehmen kann. Nach dem Tipp darf man daran zweifeln.
     /// Die Stellung ist eindeutig, auch wenn der Rechner nur wenige Züge tief kommt.
     func testHintAnswersTheDoubt() throws {
@@ -332,6 +367,27 @@ final class PlayTests: UITestCase {
         app.swipeUp(velocity: .slow)
         sleep(1)
         shoot("135-eigener-schnitt-2")
+    }
+
+    /// Eine Figur, die wegen des Königs nicht darf, bleibt nicht stumm liegen.
+    func testForbiddenMoveOnScreen() throws {
+        let app = launch("-partie", "e2e4,e7e5,f2f4,d8h4")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Schach, dein Zug")
+        tapSquare(app, "e1")
+        tapSquare(app, "f2")
+        XCTAssertTrue(app.staticTexts["Auf f2 wäre dein König im Schach"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Die Dame auf h4 bedroht das Feld."].exists)
+        sleep(1)
+        shoot("161-zug-geht-nicht-koenig")
+        tapSquare(app, "h2")
+        let stuck = app.staticTexts["Dein König bleibt so im Schach"]
+        XCTAssertTrue(stuck.waitForExistence(timeout: 5))
+        shoot("161-zug-geht-nicht-figur")
+        // Der erlaubte Zug räumt den Hinweis weg.
+        play(app, "g2", "g3", "weißer Bauer")
+        XCTAssertTrue(stuck.waitForNonExistence(timeout: 2))
     }
 
     /// Nach dem Ende bleibt das Ergebnis stehen, auch wenn am Brett schon abgeräumt wird.

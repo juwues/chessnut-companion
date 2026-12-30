@@ -312,7 +312,7 @@ public final class BoardHub {
             case .inSync: [move.from, move.to]
             // Mit einer anderen Figur in der Hand gelten deren Zielfelder, wenn sie leuchten sollen.
             case .lifted(let square, _) where square == move.from || guided.isEmpty: [move.from, move.to]
-            case .lifted, .executeOpponentMove, .mismatch, .placing: nil
+            case .lifted, .executeOpponentMove, .mismatch, .forbiddenMove, .placing: nil
             }
         }
         let wanted = advised ?? guided
@@ -333,7 +333,8 @@ public final class BoardHub {
             if placement != target, placement?.rotated != target { play(.opponentMove) }
         // Die Figur in der Hand wird nicht gebraucht.
         case (_, .placing(_, _, on: nil)) where before != status: play(.attention)
-        case (.mismatch, .mismatch), (.placing, .mismatch): break
+        case (.mismatch, .mismatch), (.forbiddenMove, .mismatch), (.placing, .mismatch): break
+        case (_, .forbiddenMove) where before != status: play(.attention)
         case (_, .mismatch): play(.attention)
         default: break
         }
@@ -345,7 +346,7 @@ public final class BoardHub {
         // Blinken heißt: Hierhin gehört, was du in der Hand hast.
         case .placing(_, _, let goal): goal != nil
         case .executeOpponentMove: options.blinksOpponentMove
-        case .inSync, .lifted, .mismatch: false
+        case .inSync, .lifted, .mismatch, .forbiddenMove: false
         }
         if blinks, state.isConnected, !isInBackground {
             wanted = LEDPattern(synchronizer.isFlipped ? Set(litSquares.map(\.rotated)) : litSquares)

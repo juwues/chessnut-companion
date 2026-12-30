@@ -450,6 +450,8 @@ public final class GameSession: Identifiable {
         if phase == .coachInterrupts { letOpponentMove() }
     }
 
+    public func closeRemark() { coach?.closeRemark() }
+
     /// Nach jeder Änderung der Einstellung aufrufen: Wer den Live-Coach ausschaltet, will auch die Meldung von eben nicht mehr sehen.
     /// Ein Tipp bleibt stehen, um den hat man gebeten.
     public func liveCoachChanged() {

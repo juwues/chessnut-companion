@@ -307,6 +307,14 @@ final class GameCoach {
         go(on: isCurrent, .playedOn)
     }
 
+    /// Der Spieler schließt die Bemerkung danach. Damit ist die Sache erledigt, auch ein zweiter Satz käme ungebeten.
+    func closeRemark() {
+        guard remark != nil else { return }
+        concluding?.cancel()
+        conversation = nil
+        remark = nil
+    }
+
     /// `game`: Stand nach dem Zurücknehmen.
     func tookBack(to game: ChessGame) {
         let isOpened = conversation?.stage == .talking || conversation?.stage == .playedOn || conversation?.stage == .retrying

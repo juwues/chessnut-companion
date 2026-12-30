@@ -364,10 +364,11 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
 
     @Test func mismatchAfterRestLightsWrongSquares() {
         var rig = Rig()
+        let forbidden = BoardSyncStatus.forbiddenMove(ChessMove(uci: "e2e5")!, squares: [sq("e2"), sq("e5")])
         rig.move("e2", "e5")
-        #expect(rig.status != .mismatch([sq("e2"), sq("e5")]))
+        #expect(rig.status != forbidden)
         rig.wait(.milliseconds(1200))
-        #expect(rig.status == .mismatch([sq("e2"), sq("e5")]))
+        #expect(rig.status == forbidden)
         #expect(rig.leds == squares("e2", "e5"))
         rig.move("e5", "e2")
         #expect(rig.status == .inSync && rig.leds.isEmpty)
@@ -656,6 +657,20 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         #expect(rig.moves == ["e2e4", "d2d4"])
     }
 
+    /// Wer beim Zurückschauen mit der eigenen Figur beginnt, stellt sie zurück und versucht keinen unerlaubten Zug.
+    @Test func lookingBackIsNoForbiddenMove() {
+        var rig = Rig()
+        rig.sync.allowsTakeBack = true
+        rig.move("e2", "e4")
+        rig.play("e2e4"); rig.play("e7e5")
+        rig.move("e7", "e5"); rig.rest()
+        rig.lookBack(true)
+        rig.move("e4", "e2"); rig.rest()
+        #expect(!rig.statuses.contains { if case .forbiddenMove = $0 { true } else { false } })
+        rig.move("e5", "e7")
+        #expect(rig.takeBacks == 1)
+    }
+
     /// Steht der eigene Zug noch gar nicht auf dem Brett, ist Zurückschauen kein Zurückstellen.
     @Test func lookingBackNeedsTheMoveOnTheBoard() {
         var rig = Rig()
@@ -672,7 +687,7 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         rig.play("e2e4")
         rig.move("e4", "e2"); rig.rest()
         #expect(rig.takeBacks == 0)
-        #expect(rig.status == .mismatch([sq("e2"), sq("e4")]))
+        #expect(rig.status == .forbiddenMove(ChessMove(uci: "e4e2")!, squares: [sq("e2"), sq("e4")]))
     }
 
     /// Nach dem Matt räumen die Spieler auf, daran ändert sich nichts mehr.
@@ -850,7 +865,7 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         rig.play("h1f1")
         rig.move("e1", "g1"); rig.rest()
         #expect(rig.takeBacks == 0 && rig.moves == ["h1f1"])
-        #expect(rig.status == .mismatch([sq("e1"), sq("g1")]))
+        #expect(rig.status == .forbiddenMove(ChessMove(uci: "e1g1")!, squares: [sq("e1"), sq("g1")]))
     }
 
     @Test func opponentCastlingLightsKingAndRook() {
@@ -1015,5 +1030,100 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         ])
         #expect(board.ledPatterns == [LEDPattern(squares("e4"))])
         #expect(board.placement == moved)
+    }
+}
+
+/// Spec B3: Ein Zugversuch, den die Regeln nicht erlauben, ist etwas anderes als eine verrutschte Figur.
+@Suite struct ForbiddenMoveTests {
+    /// Weiß steht im Schach, und der Turm bewacht die Reihe darüber.
+    private static let checkFEN = "6k1/8/8/8/8/2r5/1q4K1/8 w - - 0 1"
+
+    private func forbidden(_ uci: String, _ names: String...) -> BoardSyncStatus {
+        .forbiddenMove(ChessMove(uci: uci)!, squares: names.map(sq).sorted())
+    }
+
+    @Test func kingStepsIntoCheckAndTriesAgain() {
+        var rig = Rig(fen: Self.checkFEN)
+        rig.move("g2", "g3"); rig.rest()
+        #expect(rig.status == forbidden("g2g3", "g2", "g3") && rig.leds == squares("g2", "g3"))
+        // Die Figur in der Hand gehört zurück oder darf gleich richtig ziehen.
+        rig.lift("g3")
+        #expect(rig.status == .placing(Piece(.white, .king), from: sq("g3"), on: sq("g2")))
+        rig.place("K", "h2"); rig.rest()
+        #expect(rig.status == forbidden("g2h2", "g2", "h2"), "Der zweite Versuch braucht auch einen Grund")
+        rig.move("h2", "h1")
+        #expect(rig.moves == ["g2h1"])
+    }
+
+    @Test func forbiddenCapture() {
+        var rig = Rig(fen: "4k3/8/8/2p5/3p4/4K3/8/8 w - - 0 1")
+        // Wer erst die geschlagene Figur wegnimmt und dann überlegt, versucht trotzdem einen Zug.
+        rig.lift("d4"); rig.rest()
+        rig.move("e3", "d4"); rig.rest()
+        #expect(rig.status == forbidden("e3d4", "e3", "d4"))
+    }
+
+    @Test func forbiddenCastlingWithAndWithoutRook() {
+        var rig = Rig(fen: "r3k2r/8/8/8/1b6/8/8/R3K2R w KQkq - 0 1")
+        rig.move("e1", "g1"); rig.rest()
+        #expect(rig.status == forbidden("e1g1", "e1", "g1"))
+        rig.move("h1", "f1"); rig.rest()
+        #expect(rig.status == forbidden("e1g1", "e1", "f1", "g1", "h1"))
+        rig.move("g1", "e1"); rig.move("f1", "h1")
+        #expect(rig.status == .inSync && rig.moves.isEmpty)
+    }
+
+    /// Wer sofort loslegt, bevor das Brett einmal zur Ruhe kam, bekommt für die Rochade trotzdem einen Grund.
+    @Test func forbiddenCastlingBeforeTheBoardWasEverAtRest() {
+        var rig = Rig(fen: "4k3/8/8/8/1b6/8/8/4K2R w K - 0 1", start: false)
+        rig.send()
+        rig.lift("e1", settle: false); rig.lift("h1"); rig.rest()
+        rig.place("K", "g1"); rig.rest()
+        rig.place("R", "f1"); rig.rest()
+        #expect(rig.status == forbidden("e1g1", "e1", "f1", "g1", "h1"))
+    }
+
+    @Test func pinnedPawnPromotes() {
+        var rig = Rig(fen: "8/r2P2K1/8/8/8/8/8/k7 w - - 0 1")
+        rig.lift("d7", settle: false)
+        rig.place("Q", "d8"); rig.rest()
+        #expect(rig.status == forbidden("d7d8", "d7", "d8"))
+    }
+
+    @Test func ownPieceWhileTheOpponentThinks() {
+        var rig = Rig()
+        rig.move("e2", "e4"); rig.play("e2e4")
+        rig.move("d2", "d4"); rig.rest()
+        #expect(rig.status == forbidden("d2d4", "d2", "d4"))
+    }
+
+    /// Mehrere Figuren stehen falsch. Beim Aufräumen bleibt irgendwann nur eine übrig, das ist kein Zugversuch.
+    @Test func tidyingUpIsNoAttempt() {
+        var rig = Rig()
+        rig.move("a1", "a5", settle: false); rig.move("h1", "h5"); rig.rest()
+        #expect(rig.status == .mismatch(["a1", "h1", "a5", "h5"].map(sq)))
+        rig.move("h5", "h1"); rig.rest()
+        #expect(rig.status == .mismatch([sq("a1"), sq("a5")]))
+        rig.move("a5", "a1")
+        #expect(rig.status == .inSync)
+        rig.move("a1", "a5"); rig.rest()
+        #expect(rig.status == forbidden("a1a5", "a1", "a5"), "Jetzt passte das Brett wieder")
+    }
+
+    @Test func pieceOfTheOpponentHasOnlySlipped() {
+        var rig = Rig()
+        rig.move("a8", "a5"); rig.rest()
+        #expect(rig.status == .mismatch([sq("a5"), sq("a8")]))
+        // Zu zweit hat hier jemand gezogen, der nicht dran ist.
+        var shared = Rig(player: nil)
+        shared.move("e7", "e5"); shared.rest()
+        #expect(shared.status == forbidden("e7e5", "e5", "e7"))
+    }
+
+    @Test func settingUpIsNoAttempt() {
+        var rig = Rig(start: false)
+        rig.sync.beginSetup()
+        rig.move("e2", "e5"); rig.rest()
+        #expect(rig.status == .mismatch([sq("e2"), sq("e5")]))
     }
 }

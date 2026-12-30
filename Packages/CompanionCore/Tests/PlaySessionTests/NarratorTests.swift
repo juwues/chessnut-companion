@@ -42,6 +42,25 @@ import Testing
         #expect(speech.spoken == ["Bauer nach e5"])
     }
 
+    /// Beim Zuhören nimmt man die Figur schon wieder hoch, der Satz bleibt trotzdem ganz. Jeder neue Versuch bekommt seinen Grund.
+    @Test func saysWhyAMoveIsRefused() async {
+        let narrator = Narrator(output: speech)
+        func now(_ refusal: String?) -> Narration { Narration(game: id, ply: 3, move: nil, coach: [], refusal: refusal) }
+        narrator.follow(now(nil))
+        narrator.follow(now("Schwarz ist am Zug."))
+        await eventually("Grund") { speech.isSpeaking }
+        narrator.follow(now("Der Weg ist versperrt."))
+        narrator.follow(now(nil))
+        #expect(speech.stops == 0)
+        speech.finish()
+        await eventually("erledigt") { speech.rests == 1 }
+        narrator.follow(now("Schwarz ist am Zug."))
+        await eventually("noch einmal") { speech.isSpeaking }
+        #expect(speech.spoken == ["Schwarz ist am Zug.", "Schwarz ist am Zug."])
+        #expect(now("Grund").only(.coach).refusal == nil && now("Grund").only(.moves).refusal == "Grund")
+        speech.finish()
+    }
+
     @Test func coachAddsAndIsCutWhenHeIsDone() async {
         let narrator = Narrator(output: speech)
         narrator.follow(now(3))

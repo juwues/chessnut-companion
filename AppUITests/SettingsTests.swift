@@ -82,9 +82,11 @@ final class SettingsTests: UITestCase {
         reveal(load, in: app, swipes: 8, velocity: .slow)
         load.tap()
         XCTAssertTrue(app.buttons["Laden von Modell Mittel abbrechen"].waitForExistence(timeout: 5))
+        sleep(1)
         shoot("12-hell-modelle-laden")
         XCTAssertTrue(app.buttons["Modell Mittel erneut laden"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Laden hat nicht geklappt. Versuch es noch einmal."].exists)
+        sleep(1)
         shoot("12-hell-modelle-gescheitert")
     }
 
@@ -145,6 +147,25 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(greeting.exists)
         sleep(1)
         shoot("46-coach-wartet")
+    }
+
+    /// Antippen bringt nur Jess in Bewegung. Die Seite bleibt, wie sie ist, und danach bedienbar.
+    func testJessSurprises() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Coach Jess")
+        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"], place = greeting.frame
+        for number in 1...4 {
+            tapJess(app)
+            usleep(1_200_000)
+            shoot("47-jess-ueberraschung-\(number)")
+            sleep(5)
+        }
+        XCTAssertEqual(greeting.frame, place)
+        let live = app.switches["Live-Coach"].switches.firstMatch
+        (live.exists ? live : app.switches["Live-Coach"]).tap()
+        XCTAssertTrue(app.staticTexts["In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch."].waitForExistence(timeout: 5))
     }
 
     /// Bei sehr großer Schrift bricht die Begrüßung neben Jess um, ohne dass etwas abgeschnitten wird.
