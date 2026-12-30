@@ -257,8 +257,17 @@ final class SettingsTests: UITestCase {
             XCTAssertTrue(app.descendants(matching: .any)["Jess schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
+            // Ein Bild mit der Hauptaktion, eins mit den übrigen Knöpfen, gesperrt und wartend.
+            for (last, shot) in [("Nebenaktion wartet", "gesperrt"), ("Startbalken wartet", "gesperrt-klein")] {
+                let waiting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", last)).firstMatch
+                for _ in 0..<4 where !waiting.isHittable { app.swipeUp(velocity: .slow) }
+                XCTAssertTrue(waiting.isHittable)
+                XCTAssertFalse(waiting.isEnabled)
+                sleep(1)
+                shoot("20-galerie-\(name)-\(shot)")
+            }
             let captured = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Bauerneinheiten Vorsprung'")).firstMatch
-            for _ in 0..<3 where !captured.isHittable { app.swipeDown(velocity: .slow) }
+            for _ in 0..<6 where !captured.isHittable { app.swipeDown(velocity: .slow) }
             XCTAssertTrue(captured.isHittable)
             sleep(1)
             shoot("20-galerie-\(name)-geschlagene")

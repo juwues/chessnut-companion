@@ -17,6 +17,8 @@ colors:
   ink-light: "#1C1B19"
   ink-muted: "#A8A5AC"
   ink-muted-light: "#65625B"
+  ink-locked: "#928F96"
+  ink-locked-light: "#65625B"
   main-top: "#FFFEFA"
   main-top-light: "#45423B"
   main-bottom: "#E3DDCD"
@@ -88,6 +90,8 @@ Abstände 4, 8, 12, 16 und 24. Nähe zeigt, was zusammengehört: Zwischen zwei G
 
 Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl, Sprechblase und ein ausprobierter Zug, dazu das Brett im Rahmen. Was über dem Inhalt schwebt, bekommt `floating(in:)`.
 
+Gesperrt behält ein Knopf Form und Farbe, nur leise und flach. Wartet er darauf, dass etwas fertig wird, zeigt er das an sich selbst.
+
 ## Shapes
 
 Weiche, durchgehende Rundungen. Haupt- und Nebenaktion sind Rechtecke mit runden Ecken, nur kleine Aktionen sind Pills.
@@ -109,7 +113,7 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 
 Erst in der Galerie nachsehen (`-demo -galerie`), dann bauen. Welcher Baustein wofür da ist, steht in [UI.md](UI.md#bausteine).
 
-Das App-Icon ist `App/AppIcon.icon`, erzeugt von `scripts/app-icon.py` (Skill `app-icon`): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als Strich vor dem Brett. Nur Einstellungen aus Icon Composer 1 verwenden, sonst baut Xcode 26 die App nicht.
+Das App-Icon ist `App/AppIcon.icon`, erzeugt von `scripts/app-icon.py` (Skill `app-icon`): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS.
 
 ## Do's and Don'ts
 

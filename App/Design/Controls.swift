@@ -11,6 +11,38 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+/// Worauf ein gesperrter Knopf wartet.
+struct Waiting: Equatable {
+    /// Von 0 bis 1. `nil`, wenn offen ist, wie lange es dauert.
+    var progress: Double?
+}
+
+extension View {
+    /// Sperrt einen Knopf, bis von selbst fertig ist, was er braucht, und zeigt das an ihm. Die Beschriftung sagt, worauf er wartet.
+    /// `progress` von 0 bis 1 füllt die Hauptaktion. Ohne ihn und an allen anderen Knöpfen dreht sich ein kleiner Ladekreis.
+    func waiting(_ isWaiting: Bool, progress: Double? = nil) -> some View {
+        environment(\.waiting, isWaiting ? Waiting(progress: progress) : nil).disabled(isWaiting)
+    }
+}
+
+struct WaitingIndicator: View {
+    var body: some View { ProgressView().controlSize(.small).tint(Color.inkMuted).accessibilityHidden(true) }
+}
+
+/// Beschriftung eines Knopfs, beim Warten mit Ladekreis davor.
+private struct ButtonLabel<Content: View>: View {
+    var content: Content
+    var showsProgress = false
+    @Environment(\.waiting) private var waiting
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let waiting, !showsProgress || waiting.progress == nil { WaitingIndicator() }
+            content
+        }
+    }
+}
+
 /// Die wichtigste Aktion, volle Breite. Höchstens eine je Bildschirm.
 struct PrimaryButtonStyle: ButtonStyle {
     var material = RaisedMaterial.main
@@ -19,7 +51,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        configuration.label
+        ButtonLabel(content: configuration.label, showsProgress: true)
             .font(.headline)
             .wideLabel(height: controlSize == .small ? 48 : 56)
             .mainSurface(material, in: shape, isEnabled: isEnabled)
@@ -34,7 +66,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        configuration.label
+        ButtonLabel(content: configuration.label)
             .font(.headline)
             .wideLabel()
             .tinted(configuration.role, in: shape, isEnabled: isEnabled)
@@ -50,7 +82,7 @@ struct CompactButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        ButtonLabel(content: configuration.label)
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 18)
             .padding(.vertical, 6)
@@ -78,9 +110,10 @@ struct QuietButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let color = configuration.role == .destructive ? Color.blunder : .action
+        ButtonLabel(content: configuration.label)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(!isEnabled ? Color.inkMuted : configuration.role == .destructive ? .blunder : .action)
+            .foregroundStyle(isEnabled ? color : color.locked)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
             .pressable(configuration.isPressed)
@@ -130,12 +163,11 @@ extension View {
     }
 
     /// Farbige Schrift auf zarter Tönung: das Zeichen für „hier kannst du tippen“.
-    /// Gesperrt flach mit leiser Schrift wie `MainBar`: Durchscheinend wäre die Beschriftung kaum zu lesen.
+    /// Gesperrt sind beide leiser. Einfach durchscheinend wäre die Beschriftung kaum zu lesen.
     func tinted(_ role: ButtonRole? = nil, in shape: some Shape, isEnabled: Bool = true) -> some View {
         let color = role == .destructive ? Color.blunder : Color.action
-        return foregroundStyle(isEnabled ? color : .inkMuted)
-            .background(isEnabled ? color.opacity(0.14) : .surface, in: shape)
-            .overlay { shape.stroke(Color.hairline, lineWidth: 1).opacity(isEnabled ? 0 : 1) }
+        return foregroundStyle(isEnabled ? color : color.locked)
+            .background(color.opacity(isEnabled ? 0.14 : 0.07), in: shape)
             .contentShape(shape)
     }
 

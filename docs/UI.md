@@ -12,6 +12,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Wichtigste Aktion / weitere Aktion, volle Breite | `.buttonStyle(.primary)` / `.secondary`, unter dem Brett der Analyse `.primary` mit `.controlSize(.small)` |
 | Zusatzpaket freischalten | `.buttonStyle(.unlock)`, die Hauptaktion in Lila, nur im Fenster zum Zusatzpaket |
 | Kleine Aktion als Pill / Nebensache als reiner Text | `.buttonStyle(.compact)` / `.quiet` |
+| Knopf, der nur wartet, bis etwas von selbst fertig ist | `.waiting(_:progress:)` statt `.disabled`, die Beschriftung sagt, worauf („Video entsteht“) |
 | Ein und aus | `Toggle`, Stil gilt überall |
 | Regler | `Slider` mit `.tint(Color.active)` |
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, bei Weiß oder Schwarz mit dem König davor, mit Bild `ChoiceTile` |
@@ -65,7 +66,9 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben keinen Rand, wie die Abschnitte in den Einstellungen. Das Glas der Kopfleiste kommt vom System. Zwischen Titel und Satz stehen 4, bis zum Brett darunter 24.
 
 
-Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt, flach und mit leiser Schrift, ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
+Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
+
+Ein gesperrter Knopf bleibt als er selbst erkennbar: gleiche Form, gleiche Farbe, nur leise und ohne Tiefe. Von der Hauptaktion bleiben 14 % ihres Verlaufs, von der Tönung der Nebenaktion die Hälfte, die Schrift ist zu 70 % mit `ink-locked` gedämpft (`Color.locked`). Wartet er nur, bis etwas fertig ist, sieht man das an ihm: Ist bekannt, wie weit es ist, füllt sich die Hauptaktion von links mit ihrer vollen Farbe und wölbt sich, sobald sie bereit ist. Sonst dreht sich vor der Beschriftung ein kleiner Ladekreis, beim Startbalken anstelle seines Zeichens.
 
 Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#64B059` nach `#3B8040`, frischer als die Felder des Bretts und passend zu allem Eingeschalteten.
 
@@ -161,7 +164,7 @@ Dasselbe schwebende Fenster wie die Einführung, nur so hoch wie sein Inhalt: ob
 
 Es sperrt nie, was man zum Spielen oder Verstehen braucht, und drängt sich nicht auf (Spezifikation C20). Im Gespräch steht auf der lila Pill die echte nächste Frage, nicht „Mehr freischalten“: So weiß man, was man bekäme, und kann sie übergehen wie jede andere. „Weiter“ bleibt gleich wichtig.
 
-Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch, ist er gesperrt; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
+Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch oder läuft der Kauf, wartet er mit Ladekreis; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
 
 ### Gegner und Ergebnis in Worten
 
