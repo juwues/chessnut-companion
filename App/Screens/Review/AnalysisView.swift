@@ -107,8 +107,9 @@ struct AnalysisView: View {
     private var viewpoint: String? { session.record.isTwoPlayer ? session.record.name(of: session.side) : nil }
     private var chanceTitle: String { viewpoint.map { "Gewinnchance für \($0)" } ?? "Deine Gewinnchance" }
     /// Nebeneinander, bei sehr großer Schrift untereinander.
-    private func sideBySide(_ spacing: CGFloat) -> AnyLayout {
-        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
+    private func sideBySide(_ spacing: CGFloat, @ViewBuilder content: () -> some View) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
+        return layout { content() }
     }
 
     private var status: some View {
