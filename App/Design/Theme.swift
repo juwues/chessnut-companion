@@ -119,7 +119,8 @@ enum RaisedMaterial {
         switch self {
         case .main: [Color("MainTop"), Color("MainBottom")]
         case .active: [Color(red: 0x4F / 255, green: 0x84 / 255, blue: 0x47 / 255), Color(red: 0x3F / 255, green: 0x70 / 255, blue: 0x37 / 255)]
-        case .extra: [Color.extra.mix(with: .white, by: 0.08), Color.extra.mix(with: .black, by: 0.12)]
+        // Unten kräftiger statt schwärzer, sonst wird das helle Lila im Dunkeln grau.
+        case .extra: [Color.extra.mix(with: .white, by: 0.08), Color.extra.mix(with: Color(red: 0x4A / 255, green: 0x10 / 255, blue: 0x90 / 255), by: 0.22)]
         }
     }
 
