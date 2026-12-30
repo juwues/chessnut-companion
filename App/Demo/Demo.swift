@@ -89,6 +89,7 @@ struct Demo {
         let settings = AppSettings(defaults: defaults)
         settings.remembersBoard = (!boardMoves.isEmpty || hasStoredGames || placement != nil || isFlaky) && !isDisconnected
         settings.hasSeenIntro = !showsIntro
+        settings.knowsJess = !showsIntro
         settings.explained = explains ? [] : Set(Explainer.allCases)
         if isLight { settings.appearance = .light }
         let board = SimulatedBoard(placement: placement ?? .start, recordings: hasStoredGames ? Self.recordings : [], searchTime: hasNoBoard ? .seconds(3600) : isDisconnected ? .seconds(8) : .zero)

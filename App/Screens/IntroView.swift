@@ -41,6 +41,7 @@ struct IntroView: View {
         .sensoryFeedback(.selection, trigger: page)
         // Erst wenn das Fenster ganz fort ist: Der Start der Partie hält kurz an, und bis dahin stünde sein Rest über der Startseite.
         .onDisappear { if startsGame { model.startUsualGame() } }
+        .onChange(of: page) { _, page in if page == .coach { model.settings.knowsJess = true } }
     }
 
     /// Auf jeder Seite gleich hoch, damit das Bild beim Wischen nicht springt. Erst bekommt der Text, was er braucht, das Bild den Rest.
@@ -57,9 +58,9 @@ struct IntroView: View {
         case .opponents:
             FeatureRow("Du wählst die Stärke", "Stell sie mit einem Regler so ein, wie es dir Spaß macht.", symbol: "slider.horizontal.3")
             FeatureRow("Spielen wie Menschen", "Sie machen Fehler, wie sie auch Menschen deiner Stärke passieren.", symbol: "person.fill")
-            FeatureRow("Sie wachsen mit dir", "Wird es zu leicht, schlägt der Coach dir einen stärkeren vor.", symbol: "chart.line.uptrend.xyaxis")
+            FeatureRow("Sie wachsen mit dir", "Wird es zu leicht, schlägt dein Coach dir einen stärkeren vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
-            FeatureRow("Meldet sich von selbst", "Nach schwachen Zügen erklärt er, was besser wäre.", symbol: "exclamationmark.bubble.fill")
+            FeatureRow("Meldet sich von selbst", "Nach schwachen Zügen erklärt Jess, was besser wäre.", symbol: "exclamationmark.bubble.fill")
             FeatureRow("Bespricht deine Partien", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
             FeatureRow("Erweiterte Intelligenz", "Eine KI erklärt auch Kniffliges, einschaltbar in den Einstellungen.", note: "Optional", symbol: "brain.fill")
         case .together:
@@ -112,7 +113,7 @@ enum IntroPage: Int, CaseIterable {
         switch self {
         case .board: "Spiel am echten Brett"
         case .opponents: "Gegner, die zu dir passen"
-        case .coach: "Dein Smart Coach"
+        case .coach: "Jess, dein Smart Coach"
         case .together: "Zu zweit spielen"
         case .setup: "Für dein erstes Spiel"
         }
@@ -122,7 +123,7 @@ enum IntroPage: Int, CaseIterable {
         switch self {
         case .board: "Mit einem Chessnut Board oder alternativ in der App."
         case .opponents: "Vom Anfänger bis zum Großmeister ist alles dabei."
-        case .coach: "Er denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
+        case .coach: "Denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
         case .together: "Spielt am selben Tisch oder fordert euch aus der Ferne heraus."
         case .setup: "Alles lässt sich später ändern."
         }

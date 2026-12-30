@@ -226,7 +226,7 @@ struct TwoPlayerGameView: View {
             OptionList {
                 BoardRow()
                 ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide) { $0.title }
-                ChoiceRow(title: "Coach und Tipps", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
+                ChoiceRow(title: "Hilfe von Jess", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
                 if settings.helpAtTwoPhones != .nobody { HelpLimitRow() }
             }
             Text("Wer einlädt, entscheidet über Farbe und Hilfe.")

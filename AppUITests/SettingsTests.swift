@@ -22,7 +22,7 @@ final class SettingsTests: UITestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stockfish'")).firstMatch.tap()
         shoot("12-einstellungen-gegner")
         app.navigationBars.buttons.firstMatch.tap()
-        openSettingsPage(app, "Coach")
+        openSettingsPage(app, "Coach Jess")
         XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.switches["Live-Coach"].exists)
         XCTAssertFalse(app.buttons["Verbinden"].isEnabled)
@@ -69,7 +69,7 @@ final class SettingsTests: UITestCase {
         let app = launch("-schluessel", "-hell")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Coach")
+        openSettingsPage(app, "Coach Jess")
         XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Trennen"].isHittable)
         XCTAssertFalse(app.staticTexts["Claude im Coach"].exists)
@@ -88,7 +88,7 @@ final class SettingsTests: UITestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Coach")
+        openSettingsPage(app, "Coach Jess")
         let field = app.textFields["Einladungscode"], connect = app.buttons["Verbinden"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
@@ -156,7 +156,7 @@ final class SettingsTests: UITestCase {
             // Zwei Knöpfe heißen so. Ohne firstMatch gilt keiner als erreichbar, und der Test rollt an allem vorbei.
             let action = app.buttons["Hauptaktion"].firstMatch
             for _ in 0..<5 where !action.isHittable { app.swipeUp(velocity: .slow) }
-            XCTAssertTrue(app.descendants(matching: .any)["Coach schreibt"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["Jess schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
             let captured = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Bauerneinheiten Vorsprung'")).firstMatch

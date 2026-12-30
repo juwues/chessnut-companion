@@ -6,7 +6,7 @@ final class IntroTests: UITestCase {
     /// Erster Start: durch die Einführung direkt in die erste Partie, mit dem, was eingestellt ist.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
-        let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Dein Smart Coach", "Zu zweit spielen"]
+        let titles = ["Spiel am echten Brett", "Gegner, die zu dir passen", "Jess, dein Smart Coach", "Zu zweit spielen"]
         XCTAssertTrue(app.staticTexts[titles[0]].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Intro überspringen"].exists)
         for (index, title) in titles.enumerated() {
@@ -69,6 +69,56 @@ final class IntroTests: UITestCase {
         button(app, "LEDs und Ton testen").tap()
         XCTAssertTrue(button(app, "Test läuft").waitForExistence(timeout: 2))
         XCTAssertTrue(button(app, "LEDs und Ton testen").waitForExistence(timeout: 10))
+    }
+
+    /// Wer die Einführung überspringt, erfährt beim ersten Gespräch, wer Jess ist, in der Partie wie in der Auswertung. Danach nicht noch einmal.
+    func testJessIsIntroducedOnce() throws {
+        let app = launch("-einfuehrung")
+        startWithoutIntroduction(app)
+        let introduction = app.staticTexts["Ich bin Jess, dein Coach"]
+        button(app, "Tipp").tap()
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
+        XCTAssertTrue(introduction.exists)
+        sleep(1)
+        shoot("36-jess-in-der-partie")
+        button(app, "Schließen").tap()
+        XCTAssertTrue(introduction.waitForNonExistence(timeout: 5))
+        button(app, "Tipp").tap()
+        XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
+        XCTAssertFalse(introduction.exists)
+        // Von vorn, diesmal schweigt Jess bis zur Auswertung.
+        app.terminate()
+        app.launch()
+        startWithoutIntroduction(app)
+        play(app, "e2", "e4", "weißer Bauer")
+        waitForStatus(app, "Dein Zug")
+        button(app, "Mehr").tap()
+        button(app, "Aufgeben").tap()
+        app.alerts.buttons["Aufgeben"].tap()
+        waitForStatus(app, "Verloren", timeout: 5)
+        button(app, "Partie auswerten").tap()
+        waitForReview(app)
+        let greeting = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Ich bin Jess, dein Coach.'")).firstMatch
+        XCTAssertTrue(greeting.exists)
+        sleep(1)
+        shoot("36-jess-in-der-auswertung")
+        app.buttons["Mit Jess besprechen"].tap()
+        XCTAssertTrue(app.navigationBars["Mit Jess"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        waitForReview(app)
+        XCTAssertFalse(greeting.exists)
+    }
+
+    private func startWithoutIntroduction(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Intro überspringen"].waitForExistence(timeout: 20))
+        app.buttons["Intro überspringen"].tap()
+        // Solange das Fenster ausblendet, fängt es Berührungen noch ab.
+        XCTAssertTrue(app.buttons["Intro überspringen"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
+        button(app, "Partie starten").tap()
+        waitForStatus(app, "Dein Zug")
     }
 
     /// Hell, mit sehr großer Schrift. Schließen führt zur Startseite.

@@ -24,26 +24,32 @@ struct CoachPanel: View {
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
                 if talk.isOpen { answers(talk).padding(.top, 8).id(talk.next).transition(.rearranged) }
             } else if session.hintFailed {
-                Text("Der Coach kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
+                Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
             } else if let reminder {
                 CoachBubble(title: "Dein Vorsatz") { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
                     .transition(.rearranged)
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: session.talk?.teaser) { _, new in new != nil }
+        // Erst danach, damit die Überschrift nicht mitten im Gespräch verschwindet.
+        .onChange(of: session.talk == nil) { _, isOver in if isOver, introducesJess { model.settings.knowsJess = true } }
         .onChange(of: session.talk?.teaser) { _, teaser in
             // Wird vorgelesen, hört man es schon.
-            if let teaser, !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Coach: \(teaser)").post() }
+            if let teaser, !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Jess: \(teaser)").post() }
         }
     }
 
     private func title(_ talk: CoachTalk) -> String? {
+        if introducesJess { return "Ich bin Jess, dein Coach" }
         // Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
         let reader = session.isTwoPlayer ? "Für \(session.name(of: talk.side))" : nil
         let left = talk.kind == .mistake ? session.messagesLeft(for: talk.side).map(HelpText.messagesAfterThis) : nil
         guard let reader, let left else { return reader ?? left.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
         return "\(reader), \(left)"
     }
+
+    /// Wer die Einführung übersprungen hat, erfährt es hier. Zu zweit gehört der Platz dem Namen, für den die Nachricht ist.
+    private var introducesJess: Bool { !session.isTwoPlayer && !model.settings.knowsJess }
 
     private func mood(_ talk: CoachTalk) -> CoachMood {
         if talk.isWaiting { return .thinking }
