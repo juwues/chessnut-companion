@@ -10,6 +10,15 @@ private func evaluation(_ pv: String, _ score: Score = .centipawns(300)) -> Posi
     PositionEvaluation(lines: [EngineLine(score: score, pv: pv.split(separator: " ").map(String.init), depth: 12)])
 }
 
+extension LocalCoach {
+    /// Ursache und besserer Zug, wie sie in der Auswertung stehen, ohne nachzurechnen.
+    static func mistake(_ facts: MoveFacts) -> MistakeTalk {
+        let voice = Voice(isPlayer: true), found = problem(facts, voice)
+        return MistakeTalk(teaser: found.teaser, problem: CoachMessage(text: found.text, annotation: found.annotation),
+                           better: better(facts, voice), isConcrete: found.lapse != .unclear)
+    }
+}
+
 @Suite struct MotifTests {
     @Test func freePiece() {
         let game = position("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1")

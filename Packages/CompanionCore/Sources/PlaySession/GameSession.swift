@@ -363,7 +363,7 @@ public final class GameSession: Identifiable {
     /// Noch einmal gefragt, verrät der Coach mehr, statt dieselbe Frage zu wiederholen.
     public func requestHint() {
         guard canRequestHint else { return }
-        if talk?.kind == .hint { showNext() } else { coach?.hint(for: game, elo: record.referenceElo) }
+        if talk?.kind == .hint { showNext() } else { coach?.hint(for: game, elo: record.referenceElo, isShared: isTwoPlayer) }
     }
 
     public func showNext() { coach?.showNext() }
@@ -402,7 +402,7 @@ public final class GameSession: Identifiable {
         // iOS lässt der App im Hintergrund nur ein paar Sekunden, und darin muss auch der Gegner noch ziehen.
         let patience = isInBackground ? min(nudgePatience, .seconds(3)) : nudgePatience
         opponentPause = now..<now + patience
-        coach?.announce(mistake, in: game, isShared: false)
+        coach?.announce(mistake, in: game)
         // Wer nicht reagiert, spielt einfach weiter.
         thinking = Task { [weak self] in
             try? await Task.sleep(for: patience)
@@ -458,7 +458,7 @@ public final class GameSession: Identifiable {
         let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
         guard let before, isCoached(before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
         thinking = Task { [weak self, coach, game] in
-            let mistake = await coach?.check(from: before, to: game)
+            let mistake = await coach?.check(from: before, to: game, isShared: false)
             guard !Task.isCancelled, let self else { return }
             // Während der Suche kann der Spieler ihn ausgeschaltet haben.
             if let mistake, self.isLiveCoachOn(self.record, before.sideToMove) {

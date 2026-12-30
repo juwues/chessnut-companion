@@ -2,39 +2,17 @@ import Analysis
 import ChessDomain
 import EngineKit
 
-/// Die Texte zum Gespräch ohne LLM: Ursache und besserer Zug aus `mistake`, dazu was danach käme.
+/// Die Texte zum Gespräch ohne LLM: Ursache, besserer Zug und Einwand aus `mistake`, dazu was danach käme.
 extension LocalCoach {
     private static let me = Voice(isPlayer: true), opponent = Voice(isPlayer: false)
 
     public static func script(for situation: TalkSituation) -> ConversationScript {
-        let facts = situation.facts, talk = mistake(facts)
-        var answers: [TalkQuestion: CoachAnswer] = [.better: CoachAnswer(better(facts, talk), on: facts.before.placement)]
+        let facts = situation.facts, talk = situation.talk
+        var answers: [TalkQuestion: CoachAnswer] = [.better: CoachAnswer(talk.better, on: facts.before.placement)]
         answers[.refutation] = refutation(facts)
-        answers[.objection] = situation.objection.flatMap { answer(to: $0, facts, better: talk.better.text) }
+        if let objection = talk.objection, let board = situation.study.retaliated(in: facts.before) { answers[.objection] = CoachAnswer(objection, on: board) }
         answers[.continuation] = continuation(facts, better: talk.better.text)
         return ConversationScript(problem: CoachAnswer(talk.problem, on: facts.after.placement), answers: answers)
-    }
-
-    /// Nennt die Ursache schon, was dem Spieler entging, ist sie nicht noch einmal der Grund für den besseren Zug.
-    private static func better(_ facts: MoveFacts, _ talk: MistakeTalk) -> CoachMessage {
-        let missed: PieceKind?
-        switch problem(facts, me).lapse {
-        case .missesPiece(let kind): missed = kind
-        case .missesMate: missed = nil
-        default: return talk.better
-        }
-        guard let best = facts.best.first, let phrase = MovePhrase(best, in: facts.before) else { return talk.better }
-        let news = Purpose.advantages(facts, me).filter { kind in
-            switch kind {
-            case .mate: false
-            case .tactic(.wins(missed, _, _)), .tactic(.fork(_, _, missed)): false
-            default: true
-            }
-        }
-        let variant = MovePhrase.variant(best, of: 2)
-        let reasons = news.enumerated().map { Purpose.missed($1, me, variant: variant, isSecond: $0 > 0) }.joined(separator: " ")
-        let statement = phrase.better(me, variant: MovePhrase.variant(best, of: MovePhrase.betterVariants))
-        return CoachMessage(text: CoachText.join([statement, reasons]), annotation: talk.better.annotation)
     }
 
     // MARK: - Wie der Gegner den Zug bestraft
@@ -90,52 +68,14 @@ extension LocalCoach {
 
     // MARK: - Nach dem besseren Zug
 
-    private static func answer(to objection: Objection, _ facts: MoveFacts, better: String) -> CoachAnswer? {
-        guard let next = objection.line.first, let phrase = MovePhrase(next, in: objection.after),
-              let best = facts.best.first, let lost = best.promotion ?? facts.before.placement[best.from]?.kind,
-              // Trägt der Zug das Zurückschlagen nicht, gibt es nichts zu beruhigen.
-              WinProbability.percent(for: objection.score) >= facts.winBefore - 10 else { return nil }
-        // Steht der Folgezug schon als Grund für den besseren Zug da, zählt hier nur noch, was dabei herauskommt.
-        var plan: String? = better.contains(phrase.infinitive) ? nil : "Dafür kannst du \(phrase.infinitive)."
-        let outcome: String
-        if case .mate(let count) = objection.score, (1...Motif.longestMate).contains(count) {
-            plan = "Dafür kannst du \(phrase.infinitive)."
-            outcome = count == 1 ? "Das ist matt." : "Das führt in \(count) Zügen zum Matt."
-        } else {
-            let win = WinProbability.percent(for: objection.score)
-            switch settled(objection, facts) {
-            case let balance? where balance > 0: outcome = "Am Ende hast du mehr gewonnen als verloren."
-            case .some: outcome = "Am Ende ist das ein fairer Tausch."
-            // Der Ausgleich kommt erst spät. Dass er kommt, zeigt nur die Bewertung.
-            case nil where win >= 65: outcome = "Du stehst danach trotzdem klar besser."
-            case nil where win >= 45: outcome = "Schlechter als dein Gegner stehst du danach trotzdem nicht."
-            case nil: return nil
-            }
-        }
-        return CoachAnswer(CoachMessage(text: ["\(German.capitalized(me.own(lost, .nominative))) ist dann weg.", plan, outcome].compactMap(\.self).joined(separator: " "),
-                                        annotation: BoardAnnotation(arrows: [.init(from: next.from, to: next.to, tone: .good)])),
-                           on: objection.after.placement)
-    }
-
-    /// Materialbilanz gegenüber der Stellung vor dem besseren Zug, sobald nicht mehr geschlagen wird. `nil`, wenn etwas fehlt.
-    private static func settled(_ objection: Objection, _ facts: MoveFacts) -> Int? {
-        let start = Motif.balance(facts.side, facts.before.placement)
-        var game = objection.after, balances: [Int] = []
-        for move in objection.line.prefix(7) {
-            guard let played = try? game.play(move) else { break }
-            balances.append(Motif.balance(facts.side, game.placement) - start)
-            // Ein stiller Zug beendet die Abfolge, aber erst, wenn auch die Antwort nichts mehr schlägt.
-            if balances.count >= 3, !played.isCapture, balances.suffix(3).allSatisfy({ $0 == balances.last }) { break }
-        }
-        guard balances.count >= 2, let end = balances.last, balances[balances.count - 2] == end, end >= 0 else { return nil }
-        return end
-    }
-
     private static func continuation(_ facts: MoveFacts, better: String) -> CoachAnswer? {
         guard facts.best.count >= 3 else { return nil }
         var game = facts.before
         guard (try? game.play(facts.best[0])) != nil, let reply = MovePhrase(facts.best[1], in: game, opponent),
-              (try? game.play(facts.best[1])) != nil, let next = MovePhrase(facts.best[2], in: game), !better.contains(next.infinitive) else { return nil }
+              (try? game.play(facts.best[1])) != nil, let next = MovePhrase(facts.best[2], in: game),
+              // Steht der Folgezug schon als Grund da, sagt die Antwort nichts Neues.
+              !better.contains(next.infinitive),
+              !(StepPhrase(Course(facts.best, in: facts.before, for: facts.side).steps[2], reader: facts.side).map { better.contains($0.clause()) } ?? false) else { return nil }
         let board = game.placement, move = facts.best[2]
         guard (try? game.play(move)) != nil else { return nil }
         let end = game.outcome?.winner != nil ? " Das wäre matt." : ""
@@ -232,13 +172,13 @@ extension LocalCoach {
     public static func conclusion(_ memory: TalkMemory, in game: ChessGame, evaluation: PositionEvaluation, threat: PositionEvaluation?) -> CoachMessage? {
         guard !memory.situation.isShared, let reply = game.lastMove, let best = evaluation.best, let position = ChessGame(fen: game.fen) else { return nil }
         let line = best.pv.compactMap(ChessMove.init(uci:)), next = outlook(line, best.score, in: position, after: reply)
-        let text = memory.retry == nil ? verdict(memory, reply, position, best.score, line, threat, next) : outcome(memory, reply, best.score, line, next)
+        let text = memory.retry == nil ? verdict(memory, reply, position, best.score, line, threat, next) : outcome(memory, reply, best.score, next)
         guard let text, !text.isEmpty else { return nil }
         return CoachAnswer(CoachMessage(text: text), on: game.placement).adding(to: memory.said)?.message
     }
 
     /// Nach einem guten zweiten Zug.
-    private static func outcome(_ memory: TalkMemory, _ reply: PlayedMove, _ score: Score, _ line: [ChessMove], _ next: String?) -> String? {
+    private static func outcome(_ memory: TalkMemory, _ reply: PlayedMove, _ score: Score, _ next: String?) -> String? {
         let first = memory.situation.facts, win = WinProbability.percent(for: score)
         guard let retry = memory.retry, retry.move == first.best.first else { return next }
         if let objection = memory.situation.objection {
@@ -246,7 +186,7 @@ extension LocalCoach {
             guard reply.move != objection.reply else {
                 // „Zurückgeschlagen“ hat gleich der Spieler, zweimal hintereinander verwirrt es.
                 let deed = isCapture && next?.contains("zurückschlagen") != true ? "Er hat zurückgeschlagen." : "Er hat geschlagen."
-                return join(deed, next ?? "Das war eingeplant.")
+                return next.map { join(deed, $0) }
             }
             let hesitates = "Er hat nicht \(isCapture ? "zurückgeschlagen" : "geschlagen")"
             switch objection.score {
@@ -255,10 +195,6 @@ extension LocalCoach {
             case let score where WinProbability.percent(for: score) >= win - 2: return join("\(hesitates), das hätte sich nicht gelohnt.", next)
             default: return next
             }
-        }
-        if memory.asked.contains(.continuation), first.best.count >= 3, reply.move == first.best[1], line.first == first.best[2] {
-            return MovePhrase.variant(reply.move, of: 2) == 0 ? "Mit dieser Antwort war zu rechnen. Du weißt schon, wie es weitergeht."
-                : "Damit hast du gerechnet. Dein nächster Zug steht schon fest."
         }
         return next
     }
@@ -297,7 +233,7 @@ extension LocalCoach {
         case .wins(let kind, _, _):
             let before = Placement(fen: reply.fenBefore)
             if reply.isCapture, before?[reply.move.to]?.kind == kind { return join("\(German.capitalized(me.own(kind, .nominative))) ist weg.", next) }
-            if reply.move == first.reply.first { 
+            if reply.move == first.reply.first {
                 // Ein Rat zu einer anderen Figur würde davon ablenken.
                 let isUrgent = switch Purpose.find(line, score: score, in: game) { case .mate, .tactic, .recapture: true; default: line.first?.to == reply.move.to }
                 let isAbout = switch Purpose.find(line, score: score, in: game) { case .rescues(kind), .guards(kind): true; default: false }

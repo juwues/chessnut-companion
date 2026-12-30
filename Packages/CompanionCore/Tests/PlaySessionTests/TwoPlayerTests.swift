@@ -155,6 +155,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
         #expect(session.phase == .playerToMove)
         #expect(session.talk?.side == .white && session.talk?.isOpen == false)
         session.openTalk()
+        await eventually("Ursache") { session.talk?.next == .better }
         session.showNext()
         #expect(session.coachBoard?.placement[Square("d1")!] == Piece(.white, .queen))
         play(session, "c8g4")

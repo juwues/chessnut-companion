@@ -43,7 +43,7 @@ private actor Script: PositionAnalyzer {
 
     @Test func gainIsNamedWithItsPrice() {
         #expect(objection("3q2k1/5p1p/8/8/2B5/8/6PP/3Q3K w - - 0 1", "c4f7", "g8f7", "d1d8", .centipawns(600))
-            == "Schlägt dein Gegner den Läufer mit dem König, schlägst du mit deiner Dame die Dame auf d8. Unterm Strich bekommst du eine Dame und einen Bauern für einen Läufer.")
+            == "Schlägt dein Gegner den Läufer mit dem König, schlägst du mit deiner Dame die Dame auf d8. Unterm Strich bekommst du die Dame und einen Bauern für einen Läufer.")
     }
 
     @Test func refutedMoveHasNoAnswer() {
@@ -86,7 +86,7 @@ private actor Script: PositionAnalyzer {
                           retry: ("a4a3", "g3h4 h8g8"), .centipawns(200), .centipawns(-500))
         #expect(result.problem.text == "Jetzt kann dein Gegner mit dem Turm auf a1 Schach geben. Dann gibt er mit dem Springer auf f4 Schach und greift zugleich deine Dame auf h3 an. "
             + "Danach schlägt er mit dem Springer deine Dame auf h3.")
-        #expect(result.better.text.hasSuffix("Gibt dein Gegner dann mit dem Turm auf a3 Schach, ziehst du den König nach h4."))
+        #expect(result.better.text.hasSuffix("Dann hätte dir der Turm auf a1 kein Schach geben können."))
     }
 
     @Test func badTradeNamesThePrice() {
@@ -150,5 +150,98 @@ private actor Script: PositionAnalyzer {
         let study = await Study.of(evaluation, in: position(fen), engine: Script([:]))
         #expect(study != nil)
         #expect(study?.retaliation == nil)
+    }
+}
+
+/// Fehler, die beim Gegenlesen des Vergleichs auffielen. Die Stellungen sind dafür gebaut.
+@Suite struct FalseClaimTests {
+    private func facts(_ fen: String, _ move: String, best: String, reply: String, _ before: Score, _ after: Score) -> MoveFacts {
+        MoveFacts(before: position(fen), move: line(move)[0], scoreBefore: before, scoreAfter: after, best: line(best), reply: line(reply))!
+    }
+
+    private func talk(_ facts: MoveFacts, retry: (String, String)? = nil) -> LocalCoach.MistakeTalk {
+        var study = Study(facts)
+        study.retry = retry.map { .init(move: line($0.0)[0], line: line($0.1), score: facts.scoreBefore) }
+        return LocalCoach.mistake(facts, study: study)
+    }
+
+    /// Die Dame wird gegen die Dame getauscht, übrig bleibt der Läufer.
+    @Test func aTradeIsNoGain() {
+        let game = position("6k1/3b1ppp/5n2/q7/8/1N6/5PPP/3Q2K1 w - - 0 1"), best = line("d1d7 f6d7 b3a5")
+        #expect(Motif.find(best, score: .centipawns(300), in: game) == .wins(.bishop, on: Square("d7")!, isImmediate: true))
+        let evaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(300), pv: ["d1d7", "f6d7", "b3a5"], depth: 14)])
+        #expect(LocalCoach.hints(for: game, evaluation: evaluation).set.solution.text == "Schlag mit der Dame den Läufer auf d7. Das gewinnt den Läufer.")
+    }
+
+    /// Springer gegen Läufer ist ein Tausch, gewonnen sind nur die Bauern.
+    @Test func minorPiecesOffsetEachOther() {
+        let game = position("4k3/8/2p5/3b4/8/2N5/1P5P/4K3 w - - 0 1")
+        #expect(Motif.find(line("c3d5 c6d5"), score: .centipawns(200), in: game) == nil)
+        let pawns = position("6k1/6pp/2p5/3b1p2/8/2N5/1P4PP/3R2K1 w - - 0 1")
+        #expect(Motif.find(line("c3d5 c6d5 d1d5 g7g6 d5f5"), score: .centipawns(300), in: pawns) == nil)
+    }
+
+    /// Die eigene Figur hat vorher schon dieselbe Art geschlagen: Dann ist sie abgetauscht, nicht verloren.
+    @Test func aRecaptureIsNoLoss() {
+        let facts = facts("3qk3/3p1p2/2n5/8/3N4/8/5P1P/3QK2R w - - 0 1", "d4c6", best: "d4f3", reply: "d7c6 d1d8 e8d8 h1g1 a7a6", .centipawns(100), .centipawns(-100))
+        #expect(facts.loss == nil)
+    }
+
+    @Test func aPieceJustTakenWasNotMissed() {
+        let facts = facts("2r3k1/5ppp/8/3n4/4P3/8/5PPP/3QK1R1 w - - 0 1", "d1d5", best: "e4d5 c8c5", reply: "c8c1 e1e2 c1g1", .centipawns(600), .centipawns(0))
+        let text = talk(facts).problem.text
+        #expect(text.hasPrefix("Den Springer zu schlagen war richtig, aber nicht mit der Dame."))
+        #expect(!talk(facts).better.text.contains("aufgeholt") && !talk(facts).better.text.contains("mehr gehabt"))
+        let quiet = self.facts("2r3k1/5ppp/8/3n4/4P3/8/5PPP/3QK1R1 w - - 0 1", "d1d5", best: "e4d5 c8c5", reply: "c8c7 e1e2", .centipawns(600), .centipawns(0))
+        #expect(LocalCoach.mistake(quiet).problem.text == "Den Springer zu schlagen war richtig, aber nicht mit der Dame.")
+    }
+
+    /// Den Bauern auf b4 gibt es erst, wenn der Gegner ihn dorthin zieht.
+    @Test func aLaterCaptureNeedsItsCondition() {
+        let facts = facts("4k3/8/8/1p6/8/P7/6PP/4K3 w - - 0 1", "g2g3", best: "h2h3 b5b4 a3b4", reply: "e8e7", .centipawns(200), .centipawns(20))
+        #expect(!Purpose.advantages(facts, Voice(isPlayer: true)).contains { if case .next = $0 { true } else { false } })
+        let better = talk(facts).better.text
+        #expect(!better.contains("Danach hättest du"))
+        // Der Bauer hängt schon jetzt, das bleibt ohne Bedingung wahr.
+        let hanging = self.facts("4k3/8/8/1p6/P7/8/6PP/4K3 w - - 0 1", "g2g3", best: "h2h3 e8e7 a4b5", reply: "b5a4", .centipawns(400), .centipawns(0))
+        #expect(Purpose.advantages(hanging, Voice(isPlayer: true)).contains { if case .next = $0 { true } else { false } })
+    }
+
+    /// Früher: „Zieht dein Gegner dann den Springer nach e2, schlägst du …“, obwohl von diesem Zug nie die Rede war.
+    @Test func noReasonFromAnUnlikelyReply() {
+        let quiet = facts("4k3/pppp4/8/8/4n3/8/PPPB1P2/4K3 b - - 0 1", "e4f6", best: "e4d2", reply: "a2a3", .centipawns(300), .centipawns(50))
+        #expect(!talk(quiet, retry: ("a2a3", "d2b3")).better.text.contains("Zieht dein Gegner dann den Bauern nach a3"))
+    }
+
+    /// Zwischen „kann er“ und „danach schlägt er“ fehlte der eigene Zug.
+    @Test func theOwnMoveInBetweenIsTold() {
+        // Turm e1 fesselt die Dame vor dem König. Nimmt sie ihn, schlägt der Springer zurück.
+        let facts = facts("4k3/4qppp/8/8/8/5N2/5PPP/3R2K1 b - - 0 1", "h7h6", best: "e8f8", reply: "d1e1 e7e1 f3e1", .centipawns(100), .centipawns(-300))
+        let text = talk(facts).problem.text
+        #expect(text.contains("Schlägst du mit der Dame den Turm auf e1, schlägt er mit dem Springer deine Dame."), "\(text)")
+        #expect(text.hasSuffix("Unterm Strich gibst du deine Dame für einen Turm."), "\(text)")
+    }
+
+    /// „Kurz darauf hättest du ihn gewonnen“: wen?
+    @Test func pronounsNeedTheirNoun() {
+        let turm = Purpose.Kind.tactic(.wins(.rook, on: Square("e4")!, isImmediate: false)), voice = Voice(isPlayer: true)
+        #expect(Purpose.missed(turm, voice, variant: 0, after: .attacks(.rook, on: Square("e4")!, by: .pawn)) == "Kurz darauf hättest du ihn gewonnen.")
+        #expect(Purpose.missed(turm, voice, variant: 0, after: .develops(.knight)) == "Kurz darauf hättest du den Turm gewonnen.")
+    }
+
+    @Test func aSmallerLeadIsNotGone() {
+        let facts = facts("4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1", "a2a3", best: "b2b3", reply: "a7a6", .centipawns(290), .centipawns(80))
+        for turn in 0..<3 { #expect(!LocalCoach.problem(facts, Voice(isPlayer: true), turn: turn).text.contains("weg")) }
+    }
+
+    /// „So stehst du am besten“ erklärt nichts. Hält der Zug das Schlagen aus, ist das die Aussage.
+    @Test func aSoundOfferSaysSo() {
+        var study = Study(best: line("e2e4"), bestScore: .centipawns(100))
+        study.retaliation = .init(move: line("d5e4")[0], line: line("d1d8"), score: .centipawns(500))
+        let game = position("3q2k1/5ppp/8/3p4/8/8/4RPPP/3Q2K1 w - - 0 1")
+        let evaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(100), pv: ["e2e4"], depth: 14)])
+        let found = LocalCoach.hints(for: game, evaluation: evaluation, study: study)
+        #expect(found.set.solution.text == "Zieh den Turm nach e4. Dort ist er nur scheinbar in Gefahr.")
+        #expect(found.objection != nil)
     }
 }

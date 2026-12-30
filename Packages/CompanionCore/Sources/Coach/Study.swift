@@ -23,6 +23,27 @@ public struct Study: Sendable {
         self.best = best; self.bestScore = bestScore; self.reply = reply; self.retaliation = retaliation; self.retry = retry
     }
 
+    /// Ohne nachzurechnen: nur, was die Prüfung des Zugs schon ergeben hat.
+    public init(_ facts: MoveFacts) { self.init(best: facts.best, bestScore: facts.scoreBefore, reply: facts.reply) }
+
+    /// Der Zug, zu dem die Nachrechnung rät.
+    public var move: ChessMove? { best.first }
+
+    /// Hält der erste Fund nicht stand, steht der bessere vorn.
+    public func checked(_ evaluation: PositionEvaluation) -> PositionEvaluation {
+        guard best.first?.uci != evaluation.best?.pv.first else { return evaluation }
+        var result = evaluation
+        result.lines.insert(EngineLine(score: bestScore, pv: best.map(\.uci), depth: 0), at: 0)
+        return result
+    }
+
+    /// Stellung, nachdem der Gegner die angebotene Figur geschlagen hat.
+    public func retaliated(in game: ChessGame) -> Placement? {
+        guard var next = ChessGame(fen: game.fen), let first = best.first, let retaliation,
+              (try? next.play(first)) != nil, (try? next.play(retaliation.move)) != nil else { return nil }
+        return next.placement
+    }
+
     // MARK: - Rechnen
 
     private static let quick = SearchLimit(moveTimeMilliseconds: 300, nodes: 100_000)
@@ -85,7 +106,7 @@ public struct Study: Sendable {
     }
 
     private static func answer(in game: ChessGame, _ limit: SearchLimit, _ engine: some PositionAnalyzer) async -> (line: [ChessMove], score: Score)? {
-        guard !game.isOver, let line = try? await engine.evaluate(EnginePosition(game), limit: limit, multiPV: 1).best else { return nil }
+        guard !game.isOver, let line = try? await engine.evaluate(EnginePosition(game), limit: limit, multiPV: 1).best, !line.pv.isEmpty else { return nil }
         return (line.pv.compactMap(ChessMove.init(uci:)), line.score)
     }
 

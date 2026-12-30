@@ -115,6 +115,18 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
         move(uci)
         await eventually("Meldung") { self.session.talk?.kind == .mistake }
     }
+    /// Öffnet die Meldung und wartet, bis der Coach nachgerechnet hat.
+    func open() async {
+        session.openTalk()
+        await eventually("Ursache") { !self.said.isEmpty }
+    }
+    func hint() async {
+        session.requestHint()
+        for count in 1...3 {
+            await eventually("Stufe \(count)") { self.said.count == count }
+            session.showNext()
+        }
+    }
     func reply(_ uci: String) async {
         let count = session.game.moves.count
         await opponent.answer(uci)
@@ -131,7 +143,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func better1_confirmsTheBestMoveAndRoundsOff() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         #expect(play.questions == ["Was wäre besser?"], "Die Ursache sagt schon, wie die Dame verloren geht")
         play.session.ask(.better)
         #expect(play.said.count == 2)
@@ -154,7 +166,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func findingItAloneIsPraised() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         play.session.takeBack()
         play.move("e4d5")
         await play.remark(1)
@@ -164,7 +176,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func better2_anotherGoodMoveIsNoSecondChoice() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         play.session.ask(.better)
         play.session.takeBack()
         play.move("b1c3")
@@ -175,7 +187,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func better3_anotherMistakeIsANewMessage() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         play.session.takeBack()
         await play.blunder("g2g4")
         #expect(play.session.talk?.isOpen == false)
@@ -186,7 +198,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func better4_showsWhatWasMeantWhenPunished() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         play.session.closeTalk()
         #expect(play.session.remark == nil)
         await play.reply("c8g4")
@@ -197,7 +209,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func replayingTheSameMoveCountsAsInsisting() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         play.session.takeBack()
         play.move("d1g4")
         await play.reply("c8g4")
@@ -217,7 +229,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
         setup.script["e2e4 d7d5 d1g4 \(reply)"] = [line(.centipawns(0), "a2a3 d5e4")]
         let play = try Play(setup)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         play.session.closeTalk()
         await play.reply(reply)
         await play.remark(1)
@@ -250,7 +262,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func better7_twoPlayersGetAConfirmationWithoutAPlan() async throws {
         let play = try Play(backRank, isTwoPlayer: true)
         await play.blunder("e2b5")
-        play.session.openTalk()
+        await play.open()
         #expect(play.questions == ["Was wäre besser?"])
         play.session.ask(.better)
         await play.settle()
@@ -267,12 +279,12 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func better8_answersTheDoubtAndExplainsTheReply() async throws {
         let play = try Play(backRank)
         await play.blunder("e2b5")
-        play.session.openTalk()
+        await play.open()
         play.session.ask(.better)
         await eventually("Einwand") { !play.questions.isEmpty }
         #expect(play.questions == ["Und wenn er zurückschlägt?"], "Keine andere Frage steht kurz davor da")
         play.session.ask(.objection)
-        #expect(play.said.last == "Deine Dame ist dann weg. Dafür kannst du mit deinem Turm den Turm auf e8 schlagen.\n\nDas ist matt.")
+        #expect(play.said.last == "Schlägt dein Gegner die Dame mit dem Turm, setzt du mit deinem Turm auf e8 matt.")
         #expect(play.session.talk?.turns.last?.question?.text == "Und wenn er zurückschlägt?")
         // Auf dem Brett steht, wovon die Antwort handelt.
         #expect(play.session.coachBoard?.placement[Square("e8")!] == Piece(.black, .rook))
@@ -293,7 +305,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func better8_pointsAtTheMateAfterTheCapture() async throws {
         let play = try Play(backRank)
         await play.blunder("e2b5")
-        play.session.openTalk()
+        await play.open()
         play.session.ask(.better)
         await eventually("Einwand") { !play.questions.isEmpty }
         play.session.takeBack()
@@ -303,12 +315,36 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
         #expect(play.remarks.last == "Er hat zurückgeschlagen. Jetzt kannst du matt setzen.")
     }
 
+    // MARK: - Tipp
+
+    /// Der Zug sieht nach Damenverlust aus: Auch nach einem Tipp darf man daran zweifeln.
+    @Test func aHintAnswersTheDoubt() async throws {
+        let play = try Play(backRank)
+        await play.hint()
+        #expect(play.said.last?.hasPrefix("Schlag mit der Dame den Turm auf e8.") == true)
+        #expect(play.questions == ["Und wenn er zurückschlägt?"])
+        #expect(!play.session.canRequestHint)
+        play.session.ask(.objection)
+        #expect(play.said.last == "Schlägt dein Gegner die Dame mit dem Turm, setzt du mit deinem Turm auf e8 matt.")
+        #expect(play.questions.isEmpty)
+        #expect(play.session.coachBoard?.placement[Square("e8")!] == Piece(.black, .rook))
+        #expect(play.session.talk?.solution == ChessMove(uci: "e2e8"), "Am Brett leuchtet weiter der empfohlene Zug")
+        play.session.closeTalk()
+        #expect(play.session.talk == nil)
+    }
+
+    @Test func aSharedHintKeepsThePlanSecret() async throws {
+        let play = try Play(backRank, isTwoPlayer: true)
+        await play.hint()
+        #expect(play.questions.isEmpty)
+    }
+
     // MARK: - Ränder
 
     @Test func aHintInBetweenEndsTheConversation() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         play.session.takeBack()
         play.session.requestHint()
         await eventually("Tipp") { play.session.talk?.messages.isEmpty == false }
@@ -323,7 +359,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
         let play = try Play(queen, nudgePatience: .milliseconds(20))
         await play.blunder("g2g4")
         await play.reply("d5e4")
-        play.session.openTalk()
+        await play.open()
         #expect(play.questions == ["Was wäre besser?"])
         play.session.closeTalk()
         await play.settle()
@@ -333,7 +369,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     @Test func remarksAreReadAloud() async throws {
         let play = try Play(queen)
         await play.blunder("d1g4")
-        play.session.openTalk()
+        await play.open()
         play.session.takeBack()
         play.move("e4d5")
         await play.remark(1)
@@ -371,15 +407,15 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
         #expect(play.session.talk?.outage == .offline)
     }
 
-    /// Höchstens 2 Sekunden, auch wenn das Modell nie antwortet.
+    /// Höchstens 3 Sekunden, auch wenn das Modell nie antwortet.
     @Test func aSlowWriterIsNotAwaited() async throws {
         let play = try Play(queen, writer: Writer(delay: .seconds(60)))
         await play.blunder("d1g4")
         let start = ContinuousClock.now
         play.session.openTalk()
-        try await Task.sleep(for: .milliseconds(1900))
+        try await Task.sleep(for: .milliseconds(2900))
         await eventually("Text") { !play.said.isEmpty }
-        #expect(ContinuousClock.now - start < .milliseconds(3500))
+        #expect(ContinuousClock.now - start < .milliseconds(4500))
         #expect(play.questions == ["Was wäre besser?"])
     }
 }

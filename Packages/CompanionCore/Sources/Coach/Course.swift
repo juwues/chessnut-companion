@@ -89,17 +89,20 @@ struct Trade: Equatable {
 
     func gained(_ kind: PieceKind) -> Bool { won[kind, default: 0] > 0 }
 
+    /// Genau diese eine Figur und sonst nichts.
+    func isOnly(_ kind: PieceKind) -> Bool { won.filter { $0.value > 0 } == [kind: 1] && !lost.contains { $0.value > 0 } }
+
     var value: Int { Self.value(won) - Self.value(lost) }
-    /// „eine Dame und zwei Bauern“, `nil`, wenn nichts übrig bleibt.
-    var wonText: String? { Self.text(won) }
-    var lostText: String? { Self.text(lost) }
+    /// „die Dame und zwei Bauern“, `nil`, wenn nichts übrig bleibt. `queen`: Dame gibt es nur eine, da klingt „eine“ falsch.
+    func wonText(queen: String = "die Dame") -> String? { Self.text(won, queen) }
+    func lostText(queen: String = "deine Dame") -> String? { Self.text(lost, queen) }
 
     private static func value(_ pieces: [PieceKind: Int]) -> Int { pieces.reduce(0) { $0 + Motif.value($1.key) * $1.value } }
 
-    private static func text(_ pieces: [PieceKind: Int]) -> String? {
+    private static func text(_ pieces: [PieceKind: Int], _ queen: String) -> String? {
         let parts = [PieceKind.queen, .rook, .bishop, .knight, .pawn].compactMap { kind -> String? in
             let count = pieces[kind, default: 0]
-            return count == 0 ? nil : German.some(count, kind)
+            return count == 0 ? nil : count == 1 && kind == .queen ? queen : German.some(count, kind)
         }
         return parts.isEmpty ? nil : German.list(parts)
     }
@@ -170,11 +173,11 @@ struct StepPhrase {
     }
 
     /// „schlägst du mit der Dame den Läufer auf e6“, nach „Dann …“ oder einem Nebensatz. `again`: Der Gegner war im Satz davor schon genannt.
-    /// `isLast`: Der Satz endet hier, neue Angriffe danach spielen keine Rolle mehr.
-    func clause(again: Bool = false, adverb: String = "", isLast: Bool = false) -> String {
+    /// `isLast`: Der Satz endet hier, neue Angriffe danach spielen keine Rolle mehr. `isPlain`: nur der Zug, auch ohne Schach.
+    func clause(again: Bool = false, adverb: String = "", isLast: Bool = false, isPlain: Bool = false) -> String {
         let subject = isMine ? "du" : again ? "er" : "dein Gegner"
         let first = [core.verb.finite(isMine), subject, adverb, core.object].filter { !$0.isEmpty }.joined(separator: " ") + core.verb.particle
-        return first + ((isLast && extra?.verb == .attack ? nil : extra).map { " und \($0.verb.finite(isMine)) \($0.object)\($0.verb.particle)" } ?? "")
+        return first + ((isPlain || isLast && extra?.verb == .attack ? nil : extra).map { " und \($0.verb.finite(isMine)) \($0.object)\($0.verb.particle)" } ?? "")
     }
 
     /// Figuren, die der Zug neu angreift und die dadurch wirklich in Gefahr sind. Ohne König und Bauern.

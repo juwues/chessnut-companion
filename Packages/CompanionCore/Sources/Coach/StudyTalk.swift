@@ -9,23 +9,23 @@ extension LocalCoach {
     // MARK: - Schwacher Zug
 
     public static func mistake(_ facts: MoveFacts, study: Study) -> MistakeTalk {
-        guard let facts = MoveFacts(before: facts.before, move: facts.move, scoreBefore: study.bestScore, scoreAfter: facts.scoreAfter,
-                                    best: study.best, reply: study.reply, judgement: facts.judgement) else { return mistake(facts) }
+        let facts = facts.checked(by: study)
         let voice = Voice(isPlayer: true), found = problem(facts, voice), cause = cause(facts, found)
         var annotation = found.annotation
         if annotation == .none, cause.isThreat, let threat = facts.reply.first { annotation = arrow(threat, .bad) }
         return MistakeTalk(teaser: found.teaser, problem: CoachMessage(text: cause.text, annotation: annotation),
                            better: better(facts, study, cause), isConcrete: cause.kind != .general,
-                           objection: facts.best.first == facts.move ? nil : objection(study, in: facts.before))
+                           objection: facts.best.first == facts.move ? nil : objection(study, in: facts.before),
+                           leavesWayOpen: cause.text == found.text && leavesWayOpen(facts))
     }
 
-    private enum CauseKind { case mate, loss, missed, tempo, general }
+    private enum CauseKind { case mate, loss, missed, wrongTaker, tempo, general }
 
     private struct Cause {
         var kind: CauseKind
         var text: String
         /// Der Gegner hat jetzt etwas Gutes, statt dass man selbst etwas ausgelassen hat.
-        var isThreat: Bool { kind == .mate || kind == .loss || kind == .tempo }
+        var isThreat: Bool { kind != .missed && kind != .general }
     }
 
     private static func cause(_ facts: MoveFacts, _ found: Problem) -> Cause {
@@ -33,7 +33,10 @@ extension LocalCoach {
         let reply = Course(facts.reply, in: facts.after, for: me.opposite)
         let start = Motif.balance(me, facts.before.placement)
         let best = Course(facts.best, in: facts.before, for: me)
-        let chance = best.settled(above: start).flatMap { $0 <= 6 ? best.prize(upTo: $0) : nil }
+        let prize = best.settled(above: start).flatMap { $0 <= 6 ? best.prize(upTo: $0) : nil }
+        // Genau dort hat der Spieler geschlagen: Ausgelassen hat er nichts, höchstens die falsche Figur genommen.
+        let isTaken = prize?.step.move.to == facts.move.to && facts.before.placement[facts.move.to] != nil
+        let chance = isTaken ? nil : prize
         let loses = reply.settled(above: -start).flatMap { $0 <= 6 ? reply.prize(upTo: $0) : nil }
         func missed(_ kind: PieceKind, on square: Square) -> Cause {
             Cause(kind: .missed, text: "Du hast eine Chance ausgelassen: \(German.capitalized(German.the(kind, .nominative))) auf \(square) war zu haben.")
@@ -43,6 +46,11 @@ extension LocalCoach {
         if found.lapse != .allowsMate, found.lapse != .missesMate, let chance, let kind = chance.step.victim,
            Motif.value(kind) >= 3, gained >= lost || chance.index == 0 && Motif.value(kind) >= Motif.value(loses?.step.victim ?? .pawn) {
             return missed(kind, on: chance.step.move.to)
+        }
+        if isTaken, prize?.index == 0, let kind = prize?.step.victim, found.lapse != .allowsMate {
+            let threat = reply.steps.first.flatMap { $0.isCheck || $0.victim != nil || !StepPhrase.targets(of: $0).isEmpty ? StepPhrase($0, reader: me) : nil }
+            return Cause(kind: .wrongTaker, text: [wrongTaker(of: kind, facts, Voice(isPlayer: true)), threat.map { "Jetzt kann dein Gegner \($0.infinitive)." }]
+                .compactMap(\.self).joined(separator: " "))
         }
         switch found.lapse {
         case .allowsMate:
@@ -63,7 +71,7 @@ extension LocalCoach {
         if case .losesPiece = found.lapse { return Cause(kind: .loss, text: found.text) }
 
         if let chance, let kind = chance.step.victim { return missed(kind, on: chance.step.move.to) }
-        if case .wins(let kind, let square, _) = Motif.find(facts.best, score: facts.scoreBefore, in: facts.before) { return missed(kind, on: square) }
+        if case .wins(let kind, let square, _) = Motif.find(facts.best, score: facts.scoreBefore, in: facts.before), square != facts.move.to { return missed(kind, on: square) }
         // Droht dasselbe auch nach dem besseren Zug, erklärt es den Unterschied nicht.
         if let first = reply.steps.first, let phrase = StepPhrase(first, reader: me), let better = best.steps.first {
             let targets = StepPhrase.targets(of: first).map(\.square)
@@ -106,7 +114,15 @@ extension LocalCoach {
         let middle = index == 4 ? reply.steps[2] : nil
         let isTelling = middle.map { $0.isCheck || $0.victim != nil || !StepPhrase.targets(of: $0).isEmpty } ?? false
         if let middle, isTelling, let phrase = StepPhrase(middle, reader: me) { sentences.append("Dann \(phrase.clause(again: true)).") }
-        if index > 0 { sentences.append("\(index == 2 || isTelling ? "Danach" : "Wenig später") \(last.clause(again: true, isLast: true)).") }
+        if index > 1 {
+            // Holt er sich, was gerade selbst geschlagen hat, wäre „danach schlägt er deine Dame auf e1“ ohne den eigenen Zug ein Rätsel.
+            let mine = reply.steps[index - 1], isLured = mine.move.to == reply.steps[index].move.to && mine.victim != nil
+            if isLured, let own = StepPhrase(mine, reader: me) {
+                sentences.append("\(German.capitalized(own.clause(isPlain: true))), schlägt er mit \(German.the(reply.steps[index].piece, .dative)) \(German.own("dein", mine.piece, .accusative)).")
+            } else {
+                sentences.append("\(index == 2 || isTelling ? "Danach" : "Wenig später") \(last.clause(again: true, isLast: true)).")
+            }
+        }
         // Schlägt unterwegs auch der Spieler, sagt erst die Bilanz, was es kostet.
         let stop = reply.steps.indices.first { $0 > index && reply.steps[$0].isQuiet || $0 == end }
         guard let end = stop ?? end, var trade = reply.trade(upTo: end) else { return sentences.joined(separator: " ") }
@@ -114,8 +130,8 @@ extension LocalCoach {
         if let move = try? played.play(facts.move), move.isCapture { trade.lose(facts.before.placement[facts.move.to]?.kind ?? .pawn) }
         // Nur die eben genannte Figur ist weg: Das steht schon da. Nach eigenen Schlagzügen dazwischen ist es nicht mehr offensichtlich.
         let answered = reply.steps[...end].contains { $0.side == me && $0.victim != nil }
-        if trade.value > 0, let won = trade.wonText, answered || trade.lostText != nil || won != German.some(1, reply.steps[index].victim ?? .king) {
-            sentences.append(trade.lostText.map { "Unterm Strich gibst du \(won) für \($0)." } ?? "Unterm Strich verlierst du \(won).")
+        if trade.value > 0, let won = trade.wonText(queen: "deine Dame"), answered || trade.lostText() != nil || !trade.isOnly(reply.steps[index].victim ?? .king) {
+            sentences.append(trade.lostText(queen: "die Dame").map { "Unterm Strich gibst du \(won) für \($0)." } ?? "Unterm Strich verlierst du \(won).")
         }
         return sentences.joined(separator: " ")
     }
@@ -133,22 +149,33 @@ extension LocalCoach {
         let cure = cause.isThreat ? cure(facts, best) : nil
         var reasons = [cure].compactMap { $0 }
         if best == course.steps.first?.move, course.steps.first?.isMate == true { reasons.append("Damit hättest du sofort matt gesetzt.") }
-        else if cause.kind == .missed || cause.isThreat { reasons += gain(course, start: start) }
+        else if cause.kind != .general, cause.kind != .wrongTaker { reasons += gain(course, start: start) }
         let advantages = Purpose.advantages(facts, voice).filter { !repeats($0, cause, isCured: cure != nil, isCapture: isCapture) }
+        var previous: Purpose.Kind?
         for kind in advantages.filter(Purpose.isStrong) where reasons.count < 2 {
-            reasons.append(Purpose.missed(kind, voice, variant: variant, isSecond: !reasons.isEmpty))
+            reasons.append(Purpose.missed(kind, voice, variant: variant, after: previous, isSecond: !reasons.isEmpty))
+            previous = kind
         }
         let next = facts.best.dropFirst().first.map { Study.Answer(move: $0, line: Array(facts.best.dropFirst(2)), score: study.bestScore) }
         if case .mate = facts.scoreBefore, reasons.isEmpty, let next, let text = answerText(next, best, facts) { reasons.append(text) }
         if reasons.isEmpty, let cover = cover(facts, best) { reasons.append(cover) }
-        if reasons.isEmpty, let answer = [study.retry, next].compactMap({ $0 }).lazy.compactMap({ answerText($0, best, facts) }).first { reasons.append(answer) }
-        if reasons.isEmpty { reasons = advantages.prefix(1).map { Purpose.missed($0, voice, variant: variant) } }
+        if reasons.isEmpty, let answer = [plausible(study.retry, cause, facts, best), next].compactMap({ $0 }).lazy.compactMap({ answerText($0, best, facts) }).first { reasons.append(answer) }
+        if reasons.isEmpty { reasons = advantages.filter { $0 != .check }.prefix(1).map { Purpose.missed($0, voice, variant: variant) } }
         // „Damit … Damit …“ klingt nach Aufzählung.
         if reasons.count > 1, reasons[0].hasPrefix("Damit") || reasons[0].hasPrefix("Dort") || reasons[0].hasPrefix("So "), reasons[1].hasPrefix("Damit ") {
             reasons[1] = "Außerdem" + reasons[1].dropFirst("Damit".count)
         }
         let text = reasons.isEmpty ? chances(facts) : reasons.prefix(2).joined(separator: " ")
         return CoachMessage(text: CoachText.join([statement, text]), annotation: arrow(best, .good))
+    }
+
+    /// Die Drohung aus der Ursache, wenn der Gegner sie nach dem besseren Zug noch einmal versucht. Ein Zug, von dem nie die Rede war
+    /// oder der jetzt nichts mehr schlägt, belegt nichts: So spielt niemand.
+    private static func plausible(_ retry: Study.Answer?, _ cause: Cause, _ facts: MoveFacts, _ best: ChessMove) -> Study.Answer? {
+        var next = facts.before
+        guard cause.isThreat, let retry, (try? next.play(best)) != nil, facts.after.placement[retry.move.to]?.kind == next.placement[retry.move.to]?.kind
+        else { return nil }
+        return retry
     }
 
     /// Was schon in der Ursache, in der Abhilfe oder im Zug selbst steckt, ist kein weiterer Grund.
@@ -191,6 +218,11 @@ extension LocalCoach {
             guard (try? other.play(best)) != nil, !other.legalMoves.contains(threat) else { return nil }
             return "Dann hätte \(German.the(kind, .nominative)) nicht nach \(threat.to) gekonnt."
         }
+        if let reply = Course(facts.reply, in: facts.after, for: facts.side).steps.first, reply.isCheck, reply.victim == nil {
+            var other = facts.before
+            guard (try? other.play(best)) != nil, (try? other.play(reply.move))?.isCheck != true else { return nil }
+            return "Dann hätte dir \(German.the(reply.piece, .nominative)) auf \(reply.move.to) kein Schach geben können."
+        }
         guard let threat = facts.reply.first, let victim = facts.after.placement[threat.to], victim.side == facts.side,
               let played = try? next.play(best), let mover = facts.before.placement[best.from] else { return nil }
         let before = facts.before.placement, board = next.placement
@@ -224,7 +256,7 @@ extension LocalCoach {
         else { return nil }
         // Nur eine Antwort, die erkennbar auf den Zug des Gegners eingeht, erklärt etwas.
         let step = course.steps[2], attacked = StepPhrase.targets(of: course.steps[1]).map(\.square)
-        guard step.victim != nil || step.isCheck || course.steps[1].isCheck || attacked.contains(step.move.from) else { return nil }
+        guard step.victim != nil || course.steps[1].isCheck || attacked.contains(step.move.from) else { return nil }
         return "\(German.capitalized(threat.clause(adverb: "dann"))), \(answer.clause())."
     }
 
@@ -232,14 +264,19 @@ extension LocalCoach {
     private static func gain(_ course: Course, start: Int) -> [String] {
         guard let end = course.settled(above: start), end <= 6, let (index, prize) = course.prize(upTo: end) else { return [] }
         var result: [String] = []
-        if index > 0, let option = MovePhrase(prize.move, in: prize.before) {
+        if index == 2, let first = course.steps.first, !Purpose.allows(prize.move, taking: prize.victim, in: first.after) {
+            // Möglich macht ihn erst die Antwort des Gegners, also gehört sie dazu.
+            if let reply = StepPhrase(course.steps[1], reader: course.side), let answer = StepPhrase(prize, reader: course.side) {
+                result.append("\(German.capitalized(reply.clause(adverb: "dann", isLast: true))), \(answer.clause(isLast: true)).")
+            }
+        } else if index > 0, let option = MovePhrase(prize.move, in: prize.before) {
             result.append("\(index == 2 ? "Danach" : "Wenig später") hättest du \(option.infinitive) können.")
         }
         let stand = course.finalBalance ?? course.steps[end].balance
         if start < 0 {
             result.append(stand >= 0 ? "Damit hättest du deinen Rückstand an Figuren aufgeholt." : "Damit wäre dein Rückstand an Figuren kleiner geworden.")
-        } else if start == 0, let trade = course.trade(upTo: end), trade.value > 0, let won = trade.wonText {
-            result.append(trade.lostText.map { "Unterm Strich hättest du \(won) für \($0) bekommen." } ?? "Damit hättest du \(won) mehr gehabt als dein Gegner.")
+        } else if start == 0, let trade = course.trade(upTo: end), trade.value > 0, let won = trade.wonText(queen: "eine Dame") {
+            result.append(trade.lostText().map { "Unterm Strich hättest du \(won) für \($0) bekommen." } ?? "Damit hättest du \(won) mehr gehabt als dein Gegner.")
         } else if start > 0 {
             result.append("Damit hättest du deinen Vorsprung an Figuren ausgebaut.")
         }
@@ -250,19 +287,18 @@ extension LocalCoach {
 
     public static func hints(for game: ChessGame, evaluation: PositionEvaluation, study: Study)
         -> (set: HintSet, isConcrete: Bool, objection: CoachMessage?) {
-        var checked = evaluation
-        if study.best.first?.uci != evaluation.best?.pv.first {
-            checked.lines.insert(EngineLine(score: study.bestScore, pv: study.best.map(\.uci), depth: 0), at: 0)
-        }
-        var found = hints(for: game, evaluation: checked)
+        let objection = objection(study, in: game)
+        var found = hints(for: game, evaluation: study.checked(evaluation))
         let me = game.sideToMove, start = Motif.balance(me, game.placement), course = Course(study.best, in: game, for: me)
         // Wo sonst nur „So stehst du am besten“ stünde, belegt die Variante oft einen kleinen Gewinn.
         if found.set.solution.text.hasSuffix(plainReason), let end = course.settled(above: start), end <= 6,
-           let trade = course.trade(upTo: end), trade.value > 0, let won = trade.wonText {
-            let gain = trade.lostText.map { "Unterm Strich bekommst du \(won) für \($0)." } ?? "Damit gewinnst du \(won)."
+           let trade = course.trade(upTo: end), trade.value > 0, let won = trade.wonText() {
+            let gain = trade.lostText().map { "Unterm Strich bekommst du \(won) für \($0)." } ?? "Damit gewinnst du \(won)."
             found.set.solution.text = found.set.solution.text.dropLast(plainReason.count) + gain
+        } else if found.set.solution.text.hasSuffix(plainReason), objection != nil, let best = study.best.first, let kind = game.placement[best.from]?.kind {
+            found.set.solution.text = found.set.solution.text.dropLast(plainReason.count) + "Dort ist \(German.pronoun(kind, .nominative)) nur scheinbar in Gefahr."
         }
-        return (found.set, found.isConcrete, objection(study, in: game))
+        return (found.set, found.isConcrete, objection)
     }
 
     // MARK: - Einwand
@@ -299,7 +335,7 @@ extension LocalCoach {
     }
 
     private static func summary(_ trade: Trade) -> String? {
-        switch (trade.wonText, trade.lostText) {
+        switch (trade.wonText(), trade.lostText()) {
         case (let won?, let lost?): trade.value > 0 ? "Unterm Strich bekommst du \(won) für \(lost)." : "Unterm Strich tauschst du \(lost) gegen \(won)."
         case (let won?, nil): "Unterm Strich gewinnst du \(won)."
         case (nil, nil): "Unterm Strich verlierst du nichts."
@@ -314,5 +350,12 @@ extension LocalCoach {
         case 40...: "Damit steht es etwa ausgeglichen."
         default: "Alles andere wäre noch schlechter für dich."
         }
+    }
+}
+
+extension MoveFacts {
+    /// Mit dem, was die Nachrechnung ergeben hat.
+    func checked(by study: Study) -> MoveFacts {
+        MoveFacts(before: before, move: move, scoreBefore: study.bestScore, scoreAfter: scoreAfter, best: study.best, reply: study.reply, judgement: judgement) ?? self
     }
 }

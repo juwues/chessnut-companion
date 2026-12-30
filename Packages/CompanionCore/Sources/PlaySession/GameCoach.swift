@@ -10,8 +10,7 @@ import Observation
 @MainActor @Observable
 final class GameCoach {
     struct Mistake {
-        let facts: MoveFacts
-        let talk: LocalCoach.MistakeTalk
+        let situation: TalkSituation
         /// Stellung vor dem Zug. Nur dorthin zurückgenommen, geht das Gespräch weiter.
         let before: EnginePosition
     }
@@ -24,12 +23,11 @@ final class GameCoach {
         /// Halbzüge der Partie nach dem Zug, um den es zuletzt ging.
         var ply: Int
         var stage = Stage.unopened
-        var script: ConversationScript
+        /// `nil`, bis nachgerechnet ist.
+        var script: ConversationScript?
         var memory: TalkMemory
         /// Was der Gegner aus dem Zug macht, steht schon da: Er hat geantwortet oder das Modell hat es erklärt.
         var knowsReply = false
-        /// Ob der bessere Zug das Schlagen aushält, rechnet die Engine noch.
-        var isDoubtOpen: Bool
     }
 
     private(set) var talk: CoachTalk? { didSet { if talk != oldValue { onAdvice?(talk?.solution) } } }
@@ -48,15 +46,15 @@ final class GameCoach {
     private let patience: Duration
     /// Schreibt das Gespräch anstelle von `LocalCoach`.
     private let writer: (any ConversationWriter)?
-    /// So lange wartet der Spieler nach dem Tippen höchstens auf den `writer`.
+    /// So lange wartet der Spieler nach dem Tippen höchstens auf die Nachrechnung und den `writer`.
     private let writerPatience: Duration
     @ObservationIgnored private var talking: Task<Void, Never>?
     @ObservationIgnored private var conversation: Conversation?
     @ObservationIgnored private var writing: Task<Void, Never>?
+    /// Antwort auf „Und wenn er zurückschlägt?“ nach einem Tipp.
+    @ObservationIgnored private var doubt: (question: CoachTalk.Question, answer: CoachAnswer)?
     /// Geht weiter, sobald die Texte da sind oder niemand mehr darauf warten will.
     @ObservationIgnored private var onWritten: (() -> Void)?
-    /// Dasselbe wie `writing`, solange ein `writer` schreibt, sonst nur die Suche zum Einwand.
-    @ObservationIgnored private var preparing: Task<Void, Never>?
     @ObservationIgnored private var concluding: Task<Void, Never>?
     @ObservationIgnored private var isRefining = false
     @ObservationIgnored private var knownOutage: CoachError?
@@ -70,7 +68,7 @@ final class GameCoach {
     private static let patientLimit = SearchLimit(moveTimeMilliseconds: 5000, nodes: GameReviewer.defaultLimit.nodes)
 
     init(analyzer: any PositionAnalyzer, model: (any ChessCoach)?, patience: Duration,
-         writer: (any ConversationWriter)? = nil, writerPatience: Duration = .seconds(2)) {
+         writer: (any ConversationWriter)? = nil, writerPatience: Duration = .seconds(3)) {
         self.analyzer = analyzer
         self.model = model
         self.patience = patience
@@ -80,7 +78,8 @@ final class GameCoach {
 
     // MARK: - Gespräch
 
-    func hint(for game: ChessGame, elo: Int) {
+    /// `isShared`: Zu zweit liest der Gegner mit.
+    func hint(for game: ChessGame, elo: Int, isShared: Bool) {
         end()
         // Mit dem Tipp beginnt etwas Neues, das alte Gespräch noch abzurunden würde nur stören.
         conversation = nil
@@ -97,10 +96,15 @@ final class GameCoach {
             self?.talk?.upcoming = [local.set.question, local.set.idea, local.set.solution]
             self?.talk?.reveal()
             if let self, let talk = self.talk { self.onHelp?(talk, game) }
-            guard !local.isConcrete, let model = self?.model else { return }
             self?.isRefining = true
+            let checked = await self?.refineHint(for: game, evaluation, isShared: isShared)
+            guard !Task.isCancelled else { return }
+            guard !(checked?.isConcrete ?? local.isConcrete), let model = self?.model else {
+                self?.finishRefining()
+                return
+            }
             do {
-                let refined = try await model.hints(following: local.set.question, for: game, evaluation: evaluation, player: side, playerElo: elo)
+                let refined = try await model.hints(following: local.set.question, for: game, evaluation: checked?.evaluation ?? evaluation, player: side, playerElo: elo)
                 guard !Task.isCancelled else { return }
                 self?.talk?.upcoming = [refined.idea, refined.solution]
             } catch {
@@ -111,14 +115,28 @@ final class GameCoach {
         }
     }
 
+    /// Rechnet nach, ob der Zug hält, und was wäre, wenn der Gegner die Figur schlägt.
+    private func refineHint(for game: ChessGame, _ evaluation: PositionEvaluation, isShared: Bool) async -> (evaluation: PositionEvaluation, isConcrete: Bool)? {
+        guard let study = await Study.of(evaluation, in: game, engine: analyzer), !Task.isCancelled else { return nil }
+        let found = LocalCoach.hints(for: game, evaluation: evaluation, study: study)
+        talk?.upcoming = [found.set.idea, found.set.solution]
+        if !isShared, let objection = found.objection, let move = study.move, let board = study.retaliated(in: game) {
+            doubt = (.init(kind: .objection, text: TalkQuestion.objection(to: move, in: game)), CoachAnswer(objection, on: board))
+        }
+        return (study.checked(evaluation), found.isConcrete)
+    }
+
+    /// Deckt die nächste Stufe des Tipps auf. Steht der Zug da, darf man an ihm zweifeln.
+    private func reveal() {
+        talk?.reveal()
+        if let doubt, let talk, talk.kind == .hint, talk.upcoming.isEmpty { self.talk?.questions = [doubt.question] }
+    }
+
     /// Klappt die nächste, meist schon vorgeladene Nachricht auf.
     func showNext() {
         guard let talk, talk.next != nil else { return }
         guard talk.kind == .hint else { return ask(.better) }
-        guard isRefining else {
-            self.talk?.reveal()
-            return
-        }
+        guard isRefining else { return reveal() }
         guard !talk.isWaiting else { return }
         self.talk?.isWaiting = true
         let request = talking
@@ -139,8 +157,12 @@ final class GameCoach {
         conversation?.stage = .talking
         whenWritten { [weak self] in
             guard let self, let conversation else { return }
-            say(conversation.script.problem, answering: nil)
-            if writer == nil, !conversation.mistake.talk.isConcrete, let model { explain(conversation.mistake.facts, by: model, elo: elo) }
+            // Dauert das Nachrechnen zu lange, gilt, was die Prüfung des Zugs ergeben hat.
+            let script = conversation.script ?? LocalCoach.script(for: conversation.memory.situation)
+            self.conversation?.script = script
+            say(script.problem, answering: nil)
+            let situation = conversation.memory.situation
+            if writer == nil, !situation.talk.isConcrete, let model { explain(situation.facts, by: model, elo: elo) }
         }
     }
 
@@ -166,6 +188,11 @@ final class GameCoach {
     /// Stellt eine der angebotenen Fragen.
     func ask(_ kind: TalkQuestion) {
         guard let talk, talk.asking == nil, let question = talk.questions.first(where: { $0.kind == kind }) else { return }
+        if let doubt, talk.kind == .hint {
+            self.talk?.questions = []
+            self.talk?.turns.append(.init(question: question, message: doubt.answer.message, placement: doubt.answer.placement))
+            return
+        }
         // Eine noch ausstehende Erklärung des Zugs käme jetzt zu spät.
         talking?.cancel()
         self.talk?.asking = question
@@ -189,53 +216,44 @@ final class GameCoach {
     /// `nil`, wenn die Frage nicht passt oder die Antwort nichts Neues sagt.
     private func answer(to question: TalkQuestion) -> CoachAnswer? {
         guard let conversation, conversation.memory.situation.allows(question, knowsReply: conversation.knowsReply) else { return nil }
-        return conversation.script.answers[question]?.adding(to: conversation.memory.said)
+        return conversation.script?.answers[question]?.adding(to: conversation.memory.said)
     }
 
     private func offerQuestions() {
         guard let conversation, let talk, talk.kind == .mistake, talk.isOpen, !talk.turns.isEmpty, talk.asking == nil else { return }
         let last = conversation.memory.asked.last
-        // Sonst stünde kurz eine Frage da, die gleich einer anderen weicht.
-        if last == .better, conversation.isDoubtOpen { return }
         let open = TalkQuestion.following(last).filter { answer(to: $0) != nil }
         // Nach dem besseren Zug kommt nur eine Frage in Betracht: Der Einwand geht dem Ausblick vor.
         self.talk?.questions = open.prefix(last == nil ? 2 : 1).map { .init(kind: $0, text: conversation.memory.situation.text(of: $0, after: last)) }
     }
 
-    // MARK: - Texte vom Modell
+    // MARK: - Texte vorbereiten
 
-    /// Rechnet den Einwand durch und lässt das Gespräch schreiben, während der Spieler die Meldung liest.
+    /// Rechnet nach und lässt das Gespräch schreiben, während der Spieler die Meldung liest.
     private func write() {
-        guard let situation = conversation?.memory.situation else { return }
-        let isWritten = writer != nil
-        let objection = Task { [weak self] in await self?.objection(for: situation) }
-        let request = Task { [weak self, writer] in
-            var situation = situation
-            situation.objection = await objection.value
+        guard let first = conversation?.memory.situation else { return }
+        writing = Task { [weak self, writer, analyzer] in
+            let (situation, local) = await Self.study(first, engine: analyzer)
             guard !Task.isCancelled else { return }
             self?.conversation?.memory.situation = situation
-            self?.conversation?.script = LocalCoach.script(for: situation)
-            self?.conversation?.isDoubtOpen = false
-            guard let writer else {
-                self?.offerQuestions()
-                return
-            }
+            self?.conversation?.script = local
+            var script: ConversationScript?
             do {
-                let script = try await writer.script(for: situation)
-                if !Task.isCancelled { self?.finishWriting(script) }
+                script = try await writer?.script(for: situation)
             } catch {
-                guard !Task.isCancelled else { return }
-                self?.explainOutage(error)
-                self?.finishWriting(nil)
+                if !Task.isCancelled { self?.explainOutage(error) }
             }
+            if !Task.isCancelled { self?.finishWriting(script) }
         }
-        writing = isWritten ? request : nil
-        preparing = request
     }
 
-    private func objection(for situation: TalkSituation) async -> Objection? {
-        guard let (reply, after) = situation.naiveReply, let best = await evaluation(of: after)?.best else { return nil }
-        return Objection(reply: reply, after: after, score: best.score, line: best.pv.compactMap(ChessMove.init(uci:)))
+    // Abseits der Oberfläche: Für die Texte spielt der Coach etliche Varianten durch.
+
+    private nonisolated static func situation(_ facts: MoveFacts, isShared: Bool) async -> TalkSituation { TalkSituation(facts, isShared: isShared) }
+
+    private nonisolated static func study(_ first: TalkSituation, engine: any PositionAnalyzer) async -> (TalkSituation, ConversationScript) {
+        let situation = await TalkSituation(first.facts, isShared: first.isShared, study: Study.of(first.facts, engine: engine))
+        return (situation, LocalCoach.script(for: situation))
     }
 
     private func whenWritten(_ next: @escaping () -> Void) {
@@ -253,8 +271,8 @@ final class GameCoach {
         writing?.cancel()
         writing = nil
         if let script {
-            conversation?.script.problem = script.problem
-            conversation?.script.answers.merge(script.answers) { _, new in new }
+            conversation?.script?.problem = script.problem
+            conversation?.script?.answers.merge(script.answers) { _, new in new }
         }
         guard let next = onWritten else { return offerQuestions() }
         onWritten = nil
@@ -265,10 +283,11 @@ final class GameCoach {
 
     func end() {
         talking?.cancel()
-        preparing?.cancel()
+        writing?.cancel()
         concluding?.cancel()
         writing = nil
         onWritten = nil
+        doubt = nil
         isRefining = false
         talk = nil
         remark = nil
@@ -301,7 +320,7 @@ final class GameCoach {
     private func isBeforeMistake(_ game: ChessGame) -> Bool { conversation?.mistake.before == EnginePosition(game) }
 
     private func react(to facts: MoveFacts, in game: ChessGame) {
-        guard conversation?.stage == .retrying, let first = conversation?.mistake.facts else { return }
+        guard conversation?.stage == .retrying, let first = conversation?.mistake.situation.facts else { return }
         conversation?.ply = game.moves.count
         // Doch derselbe Zug: Der Spieler hat sich entschieden.
         guard facts.move != first.move else {
@@ -355,7 +374,7 @@ final class GameCoach {
 
     private func finishRefining() {
         isRefining = false
-        if talk?.isWaiting == true { talk?.reveal() }
+        if talk?.isWaiting == true { reveal() }
     }
 
     /// Einmal je Partie und Grund genügt, sonst stünde der Satz unter jedem Tipp.
@@ -376,10 +395,11 @@ final class GameCoach {
     func prepare(_ game: ChessGame) { Task { _ = await evaluation(of: game) } }
 
     /// Prüft den Zug zwischen beiden Stellungen. `nil`, wenn der Spieler ihn nicht überdenken muss; hat er davor zurückgenommen, reagiert der Coach darauf.
-    func check(from before: ChessGame, to after: ChessGame) async -> Mistake? {
+    /// `isShared`: Zu zweit liest der Gegner mit.
+    func check(from before: ChessGame, to after: ChessGame, isShared: Bool) async -> Mistake? {
         let isRetry = conversation?.stage == .retrying, isExcused = excused.contains(EnginePosition(after))
         guard isRetry || !isExcused, let facts = await assess(from: before, to: after), !Task.isCancelled else { return nil }
-        if !isExcused, facts.deservesNudge { return Mistake(facts: facts, talk: LocalCoach.mistake(facts), before: EnginePosition(before)) }
+        if !isExcused, facts.deservesNudge { return await Mistake(situation: Self.situation(facts, isShared: isShared), before: EnginePosition(before)) }
         react(to: facts, in: after)
         return nil
     }
@@ -398,13 +418,11 @@ final class GameCoach {
                          best: best.pv.compactMap(ChessMove.init(uci:)), reply: reply.compactMap(ChessMove.init(uci:)))
     }
 
-    /// Meldet sich zugeklappt zum letzten Zug von `game`. `isShared`: Zu zweit liest der Gegner mit.
-    func announce(_ found: Mistake, in game: ChessGame, isShared: Bool) {
+    /// Meldet sich zugeklappt zum letzten Zug von `game`.
+    func announce(_ found: Mistake, in game: ChessGame) {
         excused.insert(EnginePosition(game))
-        let situation = TalkSituation(found.facts, isShared: isShared)
-        conversation = Conversation(mistake: found, ply: game.moves.count, script: LocalCoach.script(for: situation), memory: TalkMemory(situation),
-                                    isDoubtOpen: situation.naiveReply != nil)
-        talk = CoachTalk(kind: .mistake, side: found.facts.side, ply: game.moves.count, teaser: found.talk.teaser, isOpen: false, isWaiting: false)
+        conversation = Conversation(mistake: found, ply: game.moves.count, memory: TalkMemory(found.situation))
+        talk = CoachTalk(kind: .mistake, side: found.situation.facts.side, ply: game.moves.count, teaser: found.situation.talk.teaser, isOpen: false, isWaiting: false)
         if let talk { onHelp?(talk, game) }
         write()
     }
@@ -413,8 +431,8 @@ final class GameCoach {
     /// ebenso, wenn sie nach der Suche nicht mehr gewünscht ist.
     func comment(from before: ChessGame, to after: ChessGame, isWanted: @escaping @MainActor () -> Bool) {
         talking = Task { [weak self] in
-            guard let mistake = await self?.check(from: before, to: after), !Task.isCancelled, isWanted() else { return }
-            self?.announce(mistake, in: after, isShared: true)
+            guard let mistake = await self?.check(from: before, to: after, isShared: true), !Task.isCancelled, isWanted() else { return }
+            self?.announce(mistake, in: after)
         }
     }
 

@@ -36,7 +36,7 @@ public struct CoachTalk: Equatable, Sendable {
     public internal(set) var isOpen: Bool
     public internal(set) var turns: [Turn] = []
     public var messages: [CoachMessage] { turns.map(\.message) }
-    /// Was jetzt zur Wahl steht, höchstens zwei. Nur beim Live-Coach.
+    /// Was jetzt zur Wahl steht, höchstens zwei. Nach einem Tipp nur der Zweifel an seinem Zug.
     public internal(set) var questions: [Question] = []
     /// Gestellt, aber noch nicht beantwortet.
     public internal(set) var asking: Question?
@@ -55,7 +55,7 @@ public struct CoachTalk: Equatable, Sendable {
 
     /// Der Zug aus der letzten Stufe eines Tipps, sobald sie zu lesen ist.
     var solution: ChessMove? {
-        guard kind == .hint, isOpen, !isWaiting, upcoming.isEmpty, let arrow = messages.last?.annotation.arrows.first else { return nil }
+        guard kind == .hint, isOpen, !isWaiting, upcoming.isEmpty, let arrow = turns.last(where: { $0.question == nil })?.message.annotation.arrows.first else { return nil }
         return ChessMove(from: arrow.from, to: arrow.to)
     }
 
