@@ -58,6 +58,7 @@ struct GalleryView: View {
                     HStack {
                         Button("Klein") {}.buttonStyle(.compact)
                         Button("Leise") {}.buttonStyle(.quiet)
+                        ForEach([nil, 0, 0.4] as [Double?], id: \.self) { DownloadButton(name: "Beispiel", progress: $0) {} cancel: {} }
                     }
                     Button {} label: { JessLabel("Jess fragen") }.buttonStyle(.primary).controlSize(.small)
                 }

@@ -441,7 +441,7 @@ struct GameView: View {
             }
         default:
             Button { isSearching.wrappedValue = true } label: {
-                Text("Zu physischem Brett wechseln")
+                Text("Zum Bluetooth-Schachbrett wechseln")
                 Text("und dort weiterspielen")
                 Image(.physicalBoard)
             }
@@ -554,7 +554,7 @@ struct GameView: View {
         if case .reconnecting = model.hub.state {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                Text("Physisches Brett getrennt, wird neu verbunden").font(.subheadline)
+                Text("Bluetooth-Schachbrett getrennt, wird neu verbunden").font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Beim Aufstellen steht dieser Weg schon in der Leiste unten.
                 if !session.isEnded, session.phase != .settingUp { Button("Ohne Brett weiter") { model.disconnectBoard() }.buttonStyle(.compact) }

@@ -32,7 +32,7 @@ struct BoardPositionSheet: View {
                         // Bei sehr großer Schrift stünde die Frage sonst unsichtbar unter dem Rand.
                         if typeSize.isAccessibilitySize { board(placement) }
                     } else {
-                        WindowMessage("Dein physisches Brett ist nicht verbunden", "Sobald es wieder da ist, siehst du hier deine Figuren.")
+                        WindowMessage("Dein Bluetooth-Schachbrett ist nicht verbunden", "Sobald es wieder da ist, siehst du hier deine Figuren.")
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -66,7 +66,7 @@ struct BoardPositionSheet: View {
                 .boardFrame()
                 .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.55, 360) }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Stellung auf deinem physischen Brett, \(bottom.title) unten")
+                .accessibilityLabel("Stellung auf deinem Bluetooth-Schachbrett, \(bottom.title) unten")
             if placement.couldBeTurned {
                 VStack(spacing: 4) {
                     Text("Bei so wenigen Bauern ist nicht sicher, von welcher Seite Weiß spielt.")

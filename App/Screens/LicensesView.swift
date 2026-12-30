@@ -36,6 +36,11 @@ struct LicensesView: View {
             Section {
                 ForEach(Self.parts) { row($0) }
             } header: { SettingsHeader("Verwendete Software") }
+            Section {
+                SettingsNote("Namen und Logos von Lichess und Chess.com gehören den Plattformen. In der App zeigen sie nur, welche Plattform gemeint ist. Das Bluetooth-Zeichen ist eine Marke der Bluetooth SIG, Inc. und zeigt, worüber sich dein Brett verbindet. Nichts davon fällt unter die Lizenz dieser App.")
+                    .font(.subheadline)
+                    .listRowBackground(Color.surface)
+            } header: { SettingsHeader("Marken") }
         }
         .scrollContentBackground(.hidden)
         .screen()

@@ -36,7 +36,7 @@ public struct SoundMoment: Equatable, Sendable {
 }
 
 extension GameSession {
-    /// `isAtBoard`: Am physischen Brett klingt die echte Figur.
+    /// `isAtBoard`: Am Bluetooth-Schachbrett klingt die echte Figur.
     /// `readsMoves`: Ein angesagter Zug braucht keinen Klang dazu.
     public func soundMoment(isAtBoard: Bool, readsMoves: Bool) -> SoundMoment {
         let move = game.lastMove.flatMap { last in
