@@ -4,6 +4,7 @@ import XCTest
 
 /// Nur zum Messen auf diesem Branch: schneidet aus einem Film jede Bewegung der Kopfleiste als Bogen aus Einzelbildern.
 /// Pfad über die Umgebung: TEST_RUNNER_FILM=/voller/pfad/film.mp4
+@MainActor
 final class FilmFramesTests: XCTestCase {
     func testFrames() async throws {
         let path = try XCTUnwrap(ProcessInfo.processInfo.environment["FILM"])
@@ -17,7 +18,7 @@ final class FilmFramesTests: XCTestCase {
         var previous: [UInt8]?, run: [(Double, CGImage)] = [], still = 0, count = 0
         for step in 0..<Int(seconds * 30) {
             let time = Double(step) / 30
-            guard let frame = try? await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image,
+            guard let frame = try? generator.copyCGImage(at: CMTime(seconds: time, preferredTimescale: 600), actualTime: nil),
                   let strip = frame.cropping(to: CGRect(x: 0, y: 0, width: frame.width, height: 150)) else { continue }
             let pixels = gray(strip)
             defer { previous = pixels }
@@ -52,7 +53,7 @@ final class FilmFramesTests: XCTestCase {
             for (index, frame) in frames.enumerated() {
                 let origin = CGPoint(x: 380 * CGFloat(index % 3), y: 172 * CGFloat(index / 3))
                 UIImage(cgImage: frame.1).draw(at: CGPoint(x: origin.x, y: origin.y + 20))
-                String(format: "%.2f s", frame.0).draw(at: origin, withAttributes: [.font: UIFont.boldSystemFont(ofSize: 15), .foregroundColor: UIColor.white])
+                (String(format: "%.2f s", frame.0) as NSString).draw(at: origin, withAttributes: [.font: UIFont.boldSystemFont(ofSize: 15), .foregroundColor: UIColor.white])
             }
         }
         let attachment = XCTAttachment(image: sheet)
