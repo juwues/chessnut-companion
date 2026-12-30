@@ -1,0 +1,29 @@
+name: Icon-Vorschau
+# Rendert Entwürfe des App-Icons mit Apples Glanz, siehe scripts/app-icon.py. Läuft nur, wenn ein Zweig icon-entwurf/ ändert.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["icon-entwurf/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Rendern
+    # Nur Intel: Dort ist meist sofort ein Rechner frei, auf macos-26 wartet man oft lange.
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/app-icon.py rendern bilder
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icon-bilder
+          path: bilder
+          retention-days: 14
