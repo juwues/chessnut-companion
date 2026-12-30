@@ -13,6 +13,7 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
     func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
         let moves = position.moves.joined(separator: " ")
         asked.append((moves, multiPV))
+        if let lines = changed[moves] { return PositionEvaluation(lines: Array(lines.prefix(multiPV))) }
         let lines: [EngineLine] = switch moves {
         case "": [line(30, "e2e4 e7e5"), line(25, "d2d4"), line(20, "g1f3")]
         case "f2f3 e7e5": [line(-60, "b1c3 g8f6 e2e4"), line(-70, "e2e4 g8f6"), line(-80, "d2d3")]
@@ -25,6 +26,9 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
     }
 
     func forget() { asked = [] }
+    /// Ab jetzt geht die Suche dort anders aus.
+    func change(_ moves: String, to lines: [(Int, String)]) { changed[moves] = lines.map { line($0.0, $0.1) } }
+    private var changed: [String: [EngineLine]] = [:]
     private nonisolated func line(_ score: Int, _ pv: String) -> EngineLine { EngineLine(score: .centipawns(score), pv: pv.split(separator: " ").map(String.init), depth: 9) }
 }
 
@@ -78,7 +82,7 @@ private struct Crowd: HumanMovePredictor {
     @Test func triesAnotherMoveAndReturns() async throws {
         let (explorer, session) = try await explorer(at: 3)
         await explorer.look()
-        explorer.show(explorer.candidates[0])
+        explorer.show(move("b1c3"))
         #expect(explorer.isOffGame && explorer.score?.text == "−0,6")
         #expect(explorer.place.ply == 3 && explorer.place.showing == .line([move("b1c3")]))
         #expect(session.position(at: explorer.place.ply, explorer.place.showing).fen == explorer.position.fen)
@@ -114,6 +118,78 @@ private struct Crowd: HumanMovePredictor {
         explorer.play(move("g2g4"))
         #expect(!explorer.isOffGame && session.ply == 3)
         #expect(explorer.line.moves.map(\.san) == ["Qh4#"] && explorer.line.current == nil)
+    }
+
+    /// Drei Kacheln: der beste, der gespielte und der häufigste Zug. Sie wechseln nicht, während man einen davon verfolgt.
+    @Test func offersThreeChoicesThatStay() async throws {
+        let (explorer, session) = try await explorer(at: 3)
+        func choices() -> [String] { explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } }
+        #expect(choices() == ["Sc3 best", "g4 played"] && explorer.isLooking)
+        await explorer.look()
+        let all = ["Sc3 best", "a3 popular", "g4 played"]
+        #expect(choices() == all && !explorer.isLooking)
+        #expect(explorer.choices.map(\.candidate.isShown) == [false, false, true])
+        explorer.show(explorer.choices[0])
+        #expect(choices() == all && explorer.choices.map(\.candidate.isShown) == [true, false, false])
+        explorer.advance()
+        #expect(explorer.line.current == 1 && explorer.path.count == 4 && choices() == all)
+        #expect(explorer.choices.map(\.candidate.isShown) == [true, false, false])
+        // Derselbe Zug noch einmal: zurück an den Anfang der Variante. Der gespielte führt zur Partie.
+        explorer.show(explorer.choices[0])
+        #expect(explorer.path.count == 3 && explorer.isOffGame)
+        explorer.show(explorer.choices[2])
+        #expect(!explorer.isOffGame && session.ply == 3)
+        // Ein eigener Zug bekommt seinen Platz, der häufigste weicht.
+        explorer.show(move("d2d3"))
+        #expect(choices() == ["Sc3 best", "d3 other", "g4 played"])
+        session.tour.show(ply: 0)
+        explorer.returnToGame()
+        // Vor dem ersten Zug steht hier, womit man hätte beginnen können. Zu sehen ist davon noch keiner.
+        await explorer.look()
+        #expect(explorer.choices.map(\.role).contains(.played) && explorer.choices.count == 3 && !explorer.isLooking)
+        #expect(!explorer.choices.contains { $0.candidate.isShown })
+        explorer.show(explorer.choices.first { $0.role == .played }!)
+        #expect(!explorer.isOffGame && session.ply == 1)
+    }
+
+    /// Geht die zweite Suche knapp anders aus als die Auswertung, bleibt der Zug vorn, den auch Jess nennt.
+    @Test func bestChoiceMatchesTheReview() async throws {
+        let (explorer, session) = try await explorer(at: 3)
+        #expect(session.betterMove(at: 3) == move("b1c3"))
+        await analyzer.change("f2f3 e7e5", to: [(-50, "e2e4 g8f6"), (-55, "d2d4"), (-65, "d2d3")])
+        await explorer.look()
+        #expect(explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } == ["Sc3 best", "a3 popular", "g4 played"])
+        #expect(explorer.choices.first?.candidate.score?.text == "−0,6")
+        // Auch die Zahlen widersprechen dem nicht.
+        #expect(explorer.candidates.map { $0.score?.text } == ["−0,6", "−0,6", "−0,6", "−0,7", "−1,2", "−M1"])
+        await analyzer.change("f2f3 e7e5", to: [(-50, "e2e4 g8f6"), (-70, "b1c3 g8f6"), (-75, "d2d3")])
+        let again = MoveExplorer(session: session)
+        await again.look()
+        #expect(again.candidates.map(\.wording.notation) == ["Sc3", "e4", "d3", "a3", "g4"])
+        #expect(again.candidates.map { $0.score?.text } == ["−0,7", "−0,7", "−0,8", "−1,2", "−M1"])
+    }
+
+    /// Dieselben zwei Pfeile führen durch die Partie und durch eine Variante.
+    @Test func arrowsFollowGameOrLine() async throws {
+        let (explorer, session) = try await explorer(at: 0)
+        #expect(explorer.canAdvance && !explorer.canStepBack)
+        for _ in 0..<3 { explorer.advance() }
+        #expect(session.ply == 3)
+        await explorer.look()
+        explorer.show(move("b1c3"))
+        explorer.advance()
+        explorer.advance()
+        #expect(explorer.path.count == 5 && !explorer.canAdvance)
+        explorer.advance()
+        #expect(explorer.path.count == 5)
+        for _ in 0..<3 { explorer.stepBack() }
+        #expect(!explorer.isOffGame && session.ply == 3 && explorer.canStepBack)
+        explorer.advance()
+        // Nach dem letzten Zug ist Schluss.
+        #expect(session.ply == 4 && !explorer.canAdvance)
+        session.tour.selection = [2]
+        explorer.stepBack()
+        #expect(session.ply == 3 && !explorer.canStepBack && !explorer.canAdvance)
     }
 
     /// Nach der Aufgabe lässt sich vom Ende aus weiterprobieren, und Stockfish zeigt, wie es ausgegangen wäre.

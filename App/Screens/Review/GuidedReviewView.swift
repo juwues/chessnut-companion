@@ -127,7 +127,7 @@ struct GuidedReviewView: View {
             .transition(.opacity)
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            TourControls(session: session, hasClosingPage: true, isTurning: isTurning, finishTitle: "Fertig") { dismiss() }
+            TourControls(session: session, isTurning: isTurning) { dismiss() }
         }
         .screen()
         .navigationTitle("Mit Jess")

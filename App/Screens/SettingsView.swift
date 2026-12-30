@@ -19,7 +19,7 @@ struct SettingsView: View {
                     }
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
-                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", symbol: "text.bubble") }
+                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", isJess: true) }
             }
 
             Section {
@@ -215,11 +215,11 @@ struct CoachSettingsView: View {
         }
     }
 
-    /// Jess macht vor, wie eine Meldung in der Partie klingt. Der Schalter darunter ändert den Text.
+    /// Jess stellt sich vor und sagt, was in der Partie von Jess zu hören ist. Der Schalter darunter ändert nur diesen Satz.
     private func introduction(isLive: Bool) -> some View {
-        CoachBubble(style: .large, title: isLive ? "Ich passe mit auf" : "Ich warte, bis du fragst", figure: 104, castsShadow: false) {
-            Text(isLive ? "Zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
-                : "Während der Partie melde ich mich nicht von selbst. Danach gehe ich sie gern mit dir durch.")
+        CoachBubble(style: .large, title: "Hi, ich bin Jess und kann dich coachen", figure: 104, castsShadow: false) {
+            Text(isLive ? "In der Partie klingt das zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
+                : "In der Partie warte ich, bis du mich fragst. Danach gehe ich sie gern mit dir durch.")
                 .fixedSize(horizontal: false, vertical: true)
                 .id(isLive)
                 .transition(.swap)
@@ -320,6 +320,8 @@ private struct SettingsLabel: View {
     var title: String
     var detail: String?
     var icon: Image?
+    /// Vorn steht das Gesicht von Jess statt eines Symbols.
+    var isJess = false
 
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -330,11 +332,17 @@ private struct SettingsLabel: View {
         self.icon = icon
     }
 
+    init(_ title: String, isJess: Bool) {
+        self.title = title
+        self.isJess = isJess
+    }
+
     init(_ title: String, detail: String? = nil, symbol: String?) { self.init(title, detail: detail, icon: symbol.map { Image(systemName: $0) }) }
 
     var body: some View {
         HStack(spacing: 12) {
             // Bei sehr großer Schrift zählt die Breite für die Wörter.
+            if isJess, !typeSize.isAccessibilitySize { JessMark(size: size) }
             if let icon, !typeSize.isAccessibilitySize {
                 icon.font(.system(size: size * 0.67)).foregroundStyle(Color.inkMuted).frame(width: size, height: size).accessibilityHidden(true)
             }

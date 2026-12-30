@@ -113,12 +113,12 @@ struct ReviewOverviewView: View {
             if let verdict = session.verdict {
                 VStack(spacing: 16) {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                        CoachParagraphs((introducesJess ? "Ich bin Jess, dein Coach.\n\n" : "") + verdict.text
+                        CoachParagraphs((introducesJess ? "Hi, ich bin Jess, dein Coach.\n\n" : "") + verdict.text
                             + (agenda == nil ? "\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : ""))
                     }
                     if let agenda {
                         VStack(spacing: 8) {
-                            NavigationLink("Mit Jess besprechen", value: Route.guidedReview(record.id))
+                            NavigationLink(value: Route.guidedReview(record.id)) { JessLabel("Mit Jess besprechen") }
                                 .buttonStyle(.primary)
                                 .accessibilityValue(agenda)
                             Text(agenda)

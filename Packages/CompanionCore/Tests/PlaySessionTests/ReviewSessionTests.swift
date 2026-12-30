@@ -8,8 +8,7 @@ import Testing
 
 @Suite struct ReviewTourTests {
     @Test func highlightsFromStartToEnd() {
-        var tour = ReviewTour(moveCount: 10, highlights: [7, 3])
-        #expect(tour.highlightsOnly)
+        var tour = ReviewTour(moveCount: 10, highlights: [7, 3], selection: [7, 3])
         #expect(tour.ply == 0 && tour.previous == nil && tour.highlightNumber == nil)
         tour.advance()
         #expect(tour.stop == .move(3) && tour.ply == 4 && tour.highlightNumber == 1)
@@ -23,42 +22,76 @@ import Testing
         #expect(tour.stop == .move(7))
     }
 
-    @Test func togglingKeepsThePosition() {
+    @Test func selectingKeepsThePosition() {
         var tour = ReviewTour(moveCount: 10, highlights: [3, 7])
-        tour.advance()
-        tour.highlightsOnly = false
-        #expect(tour.stop == .move(3) && tour.next == .move(4))
-        tour.advance()
-        tour.highlightsOnly = true
-        #expect(tour.next == .move(7) && tour.previous == .move(3))
+        tour.show(ply: 4)
+        #expect(tour.next == .move(4) && tour.previous == .move(2))
+        tour.selection = [8, 1, 12]
+        #expect(tour.stop == .move(3) && tour.next == .move(8) && tour.previous == .move(1))
+        tour.goBack()
+        // Vor dem ersten ausgewählten Zug gibt es nichts.
+        #expect(tour.previous == nil)
+        tour.selection = nil
+        #expect(tour.previous == .move(0))
     }
 
     @Test func coachStartsAtTheFirstHighlight() {
-        var tour = ReviewTour(moveCount: 10, highlights: [3, 7], highlightsOnly: false)
+        var tour = ReviewTour(moveCount: 10, highlights: [3, 7])
         tour.restartAtHighlight()
-        #expect(tour.stop == .move(3) && tour.highlightsOnly && tour.previous == nil)
+        #expect(tour.stop == .move(3) && tour.previous == nil)
         tour.advance()
         #expect(tour.previous == .move(3))
         // Die vollständige Analyse beginnt danach wieder bei der Grundstellung.
         tour.restart()
+        tour.selection = nil
         #expect(tour.stop == .start)
         tour.advance()
-        #expect(tour.previous == .start)
+        #expect(tour.stop == .move(0) && tour.previous == .start)
         var empty = ReviewTour(moveCount: 4, highlights: [])
         empty.restartAtHighlight()
         #expect(empty.stop == .end && empty.previous == nil && empty.next == nil)
     }
 
     @Test func jumpsAndEdges() {
-        var tour = ReviewTour(moveCount: 4, highlights: [], highlightsOnly: true)
+        var tour = ReviewTour(moveCount: 4, highlights: [], selection: [])
         #expect(tour.next == .end)
         tour.show(ply: 99)
         #expect(tour.stop == .move(3) && tour.next == .end)
         tour.show(ply: -1)
         #expect(tour.stop == .start)
         // Highlights außerhalb der Partie dürfen nicht ins Leere führen.
-        #expect(ReviewTour(moveCount: 2, highlights: [5]).next == .end)
+        #expect(ReviewTour(moveCount: 2, highlights: [5], selection: [5]).next == .end)
         #expect(ReviewTour(moveCount: 0, highlights: []).next == .end)
+    }
+}
+
+@Suite struct MoveFilterTests {
+    /// Weiß: stark, Fehler, ungenau. Schwarz: Patzer, gut, bester Zug ohne Not.
+    private let review: GameReview = {
+        let list: [(MoveJudgement, Double?)] = [(.best, 30), (.blunder, nil), (.mistake, nil), (.good, nil), (.inaccuracy, nil), (.best, 2)]
+        return GameReview(moves: list.enumerated().map { ply, entry in
+            ReviewedMove(ply: ply, side: ply % 2 == 0 ? .white : .black, san: "", move: ChessMove(uci: ["a2a3", "h7h6", "b2b3", "g7g6", "c2c3", "f7f6"][ply])!,
+                         scoreBefore: .centipawns(0), scoreAfter: .centipawns(0), winBefore: 60, winAfter: 50,
+                         judgement: entry.0, bestMove: nil, bestLine: [], alternativeLoss: entry.1)
+        }, accuracyWhite: 80, accuracyBlack: 60)
+    }()
+
+    private func plies(_ kind: MoveFilter.Kind, ownOnly: Bool = false, _ side: Side = .white) -> [Int] {
+        MoveFilter(kind, ownOnly: ownOnly).plies(in: review, highlights: [Highlight(ply: 2, kind: .mistake), Highlight(ply: 0, kind: .strength)], side: side)
+    }
+
+    @Test func picksMovesByKind() {
+        #expect(plies(.all) == Array(0..<6))
+        #expect(plies(.highlights) == [0, 2])
+        // Auch die des Gegners: Wer nach Fehlern sucht, will beide Seiten sehen.
+        #expect(plies(.errors) == [1, 2, 4])
+        #expect(plies(.strengths) == [0])
+    }
+
+    @Test func ownMovesOnly() {
+        #expect(plies(.all, ownOnly: true) == [0, 2, 4])
+        #expect(plies(.errors, ownOnly: true) == [2, 4] && plies(.errors, ownOnly: true, .black) == [1])
+        #expect(!MoveFilter().isActive && MoveFilter(.all, ownOnly: true).isActive && MoveFilter(.highlights).isActive)
     }
 }
 
@@ -111,8 +144,10 @@ private actor CountingCoach: ChessCoach {
         #expect(session.highlights.map(\.ply) == [2])
         #expect(session.verdict != nil)
         #expect((0...4).allSatisfy { session.questions(at: $0).isEmpty })
-        session.tour.advance()
+        #expect(session.plies(matching: MoveFilter(.highlights)) == [2])
+        session.tour.restartAtHighlight()
         #expect(session.shownHighlight?.ply == 2)
+        #expect(session.shownNote.map { session.shownMoment?.message.text.hasPrefix($0) } == true)
         #expect(session.shownMoment?.message.text.isEmpty == false)
         // Ohne besseren Zug gibt es auch keine Begründung dafür.
         #expect(session.betterMove == nil && session.betterAdvice == nil)
@@ -162,8 +197,10 @@ private actor CountingCoach: ChessCoach {
         session.requestReport()
         #expect(await coach.reports == 1)
         #expect(saved?.report?.summary == "Von Claude")
-        session.tour.advance()
+        session.tour.restartAtHighlight()
         #expect(session.shownMoment?.message.text == "Moment")
+        // Der kurze Hinweis bleibt der der App.
+        #expect(session.shownNote?.isEmpty == false && session.shownNote != "Moment")
     }
 
     /// 1. f3 e5 2. g4 Dh4#: Nur der dritte Halbzug ist ein eigener Fehler, nach dem vierten ist Schluss.

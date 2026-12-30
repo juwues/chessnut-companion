@@ -41,14 +41,16 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einem Brettfeld, auch unter einer Figur) oder eine Figur als `PieceTile` in 44 |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
-| Einen Schritt zurück („Vorheriger“, „Vorheriges“) und die Hauptaktion in der Auswertung | `StepBar` |
+| Ein Highlight zurück und die Hauptaktion in der Besprechung | `TourControls` |
+| Zwei weitere Aktionen in einer Reihe, auch mit langem Namen | `.buttonStyle(.slim)` |
+| Führt zu Jess: Knopf, der ein Gespräch öffnet, oder Zeile | `JessLabel`, das Gesicht allein `JessMark` |
 
 ## Brett und Platz
 
 - **Ohne echtes Brett** hat das Brett in der Partie volle Breite, nichts liegt darüber.
 - **Mit echtem Brett** liegt das iPhone daneben: Groß steht, was zu tun ist oder wer dran ist, das Brett auf dem Bildschirm wird kleiner.
 - **Im Gespräch mit dem Coach** zählt die Erklärung: Der Text liegt auf einer Karte, die sich über das Brett ziehen lässt.
-- **In der vollständigen Analyse** rollt die ganze Seite. Das Brett wird dabei kleiner und bleibt oben stehen, damit der Zug zu sehen bleibt.
+- **In der vollständigen Analyse** steht das Brett fest und ist immer gleich groß. Alles zu einem Zug passt darunter, ohne zu rollen; was mehr Platz braucht, legt sich als Fläche genau unter das Brett.
 - Das Brett wird verdeckt statt beschnitten, rückt so weit, dass der Zug zu sehen bleibt, und wird erst kleiner, wenn das nicht reicht.
 
 ## Maße
@@ -62,7 +64,7 @@ Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführu
 
 ## Wörter und Zeichen
 
-- Jess ist der Coach. Vorgestellt wird Jess auf der Seite der Einführung oder, wer sie überspringt, einmal beim ersten Gespräch („Ich bin Jess, dein Coach“, `AppSettings.knowsJess`). Danach heißt es nur „Jess“, ohne „er“ oder „sie“: Satz umstellen oder den Namen wiederholen. „Live-Coach“ heißt allein die Funktion, „Coach Jess“ die Seite in den Einstellungen. Wo Jess noch nicht vorgestellt ist, heißt es „dein Coach“.
+- Jess ist der Coach. Vorgestellt wird Jess auf der Seite der Einführung oder, wer sie überspringt, einmal beim ersten Gespräch („Hi, ich bin Jess, dein Coach“, `AppSettings.knowsJess`). Danach heißt es nur „Jess“, ohne „er“ oder „sie“: Satz umstellen oder den Namen wiederholen. „Live-Coach“ heißt allein die Funktion, „Coach Jess“ die Seite in den Einstellungen. Nur dort begrüßt Jess dich jedes Mal. Wo Jess noch nicht vorgestellt ist, heißt es „dein Coach“.
 - Feste Wörter: importieren, ansagen, besprechen, übergeben, Schachuhr, Mitspielende, Gerät (nicht „iPhone“).
 - Das Schachbrett auf dem Tisch heißt beim ersten Mal „Physisches Brett“. Steht es schon im Titel oder in der Überschrift darüber, genügt „Brett“, auch auf Knöpfen („Brett verbinden“).
 - Auch im Bild unterscheiden sie sich: Das Brett auf dem Tisch steht schräg in 3D und trägt Figuren, das auf dem Bildschirm liegt flach, auch als Symbol.
@@ -78,6 +80,10 @@ Jess ist eine Schachfigur in 3D: ein cremefarbener Springer, aus einem Block ges
 
 Form und Mienen stehen als Zahlen in `scripts/coach-figure.py`. Das Skript rendert sie zu kurzen Filmen in `App/Jess`, die `CoachFigure` abspielt, denn 3D in Echtzeit wäre für 44 Punkt zu teuer. Eine neue Miene ist eine neue Haltung im Skript und passt durch das gemeinsame Blinzeln von selbst zu allen anderen.
 
+### Gesicht auf Knöpfen
+
+Ein Knopf, der ein Gespräch mit Jess öffnet, trägt vorn das Gesicht von Jess („Jess fragen“, „Mit Jess besprechen“), ebenso die Zeile „Coach Jess“. So erkennt man überall, was zu Jess führt. Steht Jess schon daneben, trägt kein Knopf mehr das Gesicht, also nicht bei den Fragen im Gespräch. Was Jess nur betrifft, aber kein Gespräch öffnet, etwa „Tipp“ oder der Live-Coach, behält sein eigenes Zeichen. Das Gesicht ist ruhig und regt sich nicht, der Text steht immer dabei.
+
 ### Gespräch
 
 Wie in Chat-Apps. Der Coach spricht links, der Nutzer antwortet rechts, auch mit Knöpfen. Er schreibt nicht, sondern tippt kurze, feste Fragen an, höchstens drei auf einmal und nur solche, die zum Zug passen. Die Fragen stehen in einer einzigen Reihe, die sich seitlich rollen lässt. Sie beginnt rechts mit der wichtigsten; die nächste ist links angeschnitten zu sehen. Nur bei sehr großer Schrift stehen sie untereinander. Was keine Frage ist („Ab hier weiterspielen“), steht darunter. Eine angetippte Frage wird über der Reihe zur eigenen Nachricht, die Antwort erscheint direkt darunter, die übrigen Fragen bleiben in der Reihe. Sagt der Coach, dass etwas besser gewesen wäre, sagt er auch, was es gebracht hätte; Wörter aus der Analyse wie „genauer“ gehören nicht in seine Sätze. Wo der Nutzer zieht, in der Partie und beim Suchen des besseren Zugs, bleibt es bei einer einzigen Blase, damit das Brett Platz behält.
@@ -88,7 +94,7 @@ Erst warum, dann was zu tun ist. Ein Gedanke je Satz, höchstens zwei Sätze je 
 
 ## Leisten
 
-Leisten oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Deckend sind nur die Knöpfe darin, damit nichts durch ihre Beschriftung scheint. Titel von Listen und Übersichten rollen mit dem Inhalt weg. Hat eine Seite eine eigene Überschrift, steht ihr Name nur klein in der Kopfleiste. Ausnahme ist die vollständige Analyse: Unter der Kopfleiste steht dort das kleine Brett und deckt zu, was durchrollt, sonst wäre seine oberste Reihe unscharf.
+Leisten oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Deckend sind nur die Knöpfe darin, damit nichts durch ihre Beschriftung scheint. Titel von Listen und Übersichten rollen mit dem Inhalt weg. Hat eine Seite eine eigene Überschrift, steht ihr Name nur klein in der Kopfleiste.
 
 ## Bewegungen
 
@@ -195,15 +201,24 @@ Beginnt sofort beim ersten Highlight. Brett, Zug in Worten, Sprechblase, darunte
 
 ### Auswertung, vollständig
 
-Zum Nachschlagen und Ausprobieren, ohne Coach und ohne Karte. Oben das Brett und direkt darunter der Verlauf der Gewinnchance mit Punkten an den Highlights (getippt gilt der nächste Punkt, gestrichen jeder Zug), dem aktuellen Wert und der Bewertung von Stockfish. Alles rollt gemeinsam, auch vom Brett aus: Es schrumpft auf die Hälfte und bleibt oben links stehen, daneben erscheinen der gezeigte Zug und der Verlauf. Antippen holt das große Brett zurück. Darunter folgen: der gezeigte Zug mit Einstufung und höchstens einem Satz Zahlen, „Züge zur Wahl“ (was Stockfish spielen würde und wie oft Menschen dieser Stärke so ziehen, der gespielte Zug mittendrin), „So könnte es weitergehen“ als Zugfolge zum Antippen, die Tabelle aller Züge, die Einstufungen beider Seiten. Weiterblättern springt nicht nach oben: Was man gerade liest, bleibt stehen, und die Zugtabelle rollt mit dem gezeigten Zug mit. Alle Zahlen gelten aus Sicht des Nutzers, damit Verlauf und Bewertung dasselbe sagen. Auf dem Brett darf man jederzeit eigene Züge machen. Neben der Partie heißt die Hauptaktion „Zur Partie“.
+Zum Nachschlagen und Ausprobieren. Nichts verrutscht: Das Brett ändert seine Größe nie, jede Zeile darunter hat ihren festen Platz, und nur bei sehr großer Schrift rollt die Seite.
+
+- **Unter dem Brett:** deine Gewinnchance und die Stelle („Zug 6 von 17“, „Highlight 2 von 4“), dann der Verlauf zwischen zwei runden Pfeilen. Gedrückt gehalten laufen sie weiter, im Verlauf wählt Streichen einen Zug und Antippen den nächsten Punkt.
+- **Der Zug** in Worten mit seiner Einstufung als Wort, darunter höchstens zwei Zeilen, was er bewirkt. Die Schachzeichen (?!, ?, ??) stehen nur in der Zugliste hinter dem Kürzel und als Legende vor den Einstufungen, nie hinter dem Wort: „Fehler ?“ läse sich wie eine Frage.
+- **„Züge zur Wahl“:** drei Kacheln mit Bewertung und Häufigkeit. Was die Zahlen bedeuten, sagt das Info-Zeichen, ohne die Engines zu nennen. „Beste Wahl“ ist immer der Zug, den auch Jess als besseren nennt. Antippen spielt den Zug. Dann führen die Pfeile durch die Variante, statt des Hinweises steht dort die Zugfolge zum Antippen, und „Zur Partie“ führt zurück. Eigene Züge auf dem Brett tun dasselbe.
+- **„Jess fragen“ und „Ab hier weiterspielen“** gehören zur Seite, eine Leiste gibt es nicht.
+- **Kopfleiste:** „Züge“ öffnet die Liste, daneben der Filter, gefüllt, solange er etwas weglässt. Er gilt für Liste, Verlauf und Pfeile, nennt zu jeder Wahl die Anzahl und beginnt immer mit allen Zügen.
+- **Liste und Jess** öffnen sich genau unter dem Brett. Es bleibt frei und bedienbar: Was man in der Liste antippt oder wovon Jess spricht, ist dort sofort zu sehen.
+
+Alle Zahlen gelten aus Sicht des Nutzers, damit Verlauf und Bewertung dasselbe sagen.
 
 ### Ab hier weiterspielen
 
-Kleine Aktion in beiden Analysen, beim Coach am Ende des Gesprächs, sie meint die gezeigte Stellung. Das Fenster hat dieselben Bausteine wie „An Computer übergeben“, nur ohne Farbwahl. Von der Partie führt „Zurück“ an dieselbe Stelle der Auswertung.
+Aktion in beiden Analysen, beim Coach klein am Ende des Gesprächs, sie meint die gezeigte Stellung. Das Fenster hat dieselben Bausteine wie „An Computer übergeben“, nur ohne Farbwahl. Von der Partie führt „Zurück“ an dieselbe Stelle der Auswertung.
 
-### Leiste beider Analysen
+### Leiste der Besprechung
 
-Beide Analysen haben unten dieselbe Leiste: einen Schritt zurück („Vorheriger“ Zug, „Vorheriges“ Highlight) und die Hauptaktion. „Zurück“ heißt nur der Pfeil oben, er verlässt die Seite. Keine Pfeiltasten. Die vollständige beginnt mit der Ausgangsstellung und geht Zug für Zug („Erster Zug“, „Nächster Zug“). Der Schalter „Nur Highlights“ (Standard aus) steht bei der Zugtabelle und gilt für beide: Er kürzt die Tabelle, und die Hauptaktion springt von Highlight zu Highlight. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
+Unten ein Highlight zurück („Vorheriges“) und die Hauptaktion. „Zurück“ heißt nur der Pfeil oben, er verlässt die Seite. Der Coach bespricht immer nur erwähnenswerte Züge, gute wie schlechte, sein Fortschritt steht unter dem Titel.
 
 ### Physisches Brett verbinden
 
@@ -223,4 +238,4 @@ Liste nach Monat, zuletzt gespielte zuerst. Unter dem Gegner steht, woran man di
 
 ### Einstellungen
 
-Oben drei Zeilen, die auf eigene Seiten führen, darunter Ansagen und Klänge, Schachplattformen, Darstellung, Einführung, Lizenzen. Links steht, worum es geht, davor ein leises Zeichen wie in der Partienliste, rechts die Aktion mit einem Wort („Lichess“, „Anmelden“). Auf den Seiten „Physisches Brett“ und „Coach Jess“ steht oben, um wen es geht: das Brett auf dem Tisch, grau, solange es nicht verbunden ist, und der Coach, der vormacht, wie er sich in der Partie meldet. Auf eine Seite gehört nur, was ohne ihr Thema nichts bewirkt. Die Seiten: „Physisches Brett“ (Verbindung, LEDs, Töne; vorn steht nur, ob es verbunden ist), „Computer-Gegner“ (Engine, Tempo, Maia-Modelle) und „Coach Jess“ (Live-Coach, „Erweiterte Intelligenz“ für die KI: vorn der Einladungscode, der eigene Claude-Schlüssel als leiser Wechsel darunter). Je Thema eine Fläche, die Erklärung als Untertitel in der Zeile. Darunter steht sie nur, wenn sie für einen Untertitel zu lang ist, und dann nur zu diesem Thema. Dienste und Geräte werden verbunden und getrennt; vom Schlüssel ist nur die Rede, wo man ihn eingibt. Bevor Daten das Gerät verlassen, fragt ein Dialog und nennt den Empfänger.
+Oben drei Zeilen, die auf eigene Seiten führen, darunter Ansagen und Klänge, Schachplattformen, Darstellung, Einführung, Lizenzen. Links steht, worum es geht, davor ein leises Zeichen wie in der Partienliste, rechts die Aktion mit einem Wort („Lichess“, „Anmelden“). Auf den Seiten „Physisches Brett“ und „Coach Jess“ steht oben, um wen es geht: das Brett auf dem Tisch, grau, solange es nicht verbunden ist, und Jess: „Hi, ich bin Jess und kann dich coachen“, in der Blase darunter, wie sich Jess in der Partie meldet oder dass Jess wartet, je nach Schalter. Auf eine Seite gehört nur, was ohne ihr Thema nichts bewirkt. Die Seiten: „Physisches Brett“ (Verbindung, LEDs, Töne; vorn steht nur, ob es verbunden ist), „Computer-Gegner“ (Engine, Tempo, Maia-Modelle) und „Coach Jess“ (Live-Coach, „Erweiterte Intelligenz“ für die KI: vorn der Einladungscode, der eigene Claude-Schlüssel als leiser Wechsel darunter). Je Thema eine Fläche, die Erklärung als Untertitel in der Zeile. Darunter steht sie nur, wenn sie für einen Untertitel zu lang ist, und dann nur zu diesem Thema. Dienste und Geräte werden verbunden und getrennt; vom Schlüssel ist nur die Rede, wo man ihn eingibt. Bevor Daten das Gerät verlassen, fragt ein Dialog und nennt den Empfänger.

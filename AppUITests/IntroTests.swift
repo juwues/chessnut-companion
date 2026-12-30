@@ -75,7 +75,7 @@ final class IntroTests: UITestCase {
     func testJessIsIntroducedOnce() throws {
         let app = launch("-einfuehrung")
         startWithoutIntroduction(app)
-        let introduction = app.staticTexts["Ich bin Jess, dein Coach"]
+        let introduction = app.staticTexts["Hi, ich bin Jess, dein Coach"]
         button(app, "Tipp").tap()
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         XCTAssertTrue(introduction.exists)
@@ -98,7 +98,7 @@ final class IntroTests: UITestCase {
         waitForStatus(app, "Verloren", timeout: 5)
         button(app, "Partie auswerten").tap()
         waitForReview(app)
-        let greeting = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Ich bin Jess, dein Coach.'")).firstMatch
+        let greeting = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Hi, ich bin Jess, dein Coach.'")).firstMatch
         XCTAssertTrue(greeting.exists)
         sleep(1)
         shoot("36-jess-in-der-auswertung")
@@ -107,7 +107,7 @@ final class IntroTests: UITestCase {
         XCTAssertFalse(app.buttons["Mit Jess besprechen"].exists)
         XCTAssertLessThan(app.buttons["Vollständige Analyse"].frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         openFullAnalysis(app)
-        XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Nächster Zug"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         waitForReview(app)
         XCTAssertFalse(greeting.exists)
