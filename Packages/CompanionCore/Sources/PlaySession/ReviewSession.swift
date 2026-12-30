@@ -125,7 +125,7 @@ public final class ReviewSession {
         guard let review = record.review else { return }
         highlights = review.highlights(for: side)
         verdict = review.verdict(for: side, in: game)
-        tour = ReviewTour(moveCount: game.moves.count, highlights: highlights.map(\.ply), highlightsOnly: tour.highlightsOnly)
+        tour = ReviewTour(moveCount: game.moves.count, highlights: highlights.map(\.ply), selection: tour.selection)
         // Die Motivsuche spielt viele Varianten durch und würde den Hauptthread spürbar aufhalten.
         let game = game, side = side
         let work = Task.detached(priority: .userInitiated) { LocalCoach.report(for: game, review: review, player: side) }
@@ -152,6 +152,12 @@ public final class ReviewSession {
         guard let move = shownMove, let review = record.review else { return nil }
         if let moment = report?.moments.first(where: { $0.ply == move.ply }) { return moment }
         return CoachMoment(ply: move.ply, title: "", message: comment(on: move.ply, review))
+    }
+
+    /// In ein bis zwei kurzen Sätzen, was der gezeigte Zug bewirkt. Immer aus der App, auch wenn das Modell mehr dazu geschrieben hat.
+    public var shownNote: String? {
+        guard let move = shownMove, let review = record.review else { return nil }
+        return CoachText.opening(comment(on: move.ply, review).text)
     }
 
     private func comment(on ply: Int, _ review: GameReview) -> CoachMessage {

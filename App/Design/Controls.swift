@@ -41,6 +41,25 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/// Weitere Aktionen, die sich eine Reihe teilen. Niedriger und mit kleinerer Schrift, damit auch ein langer Name hineinpasst.
+struct SlimButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .minimumScaleFactor(0.8)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .tinted(configuration.role, in: .rect(cornerRadius: 20, style: .continuous), isEnabled: isEnabled)
+            .pressable(configuration.isPressed)
+    }
+}
+
 /// Kleine Aktion in einer Zeile als Pill, wie „Laden“ im App Store.
 struct CompactButtonStyle: ButtonStyle {
     /// Siehe `onPicture(in:)`.
@@ -94,6 +113,7 @@ struct CloseButton: View {
 
 extension ButtonStyle where Self == PrimaryButtonStyle { static var primary: PrimaryButtonStyle { .init() } }
 extension ButtonStyle where Self == SecondaryButtonStyle { static var secondary: SecondaryButtonStyle { .init() } }
+extension ButtonStyle where Self == SlimButtonStyle { static var slim: SlimButtonStyle { .init() } }
 extension ButtonStyle where Self == CompactButtonStyle { static var compact: CompactButtonStyle { .init() } }
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { .init() } }
 

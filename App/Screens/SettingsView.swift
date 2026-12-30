@@ -19,7 +19,7 @@ struct SettingsView: View {
                     }
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
-                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", symbol: "text.bubble") }
+                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", isJess: true) }
             }
 
             Section {
@@ -320,6 +320,8 @@ private struct SettingsLabel: View {
     var title: String
     var detail: String?
     var icon: Image?
+    /// Vorn steht das Gesicht von Jess statt eines Symbols.
+    var isJess = false
 
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -330,11 +332,17 @@ private struct SettingsLabel: View {
         self.icon = icon
     }
 
+    init(_ title: String, isJess: Bool) {
+        self.title = title
+        self.isJess = isJess
+    }
+
     init(_ title: String, detail: String? = nil, symbol: String?) { self.init(title, detail: detail, icon: symbol.map { Image(systemName: $0) }) }
 
     var body: some View {
         HStack(spacing: 12) {
             // Bei sehr großer Schrift zählt die Breite für die Wörter.
+            if isJess, !typeSize.isAccessibilitySize { JessMark(size: size) }
             if let icon, !typeSize.isAccessibilitySize {
                 icon.font(.system(size: size * 0.67)).foregroundStyle(Color.inkMuted).frame(width: size, height: size).accessibilityHidden(true)
             }

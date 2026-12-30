@@ -252,7 +252,7 @@ private struct DrawerSnap: ScrollTargetBehavior {
 }
 
 /// Wie weit sich ein Scrollbereich gerade rollen lässt, gefragt bei UIKit.
-@MainActor private final class ScrollExtent {
+@MainActor final class ScrollExtent {
     weak var view: UIScrollView?
     var limit: CGFloat {
         guard let view else { return 0 }
@@ -262,7 +262,7 @@ private struct DrawerSnap: ScrollTargetBehavior {
 
 /// Liegt im Inhalt eines Scrollbereichs und meldet, wenn dessen Höhe dort angekommen ist.
 /// `onScrollGeometryChange` nennt sie schon ein paar Bilder früher. Eine Fahrt endete dann am alten Ende, also womöglich, bevor sie beginnt.
-private struct ScrollProbe: UIViewRepresentable {
+struct ScrollProbe: UIViewRepresentable {
     var extent: ScrollExtent
     var onResize: () -> Void
 

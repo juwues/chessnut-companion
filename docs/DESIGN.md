@@ -100,7 +100,7 @@ Weiche, durchgehende Rundungen. Haupt- und Nebenaktion sind Rechtecke mit runden
 
 ## Voice & Content Strategy
 
-Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas Neues, jede Sache hat ein Wort. Was der Nutzer auslöst, ist ein Befehl („An Computer übergeben“), was die App tut, ein Zustand („Brett wird gesucht“). Der Coach heißt Jess: einmal vorgestellt („Jess, dein Coach“), danach nur mit Namen, nie mit „er“ oder „sie“. Jess spricht in ganzen Sätzen, nennt zu jedem besseren Zug den Grund und erscheint nur, wo es etwas zu sagen gibt.
+Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas Neues, jede Sache hat ein Wort. Was der Nutzer auslöst, ist ein Befehl („An Computer übergeben“), was die App tut, ein Zustand („Brett wird gesucht“). Der Coach heißt Jess: einmal vorgestellt („Jess, dein Coach“), danach nur mit Namen, nie mit „er“ oder „sie“. Jess spricht in ganzen Sätzen, nennt zu jedem besseren Zug den Grund und erscheint nur, wo es etwas zu sagen gibt. Knöpfe, die ein Gespräch mit Jess öffnen, tragen das Gesicht von Jess.
 
 ## Components
 

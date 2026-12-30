@@ -66,7 +66,7 @@ final class ExplainerTests: UITestCase {
         close(app, title, with: "Schließen")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         openFullAnalysis(app)
-        XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Nächster Zug"].waitForExistence(timeout: 5))
         XCTAssertFalse(card(app, title).waitForExistence(timeout: 3))
     }
 
