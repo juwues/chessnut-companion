@@ -423,7 +423,7 @@ extension GameSession {
         await eventually("Grund") { session.boardTask?.title == "Der Weg ist versperrt" }
         #expect(session.narration.refusal == "Der Weg ist versperrt. Auf a2 steht ein Bauer. Stell den Turm zurück auf a1.")
         #expect(session.liveGame.piece == Piece(.white, .rook))
-        #expect(board.tones == [.attention])
+        await eventually("Ton") { board.tones == [.attention] }
         board.move(from: Square("a5")!, to: Square("a1")!)
         await eventually("wieder richtig") { session.boardTask == nil }
         #expect(session.narration.refusal == nil && session.game.moves.count == opening.count)
