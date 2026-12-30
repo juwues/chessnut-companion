@@ -253,6 +253,8 @@ final class AppModel {
         // Gegner und Live-Coach brauchen die Rechenzeit. Nachgeholt wird sie nach dieser Partie.
         stopBackgroundReview()
         session?.pause()
+        // Die Auswertung verschwindet erst nach dem Start vom Bildschirm und nähme der Partie das Brett sonst wieder weg.
+        openReview?.leaveBoard()
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = Log.attempt("Partie öffnen", {
             try GameSession(record: record, opponent: router, analyzer: stockfish, writer: coach,
