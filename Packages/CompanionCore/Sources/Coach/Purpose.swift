@@ -202,6 +202,8 @@ enum Purpose {
         switch kind {
         case .mate(1): "Das ist matt."
         case .mate(let count): "Das führt in \(count) Zügen zum Matt."
+        // „Das gewinnt den Turm“ klänge, als fiele er mit diesem Zug.
+        case .tactic(.wins(let victim, _, false)): "Damit \(voice.isPlayer ? "gewinnst du" : "gewinnt er") wenig später \(voice.other(victim, .accusative))."
         case .tactic(.wins(let victim, _, _)): "Das gewinnt \(voice.other(victim, .accusative))."
         case .tactic(.fork(_, _, let victim)): "Das greift zwei Ziele zugleich an und gewinnt \(voice.other(victim, .accusative))."
         case .tactic(.promotes): "Damit kommt \(voice.own(.pawn, .nominative)) zur Umwandlung."

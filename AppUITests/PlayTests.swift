@@ -169,34 +169,33 @@ final class PlayTests: UITestCase {
     /// Spricht der Coach länger, läuft sein Text unter den Werkzeugen durch, ohne sie unlesbar zu machen. Zum Ansehen, dunkel und hell.
     func testToolsFloatAboveTheCoach() throws {
         for (name, arguments) in [("dunkel", []), ("hell", ["-hell"])] {
-            let app = launch(["-partie", "e2e4,d7d5"] + arguments)
+            // Nach g4 steht das Matt fest. So gibt es beide Fragen, egal welchen besseren Zug die Engine findet.
+            let app = launch(["-partie", "f2f3,e7e5"] + arguments)
             let resume = button(app, "Weiterspielen")
             XCTAssertTrue(resume.waitForExistence(timeout: 20))
             resume.tap()
             waitForStatus(app, "Dein Zug")
-            tapSquare(app, "d1")
+            tapSquare(app, "g2")
             tapSquare(app, "g4")
             XCTAssertTrue(app.buttons["coach-meldung"].waitForExistence(timeout: 30))
             app.buttons["coach-meldung"].tap()
-            button(app, "Was wäre besser?").tap()
-            let message = app.descendants(matching: .any)["coach-nachricht-2"], hint = button(app, "Tipp")
-            XCTAssertTrue(message.waitForExistence(timeout: 5))
+            let hint = button(app, "Tipp")
+            for (index, question) in ["Wie macht er das?", "Und was wäre besser?"].enumerated() {
+                XCTAssertTrue(button(app, question).waitForExistence(timeout: 10))
+                button(app, question).tap()
+                XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-\(index + 2)"].waitForExistence(timeout: 5))
+            }
             sleep(1)
             shoot("25-\(name)-werkzeuge-1")
-            let place = hint.frame
-            message.swipeUp(velocity: .slow)
+            // Passt das Gespräch auf kleinen iPhones nicht mehr ganz hin, folgt das Bild der neuesten Antwort.
+            let newest = app.descendants(matching: .any)["coach-nachricht-3"], place = hint.frame
+            XCTAssertLessThan(newest.frame.minY, place.minY)
+            XCTAssertGreaterThanOrEqual(newest.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
+            newest.swipeUp(velocity: .slow)
             sleep(1)
             shoot("25-\(name)-werkzeuge-2")
             XCTAssertEqual(hint.frame, place, "Die Werkzeuge rollen nicht mit")
             XCTAssertTrue(hint.isHittable)
-            // Eine dritte Antwort passt auf kleinen iPhones nicht mehr ganz hin, das Bild folgt ihr.
-            button(app, "Wie ginge es dann weiter?").tap()
-            let newest = app.descendants(matching: .any)["coach-nachricht-3"]
-            XCTAssertTrue(newest.waitForExistence(timeout: 5))
-            sleep(1)
-            shoot("25-\(name)-werkzeuge-3")
-            XCTAssertLessThan(newest.frame.minY, hint.frame.minY)
-            XCTAssertGreaterThanOrEqual(newest.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         }
     }
 
