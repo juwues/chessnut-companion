@@ -4,8 +4,9 @@ import PlaySession
 /// Spielt die Klänge der App ab. Sie sind Beiwerk: Bei stummgeschaltetem Gerät bleibt es still, und Musik läuft weiter.
 @MainActor
 final class SoundService: SoundOutput {
-    /// Klingt auch vom Sperrbildschirm, dort spielt iOS die Datei selbst ab.
+    // Klingen auch vom Sperrbildschirm, dort spielt iOS die Dateien selbst ab.
     nonisolated static let winFile = "win-1.wav"
+    nonisolated static let nudgeFile = "nudge-1.wav"
 
     private let player = Player()
 
