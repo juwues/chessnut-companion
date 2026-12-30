@@ -212,7 +212,7 @@ struct ProfileLink: View {
     }
 }
 
-/// Oben links auf der Startseite, im selben Stil wie der Knopf für die Einstellungen gegenüber.
+/// Oben links in der Kopfleiste der Startseite, gegenüber den Einstellungen.
 struct ProfileButton: View {
     static let symbol = "person.crop.circle"
     static func spoken(_ name: String?) -> String { ["Profil", name].compactMap(\.self).joined(separator: ", ") }
@@ -221,19 +221,18 @@ struct ProfileButton: View {
 
     var body: some View {
         let name = model.playerName
-        NavigationLink(value: Route.profile) {
-            HStack(spacing: 8) {
-                Image(systemName: Self.symbol).font(.system(size: 22, weight: .medium))
-                if let name { Text(name).font(.subheadline.weight(.semibold)).lineLimit(1) }
+        Button { model.path.append(.profile) } label: {
+            // Aus einem `Label` zeigt die Kopfleiste nur das Symbol, egal mit welchem Stil. Ohne Namen ist der Knopf damit so rund wie das Zahnrad.
+            if let name {
+                HStack(spacing: 4) {
+                    Image(systemName: Self.symbol)
+                    Text(name).lineLimit(1)
+                }
+            } else {
+                Label("Profil", systemImage: Self.symbol)
             }
-            .padding(.leading, name == nil ? 0 : 11)
-            .padding(.trailing, name == nil ? 0 : 16)
-            .frame(minWidth: 44, minHeight: 44)
-            .floating(in: .capsule)
         }
-        .buttonStyle(.plain)
-        // Wie in der Kopfleiste von iOS wächst die Schrift nur begrenzt, dafür zeigt langes Drücken sie groß.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .tint(Color.ink)
         .accessibilityLabel(Self.spoken(name))
         .accessibilityShowsLargeContentViewer { Label(name ?? "Profil", systemImage: Self.symbol) }
     }

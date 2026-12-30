@@ -269,7 +269,7 @@ private struct ToolLabel: View {
         // Nur die Beschriftung wird blass. Verblasste die Fläche mit, stünde der Text darunter lesbar im Knopf.
         .opacity(isEnabled ? 1 : 0.4)
         .frame(maxWidth: .infinity, minHeight: 56)
-        .floating(in: .capsule, tint: Color.surface.opacity(0.8))
+        .floating(in: .capsule)
     }
 }
 

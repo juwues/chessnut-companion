@@ -17,7 +17,7 @@ extension View {
 
     /// Fläche, auf der jeder Hinweis am unteren Rand liegt.
     func noticeSurface(bottom: CGFloat = 8) -> some View {
-        floating(in: .rect(cornerRadius: 26, style: .continuous), tint: Color.surface.opacity(0.8))
+        floating(in: .rect(cornerRadius: 26, style: .continuous))
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, bottom)
