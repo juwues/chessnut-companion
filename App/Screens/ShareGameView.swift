@@ -94,12 +94,14 @@ struct ShareGameView: View {
     }
 
     @ViewBuilder private var shareVideo: some View {
-        if let video {
-            ShareLink(item: video.url, preview: SharePreview(film?.title ?? "", image: video.still)) { videoLabel("Video teilen") }
-        } else if hasFailed {
+        if hasFailed {
             Button { attempt += 1 } label: { videoLabel("Noch einmal") }.accessibilityLabel("Video noch einmal erstellen")
         } else {
-            Button {} label: { videoLabel() }.disabled(true)
+            // Beim Warten schon derselbe Knopf, sonst ginge die Füllung nicht in die fertige Hauptaktion über. Die Adresse ist bis dahin nur ein Platzhalter.
+            ShareLink(item: video?.url ?? .temporaryDirectory, preview: SharePreview(film?.title ?? "", image: video?.still ?? Image(systemName: "film"))) {
+                videoLabel(video == nil ? nil : "Video teilen")
+            }
+            .waiting(video == nil, progress: progress)
         }
     }
 
@@ -116,12 +118,11 @@ struct ShareGameView: View {
         }
     }
 
-    @ViewBuilder private var sharePicture: some View {
-        if let picture {
-            ShareLink(item: picture.url, preview: SharePreview(film?.title ?? "", image: picture.preview)) { Text("Bild teilen") }
-        } else {
-            Button("Bild teilen") {}.disabled(true)
-        }
+    private var sharePicture: some View {
+        ShareLink(item: picture?.url ?? .temporaryDirectory, preview: SharePreview(film?.title ?? "", image: picture?.preview ?? Image(systemName: "photo"))) { Text("Bild teilen") }
+            .disabled(picture == nil)
+            // Nach dem Umschalten ist das neue Bild gleich da. Der Knopf wird erst blass, wenn es doch dauert, sonst flackerte er jedes Mal.
+            .animation(picture == nil ? .fade.delay(0.5) : .fade, value: picture == nil)
     }
 
     private func tidyUp() {

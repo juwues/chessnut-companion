@@ -89,6 +89,8 @@ final class MotionTests: UITestCase {
     func testGameMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")
         button(app, "Weiterspielen").tap()
+        // Jede Abfrage hält die App kurz an. Im Film soll sich das Brett ungestört aufrichten.
+        sleep(2)
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "d1")
         tapSquare(app, "g4")
@@ -132,7 +134,7 @@ final class MotionTests: UITestCase {
         sleep(3)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt.
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt. Danach flach und in 3D, drehen, trennen.
     func testBoardMotion() throws {
         var app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
         XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
@@ -146,6 +148,11 @@ final class MotionTests: UITestCase {
         button(app, "Weiter").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
         sleep(3)
+        for item in ["Brett flach zeigen", "Brett in 3D zeigen", "Brett drehen", "Brett drehen", "Zum Bildschirm wechseln"] {
+            button(app, "Mehr").tap()
+            button(app, item).tap()
+            sleep(2)
+        }
 
         // Eröffnet der Gegner, kommt der Satz unter der Überschrift erst mit seinem Zug dazu.
         app = launch("-boardMoves", "e7e5")

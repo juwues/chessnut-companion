@@ -12,6 +12,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Wichtigste Aktion / weitere Aktion, volle Breite | `.buttonStyle(.primary)` / `.secondary`, unter dem Brett der Analyse `.primary` mit `.controlSize(.small)` |
 | Zusatzpaket freischalten | `.buttonStyle(.unlock)`, die Hauptaktion in Lila, nur im Fenster zum Zusatzpaket |
 | Kleine Aktion als Pill / Nebensache als reiner Text | `.buttonStyle(.compact)` / `.quiet` |
+| Knopf, der nur wartet, bis etwas von selbst fertig ist | `.waiting(_:progress:)` statt `.disabled`, die Beschriftung sagt, worauf („Video entsteht“) |
 | Ein und aus | `Toggle`, Stil gilt überall |
 | Regler | `Slider` mit `.tint(Color.active)` |
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, bei Weiß oder Schwarz mit dem König davor, mit Bild `ChoiceTile` |
@@ -24,8 +25,9 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Figuren außerhalb des Bretts, etwa die geschlagenen | immer auf einem Brettfeld, sonst sind schwarze im Dunkeln nicht zu sehen: `PieceTile`, mehrere zusammen auf `.boardSquare()` |
 | Brett verbinden | `ConnectBoardButton`, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
 | Bluetooth-Schachbrett ist gerade verbunden | `ConnectedLabel`, im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |
-| Schachbrett, immer im Rahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()`, nur die Felder `BoardSurface`. Das Aussehen (`boardStyle`) kommt von der Wurzel, nie vom einzelnen Bildschirm |
-| Bluetooth-Schachbrett als Gegenstand auf dem Tisch, auch mit leuchtenden Feldern | `TableBoard`, Bilder aus `scripts/table-board.py` |
+| Flaches Schachbrett, immer im Rahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()`, nur die Felder `BoardSurface`. Das Aussehen (`boardStyle`) kommt von der Wurzel, nie vom einzelnen Bildschirm |
+| Brett als Gegenstand auf dem Tisch, zum Ansehen | `TableBoard`, je Brettdesign ein Bild aus `scripts/table-board.py` |
+| Brett der Partie, in 3D oder flach, in beidem zum Ziehen | `TurningBoard` um ein `BoardView` |
 | Brett als Symbol, einfarbig neben SF Symbols | `Image(.physicalBoard)` für das auf dem Tisch, `Image(.screenBoard)` für das auf dem Bildschirm, beide aus `scripts/board-symbols.py`. In Apples Bibliothek gibt es kein schräges Schachbrett, das erste ist deshalb in VectorCraft nach `graph.3d` und `checkerboard.rectangle` gezeichnet |
 | Lichess oder Chess.com selbst ist gemeint, etwa das Konto oder der Import | `Image(ChessPlatform.icon)`, das Logo einfarbig in Grau (`inkMuted`), auch im Menü, samt den Symbolen daneben, aus `scripts/platform-symbols.py`. Geht es ums Online-Spielen überhaupt, die Weltkugel |
 | Etwas Großes laden, das sich abbrechen lässt | `DownloadButton`, wie im App Store: Die Pill „Laden“ wird zum Ring mit einem X darin. Er dreht sich, bis die ersten Daten da sind, dann zeigt er den Fortschritt. Klappt es nicht, steht das in der Zeile, und die Pill heißt „Erneut laden“ |
@@ -54,7 +56,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 ## Brett und Platz
 
 - **Ohne echtes Brett** hat das Brett in der Partie volle Breite, nichts liegt darüber.
-- **Mit echtem Brett** liegt das iPhone daneben: Groß steht, was zu tun ist oder wer dran ist, das Brett auf dem Bildschirm wird kleiner.
+- **Mit echtem Brett** liegt das iPhone daneben: Groß steht, was zu tun ist oder wer dran ist, das Brett auf dem Bildschirm wird kleiner. In 3D ist es etwas breiter, aber nicht höher.
 - **Im Gespräch mit dem Coach** zählt die Erklärung: Der Text liegt auf einer Karte, die sich über das Brett ziehen lässt.
 - **In der vollständigen Analyse** steht das Brett fest und ist immer gleich groß. Alles zu einem Zug passt darunter, ohne zu rollen; was mehr Platz braucht, legt sich als Fläche genau unter das Brett.
 - Das Brett wird verdeckt statt beschnitten, rückt so weit, dass der Zug zu sehen bleibt, und wird erst kleiner, wenn das nicht reicht.
@@ -64,7 +66,9 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben keinen Rand, wie die Abschnitte in den Einstellungen. Das Glas der Kopfleiste kommt vom System. Zwischen Titel und Satz stehen 4, bis zum Brett darunter 24.
 
 
-Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt, flach und mit leiser Schrift, ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
+Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
+
+Ein gesperrter Knopf bleibt als er selbst erkennbar: gleiche Form, gleiche Farbe, nur leise und ohne Tiefe. Von der Hauptaktion bleiben 14 % ihres Verlaufs, von der Tönung der Nebenaktion die Hälfte, die Schrift ist zu 70 % mit `ink-locked` gedämpft (`Color.locked`). Wartet er nur, bis etwas fertig ist, sieht man das an ihm: Ist bekannt, wie weit es ist, füllt sich die Hauptaktion von links mit ihrer vollen Farbe und wölbt sich, sobald sie bereit ist. Sonst dreht sich vor der Beschriftung ein kleiner Ladekreis, beim Startbalken anstelle seines Zeichens.
 
 Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#64B059` nach `#3B8040`, frischer als die Felder des Bretts und passend zu allem Eingeschalteten.
 
@@ -75,7 +79,7 @@ Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern d
 - Jess ist der Coach. Vorgestellt wird Jess auf der Seite der Einführung oder, wer sie überspringt, einmal beim ersten Gespräch („Hi, ich bin Jess, dein Coach“, `AppSettings.knowsJess`). Danach heißt es nur „Jess“, ohne „er“ oder „sie“: Satz umstellen oder den Namen wiederholen. „Live-Coach“ heißt allein die Funktion, „Coach Jess“ die Seite in den Einstellungen. Nur dort begrüßt Jess dich jedes Mal. Wo Jess noch nicht vorgestellt ist, heißt es „dein Coach“.
 - Feste Wörter: importieren, ansagen, besprechen, übergeben, Schachuhr, Mitspielende, Gerät (nicht „iPhone“).
 - Das Schachbrett auf dem Tisch heißt beim ersten Mal „Bluetooth-Schachbrett“ (Bluetooth sagt auch Einsteigern, dass die App damit sprechen kann). Steht es schon im Titel oder in der Überschrift darüber, genügt „Brett“, auch auf Knöpfen („Brett verbinden“).
-- Auch im Bild unterscheiden sie sich: Das Brett auf dem Tisch steht schräg in 3D und trägt Figuren, das auf dem Bildschirm ist flach. Als Symbol liegt das erste schräg und zeigt seine Dicke, das zweite sieht man von oben.
+- In 3D steht das Brett, wo man es ansieht: auf der Startseite und während man am echten spielt. Flach liegt es, wo man auf dem Bildschirm zieht oder Züge nachliest. Als Symbol liegt das Bluetooth-Schachbrett schräg und zeigt seine Dicke, das auf dem Bildschirm sieht man von oben.
 - Eine Erklärung steht als Untertitel bei dem, was sie erklärt: ein Satz, was es ist, mit dem wichtigsten Nutzen. Begriffe, die es nur hier gibt (Live-Coach), haben sie immer dabei. Nur Zustimmung und Kosten dürfen länger sein.
 - Was sich in jeder Zeile einer Liste wiederholt, wie Art oder Herkunft, zeigt ein Zeichen vorn. Worte bleiben für das, was eine Zeile von der nächsten unterscheidet.
 - Ein Häkchen sagt, dass etwas einmal geklappt hat. Was sich jederzeit ändern kann, zeigt ein Punkt neben dem Text.
@@ -129,7 +133,8 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Letzte Seite der Einführung | „Fertig“ kommt unter „Jetzt spielen“ dazu, die Leiste wächst dafür nach oben über die Seite. Eine halbe Sekunde nimmt es noch keinen Tipp an, denn dort war eben „Weiter“ |
 | Frage angetippt | Der Knopf wird sofort zur Nachricht und rückt nach rechts an seinen Platz. Die übrigen Fragen weichen und kommen mit der Antwort darunter wieder, die Karte fährt hoch, bis die ganze Antwort zu lesen ist und die nächsten Fragen zu sehen sind |
 | Jess wechselt die Stimmung | Jess kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue, der Kopf federt dabei leicht in seine Haltung. Bleibt die Stimmung gleich, regt sich nichts. Mit „Bewegung reduzieren“ steht sofort die neue Miene da |
-| Das Bluetooth-Schachbrett kommt oder geht | Auf der Startseite legt sich das flache Brett auf den Tisch oder richtet sich wieder auf. Erst gehen die Figuren, dann dreht sich das leere Brett, dann stehen die anderen da. Zwei Bilder sind nie durchscheinend übereinander zu sehen, und darunter bleibt alles an seinem Platz. Mit „Bewegung reduzieren“ blendet erst das eine aus, dann das andere ein |
+| Das Brett wechselt zwischen 3D und flach | In der Partie: beim Öffnen ohne echtes Brett, beim Verbinden und Trennen und über „Mehr“. Erst gehen die Figuren, dann dreht sich das leere Brett, dann stehen die anderen da. Zwei Bilder sind nie durchscheinend übereinander zu sehen, und ringsum bleibt alles an seinem Platz. Mit „Bewegung reduzieren“ wechselt das Bild sofort, und eine Partie ohne Brett beginnt gleich flach |
+| Brett drehen in 3D | Das Brett bleibt stehen, die Figuren gehen und kommen andersherum wieder |
 | Das Brett wird gesucht | Dünne, fast durchsichtige Kreise liegen auf dem Tisch, kommen langsam unter dem Brett hervor und verblassen. Mit „Bewegung reduzieren“ stehen sie |
 | Jess überlegt | Der Blick wandert ab und zu, solange gerechnet oder auf eine Antwort gewartet wird |
 | Seite „Coach Jess“ | Jess regt sich alle paar Sekunden kurz und überrascht beim Antippen, dazu eine leichte Vibration. Mit „Bewegung reduzieren“ regt sich nichts von selbst, und Antippen zeigt für zwei Sekunden ein einzelnes Bild der Überraschung |
@@ -159,7 +164,7 @@ Dasselbe schwebende Fenster wie die Einführung, nur so hoch wie sein Inhalt: ob
 
 Es sperrt nie, was man zum Spielen oder Verstehen braucht, und drängt sich nicht auf (Spezifikation C20). Im Gespräch steht auf der lila Pill die echte nächste Frage, nicht „Mehr freischalten“: So weiß man, was man bekäme, und kann sie übergehen wie jede andere. „Weiter“ bleibt gleich wichtig.
 
-Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch, ist er gesperrt; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
+Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch oder läuft der Kauf, wartet er mit Ladekreis; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
 
 ### Gegner und Ergebnis in Worten
 
@@ -167,7 +172,7 @@ Der Computer ist immer als Computer zu erkennen, am Wort oder in der Partienlist
 
 ### Start
 
-Oben links das Profil, ein Personen-Symbol mit Namen, gegenüber die Einstellungen, beide im selben Stil. Ohne eigenen Namen steht dort der von Lichess oder Chess.com, sonst nur das Symbol. Darunter Brettstatus (ohne Brett nur „Bluetooth-Schachbrett verbinden“, verbunden Name und Akku, antippen zeigt „Brett trennen“), Brettbild passend zur Hauptaktion (bei „Weiterspielen“ die letzte Stellung dieser Partie, sonst die Grundstellung; mit verbundenem Brett die Figuren, die gerade darauf stehen, schräg in 3D, bei gleicher Höhe, damit darunter nichts verrutscht), Hauptaktion „Neue Partie“ gegen den Computer, darunter als Nebenaktionen „Zu zweit“ und „Online“. Ist eine Partie unterbrochen, heißt die Hauptaktion „Weiterspielen“, und alle drei Wege stehen klein darunter. Dann letzte Partien.
+Oben links das Profil, ein Personen-Symbol mit Namen, gegenüber die Einstellungen, beide im selben Stil. Ohne eigenen Namen steht dort der von Lichess oder Chess.com, sonst nur das Symbol. Darunter Brettstatus (ohne Brett nur „Bluetooth-Schachbrett verbinden“, verbunden Name und Akku, antippen zeigt „Brett trennen“), Brettbild passend zur Hauptaktion (bei „Weiterspielen“ die letzte Stellung dieser Partie, sonst die Grundstellung; mit verbundenem Brett die Figuren, die gerade darauf stehen), immer in 3D, Hauptaktion „Neue Partie“ gegen den Computer, darunter als Nebenaktionen „Zu zweit“ und „Online“. Ist eine Partie unterbrochen, heißt die Hauptaktion „Weiterspielen“, und alle drei Wege stehen klein darunter. Dann letzte Partien.
 
 ### Neue Partie
 
@@ -185,7 +190,7 @@ Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Sta
 
 ### Partie am echten Brett
 
-Oben groß (`BoardHeadline`) der Zug zum Nachziehen oder die Korrektur, sonst der Status mit dem letzten Zug darunter. Beim Aufstellen steht dort gleich, was fehlt („Auf e4 gehört der weiße Bauer“), denn „Brett aufstellen“ sagt schon die Kopfleiste. Was für die ganze Zeit gilt, steht leise unter dem Brett, damit oben nur der nächste Handgriff steht. Die Zugfolge kommt erst danach. Hat jemand einen Zug versucht, der nicht geht, nennt die Überschrift den Grund („Auf f2 wäre dein König im Schach“) und der Satz darunter die Figur, die schuld ist, und was zurück muss. Die Überschrift hält Platz für zwei Zeilen, damit das Brett nicht springt. Der Titel in der Kopfleiste sagt nie dasselbe wie sie. Spielerzeilen nur mit Bedenkzeit und online, denn die geschlagenen Figuren liegen neben dem Brett.
+Oben groß (`BoardHeadline`) der Zug zum Nachziehen oder die Korrektur, sonst der Status mit dem letzten Zug darunter. Beim Aufstellen steht dort gleich, was fehlt („Auf e4 gehört der weiße Bauer“), denn „Brett aufstellen“ sagt schon die Kopfleiste. Was für die ganze Zeit gilt, steht leise unter dem Brett, damit oben nur der nächste Handgriff steht. Die Zugfolge kommt erst danach. Hat jemand einen Zug versucht, der nicht geht, nennt die Überschrift den Grund („Auf f2 wäre dein König im Schach“) und der Satz darunter die Figur, die schuld ist, und was zurück muss. Die Überschrift hält Platz für zwei Zeilen, damit das Brett nicht springt. Der Titel in der Kopfleiste sagt nie dasselbe wie sie. Spielerzeilen nur mit Bedenkzeit und online, denn die geschlagenen Figuren liegen neben dem Brett. Das Brett steht in 3D da wie das echte; wer die Felder lieber von oben sieht, stellt es unter „Mehr“ um. Pfeile von Jess liegen auf den Feldern und schimmern durch Figuren, die davor stehen.
 
 ### Partie, Anfang und Ende
 

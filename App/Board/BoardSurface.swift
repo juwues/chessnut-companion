@@ -2,7 +2,7 @@ import PlaySession
 import SwiftUI
 
 extension EnvironmentValues {
-    /// Aussehen aller flachen Bretter. An der Wurzel gesetzt, damit keines aus der Reihe fällt.
+    /// Aussehen aller Bretter, flach und in 3D. An der Wurzel gesetzt, damit keines aus der Reihe fällt.
     @Entry var boardStyle = BoardStyle.green
 }
 
@@ -32,6 +32,16 @@ extension BoardStyle {
         case .walnut: Image(.frameWalnut)
         case .slate: Image(.frameSlate)
         case .bogOak: Image(.frameBogOak)
+        }
+    }
+
+    /// Dasselbe Brett auf dem Tisch, aus `scripts/table-board.py`.
+    var table: Image {
+        switch self {
+        case .green: Image(.tableBoard)
+        case .walnut: Image(.tableBoardWalnut)
+        case .slate: Image(.tableBoardSlate)
+        case .bogOak: Image(.tableBoardBogOak)
         }
     }
 
