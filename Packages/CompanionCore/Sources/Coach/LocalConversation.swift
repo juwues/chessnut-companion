@@ -99,17 +99,19 @@ extension LocalCoach {
             default: return nil
             }
         }
-        // Was als Grund für den besseren Zug schon dasteht, ist keiner mehr für die Bestätigung.
-        let told = knowsBest && retry.move == first.best.first ? Purpose.advantages(first, me) : []
-        let reason = prize(retry) ?? solved(first, by: retry) ?? Purpose.all([retry.move] + retry.reply, score: retry.scoreAfter, in: retry.before)
-            .first { !told.contains($0) && confirms($0, isShared: memory.situation.isShared) }.map(now) ?? standing(retry.winAfter)
+        // Was als Grund für den besseren Zug schon dasteht oder auch der erste Zug geschafft hätte, ist kein Lob mehr.
+        let told = (knowsBest && retry.move == first.best.first ? Purpose.advantages(first, me) : []) + Purpose.achieved(by: first)
+        let purposes = Purpose.all([retry.move] + retry.reply, score: retry.scoreAfter, in: retry.before)
+        let reason = settled(memory.situation, by: retry, purposes) ?? prize(retry, after: first)
+            ?? purposes.first { !told.contains($0) && confirms($0, isShared: memory.situation.isShared) }.map(now) ?? standing(retry.winAfter)
         return CoachMessage(text: "\(opening) \(reason)",
                             annotation: BoardAnnotation(arrows: [.init(from: retry.move.from, to: retry.move.to, tone: .good)]))
     }
 
-    /// Eine geschlagene Figur ist der beste Grund, auch wenn davon schon die Rede war: Jetzt ist es passiert.
-    private static func prize(_ retry: MoveFacts) -> String? {
-        guard case .wins(let kind, _, true) = Motif.find([retry.move] + retry.reply, score: retry.scoreAfter, in: retry.before) else { return nil }
+    /// Eine geschlagene Figur, es sei denn, der erste Zug hat dort auch schon geschlagen.
+    private static func prize(_ retry: MoveFacts, after first: MoveFacts) -> String? {
+        guard case .wins(let kind, let square, true) = Motif.find([retry.move] + retry.reply, score: retry.scoreAfter, in: retry.before),
+              square != first.move.to else { return nil }
         return "\(German.capitalized(German.the(kind, .nominative))) ist weg."
     }
 
@@ -122,28 +124,47 @@ extension LocalCoach {
         }
     }
 
-    /// Die Gefahr aus dem Gespräch ist gebannt.
-    private static func solved(_ first: MoveFacts, by retry: MoveFacts) -> String? {
-        guard retry.loss == nil else { return nil }
-        switch problem(first, me).lapse {
-        case .allowsMate: return "Das Matt ist abgewehrt."
-        case .allowsPromotion: return "Der Bauer kommt so nicht durch."
-        case .losesPiece(let kind): return isKept(kind, retry) ? "So verlierst du \(me.own(kind, .accusative)) nicht." : nil
-        case .allowsFork:
-            guard case .fork(_, _, let kind) = first.loss, isKept(kind, retry) else { return nil }
-            return "So verlierst du \(me.own(kind, .accusative)) nicht."
-        case .missesMate, .missesPiece, .unclear: return nil
+    /// Worum es in der Meldung ging, ist erledigt. Das zählt vor allem anderen, was der neue Zug leistet. `nil`, wenn die Variante es nicht belegt.
+    private static func settled(_ situation: TalkSituation, by retry: MoveFacts, _ purposes: [Purpose.Kind]) -> String? {
+        let course = Course([retry.move] + retry.reply, in: retry.before, for: retry.side), board = retry.before.placement
+        switch situation.talk.stake {
+        case .mate:
+            if case .mate(let count) = retry.scoreAfter, count <= 0 { return nil }
+            return "Das Matt ist abgewehrt."
+        case .promotion: return retry.loss == nil ? "Der Bauer kommt so nicht durch." : nil
+        case .chance(let square):
+            // Nur, wenn sie wirklich weg ist: Was erst später fallen soll, hält genauerer Rechnung oft nicht stand.
+            guard let kind = board[square]?.kind, retry.move.to == square, course.gain(above: Motif.balance(retry.side, board))?.index == 0 else { return nil }
+            return "\(German.capitalized(German.the(kind, .nominative))) ist weg."
+        case .taker(let square):
+            return retry.move.to == square && retry.move == situation.facts.best.first ? "Diesmal schlägst du mit der richtigen Figur." : nil
+        case .loss(let square):
+            guard isSafe(square, after: retry, course), let kind = board[square]?.kind else { return nil }
+            // Nur ein Feld, von dem schon die Rede war: Hat einer der beiden Züge die Figur bewegt, stand sie zwischendurch woanders.
+            let isAlone = retry.after.placement.pieces.count { $0.piece == Piece(retry.side, kind) } == 1
+            let hasMoved = [situation.facts.move.from, retry.move.from].contains(square)
+            let its = me.own(kind, .accusative) + (isAlone || hasMoved ? "" : " auf \(square)")
+            // Was dabei außerdem in Sicherheit kommt, hätte der Spieler oft selbst geschafft. Neu ist, worum es in der Meldung ging.
+            if let other = Attacks.endangered(retry.side, in: board).first, other != square, let rescued = board[other]?.kind, rescued != kind,
+               purposes.contains(.rescues(rescued)) || purposes.contains(.guards(rescued)) {
+                return "So rettest du nicht nur \(me.own(rescued, .accusative)), sondern auch \(its)."
+            }
+            return "So verlierst du \(its) nicht."
+        case .cover(let square):
+            guard let kind = board[square]?.kind, retry.after.placement[square] == board[square],
+                  Attacks.attackers(of: square, by: retry.side, in: retry.after.placement).count > Attacks.attackers(of: square, by: retry.side, in: board).count else { return nil }
+            return "Jetzt ist \(me.own(kind, .nominative)) auf \(square) gedeckt."
+        case nil: return nil
         }
     }
 
-    /// Auch ein Abtausch nimmt die Figur vom Brett, dann wäre „nicht verloren“ falsch.
-    private static func isKept(_ kind: PieceKind, _ facts: MoveFacts) -> Bool {
-        var game = facts.after
-        for move in facts.reply.prefix(10) {
-            if let piece = game.placement[move.to], piece.side == facts.side, piece.kind == kind { return false }
-            guard (try? game.play(move)) != nil else { break }
+    /// Weder steht die Figur jetzt zum Schlagen da, noch geht sie in der Variante vom Brett. Auch nach einem Abtausch wäre „nicht verloren“ falsch.
+    private static func isSafe(_ home: Square, after retry: MoveFacts, _ course: Course) -> Bool {
+        let square = home == retry.move.from ? retry.move.to : home
+        guard retry.loss == nil, course.steps.count > 1, course.keeps(home) else { return false }
+        return !retry.after.legalMoves.contains { move in
+            move.to == square && Course([move], in: retry.after, for: retry.side.opposite).steps.first.map { Course.exchange($0) > 0 } ?? false
         }
-        return true
     }
 
     /// Zu zweit verrät der Coach nicht, was der Spieler als Nächstes vorhat.

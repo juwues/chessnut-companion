@@ -88,9 +88,7 @@ enum Purpose {
     /// Was der gespielte Zug auch leistet, erklärt den Unterschied nicht und fällt weg.
     static func advantages(_ facts: MoveFacts, _ voice: Voice) -> [Kind] {
         guard let best = facts.best.first, best != facts.move else { return [] }
-        var same = all([facts.move] + facts.reply, score: facts.scoreAfter, in: facts.before)
-        // Ob die Figur wegzieht oder Deckung bekommt: Außer Gefahr ist sie so oder so.
-        same += same.compactMap { kind in switch kind { case .rescues(let kind): .guards(kind); case .guards(let kind): .rescues(kind); default: nil } }
+        let same = achieved(by: facts)
         // Jeder erlaubte Zug beendet ein Schach, das ist nie ein Vorteil.
         var found = all(facts.best, score: facts.scoreBefore, in: facts.before).filter { kind in
             if kind == .escapesCheck { return false }
@@ -125,6 +123,13 @@ enum Purpose {
         if result.count < 2, let option = followUp(facts, voice) { result.append(.next(option)) }
         result += found.filter { !isStrong($0) }.prefix(2 - result.count)
         return result
+    }
+
+    /// Was der gespielte Zug auch schon leistet.
+    static func achieved(by facts: MoveFacts) -> [Kind] {
+        let found = all([facts.move] + facts.reply, score: facts.scoreAfter, in: facts.before)
+        // Ob die Figur wegzieht oder Deckung bekommt: Außer Gefahr ist sie so oder so.
+        return found + found.compactMap { kind in switch kind { case .rescues(let kind): .guards(kind); case .guards(let kind): .rescues(kind); default: nil } }
     }
 
     /// Schlagzug oder Rochade, die die beste Variante als Nächstes vorsieht, der gespielte Zug aber nicht mehr.
