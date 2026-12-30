@@ -349,7 +349,6 @@ final class ReviewTests: UITestCase {
         for _ in 0..<6 { next.tap() }
         let field = app.descendants(matching: .any)["feld-a1"], place = field.frame
         list.tap()
-        burst("20-oeffnen")
         XCTAssertTrue(app.staticTexts["Alle Züge"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("20-analyse-liste")
@@ -399,9 +398,12 @@ final class ReviewTests: UITestCase {
         let better = app.buttons["Was wäre besser gewesen?"]
         if better.waitForExistence(timeout: 3) {
             better.tap()
-            XCTAssertTrue(app.buttons["Gespielten Zug zeigen"].waitForExistence(timeout: 5))
+            let played = app.buttons["Gespielten Zug zeigen"]
+            XCTAssertTrue(played.waitForExistence(timeout: 5))
             sleep(2)
             shoot("21b-analyse-jess-besser")
+            // Die Antwort rückt ganz ins Bild, bis über den Home-Balken.
+            XCTAssertLessThanOrEqual(played.frame.maxY, app.frame.maxY - 34)
         }
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))

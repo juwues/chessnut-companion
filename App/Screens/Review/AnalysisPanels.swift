@@ -210,7 +210,11 @@ struct MoveTalk: View {
     @State private var asked: [AskedQuestion.Topic] = []
     @State private var newest: AskedQuestion?
     @State private var answerFrame: CGRect?
+    /// Wohin gerollt wird, sobald der Inhalt hoch genug dafür ist.
+    @State private var pending: CGFloat?
+    @State private var extent = ScrollExtent()
     @State private var position = ScrollPosition(edge: .top)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let highlight = session.highlights.first { $0.ply == ply - 1 }
@@ -238,18 +242,31 @@ struct MoveTalk: View {
             // Der letzte Knopf soll nicht im Bereich des Home-Balkens enden.
             .padding(.bottom, 16)
             .coordinateSpace(.drawerText)
+            .background { ScrollProbe(extent: extent) { scrollToAnswer() } }
         }
         .scrollPosition($position)
+        .onScrollPhaseChange { _, phase in if phase == .interacting { pending = nil } }
         .onChange(of: answerFrame) { _, frame in
             // Die neue Frage rückt nach oben, damit ihre Antwort ganz zu lesen ist.
-            // Erst wenn der Inhalt so hoch ist, wie er mit der Antwort wird, sonst endet die Fahrt zu früh.
-            if let frame { afterLayout { withAnimation(.page) { position.scrollTo(y: max(0, frame.minY - 16)) } } }
+            if let frame {
+                pending = max(0, frame.minY - 16)
+                scrollToAnswer()
+            }
         }
         .onAppear {
             moment = session.shownMoment
             advice = session.betterAdvice
             // Antworten des Modells bleiben erhalten, sie kosten jedes Mal eine Anfrage.
             asked = session.answers.filter { $0.ply == ply }.map { .coach($0.question) }
+        }
+    }
+
+    /// Bei kurzen Antworten reicht der Inhalt nicht bis ans Ziel, dann geht es bis ans Ende. Wächst er noch, folgt die Fahrt.
+    private func scrollToAnswer() {
+        afterLayout {
+            guard let target = pending else { return }
+            if extent.limit >= target { pending = nil }
+            withAnimation(reduceMotion ? nil : .page) { position.scrollTo(y: max(0, min(target, extent.limit))) }
         }
     }
 
