@@ -239,8 +239,7 @@ struct AnalysisView: View {
         let choices = explorer.choices
         return VStack(alignment: .leading, spacing: 6) {
             // Bei sehr großer Schrift braucht der Knopf eine eigene Zeile, sonst bricht er mitten im Wort um.
-            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
-            row {
+            sideBySide(8) {
                 HStack(spacing: 0) {
                     Text("Züge zur Wahl").font(.headline).accessibilityAddTraits(.isHeader)
                     Button("Was die Zahlen bedeuten", systemImage: "info.circle") { explainsNumbers = true }
