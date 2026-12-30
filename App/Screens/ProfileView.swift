@@ -207,7 +207,7 @@ struct PlatformsLink: View {
 
     var body: some View {
         NavigationLink(value: Route.platformSettings) {
-            SettingsLabel("Schachplattformen", detail: detail, symbol: GameKind.online.symbol)
+            SettingsLabel("Online-Plattformen", detail: detail, symbol: GameKind.online.symbol)
         }
     }
 
