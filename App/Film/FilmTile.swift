@@ -12,7 +12,7 @@ struct FilmTile: View {
         Button(action: action) {
             HStack(spacing: 16) {
                 ZStack {
-                    Rectangle().fill(.felt)
+                    Image(.introFilm).resizable()
                     if let still { Image(decorative: still, scale: 3).resizable().transition(.opacity) }
                     Image(systemName: "play.fill").font(.footnote).foregroundStyle(.white).padding(8).background(.black.opacity(0.45), in: .circle)
                 }

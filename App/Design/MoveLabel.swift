@@ -23,7 +23,9 @@ struct MoveLabel: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(wording.text + ending).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    // Ohne das feste Leerzeichen.
+                    .accessibilityLabel(wording.text + ending)
                 Text([detail, wording.notation].compactMap { $0 }.joined(separator: ", "))
                     .font(.footnote)
                     .monospacedDigit()
@@ -52,6 +54,12 @@ struct MoveLabel: View {
                     .blendMode(.destinationOut)
             }
             .compositingGroup()
+    }
+
+    /// Das Feld steht nie allein in der zweiten Zeile: „auf f3“ bleibt zusammen.
+    private var title: String {
+        guard let space = wording.text.lastIndex(of: " ") else { return wording.text + ending }
+        return wording.text.replacingCharacters(in: space...space, with: "\u{00A0}") + ending
     }
 
     private var ending: String { wording.isCheckmate ? ", Schachmatt" : wording.isCheck ? ", Schach" : "" }

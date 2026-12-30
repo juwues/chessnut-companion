@@ -3,14 +3,6 @@ import Coach
 import Analysis
 import SwiftUI
 
-extension ShapeStyle where Self == LinearGradient {
-    /// Spieltisch im Film einer Partie. Wie das Brett hell und dunkel gleich.
-    static var felt: LinearGradient {
-        LinearGradient(colors: [Color(red: 0x2E / 255, green: 0x46 / 255, blue: 0x34 / 255), Color(red: 0x3A / 255, green: 0x58 / 255, blue: 0x41 / 255)],
-                       startPoint: .top, endPoint: .bottom)
-    }
-}
-
 extension Animation {
     /// Alles, was zu einem Seitenwechsel gehört, bewegt sich mit dieser einen Kurve und wirkt so als eine Einheit.
     static let page = Animation.smooth(duration: 0.35)
@@ -112,17 +104,21 @@ enum RaisedMaterial {
     case main
     /// Eingeschaltet oder ausgewählt.
     case active
+    /// Hauptaktion zum Zusatzpaket, in dessen Lila.
+    case extra
 
     fileprivate var colors: [Color] {
         switch self {
         case .main: [Color("MainTop"), Color("MainBottom")]
         case .active: [Color(red: 0x4F / 255, green: 0x84 / 255, blue: 0x47 / 255), Color(red: 0x3F / 255, green: 0x70 / 255, blue: 0x37 / 255)]
+        // Unten kräftiger statt schwärzer, sonst wird das helle Lila im Dunkeln grau.
+        case .extra: [Color.extra.mix(with: .white, by: 0.08), Color.extra.mix(with: Color(red: 0x4A / 255, green: 0x10 / 255, blue: 0x90 / 255), by: 0.22)]
         }
     }
 
     fileprivate var shadow: (opacity: Double, radius: CGFloat, y: CGFloat) {
         switch self {
-        case .main: (0.22, 5, 3)
+        case .main, .extra: (0.22, 5, 3)
         case .active: (0.22, 2, 1)
         }
     }
@@ -149,11 +145,11 @@ extension View {
     }
 
     /// Hauptaktion. Gesperrt flach statt durchscheinend: Sie schwebt oft über dem Inhalt, und ihre Beschriftung sagt, was noch fehlt.
-    func mainSurface(in shape: some InsettableShape, isEnabled: Bool) -> some View {
+    func mainSurface(_ material: RaisedMaterial = .main, in shape: some InsettableShape, isEnabled: Bool) -> some View {
         foregroundStyle(isEnabled ? Color.ground : .inkMuted)
             .background {
                 if isEnabled {
-                    Color.clear.raised(.main, in: shape)
+                    Color.clear.raised(material, in: shape)
                 } else {
                     shape.fill(Color.surface).strokeBorder(Color.hairline, lineWidth: 1)
                 }

@@ -12,7 +12,7 @@ struct HomeView: View {
                 VStack(spacing: 16) {
                     HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
                     VStack(spacing: 8) {
-                        BoardStatusRow(alignment: .center, connectTitle: "Physisches Brett verbinden")
+                        BoardStatusRow(alignment: .center, connectTitle: "Bluetooth-Schachbrett verbinden")
                         StoredGamesButton()
                     }
                 }
@@ -81,7 +81,7 @@ struct HomeView: View {
 }
 
 /// Womit es bei der Hauptaktion losgeht: die Stellung der Partie zum Weiterspielen, sonst die Grundstellung.
-/// Mit physischem Brett stattdessen das Brett auf dem Tisch, wie es gerade dasteht.
+/// Mit Bluetooth-Schachbrett stattdessen das Brett auf dem Tisch, wie es gerade dasteht.
 private struct HomeBoard: View {
     var game: GameRecord?
     /// Kommt erst kurz nach dem Verbinden. Bis dahin bleibt das flache Brett, sonst spränge die Stellung.
@@ -92,7 +92,7 @@ private struct HomeBoard: View {
 
     var body: some View {
         let placement = (try? game?.game().placement) ?? .start
-        // Beide Bretter nehmen gleich viel Höhe ein. Das physische kann jederzeit kommen und gehen, da darf die Hauptaktion nicht unter
+        // Beide Bretter nehmen gleich viel Höhe ein. Das mit Bluetooth kann jederzeit kommen und gehen, da darf die Hauptaktion nicht unter
         // dem Finger wegrutschen.
         TurningBoard(progress: live == nil ? 0 : 1, flat: placement, onTable: live ?? lastLive ?? placement, bottom: game?.playerSide ?? .white,
                      lastMove: game?.moves.last)
