@@ -303,7 +303,11 @@ private struct DemoCoach: ChessCoach, ConversationWriter {
 
     func hints(for game: ChessGame, evaluation: PositionEvaluation, study: Study?, from local: HintScript, playerElo: Int) async throws -> HintScript {
         try await work()
-        return local
+        // So lang, wie das Modell schreibt, damit man auf den Bildern sieht, ob es passt.
+        var script = local
+        script.set.solution.text += " Dein Gegner muss darauf antworten, und du bestimmst, wie es weitergeht."
+        script.objection?.text += " Sein König steht dann im Freien und findet so schnell keinen Schutz mehr."
+        return script
     }
 
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {
