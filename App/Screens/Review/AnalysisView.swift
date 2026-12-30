@@ -245,7 +245,7 @@ struct AnalysisView: View {
                     .buttonStyle(.quiet)
                     .popover(isPresented: $explainsNumbers) { numbers }
                 Spacer(minLength: 8)
-                if explorer.isOffGame { Button("Zur Partie") { explorer.returnToGame() }.buttonStyle(.compact) }
+                if explorer.isOffGame { Button { explorer.returnToGame() } label: { ReturnLabel("Zur Partie") }.buttonStyle(.compact) }
             }
             .frame(height: typeSize.isAccessibilitySize ? nil : 36)
             sideBySide(8) {

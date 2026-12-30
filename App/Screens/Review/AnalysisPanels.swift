@@ -231,11 +231,9 @@ struct MoveTalk: View {
                         if topic == .better { showBetter() } else { explorer.returnToGame() }
                     } ownAnswer: { _ in
                         CoachBubble { CoachParagraphs(advice ?? "") }
-                        Button(explorer.isOffGame ? "Gespielten Zug zeigen" : "Besseren Zug zeigen") {
+                        MoveSwitch(onward: explorer.isOffGame ? nil : "Besseren Zug zeigen") {
                             if explorer.isOffGame { explorer.returnToGame() } else { showBetter() }
                         }
-                        .buttonStyle(.compact)
-                        .onUserSide()
                     }
                 }
             }
