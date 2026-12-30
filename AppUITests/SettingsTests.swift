@@ -82,9 +82,11 @@ final class SettingsTests: UITestCase {
         reveal(load, in: app, swipes: 8, velocity: .slow)
         load.tap()
         XCTAssertTrue(app.buttons["Laden von Modell Mittel abbrechen"].waitForExistence(timeout: 5))
+        sleep(1)
         shoot("12-hell-modelle-laden")
         XCTAssertTrue(app.buttons["Modell Mittel erneut laden"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Laden hat nicht geklappt. Versuch es noch einmal."].exists)
+        sleep(1)
         shoot("12-hell-modelle-gescheitert")
     }
 
