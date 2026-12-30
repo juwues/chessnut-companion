@@ -42,33 +42,18 @@ struct HomeView: View {
             .animation(.page, value: model.hub.state.isConnected)
             .animation(.page, value: model.hub.newGames > 0)
         }
-        .safeAreaBar(edge: .top, spacing: 0) { header }
         .deletionNotice()
         .screen()
-        .toolbarVisibility(.hidden, for: .navigationBar)
-    }
-
-    /// Gehört zur Seite statt zur Kopfleiste: Die Leiste formt ihre Knöpfe beim Seitenwechsel ineinander um,
-    /// und aus den Einstellungen der App würde „Lichess“ für eine einzelne Partie.
-    private var header: some View {
-        HStack(spacing: 16) {
-            ProfileButton()
-            Spacer(minLength: 0)
-            NavigationLink(value: Route.settings) {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 19, weight: .medium))
-                    .frame(width: 44, height: 44)
-                    .floating(in: .circle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Sonst schauen die Knöpfe über die obere Kante der Einführung.
+            if !model.isShowingIntro {
+                ToolbarItem(placement: .topBarLeading) { ProfileButton() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Einstellungen", systemImage: "gearshape") { model.path.append(.settings) }.tint(Color.ink)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Einstellungen")
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
-        .accessibilityHidden(model.isShowingIntro)
-        // Sonst schauen die Knöpfe über die obere Kante der Einführung.
-        .opacity(model.isShowingIntro ? 0 : 1)
-        .animation(.page, value: model.isShowingIntro)
     }
 
     private var recentGames: some View {
