@@ -29,8 +29,7 @@ private struct InvitationBanner: ViewModifier {
                     if let shown {
                         InvitationLabel(name: shown.name, title: shown.title, detail: shown.detail)
                             .offset(y: pull)
-                            .onTapGesture { model.showInvitations() }
-                            .gesture(swipe(shown))
+                            .gesture(touch(shown))
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isButton)
                             .accessibilityHint("Öffnet die Einladung")
@@ -65,11 +64,14 @@ private struct InvitationBanner: ViewModifier {
     }
 
     /// Folgt dem Finger nach oben. Nach unten gibt es nichts aufzuziehen.
-    private func swipe(_ challenge: LichessChallenge) -> some Gesture {
-        DragGesture(minimumDistance: 8)
+    /// Tippen und Wischen in einer Geste: Neben `onTapGesture` zählte ein kurzer Wisch als Tippen und öffnete, was man loswerden wollte.
+    private func touch(_ challenge: LichessChallenge) -> some Gesture {
+        DragGesture(minimumDistance: 0)
             .onChanged { pull = min(0, $0.translation.height) }
             .onEnded { drag in
-                if min(drag.translation.height, drag.predictedEndTranslation.height) < -24 { close(challenge) } else { withAnimation(.page) { pull = 0 } }
+                let way = drag.translation
+                if hypot(way.width, way.height) < 10 { return model.showInvitations() }
+                if way.height < 0, drag.predictedEndTranslation.height < -24 { close(challenge) } else { withAnimation(.page) { pull = 0 } }
             }
     }
 
@@ -97,9 +99,10 @@ struct InvitationLabel: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.subheadline.weight(.semibold))
-                Text(detail).font(.footnote).foregroundStyle(Color.inkMuted)
+                // Sonst reichte die Fläche bei sehr großer Schrift weit über das Brett. Dort, wo man annimmt, steht es noch einmal.
+                if !typeSize.isAccessibilitySize { Text(detail).font(.footnote).foregroundStyle(Color.inkMuted) }
             }
-            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(Color.ink)
