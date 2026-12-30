@@ -5,6 +5,8 @@ import EngineKit
 /// Coach-Texte ohne LLM: aus Engine-Varianten erkannte Motive, in Worte gefasst.
 /// Sagt nur, was die Varianten belegen. `isConcrete` meldet, ob ein LLM noch etwas beitragen könnte.
 public enum LocalCoach {
+    static let plainReason = "So stehst du am besten."
+
     // MARK: - Tipp
 
     public static func hints(for game: ChessGame, evaluation: PositionEvaluation) -> (set: HintSet, isConcrete: Bool) {
@@ -82,7 +84,7 @@ public enum LocalCoach {
                 : "\(German.capitalized(German.own("dein", piece.kind, .nominative))) kann mehr. Such \(German.pronoun(piece.kind, .dative)) eine bessere Aufgabe."
         }
 
-        let reason = purpose.map { " " + Purpose.sentence($0, voice) } ?? " So stehst du am besten."
+        let reason = purpose.map { " " + Purpose.sentence($0, voice) } ?? " " + plainReason
         return (HintSet(
             question: CoachMessage(text: question),
             idea: CoachMessage(text: idea, annotation: BoardAnnotation(marks: marks.map { .init(square: $0, tone: .neutral) })),
@@ -100,6 +102,8 @@ public enum LocalCoach {
         /// Was besser gewesen wäre. Die Zeichnung passt zur Stellung vor dem Zug.
         public var better: CoachMessage
         public var isConcrete: Bool
+        /// Antwort auf „Und wenn er zurückschlägt?“. `nil`, wenn sich die Frage nicht stellt oder niemand nachgerechnet hat.
+        public var objection: CoachMessage?
     }
 
     /// Für einen Zug des Spielers.
@@ -127,7 +131,7 @@ public enum LocalCoach {
         return CoachMessage(text: CoachText.join([statement, reason(facts, voice)]), annotation: arrow(best, .good))
     }
 
-    private static let smallDifference = "Der Unterschied ist klein und zeigt sich erst einige Züge später."
+    static let smallDifference = "Der Unterschied ist klein und zeigt sich erst einige Züge später."
 
     /// Das wievielte Highlight ein Zug ist. Danach wechseln die Sätze ab, die nichts Eigenes über den Zug sagen:
     /// Zwei Highlights hintereinander klingen so nie gleich, und beim Zurückblättern steht wieder derselbe Satz da.
@@ -228,7 +232,7 @@ public enum LocalCoach {
     }
 
     /// Warum eine Figur jetzt geschlagen werden kann.
-    private static func loss(of kind: PieceKind, on square: Square, _ facts: MoveFacts, _ voice: Voice) -> String {
+    static func loss(of kind: PieceKind, on square: Square, _ facts: MoveFacts, _ voice: Voice) -> String {
         let before = facts.before.placement, after = facts.after.placement
         let me = facts.side, taker = facts.reply.first.flatMap { after[$0.from]?.kind } ?? .pawn
         let opponent = voice.isPlayer ? "dein Gegner" : "du", can = voice.isPlayer ? "kann" : "kannst"
@@ -358,20 +362,11 @@ public enum LocalCoach {
     private static func names(_ squares: [Square], _ board: Placement) -> String {
         let kinds = squares.compactMap { board[$0]?.kind }
         // „Turm und Turm“ klingt nach einem Versehen.
-        if kinds.count == 2, kinds[0] == kinds[1] { return "beide \(plural(kinds[0]))" }
+        if kinds.count == 2, kinds[0] == kinds[1] { return "beide \(German.plural(kinds[0]))" }
         return German.list(kinds.reduce(into: [PieceKind]()) { if !$0.contains($1) { $0.append($1) } }.map(\.germanName))
     }
 
-    private static func plural(_ kind: PieceKind) -> String {
-        switch kind {
-        case .queen: "Damen"
-        case .rook: "Türme"
-        case .pawn: "Bauern"
-        default: kind.germanName
-        }
-    }
-
-    private static func arrow(_ move: ChessMove, _ tone: BoardAnnotation.Tone) -> BoardAnnotation {
+    static func arrow(_ move: ChessMove, _ tone: BoardAnnotation.Tone) -> BoardAnnotation {
         BoardAnnotation(arrows: [.init(from: move.from, to: move.to, tone: tone)])
     }
 }
