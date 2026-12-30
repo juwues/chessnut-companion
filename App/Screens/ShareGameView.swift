@@ -1,7 +1,7 @@
 import PlaySession
 import SwiftUI
 
-/// Teilt eine beendete Partie als Video oder als Bild. Zu sehen ist der Film, das Video dazu entsteht nebenher.
+/// Teilt eine beendete Partie als Video oder als Bild. Zuerst steht das Schlussbild da und lässt sich schon teilen. Ist das Video fertig, läuft der Film.
 struct ShareGameView: View {
     var record: GameRecord
     var pgn: String?
@@ -65,7 +65,7 @@ struct ShareGameView: View {
         .onDisappear(perform: tidyUp)
     }
 
-    @ViewBuilder private var player: some View { if let film { FilmPlayer(film: film) } }
+    @ViewBuilder private var player: some View { if let film { FilmPlayer(film: film, isWaiting: video == nil && !hasFailed) } }
 
     @ViewBuilder private var options: some View {
         let hasStats = GameFilm.stats(of: record) != nil, canName = GameFilm.canNameOpponent(record)
@@ -146,7 +146,7 @@ struct ShareGameView: View {
             let url = URL.temporaryDirectory.appending(path: "\(name).mp4")
             let still = try await exporter.still(at: 0)
             let started = ContinuousClock.now
-            try await exporter.write(to: url) { progress = $0 }
+            try await exporter.write(to: url) { if !Task.isCancelled { progress = $0 } }
             #if DEBUG
             let took = ContinuousClock.now - started, cost = exporter.cost
             print("Film: \(film.reel.duration) s lang, \((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) Byte, entstanden in \(took): 3D \(cost.scene), Text \(cost.text), Rest und Kodieren \(took - cost.scene - cost.text), \(url.path)")

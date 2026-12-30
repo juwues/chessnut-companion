@@ -22,9 +22,14 @@ struct BoardDrawer<Board: View, Content: View>: View {
     var answer: CGRect?
     /// Auf dem Brett darf gezogen werden, solange die Karte unten liegt. Eine neue Seite legt sie deshalb ab.
     var isPlayable = false
+    /// Gezogen wird am echten Brett. Das auf dem Bildschirm wird kleiner, damit die Anweisung und der Weg zurück ohne Rollen zu sehen sind.
+    var isAtBoard = false
     @ViewBuilder var board: Board
     @ViewBuilder var content: Content
 
+    /// So viel braucht der Text einer Seite: Überschrift, auch zweizeilig, die erste Nachricht und die Knöpfe darunter.
+    @ScaledMetric(relativeTo: .body) private var textHeight: CGFloat = 330
+    @ScaledMetric(relativeTo: .headline) private var instructionHeight: CGFloat = 60
     @State private var offset: CGFloat = 0
     @State private var position = ScrollPosition(edge: .top)
     @State private var standPosition = ScrollPosition(y: Self.lead)
@@ -56,10 +61,10 @@ struct BoardDrawer<Board: View, Content: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            // Auf kleinen iPhones muss unter dem Brett die erste Nachricht samt Antwortknopf Platz haben.
-            let share = typeSize.isAccessibilitySize ? 0.34 : 0.48
+            // Auf kleinen iPhones muss unter dem Brett der Text samt Knöpfen Platz haben. Bei sehr großer Schrift ginge das nur ohne Brett, dann rollt er.
+            let room = proxy.size.height - 2 * Self.gap - textHeight - (isAtBoard ? instructionHeight : 0)
             // Beim Öffnen misst der erste Durchlauf die Höhe 0, das Brett bekäme sonst eine negative Größe.
-            let side = max(0, min(proxy.size.width * 0.76, proxy.size.height * share, 420) - 2 * BoardFrame.rim)
+            let side = max(0, min(proxy.size.width * 0.76, max(room, proxy.size.height * 0.34), 420) - 2 * BoardFrame.rim)
             let around = 2 * (BoardFrame.rim + Self.gap)
             let stage = showsBoard ? side + around : 0
             // Bei sehr großer Schrift zählt jede Zeile, dann darf das Brett ganz weichen.
@@ -112,6 +117,7 @@ struct BoardDrawer<Board: View, Content: View>: View {
                 // Sonst bewegt Wischen auf dem Brett die Karte.
                 .allowsHitTesting(isInHand)
             }
+            .animation(reduceMotion ? nil : .page, value: isAtBoard)
             .onChange(of: Cue(page: page, answer: answer, travel: travel, strip: strip), initial: true) { old, new in
                 // Liegt die Karte auf der neuen Seite tiefer, wird der Inhalt erst kürzer, wenn sie dort ist. Sonst spränge der Text voraus.
                 settledStrip = min(settledStrip, new.strip)

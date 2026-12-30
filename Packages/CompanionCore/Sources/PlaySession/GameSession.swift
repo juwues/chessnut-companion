@@ -164,8 +164,8 @@ public final class GameSession: Identifiable {
         phase = .settingUp
     }
 
-    /// Weiter, sobald das Brett stimmt oder getrennt ist, oder auf Wunsch auf dem Bildschirm.
-    public func finishSetup() {
+    /// Weiter, sobald das Brett stimmt oder getrennt ist. Einen anderen Weg gibt es nicht: Bliebe es verbunden, leuchtete es weiter.
+    private func finishSetup() {
         guard phase == .settingUp else { return }
         advance()
     }

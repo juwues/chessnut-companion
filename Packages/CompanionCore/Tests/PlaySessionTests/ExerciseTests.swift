@@ -140,6 +140,68 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
         await eventually("leuchtet") { !hub.litSquares.isEmpty }
         session.cancel()
         #expect(!exercise.isOnBoard && hub.litSquares.isEmpty)
+        await eventually("dunkel") { board.leds == .off }
+    }
+
+    /// Am Brett probiert und es sich anders überlegt: Dort geht das Licht aus, auf dem Bildschirm geht es weiter.
+    @Test func changesMindAboutTheBoard() async throws {
+        let exercise = try #require(try await reviewed().exercise(at: 3))
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        exercise.moveToBoard()
+        await eventually("leuchtet") { !board.leds.squares.isEmpty }
+        exercise.leaveBoard()
+        await eventually("dunkel") { board.leds == .off }
+        #expect(!exercise.isOnBoard && !hub.isSettingUp && hub.state.isConnected && exercise.state == .searching)
+        // Was auf dem Brett steht, zählt nicht mehr.
+        board.set(exercise.position.placement)
+        board.move(from: Square("d1")!, to: Square("g4")!)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(exercise.state == .searching && board.leds == .off)
+        exercise.play(ChessMove(uci: "e4d5")!)
+        #expect(exercise.isOver)
+    }
+
+    /// Ist die App nicht zu sehen, bleibt das Brett dunkel. Danach geht es weiter, wo man war, auch nach einem Fehlversuch.
+    @Test func boardIsDarkInTheBackground() async throws {
+        let exercise = try #require(try await reviewed().exercise(at: 3))
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        exercise.setInBackground(true)
+        exercise.setInBackground(false)
+        #expect(hub.litSquares.isEmpty, "Nur wer am Brett sucht, bekommt es zurück")
+        board.set(exercise.position.placement)
+        await eventually("steht") { hub.placement == exercise.position.placement }
+        exercise.moveToBoard()
+        board.move(from: Square("d1")!, to: Square("g4")!)
+        await eventually("geprüft") { board.leds.squares.contains(Square("d1")!) }
+        #expect(exercise.isRejected)
+        exercise.setInBackground(true)
+        await eventually("dunkel") { board.leds == .off }
+        #expect(exercise.isOnBoard)
+        exercise.setInBackground(false)
+        await eventually("leuchtet wieder") { board.leds.squares.contains(Square("d1")!) }
+        board.move(from: Square("g4")!, to: Square("d1")!)
+        await eventually("zurückgestellt") { board.leds == .off }
+        exercise.setInBackground(true)
+        exercise.leaveBoard()
+        exercise.setInBackground(false)
+        #expect(!exercise.isOnBoard && hub.litSquares.isEmpty)
+    }
+
+    /// Eine Partie, die sich über die Aufgabe legt, behält das Brett, auch wenn die Besprechung erst danach verschwindet.
+    @Test func gameTakesTheBoardOver() async throws {
+        let session = try await reviewed()
+        let exercise = try #require(session.exercise(at: 3))
+        hub.connect()
+        await eventually("verbunden") { hub.placement != nil }
+        exercise.moveToBoard()
+        session.leaveBoard()
+        hub.attach(try ChessGame(moves: moves("e2e4 e7e5")), playerSide: .white) { _ in }
+        #expect(hub.isSettingUp)
+        exercise.leaveBoard()
+        #expect(hub.isSettingUp)
+        await eventually("leuchtet") { !board.leds.squares.isEmpty }
     }
 }
 
