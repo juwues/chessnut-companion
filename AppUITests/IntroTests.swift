@@ -29,6 +29,9 @@ final class IntroTests: UITestCase {
         // Wer noch lernt, sieht am Brett auch die Zielfelder, bis er sich anders entscheidet.
         level.adjust(toNormalizedSliderPosition: 1)
         XCTAssertEqual(level.value as? String, "Im Verein")
+        level.adjust(toNormalizedSliderPosition: 0.67)
+        XCTAssertEqual(level.value as? String, "Regelmäßig")
+        shoot("32-einfuehrung-regler")
         level.adjust(toNormalizedSliderPosition: 0)
         XCTAssertEqual(level.value as? String, "Ich lerne noch")
         XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")
@@ -137,7 +140,10 @@ final class IntroTests: UITestCase {
             sleep(1)
             shoot(index == 7 ? "31-hell-gross-einrichten" : "30-hell-gross-einfuehrung-\(index)")
         }
-        // „Fertig“ schließt nur, auch ohne zu spielen. Es steht oben und noch einmal unter „Jetzt spielen“.
+        // „Fertig“ schließt nur, auch ohne zu spielen. Es steht oben und bei so großer Schrift noch einmal am Ende der Seite.
+        for _ in 0..<5 { app.swipeUp() }
+        sleep(1)
+        shoot("31-hell-gross-einrichten-unten")
         let done = app.buttons.matching(NSPredicate(format: "label == 'Fertig'")).allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }
         XCTAssertEqual(done.count, 2)
         done.last?.tap()

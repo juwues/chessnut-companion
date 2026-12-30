@@ -7,14 +7,14 @@ if card in ("brett", "brett-an"):
     stand(phone("spiel", 9.5, "B5AFA5"), (-5.5, -2.6), 9.5, 10, 16)
     camera((0, 0, 2.1), 0, 37, 60, 24.5, WIDE)
 elif card == "gegner":
-    backdrop(5, (5.2, 1.6)); lamp(0.9, (0, 0, 1))
+    backdrop(5, (5.2, 1.6)); lamp(0.9, (0, 0, 1.6))
     GLASS = frosted()
     light("AREA", (0, 7, 6), (0, 0, 1), 260, 9, (1, 1, 0.96))  # Streiflicht für die Glaskanten
-    steps = ((-3.55, 1.0), (0, 1.5), (3.55, 2.0))
+    steps = ((-3.55, 1.6), (0, 2.1), (3.55, 2.6))
     for (x, h), (name, s, t) in zip(steps, (("P", 1.76, 0), ("N", 1.76, 30), ("K", 1.76, 0))):
-        box((x, 0, h / 2 - 0.4), (3.36, 3.2, h + 0.8), GLASS, 0.3)  # Der Boden der Blöcke liegt unter der Unterlage, sonst stünde dort ein dunkler Streifen.
+        glass_block((x, 0, h / 2 - 0.4), (3.36, 3.2, h + 0.8), 0.3)  # Reicht unter den Bildrand, sonst sähe man seinen Boden.
         p = piece(name); p.scale = (s,) * 3; p.location = (x, 0.1, h); p.rotation_euler = (0, 0, rad(-20 if name == "N" else 0))
-    camera((0, 0, 3.45), 0, 8, 70, 14.6, WIDE)
+    camera((0, 0, 4.05), 0, 8, 70, 14.6, WIDE)
 elif card == "zuzweit":
     lamp(0.8)
     board("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R", at=(3.5, 1.4), turn=-28)
@@ -24,7 +24,7 @@ elif card == "zuzweit":
 elif card == "online":
     backdrop(2)
     # Licht von vorn links, damit die Schatten auf die Rückwand fallen und man sie im Ausschnitt sieht.
-    light("AREA", (-13, -13, 24), (0, 0, 8), 5600, 4, (1, 0.94, 0.86))
+    light("AREA", (-13, -13, 24), (0, 0, 8), 5600, 11, (1, 0.94, 0.86))
     light("SUN", (8, -6, 6), (0, 0, 0), 0.3, 60, (0.9, 0.95, 1))
     stand(phone("online", 12.6, "B5AFA5"), (-4.6, 0), 12.6, 9, 10)
     stand(phone("details", 12.6, "D8C9B0"), (4.2, -1.2), 12.6, -7, 10)

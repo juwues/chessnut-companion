@@ -14,6 +14,8 @@ struct IntroView: View {
     /// Leiste unten ohne „Fertig“, das nur auf der letzten Seite dazukommt, und mit ihm.
     @State private var footerHeight: CGFloat = 104
     @State private var fullFooterHeight: CGFloat = 104
+    /// „Fertig“ erscheint, wo eben noch „Weiter“ war. Wer schnell durchtippt, soll damit nicht aus Versehen schließen.
+    @State private var acceptsDone = false
 
     /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
     static func closeButtonHeight(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 76 : 56 }
@@ -23,9 +25,10 @@ struct IntroView: View {
             TabView(selection: $page) {
                 ForEach(IntroPage.allCases, id: \.self) { item in
                     Group {
-                        if item == .setup { SetupPage(bottomInset: max(0, fullFooterHeight - footerHeight)) } else {
-                            PicturePage(title: item == .title ? nil : item.title, text: item.text, pictureHeight: pictureHeight(item, in: proxy.size), lightRises: item == .title) {
-                                IntroPicture(page: item, isActive: page == item).padding(.top, typeSize.isAccessibilitySize ? 24 : 0)
+                        if item == .setup { SetupPage(bottomInset: max(0, fullFooterHeight - footerHeight), close: close) } else {
+                            PicturePage(title: item == .title ? nil : item.title, text: item.text, pictureHeight: pictureHeight(item, in: proxy.size), lightRises: item == .title,
+                                        fixedStrip: typeSize.isAccessibilitySize ? Self.closeButtonHeight(typeSize) : nil) {
+                                IntroPicture(page: item, isActive: page == item).padding(.top, typeSize.isAccessibilitySize ? Self.closeButtonHeight(typeSize) - 12 : 0)
                             } content: { content(of: item) }
                                 .frame(maxHeight: .infinity, alignment: .top)
                         }
@@ -48,16 +51,15 @@ struct IntroView: View {
     /// Erst bekommt der Text, was er braucht, das Bild den Rest. Größer als nötig wird es kaum, sonst stünde über der Szene nur leerer Grund.
     /// Alle Karten nach dem Titel sind gleich hoch, damit das Bild beim Wischen nicht springt.
     private func pictureHeight(_ page: IntroPage, in size: CGSize) -> CGFloat {
-        let least = size.height * 0.36
-        guard !typeSize.isAccessibilitySize else { return least }
-        return min(max(size.height - (page == .title ? 240 : 358), least), IntroPicture.height(of: page, width: size.width) + 40)
+        guard !typeSize.isAccessibilitySize else { return Self.closeButtonHeight(typeSize) + 170 }
+        return min(max(size.height - (page == .title ? 215 : 358), size.height * 0.36), IntroPicture.height(of: page, width: size.width) + 40)
     }
 
     @ViewBuilder private func content(of page: IntroPage) -> some View {
         switch page {
         case .title: welcome
         case .board:
-            FeatureRow("Verbinde dein Bluetooth-Brett", "App und Chessnut Boards arbeiten reibungslos zusammen.") { FieldMark(Image(.physicalBoard)) }
+            FeatureRow("Verbinde dein Bluetooth-Brett", "App und Chessnut Boards arbeiten reibungslos zusammen.") { FieldMark(Image(.physicalBoard), size: 27) }
             FeatureRow("Spiel direkt in der App", "Töne und Vibrationen machen auch das zu einem haptischen Erlebnis.", symbol: "iphone.radiowaves.left.and.right")
             FeatureRow("Jederzeit wechseln", "Fang am Brett an und spiele in der App weiter, oder umgekehrt.", symbol: "arrow.left.arrow.right")
         case .opponents:
@@ -69,9 +71,9 @@ struct IntroView: View {
             FeatureRow("Bespricht deine Partien mit dir", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
             FeatureRow("Funktioniert offline", "Jess läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
         case .together:
-            FeatureRow("Am echten Brett", "Ohne App gespielt? Hol die Partie später von deinem Brett.") { FieldMark(Image(.physicalBoard)) }
+            FeatureRow("Am echten Brett", "Ohne App gespielt? Hol die Partie später von deinem Brett.") { FieldMark(Image(.physicalBoard), size: 27) }
             FeatureRow("Gemeinsam in der App", "Ihr teilt euch ein Gerät und zieht abwechselnd.", symbol: "iphone")
-            FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.") { FieldMark(Image(systemName: "iphone"), count: 2) }
+            FeatureRow("Jeder am eigenen Gerät", "Im selben Raum per QR-Code oder online über Lichess.") { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
         case .lichess:
             FeatureRow("Online am echten Brett", "Tritt über Lichess gegen Freunde oder neue Gegner an.", symbol: "globe")
             FeatureRow("Gespielte Partien besprechen", "Jess gibt dir Tipps zu Partien, die du außerhalb der App gespielt hast.", symbol: "magnifyingglass")
@@ -94,7 +96,7 @@ struct IntroView: View {
                     Text(IntroPage.title.text).foregroundStyle(Color.inkMuted)
                 }
             }
-            Text("Spiele am echten Brett oder in der App und lerne mit jeder Partie dazu.").font(.title3)
+            Text("Spiele am echten Brett oder in der App und lerne mit jeder Partie dazu.")
         }
     }
 
@@ -141,9 +143,17 @@ struct IntroView: View {
             }
             .padding(.vertical, 12)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
-            // Wer nicht sofort spielen will, muss den Ausgang nicht oben suchen.
-            if page.next == nil {
-                Button("Fertig", action: close).buttonStyle(.secondary).padding(.top, -4).padding(.bottom, 12).transition(.opacity)
+            .zIndex(1)
+            // Wer nicht sofort spielen will, muss den Ausgang nicht oben suchen. Bei sehr großer Schrift steht er am Ende der Seite, sonst bliebe kaum Platz für sie.
+            if page.next == nil, !typeSize.isAccessibilitySize {
+                Button("Fertig", action: close).buttonStyle(.secondary).padding(.top, -4).padding(.bottom, 12)
+                    .allowsHitTesting(acceptsDone)
+                    .transition(.opacity)
+                    .task {
+                        do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                        acceptsDone = true
+                    }
+                    .onDisappear { acceptsDone = false }
             }
         }
         .frame(maxWidth: 560)
@@ -229,6 +239,7 @@ private struct SetupPage: View {
 
     /// So viel verdeckt unten der zusätzliche Knopf.
     var bottomInset: CGFloat
+    var close: () -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -251,13 +262,14 @@ private struct SetupPage: View {
                 }
                 // Kommt oder geht ein Hinweis, rücken die Flächen darunter ruhig nach.
                 .animation(reduceMotion ? nil : .page, value: isTooStrong)
+                if typeSize.isAccessibilitySize { Button("Fertig", action: close).buttonStyle(.secondary) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             // So hoch ist der Auslauf der Leiste darüber.
-            .padding(.top, 16)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .safeAreaPadding(.bottom, bottomInset)
@@ -265,7 +277,7 @@ private struct SetupPage: View {
         // Hier schwebt der Knopf oben rechts. Deckend wie die Leiste unten, sonst rollen Schalter und Texte unter ihm durch.
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.ground
-                .frame(height: typeSize.isAccessibilitySize ? IntroView.closeButtonHeight(typeSize) : 72)
+                .frame(height: typeSize.isAccessibilitySize ? IntroView.closeButtonHeight(typeSize) : 70)
                 // Neben dem Knopf statt darunter, so ist mehr von den Einstellungen zu sehen.
                 .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { heading.lineLimit(1).minimumScaleFactor(0.8).padding(.leading, 20).padding(.trailing, 116).padding(.top, 12) } }
                 .overlay(alignment: .bottom) {
@@ -304,15 +316,28 @@ private struct SetupPage: View {
                     .foregroundStyle(Color.inkMuted)
                 }
             }
-            .padding(.top, 4)
             // Vier Raststufen. Der Finger spürt jede, und wer probiert, sieht sofort, was sie bedeutet.
             Slider(value: Binding { Double(levelIndex) } set: { choose(Int($0.rounded())) }, in: 0...Double(Self.levels.count - 1), step: 1)
                 .tint(Color.active)
+                .background { stops(upTo: index) }
+                .padding(.bottom, -4)
                 .accessibilityLabel("Wie spielst du bisher?")
                 .accessibilityValue(Self.levels[index].title)
                 .accessibilityAdjustableAction { direction in choose(index + (direction == .increment ? 1 : -1)) }
                 .sensoryFeedback(.selection, trigger: index)
         }
+    }
+
+    /// Perlen auf der Schiene: Man sieht, wie viele Stufen es gibt, ohne zu ziehen.
+    private func stops(upTo index: Int) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Self.levels.indices, id: \.self) { stop in
+                if stop > 0 { Spacer(minLength: 0) }
+                Circle().fill(stop <= index ? Color.active : Color.outline).frame(width: 12, height: 12)
+            }
+        }
+        // Der Griff bleibt mit seiner ganzen Breite auf der Schiene, seine Mitte beginnt deshalb weiter innen.
+        .padding(.horizontal, 12.5)
     }
 
     /// Wer noch lernt, sieht am Brett auch, wohin eine Figur ziehen darf.
@@ -330,10 +355,10 @@ private struct SetupPage: View {
         }
     }
 
-    /// Die Engine kann gar nicht so schwach spielen wie gewünscht.
+    /// Die Engine kann gar nicht so schwach spielen wie gewünscht. Zählt erst ab einer ganzen Stufe: „Ab und zu“ und die leichteste von Stockfish sind dieselbe.
     private var isTooStrong: Bool {
-        let choice = model.settings.opponentChoice
-        return choice.wish.map { $0 < choice.scale.elo.lowerBound } ?? false
+        let choice = model.settings.opponentChoice, least = choice.scale.elo.lowerBound
+        return choice.wish.map { $0 < least && StrengthLevel(elo: $0) != StrengthLevel(elo: least) } ?? false
     }
 
     private var engine: some View {
@@ -380,7 +405,7 @@ private struct SetupPanel<Control: View>: View {
     @ViewBuilder var control: Control
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if let title {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
@@ -393,7 +418,8 @@ private struct SetupPanel<Control: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
         .panel()
     }
 

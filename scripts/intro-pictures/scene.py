@@ -213,6 +213,14 @@ def frosted(tint="F2FBEF", rough=0.3, milk=0.5):
     return m
 
 
+def glass_block(center, size, bevel):
+    """Feiner gerundet als `box` und glatt schattiert: Im Glas sieht man sonst jede Stufe der Rundung als hartes Band."""
+    block = box(center, size, GLASS, bevel)
+    edges = block.modifiers[-1]
+    edges.segments, edges.harden_normals = 24, True
+    for face in block.data.polygons: face.use_smooth = True
+
+
 def light(kind, at, toward, energy, size, tint=(1, 0.95, 0.88)):
     data = bpy.data.lights.new("l", kind)
     data.energy, data.color = energy, tint
@@ -244,7 +252,7 @@ def camera(look, turn, tilt, distance, width_units, size, shift=(0, 0)):
     r.resolution_percentage = 50 if QUICK else 100
     r.engine, r.filter_size = "CYCLES", 1.3
     c = scene.cycles
-    c.samples, c.use_denoising, c.seed = (24 if QUICK else 160 if card == "gegner" else 72), True, 1
+    c.samples, c.use_denoising, c.seed = (24 if QUICK else 320 if card == "gegner" else 72), True, 1
     c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03
     scene.view_settings.view_transform = "Standard"
     r.image_settings.color_mode = "RGBA"; r.film_transparent = True
@@ -285,10 +293,10 @@ catcher(); world(0.34)
 exec((HERE / "karten.py").read_text())
 scene.render.filepath = str(target)
 bpy.ops.render.render(write_still=True)
-# Reine Schatten etwas aufhellen: An der Bildkante stießen sie sonst als schwarze Fläche an die Karte.
+# Reine Schatten etwas aufhellen: An der Bildkante stießen sie sonst als schwarze Fläche an die Karte. Bei „online“ liegt der Schatten hinter dem Pfeil.
 import numpy as np
 from PIL import Image
 im = np.array(Image.open(target)).astype(float)
 shade = np.clip((10 - im[..., :3].max(-1)) / 10, 0, 1) * (im[..., 3] < 250)
-im[..., 3] *= 1 - 0.25 * shade
+im[..., 3] *= 1 - (0.5 if card == "online" else 0.25) * shade
 Image.fromarray(im.round().astype("uint8")).save(target)

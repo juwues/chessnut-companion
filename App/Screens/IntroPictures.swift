@@ -26,6 +26,8 @@ struct IntroPicture: View {
             let scale = max(0.01, min(proxy.size.width / Self.visibleWidth, proxy.size.height / canvas.height))
             scene
                 .frame(width: canvas.width, height: canvas.height)
+                // Ist das Bild kleiner als sein Platz, sähe man sonst, wo die Schatten abgeschnitten sind.
+                .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.91), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
                 .scaleEffect(scale, anchor: .bottom)
                 // Steht unten auf: Manche Telefone und Stufen laufen über den Rand hinaus.
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
@@ -41,10 +43,11 @@ struct IntroPicture: View {
 
     @ViewBuilder private var scene: some View {
         switch page {
-        case .title: Image(.introTitle)
+        // Etwas nach links, das Telefon stieße sonst fast an den Rand des Fensters.
+        case .title: Image(.introTitle).offset(x: -6)
         case .board:
             Image(.introBoard).overlay { Image(.introBoardLit).opacity(isOn ? 1 : 0).animation(light, value: isOn) }
-        case .opponents: Image(.introOpponents)
+        case .opponents: Image(.introOpponents).offset(y: 7)
         case .coach: coach
         case .together:
             // Worüber sich die Geräte verbinden.
@@ -67,7 +70,8 @@ struct IntroPicture: View {
         }
     }
 
-    private var light: Animation? { reduceMotion ? nil : .easeOut(duration: 0.6) }
+    /// Reines Überblenden, das darf auch mit „Bewegung reduzieren“ bleiben.
+    private let light = Animation.easeOut(duration: 0.6)
 
     /// So meldet sich Jess in der Partie. Antippen kann man die Rückfrage erst dort.
     private var coach: some View {
@@ -99,7 +103,7 @@ struct IntroPicture: View {
                 .opacity(isOn ? 1 : 0)
                 .offset(x: 190, y: isOn || reduceMotion ? 160 : 166)
                 // Erst der Einfall, dann was man dazu fragen kann.
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.3).delay(0.5), value: isOn)
+                .animation(.easeOut(duration: 0.3).delay(0.5), value: isOn)
         }
     }
 }

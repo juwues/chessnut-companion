@@ -26,8 +26,8 @@ private struct PictureWindow<Content: View>: View {
     var body: some View {
         // Passt zu den Knöpfen im Fenster: deren Ecken plus der Abstand zum Rand.
         let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
-        // Um eine einzelne Karte bleibt mehr vom Bildschirm zu sehen. Dessen Hauptaktion darf ihr keine Konkurrenz machen.
-        Color.black.opacity(fillsScreen ? 0.4 : 0.6).ignoresSafeArea().accessibilityHidden(true).zIndex(0).transition(.opacity)
+        // So dunkel, dass keine Hauptaktion dahinter Konkurrenz macht und kein Knopf unter dem Rand hervorleuchtet.
+        Color.black.opacity(0.6).ignoresSafeArea().accessibilityHidden(true).zIndex(0).transition(.opacity)
         content
             .background(Color.ground)
             .foregroundStyle(Color.ink)
@@ -62,20 +62,49 @@ struct PicturePage<Picture: View, Content: View>: View {
     var pictureHeight: CGFloat
     /// Siehe `PictureGround`.
     var lightRises = false
+    /// Bei sehr großer Schrift rollt das Bild mit, damit der Text Platz hat. Nur ein Streifen in dieser Höhe bleibt oben stehen, für den Knopf darauf.
+    var fixedStrip: CGFloat?
     @ViewBuilder var picture: Picture
     /// Meist `FeatureRow`.
     @ViewBuilder var content: Content
 
     var body: some View {
+        if let fixedStrip {
+            ScrollView {
+                VStack(spacing: 0) {
+                    illustration
+                    explanation
+                }
+            }
+            .scrollIndicatorsFlash(onAppear: true)
+            .overlay(alignment: .top) {
+                // Derselbe Grund an derselben Stelle: Solange nichts rollt, sieht man den Streifen nicht.
+                PictureGround(lightRises: lightRises)
+                    .frame(height: pictureHeight)
+                    .frame(height: fixedStrip, alignment: .top)
+                    .clipped()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        } else {
+            page
+        }
+    }
+
+    private var illustration: some View {
+        picture
+            .frame(maxWidth: .infinity)
+            .frame(height: pictureHeight)
+            .background { PictureGround(lightRises: lightRises) }
+            .clipped()
+            .dynamicTypeSize(.large)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private var page: some View {
         VStack(spacing: 0) {
-            picture
-                .frame(maxWidth: .infinity)
-                .frame(height: pictureHeight)
-                .background { PictureGround(lightRises: lightRises) }
-                .clipped()
-                .dynamicTypeSize(.large)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            illustration
             ViewThatFits(in: .vertical) {
                 explanation
                 // Zeigt kurz den Balken, sonst sieht die Seite bei großer Schrift zu Ende aus.
@@ -144,7 +173,8 @@ struct FeatureRow<Mark: View>: View {
         layout {
             mark.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                line {
                     Text(title).fontWeight(.semibold)
                     if let note { Text(note).foregroundStyle(Color.inkMuted) }
                 }
@@ -166,17 +196,21 @@ extension FeatureRow where Mark == FieldMark {
 struct FieldMark: View {
     private var icon: Image?
     private var count: Int
+    private var size: CGFloat
 
-    init(_ icon: Image? = nil, count: Int = 1) {
+    /// `size` nur für Zeichen, die sonst zu fein oder zu breit wären.
+    init(_ icon: Image? = nil, count: Int = 1, size: CGFloat = 20) {
         self.icon = icon
         self.count = count
+        self.size = size
     }
 
     var body: some View {
         ZStack {
             if let icon {
                 HStack(spacing: 3) { ForEach(0..<count, id: \.self) { _ in icon } }
-                    .font(.system(size: 20, weight: .semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+                    .symbolRenderingMode(.monochrome)
+                    .font(.system(size: size, weight: .semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
             } else {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(RadialGradient(colors: [BoardView.ledCore, BoardView.led], center: .center, startRadius: 0, endRadius: 24))
