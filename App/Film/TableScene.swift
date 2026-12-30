@@ -49,8 +49,8 @@ import UIKit
         }
 
         @MainActor private static func read() async throws -> Shapes {
-            guard let models = Bundle.main.url(forResource: "board", withExtension: "usdc"), let wood = Bundle.main.url(forResource: "wood", withExtension: "jpg"),
-                  let backdrop = UIImage(resource: .introFilm).cgImage, let shade = shade() else {
+            guard let models = Bundle.main.url(forResource: "board", withExtension: "usdc"), let wood = Bundle.main.url(forResource: "wood", withExtension: "jpg").flatMap({ UIImage(contentsOfFile: $0.path(percentEncoded: false))?.cgImage?.unconverted }),
+                  let backdrop = UIImage(resource: .introFilm).cgImage?.unconverted, let shade = shade() else {
                 throw CocoaError(.fileNoSuchFile)
             }
             let scene = try await Entity(contentsOf: models)
@@ -66,7 +66,7 @@ import UIKit
             for (name, kind) in [("P", PieceKind.pawn), ("N", .knight), ("B", .bishop), ("R", .rook), ("Q", .queen), ("K", .king)] { pieces[kind] = try mesh(name) }
             return Shapes(pieces: pieces, light: try mesh("light"), dark: try mesh("dark"), frame: try mesh("frame"),
                           upright: scene.findEntity(named: "frame")?.orientation(relativeTo: nil) ?? simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]),
-                          wood: try await TextureResource(contentsOf: wood),
+                          wood: try await TextureResource(image: wood, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
                           backdrop: try await TextureResource(image: backdrop, options: .init(semantic: .color, mipmapsMode: .allocateAndGenerateAll)),
                           shade: try await TextureResource(image: shade, options: .init(semantic: .raw)), surroundings: try await EnvironmentResource(equirectangular: studio()))
         }
@@ -105,7 +105,7 @@ import UIKit
                 if let gradient { context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: []) }
                 UIColor.white.setFill()
                 UIBezierPath(roundedRect: CGRect(x: 125, y: 40, width: 90, height: 60), cornerRadius: 14).fill()
-            }.cgImage!
+            }.cgImage!.unconverted
         }
     }
 
@@ -163,7 +163,7 @@ import UIKit
         let turn = Float(reel.style.final.turn * .pi / 180)
         let sun = DirectionalLight()
         sun.light.intensity = 2900
-        sun.light.color = UIColor(red: 1, green: 0.95, blue: 0.87, alpha: 1)
+        sun.light.color = UIColor(rgb: 0xFFF2DE)
         sun.shadow = .init(maximumDistance: 60, depthBias: 1)
         sun.look(at: .zero, from: simd_quatf(angle: turn, axis: [0, 1, 0]).act([-9, 15, -5]), relativeTo: nil)
         camera.camera.fieldOfViewInDegrees = Float(Self.fieldOfView)
@@ -325,8 +325,15 @@ import UIKit
     }
 }
 
+// RealityKit rechnet und liefert in Display P3, Bildschirm und Video lesen die Werte als sRGB. Umgerechnet kämen alle Farben blasser an.
+// Deshalb gelten sie hier von Anfang an als P3: Dann bleiben die Zahlen, wie sie sind.
+
+private extension CGImage {
+    var unconverted: CGImage { CGColorSpace(name: CGColorSpace.displayP3).flatMap { copy(colorSpace: $0) } ?? self }
+}
+
 private extension UIColor {
     convenience init(rgb: UInt32) {
-        self.init(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+        self.init(displayP3Red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 }
