@@ -109,7 +109,7 @@ Erst warum, dann was zu tun ist. Ein Gedanke je Satz, höchstens zwei Sätze je 
 
 ## Leisten
 
-Leisten oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Deckend sind nur die Knöpfe darin, damit nichts durch ihre Beschriftung scheint. Titel von Listen und Übersichten rollen mit dem Inhalt weg. Hat eine Seite eine eigene Überschrift, steht ihr Name nur klein in der Kopfleiste.
+Leisten oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Unten sind die Knöpfe deckend, damit nichts durch ihre Beschriftung scheint, oben haben sie das Glas von iOS. Titel von Listen und Übersichten rollen mit dem Inhalt weg. Hat eine Seite eine eigene Überschrift, steht ihr Name nur klein in der Kopfleiste.
 
 ## Bewegungen
 

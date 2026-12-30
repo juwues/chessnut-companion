@@ -88,7 +88,7 @@ Abstände 4, 8, 12, 16 und 24. Nähe zeigt, was zusammengehört: Zwischen zwei G
 
 ## Elevation & Depth
 
-Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl, Sprechblase und ein ausprobierter Zug, dazu das Brett im Rahmen. Knöpfe mit Systemlook stehen in der Kopfleiste, nur dort folgt ihr Glas den Einstellungen des iPhones. Was sonst über dem Inhalt schwebt, bekommt `floating(in:)`.
+Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl, Sprechblase und ein ausprobierter Zug, dazu das Brett im Rahmen. Echtes Glas gibt es nur in der Kopfleiste, von iOS. Was sonst schwebt, bekommt `floating(in:)`.
 
 Gesperrt behält ein Knopf Form und Farbe, nur leise und flach. Wartet er darauf, dass etwas fertig wird, zeigt er das an sich selbst.
 
