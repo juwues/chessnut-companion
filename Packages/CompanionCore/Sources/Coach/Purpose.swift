@@ -76,7 +76,7 @@ enum Purpose {
         if isSafe, let attacked, let kind = after[attacked]?.kind { found.append(.attacks(kind, on: attacked, by: piece.kind)) }
         if piece.kind == .rook, move.from.file != move.to.file,
            !after.pieces.contains(where: { $0.piece.kind == .pawn && $0.square.file == move.to.file }) { found.append(.openFile) }
-        if piece.kind == .pawn, played.number <= 10, (3...4).contains(move.to.file), (3...4).contains(move.to.rank) { found.append(.center) }
+        if piece.kind == .pawn, !played.isCapture, played.number <= 10, (3...4).contains(move.to.file), (3...4).contains(move.to.rank) { found.append(.center) }
         if piece.kind == .pawn, isPassed(move.to, side, after) { found.append(.freesPassedPawn) }
         if piece.kind == .king, !isCastling, isEndgame(before), distanceToCenter(move.to) < distanceToCenter(move.from) { found.append(.activatesKing) }
         if isSafe, [.knight, .bishop, .rook, .queen].contains(piece.kind),
@@ -88,7 +88,9 @@ enum Purpose {
     /// Was der gespielte Zug auch leistet, erklärt den Unterschied nicht und fällt weg.
     static func advantages(_ facts: MoveFacts, _ voice: Voice) -> [Kind] {
         guard let best = facts.best.first, best != facts.move else { return [] }
-        let same = all([facts.move] + facts.reply, score: facts.scoreAfter, in: facts.before)
+        var same = all([facts.move] + facts.reply, score: facts.scoreAfter, in: facts.before)
+        // Ob die Figur wegzieht oder Deckung bekommt: Außer Gefahr ist sie so oder so.
+        same += same.compactMap { kind in switch kind { case .rescues(let kind): .guards(kind); case .guards(let kind): .rescues(kind); default: nil } }
         // Jeder erlaubte Zug beendet ein Schach, das ist nie ein Vorteil.
         var found = all(facts.best, score: facts.scoreBefore, in: facts.before).filter { kind in
             if kind == .escapesCheck { return false }
@@ -131,10 +133,14 @@ enum Purpose {
         let move = facts.best[2]
         guard !(facts.reply.count >= 2 && facts.reply[1] == move) else { return nil }
         var game = facts.before
-        guard (try? game.play(facts.best[0])) != nil, let reply = try? game.play(facts.best[1]) else { return nil }
+        guard (try? game.play(facts.best[0])) != nil else { return nil }
+        let waiting = game
+        guard let reply = try? game.play(facts.best[1]) else { return nil }
         // Zurückschlagen ist kein neuer Gewinn.
         guard !(reply.isCapture && reply.move.to == move.to), let piece = game.placement[move.from] else { return nil }
         let isCastling = piece.kind == .king && abs(move.from.file - move.to.file) == 2
+        // Macht erst die Antwort des Gegners den Zug möglich, gehört sie als Bedingung dazu, sonst ist der Satz falsch.
+        guard allows(move, taking: game.placement[move.to]?.kind, in: waiting) else { return nil }
         if !isCastling {
             guard let victim = game.placement[move.to],
                   Motif.value(victim.kind) > Motif.value(piece.kind) || Attacks.attackers(of: move.to, by: facts.side.opposite, in: game.placement).isEmpty
@@ -144,7 +150,12 @@ enum Purpose {
         return MoveOption(move: move, text: phrase.infinitive)
     }
 
-    private static func losesCastling(_ facts: MoveFacts, _ move: ChessMove) -> Bool {
+    /// Ob der Zug mit derselben Beute auch ginge, wenn der Gegner gar nicht antwortete. `game`: der Gegner ist am Zug.
+    static func allows(_ move: ChessMove, taking victim: PieceKind?, in game: ChessGame) -> Bool {
+        game.placement[move.to]?.kind == victim && FactPack.flipped(game)?.isLegal(move) == true
+    }
+
+    static func losesCastling(_ facts: MoveFacts, _ move: ChessMove) -> Bool {
         var next = facts.before
         let isCastling = facts.before.placement[move.from]?.kind == .king && abs(move.from.file - move.to.file) == 2
         guard !isCastling, (try? next.play(move)) != nil else { return false }
@@ -161,6 +172,14 @@ enum Purpose {
         switch kind {
         case .check, .pawnTension, .activates, .keepsCastling, .escapesCheck: false
         default: true
+        }
+    }
+
+    /// Der andere Zug vermeidet nur, was der gespielte kostet.
+    static func isSafety(_ kind: Kind) -> Bool {
+        switch kind {
+        case .preventsMate, .keeps, .rescues, .guards: true
+        default: false
         }
     }
 
@@ -183,6 +202,8 @@ enum Purpose {
         switch kind {
         case .mate(1): "Das ist matt."
         case .mate(let count): "Das führt in \(count) Zügen zum Matt."
+        // „Das gewinnt den Turm“ klänge, als fiele er mit diesem Zug.
+        case .tactic(.wins(let victim, _, false)): "Damit \(voice.isPlayer ? "gewinnst du" : "gewinnt er") wenig später \(voice.other(victim, .accusative))."
         case .tactic(.wins(let victim, _, _)): "Das gewinnt \(voice.other(victim, .accusative))."
         case .tactic(.fork(_, _, let victim)): "Das greift zwei Ziele zugleich an und gewinnt \(voice.other(victim, .accusative))."
         case .tactic(.promotes): "Damit kommt \(voice.own(.pawn, .nominative)) zur Umwandlung."
@@ -256,11 +277,15 @@ enum Purpose {
 
     /// Für einen Zug, der nicht gespielt wurde: „Damit hättest du den Läufer auf b4 angegriffen.“
     /// Der Satz davor hat die ziehende Seite schon genannt, deshalb „er“ statt „dein Gegner“.
-    static func missed(_ kind: Kind, _ voice: Voice, variant: Int, isSecond: Bool = false) -> String {
+    /// `previous`: der Grund, den der Satz davor nennt.
+    static func missed(_ kind: Kind, _ voice: Voice, variant: Int, after previous: Kind? = nil, isSecond: Bool? = nil) -> String {
+        let isSecond = isSecond ?? (previous != nil)
         let could = voice.isPlayer ? "hättest du" : "hätte er"
         if case .next(let option) = kind { return "\(variant % 2 == 0 ? "Danach" : "Im nächsten Zug") \(could) \(option.text) können." }
         if case .tactic(.wins(let victim, _, false)) = kind {
-            return isSecond ? "Kurz darauf \(could) \(German.pronoun(victim, .accusative)) gewonnen." : "Damit \(could) wenig später \(voice.other(victim, .accusative)) gewonnen."
+            // „ihn“ nur, wenn die Figur gerade genannt wurde.
+            let isNamed = if case .attacks(victim, _, _) = previous { true } else { false }
+            return isSecond ? "Kurz darauf \(could) \(isNamed ? German.pronoun(victim, .accusative) : voice.other(victim, .accusative)) gewonnen." : "Damit \(could) wenig später \(voice.other(victim, .accusative)) gewonnen."
         }
         return "\(isSecond ? "Außerdem" : variant % 2 == 0 ? "Damit" : "So") \(could) \(result(kind, voice))."
     }

@@ -22,6 +22,12 @@ enum Attacks {
         return board.pieces.filter { $0.piece.side != piece.side && attacks(piece, from: square, to: $0.square, in: board) }.map(\.square)
     }
 
+    /// Eigene Figuren, die die Figur auf `square` deckt.
+    static func guarded(from square: Square, in board: Placement) -> [Square] {
+        guard let piece = board[square] else { return [] }
+        return board.pieces.filter { $0.piece.side == piece.side && $0.piece.kind != .king && attacks(piece, from: square, to: $0.square, in: board) }.map(\.square)
+    }
+
     /// Figuren (ohne Bauern und König), die ungedeckt oder von einer billigeren Figur angegriffen sind, wertvollste zuerst.
     static func endangered(_ side: Side, in board: Placement) -> [Square] {
         board.pieces.filter { item in
