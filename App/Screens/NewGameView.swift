@@ -311,6 +311,7 @@ private struct DeviceChoice: View {
             tile("Zusammen an diesem Gerät", usesTwo: false) { DevicePicture(kings: [.black, .white], width: width) }
             tile("Jeder am eigenen Gerät", usesTwo: true) {
                 DevicePicture(kings: [.white], width: width)
+                Image(systemName: "wifi").font(.system(size: width * 0.5, weight: .semibold)).foregroundStyle(Color.connection)
                 DevicePicture(kings: [.black], width: width)
             }
         }

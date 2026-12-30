@@ -188,7 +188,8 @@ struct BoardSearchView: View {
     private var text: String {
         switch search.phase {
         case .searching:
-            isClockRunningOnline ? "Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter." : "Leg dein Gerät neben das Brett. Meist dauert es nur ein paar Sekunden."
+            isClockRunningOnline ? "Die App sucht es über Bluetooth. Danach stellst du die Figuren auf, deine Uhr läuft dabei weiter."
+                : "Die App sucht es über Bluetooth. Leg dein Gerät neben das Brett, meist dauert es nur ein paar Sekunden."
         case .bluetoothOff: "Schalte es im Kontrollzentrum ein, dann geht die Suche von selbst weiter."
         case .unauthorized: "Erlaube Bluetooth in den Einstellungen deines Geräts, damit die App dein Brett findet."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
@@ -207,10 +208,10 @@ struct BoardSearchView: View {
         switch search.phase {
         case .searching: [
             ("power", "Schalte das Brett ein: Halte die Einschalttaste etwa drei Sekunden gedrückt."),
-            ("dot.radiowaves.left.and.right", "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
+            ("light.max", "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
         ]
         case .notFound: [
-            ("dot.radiowaves.left.and.right", "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
+            ("light.max", "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
             ("ipad.and.iphone", "Hängt das Brett noch an einer anderen App? Dann schalte es aus und wieder ein."),
         ]
         case .bluetoothOff, .unauthorized, .connected: []
@@ -280,9 +281,18 @@ private struct SearchPicture: View {
                         .font(.system(size: 38, weight: .semibold))
                         .background(Color.ground, in: Circle().inset(by: -4))
                         .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.6).combined(with: .opacity))
+                } else {
+                    // Ein eigenes Funkzeichen: Das Bluetooth-Logo dürfen nur Mitglieder der Bluetooth SIG zeigen.
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Color.ground)
+                        .frame(width: 38, height: 38)
+                        .background(isDimmed ? Color.outline : .connection, in: .circle)
+                        .background(Color.ground, in: Circle().inset(by: -4))
+                        .transition(.opacity)
                 }
             }
-            // Vorn rechts auf dem Rand des Bretts. Außen verschoben, damit das Häkchen an seinem Platz wächst.
+            // Vorn rechts auf dem Rand des Bretts: erst, worüber gesucht wird, dann das Häkchen. Außen verschoben, damit es an seinem Platz wächst.
             .offset(x: 100, y: 46)
         }
         .background { if phase == .searching { SearchCircles().transition(.opacity) } }
