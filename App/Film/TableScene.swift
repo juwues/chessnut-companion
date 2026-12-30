@@ -83,8 +83,8 @@ import UIKit
             var pixels = [UInt8](repeating: 0, count: count * count)
             for row in 0..<count { for column in 0..<count {
                 let x = (Float(column) + 0.5) / Float(count) * shadeSize - shadeSize / 2, z = (Float(row) + 0.5) / Float(count) * shadeSize - shadeSize / 2
-                let cast = 0.75 * (1 - simd_smoothstep(-0.22, 0.22, distance(x - 0.26, z - 0.1)))
-                let seam = 0.13 * exp(-max(distance(x, z), 0) / 0.6)
+                let cast = 0.56 * (1 - simd_smoothstep(-0.28, 0.28, distance(x - 0.26, z - 0.1)))
+                let seam = 0.1 * exp(-max(distance(x, z), 0) / 0.6)
                 // RealityKit mischt in linearem Licht, dort wirkt Schwarz schwächer als in den Bildern der Einführung.
                 pixels[row * count + column] = UInt8(255 * (1 - pow((1 - cast) * (1 - seam), 2.2)))
             } }
