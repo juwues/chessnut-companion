@@ -306,6 +306,36 @@ final class ReviewTests: UITestCase {
     }
 
     /// Vollständige Analyse: Das Brett bleibt gleich groß, alles zu einem Zug passt ohne Rollen auf den Schirm. Blättern, andere Züge zur Wahl, eigene Versuche.
+    func testZiehen() throws {
+        for variant in ["A", "B", "C", "D"] {
+            let app = launch("-ziehen", variant)
+            openReview(app)
+            openFullAnalysis(app)
+            let next = app.buttons["Nächster Zug"], close = app.buttons["Schließen"]
+            XCTAssertTrue(next.waitForExistence(timeout: 5))
+            sleep(1)
+            next.tap()
+            sleep(1)
+            next.tap()
+            let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bewertung' AND NOT label CONTAINS 'Gespielt'")).firstMatch
+            XCTAssertTrue(other.waitForExistence(timeout: 30))
+            sleep(1)
+            other.tap()
+            sleep(2)
+            func pull() {
+                let head = close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 120, dy: 0))
+                head.press(forDuration: 0.05, thenDragTo: head.withOffset(CGVector(dx: 0, dy: 160)))
+                sleep(2)
+                shoot("ziehen-\(variant)")
+            }
+            pull()
+            app.descendants(matching: .any)["feld-b1"].press(forDuration: 0.05, thenDragTo: app.descendants(matching: .any)["feld-c3"])
+            sleep(2)
+            pull()
+            app.terminate()
+        }
+    }
+
     func testFullAnalysis() throws {
         let app = launch()
         openReview(app)

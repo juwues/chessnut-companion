@@ -368,6 +368,7 @@ struct AnalysisView: View {
         hasOpened = false
         withAnimation(reduceMotion ? .fade : .page) {
             self.panel = panel
+            pull.log += " | auf0"
             pull.distance = 0
         } completion: { hasOpened = self.panel != nil }
         // Alles außer dem Ausprobieren handelt von der Partie, also steht die auch auf dem Brett.
@@ -379,7 +380,7 @@ struct AnalysisView: View {
         if reduceMotion { return .opacity }
         // Rollt die Seite beim Öffnen, stünde die Kachel schon woanders.
         guard panel == .trial, !typeSize.isAccessibilitySize, scrolledBefore == 0, let origin, let tile = tiles[origin],
-              let choice = explorer.choices.first(where: { $0.id == origin }) else { return .move(edge: .bottom) }
+              let choice = explorer.choices.first(where: { $0.id == origin }) else { return "BC".contains(Pull.variant) ? .offset(y: page.height + bottom) : .move(edge: .bottom) }
         return .unfold(card(choice, isBare: true), from: tile, to: page, bottom: bottom)
     }
 
@@ -437,6 +438,8 @@ private struct Lasting<Value: Equatable, Content: View>: View {
 /// verschwand sie beim Loslassen auf einen Schlag, statt von dort aus hinauszugleiten.
 @MainActor @Observable private final class Pull {
     var distance: CGFloat = 0
+    var log = ""
+    static let variant = UserDefaults.standard.string(forKey: "ziehen") ?? "D"
 }
 
 private struct Pulled: ViewModifier {
@@ -446,6 +449,9 @@ private struct Pulled: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(y: pull.distance)
+            .overlay(alignment: .top) {
+                Text("\(Pull.variant) \(Int(pull.distance)) \(String(pull.log.suffix(70)))").font(.caption2).foregroundStyle(.red).background(.white).allowsHitTesting(false)
+            }
             // Nimmt iOS den Finger weg, etwa für einen Anruf, meldet die Geste kein Ende.
             .onChange(of: phase) { pull.distance = 0 }
     }
@@ -486,8 +492,13 @@ private struct UnderBoard<Content: View>: View {
             .contentShape(Rectangle())
             // Global, denn in ihren eigenen Koordinaten wandert die Fläche mit und bliebe hinter dem Finger zurück.
             .gesture(DragGesture(coordinateSpace: .global)
-                .onChanged { if !reduceMotion { pull.distance = max(0, $0.translation.height) } }
+                .onChanged {
+                    if !reduceMotion { pull.distance = max(0, $0.translation.height) }
+                    pull.log += " c\(Int($0.translation.height))"
+                }
                 .onEnded {
+                    pull.log += " E\(Int($0.translation.height))"
+                    if "AC".contains(Pull.variant), $0.translation.height > 60 { Task { close() }; return }
                     if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } else { withAnimation(.page) { pull.distance = 0 } }
                 })
             content
