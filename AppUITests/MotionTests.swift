@@ -71,6 +71,8 @@ final class MotionTests: UITestCase {
     func testGameMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")
         button(app, "Weiterspielen").tap()
+        // Jede Abfrage hält die App kurz an. Im Film soll sich das Brett ungestört aufrichten.
+        sleep(2)
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "d1")
         tapSquare(app, "g4")
