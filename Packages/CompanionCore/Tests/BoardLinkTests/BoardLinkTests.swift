@@ -1073,6 +1073,16 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         #expect(rig.status == .inSync && rig.moves.isEmpty)
     }
 
+    /// Wer sofort loslegt, bevor das Brett einmal zur Ruhe kam, bekommt für die Rochade trotzdem einen Grund.
+    @Test func forbiddenCastlingBeforeTheBoardWasEverAtRest() {
+        var rig = Rig(fen: "4k3/8/8/8/1b6/8/8/4K2R w K - 0 1", start: false)
+        rig.send()
+        rig.lift("e1", settle: false); rig.lift("h1"); rig.rest()
+        rig.place("K", "g1"); rig.rest()
+        rig.place("R", "f1"); rig.rest()
+        #expect(rig.status == forbidden("e1g1", "e1", "f1", "g1", "h1"))
+    }
+
     @Test func pinnedPawnPromotes() {
         var rig = Rig(fen: "8/r2P2K1/8/8/8/8/8/k7 w - - 0 1")
         rig.lift("d7", settle: false)

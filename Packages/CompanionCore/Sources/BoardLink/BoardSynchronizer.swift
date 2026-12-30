@@ -367,8 +367,9 @@ public struct BoardSynchronizer: Sendable {
     private mutating func fault(in reading: BoardReading) -> BoardSyncStatus {
         let wrong = reading.wrongSquares
         // Beim Zurückschauen stellt man eigene Figuren zurück, das ist kein Zugversuch.
-        // Das Bild einer Rochade entsteht nicht zufällig, auch wenn sie in Etappen kam.
-        if phase == .matched, pending == nil, !isLookingBack, !isTidying || wrong.count == 4, let move = reading.forbiddenMove(by: playerSide) {
+        // Das Bild einer Rochade entsteht nicht zufällig, auch wenn sie in Etappen kam oder das Brett vorher nie zur Ruhe.
+        let isAttempt = wrong.count == 4 ? phase == .matched || phase == .following : phase == .matched && !isTidying
+        if isAttempt, pending == nil, !isLookingBack, let move = reading.forbiddenMove(by: playerSide) {
             return .forbiddenMove(move, squares: wrong)
         }
         if reading.isDisordered { isTidying = true }
