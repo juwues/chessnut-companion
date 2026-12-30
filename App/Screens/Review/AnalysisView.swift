@@ -238,13 +238,17 @@ struct AnalysisView: View {
     private var choices: some View {
         let choices = explorer.choices
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 0) {
-                Text("Züge zur Wahl").font(.headline).accessibilityAddTraits(.isHeader)
-                Button("Was die Zahlen bedeuten", systemImage: "info.circle") { explainsNumbers = true }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.quiet)
-                    .popover(isPresented: $explainsNumbers) { numbers }
-                Spacer(minLength: 8)
+            // Bei sehr großer Schrift braucht der Knopf eine eigene Zeile, sonst bricht er mitten im Wort um.
+            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+            row {
+                HStack(spacing: 0) {
+                    Text("Züge zur Wahl").font(.headline).accessibilityAddTraits(.isHeader)
+                    Button("Was die Zahlen bedeuten", systemImage: "info.circle") { explainsNumbers = true }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.quiet)
+                        .popover(isPresented: $explainsNumbers) { numbers }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if explorer.isOffGame { Button { explorer.returnToGame() } label: { ReturnLabel("Zur Partie") }.buttonStyle(.compact) }
             }
             .frame(height: typeSize.isAccessibilitySize ? nil : 36)
