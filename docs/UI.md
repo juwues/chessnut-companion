@@ -10,6 +10,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | --- | --- |
 | Start einer Partie, Einstieg in etwas Großes | `MainBar`. Sein Zeichen sagt, was passiert: Das Dreieck startet, die Person meldet an, die Lupe wertet aus |
 | Wichtigste Aktion / weitere Aktion, volle Breite | `.buttonStyle(.primary)` / `.secondary`, unter dem Brett der Analyse `.primary` mit `.controlSize(.small)` |
+| Zusatzpaket freischalten | `.buttonStyle(.unlock)`, die Hauptaktion in Lila, nur im Fenster zum Zusatzpaket |
 | Kleine Aktion als Pill / Nebensache als reiner Text | `.buttonStyle(.compact)` / `.quiet` |
 | Knopf, der nur wartet, bis etwas von selbst fertig ist | `.waiting(_:progress:)` statt `.disabled`, die Beschriftung sagt, worauf („Video entsteht“) |
 | Ein und aus | `Toggle`, Stil gilt überall |
@@ -158,7 +159,7 @@ Dasselbe schwebende Fenster wie die Einführung, nur so hoch wie sein Inhalt: ob
 
 Es sperrt nie, was man zum Spielen oder Verstehen braucht, und drängt sich nicht auf (Spezifikation C20). Im Gespräch steht auf der lila Pill die echte nächste Frage, nicht „Mehr freischalten“: So weiß man, was man bekäme, und kann sie übergehen wie jede andere. „Weiter“ bleibt gleich wichtig.
 
-Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss, und auch der Knopf zum Freischalten ist die gewöhnliche Hauptaktion. Lädt der Preis noch, ist er gesperrt; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
+Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch oder läuft der Kauf, wartet er mit Ladekreis; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
 
 ### Gegner und Ergebnis in Worten
 

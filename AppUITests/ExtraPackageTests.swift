@@ -114,6 +114,10 @@ final class ExtraPackageTests: UITestCase {
             reveal(button(app, "Zusatzpaket ansehen"), in: app)
             sleep(1)
             shoot("99-\(name)-bretter")
+            button(app, "Zusatzpaket ansehen").tap()
+            XCTAssertTrue(app.buttons["Als Tester kostenlos freischalten"].waitForExistence(timeout: 5))
+            sleep(1)
+            shoot("99-\(name)-paket-tester")
             app.terminate()
         }
     }

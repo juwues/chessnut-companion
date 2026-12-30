@@ -119,11 +119,15 @@ enum RaisedMaterial {
     case main
     /// Eingeschaltet oder ausgewählt.
     case active
+    /// Hauptaktion zum Zusatzpaket, in dessen Lila.
+    case extra
 
     fileprivate var colors: [Color] {
         switch self {
         case .main: [Color("MainTop"), Color("MainBottom")]
         case .active: [Color(red: 0x4F / 255, green: 0x84 / 255, blue: 0x47 / 255), Color(red: 0x3F / 255, green: 0x70 / 255, blue: 0x37 / 255)]
+        // Unten kräftiger statt schwärzer, sonst wird das helle Lila im Dunkeln grau.
+        case .extra: [Color.extra.mix(with: .white, by: 0.08), Color.extra.mix(with: Color(red: 0x4A / 255, green: 0x10 / 255, blue: 0x90 / 255), by: 0.22)]
         }
     }
 
@@ -132,7 +136,7 @@ enum RaisedMaterial {
 
     fileprivate var shadow: (opacity: Double, radius: CGFloat, y: CGFloat) {
         switch self {
-        case .main: (0.22, 5, 3)
+        case .main, .extra: (0.22, 5, 3)
         case .active: (0.22, 2, 1)
         }
     }
@@ -159,8 +163,8 @@ extension View {
     }
 
     /// Hauptaktion. Gesperrt bleibt von ihr ein flacher, zarter Abdruck in derselben Farbe. Er deckt, denn sie schwebt oft über dem Inhalt.
-    func mainSurface(in shape: some InsettableShape, isEnabled: Bool) -> some View {
-        modifier(MainSurface(shape: shape, isEnabled: isEnabled))
+    func mainSurface(_ material: RaisedMaterial = .main, in shape: some InsettableShape, isEnabled: Bool) -> some View {
+        modifier(MainSurface(material: material, shape: shape, isEnabled: isEnabled))
     }
 
     /// Fläche für Inhalte: flach, wie die Abschnitte in den Einstellungen. Tiefe bleibt der Hauptaktion und dem Coach.
@@ -187,6 +191,7 @@ extension View {
 
 /// Der Abdruck füllt sich mit der Farbe der fertigen Hauptaktion, soweit das ist, worauf sie wartet. Fertig wölbt sie sich.
 private struct MainSurface<S: InsettableShape>: ViewModifier {
+    var material: RaisedMaterial
     var shape: S
     var isEnabled: Bool
 
@@ -194,12 +199,12 @@ private struct MainSurface<S: InsettableShape>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let gradient = LinearGradient(colors: RaisedMaterial.main.colors, startPoint: .top, endPoint: .bottom)
+        let gradient = LinearGradient(colors: material.colors, startPoint: .top, endPoint: .bottom)
         let progress = isEnabled ? nil : waiting?.progress
         let filled = LeadingPart(share: progress ?? 1)
         let filling = reduceMotion ? nil : Animation.linear(duration: 0.2)
         content
-            .foregroundStyle(isEnabled ? Color.ground : RaisedMaterial.main.lockedText)
+            .foregroundStyle(isEnabled ? Color.ground : material.lockedText)
             .environment(\.isOnMain, isEnabled)
             // Über der Füllung steht dieselbe Beschriftung in der Farbe der fertigen Hauptaktion, sonst wäre sie dort nicht zu lesen.
             .overlay {
@@ -219,7 +224,7 @@ private struct MainSurface<S: InsettableShape>: ViewModifier {
                     shape.fill(gradient).clipShape(filled)
                         .animation(filling, value: progress)
                         .opacity(isEnabled || progress != nil ? 1 : 0)
-                    Color.clear.raised(.main, in: shape).opacity(isEnabled ? 1 : 0)
+                    Color.clear.raised(material, in: shape).opacity(isEnabled ? 1 : 0)
                 }
                 .animation(.fade, value: isEnabled)
             }
