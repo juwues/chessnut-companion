@@ -158,13 +158,14 @@ struct OpponentSettingsView: View {
             }
 
             Section {
+                ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0) }
                 let ready = MaiaModel.allCases.filter { model.library.state($0) == .ready }
+                // Unter den Modellen, damit sie nicht wegrücken, sobald eines fertig geladen ist.
                 if ready.count > 1 {
                     Picker("Modell für neue Partien", selection: $settings.opponentChoice.maiaModel) {
                         ForEach(ready, id: \.self) { Text($0.title).tag($0) }
                     }
                 }
-                ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0, showsSize: true) }
             } header: { SettingsHeader("Maia-Modelle") } footer: {
                 SettingsNote("Bei Maia 3 entspricht die Elo-Zahl der Wertung auf Lichess.")
             }
@@ -477,23 +478,34 @@ struct BoardTestButton: View {
 /// Ein Maia-Modell mit Laden, Fortschritt und Löschen.
 struct ModelRow: View {
     var item: MaiaModel
-    var showsSize = false
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var progress: Double? { if case .loading(let progress) = model.library.state(item) { progress } else { nil } }
+    private var state: ModelLibrary.State { model.library.state(item) }
+    private var progress: Double? { if case .loading(let progress) = state { progress } else { nil } }
+
+    /// Was über das Laden zu sagen ist. Ist das Modell da, nichts mehr.
+    private var note: String? {
+        switch state {
+        case .ready: nil
+        case .failed: "Laden hat nicht geklappt. Versuch es noch einmal."
+        case .missing, .loading: item.sizeText
+        }
+    }
 
     var body: some View {
-        HStack(spacing: 12) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                 Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-                if showsSize, model.library.state(item) != .ready { Text(item.sizeText).font(.subheadline).foregroundStyle(Color.inkMuted) }
+                if let note { Text(note).font(.subheadline).foregroundStyle(Color.inkMuted) }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if model.library.state(item) != .ready {
-                DownloadButton(name: "Modell \(item.title)", title: model.library.state(item) == .failed ? "Erneut laden" : "Laden", progress: progress) {
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if state != .ready {
+                DownloadButton(name: "Modell \(item.title)", title: state == .failed ? "Erneut laden" : "Laden", progress: progress) {
                     model.library.download(item)
                 } cancel: {
                     model.library.cancel(item)
