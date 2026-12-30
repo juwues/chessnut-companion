@@ -12,6 +12,7 @@ struct AnalysisView: View {
     var session: ReviewSession
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var explorer: MoveExplorer
     @State private var filter = MoveFilter()
@@ -63,17 +64,13 @@ struct AnalysisView: View {
             // Das Brett darüber bleibt frei und bedienbar: Dort sieht man, was man in der Liste antippt.
             .scrollDisabled(panel != nil)
             .overlay(alignment: .top) {
-                ZStack(alignment: .top) {
-                    if let panel {
-                        covering(panel)
-                            .frame(height: max(0, proxy.size.height - side - 8))
-                            .padding(.top, side + 8)
-                            .id(panel)
-                            .transition(entrance(of: panel, page: CGRect(x: 0, y: side + 8, width: proxy.size.width, height: proxy.size.height - side - 8), bottom: proxy.safeAreaInsets.bottom))
-                    }
+                if let panel {
+                    covering(panel)
+                        .frame(height: max(0, proxy.size.height - side - 8))
+                        .padding(.top, side + 8)
+                        .id(panel)
+                        .transition(entrance(of: panel, page: CGRect(x: 0, y: side + 8, width: proxy.size.width, height: proxy.size.height - side - 8), bottom: proxy.safeAreaInsets.bottom))
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .modifier(Pulled(pull: pull))
             }
         }
         .coordinateSpace(.analysisPage)
@@ -101,6 +98,8 @@ struct AnalysisView: View {
         .onChange(of: filter) { aimArrows() }
         .sensoryFeedback(.selection, trigger: explorer.path)
         .task(id: explorer.path) { await explorer.look() }
+        // Nimmt iOS den Finger weg, etwa für einen Anruf, meldet die Geste kein Ende.
+        .onChange(of: scenePhase) { if panel != nil { pull.distance = 0 } }
         .task {
             guard !model.settings.explained.contains(.analysis), (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
             model.explainer = .analysis
@@ -366,11 +365,9 @@ struct AnalysisView: View {
             }
         }
         hasOpened = false
-        withAnimation(reduceMotion ? .fade : .page) {
-            self.panel = panel
-            pull.log += " | auf0"
-            pull.distance = 0
-        } completion: { hasOpened = self.panel != nil }
+        // Beim Schließen bleibt der Weg stehen: Von dort aus geht die Fläche weiter.
+        if panel != nil { pull.distance = 0 }
+        withAnimation(reduceMotion ? .fade : .page) { self.panel = panel } completion: { hasOpened = self.panel != nil }
         // Alles außer dem Ausprobieren handelt von der Partie, also steht die auch auf dem Brett.
         if panel != .trial { explorer.returnToGame() }
     }
@@ -380,8 +377,8 @@ struct AnalysisView: View {
         if reduceMotion { return .opacity }
         // Rollt die Seite beim Öffnen, stünde die Kachel schon woanders.
         guard panel == .trial, !typeSize.isAccessibilitySize, scrolledBefore == 0, let origin, let tile = tiles[origin],
-              let choice = explorer.choices.first(where: { $0.id == origin }) else { return "BC".contains(Pull.variant) ? .offset(y: page.height + bottom) : .move(edge: .bottom) }
-        return .unfold(card(choice, isBare: true), from: tile, to: page, bottom: bottom)
+              let choice = explorer.choices.first(where: { $0.id == origin }) else { return .pulled(pull, travel: page.height + bottom) }
+        return .unfold(card(choice, isBare: true), from: tile, to: page, bottom: bottom).combined(with: .pulled(pull, travel: 0))
     }
 
     /// Kein Sheet: Das zeichnet iOS etwas kleiner, und unter dem Brett schaute ein Streifen der Seite hervor.
@@ -434,27 +431,30 @@ private struct Lasting<Value: Equatable, Content: View>: View {
     }
 }
 
-/// Wie weit der Finger die Fläche gerade heruntergezogen hat. Liegt außerhalb von ihr: Mit `@GestureState` in der Fläche selbst
-/// verschwand sie beim Loslassen auf einen Schlag, statt von dort aus hinauszugleiten.
+/// Wie weit der Finger die Fläche heruntergezogen hat.
 @MainActor @Observable private final class Pull {
     var distance: CGFloat = 0
-    var log = ""
-    static let variant = UserDefaults.standard.string(forKey: "ziehen") ?? "D"
 }
 
-private struct Pulled: ViewModifier {
-    var pull: Pull
-    @Environment(\.scenePhase) private var phase
-
-    func body(content: Content) -> some View {
-        content
-            .offset(y: pull.distance)
-            .overlay(alignment: .top) {
-                Text("\(Pull.variant) \(Int(pull.distance)) \(String(pull.log.suffix(70)))").font(.caption2).foregroundStyle(.red).background(.white).allowsHitTesting(false)
-            }
-            // Nimmt iOS den Finger weg, etwa für einen Anruf, meldet die Geste kein Ende.
-            .onChange(of: phase) { pull.distance = 0 }
+private extension AnyTransition {
+    /// Die Fläche folgt dem Finger und geht von dort, wo er sie loslässt, `travel` weit nach unten hinaus. `move(edge:)` schöbe sie um die Höhe
+    /// der ganzen Seite, dann wäre sie nach zwei Bildern fort. Der Weg gehört in den Übergang: Ein `offset` außen herum erreicht eine Fläche nicht mehr, die schon geht.
+    @MainActor static func pulled(_ pull: Pull, travel: CGFloat) -> AnyTransition {
+        .modifier(active: Pulled(progress: 0, pull: pull, travel: travel), identity: Pulled(progress: 1, pull: pull, travel: travel))
     }
+}
+
+private struct Pulled: ViewModifier, Animatable {
+    var progress: CGFloat
+    let pull: Pull
+    let travel: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View { content.offset(y: pull.distance * progress + travel * (1 - progress)) }
 }
 
 /// Fläche, die sich genau unter das Brett legt. Schließen mit dem X oder nach unten ziehen.
@@ -492,13 +492,8 @@ private struct UnderBoard<Content: View>: View {
             .contentShape(Rectangle())
             // Global, denn in ihren eigenen Koordinaten wandert die Fläche mit und bliebe hinter dem Finger zurück.
             .gesture(DragGesture(coordinateSpace: .global)
-                .onChanged {
-                    if !reduceMotion { pull.distance = max(0, $0.translation.height) }
-                    pull.log += " c\(Int($0.translation.height))"
-                }
+                .onChanged { if !reduceMotion { pull.distance = max(0, $0.translation.height) } }
                 .onEnded {
-                    pull.log += " E\(Int($0.translation.height))"
-                    if "AC".contains(Pull.variant), $0.translation.height > 60 { Task { close() }; return }
                     if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } else { withAnimation(.page) { pull.distance = 0 } }
                 })
             content
