@@ -4,6 +4,7 @@ import LichessKit
 import Observation
 
 /// Findet einen Gegner bei Lichess: durch Herausfordern, Annehmen oder über die Suche.
+/// Hört zu, solange die App offen ist, damit Einladungen auf jedem Bildschirm ankommen.
 @MainActor @Observable
 public final class OnlineLobby {
     public enum Wait: Equatable, Sendable {
@@ -35,6 +36,15 @@ public final class OnlineLobby {
     public private(set) var challenges: [LichessChallenge] = []
     /// Eine Partie läuft schon, etwa am Computer begonnen.
     public private(set) var running: LichessGameStart?
+    /// Herausforderungen, auf die der Nutzer schon hingewiesen wurde.
+    private var announced: Set<String> = []
+    /// Darauf ist noch hinzuweisen.
+    public var news: LichessChallenge? { challenges.first { !announced.contains($0.id) } }
+    /// Der Hinweis ist vorbei, die Einladung aber noch offen.
+    public var waiting: LichessChallenge? { challenges.first { announced.contains($0.id) } }
+
+    /// Lichess erkennt die Anmeldung nicht mehr an.
+    @ObservationIgnored public var onSignedOut: (() -> Void)?
 
     private let client: LichessClient
     private let userID: String
@@ -45,6 +55,9 @@ public final class OnlineLobby {
     /// Partien, die schon vor der Suche liefen.
     @ObservationIgnored private var known: Set<String> = []
     @ObservationIgnored private var listening: Task<Void, Never>?
+    /// Der Nutzer sucht gerade selbst einen Gegner und sieht dabei alle Herausforderungen.
+    @ObservationIgnored private var isShown = false
+    @ObservationIgnored private var isConnected = false
     @ObservationIgnored private var working: Task<Void, Never>?
     @ObservationIgnored private(set) var challengeID: String?
     @ObservationIgnored private var declineReasons: [String: String] = [:]
@@ -66,13 +79,15 @@ public final class OnlineLobby {
 
     /// Hört auf Herausforderungen, bis `close` kommt.
     public func open() {
-        listening?.cancel()
+        stopListening()
         listening = Task { [weak self, client, retryDelay] in
             var delay = retryDelay
             while !Task.isCancelled {
                 do {
                     let events = try await client.events()
                     // Lichess schickt nach dem Verbinden alles, was noch offen ist.
+                    guard !Task.isCancelled else { return }
+                    self?.isConnected = true
                     self?.challenges = []
                     self?.running = nil
                     for try await event in events {
@@ -81,20 +96,59 @@ public final class OnlineLobby {
                         delay = retryDelay
                     }
                 } catch let error as LichessError where error == .unauthorized || error == .server(403) {
-                    // 403: Dieser Anmeldung fehlt die Erlaubnis zum Spielen, auch dann hilft nur eine neue.
-                    if !Task.isCancelled { self?.stop(.signedOut) }
+                    if !Task.isCancelled { self?.refused(by: error) }
                     return
+                } catch LichessError.rateLimited {
+                    // Lichess verlangt nach zu vielen Anfragen eine Minute Pause.
+                    try? await Task.sleep(for: retryDelay * 60)
+                    continue
                 } catch {}
+                guard !Task.isCancelled else { return }
+                self?.isConnected = false
                 try? await Task.sleep(for: delay)
-                delay = min(delay * 2, retryDelay * 10)
+                delay = min(delay * 2, retryDelay * 30)
             }
         }
     }
 
     public func close() {
+        leave()
+        stopListening()
+    }
+
+    /// Der Bildschirm zum Finden eines Gegners ist offen.
+    public func enter() {
+        isShown = true
+        announced.formUnion(challenges.map(\.id))
+        // Nach einem Abbruch dauert es bis zum nächsten Versuch immer länger. Wer jetzt spielen will, wartet darauf nicht.
+        if !isConnected { open() }
+    }
+
+    /// Zieht zurück, was noch offen ist, und hört weiter zu.
+    public func leave() {
+        isShown = false
         cancel()
+    }
+
+    /// Im Hintergrund kappt iOS die Verbindung, ohne es zu melden. Hielte das Brett die App dort wach, käme eine Einladung ungesehen an.
+    public func setInBackground(_ isInBackground: Bool) {
+        if !isInBackground { return open() }
+        if wait == nil { stopListening() }
+    }
+
+    private func stopListening() {
         listening?.cancel()
-        notice = nil
+        isConnected = false
+    }
+
+    /// Der Nutzer wurde auf diese Herausforderung hingewiesen.
+    public func markAnnounced(_ challenge: LichessChallenge) { announced.insert(challenge.id) }
+
+    /// 403: Dieser Anmeldung fehlt die Erlaubnis zum Spielen, auch dann hilft nur eine neue.
+    /// Danach fragt die App aber erst, wenn jemand spielen will.
+    private func refused(by error: LichessError) {
+        isConnected = false
+        if isShown || error == .unauthorized { stop(.signedOut) }
     }
 
     // MARK: - Suchen und herausfordern
@@ -134,6 +188,12 @@ public final class OnlineLobby {
             } catch LichessError.server(400..<500) { return lobby.stop(.refused(name)) }
             if await !lobby.joinNewGame() { lobby.stop(.unanswered(name)) }
         }
+    }
+
+    /// Hat der Gegner schon selbst um Revanche gebeten, gilt sein Angebot. Zwei zur selben Partie kämen nicht zusammen.
+    public func rematch(of game: OnlineGame, _ control: TimeControl, side: Side) {
+        if let offer = challenges.first(where: { $0.rematchOf == game.id }) { return accept(offer) }
+        challenge(game.opponentName, control, isRated: game.isRated, side: side)
     }
 
     /// Erstellt einen Link für jemanden, dessen Lichess-Namen man nicht kennt oder der keinen hat.
@@ -218,18 +278,23 @@ public final class OnlineLobby {
         wait = nil
         challengeID = nil
         self.notice = notice
+        if notice == .signedOut { onSignedOut?() }
     }
 
     private func receive(_ event: LichessEvent) {
         switch event {
         case .gameStart(let start):
+            // Vielleicht anderswo angenommen, etwa am Computer.
+            challenges.removeAll { $0.id == start.id }
             guard start.isPlayable else { return }
             if wait != nil, !known.contains(start.id), isExpected(start) { join(start) } else { running = start }
         case .gameFinish(let id): if running?.id == id { running = nil }
         case .challenge(let challenge):
-            guard challenge.isPlayable, let challenger = challenge.challenger, challenger.id != userID else { return }
+            // Ein Gast hat keinen Namen. Um eine Revanche kann er trotzdem bitten.
+            guard challenge.isPlayable, challenge.challenger != nil || challenge.rematchOf != nil, challenge.challenger?.id != userID else { return }
             challenges.removeAll { $0.id == challenge.id }
             challenges.append(challenge)
+            if isShown { announced.insert(challenge.id) }
         case .challengeCanceled(let id): challenges.removeAll { $0.id == id }
         case .challengeDeclined(let id, let reason):
             declineReasons[id] = reason

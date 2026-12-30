@@ -8,7 +8,6 @@ import SwiftUI
 /// Gegner, Farbe und Bedenkzeit. Ohne Anmeldung nur, wozu sie gut ist.
 struct OnlineGameView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NewGameScreen(title: "Online") {
@@ -17,16 +16,13 @@ struct OnlineGameView: View {
             OnlineStart()
         }
         .animation(.page, value: isWaiting)
-        .onAppear { model.openLobby() }
+        // Auch wer sich erst hier anmeldet, sieht gleich alle Herausforderungen.
+        .onChange(of: model.lobby == nil, initial: true) { model.lobby?.enter() }
         .onDisappear {
-            model.closeLobby()
+            model.lobby?.leave()
             // Der Bildschirm der Partie hält das iPhone selbst wach.
             if !model.path.contains(.game) { UIApplication.shared.isIdleTimerDisabled = false }
         }
-        .onChange(of: model.lichess.canPlay) { model.openLobby() }
-        // Im Hintergrund kappt iOS die Verbindung, ohne es zu melden.
-        .onChange(of: scenePhase) { old, phase in if phase == .active, old != .active { model.lobby?.open() } }
-        .onChange(of: model.lobby?.notice) { _, notice in if notice == .signedOut { model.lichess.reject() } }
         .onChange(of: isWaiting) { UIApplication.shared.isIdleTimerDisabled = isWaiting }
     }
 
@@ -178,7 +174,7 @@ private struct OpenOffers: View {
                 }
                 ForEach(lobby.challenges) { challenge in
                     if lobby.running != nil || challenge.id != lobby.challenges.first?.id { Divider().overlay(Color.hairline).padding(.leading, 16) }
-                    row("\(challenge.challenger?.name ?? "Jemand") fordert dich heraus", detail(challenge)) {
+                    row(challenge.title, challenge.detail) {
                         Button("Annehmen") { lobby.accept(challenge) }
                         Button("Ablehnen", role: .destructive) { lobby.decline(challenge) }
                     }
@@ -186,11 +182,6 @@ private struct OpenOffers: View {
             }
             .panel()
         }
-    }
-
-    private func detail(_ challenge: LichessChallenge) -> String {
-        let control = TimeControl(minutes: (challenge.clockLimit ?? 0) / 60, increment: challenge.clockIncrement)
-        return "\(Optional(control).title), \(challenge.isRated ? "gewertet" : "ungewertet")"
     }
 
     private func row(_ title: String, _ detail: String?, @ViewBuilder buttons: () -> some View) -> some View {

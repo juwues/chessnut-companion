@@ -29,8 +29,17 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
 
     private let state = Mutex(State())
     private let isChallenging: Bool
+    /// Danach kommt eine Einladung, nach jeder beendeten Partie bittet der Gegner dann auch um Revanche.
+    private let invitesAfter: Duration?
 
-    init(isChallenging: Bool) { self.isChallenging = isChallenging }
+    init(isChallenging: Bool, invitesAfter: Duration? = nil) {
+        self.isChallenging = isChallenging
+        self.invitesAfter = invitesAfter
+    }
+
+    private static func challenge(_ id: String, from name: String, more: String = "") -> String {
+        #"{"type":"challenge","challenge":{"id":"\#(id)","challenger":{"id":"\#(name)","name":"\#(name)","rating":1390},"variant":{"key":"standard"},"rated":false,"speed":"rapid","timeControl":{"type":"clock","limit":900,"increment":10},"color":"black"\#(more)}}"#
+    }
 
     // MARK: - Anfragen
 
@@ -58,7 +67,13 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
         if path.hasSuffix("/stream/event") {
             state.withLock { $0.events = continuation }
             if isChallenging {
-                continuation.yield(#"{"type":"challenge","challenge":{"id":"c1","challenger":{"id":"paul_c4","name":"paul_c4","rating":1390},"variant":{"key":"standard"},"rated":false,"speed":"rapid","timeControl":{"type":"clock","limit":900,"increment":10},"color":"black"}}"#)
+                continuation.yield(Self.challenge("c1", from: "paul_c4"))
+            }
+            if let invitesAfter {
+                Task {
+                    try? await Task.sleep(for: invitesAfter)
+                    continuation.yield(Self.challenge("c2", from: "paul_c4"))
+                }
             }
         } else if path.contains("/game/stream/") {
             state.withLock {
@@ -163,6 +178,12 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
             let more = winner.map { #","winner":"\#($0(state).rawValue)""# } ?? ""
             state.stream?.yield(Self.line(state, status: status, more: more))
             state.stream?.finish()
+            state.events?.yield(#"{"type":"gameFinish","game":{"gameId":"\#(Self.gameID)"}}"#)
+        }
+        guard invitesAfter != nil else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            state.withLock { _ = $0.events?.yield(Self.challenge("r1", from: $0.opponent, more: #","rematchOf":"\#(Self.gameID)""#)) }
         }
     }
 
