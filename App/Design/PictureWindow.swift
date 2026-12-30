@@ -53,6 +53,20 @@ private struct PictureWindow<Content: View>: View {
     private var appearance: AnyTransition { reduceMotion ? .opacity : .opacity.animation(.easeOut(duration: 0.12)).combined(with: .scale(scale: 0.96)) }
 }
 
+/// Schließt eine einzelne Karte, oben rechts auf ihrem Bild.
+struct PictureCloseButton: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).onPicture(in: .circle)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("Schließen")
+        .padding(12)
+    }
+}
+
 /// Zweigeteilte Seite: oben das Bild, darunter Titel und Inhalt. Rollt erst, wenn der Inhalt nicht passt.
 /// Das Bild ist Zierde, seine Aussage steht im Text.
 struct PicturePage<Picture: View, Content: View>: View {

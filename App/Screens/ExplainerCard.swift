@@ -14,19 +14,10 @@ struct ExplainerCard: View {
             Button("Verstanden", action: close).buttonStyle(.primary).padding(.horizontal, 16).padding(.vertical, 12)
                 .background { FooterGround() }
         }
-        .overlay(alignment: .topTrailing) { closeButton }
+        .overlay(alignment: .topTrailing) { PictureCloseButton(action: close) }
     }
 
     private func close() { model.explainer = nil }
-
-    private var closeButton: some View {
-        Button(action: close) {
-            Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).onPicture(in: .circle)
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel("Schließen")
-        .padding(12)
-    }
 
     private var title: String {
         switch explainer {

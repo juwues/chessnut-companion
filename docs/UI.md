@@ -23,11 +23,11 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Figuren außerhalb des Bretts, etwa die geschlagenen | immer auf einem Brettfeld, sonst sind schwarze im Dunkeln nicht zu sehen: `PieceTile`, mehrere zusammen auf `.boardSquare()` |
 | Brett verbinden | `ConnectBoardButton`, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
 | Physisches Brett ist gerade verbunden | `ConnectedLabel`, im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |
-| Schachbrett, immer im Holzrahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()` |
+| Schachbrett, immer im Rahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()`, nur die Felder `BoardSurface`. Das Aussehen (`boardStyle`) kommt von der Wurzel, nie vom einzelnen Bildschirm |
 | Physisches Brett als Gegenstand auf dem Tisch, auch mit leuchtenden Feldern | `TableBoard`, Bilder aus `scripts/table-board.py` |
 | Brett als Symbol, einfarbig neben SF Symbols | `Image(.physicalBoard)` für das auf dem Tisch, `Image(.screenBoard)` für das auf dem Bildschirm, beide aus `scripts/board-symbols.py` |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Filme aus `scripts/coach-figure.py`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
-| Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, andere Aktionen `.compact` mit `.onUserSide()` |
+| Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, noch gesperrt in Lila mit Schloss (`isLocked`), andere Aktionen `.compact` mit `.onUserSide()` |
 | Werkzeug während der Partie | `ToolButton`, mit Auswahl `ToolMenu` |
 | Was am echten Brett zu tun ist, auf Armlänge lesbar, und nach jeder Partie das Ergebnis | `BoardHeadline` |
 | Einer Aktion sieht man sonst nicht an, dass sie angekommen ist, etwa einer Wahl in einem Menü, das sich dabei schließt | `Notice` mit `.notice()`: Zeichen und wenige Wörter über der unteren Leiste, geht nach drei Sekunden von selbst, beim Antippen sofort und sobald der Coach etwas sagt. Nicht, wo ein Schalter, eine Zeile oder der Bildschirm die Änderung schon zeigt. Mit „Rückgängig“ `.deletionNotice()` auf derselben Fläche |
@@ -37,7 +37,8 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Fenster schließen, auch wenn dabei etwas abgebrochen wird | `CloseButton`, das runde X oben links |
 | Seite, unter der nicht der Bildschirm davor liegt, etwa die Partiedetails gleich nach der Partie | `CloseButton` zur Startseite an der Stelle von „Zurück“ |
 | Bild oben in einem Fenster, das sonst nur Text zeigte | `CoachedBoardPicture` für Partien von Plattformen, `DevicePairPicture` für alles zwischen zwei Geräten, dazwischen in Blau, was sie verbindet (WLAN oder Internet). Solange sie sich suchen, laufen die Bögen des Zeichens durch |
-| Fenster, das etwas zeigt und erklärt, statt etwas abzufragen | `.pictureWindow(isPresented:)`, darin `PicturePage`: oben ein Bild auf frischem Grün, darunter Titel und Inhalt |
+| Fenster, das etwas zeigt und erklärt, statt etwas abzufragen | `.pictureWindow(isPresented:)`, darin `PicturePage`: oben ein Bild auf frischem Grün, darunter Titel und Inhalt. Einzelne Karten schließt `PictureCloseButton` |
+| Führt außerhalb der Partie zum Zusatzpaket | `PackagePill` |
 | Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einer grünen Kachel) oder eine Figur als `PieceTile` in 44 |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
@@ -63,7 +64,7 @@ Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein
 
 Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#64B059` nach `#3B8040`, frischer als die Felder des Bretts und passend zu allem Eingeschalteten.
 
-Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern der Einführung (`scripts/intro-pictures/grund.py`), Filz im Film `#2E4634` nach `#3A5841`, Grund von Jess auf Dunkel `#F1ECE1` nach `#E4DDCF`, auf Hell und auf der Hauptaktion `#E6E4DE` nach `#D2CFC7`, Brettfelder `#E9E4D4` und `#7A9270`. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
+Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern der Einführung (`scripts/intro-pictures/grund.py`), Filz im Film `#2E4634` nach `#3A5841`, Grund von Jess auf Dunkel `#F1ECE1` nach `#E4DDCF`, auf Hell und auf der Hauptaktion `#E6E4DE` nach `#D2CFC7`, Brettfelder `#E9E4D4` und `#7A9270`. Die Brettdesigns des Zusatzpakets sind Bilder aus `scripts/board-styles.py`, dort stehen ihre Farben. Im Mittel hat jedes Feld genau die angegebene, damit sich beide Figurenfarben überall gleich gut abheben. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
 
 ## Wörter und Zeichen
 
@@ -145,6 +146,12 @@ Eine einzige Seite stellt den Coach vor: „Jess, dein Smart Coach“. „Smart�
 ### Karten beim ersten Mal
 
 Dasselbe schwebende Fenster wie die Einführung, nur so hoch wie sein Inhalt: oben ein Bild auf demselben Grün, darunter Titel und zwei bis drei Zeilen mit Zeichen, je ein Handgriff und was er bewirkt. Geschlossen wird mit dem X oben rechts oder „Verstanden“, beides tut dasselbe. Wann welche kommt, steht in der Spezifikation (P22). Was beim ersten Löschen gilt, steht weiter in der Meldung mit „Rückgängig“, denn dort braucht man es.
+
+### Zusatzpaket
+
+Es sperrt nie, was man zum Spielen oder Verstehen braucht, und drängt sich nicht auf (Spezifikation C20). Im Gespräch steht auf der lila Pill die echte nächste Frage, nicht „Mehr freischalten“: So weiß man, was man bekäme, und kann sie übergehen wie jede andere. „Weiter“ bleibt gleich wichtig.
+
+Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss, und auch der Knopf zum Freischalten ist die gewöhnliche Hauptaktion. Lädt der Preis noch, ist er gesperrt; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
 
 ### Gegner und Ergebnis in Worten
 
@@ -247,4 +254,6 @@ Liste nach Monat, zuletzt gespielte zuerst. Unter dem Gegner steht, woran man di
 
 ### Einstellungen
 
-Oben drei Zeilen, die auf eigene Seiten führen, darunter Ansagen und Klänge, Schachplattformen, Darstellung, Einführung, Lizenzen. Links steht, worum es geht, davor ein leises Zeichen wie in der Partienliste, rechts die Aktion mit einem Wort („Lichess“, „Anmelden“). Auf den Seiten „Physisches Brett“ und „Coach Jess“ steht oben, um wen es geht: das Brett auf dem Tisch, grau, solange es nicht verbunden ist, und Jess: „Hi, ich bin Jess und kann dich coachen“, in der Blase darunter, wie sich Jess in der Partie meldet oder dass Jess wartet, je nach Schalter. Auf eine Seite gehört nur, was ohne ihr Thema nichts bewirkt. Die Seiten: „Physisches Brett“ (Verbindung, LEDs, Töne; vorn steht nur, ob es verbunden ist), „Computer-Gegner“ (Engine, Tempo, Maia-Modelle) und „Coach Jess“ (Live-Coach, „Erweiterte Intelligenz“ für die KI: vorn der Einladungscode, der eigene Claude-Schlüssel als leiser Wechsel darunter). Je Thema eine Fläche, die Erklärung als Untertitel in der Zeile. Darunter steht sie nur, wenn sie für einen Untertitel zu lang ist, und dann nur zu diesem Thema. Dienste und Geräte werden verbunden und getrennt; vom Schlüssel ist nur die Rede, wo man ihn eingibt. Bevor Daten das Gerät verlassen, fragt ein Dialog und nennt den Empfänger.
+Oben drei Zeilen, die auf eigene Seiten führen, darunter Ansagen und Klänge, Schachplattformen, Darstellung, Einführung, Lizenzen. Links steht, worum es geht, davor ein leises Zeichen wie in der Partienliste, rechts die Aktion mit einem Wort („Lichess“, „Anmelden“). Auf den Seiten „Physisches Brett“ und „Coach Jess“ steht oben, um wen es geht: das Brett auf dem Tisch, grau, solange es nicht verbunden ist, und Jess: „Hi, ich bin Jess und kann dich coachen“, in der Blase darunter, wie sich Jess in der Partie meldet oder dass Jess wartet, je nach Schalter. Auf eine Seite gehört nur, was ohne ihr Thema nichts bewirkt. Die Seiten: „Physisches Brett“ (Verbindung, LEDs, Töne; vorn steht nur, ob es verbunden ist), „Computer-Gegner“ (Engine, Tempo, Maia-Modelle) und „Coach Jess“ (Live-Coach, „Erweiterte Intelligenz“ für die KI: vorn der Einladungscode, der eigene Claude-Schlüssel als leiser Wechsel darunter). Je Thema eine Fläche, die Erklärung als Untertitel in der Zeile. Darunter steht sie nur, wenn sie für einen Untertitel zu lang ist, und dann nur zu diesem Thema. Dienste und Geräte werden verbunden und getrennt; vom Schlüssel ist nur die Rede, wo man ihn eingibt. Bevor Daten das Gerät verlassen, fragt ein Dialog und nennt den Empfänger. Auf „Coach Jess“ folgt nach dem Live-Coach der Abschnitt „Zusatzpaket“, danach nur noch „Freigeschaltet“.
+
+„Brettdesign“ zeigt oben ein großes Brett, darunter eine Kachel je Design. Auch gesperrte lassen sich so ansehen: Das geltende Brett bleibt grün umrandet, das angesehene lila, und darunter steht, dass es eine Vorschau ist, dazu die lila Pill. Wer die Seite so verlässt, behält sein Brett.

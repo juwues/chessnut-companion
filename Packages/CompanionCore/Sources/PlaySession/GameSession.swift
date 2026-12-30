@@ -99,9 +99,11 @@ public final class GameSession: Identifiable {
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
     /// `remote`: Verbindung zum Gegner am anderen Gerät. Wo Computerhilfe nicht erlaubt ist, bleiben `analyzer` und `writer` ungenutzt.
+    /// `asksFreely`: ob es in dieser Partie zu Meldungen des Coachs beliebig viele Fragen gibt. `onQuestion`: Der Spieler hat eine gestellt.
     /// `writer`: formuliert die Texte des Coachs mit einem Sprachmodell. `coachPatience`: So lange darf er nach einer Frage höchstens auf sich warten lassen.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
-                writer: (any ConversationWriter)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false }, board: BoardHub? = nil,
+                writer: (any ConversationWriter)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false },
+                asksFreely: @escaping @MainActor (GameRecord) -> Bool = { _ in true }, onQuestion: @escaping @MainActor (GameRecord) -> Void = { _ in }, board: BoardHub? = nil,
                 remote: (any RemotePlay)? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(3),
                 onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         self.record = record
@@ -118,6 +120,8 @@ public final class GameSession: Identifiable {
         self.onChange = onChange
         self.coach?.onAdvice = { [weak board] in board?.advise($0) }
         self.coach?.onHelp = { [weak self] in self?.count($0, $1) }
+        self.coach?.asksFreely = { [weak self] in self.map { asksFreely($0.record) } ?? true }
+        self.coach?.onQuestion = { [weak self] in if let self { onQuestion(self.record) } }
     }
 
     private var mode: GameMode { record.mode }
@@ -372,6 +376,9 @@ public final class GameSession: Identifiable {
 
     /// Stellt eine der Fragen aus `talk.questions`.
     public func ask(_ question: TalkQuestion) { coach?.ask(question) }
+
+    /// Aufrufen, wenn sich ändert, was `asksFreely` sagt: Das Gespräch geht mit den passenden Fragen weiter.
+    public func questionsChanged() { coach?.offerQuestions() }
 
     /// Öffnet die Meldung des Live-Coachs. Der Gegner wartet, bis sie geschlossen ist.
     public func openTalk() {

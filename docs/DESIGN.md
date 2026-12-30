@@ -32,6 +32,8 @@ colors:
   mistake-light: "#8A5A0B"
   blunder: "#EB7B67"
   blunder-light: "#B23A2B"
+  extra: "#CFA6E8"
+  extra-light: "#74409A"
 rounded:
   board: 6px
   frame: 18px
@@ -48,7 +50,7 @@ spacing:
 
 # Gestaltung
 
-Die Regeln für jeden Bildschirm, kurz genug, um sie ganz zu lesen. Für wen die App ist und welchen Charakter sie hat, steht in [PRODUCT.md](../PRODUCT.md), Bausteine, Bewegungen und Bildschirme im Einzelnen in [UI.md](UI.md).
+Die Regeln für jeden Bildschirm, kurz genug, um sie ganz zu lesen. Zielgruppe und Charakter stehen in [PRODUCT.md](../PRODUCT.md), Bausteine, Bewegungen und Bildschirme im Einzelnen in [UI.md](UI.md).
 
 ## Overview
 
@@ -71,6 +73,7 @@ Warm statt kühl, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bed
 - **Rot** (`blunder`) heißt Patzer oder dass etwas verloren geht. „Trennen“ und „Abmelden“ sind gewöhnliche Aktionen.
 - **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar. Beim Verbinden steht auch das Wort da.
 - **Bernstein** gehört den Feldern und LEDs auf dem gezeigten Brett, nie einer Schrift oder einem Zeichen. `mistake` ist allein die Einstufung „Fehler“.
+- **Lila** (`extra`) gehört dem Zusatzpaket und steht nur, wo noch etwas gesperrt ist. Das Angebot dazu öffnet sich nie von selbst.
 - Text hat mindestens 4,5:1 Kontrast auf Grund und Fläche, Zustände 3:1.
 
 ## Typography
@@ -83,7 +86,7 @@ Abstände 4, 8, 12, 16 und 24. Nähe zeigt, was zusammengehört: Zwischen zwei G
 
 ## Elevation & Depth
 
-Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl und die Sprechblase des Coachs, dazu das Brett mit seinem Holzrahmen. Was über dem Inhalt schwebt, bekommt `floating(in:)`.
+Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl und die Sprechblase des Coachs, dazu das Brett im Rahmen. Was über dem Inhalt schwebt, bekommt `floating(in:)`.
 
 ## Shapes
 
@@ -106,7 +109,7 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 
 Erst in der Galerie nachsehen (`-demo -galerie`), dann bauen. Welcher Baustein wofür da ist, steht in [UI.md](UI.md#bausteine).
 
-Das App-Icon ist `App/AppIcon.icon` (Icon Composer): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS, sie gehören nicht in die Zeichnung. Der König hat bewusst keine Glanzkante, sie stünde als heller Strich gegen das Brett. Nur Einstellungen verwenden, die auch Icon Composer 1 kennt, sonst baut Xcode 26 die App nicht.
+Das App-Icon ist `App/AppIcon.icon` (Icon Composer): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als Strich vor dem Brett. Nur Einstellungen aus Icon Composer 1 verwenden, sonst baut Xcode 26 die App nicht.
 
 ## Do's and Don'ts
 

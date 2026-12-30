@@ -146,21 +146,28 @@ struct SuggestedReplies<Content: View>: View {
 
 struct SuggestionPill: View {
     var text: String
+    /// Gehört zum Zusatzpaket und ist noch gesperrt. Antippen zeigt das Angebot.
+    var isLocked = false
     var action: () -> Void
 
     var body: some View {
+        let color = isLocked ? Color.extra : .action
         Button(action: action) {
-            Text(text)
-                .foregroundStyle(Color.action)
-                .multilineTextAlignment(.leading)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if isLocked { Image(systemName: "lock.fill").imageScale(.small) }
+                Text(text).multilineTextAlignment(.leading)
+            }
+                .foregroundStyle(color)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(minHeight: 44)
                 // Zuletzt, sonst schrumpfte der Rahmen in einer langen Karte auf die Mindesthöhe.
                 .fixedSize(horizontal: false, vertical: true)
-                .background(Color.action.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
+                .background(color.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(PressStyle())
+        .accessibilityLabel(isLocked ? "\(text), gesperrt" : text)
+        .accessibilityHint(isLocked ? "Zeigt das Zusatzpaket" : "")
     }
 }
 

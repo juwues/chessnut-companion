@@ -14,4 +14,9 @@ SOURCE_REVISION = main
 // Rechnername der Funktion hinter dem Einladungscode, ohne https://. Leer heißt: nur eigener Claude-Schlüssel.
 // Das Repo ist öffentlich, deshalb steht der echte Wert nicht hier.
 COACH_HOST =
+
+// Womit sich das Zusatzpaket freischalten lässt: Kennung des Kaufs und YES für die kostenlose Freischaltung in Testfassungen.
+// Beides leer heißt: Es gibt kein Paket, und nichts ist gesperrt.
+PACKAGE_ID =
+PACKAGE_FOR_TESTERS =
 #include? "Local.xcconfig"
