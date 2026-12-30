@@ -74,13 +74,29 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(app.buttons["Trennen"].isHittable)
         XCTAssertFalse(app.staticTexts["Claude im Coach"].exists)
         shoot("46-coach-verbunden")
-        // Der Coach oben spricht mit, sobald man ihn umstellt.
-        XCTAssertTrue(app.staticTexts["Ich passe mit auf"].exists)
+        // Jess stellt sich oben vor. Der Schalter ändert nur den Satz darunter.
+        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"]
+        XCTAssertTrue(greeting.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In der Partie klingt das'")).firstMatch.exists)
         let live = app.switches["Live-Coach"].switches.firstMatch
         (live.exists ? live : app.switches["Live-Coach"]).tap()
-        XCTAssertTrue(app.staticTexts["Ich warte, bis du fragst"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In der Partie warte ich'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(greeting.exists)
         sleep(1)
         shoot("46-coach-wartet")
+    }
+
+    /// Bei sehr großer Schrift bricht die Begrüßung neben Jess um, ohne dass etwas abgeschnitten wird.
+    func testCoachPageWithLargeType() throws {
+        let app = launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Coach Jess")
+        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"]
+        XCTAssertTrue(greeting.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(greeting.frame.maxX, app.frame.maxX)
+        sleep(1)
+        shoot("46-coach-grosse-schrift")
     }
 
     /// Ein Einladungscode genügt. Ohne Zustimmung und mit falschem Code bleibt der Coach getrennt.
