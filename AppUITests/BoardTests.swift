@@ -318,8 +318,14 @@ final class BoardTests: UITestCase {
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
         sleep(1)
         shoot("110-brett-aufstellen-grosse-schrift-unten")
-        button(app, "Auf dem Bildschirm weiterspielen").tap()
+        button(app, "Zum Bildschirm wechseln").tap()
         waitForStatus(app, "Dein Zug", timeout: 5)
+        // Vom Brett ist nichts mehr übrig: keine Anweisung, keine leuchtenden Felder, und unter „Mehr“ steht der Weg dorthin.
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        shoot("110b-ohne-aufstellen-auf-dem-bildschirm")
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
     }
 
     /// Das Brett geht auf der Startseite aus und wieder an. Wird für ci.yml auch gefilmt.
@@ -349,7 +355,7 @@ final class BoardTests: UITestCase {
         shoot("41-start-weiterspielen-verbunden")
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Brett aufstellen", timeout: 5)
-        XCTAssertTrue(button(app, "Auf dem Bildschirm weiterspielen").exists)
+        XCTAssertTrue(button(app, "Zum Bildschirm wechseln").exists)
         // „Brett aufstellen“ steht schon oben, die Überschrift sagt gleich, was fehlt.
         let instruction = app.staticTexts["brettanweisung"]
         wait(for: [expectation(for: NSPredicate(format: "label MATCHES %@", "Noch \\d+ Felder stimmen nicht"), evaluatedWith: instruction)], timeout: 5)

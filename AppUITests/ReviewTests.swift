@@ -49,6 +49,7 @@ final class ReviewTests: UITestCase {
         XCTAssertEqual(better.frame.midY, point.frame.midY, accuracy: 1)
         XCTAssertGreaterThan(onward.frame.minY, better.frame.maxY)
         XCTAssertEqual(better.frame.maxX, onward.frame.maxX, accuracy: 1, "Die Reihe beginnt rechts")
+        XCTAssertLessThanOrEqual(onward.frame.maxY, bar.frame.minY, "Beim Öffnen liegt nichts unter der Leiste")
         XCTAssertGreaterThanOrEqual(better.frame.minX, 0)
         XCTAssertGreaterThan(plan.frame.maxX, 24, "Angeschnitten verrät die nächste Frage, dass es mehr gibt")
         if onward.frame.maxY < bar.frame.minY {
@@ -246,6 +247,39 @@ final class ReviewTests: UITestCase {
         XCTAssertFalse(solution.exists)
     }
 
+    /// Am Brett probieren und es sich anders überlegen. Alles dafür ist ohne Rollen zu sehen, auch auf dem kleinsten iPhone.
+    func testChangeMindAboutTheBoard() throws {
+        let app = launch("-falle", "-hell", "-boardMoves", "e2e4")
+        openReview(app)
+        app.buttons["Mit Jess besprechen"].tap()
+        goToExercise(app)
+        sleep(2)
+        let there = app.buttons["Ich probiere es am Brett"], back = app.buttons["Doch lieber am Bildschirm"]
+        let instruction = app.staticTexts["brettanweisung"], corner = app.descendants(matching: .any)["feld-a1"], bar = tourBar(app)
+        let width = corner.frame.width
+        shoot("124b-hell-am-brett-probieren")
+        XCTAssertLessThanOrEqual(there.frame.maxY, bar.frame.minY)
+        for _ in 0..<2 {
+            there.tap()
+            XCTAssertTrue(instruction.waitForExistence(timeout: 5))
+            sleep(1)
+            XCTAssertFalse(there.exists)
+            XCTAssertLessThanOrEqual(back.frame.maxY, bar.frame.minY)
+            XCTAssertLessThan(corner.frame.width, width, "Das echte Brett steht auf dem Tisch, hier zählt der Text")
+            shoot("124c-hell-am-brett-aufstellen")
+            back.tap()
+            XCTAssertTrue(instruction.waitForNonExistence(timeout: 5))
+            sleep(1)
+            XCTAssertTrue(there.exists)
+            XCTAssertEqual(corner.frame.width, width, accuracy: 1)
+        }
+        shoot("124d-hell-wieder-am-bildschirm")
+        // Es geht dort weiter, wo man war.
+        app.buttons["Gib mir einen Tipp"].tap()
+        app.buttons["Zeig die Lösung"].tap()
+        XCTAssertTrue(app.buttons["Zurück zum gespielten Zug"].waitForExistence(timeout: 5))
+    }
+
     /// Mit verbundenem Brett lässt sich die Stellung dort aufbauen. Hell und mit sehr großer Schrift.
     func testSolveMistakeOnBoardWithLargeText() throws {
         let app = launch("-falle", "-hell", "-boardMoves", "e2e4", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
@@ -262,6 +296,13 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("124-hell-fehler-am-brett")
         XCTAssertFalse(board.exists)
+        // Auch der Weg zurück ist erreichbar.
+        let back = app.buttons["Doch lieber am Bildschirm"]
+        XCTAssertLessThan(back.frame.minY, app.buttons["Gib mir einen Tipp"].frame.minY, "Bei großer Schrift steht der Rückweg zuerst")
+        for _ in 0..<4 where back.frame.maxY > tourBar(app).frame.minY - 16 { app.swipeUp(velocity: .slow) }
+        XCTAssertLessThanOrEqual(back.frame.maxY, tourBar(app).frame.minY)
+        back.tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForNonExistence(timeout: 5))
     }
 
     /// Vollständige Analyse: Das Brett bleibt gleich groß, alles zu einem Zug passt ohne Rollen auf den Schirm. Blättern, andere Züge zur Wahl, eigene Versuche.

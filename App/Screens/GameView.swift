@@ -526,9 +526,9 @@ struct GameView: View {
         Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Steht statt der Werkzeuge, die vor dem ersten Zug nichts bewirken.
+    /// Derselbe Weg wie unter „Mehr“. Steht statt der Werkzeuge, die vor dem ersten Zug nichts bewirken.
     private var skipSetup: some View {
-        Button("Auf dem Bildschirm weiterspielen") { session.finishSetup() }
+        Button("Zum Bildschirm wechseln") { model.disconnectBoard() }
             .buttonStyle(.secondary)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
