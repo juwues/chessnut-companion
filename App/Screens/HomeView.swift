@@ -45,6 +45,7 @@ struct HomeView: View {
         .deletionNotice()
         .screen()
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(OwnGlassProbe())
         .toolbar {
             // Sonst schauen die Knöpfe über die obere Kante der Einführung.
             if !model.isShowingIntro {
@@ -262,5 +263,36 @@ struct GameRow: View {
         let moves = "\(count) \(count == 1 ? "Zug" : "Züge")"
         // Den Gegner nennt der Titel in Worten, die Zahl steht nur leise dabei.
         return [date, moves, record.opponent?.elo.map { "Elo \($0)" }].compactMap(\.self)
+    }
+}
+
+/// Nur zum Messen auf diesem Branch: der Stand vor PR 142.
+private struct OwnGlassProbe: ViewModifier {
+    @Environment(AppModel.self) private var model
+    private let isOn = ProcessInfo.processInfo.arguments.contains("-eigenesglas")
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    HStack {
+                        glass("Profil", "person.crop.circle", .profile)
+                        Spacer()
+                        glass("Einstellungen", "gearshape", .settings)
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .toolbarVisibility(.hidden, for: .navigationBar)
+        } else {
+            content
+        }
+    }
+
+    private func glass(_ title: String, _ symbol: String, _ route: Route) -> some View {
+        NavigationLink(value: route) {
+            Image(systemName: symbol).frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 }
