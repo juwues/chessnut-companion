@@ -82,11 +82,12 @@ private struct NoResolution: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 12) {
-            CoachFigure(size: 72)
-            VStack(spacing: 8) {
+        // So niedrig, dass auf kleinen iPhones darunter noch die Online-Konten hervorschauen. Sonst wirkt die Seite zu Ende.
+        VStack(spacing: 8) {
+            CoachFigure(size: 56)
+            VStack(spacing: 4) {
                 Text(awaitsGames ? "Noch keiner" : "Gerade keiner").font(.headline).accessibilityAddTraits(.isHeader)
-                Text(awaitsGames ? "Wiederholt sich ein Fehler, mache ich daraus einen Vorsatz und erinnere dich vor deinem ersten Zug daran. Dafür sehe ich mir mindestens drei Partien an, gegen den Computer oder online."
+                Text(awaitsGames ? "Wiederholt sich ein Fehler, mache ich daraus einen Vorsatz und erinnere dich vor deinem ersten Zug daran. Dafür brauche ich mindestens drei Partien."
                         : "In deinen letzten Partien hat sich kein Fehler oft genug wiederholt. Fällt mir wieder einer auf, steht hier dein nächster Vorsatz.")
                     .font(.subheadline)
                     .foregroundStyle(Color.inkMuted)
@@ -96,7 +97,7 @@ private struct NoResolution: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 16)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
     }
 }

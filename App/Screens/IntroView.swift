@@ -413,12 +413,15 @@ private struct SetupPanel<Control: View>: View {
     var text: String?
     @ViewBuilder var control: Control
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let title {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
-                    explanation
+                    // Bleibt auf einer Zeile, sonst rutscht auf kleinen iPhones die zweite Engine aus dem Bild.
+                    explanation.lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.85)
                 }
                 control
             } else {

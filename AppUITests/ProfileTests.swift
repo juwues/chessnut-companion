@@ -65,9 +65,10 @@ final class ProfileTests: UITestCase {
         row.tap()
         XCTAssertTrue(app.staticTexts["Hobbyspieler"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'geschätzt aus deinen letzten 5\u{00A0}Partien'")).firstMatch.exists)
-        let heading = app.staticTexts["Dein Vorsatz"]
-        XCTAssertTrue(heading.waitForExistence(timeout: 5))
-        XCTAssertLessThan(heading.frame.maxY, app.otherElements["Jess"].firstMatch.frame.minY, "Überschrift des Abschnitts, nicht Teil der Sprechblase")
+        XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
+        let bubble = app.otherElements["Jess"].firstMatch
+        XCTAssertTrue(bubble.staticTexts.firstMatch.exists)
+        XCTAssertFalse(bubble.staticTexts["Dein Vorsatz"].exists, "Überschrift des Abschnitts, nicht Teil der Sprechblase")
         sleep(1)
         shoot("166-profil-mit-vorsatz")
         let chessCom = app.buttons["Chess.com verbinden"]
