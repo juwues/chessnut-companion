@@ -106,6 +106,21 @@ public enum LocalCoach {
         public var objection: CoachMessage?
         /// Die Ursache nennt nicht, wie der Gegner den Zug ausnutzt. Danach darf man fragen.
         var leavesWayOpen = false
+        /// Worum es in der Ursache ging. Darauf kommt die Bestätigung des nächsten Zugs zurück.
+        var stake: Stake?
+    }
+
+    /// Was am schwachen Zug hing.
+    enum Stake: Sendable, Equatable {
+        case mate, promotion
+        /// Eigene Figur, die verloren ginge, mit ihrem Feld vor dem Zug.
+        case loss(of: Square)
+        /// Figur des Gegners, die zu haben war.
+        case chance(on: Square)
+        /// Dort war das Schlagen richtig, nur mit einer anderen Figur.
+        case taker(on: Square)
+        /// Eigene Figur, die der bessere Zug gedeckt hätte.
+        case cover(Square)
     }
 
     /// Womit der Gegner den Zug bestraft. Was der Nutzer stattdessen verpasst, steht hier nicht, das verriete den besseren Zug.

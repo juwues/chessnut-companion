@@ -10,13 +10,13 @@ extension LocalCoach {
 
     public static func mistake(_ facts: MoveFacts, study: Study) -> MistakeTalk {
         let facts = facts.checked(by: study)
-        let voice = Voice(isPlayer: true), found = problem(facts, voice), cause = cause(facts, found)
+        let voice = Voice(isPlayer: true), found = problem(facts, voice), cause = cause(facts, found), better = better(facts, study, cause)
         var annotation = found.annotation
         if annotation == .none, cause.isThreat, let threat = facts.reply.first { annotation = arrow(threat, .bad) }
         return MistakeTalk(teaser: found.teaser, problem: CoachMessage(text: cause.text, annotation: annotation),
-                           better: better(facts, study, cause), isConcrete: cause.kind != .general,
+                           better: better.message, isConcrete: cause.kind != .general,
                            objection: facts.best.first == facts.move ? nil : objection(study, in: facts.before),
-                           leavesWayOpen: cause.text == found.text && leavesWayOpen(facts))
+                           leavesWayOpen: cause.text == found.text && leavesWayOpen(facts), stake: cause.stake ?? better.cover.map { .cover($0) })
     }
 
     private enum CauseKind { case mate, loss, missed, wrongTaker, tempo, general }
@@ -24,6 +24,7 @@ extension LocalCoach {
     private struct Cause {
         var kind: CauseKind
         var text: String
+        var stake: Stake?
         /// Der Gegner hat jetzt etwas Gutes, statt dass man selbst etwas ausgelassen hat.
         var isThreat: Bool { kind != .missed && kind != .general }
     }
@@ -33,13 +34,17 @@ extension LocalCoach {
         let reply = Course(facts.reply, in: facts.after, for: me.opposite)
         let start = Motif.balance(me, facts.before.placement)
         let best = Course(facts.best, in: facts.before, for: me)
-        let prize = best.settled(above: start).flatMap { $0 <= 6 ? best.prize(upTo: $0) : nil }
+        let prize = best.gain(above: start)
         // Genau dort hat der Spieler geschlagen: Ausgelassen hat er nichts, höchstens die falsche Figur genommen.
         let isTaken = prize?.step.move.to == facts.move.to && facts.before.placement[facts.move.to] != nil
         let chance = isTaken ? nil : prize
-        let loses = reply.settled(above: -start).flatMap { $0 <= 6 ? reply.prize(upTo: $0) : nil }
+        let loses = reply.gain(above: -start)
         func missed(_ kind: PieceKind, on square: Square) -> Cause {
-            Cause(kind: .missed, text: "Du hast eine Chance ausgelassen: \(German.capitalized(German.the(kind, .nominative))) auf \(square) war zu haben.")
+            Cause(kind: .missed, text: "Du hast eine Chance ausgelassen: \(German.capitalized(German.the(kind, .nominative))) auf \(square) war zu haben.",
+                  stake: .chance(on: square))
+        }
+        func losing(_ text: String, at index: Int?) -> Cause {
+            Cause(kind: .loss, text: text, stake: index.flatMap(reply.origin).map { .loss(of: $0 == facts.move.to ? facts.move.from : $0) })
         }
         // Beides kann stimmen: selbst etwas ausgelassen und dem Gegner etwas erlaubt. Es zählt, was mehr ausmacht.
         let gained = best.finalBalance.map { $0 - start } ?? 0, lost = loses == nil ? 0 : reply.finalBalance.map { $0 + start } ?? 0
@@ -50,25 +55,31 @@ extension LocalCoach {
         if isTaken, prize?.index == 0, let kind = prize?.step.victim, found.lapse != .allowsMate {
             let threat = reply.steps.first.flatMap { $0.isCheck || $0.victim != nil || !StepPhrase.targets(of: $0).isEmpty ? StepPhrase($0, reader: me) : nil }
             return Cause(kind: .wrongTaker, text: [wrongTaker(of: kind, facts, Voice(isPlayer: true)), threat.map { "Jetzt kann dein Gegner \($0.infinitive)." }]
-                .compactMap(\.self).joined(separator: " "))
+                .compactMap(\.self).joined(separator: " "), stake: .taker(on: facts.move.to))
+        }
+        // Wo der Gegner sich holt, was `problem` verloren gibt.
+        let victim: Int? = switch facts.loss {
+        case .wins(let kind, _, _), .fork(_, _, let kind): reply.steps.firstIndex { $0.side != me && $0.victim == kind }
+        default: nil
         }
         switch found.lapse {
         case .allowsMate:
-            guard reply.steps.count > 1, let first = reply.steps.first, let phrase = StepPhrase(first, reader: me) else { return Cause(kind: .mate, text: found.text) }
-            return Cause(kind: .mate, text: "\(found.text) Zuerst \(phrase.clause(again: true, isLast: true)).")
+            guard reply.steps.count > 1, let first = reply.steps.first, let phrase = StepPhrase(first, reader: me) else { return Cause(kind: .mate, text: found.text, stake: .mate) }
+            return Cause(kind: .mate, text: "\(found.text) Zuerst \(phrase.clause(again: true, isLast: true)).", stake: .mate)
         case .missesMate: return Cause(kind: .missed, text: found.text)
-        case .allowsFork, .allowsPromotion: return Cause(kind: .loss, text: found.text)
+        case .allowsPromotion: return Cause(kind: .loss, text: found.text, stake: .promotion)
+        case .allowsFork: return losing(found.text, at: victim)
         case .losesPiece, .missesPiece, .unclear: break
         }
 
         if let end = reply.settled(above: -start), end <= 6 {
-            if end == 0, let kind = reply.steps[0].victim, let text = loss(reply, facts, kind) { return Cause(kind: .loss, text: text) }
-            if let prize = reply.prize(upTo: end), let text = path(reply, to: prize.index, settled: end, facts) { return Cause(kind: .loss, text: text) }
+            if end == 0, let kind = reply.steps[0].victim, let text = loss(reply, facts, kind) { return losing(text, at: 0) }
+            if let prize = reply.prize(upTo: end), let text = path(reply, to: prize.index, settled: end, facts) { return losing(text, at: prize.index) }
         }
         if case .wins(let kind, let square, false) = facts.loss,
            let index = reply.steps.firstIndex(where: { $0.side != me && $0.victim == kind && $0.move.to == square }),
-           let text = path(reply, to: index, settled: nil, facts) { return Cause(kind: .loss, text: text) }
-        if case .losesPiece = found.lapse { return Cause(kind: .loss, text: found.text) }
+           let text = path(reply, to: index, settled: nil, facts) { return losing(text, at: index) }
+        if case .losesPiece = found.lapse { return losing(found.text, at: victim) }
 
         if let chance, let kind = chance.step.victim { return missed(kind, on: chance.step.move.to) }
         if case .wins(let kind, let square, _) = Motif.find(facts.best, score: facts.scoreBefore, in: facts.before), square != facts.move.to { return missed(kind, on: square) }
@@ -138,10 +149,11 @@ extension LocalCoach {
 
     // MARK: - Besserer Zug
 
-    private static func better(_ facts: MoveFacts, _ study: Study, _ cause: Cause) -> CoachMessage {
+    /// `cover`: die Figur, um deren Deckung es dabei geht.
+    private static func better(_ facts: MoveFacts, _ study: Study, _ cause: Cause) -> (message: CoachMessage, cover: Square?) {
         let voice = Voice(isPlayer: true)
         guard let best = facts.best.first, best != facts.move, let phrase = MovePhrase(best, in: facts.before, voice) else {
-            return CoachMessage(text: "Einen besseren Zug gab es hier nicht.")
+            return (CoachMessage(text: "Einen besseren Zug gab es hier nicht."), nil)
         }
         let statement = phrase.better(voice, variant: MovePhrase.variant(best, of: MovePhrase.betterVariants))
         let variant = MovePhrase.variant(best, of: 2), course = Course(facts.best, in: facts.before, for: facts.side)
@@ -159,7 +171,8 @@ extension LocalCoach {
         }
         let next = facts.best.dropFirst().first.map { Study.Answer(move: $0, line: Array(facts.best.dropFirst(2)), score: study.bestScore) }
         if case .mate = facts.scoreBefore, reasons.isEmpty, let next, let text = answerText(next, best, facts) { reasons.append(text) }
-        if reasons.isEmpty, let cover = cover(facts, best) { reasons.append(cover) }
+        let cover = reasons.isEmpty ? cover(facts, best) : nil
+        if let cover, let kind = facts.before.placement[cover]?.kind { reasons.append("Damit hättest du \(voice.own(kind, .accusative)) auf \(cover) gedeckt.") }
         if reasons.isEmpty, let answer = [plausible(study.retry, cause, facts, best), next].compactMap({ $0 }).lazy.compactMap({ answerText($0, best, facts) }).first { reasons.append(answer) }
         if reasons.isEmpty { reasons = advantages.filter { $0 != .check }.prefix(1).map { Purpose.missed($0, voice, variant: variant) } }
         // Dass nichts verloren geht, folgt schon aus der Ursache, sagt aber mehr als eine Zahl.
@@ -169,7 +182,7 @@ extension LocalCoach {
             reasons[1] = "Außerdem" + reasons[1].dropFirst("Damit".count)
         }
         let text = reasons.isEmpty ? chances(facts) : reasons.prefix(2).joined(separator: " ")
-        return CoachMessage(text: CoachText.join([statement, text]), annotation: arrow(best, .good))
+        return (CoachMessage(text: CoachText.join([statement, text]), annotation: arrow(best, .good)), cover)
     }
 
     /// Die Drohung aus der Ursache, wenn der Gegner sie nach dem besseren Zug noch einmal versucht. Ein Zug, von dem nie die Rede war
@@ -200,17 +213,15 @@ extension LocalCoach {
     }
 
     /// Eine angegriffene eigene Figur, die der bessere Zug zusätzlich deckt und die das auch nötig hat.
-    private static func cover(_ facts: MoveFacts, _ best: ChessMove) -> String? {
+    private static func cover(_ facts: MoveFacts, _ best: ChessMove) -> Square? {
         var next = facts.before
         let before = facts.before.placement, me = facts.side
         guard (try? next.play(best)) != nil else { return nil }
         let board = next.placement
-        let covered = Attacks.guarded(from: best.to, in: board).filter { square in
+        return Attacks.guarded(from: best.to, in: board).filter { square in
             before[square]?.side == me && !Attacks.attackers(of: square, by: me, in: before).contains(best.from)
                 && Attacks.attackers(of: square, by: me.opposite, in: board).count >= max(1, Attacks.attackers(of: square, by: me, in: before).count)
         }.max { Motif.value(board[$0]?.kind ?? .pawn) < Motif.value(board[$1]?.kind ?? .pawn) }
-        guard let covered, let kind = board[covered]?.kind else { return nil }
-        return "Damit hättest du \(German.own("dein", kind, .accusative)) auf \(covered) gedeckt."
     }
 
     /// Wodurch der bessere Zug das Problem löst.
@@ -247,7 +258,13 @@ extension LocalCoach {
         if defends, home == threat.to { return mover.kind == victim.kind ? "Damit wäre \(its) auf \(home) gedeckt gewesen."
             : "Damit hätte \(German.own("dein", mover.kind, .nominative)) \(German.own("dein", victim.kind, .accusative)) auf \(home) gedeckt." }
         if home == threat.to, !next.legalMoves.contains(threat), !Attacks.attackers(of: home, by: facts.side.opposite, in: before).isEmpty {
-            return "Damit hättest du dem Angriff auf \(German.own("dein", victim.kind, .accusative)) den Weg versperrt."
+            let its = German.own("dein", victim.kind, .accusative)
+            if Attacks.attackers(of: home, by: facts.side.opposite, in: board).contains(threat.from) {
+                // Die Figur greift noch an, darf aber nicht schlagen: Erst ist das Schach dran, oder sie ist jetzt gefesselt.
+                return played.isCheck ? "Damit hättest du Schach gegeben. \(German.capitalized(its)) hätte dein Gegner dann nicht gleich schlagen können."
+                    : "\(German.capitalized(its)) hätte dein Gegner dann nicht schlagen können."
+            }
+            return "Damit hättest du dem Angriff auf \(its) den Weg versperrt."
         }
         return nil
     }
