@@ -119,14 +119,17 @@ def brows(t):
     return track(t, (0, CALM), (5, replace(CALM, brow=0.125, brow_tilt=0.02, pitch=3, lid=0.14, smile=0.07))), []
 
 
-def puffs(t, start, strength):
-    """Atem aus den Nüstern: kleine Wolken aus Kugeln, die wachsen, davonziehen und wieder schrumpfen."""
+def puffs(t, start, strength, motion):
+    """Atem aus den Nüstern: kleine Wolken aus Kugeln, die wachsen, nach vorn davonziehen und wieder schrumpfen.
+
+    `motion` ist die Haltung zu jeder Zeit: Eine Wolke beginnt, wo die Nüstern gerade sind, und zieht dann ohne den Kopf weiter."""
     result = []
     for delay, size, rise in ((0, 0.8, 0), (3, 1, 0.05), (6, 0.7, -0.04)):
         age = (t - start - delay) / 11
         if 0 < age < 1:
-            way = 1 - (1 - age) ** 2
-            result.append(("puff", (0.08 + 0.2 * way * strength, -0.05 - 0.42 * way + rise * age), math.sin(math.pi * age ** 0.7) * size * strength))
+            way, size = 1 - (1 - age) ** 2, math.sin(math.pi * age ** 0.7) * size * strength
+            if size > 0.25:  # Kleinere sähen aus wie Krümel.
+                result.append(("puff", motion(start + delay), (0.08 + 0.3 * way, -0.04 - 0.2 * way + rise * age), size))
     return result
 
 
@@ -134,18 +137,22 @@ def breath(t):
     """Holt Luft und schnauft einmal zufrieden aus."""
     full = replace(CALM, pitch=6, flare=0.5, lid=0.07, brow=0.045)
     out = replace(CALM, pitch=-5, flare=1, lid=0.05, brow=0.01, ear=-6)
-    return track(t, (0, CALM), (9, full), (14, out), (19, out), (28, CALM)), puffs(t, 11, 0.75)
+    motion = lambda t: track(t, (0, CALM), (9, full), (14, out), (19, out), (28, CALM))
+    return motion(t), puffs(t, 11, 0.75, motion)
 
 
 def snort(t):
     """Prustet los und schüttelt den Kopf."""
     full = replace(CALM, pitch=13, flare=0.7, lid=0.05, brow=0.06, ear=8, smile=0)
     out = replace(CALM, pitch=-9, flare=1.2, shut=1, arc=-0.05, brow=0, ear=-24, smile=0.02)
-    result = track(t, (0, CALM), (9, full), (13, out), (27, replace(out, pitch=-3)), (36, CALM))
-    shake = track(t, (11, 0.0), (14, 1.0), (23, 1.0), (30, 0.0))
-    return (replace(result, yaw=result.yaw + 15 * shake * math.sin((t - 12) * 1.15), roll=result.roll + 6 * shake * math.sin((t - 13) * 1.15),
-                    ear=result.ear + 14 * shake * math.sin((t - 15) * 1.15), open=0.3 * shake * (0.5 + 0.5 * math.sin((t - 12) * 2.3))),
-            puffs(t, 12, 1.25) + puffs(t, 19, 1.0))
+
+    def motion(t):
+        result = track(t, (0, CALM), (9, full), (13, out), (27, replace(out, pitch=-3)), (36, CALM))
+        shake = track(t, (11, 0.0), (14, 1.0), (23, 1.0), (30, 0.0))
+        return replace(result, yaw=result.yaw + 12 * shake * math.sin((t - 12) * 0.7), roll=result.roll + 5 * shake * math.sin((t - 13) * 0.7),
+                       ear=result.ear + 14 * shake * math.sin((t - 15) * 0.7), open=0.22 * shake)
+
+    return motion(t), puffs(t, 12, 1.25, motion) + puffs(t, 19, 1.0, motion)
 
 
 # Was hereinfliegt, kommt durch den rechten Rand des Kreises, dort schneidet ihn die App ab. So steht nie etwas über dem Text daneben.
@@ -171,9 +178,9 @@ def leaving(t):
 def water(t):
     """Ein Glas Wasser kommt geflogen, Jess trinkt es durch den Strohhalm leer, und es fliegt wieder hinaus."""
     seen = replace(CALM, pitch=-3, brow=0.075, lid=0.13, gaze_y=-0.01, ear=8)
-    sip = replace(CALM, pitch=-9, open=0.42, lid=0.06, brow=0.05, smile=0, ear=-4)
+    sip = replace(CALM, pitch=-9, open=0.22, lid=0.06, brow=0.05, smile=0, ear=-4)
     joy = replace(MOODS["pleased"], pitch=8)
-    result = track(t, (0, CALM), (3, CALM), (10, seen), (15, seen), (21, sip), (51, replace(sip, lid=0.02)), (58, joy), (63, joy), (72, CALM))
+    result = track(t, (0, CALM), (3, CALM), (10, seen), (15, seen), (21, sip), (51, sip), (58, joy), (63, joy), (72, CALM))
     if 21 <= t <= 51:  # Schlucke
         result = replace(result, pitch=result.pitch + 1.2 * math.sin((t - 21) * math.pi / 5), ear=result.ear + 5 * math.sin((t - 21) * math.pi / 5))
     way = landing(t / 13) if t < 52 else leaving((t - 55) / 11)
@@ -197,7 +204,7 @@ def pawn(t):
         result = replace(result, pitch=result.pitch + 2.5 * chewing, open=0.12 + 0.1 * chewing)
     way = landing(t / 12) if t < 60 else leaving((t - 74) / 9)
     held = 34 <= t <= 66
-    return result, [("pawn", flight(way), 20 * (1 - way), held, t > 45)]
+    return result, [("pawn", flight(way), 20 * (1 - way), held, t > 34)]
 
 
 def shades(t):
@@ -208,7 +215,7 @@ def shades(t):
     nod = replace(cool, pitch=2, brow=0.12)
     off = replace(CALM, pitch=-6, brow=0.03)
     result = track(t, (0, CALM), (5, waits), (10, waits), (13, hit), (20, cool), (25, nod), (30, cool), (34, off), (37, replace(CALM, pitch=9)), (45, CALM))
-    way = landing(t / 13) if t < 30 else leaving((t - 34) / 9)
+    way = min(landing((t - 5) / 13), 1) if t < 30 else leaving((t - 34) / 9)
     return result, [("shades", flight(way, reach=1.65, drop=0.8), 25 * (1 - way))]
 
 
@@ -502,6 +509,11 @@ class Studio:
         for matrix in matrices:
             self.surface(d, low, paint, matrix, 0.006)
 
+    def joint(self, pose):
+        """Bewegt alles mit, was starr am Kopf sitzt."""
+        neck = self.Matrix.Translation(self.Vector(NECK))
+        return neck @ self.Matrix(turn(pose.pitch, pose.roll, pose.yaw).tolist()).to_4x4() @ neck.inverted()
+
     def build(self, pose, props=()):
         for thing in self.things:
             data = thing.data
@@ -518,9 +530,8 @@ class Studio:
         self.surface(mane(p), low, self.green)
 
         # Ohren, Augen und Brauen sind starr und folgen dem Kopf.
-        Matrix, Vector = self.Matrix, self.Vector
-        bent = Matrix(turn(pose.pitch, pose.roll, pose.yaw).tolist()).to_4x4()
-        near = Matrix.Translation(Vector(NECK)) @ bent @ Matrix.Translation(-Vector(NECK))
+        Matrix = self.Matrix
+        near = self.joint(pose)
         both = near, near @ Matrix.Diagonal((-1, 1, 1, 1))
         low = (0, EAR_PLACE[1] - 0.32, EAR_PLACE[2] - 0.16)
         ears = ear((lattice(low, (0.5, EAR_PLACE[1] + 0.32, 1.12), 0.006) - EAR_PLACE) @ turn(pose.ear, 15, 0))
@@ -544,10 +555,10 @@ class Studio:
 
     # Was in den Szenen dazukommt
 
-    def add_puff(self, near, place, size):
-        """Wolke vor den Nüstern, `place` ist ihr Abstand nach vorn und nach oben."""
+    def add_puff(self, near, pose, place, size):
+        """Wolke vor den Nüstern. `pose` ist die Haltung, in der sie entstand, `place` ihr Abstand nach vorn und nach oben."""
         for x, y, z, radius in ((0, 0, 0, 0.11), (0.02, 0.11, 0.02, 0.08), (0.01, -0.1, 0.015, 0.07), (0.03, 0.015, 0.09, 0.075)):
-            spot = near @ self.Vector((0.3, 0.6 + place[0], 0.0 + place[1])) + self.Vector((x, y, z)) * size
+            spot = self.joint(pose) @ self.Vector((0.3, 0.6, 0)) + self.Vector((0, *place)) + self.Vector((x, y, z)) * size
             self.ball(self.Matrix.Translation(spot) @ self.Matrix.Diagonal((radius * size,) * 3 + (1,)), self.cloud)
 
     def body(self, shape, low, high, paint, matrix, step=0.008):
@@ -567,7 +578,7 @@ class Studio:
             top = 0.075 + 0.4 * level
             self.body(lambda p: round_body(p, [(0, 0.075), (side(0.075, 0.055), 0.075), (side(top, 0.055), top), (0, top)]), low, high, self.water, matrix)
         # Der Halm endet dort, wo beim Trinken der Mund ist.
-        mouth = self.Vector((0.27, 0.66, -0.42)) - self.Vector(GLASS_PLACE)
+        mouth = self.Vector((0.27, 0.66, -0.33)) - self.Vector(GLASS_PLACE)
         points = [np.array(point, np.float32) for point in ((0.03, 0.06, 0.09), (-0.1, 0.02, 0.5), tuple(mouth))]
         def straw(p):
             result = None
@@ -582,9 +593,7 @@ class Studio:
         """Bauer. Festgehalten folgt er dem Kopf, gerechnet ab der Haltung beim Zubeißen."""
         matrix = self.flying(PAWN_PLACE, offset, tilt)
         if held:
-            down = self.Matrix(turn(BITE, 0, 0).tolist()).to_4x4()
-            neck = self.Matrix.Translation(self.Vector(NECK))
-            matrix = near @ (neck @ down @ neck.inverted()).inverted() @ matrix
+            matrix = near @ self.joint(Pose(pitch=BITE)).inverted() @ matrix
         self.body(lambda p: pawn_shape(p, bitten), (-0.22, -0.22, -0.03), (0.22, 0.22, 0.67), self.walnut, matrix)
         if bitten:  # Darunter kommt helles Holz zum Vorschein.
             low = (-0.14, -0.14, PAWN_HEAD - 0.14)

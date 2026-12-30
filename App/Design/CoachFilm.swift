@@ -72,7 +72,12 @@ struct CoachShot: Equatable, Sendable {
     @MainActor func path(to mood: CoachMood) -> [CoachShot] {
         let film = mood.film, last = film.frames.count - 1
         guard self.film != film else { return index < last ? (index + 1...last).map { CoachShot(film: film, index: $0) } : [] }
-        // Mitten aus einer Szene gibt es keinen Rückweg. Dann schließt das Lid sofort und verdeckt den Sprung.
+        // Eine Regung läuft ohne Pausen zum näheren Ende, denn beide Enden sind die ruhige Miene.
+        if film == .calm, let habit = CoachScene.habits.first(where: { $0.film == self.film }), let end = habit.beats.last?.to {
+            let way = end > index && end - index < index ? Array(index...end) : Array((0...index).reversed())
+            return way.dropFirst().map { CoachShot(film: self.film, index: $0) } + [.rest(mood)]
+        }
+        // Mitten aus einer Überraschung gibt es keinen Rückweg. Dann schließt das Lid sofort und verdeckt den Sprung.
         if CoachScene.films.contains(self.film) { return [CoachShot(film: film, index: 1)] + (0...max(last, 0)).map { CoachShot(film: film, index: $0) } }
         // Die Blicke enden in derselben Haltung wie das Überlegen, dort geht es weiter.
         let own = self.film == .glance ? CoachFilm.thinking : self.film
@@ -109,7 +114,7 @@ struct CoachScene: Equatable, Sendable {
 
     /// Was beim Antippen kommt.
     static let surprises = [
-        CoachScene(film: .snort, beats: [Beat(from: 0, to: 8, pause: 0.2), Beat(from: 9, to: 34)], still: 15),
+        CoachScene(film: .snort, beats: [Beat(from: 0, to: 8, pause: 0.2), Beat(from: 9, to: 34)], still: 17),
         CoachScene(film: .water, beats: [Beat(from: 0, to: 13, pause: 0.4), Beat(from: 14, to: 50, pause: 0.3), Beat(from: 51, to: 70)], still: 30),
         // Geknabbert wird mehrmals, erst danach fällt Jess auf, dass jemand zusieht.
         CoachScene(film: .pawn, beats: [Beat(from: 0, to: 13, pause: 0.3), Beat(from: 14, to: 23, pause: 0.6), Beat(from: 24, to: 50), Beat(from: 45, to: 50), Beat(from: 45, to: 50),
