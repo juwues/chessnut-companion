@@ -4,7 +4,7 @@ import EngineKit
 import Observation
 
 /// Zugwahl an einer Stelle der Partie: was Stockfish spielt, was Menschen spielen, und eigene Versuche neben der Partie.
-/// Ohne Umweg zeigt er die Stellung, an der der Rundgang (`ReviewTour`) steht.
+/// Ohne Versuch zeigt er die Stellung, an der der Rundgang (`ReviewTour`) steht. Ein Versuch ändert daran nichts, er steht ganz in `trial`.
 @MainActor @Observable
 public final class MoveExplorer {
     /// Ein Zug, der an der Stelle des gezeigten möglich war.
@@ -28,11 +28,28 @@ public final class MoveExplorer {
         public var id: ChessMove { candidate.move }
     }
 
-    /// Züge des Umwegs und wie es danach weitergehen könnte.
-    public struct Line: Equatable, Sendable {
+    /// Ein Versuch neben der Partie: „Was wäre, wenn?“
+    public struct Trial: Equatable, Sendable {
+        public enum Comparison: Equatable, Sendable { case better, similar, worse }
+        /// Ab dem ersten anderen Zug: was ausprobiert ist und wie es weitergehen könnte. Nie leer.
         public let moves: [PlayedMove]
-        /// Index des gezeigten Zugs. `nil`, solange die Partie selbst zu sehen ist.
-        public let current: Int?
+        /// Index des Zugs, der auf dem Brett zu sehen ist.
+        public let current: Int
+        /// Was in der Partie statt des ersten Zugs geschah. `nil` nach deren Ende.
+        public let instead: PlayedMove?
+        /// Gewinnchance des Nutzers in der gezeigten Stellung, 0...100. `nil`, solange gerechnet wird.
+        public let winChance: Double?
+        /// Dieselbe nach `instead`.
+        public let playedWinChance: Double?
+        /// Wie es weitergehen könnte, kommt noch.
+        public let isLooking: Bool
+
+        /// Aus Sicht des Nutzers, auch wenn der Gegner zieht. Gemessen an den Prozenten, wie sie dastehen, sonst widerspräche ihnen das Wort.
+        public var comparison: Comparison? {
+            guard let winChance, let playedWinChance else { return nil }
+            let gain = winChance.rounded() - playedWinChance.rounded()
+            return gain >= 5 ? .better : gain <= -5 ? .worse : .similar
+        }
     }
 
     private struct Detour {
@@ -40,6 +57,8 @@ public final class MoveExplorer {
         var path: [ChessMove]
         /// Rest der Variante, der der Nutzer gerade folgt. Neu gerechnet, wechselte sie ihm unter den Fingern.
         var ahead: [ChessMove]
+        /// Bewertung auf dem Weg durch die Variante. Sie gilt bis zu ihrem Ende, also muss die Zahl nicht bei jedem Schritt kurz fehlen.
+        var expected: Score?
     }
 
     /// Alles aus Sicht der Seite am Zug.
@@ -81,109 +100,99 @@ public final class MoveExplorer {
         return (shared + 1, .line(Array(detour.path[shared...])))
     }
 
-    /// Wohin `returnToGame()` führt, in derselben Zählung.
-    public var returnPly: Int { session.ply }
-
     // MARK: - Bewegen
 
     public func play(_ move: ChessMove) {
         guard position.isLegal(move) else { return }
         let ahead = ahead
-        go(to: path + [move], ahead: ahead.first == move ? Array(ahead.dropFirst()) : [])
+        if ahead.first == move { go(to: path + [move], ahead: Array(ahead.dropFirst()), expected: score) } else { go(to: path + [move]) }
     }
-
-    /// Zeigt einen der Züge zur Wahl, an der Stelle, an der sich der Nutzer von der Partie entfernt hat.
-    public func show(_ choice: Choice) { show(choice.candidate.move) }
 
     /// Zeigt einen anderen Zug anstelle des gespielten.
     public func show(_ move: ChessMove) {
         guard let before = crossroads, position(after: before).isLegal(move) else { return }
-        go(to: before + [move], ahead: [])
+        go(to: before + [move])
     }
 
-    /// Einen Schritt weiter: in der Variante, wenn man ihr folgt, sonst auf dem Weg durch die Partie.
-    public func advance() {
-        if let current = line.current { follow(to: current + 1) } else if canAdvance { session.tour.advance() }
-    }
+    /// Einen Schritt weiter durch die Partie, auch wenn gerade etwas ausprobiert wird.
+    public func advance() { if canAdvance { session.tour.advance() } }
 
-    public var canAdvance: Bool {
-        if let current = line.current { return current + 1 < line.moves.count }
-        // Die Schlussstellung ist mit dem letzten Zug schon zu sehen.
-        return if case .move = session.tour.next { true } else { false }
-    }
+    /// Die Schlussstellung ist mit dem letzten Zug schon zu sehen.
+    public var canAdvance: Bool { if case .move = session.tour.next { true } else { false } }
 
-    /// Einen Schritt zurück. Vor dem ersten ausprobierten Zug geht es dahin, wo der Umweg begann.
-    public func stepBack() { if isOffGame { goBack() } else { session.tour.goBack() } }
+    public func stepBack() { session.tour.goBack() }
 
-    public var canStepBack: Bool { isOffGame || session.tour.previous != nil }
+    public var canStepBack: Bool { session.tour.previous != nil }
 
-    /// Springt zu einem Zug aus `line`.
+    /// Springt zu einem Zug aus `trial`. Heraus führt nur `returnToGame()`.
     public func follow(to index: Int) {
-        let base = detour.map { shared($0.path) } ?? path.count
-        let moves = path[base...] + ahead
+        guard let detour else { return }
+        let base = shared(detour.path), moves = detour.path[base...] + ahead
         guard index >= 0, index < moves.count else { return }
-        go(to: path.prefix(base) + moves.prefix(index + 1), ahead: Array(moves.dropFirst(index + 1)))
-    }
-
-    /// Einen ausprobierten Zug zurück. Vor dem ersten geht es dahin, wo der Umweg begann.
-    public func goBack() {
-        guard let detour, let last = detour.path.last else { return }
-        if detour.path.count - shared(detour.path) == 1 { returnToGame() } else { go(to: detour.path.dropLast(), ahead: [last] + detour.ahead) }
+        go(to: detour.path.prefix(base) + moves.prefix(index + 1), ahead: Array(moves.dropFirst(index + 1)), expected: score)
     }
 
     public func returnToGame() { detour = nil }
 
-    private func go(to path: some Collection<ChessMove>, ahead: [ChessMove]) {
+    private func go(to path: some Collection<ChessMove>, ahead: [ChessMove] = [], expected: Score? = nil) {
         let path = Array(path)
         if shared(path) == path.count {
             // Wer die Partie nachspielt, macht keinen Umweg.
             detour = nil
             session.tour.show(ply: path.count)
         } else {
-            detour = Detour(path: path, ahead: ahead)
+            detour = Detour(path: path, ahead: ahead, expected: expected)
         }
     }
 
     // MARK: - Was dazu zu sagen ist
 
     /// Bewertung der gezeigten Stellung aus Sicht des Nutzers.
-    public var score: Score? {
-        guard detour == nil else { return candidates.first(where: \.isShown)?.score }
+    public var score: Score? { detour.map { candidates.first(where: \.isShown)?.score ?? $0.expected } ?? gameScore }
+
+    /// Bewertung an der Stelle der Partie, auch wenn gerade etwas ausprobiert wird.
+    private var gameScore: Score? {
         guard let moves = session.record.review?.moves else { return nil }
-        let white = moves.indices.contains(session.ply - 1) ? moves[session.ply - 1].scoreAfter : moves.first?.scoreBefore
-        return session.side == .white ? white : white?.negated
+        return own(moves.indices.contains(session.ply - 1) ? moves[session.ply - 1].scoreAfter : moves.first?.scoreBefore)
     }
 
-    /// Gewinnchance des Nutzers in der gezeigten Stellung, 0...100.
-    public var winChance: Double? { score.map(WinProbability.percent(for:)) }
+    /// Gewinnchance des Nutzers an der Stelle der Partie, 0...100.
+    public var gameWinChance: Double? { gameScore.map(WinProbability.percent(for:)) }
 
-    /// Gewinnchance nach dem Zug, der in der Partie an der Stelle des ausprobierten stand.
-    public var playedWinChance: Double? {
-        guard let detour, shared(detour.path) == detour.path.count - 1, let played = candidates.first(where: \.isPlayed) else { return nil }
-        return played.score.map(WinProbability.percent(for:))
+    /// Was der Nutzer gerade ausprobiert. `nil`, solange die Partie selbst zu sehen ist.
+    public var trial: Trial? {
+        guard let detour else { return nil }
+        let base = shared(detour.path), ahead = ahead
+        var game = position(after: Array(detour.path.prefix(base)))
+        let start = game.moves.count
+        for move in detour.path[base...] + ahead { guard (try? game.play(move)) != nil else { break } }
+        let isKnown = findings[Array(detour.path.dropLast())]?.isComplete == true
+        return Trial(moves: Array(game.moves[start...]), current: detour.path.count - base - 1,
+                     instead: gameMoves.indices.contains(base) ? session.game.moves[base] : nil,
+                     winChance: score.map(WinProbability.percent(for:)),
+                     playedWinChance: own(reviewed(after: Array(detour.path.prefix(base)))?.scoreAfter).map(WinProbability.percent(for:)),
+                     isLooking: ahead.isEmpty && !isKnown && !position.isOver)
     }
+
+    private func own(_ white: Score?) -> Score? { session.side == .white ? white : white?.negated }
 
     /// Züge zur Wahl, der beste zuerst. Vor dem ersten Zug leer.
     public var candidates: [Candidate] { path.last.map { candidates(after: Array(path.dropLast()), shown: $0) } ?? [] }
 
-    /// Züge bis vor die Stelle, um die es geht: vor dem gezeigten Zug der Partie oder vor dem ersten abweichenden.
-    /// In der Ausgangsstellung geht es um den ersten Zug, der noch bevorsteht.
-    private var crossroads: [ChessMove]? {
-        if let detour { return Array(detour.path.prefix(shared(detour.path))) }
-        return path.isEmpty && gameMoves.isEmpty ? nil : Array(path.dropLast())
-    }
+    /// Züge bis vor den gezeigten Zug der Partie. In der Ausgangsstellung geht es um den ersten, der noch bevorsteht.
+    private var crossroads: [ChessMove]? { gameMoves.isEmpty ? nil : Array(gameMoves.prefix(max(0, session.ply - 1))) }
 
-    /// Die drei wichtigsten Züge zur Wahl, der beste zuerst: gespielt, bester, ausprobiert, der häufigste, dann die nächstbesten.
-    /// Sie bleiben stehen, solange der Nutzer einer Variante folgt.
+    /// Die drei wichtigsten Züge zur Wahl, der beste zuerst: gespielt, bester, der häufigste, dann die nächstbesten.
+    /// Sie gehören zur Partie und bleiben stehen, solange der Nutzer etwas ausprobiert.
     public var choices: [Choice] {
         guard let before = crossroads else { return [] }
-        let all = candidates(after: before, shown: path.dropFirst(before.count).first), known = findings[before]
+        let all = candidates(after: before, shown: session.ply > 0 ? gameMoves[session.ply - 1] : nil), known = findings[before]
         func has(_ move: ChessMove?) -> Candidate? { move.flatMap { move in all.first { $0.move == move } } }
         let best = all.first { $0.score != nil }, played = all.first(where: \.isPlayed), favourite = has(known?.favourite)
         var chosen: [Candidate] = []
         // Wer erst später dazukommt, verdrängte sonst einen Zug, den man schon gelesen hat.
         let rest = known?.isComplete == true ? [favourite] + all.map(Optional.some) : []
-        for candidate in [best, played, all.first(where: \.isShown)] + rest {
+        for candidate in [best, played] + rest {
             if let candidate, chosen.count < Self.choiceCount, !chosen.contains(candidate) { chosen.append(candidate) }
         }
         return all.filter(chosen.contains).map { candidate in
@@ -226,14 +235,6 @@ public final class MoveExplorer {
         }
     }
 
-    public var line: Line {
-        let base = detour.map { shared($0.path) } ?? path.count
-        var game = position(after: Array(path.prefix(base)))
-        let start = game.moves.count
-        for move in path[base...] + ahead { guard (try? game.play(move)) != nil else { break } }
-        return Line(moves: Array(game.moves[start...]), current: isOffGame ? path.count - base - 1 : nil)
-    }
-
     /// Wie es weitergehen könnte: die beste Folge nach dem gezeigten Zug.
     private var ahead: [ChessMove] {
         if let detour, !detour.ahead.isEmpty { return detour.ahead }
@@ -252,11 +253,8 @@ public final class MoveExplorer {
 
     /// Rechnet nach, was zur gezeigten Stellung noch fehlt. Beim Weiterblättern bricht der Aufrufer ab.
     public func look() async {
-        // Erst die Züge zur Wahl: Sie sind auch dann zu sehen, wenn man einer Variante folgt.
-        if let crossroads, crossroads.count + 1 != path.count, let move = path.dropFirst(crossroads.count).first ?? gameMoves.first {
-            await look(at: move, after: crossroads)
-        }
-        if let shown = path.last { await look(at: shown, after: Array(path.dropLast())) }
+        // In der Ausgangsstellung geht es um den ersten Zug.
+        if let shown = path.last ?? gameMoves.first { await look(at: shown, after: Array(path.dropLast())) }
     }
 
     private func look(at shown: ChessMove, after before: [ChessMove]) async {

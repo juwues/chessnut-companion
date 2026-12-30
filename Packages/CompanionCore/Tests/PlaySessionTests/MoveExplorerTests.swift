@@ -70,7 +70,7 @@ private struct Crowd: HumanMovePredictor {
 
     @Test func scoresAreSeenFromTheUsersSide() async throws {
         let (explorer, session) = try await explorer(side: .black, at: 3)
-        #expect(explorer.score == .mate(1) && explorer.winChance == 100)
+        #expect(explorer.score == .mate(1) && explorer.gameWinChance == 100)
         await explorer.look()
         // Der Gegner zog. Sein bester Zug steht oben, auch wenn er für den Nutzer der schlechteste ist.
         #expect(explorer.candidates.map { $0.score?.text } == ["+0,6", "+0,7", "+0,8", "+1,2", "+M1"])
@@ -81,31 +81,34 @@ private struct Crowd: HumanMovePredictor {
 
     @Test func triesAnotherMoveAndReturns() async throws {
         let (explorer, session) = try await explorer(at: 3)
+        func line() -> [String]? { explorer.trial?.moves.map(\.san) }
         await explorer.look()
+        #expect(explorer.trial == nil)
         explorer.show(move("b1c3"))
         #expect(explorer.isOffGame && explorer.score?.text == "−0,6")
         #expect(explorer.place.ply == 3 && explorer.place.showing == .line([move("b1c3")]))
         #expect(session.position(at: explorer.place.ply, explorer.place.showing).fen == explorer.position.fen)
-        #expect(explorer.playedWinChance == 0)
-        #expect(explorer.returnPly == 3, "Der Versuch steht für den gespielten Zug")
         #expect(explorer.candidates.first?.isShown == true && explorer.candidates.last?.isPlayed == true)
-        #expect(explorer.line.moves.map(\.san) == ["Nc3", "Nf6", "e4"] && explorer.line.current == 0)
-        // Der Variante folgen: Sie bleibt stehen, nur die Stelle wandert.
+        #expect(line() == ["Nc3", "Nf6", "e4"] && explorer.trial?.current == 0 && explorer.trial?.isLooking == false)
+        #expect(explorer.trial?.instead?.san == "g4" && explorer.trial?.playedWinChance == 0 && explorer.trial?.comparison == .better)
+        // Der Variante folgen: Sie bleibt stehen, nur die Stelle wandert. Die Zahl fehlt dabei nie.
         explorer.follow(to: 2)
-        #expect(explorer.line.moves.map(\.san) == ["Nc3", "Nf6", "e4"] && explorer.line.current == 2)
-        #expect(explorer.playedWinChance == nil)
-        explorer.goBack()
-        #expect(explorer.line.moves.map(\.san) == ["Nc3", "Nf6", "e4"] && explorer.line.current == 1)
-        explorer.goBack()
-        explorer.goBack()
+        #expect(line() == ["Nc3", "Nf6", "e4"] && explorer.trial?.current == 2)
+        #expect(explorer.score?.text == "−0,6" && explorer.trial?.comparison == .better && explorer.trial?.instead?.san == "g4")
+        explorer.follow(to: 1)
+        #expect(line() == ["Nc3", "Nf6", "e4"] && explorer.trial?.current == 1)
+        explorer.follow(to: 0)
+        explorer.follow(to: -1)
+        #expect(explorer.trial?.current == 0, "Rückwärts führt kein Schritt unbemerkt aus dem Versuch")
+        explorer.returnToGame()
         #expect(!explorer.isOffGame && session.ply == 3)
-        // Vom gespielten Zug aus weiterprobiert, geht es zu diesem zurück.
+        // Vom gespielten Zug aus weiterprobiert, steht der Versuch für die Antwort. Danach geht es zum gespielten Zug zurück.
         explorer.play(move("b8c6"))
-        #expect(explorer.isOffGame && explorer.place.ply == 4 && explorer.returnPly == 3)
-        explorer.goBack()
+        #expect(explorer.isOffGame && explorer.place.ply == 4 && session.ply == 3)
+        #expect(explorer.trial?.instead?.san == "Qh4#" && explorer.trial?.isLooking == true)
+        #expect(explorer.trial?.winChance == nil && explorer.trial?.comparison == nil)
+        explorer.returnToGame()
         #expect(!explorer.isOffGame && session.ply == 3)
-        explorer.goBack()
-        #expect(session.ply == 3)
     }
 
     @Test func ownMovesAreSearched() async throws {
@@ -114,16 +117,18 @@ private struct Crowd: HumanMovePredictor {
         #expect(explorer.isOffGame && explorer.score == nil && explorer.position.lastMove?.san == "a3")
         await explorer.look()
         #expect(explorer.score?.text == "−1,2")
-        #expect(explorer.line.moves.map(\.san) == ["a3", "d5", "e3"])
+        #expect(explorer.trial?.moves.map(\.san) == ["a3", "d5", "e3"])
         explorer.play(move("d7d5"))
-        #expect(explorer.line.moves.map(\.san) == ["a3", "d5", "e3"] && explorer.line.current == 1)
+        #expect(explorer.trial?.moves.map(\.san) == ["a3", "d5", "e3"] && explorer.trial?.current == 1)
+        #expect(explorer.score?.text == "−1,2", "Wer der Variante folgt, behält ihre Bewertung")
         explorer.play(move("a1a5"))
         #expect(explorer.path.count == 4, "Unerlaubte Züge ändern nichts")
+        explorer.play(move("b1c3"))
+        #expect(explorer.score == nil && explorer.trial?.moves.map(\.san) == ["a3", "d5", "Nc3"], "Ein eigener Zug wird neu bewertet")
         explorer.returnToGame()
         // Der Zug aus der Partie ist kein Umweg.
         explorer.play(move("g2g4"))
         #expect(!explorer.isOffGame && session.ply == 3)
-        #expect(explorer.line.moves.map(\.san) == ["Qh4#"] && explorer.line.current == nil)
     }
 
     /// Drei Kacheln: der beste, der gespielte und der häufigste Zug. Sie wechseln nicht, während man einen davon verfolgt.
@@ -135,26 +140,26 @@ private struct Crowd: HumanMovePredictor {
         let all = ["Sc3 best", "a3 popular", "g4 played"]
         #expect(choices() == all && !explorer.isLooking)
         #expect(explorer.choices.map(\.candidate.isShown) == [false, false, true])
-        explorer.show(explorer.choices[0])
-        #expect(choices() == all && explorer.choices.map(\.candidate.isShown) == [true, false, false])
-        explorer.advance()
-        #expect(explorer.line.current == 1 && explorer.path.count == 4 && choices() == all)
-        #expect(explorer.choices.map(\.candidate.isShown) == [true, false, false])
+        // Beim Ausprobieren bleibt an der Stelle der Partie alles, wie es ist.
+        let choice = explorer.choices, chance = explorer.gameWinChance
+        explorer.show(choice[0].candidate.move)
+        #expect(explorer.isOffGame && explorer.choices == choice && explorer.gameWinChance == chance)
+        explorer.follow(to: 1)
+        #expect(explorer.path.count == 4 && explorer.choices == choice && explorer.gameWinChance == chance)
         // Derselbe Zug noch einmal: zurück an den Anfang der Variante. Der gespielte führt zur Partie.
-        explorer.show(explorer.choices[0])
+        explorer.show(choice[0].candidate.move)
         #expect(explorer.path.count == 3 && explorer.isOffGame)
-        explorer.show(explorer.choices[2])
+        explorer.show(choice[2].candidate.move)
         #expect(!explorer.isOffGame && session.ply == 3)
-        // Ein eigener Zug bekommt seinen Platz, der häufigste weicht.
-        explorer.show(move("d2d3"))
-        #expect(choices() == ["Sc3 best", "d3 other", "g4 played"])
+        explorer.play(move("d7d5"))
+        #expect(explorer.isOffGame && explorer.choices == choice)
         session.tour.show(ply: 0)
         explorer.returnToGame()
         // Vor dem ersten Zug steht hier, womit man hätte beginnen können. Zu sehen ist davon noch keiner.
         await explorer.look()
         #expect(explorer.choices.map(\.role).contains(.played) && explorer.choices.count == 3 && !explorer.isLooking)
         #expect(!explorer.choices.contains { $0.candidate.isShown })
-        explorer.show(explorer.choices.first { $0.role == .played }!)
+        explorer.show(explorer.choices.first { $0.role == .played }!.candidate.move)
         #expect(!explorer.isOffGame && session.ply == 1)
     }
 
@@ -175,21 +180,16 @@ private struct Crowd: HumanMovePredictor {
         #expect(again.candidates.map { $0.score?.text } == ["−0,7", "−0,7", "−0,8", "−1,2", "−M1"])
     }
 
-    /// Dieselben zwei Pfeile führen durch die Partie und durch eine Variante.
-    @Test func arrowsFollowGameOrLine() async throws {
+    /// Die Pfeile neben dem Verlauf gehören immer der Partie, auch wenn gerade etwas ausprobiert wird.
+    @Test func arrowsAlwaysFollowTheGame() async throws {
         let (explorer, session) = try await explorer(at: 0)
         #expect(explorer.canAdvance && !explorer.canStepBack)
         for _ in 0..<3 { explorer.advance() }
-        #expect(session.ply == 3)
+        #expect(session.ply == 3 && explorer.canStepBack)
         await explorer.look()
         explorer.show(move("b1c3"))
-        explorer.advance()
-        explorer.advance()
-        #expect(explorer.path.count == 5 && !explorer.canAdvance)
-        explorer.advance()
-        #expect(explorer.path.count == 5)
-        for _ in 0..<3 { explorer.stepBack() }
-        #expect(!explorer.isOffGame && session.ply == 3 && explorer.canStepBack)
+        #expect(session.ply == 3 && explorer.canAdvance && explorer.canStepBack)
+        explorer.returnToGame()
         explorer.advance()
         // Nach dem letzten Zug ist Schluss.
         #expect(session.ply == 4 && !explorer.canAdvance)
@@ -201,12 +201,12 @@ private struct Crowd: HumanMovePredictor {
     /// Nach der Aufgabe lässt sich vom Ende aus weiterprobieren, und Stockfish zeigt, wie es ausgegangen wäre.
     @Test func continuesAfterResignation() async throws {
         let (explorer, _) = try await explorer(moves: "f2f3 e7e5 g2g4", at: 3)
-        #expect(explorer.line.moves.isEmpty)
         await explorer.look()
-        #expect(explorer.line.moves.map(\.san) == ["Qh4#"])
-        explorer.follow(to: 0)
+        explorer.play(move("d8h4"))
         await explorer.look()
-        #expect(explorer.isOffGame && explorer.position.isOver && explorer.score == .mate(-1) && explorer.line.moves.count == 1)
+        #expect(explorer.position.isOver && explorer.score == .mate(-1))
+        #expect(explorer.trial?.moves.map(\.san) == ["Qh4#"] && explorer.trial?.isLooking == false)
+        #expect(explorer.trial?.instead == nil && explorer.trial?.comparison == nil)
     }
 
     @Test func arrowsStopAtOwnMovesAndTheEnd() async throws {

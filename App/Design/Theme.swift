@@ -269,7 +269,7 @@ extension EnvironmentValues {
 }
 
 extension Shape {
-    /// Fläche mit feiner Kante und weichem Schatten: die Sprechblase, und kräftiger die Karte mit einem ausprobierten Zug.
+    /// Fläche mit feiner Kante und weichem Schatten: die Sprechblase.
     func softSurface(shadow: Double = 0.07) -> some View {
         fill(Color.surface)
             .stroke(Color.hairline, lineWidth: 1)
