@@ -64,6 +64,22 @@ public struct CoachTalk: Equatable, Sendable {
     }
 }
 
+/// Welcher Teil des Gesprächs neben dem Brett zu sehen ist. Reicht der Platz nicht, bleibt nur die neueste Nachricht, wie beim Umblättern.
+public struct TalkPage: Equatable, Sendable {
+    /// Erste Nachricht, die noch zu sehen ist.
+    public private(set) var first = 0
+
+    public init() {}
+
+    /// Umgeblättert wird nur vorwärts: Käme Älteres zurück, sobald wieder Platz ist, spränge der Text beim Lesen.
+    /// `count`: Nachrichten im Gespräch. `fits`: Was gerade zu sehen ist, passt mit dem Brett zusammen ins Bild.
+    public mutating func update(count: Int, fits: Bool) {
+        // Ein neues Gespräch beginnt von vorn.
+        if first >= count { first = 0 }
+        if !fits, count > 0 { first = count - 1 }
+    }
+}
+
 /// Was der Coach nach dem Gespräch noch sagt: die Bestätigung des neuen Zugs und ein Satz nach dem Gegenzug.
 /// Hält die Partie nicht an und verschwindet mit dem nächsten Zug des Spielers.
 public struct CoachRemark: Equatable, Sendable {
