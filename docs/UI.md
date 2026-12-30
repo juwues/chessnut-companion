@@ -109,7 +109,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | „Jetzt spielen“ am Ende der Einführung | Erst geht das Fenster, dann kommt die Partie von rechts herein wie jede andere |
 | Bild in der Einführung | Spielt einmal vor, was der Text sagt, und bleibt dann stehen |
 | Frage angetippt | Der Knopf wird sofort zur Nachricht und rückt nach rechts an seinen Platz. Die übrigen Fragen weichen und kommen mit der Antwort darunter wieder, die Karte fährt hoch, bis die ganze Antwort zu lesen ist und die nächsten Fragen zu sehen sind |
-| Jess wechselt die Stimmung | Jess kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue, der Kopf federt dabei leicht in seine Haltung. Bleibt die Stimmung gleich, regt sich nichts |
+| Jess wechselt die Stimmung | Jess kommt mit der Miene der Seite davor und wechselt mit einem Blinzeln in die neue, der Kopf federt dabei leicht in seine Haltung. Bleibt die Stimmung gleich, regt sich nichts. Mit „Bewegung reduzieren“ steht sofort die neue Miene da |
 | Das physische Brett kommt oder geht | Auf der Startseite legt sich das flache Brett auf den Tisch oder richtet sich wieder auf. Erst gehen die Figuren, dann dreht sich das leere Brett, dann stehen die anderen da. Zwei Bilder sind nie durchscheinend übereinander zu sehen, und darunter bleibt alles an seinem Platz. Mit „Bewegung reduzieren“ blendet erst das eine aus, dann das andere ein |
 | Das Brett wird gesucht | Dünne, fast durchsichtige Kreise liegen auf dem Tisch, kommen langsam unter dem Brett hervor und verblassen. Mit „Bewegung reduzieren“ stehen sie |
 | Jess überlegt | Der Blick wandert ab und zu, solange gerechnet oder auf eine Antwort gewartet wird |

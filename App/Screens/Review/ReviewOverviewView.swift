@@ -97,7 +97,7 @@ struct ReviewOverviewView: View {
             .transition(.page)
             .onAppear { hasSeenAnalysis = true }
         case .failed:
-            CoachBubble(style: .large, mood: .concerned, title: "Das hat nicht geklappt") {
+            CoachBubble(style: .large, mood: .concerned, former: .thinking, title: "Das hat nicht geklappt") {
                 Text("Die Auswertung ist abgebrochen.")
                 Button("Noch einmal") { session.startReview() }.buttonStyle(.compact)
             }

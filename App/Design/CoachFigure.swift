@@ -25,16 +25,21 @@ struct CoachFigure: View {
     var former: CoachMood = .calm
 
     @State private var shot: CoachShot?
+    /// Wohin Jess beim Überlegen zuletzt sah. Die nächste Seite beginnt dort, sonst lägen beim Überblenden zwei Blicke übereinander.
+    private static var lastThought = CoachShot.rest(.thinking)
+    @State private var thought = Self.lastThought
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        CoachPortrait(shot: reduceMotion ? .rest(mood) : shot ?? .rest(former), size: size)
+        CoachPortrait(shot: reduceMotion ? .rest(mood) : shot ?? arrival, size: size)
             // Der Film hat seinen eigenen Takt. Eine Animation des Bildschirms ringsum blendete sonst zwei Bilder ineinander.
             .animation(nil, value: shot)
             .accessibilityHidden(true)
             // Verschwindet die Figur oder wechselt die Stimmung erneut, endet die Aufgabe, und die nächste beginnt beim jetzigen Bild.
             .task(id: Trigger(mood: mood, isStill: reduceMotion)) { try? await express() }
     }
+
+    private var arrival: CoachShot { former == .thinking ? thought : .rest(former) }
 
     private struct Trigger: Equatable {
         var mood: CoachMood
@@ -46,9 +51,13 @@ struct CoachFigure: View {
             shot = .rest(mood)
             return
         }
-        let current = shot ?? .rest(former)
+        let current = shot ?? arrival
+        if mood == .thinking { Self.lastThought = current }
         let path = current.path(to: mood)
-        if !path.isEmpty {
+        if path.isEmpty {
+            // Ab jetzt steht die Seite, die nächste Regung kommt ohne Warten.
+            shot = current
+        } else {
             // Erst steht die neue Seite, dann regt sich das Gesicht. Sonst ginge die Regung im Überblenden unter.
             if shot == nil { try await pause(0.4) }
             try await play(path)
@@ -70,6 +79,7 @@ struct CoachFigure: View {
             let end = start + .seconds(Double(index + 1) / CoachFilm.rate)
             if index < shots.count - 1, ContinuousClock.now > end { continue }
             shot = next
+            if mood == .thinking { Self.lastThought = next }
             try await Task.sleep(until: end, tolerance: .milliseconds(4))
             try Task.checkCancellation()
         }

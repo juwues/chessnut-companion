@@ -51,8 +51,9 @@ struct CoachShot: Equatable, Sendable {
         // Die Blicke enden in derselben Haltung wie das Überlegen, dort geht es weiter.
         let own = self.film == .glance ? CoachFilm.thinking : self.film
         if own == film { return stride(from: index - 1, through: 1, by: -1).map { CoachShot(film: .glance, index: $0) } + [.rest(mood)] }
-        let from = self.film == .glance ? Int.max : index
-        let closing = [5, 3, 1].filter { $0 < from }.map { CoachShot(film: own, index: $0) }
+        // Ist der Blick gerade woanders, spränge er bei offenen Augen zurück. Dann schließt das Lid sofort und verdeckt es.
+        let steps = self.film != .glance ? [5, 3, 1].filter { $0 < index } : index > 2 ? [1] : [5, 3, 1]
+        let closing = steps.map { CoachShot(film: own, index: $0) }
         // Einen Takt länger zu, sonst nimmt man das Blinzeln kaum wahr.
         return closing + [CoachShot(film: film, index: 0)] + (0...max(last, 0)).map { CoachShot(film: film, index: $0) }
     }
