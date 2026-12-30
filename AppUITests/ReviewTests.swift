@@ -260,7 +260,7 @@ final class ReviewTests: UITestCase {
         let app = launch()
         openReview(app)
         openFullAnalysis(app)
-        let next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], home = app.buttons["Zurück zum gespielten Zug"]
+        let next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], close = app.buttons["Schließen"]
         let ask = app.buttons["Jess fragen"], resume = app.buttons["Ab hier weiterspielen"], more = app.buttons["Mehr"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         sleep(1)
@@ -303,43 +303,59 @@ final class ReviewTests: UITestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         sleep(1)
 
-        // Ein anderer Zug: Das Brett zeigt ihn, die Partie bleibt, wo sie war. Dieselben Pfeile führen durch die Variante.
+        // Ein anderer Zug: Er geht zur Karte auf, die alles zur Partie verdeckt. Das Brett bleibt stehen und zeigt ihn.
         let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bewertung' AND NOT label CONTAINS 'Gespielt'")).firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 30))
         other.tap()
-        XCTAssertTrue(home.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Ausprobiert"].exists)
-        XCTAssertTrue(other.isSelected)
+        burst("19-aufgehen")
+        XCTAssertTrue(app.navigationBars["Was wäre, wenn?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Gespielt: Bauer nach d6"].exists)
         XCTAssertEqual(field.frame, place, "Auch neben der Partie verrutscht nichts")
-        XCTAssertEqual(resume.frame, low, "Beim Ausprobieren wechselt nur die Hauptaktion")
-        XCTAssertFalse(ask.exists)
+        XCTAssertFalse(ask.exists || played.exists || app.staticTexts["Zug 2 von 17"].exists, "Was zur Partie gehört, ist nicht zu sehen")
+        XCTAssertFalse(app.buttons["Züge"].exists || app.buttons["Filter"].exists)
+        XCTAssertEqual(app.navigationBars.buttons.count, 0, "Es gibt genau einen Weg zurück")
+        XCTAssertLessThan(resume.frame.maxY, app.frame.maxY - 20)
+        let verdict = app.staticTexts.matching(NSPredicate(format: "label IN {'Besser für dich', 'Etwa gleich gut', 'Schlechter für dich'}")).firstMatch
+        XCTAssertTrue(verdict.waitForExistence(timeout: 30))
         sleep(2)
         shoot("19-analyse-anderer-zug")
-        let chosen = other.label
+        // Hier führen eigene Pfeile durch die Variante. Vor den ersten Zug geht es nicht, hinaus nur über das Schließen.
+        let steps = app.buttons.matching(NSPredicate(format: "label MATCHES '.+, (Du|Gegner)(, Schach)?'"))
+        XCTAssertTrue(steps.element(boundBy: 0).isSelected)
+        XCTAssertFalse(back.exists)
+        XCTAssertTrue(next.waitForExistence(timeout: 30))
         next.tap()
-        XCTAssertTrue(app.buttons[chosen].waitForExistence(timeout: 5), "Die Züge zur Wahl bleiben stehen, während man einen verfolgt")
-        XCTAssertTrue(app.buttons[chosen].wait(for: \.isSelected, toEqual: false, timeout: 5), "Auf dem Brett steht schon der nächste Zug")
-        home.tap()
-        XCTAssertTrue(home.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(steps.element(boundBy: 1).wait(for: \.isSelected, toEqual: true, timeout: 5))
+        sleep(1)
+        shoot("19a-analyse-weiter")
+        back.tap()
+        XCTAssertTrue(steps.element(boundBy: 0).wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertFalse(back.exists)
+        close.tap()
+        burst("19-zurueck")
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Zug 2 von 17"].exists, "Die Partie steht, wo sie war")
         waitForPiece(app, "d6", "schwarzer Bauer")
         // Gezogen werden darf erst, wenn der Zug auf dem Brett zu Ende gespielt ist.
         sleep(1)
 
-        // Eigene Züge auf dem Brett, zwei vor und zwei zurück.
+        // Eigene Züge auf dem Brett. Auch sie öffnen die Karte, und in ihr geht es weiter.
         let knight = app.descendants(matching: .any)["feld-b1"]
         knight.press(forDuration: 0.05, thenDragTo: app.descendants(matching: .any)["feld-c3"])
         waitForPiece(app, "c3", "weißer Springer")
-        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Was wäre, wenn?"].waitForExistence(timeout: 5))
         sleep(1)
         play(app, "b8", "c6", "schwarzer Springer")
         sleep(3)
         shoot("19b-analyse-eigene-zuege")
         back.tap()
         waitForPiece(app, "b8", "schwarzer Springer")
-        XCTAssertTrue(home.exists)
-        back.tap()
+        // Herunterziehen schließt wie das X.
+        let title = app.staticTexts["Springer nach c3"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 160)))
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         waitForPiece(app, "b1", "weißer Springer")
-        XCTAssertTrue(home.waitForNonExistence(timeout: 5))
+        sleep(1)
 
         // Gedrückt gehalten läuft die Partie weiter. Waagerecht über den Verlauf gestrichen wählt der Finger einen Zug.
         next.press(forDuration: 3)
@@ -469,17 +485,23 @@ final class ReviewTests: UITestCase {
             shoot(name)
         }
         XCTAssertTrue(app.buttons["Jess fragen"].isHittable)
-        // Die Karte wird höher als sonst, der Weg zurück bricht aber nicht mitten im Wort um.
+        // Auch hier liegt die Karte unter dem Brett, und in ihr lässt sich bis zur Hauptaktion rollen.
         let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bewertung' AND NOT label CONTAINS 'Gespielt'")).firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 30))
         for _ in 0..<4 where !other.isHittable { app.swipeDown(velocity: .slow) }
         other.tap()
-        let home = app.buttons["Zurück zum gespielten Zug"]
-        XCTAssertTrue(home.waitForExistence(timeout: 5))
-        for _ in 0..<4 where !home.isHittable || home.frame.maxY > app.frame.maxY - 300 { app.swipeUp(velocity: .slow) }
-        sleep(1)
+        let close = app.buttons["Schließen"], resume = app.buttons["Ab hier weiterspielen"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        sleep(2)
         shoot("23e-gross-analyse-anderer-zug")
-        XCTAssertLessThan(home.frame.height, 130, "Höchstens zwei Zeilen")
+        XCTAssertLessThan(app.descendants(matching: .any)["feld-a1"].frame.maxY, close.frame.minY)
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)), high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        for _ in 0..<12 where !resume.isHittable { low.press(forDuration: 0.05, thenDragTo: high) }
+        sleep(1)
+        shoot("23f-gross-analyse-weiterspielen")
+        XCTAssertTrue(resume.isHittable)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         app.buttons["Züge"].tap()
         XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5))
         sleep(1)
@@ -520,7 +542,7 @@ final class ReviewTests: UITestCase {
         burst("45d-uebergang")
         sleep(2)
         shoot("45e-hell-analyse-anderer-zug")
-        app.buttons["Zurück zum gespielten Zug"].tap()
+        app.buttons["Schließen"].tap()
         burst("45f-uebergang")
         sleep(1)
         app.buttons["Züge"].tap()

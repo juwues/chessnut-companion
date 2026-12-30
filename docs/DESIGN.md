@@ -58,7 +58,7 @@ Die Regeln für jeden Bildschirm, kurz genug, um sie ganz zu lesen. Zielgruppe u
 
 1. **Das Brett zuerst.** Das Brett, auf das man gerade schaut, bekommt den Platz. Es ist ein Gegenstand: quadratisch, gerahmt, nie beschnitten. Steht das echte auf dem Tisch, zeigt das iPhone stattdessen groß, was zu tun ist.
 2. **Auf einen Blick klar.** Jeder Bildschirm hat eine Überschrift und eine Hauptaktion und sagt zuerst, worum es geht, dann, was es bedeutet, dann die Zahlen. Was iOS schon kann, sieht aus und bedient sich wie dort. Seltenes steht unter „Mehr“.
-3. **Gleiches sieht überall gleich aus und tut dasselbe.** Für jedes Element gibt es einen Baustein. Wer abweicht, braucht einen Grund, der im Bildschirm liegt.
+3. **Gleiches sieht überall gleich aus und tut dasselbe.** Für jedes Element gibt es einen Baustein, und seine Bedeutung wechselt nie still. Abweichungen brauchen einen Grund im Bildschirm. Ein Abstecher, etwa zum Ausprobieren, ist eine eigene Ebene mit genau einem Ausgang.
 4. **Verlässlich bis ins Detail.** Nichts springt, flackert oder liegt übereinander. Jede Aktion hinterlässt eine sichtbare Spur, am Element selbst oder als kurzer Hinweis. Die App sagt ehrlich, was gerade ist, auch wenn sie sucht, rechnet oder etwas fehlt, und dann, wie es weitergeht. Was man versehentlich tut, lässt sich zurücknehmen, wo immer es geht.
 5. **Gute Vorauswahl statt vieler Fragen.** Wer nichts ändert, bekommt eine gute Partie. Vorlieben stehen in den Einstellungen, im Ablauf höchstens als eine Zeile.
 6. **Alltagssprache zuerst, Technik in die Details.** Vorn steht, was man ohne Vorwissen versteht. Engine, Elo und Kürzel stehen leise daneben oder am Ende.
@@ -86,7 +86,7 @@ Abstände 4, 8, 12, 16 und 24. Nähe zeigt, was zusammengehört: Zwischen zwei G
 
 ## Elevation & Depth
 
-Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl, Sprechblase und ein ausprobierter Zug, dazu das Brett im Rahmen. Was über dem Inhalt schwebt, bekommt `floating(in:)`.
+Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl und Sprechblase, dazu das Brett im Rahmen. Was über dem Inhalt schwebt, bekommt `floating(in:)`.
 
 ## Shapes
 
@@ -109,7 +109,7 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 
 Erst in der Galerie nachsehen (`-demo -galerie`), dann bauen. Welcher Baustein wofür da ist, steht in [UI.md](UI.md#bausteine).
 
-Das App-Icon ist `App/AppIcon.icon`, erzeugt von `scripts/app-icon.py` (Skill `app-icon`): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als Strich vor dem Brett. Nur Einstellungen aus Icon Composer 1 verwenden, sonst baut Xcode 26 die App nicht.
+Das App-Icon ist `App/AppIcon.icon`, erzeugt von `scripts/app-icon.py` (Skill `app-icon`): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS.
 
 ## Do's and Don'ts
 
