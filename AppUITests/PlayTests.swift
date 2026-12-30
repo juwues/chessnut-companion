@@ -162,8 +162,15 @@ final class PlayTests: UITestCase {
         XCTAssertTrue(remark.exists, "Sie bleibt bis zum nächsten eigenen Zug")
         XCTAssertLessThanOrEqual(remark.frame.maxY, button(app, "Tipp").frame.minY)
         shoot("24c-live-coach-bemerkung-danach")
-        play(app, "b1", "c3", "weißer Springer")
+        // Gelesen und geschlossen: Das Brett bekommt den Platz zurück, die Partie bleibt, wo sie ist.
+        let narrow = corner.frame.width
+        button(app, "Hinweis schließen").tap()
         XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
+        sleep(1)
+        XCTAssertGreaterThan(corner.frame.width, narrow)
+        waitForStatus(app, "Dein Zug", timeout: 2)
+        shoot("24d-live-coach-bemerkung-geschlossen")
+        play(app, "b1", "c3", "weißer Springer")
     }
 
     /// Der beste Zug sieht nach Figurenverlust aus: Der Springer schlägt auf e5, wo ihn der Bauer nehmen kann. Nach dem Tipp darf man daran zweifeln.

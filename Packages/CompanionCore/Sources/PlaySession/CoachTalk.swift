@@ -85,7 +85,7 @@ public struct TalkPage: Equatable, Sendable {
 }
 
 /// Was der Coach nach dem Gespräch noch sagt: die Bestätigung des neuen Zugs und ein Satz nach dem Gegenzug.
-/// Hält die Partie nicht an und verschwindet mit dem nächsten Zug des Spielers.
+/// Hält die Partie nicht an und verschwindet mit dem nächsten Zug des Spielers oder wenn er sie schließt.
 public struct CoachRemark: Equatable, Sendable {
     public let side: Side
     public internal(set) var messages: [CoachMessage]
