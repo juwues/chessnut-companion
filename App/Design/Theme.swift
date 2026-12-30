@@ -204,8 +204,8 @@ private struct MainSurface<S: InsettableShape>: ViewModifier {
                     content
                         .foregroundStyle(Color.ground)
                         .environment(\.isOnMain, true)
-                        .clipShape(filled)
-                        .animation(filling, value: progress)
+                        // Nur der Rand der Füllung gleitet. Die Prozentzahl wechselt ohne Übergang, sonst lägen kurz zwei übereinander.
+                        .animation(filling) { $0.clipShape(filled) }
                         .accessibilityHidden(true)
                 }
             }
