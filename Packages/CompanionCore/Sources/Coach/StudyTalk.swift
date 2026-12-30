@@ -148,6 +148,7 @@ extension LocalCoach {
         let isCapture = facts.before.placement[best.to] != nil, start = Motif.balance(facts.side, facts.before.placement)
         let cure = cause.isThreat ? cure(facts, best) : nil
         var reasons = [cure].compactMap { $0 }
+        if case .mate = facts.loss, reasons.isEmpty, cause.isThreat { reasons.append(Purpose.missed(.preventsMate, voice, variant: variant)) }
         if best == course.steps.first?.move, course.steps.first?.isMate == true { reasons.append("Damit hättest du sofort matt gesetzt.") }
         else if cause.kind != .general, cause.kind != .wrongTaker { reasons += gain(course, start: start) }
         let advantages = Purpose.advantages(facts, voice).filter { !repeats($0, cause, isCured: cure != nil, isCapture: isCapture) }

@@ -179,6 +179,15 @@ private actor Script: PositionAnalyzer {
         return LocalCoach.mistake(facts, study: study)
     }
 
+    /// Neben einem Matt zählt eine entwickelte Figur nicht.
+    @Test func preventingMateIsTheReason() {
+        let start = "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2"
+        for best in ["b1c3 d7d5", "e2e4 b8c6"] {
+            let found = talk(facts(start, "g2g4", best: best, reply: "d8h4", .centipawns(-60), .mate(-1)))
+            #expect(found.better.text.contains("hättest du das Matt verhindert."), "\(best)")
+        }
+    }
+
     /// Die Dame wird gegen die Dame getauscht, übrig bleibt der Läufer.
     @Test func aTradeIsNoGain() {
         let game = position("6k1/3b1ppp/5n2/q7/8/1N6/5PPP/3Q2K1 w - - 0 1"), best = line("d1d7 f6d7 b3a5")
