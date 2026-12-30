@@ -15,6 +15,10 @@
 	</array>
 	<key>CoachHost</key>
 	<string>$(COACH_HOST)</string>
+	<key>ExtraPackageForTesters</key>
+	<string>$(PACKAGE_FOR_TESTERS)</string>
+	<key>ExtraPackageID</key>
+	<string>$(PACKAGE_ID)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSBonjourServices</key>

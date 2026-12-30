@@ -26,6 +26,8 @@ extension Color {
     static let outline = Color("Outline")
     /// Eingeschaltet oder ausgewählt. Weiße Schrift darauf ist lesbar.
     static let active = Color("Active")
+    /// Nur für das Zusatzpaket, und nur wo noch etwas gesperrt ist.
+    static let extra = Color("Extra")
     /// Worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Nie tippbar.
     static let connection = Color("Connection")
 }

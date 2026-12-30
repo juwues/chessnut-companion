@@ -38,6 +38,9 @@ struct SettingsView: View {
                 Picker(selection: $settings.appearance) {
                     ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
                 } label: { SettingsLabel("Darstellung", symbol: "circle.lefthalf.filled") }
+                NavigationLink(value: Route.boardStyle) {
+                    LabeledContent { Text(model.boardStyle.title) } label: { SettingsLabel("Brettdesign", icon: Image(.screenBoard)) }
+                }
                 SettingsEntry(title: "Einführung", symbol: "book") {
                     Button("Ansehen") { model.isShowingIntro = true }.accessibilityLabel("Einführung ansehen")
                 }
@@ -189,6 +192,22 @@ struct CoachSettingsView: View {
             introduction(isLive: settings.liveCoach)
         } content: {
             Section { SettingsToggle(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach) }
+
+            // Ohne einen Weg zum Freischalten gibt es kein Paket, und nichts ist gesperrt.
+            if let offer = model.package.offer {
+                Section {
+                    if model.package.isUnlocked {
+                        SettingsLabel("Freigeschaltet", symbol: "checkmark")
+                    } else {
+                        VStack(alignment: .leading, spacing: 12) {
+                            RowLabel(title: "Frag Jess, so viel du magst",
+                                     detail: "Beliebig oft nachfragen, dazu weitere Brettdesigns." + (offer == .purchase ? " Einmal zahlen, kein Abo." : ""))
+                            PackagePill(occasion: .settings)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                } header: { SettingsHeader("Zusatzpaket") }
+            }
 
             Section {
                 if let access = account.access {

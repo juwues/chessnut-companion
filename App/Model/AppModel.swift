@@ -21,6 +21,7 @@ final class AppModel {
     let lichess: LichessAccount
     let chessCom: ChessComAccount
     let progress: PlayerProgress
+    let package: ExtraPackage
     var path: [Route] = [] {
         willSet { if !path.isEmpty, newValue.count == path.count, newValue != path { PageSlide.run() } }
     }
@@ -68,6 +69,26 @@ final class AppModel {
     /// Karte, die gerade etwas zum ersten Mal erklärt. Wer sie geschlossen hat, sieht sie nicht wieder.
     var explainer: Explainer? { didSet { if let oldValue, explainer == nil { settings.explained.insert(oldValue) } } }
 
+    /// Wobei jemand auf das Zusatzpaket gestoßen ist. Solange ist das Fenster dazu offen, und nur Antippen öffnet es.
+    enum PackageOccasion: Equatable {
+        case question(TalkQuestion), boardStyle(BoardStyle), settings
+    }
+
+    /// Nach dem Freischalten geht es dort weiter, wo das Schloss stand.
+    var packageOccasion: PackageOccasion? {
+        didSet {
+            guard let oldValue, packageOccasion == nil, package.isUnlocked else { return }
+            switch oldValue {
+            case .question(let question): session?.ask(question)
+            case .boardStyle(let style): settings.boardStyle = style
+            case .settings: break
+            }
+        }
+    }
+
+    /// Das Brett, das überall zu sehen ist.
+    var boardStyle: BoardStyle { settings.boardStyle.shown(isUnlocked: package.isUnlocked) }
+
     /// Beim ersten Löschen steht dabei, was es bedeutet.
     private(set) var explainsDeletion = false
     @ObservationIgnored private var undoTimer: Task<Void, Never>?
@@ -84,16 +105,17 @@ final class AppModel {
         #if DEBUG
         if let demo = Demo.fromLaunchArguments() { return demo.makeModel() }
         #endif
-        return AppModel(settings: AppSettings(), board: ChessnutBluetoothBoard(),
+        let settings = AppSettings()
+        return AppModel(settings: settings, board: ChessnutBluetoothBoard(),
                         directory: URL.applicationSupportDirectory.appending(path: "Companion"),
                         coachAccount: CoachAccount(host: Bundle.main.object(forInfoDictionaryKey: "CoachHost") as? String,
                                                    store: CoachKeychain(), http: URLSessionHTTPClient()),
-                        lichessStore: LichessKeychain())
+                        lichessStore: LichessKeychain(), package: AppStorePackage.make(state: settings.packageState))
     }
 
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach & ConversationWriter)? = nil,
          lichessStore: any LichessCredentialStore, lichessHTTP: any HTTPClient & HTTPLineClient = URLSessionHTTPClient(),
-         chessComHTTP: any HTTPClient = URLSessionHTTPClient(),
+         chessComHTTP: any HTTPClient = URLSessionHTTPClient(), package: ExtraPackage,
          speech: (any SpeechOutput)? = nil, sound: (any SoundOutput)? = nil,
          nearbyLink: @escaping @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink = { NearbyNetworkLink(invitation: $0, isHost: $1) }) {
         self.settings = settings
@@ -119,6 +141,7 @@ final class AppModel {
         chessCom = ChessComAccount(name: settings.chessComName, http: chessComHTTP)
         chessCom.onChange = { settings.chessComName = $0 }
         progress = PlayerProgress(library: gameLibrary)
+        self.package = package
         coachOverride = coach
         makeNearbyLink = nearbyLink
         self.coachAccount = coachAccount
@@ -132,6 +155,8 @@ final class AppModel {
             if self?.backgroundReview?.record.id == id { self?.stopBackgroundReview() }
             self?.lichess.forget(id)
         }
+        package.onStateChange = { settings.packageState = $0 }
+        package.onAccessChange = { [weak self] in self?.session?.questionsChanged() }
         lichess.onFailure = { Log.failure($0, $1) }
         lichess.onSignOut = { [weak self] in
             self?.closeLobby()
@@ -142,6 +167,7 @@ final class AppModel {
     func load() async {
         await gameLibrary.load()
         Task { await progress.update() }
+        Task { await package.follow() }
         // Still und ohne Ende: Schaltet jemand sein Brett später ein, ist es einfach da.
         if settings.remembersBoard { hub.connect() }
         lichess.retryUploads()
@@ -232,7 +258,8 @@ final class AppModel {
             try GameSession(record: record, opponent: router, analyzer: stockfish, writer: coach,
                             isLiveCoachOn: { [settings] record, side in
                                 record.isTwoPlayer ? settings.coachForTwo.includes(side, ownSide: record.playerSide) : settings.liveCoach
-                            }, board: hub,
+                            }, asksFreely: { [settings, package] in package.isUnlocked || settings.coachAllowance.isUnlimited(in: $0) },
+                            onQuestion: { [settings, package] in if !package.isUnlocked { settings.coachAllowance.count($0) } }, board: hub,
                             remote: remote, thinkTime: ThinkTime(pace: settings.opponentPace),
                             onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }

@@ -95,6 +95,13 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     "e2e8 b6d5": [line(.centipawns(589), "e8b5 d5f6 b3b4 h7h6")],
 ])
 
+/// 2. g4 lässt das Matt durch die Dame zu.
+private let mate = Setup(moves: "f2f3 e7e5", script: [
+    "f2f3 e7e5": [line(.centipawns(-60), "e2e4 g8f6 b1c3 f8c5"), line(.centipawns(-80), "d2d3 d7d5 e2e4")],
+    "f2f3 e7e5 g2g4": [line(.mate(1), "d8h4")],
+    "f2f3 e7e5 e2e4 d8h4": [line(.centipawns(10), "g2g3 h4e7")],
+])
+
 @MainActor private func eventually(_ what: String, _ condition: () async -> Bool) async {
     for _ in 0..<400 {
         if await condition() { return }
@@ -107,17 +114,26 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     let session: GameSession
     private let opponent = Opponent()
     private let pause: Duration = .milliseconds(60)
+    /// Was die App über die Partie hinaus weiß.
+    final class Shelf {
+        var hasPackage = true
+        var allowance = CoachAllowance()
+    }
+    let shelf = Shelf()
 
-    init(_ setup: Setup, isTwoPlayer: Bool = false, nudgePatience: Duration = .seconds(60), coachPatience: Duration = .seconds(3), writer: Writer? = nil) throws {
+    init(_ setup: Setup, isTwoPlayer: Bool = false, nudgePatience: Duration = .seconds(60), coachPatience: Duration = .seconds(3), writer: Writer? = nil,
+         clock: TimeControl? = nil) throws {
         let record = GameRecord(opponent: isTwoPlayer ? nil : .maia(.small, elo: 1500), playerSide: .white, startFEN: setup.start,
-                                moves: setup.moves.split(separator: " ").compactMap { ChessMove(uci: String($0)) })
+                                moves: setup.moves.split(separator: " ").compactMap { ChessMove(uci: String($0)) }, timeControl: clock)
         session = try GameSession(record: record, opponent: opponent, analyzer: setup.book(), writer: writer, isLiveCoachOn: { _, _ in true },
+                                  asksFreely: { [shelf] in shelf.hasPackage || shelf.allowance.isUnlimited(in: $0) }, onQuestion: { [shelf] in shelf.allowance.count($0) },
                                   nudgePatience: nudgePatience, coachPatience: coachPatience)
         session.start()
     }
 
     var said: [String] { session.talk?.messages.map(\.text) ?? [] }
     var questions: [String] { session.talk?.questions.map(\.text) ?? [] }
+    var locked: String? { session.talk?.lockedQuestion?.text }
     var remarks: [String] { session.remark?.messages.map(\.text) ?? [] }
 
     func move(_ uci: String) { #expect(session.play(ChessMove(uci: uci)!), "\(uci)") }
@@ -447,5 +463,121 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
         await eventually("Text") { play.said.count == 2 }
         // Knapper gemessen fiele der Test auf vollen Rechnern durch.
         #expect(ContinuousClock.now - start < .seconds(30))
+    }
+
+    // MARK: - Zusatzpaket
+
+    /// Ohne Paket und mit zwei Partien, in denen schon gefragt wurde.
+    private func limited(_ setup: Setup, isTwoPlayer: Bool = false, clock: TimeControl? = nil, writer: Writer? = nil) throws -> Play {
+        let play = try Play(setup, isTwoPlayer: isTwoPlayer, writer: writer, clock: clock)
+        play.shelf.hasPackage = false
+        for _ in 0..<2 { play.shelf.allowance.count(GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white)) }
+        return play
+    }
+
+    @Test func afterOneQuestionTheNextIsLocked() async throws {
+        let play = try limited(backRank)
+        await play.blunder("e2b5")
+        await play.open()
+        #expect(!play.questions.isEmpty)
+        #expect(play.locked == nil, "Die erste Frage ist frei")
+        play.session.ask(.better)
+        await eventually("Schloss") { play.locked != nil }
+        #expect(play.locked == "Und wenn er zurückschlägt?")
+        #expect(play.questions.isEmpty)
+        let said = play.said
+        play.session.ask(.objection)
+        #expect(play.said == said, "Eine gesperrte Frage lässt sich nicht stellen")
+    }
+
+    @Test func unlockingContinuesTheConversation() async throws {
+        let play = try limited(backRank)
+        await play.blunder("e2b5")
+        await play.open()
+        play.session.ask(.better)
+        await eventually("Schloss") { play.locked != nil }
+        play.shelf.hasPackage = true
+        play.session.questionsChanged()
+        #expect(play.locked == nil)
+        #expect(play.questions == ["Und wenn er zurückschlägt?"])
+        play.session.ask(.objection)
+        #expect(play.said.last == "Schlägt dein Gegner die Dame mit dem Turm, setzt du mit deinem Turm auf e8 matt.")
+        // Nach einer Erstattung gilt die Grenze wieder.
+        play.shelf.hasPackage = false
+        play.session.questionsChanged()
+        #expect(play.locked == "Und wenn er nicht zurückschlägt?")
+        #expect(play.questions.isEmpty)
+    }
+
+    /// Wer zuerst fragt, wie der Gegner das ausnutzt, bekommt den besseren Zug trotzdem noch.
+    @Test func theBetterMoveStaysFree() async throws {
+        let play = try limited(mate)
+        await play.blunder("g2g4")
+        await play.open()
+        play.session.ask(.refutation)
+        await eventually("Zweite Frage") { !play.questions.isEmpty }
+        #expect(play.questions == ["Und was wäre besser?"])
+        #expect(play.locked == nil)
+        play.session.ask(.better)
+        await eventually("Schloss") { play.locked != nil }
+        #expect(play.locked == "Wie ginge es dann weiter?")
+    }
+
+    @Test func eachMessageStartsAnew() async throws {
+        let play = try limited(queen)
+        await play.blunder("d1g4")
+        await play.open()
+        play.session.ask(.better)
+        await eventually("Schloss") { play.locked != nil }
+        play.session.takeBack()
+        await play.blunder("g2g4")
+        await play.open()
+        #expect(play.locked == nil)
+        #expect(play.questions.contains("Was wäre besser?"))
+    }
+
+    /// Hat Jess nichts mehr zu sagen, steht dort auch kein Schloss.
+    @Test func nothingLeftToSayMeansNoLock() async throws {
+        var setup = queen
+        setup.script["e2e4 d7d5"] = [line(.centipawns(67), "e4d5 g8f6"), line(.centipawns(60), "b1c3 d5d4"), line(.centipawns(-17), "e4e5 c7c5")]
+        let play = try limited(setup)
+        await play.blunder("d1g4")
+        await play.open()
+        play.session.ask(.better)
+        await eventually("Antwort") { play.said.count == 2 }
+        #expect(play.locked == nil)
+        #expect(play.questions.isEmpty)
+    }
+
+    @Test func theFirstGamesAndTimedGamesHaveNoLock() async throws {
+        let first = try Play(backRank), timed = try limited(backRank, clock: TimeControl(minutes: 5))
+        first.shelf.hasPackage = false
+        for play in [first, timed] {
+            await play.blunder("e2b5")
+            await play.open()
+            play.session.ask(.better)
+            await eventually("Einwand") { !play.questions.isEmpty }
+            #expect(play.locked == nil)
+        }
+    }
+
+    /// Ein Modell formuliert nur anders, die Grenze bleibt.
+    @Test func ownKeyDoesNotLiftTheLimit() async throws {
+        let play = try limited(backRank, writer: Writer())
+        await play.blunder("e2b5")
+        await play.open()
+        play.session.ask(.better)
+        await eventually("Schloss") { play.locked != nil }
+        #expect(play.said.last == "better vom Modell.")
+    }
+
+    @Test func hintsAreNeverLocked() async throws {
+        let play = try limited(backRank)
+        await play.hint()
+        await eventually("Zweifel") { !play.questions.isEmpty }
+        #expect(play.locked == nil)
+        play.session.ask(.objection)
+        #expect(play.said.count == 4)
+        #expect(play.locked == nil)
     }
 }

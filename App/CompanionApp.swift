@@ -10,6 +10,7 @@ struct CompanionApp: App {
         WindowGroup {
             root
                 .environment(model)
+                .environment(\.boardStyle, model.boardStyle)
                 .preferredColorScheme(model.settings.appearance.colorScheme)
                 .tint(Color.action)
                 .toggleStyle(CompanionToggleStyle())
@@ -41,7 +42,7 @@ enum GameKind: Hashable { case computer, twoPlayer, online }
 
 enum Route: Hashable {
     case newGame(GameKind)
-    case game, games, settings, profile, boardSettings, opponentSettings, coachSettings, platformSettings
+    case game, games, settings, profile, boardSettings, opponentSettings, coachSettings, platformSettings, boardStyle
     /// `closes`: direkt vom Ende der Partie aus geöffnet. Darunter liegt die Startseite, nicht die Partie.
     case review(UUID, closes: Bool = false)
     case analysis(UUID), guidedReview(UUID)
@@ -50,7 +51,7 @@ enum Route: Hashable {
     var reviewedGame: UUID? {
         switch self {
         case .review(let id, _), .analysis(let id), .guidedReview(let id): id
-        case .newGame, .game, .games, .settings, .profile, .boardSettings, .opponentSettings, .coachSettings, .platformSettings: nil
+        case .newGame, .game, .games, .settings, .profile, .boardSettings, .opponentSettings, .coachSettings, .platformSettings, .boardStyle: nil
         }
     }
 }
@@ -58,13 +59,15 @@ enum Route: Hashable {
 struct RootView: View {
     @Environment(AppModel.self) private var model
 
+    private var isBehindWindow: Bool { model.isShowingIntro || model.explainer != nil || model.packageOccasion != nil }
+
     var body: some View {
         @Bindable var model = model
         @Bindable var gameLibrary = model.gameLibrary
         NavigationStack(path: $model.path) {
             HomeView()
                 // Hinter der Einführung und den Karten nur Hintergrund, auch für VoiceOver. Am `NavigationStack` selbst wirkt das nicht.
-                .accessibilityHidden(model.isShowingIntro || model.explainer != nil)
+                .accessibilityHidden(isBehindWindow)
                 .navigationDestination(for: Route.self) { route in
                     Group {
                         switch route {
@@ -81,6 +84,7 @@ struct RootView: View {
                         case .opponentSettings: OpponentSettingsView()
                         case .coachSettings: CoachSettingsView()
                         case .platformSettings: PlatformSettingsView()
+                        case .boardStyle: BoardStyleView()
                         case .review(let id, let closes):
                             // Aus der Partiensammlung gelesen: Wer von hier weiterspielt, findet beim Zurückgehen den neuen Stand.
                             if let record = model.gameLibrary[id], !record.isFinished {
@@ -94,13 +98,14 @@ struct RootView: View {
                             if let review = model.review(for: id) { GuidedReviewView(session: review) }
                         }
                     }
-                    .accessibilityHidden(model.isShowingIntro || model.explainer != nil)
+                    .accessibilityHidden(isBehindWindow)
                 }
         }
         .pictureWindow(isPresented: $model.isShowingIntro, fillsScreen: true) { IntroView() }
         .pictureWindow(isPresented: Binding { model.explainer != nil } set: { if !$0 { model.explainer = nil } }) {
             if let explainer = model.explainer { ExplainerCard(explainer: explainer) }
         }
+        .pictureWindow(isPresented: Binding { model.packageOccasion != nil } set: { if !$0 { model.packageOccasion = nil } }) { ExtraPackageCard(package: model.package) }
         .boardSearchWindow()
         .onChange(of: model.path) { _, path in
             if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
