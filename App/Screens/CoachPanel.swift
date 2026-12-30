@@ -8,6 +8,8 @@ struct CoachPanel: View {
     let session: GameSession
     /// Vorsatz, an den der Coach vor dem ersten Zug erinnert.
     var reminder: Resolution?
+    /// Ältere Nachrichten sind ausgeblendet, wenn sonst das Brett aus dem Bild rutschte.
+    var page = TalkPage()
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -100,7 +102,7 @@ struct CoachPanel: View {
 
     private func conversation(_ talk: CoachTalk) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            paragraphs(talk.messages, name: "nachricht")
+            paragraphs(talk.messages, from: page.first, name: "nachricht")
             if let outage = talk.outage {
                 Text(outage.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
             }
@@ -109,10 +111,10 @@ struct CoachPanel: View {
     }
 
     /// Was schon gesagt ist, wird leiser.
-    private func paragraphs(_ messages: [CoachMessage], name: String) -> some View {
+    private func paragraphs(_ messages: [CoachMessage], from first: Int = 0, name: String) -> some View {
         // Mehr Platz als zwischen zwei Absätzen, damit man sieht, wo die neue Antwort beginnt.
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(messages.enumerated()), id: \.offset) { index, message in
+            ForEach(Array(messages.enumerated()).dropFirst(first), id: \.offset) { index, message in
                 CoachParagraphs(message.text)
                     .foregroundStyle(index == messages.count - 1 ? Color.ink : Color.inkMuted)
                     .accessibilityIdentifier("coach-\(name)-\(index + 1)")

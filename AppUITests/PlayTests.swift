@@ -58,10 +58,9 @@ final class PlayTests: UITestCase {
         button(app, "Mehr verraten").tap()
         XCTAssertTrue(button(app, "Zug zeigen").waitForExistence(timeout: 5))
         button(app, "Zug zeigen").tap()
-        // Alle drei Stufen stehen in einer Sprechblase.
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-3"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].exists)
         sleep(1)
+        assertBoardAndCoachAreVisible(app, last: "Schließen")
         shoot("04-tipp")
         button(app, "Schließen").tap()
         button(app, "Zurücknehmen").tap()
@@ -162,12 +161,15 @@ final class PlayTests: UITestCase {
             XCTAssertTrue(answer.label.contains("mit der Dame auf h5 Schach"), answer.label)
             sleep(1)
             shoot("26-\(name)-tipp-einwand-antwort")
+            // Auf dem kleinsten iPhone passt neben dem Brett nur noch die Antwort. Bei sehr großer Schrift reicht der Platz auch dafür nicht.
+            XCTAssertFalse(app.descendants(matching: .any)["coach-nachricht-1"].exists)
+            if name == "dunkel" { assertBoardAndCoachAreVisible(app, last: "Schließen") }
             app.terminate()
         }
     }
 
-    /// Spricht der Coach länger, läuft sein Text unter den Werkzeugen durch, ohne sie unlesbar zu machen. Zum Ansehen, dunkel und hell.
-    func testToolsFloatAboveTheCoach() throws {
+    /// Wer weiterfragt, behält das Brett im Bild: Ältere Nachrichten weichen, die Werkzeuge bleiben stehen. Zum Ansehen, dunkel und hell.
+    func testLongTalkKeepsTheBoard() throws {
         for (name, arguments) in [("dunkel", []), ("hell", ["-hell"])] {
             // Nach g4 steht das Matt fest. So gibt es beide Fragen, egal welchen besseren Zug die Engine findet.
             let app = launch(["-partie", "f2f3,e7e5"] + arguments)
@@ -187,16 +189,20 @@ final class PlayTests: UITestCase {
             }
             sleep(1)
             shoot("25-\(name)-werkzeuge-1")
-            // Passt das Gespräch auf kleinen iPhones nicht mehr ganz hin, folgt das Bild der neuesten Antwort.
+            assertBoardAndCoachAreVisible(app, last: "Weiter")
             let newest = app.descendants(matching: .any)["coach-nachricht-3"], place = hint.frame
-            XCTAssertLessThan(newest.frame.minY, place.minY)
-            XCTAssertGreaterThanOrEqual(newest.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
             newest.swipeUp(velocity: .slow)
             sleep(1)
             shoot("25-\(name)-werkzeuge-2")
             XCTAssertEqual(hint.frame, place, "Die Werkzeuge rollen nicht mit")
             XCTAssertTrue(hint.isHittable)
         }
+    }
+
+    /// Das ganze Brett steht unter der Kopfleiste, und bis zum letzten Knopf des Coachs verdeckt nichts etwas.
+    private func assertBoardAndCoachAreVisible(_ app: XCUIApplication, last: String, line: UInt = #line) {
+        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any)["feld-a8"].frame.minY, app.navigationBars.firstMatch.frame.maxY - 1, line: line)
+        XCTAssertLessThanOrEqual(button(app, last).frame.maxY, button(app, "Tipp").frame.minY, line: line)
     }
 
     /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.

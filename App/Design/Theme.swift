@@ -159,6 +159,7 @@ extension View {
                 }
             }
             .contentShape(shape)
+            .environment(\.isOnMain, isEnabled)
     }
 
     /// Fläche für Inhalte: flach, wie die Abschnitte in den Einstellungen. Tiefe bleibt der Hauptaktion und dem Coach.
@@ -205,6 +206,8 @@ private struct FloatingSurface<S: InsettableShape>: View {
 extension EnvironmentValues {
     /// Unter dem Knopf läuft Inhalt durch.
     @Entry var isInBar = false
+    /// Auf der Hauptaktion, der einzigen Fläche, die im dunklen Design hell ist.
+    @Entry var isOnMain = false
 }
 
 extension Shape {

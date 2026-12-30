@@ -27,6 +27,7 @@ struct GameView: View {
     @State private var rowHeight: CGFloat = 32
     @State private var measuredHeadline: CGFloat = 0
     @State private var coachHeight: CGFloat = 0
+    @State private var talkPage = TalkPage()
     @State private var belowHeight: CGFloat = 0
     /// Was der Gegner vorschlägt oder ob er fehlt, soll ohne Rollen zu sehen sein.
     @State private var remoteHeight: CGFloat = 0
@@ -144,10 +145,14 @@ struct GameView: View {
     private var board: some View {
         ScrollViewReader { scroll in
             content.onChange(of: coachHeight) {
-                // Reicht der Platz auch mit kleinem Brett nicht, zählt die Nachricht, die der Spieler lesen will.
-                guard isCoachTalking, let boardWidth, boardWidth > viewport.height - takenHeight else { return }
-                // Ein langes Gespräch passt auch ohne Brett nicht ganz hin. Dann beginnt das Bild mit der Antwort, nach der gerade gefragt wurde.
-                let last = (session.talk?.messages.count ?? 0) - 1, isTooLong = coachHeight > viewport.height && last > 0
+                let count = session.talk?.messages.count ?? 0
+                var page = talkPage
+                page.update(count: count, fits: isCoachInView)
+                // Ohne das Ältere wird neu gemessen. Erst dann steht fest, ob noch etwas rollen muss.
+                guard page == talkPage else { return talkPage = page }
+                guard isCoachTalking, !isCoachInView else { return }
+                // Bei sehr großer Schrift reicht der Platz auch für die neueste Nachricht allein nicht. Dann zählt sie, denn der Spieler will sie lesen.
+                let last = count - 1, isTooLong = coachHeight > viewport.height && last > 0
                 withAnimation(.page) { scroll.scrollTo(isTooLong ? CoachPanel.place(ofMessage: last) : "coach", anchor: isTooLong ? .top : nil) }
             }
             .onChange(of: session.talk == nil) { _, isOver in
@@ -199,6 +204,9 @@ struct GameView: View {
         return headlineHeight + (showsPlayers ? 2 * rowHeight : 0) + (model.isAtBoard && showsPlayers ? 44 : 36) + below
     }
 
+    /// Was der Coach sagt, passt samt Knöpfen neben das Brett.
+    private var isCoachInView: Bool { boardWidth.map { $0 <= viewport.height - takenHeight } ?? true }
+
     private var boardWidth: CGFloat? { viewport == .zero ? nil : sizing.width(in: viewport, beside: takenHeight) }
 
     /// Alles, wovon abhängt, was wo steht. Ändert sich etwas davon, bewegt sich der ganze Bildschirm in einem Zug.
@@ -206,13 +214,14 @@ struct GameView: View {
         var game: UUID
         var boardWidth: CGFloat?
         var talk: CoachTalk?
+        var talkPage: TalkPage
         var remark: CoachRemark?
         var reminder: Resolution?
         var isEnded, isRemoteTalking, isCoachReacting, showsPlayers, showsHeadline, hintFailed: Bool
     }
 
     private var arrangement: Arrangement {
-        Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, remark: session.remark, reminder: reminder, isEnded: session.isEnded,
+        Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, talkPage: talkPage, remark: session.remark, reminder: reminder, isEnded: session.isEnded,
                     isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
     }
 
@@ -475,7 +484,7 @@ struct GameView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                     .transition(.rearranged)
                 }
-                CoachPanel(session: session, reminder: reminder)
+                CoachPanel(session: session, reminder: reminder, page: talkPage)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
                     .transition(.rearranged)

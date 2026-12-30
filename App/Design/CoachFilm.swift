@@ -64,14 +64,22 @@ struct CoachPortrait: View {
     var shot: CoachShot
     var size: CGFloat
 
-    // Nussbaum: Davor steht die helle Figur klar, und sie sieht hell und dunkel gleich aus.
-    private static let ground = LinearGradient(colors: [Color(red: 0x8F / 255, green: 0x64 / 255, blue: 0x40 / 255),
-                                                        Color(red: 0x57 / 255, green: 0x38 / 255, blue: 0x23 / 255)],
-                                               startPoint: .top, endPoint: .bottom)
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isOnMain) private var isOnMain
+
+    /// Helles Beige auf Dunkel.
+    private static let beige = LinearGradient(colors: [Color(red: 0xF1 / 255, green: 0xEC / 255, blue: 0xE1 / 255),
+                                                       Color(red: 0xE4 / 255, green: 0xDD / 255, blue: 0xCF / 255)],
+                                              startPoint: .top, endPoint: .bottom)
+    /// Warmgrau auf Hell, dort verschwände das Beige.
+    private static let gray = LinearGradient(colors: [Color(red: 0xE6 / 255, green: 0xE4 / 255, blue: 0xDE / 255),
+                                                      Color(red: 0xD2 / 255, green: 0xCF / 255, blue: 0xC7 / 255)],
+                                             startPoint: .top, endPoint: .bottom)
 
     var body: some View {
         Circle()
-            .fill(Self.ground)
+            // Die Hauptaktion ist im Dunkeln hell.
+            .fill(colorScheme == .dark && !isOnMain ? Self.beige : Self.gray)
             .frame(width: size, height: size)
             .overlay(alignment: .bottom) {
                 let frames = shot.film.frames
