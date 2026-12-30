@@ -83,7 +83,7 @@ struct ImportSources: View {
 
     var body: some View {
         Group {
-            Button("Vom physischen Brett", image: .physicalBoard) { model.showImport() }
+            Button("Vom Bluetooth-Schachbrett", image: .physicalBoard) { model.showImport() }
             ForEach(ChessPlatform.allCases) { platform in
                 Button("Von \(platform.title)", image: platform.icon) { model.showGames(from: platform) }
             }
