@@ -153,9 +153,9 @@ BITE = -18  # So tief neigt sich der Kopf zum Bauern.
 OUTSIDE = (0, 1.05, 0.1)  # Weg vom Platz bis hinter den Rand, dazu ein Bogen nach oben
 
 
-def flight(share, drop=0.0):
+def flight(share, reach=1.0, drop=0.0):
     """Lage auf dem Weg herein, 0 draußen, 1 am Platz."""
-    x, y, z = (a * (1 - share) for a in OUTSIDE)
+    x, y, z = (a * reach * (1 - share) for a in OUTSIDE)
     return x, y, z - drop * (1 - share) + 0.18 * math.sin(math.pi * min(share, 1))
 
 
@@ -209,7 +209,7 @@ def shades(t):
     off = replace(CALM, pitch=-6, brow=0.03)
     result = track(t, (0, CALM), (5, waits), (10, waits), (13, hit), (20, cool), (25, nod), (30, cool), (34, off), (37, replace(CALM, pitch=9)), (45, CALM))
     way = landing(t / 13) if t < 30 else leaving((t - 34) / 9)
-    return result, [("shades", flight(way, drop=0.75), 25 * (1 - way))]
+    return result, [("shades", flight(way, reach=1.65, drop=0.8), 25 * (1 - way))]
 
 
 # Szene und Zahl ihrer Bilder
