@@ -9,7 +9,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Zweck | Baustein |
 | --- | --- |
 | Start einer Partie, Einstieg in etwas Großes | `MainBar`. Sein Zeichen sagt, was passiert: Das Dreieck startet, die Person meldet an, die Lupe wertet aus |
-| Wichtigste Aktion / weitere Aktion, volle Breite | `.buttonStyle(.primary)` / `.secondary` |
+| Wichtigste Aktion / weitere Aktion, volle Breite | `.buttonStyle(.primary)` / `.secondary`, unter dem Brett der Analyse `.primary` mit `.controlSize(.small)` |
 | Kleine Aktion als Pill / Nebensache als reiner Text | `.buttonStyle(.compact)` / `.quiet` |
 | Ein und aus | `Toggle`, Stil gilt überall |
 | Regler | `Slider` mit `.tint(Color.active)` |
@@ -43,7 +43,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
 | Ein Highlight zurück und die Hauptaktion in der Besprechung | `TourControls` |
 | Von einem anderen Zug zurück zu dem, was gespielt wurde | `ReturnLabel` mit dem Zeichen von „Zurücknehmen“. Wechselt der Knopf zwischen beiden Zügen, `MoveSwitch` |
-| Zwei weitere Aktionen in einer Reihe, auch mit langem Namen | `.buttonStyle(.slim)` |
+| Ausprobierter Zug auf dem gespielten | `TrialCard`, nur in der vollständigen Analyse |
 | Führt zu Jess: Knopf, der ein Gespräch öffnet, oder Zeile | `JessLabel`, das Gesicht allein `JessMark` |
 
 ## Brett und Platz
@@ -129,6 +129,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Du gewinnst, zu zweit an einem Gerät jeder von euch | Der Coach freut sich neben dem Ergebnis, einmal fällt Konfetti, kurz und nur hier, und eine kurze Fanfare erklingt. Niederlage und Remis bleiben ruhig. Mit „Bewegung reduzieren“ fällt keins |
 | Ende des Films | Der König kippt, die Kamera hebt sich leicht, und die Fläche für das Ergebnis gleitet unter dem Brett hervor, danach kommen die Zeilen darauf. Dann steht alles still |
 | Eine Überschrift sagt etwas Neues | Erst geht der alte Text, dann kommt der neue (`.swaps(with:)`), auch wenn sich ringsum gerade alles verschiebt |
+| Anderer Zug in der Analyse | Der gespielte Zug blendet aus, dann schiebt sich die Karte von unten auf seinen Platz und geht denselben Weg zurück. Mit „Bewegung reduzieren“ blendet sie nur |
 | Hinweis am unteren Rand | Kommt von unten und geht dorthin zurück, der Inhalt darunter bewegt sich nicht. Folgt gleich der nächste, wechselt nur der Text |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz. Rutschte sonst in der Partie das Brett aus dem Bild, gehen im selben Zug die älteren |
 
@@ -214,8 +215,9 @@ Zum Nachschlagen und Ausprobieren. Nichts verrutscht: Das Brett ändert seine Gr
 
 - **Unter dem Brett:** deine Gewinnchance und die Stelle („Zug 6 von 17“, „Highlight 2 von 4“), dann der Verlauf zwischen zwei runden Pfeilen. Die Pfeile führen durch deine Züge, von der Grundstellung bis zur Schlussstellung. Der Zug des Gegners dazwischen läuft auf dem Brett kurz mit, ansteuern lässt er sich über Verlauf und Liste. Gedrückt gehalten laufen sie weiter, im Verlauf wählt Streichen einen Zug und Antippen den nächsten Punkt.
 - **Der Zug** in Worten mit seiner Einstufung als Wort, darunter höchstens zwei Zeilen, was er bewirkt. Die Schachzeichen (?!, ?, ??) stehen nur in der Zugliste hinter dem Kürzel und als Legende vor den Einstufungen, nie hinter dem Wort: „Fehler ?“ läse sich wie eine Frage.
-- **„Züge zur Wahl“:** drei Kacheln mit Bewertung und Häufigkeit. Was die Zahlen bedeuten, sagt das Info-Zeichen, ohne die Engines zu nennen. „Beste Wahl“ ist immer der Zug, den auch Jess als besseren nennt. Antippen spielt den Zug. Dann führen die Pfeile durch die Variante, statt des Hinweises steht dort die Zugfolge zum Antippen, und „Zur Partie“ führt zurück. Eigene Züge auf dem Brett tun dasselbe.
-- **„Jess fragen“ und „Ab hier weiterspielen“** gehören zur Seite, eine Leiste gibt es nicht.
+- **„Züge zur Wahl“:** drei Kacheln mit Bewertung und Häufigkeit. Was die Zahlen bedeuten, steht unter „Mehr“, ohne die Engines zu nennen. „Beste Wahl“ ist immer der Zug, den auch Jess als besseren nennt. Antippen spielt den Zug, eigene Züge auf dem Brett tun dasselbe.
+- **Ausprobieren** ist eine eigene Ebene: Der andere Zug liegt als Karte auf dem gespielten, mit der neuen Gewinnchance („19 % statt 9 %“) und der Zugfolge zum Antippen. Der gespielte schaut dahinter hervor und führt zurück. Die Karte nimmt genau seinen Platz ein, die Kacheln bleiben stehen. Die Pfeile führen dann durch die Variante. Außer der Karte hat hier nur die Hauptaktion Tiefe.
+- **Unten** steht genau eine Hauptaktion: beim gespielten Zug „Jess fragen“, beim Ausprobieren „Ab hier weiterspielen“. Die andere steht unter „Mehr“. Eine Leiste gibt es nicht.
 - **Kopfleiste:** „Züge“ öffnet die Liste, daneben auf eigener Fläche der Filter, gefüllt, solange er etwas weglässt. Er gilt für Liste und Verlauf, die Pfeile halten davon bei deinen Zügen („Dein Fehler 2 von 3“, wenn die Liste auch welche des Gegners zeigt). Er nennt zu jeder Wahl die Anzahl und beginnt immer mit allen Zügen.
 - **Liste und Jess** öffnen sich genau unter dem Brett. Es bleibt frei und bedienbar: Was man in der Liste antippt oder wovon Jess spricht, ist dort sofort zu sehen.
 

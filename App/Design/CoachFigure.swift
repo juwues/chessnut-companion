@@ -155,7 +155,7 @@ struct CoachBubble<Content: View>: View {
             .frame(minHeight: 44)
             // Ist die Karte länger als der Bildschirm, schrumpfte der Rahmen sonst auf die Mindesthöhe, und der Text liefe aus der Blase.
             .fixedSize(horizontal: false, vertical: true)
-            .background { SpeechBubble(tail: tail).softSurface(castsShadow: castsShadow) }
+            .background { SpeechBubble(tail: tail).softSurface(shadow: castsShadow ? 0.07 : 0) }
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

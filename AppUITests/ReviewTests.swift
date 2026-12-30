@@ -260,14 +260,14 @@ final class ReviewTests: UITestCase {
         let app = launch()
         openReview(app)
         openFullAnalysis(app)
-        let next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], home = app.buttons["Zur Partie"]
-        let ask = app.buttons["Jess fragen"], resume = app.buttons["Ab hier weiterspielen"]
+        let next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], home = app.buttons["Zurück zum gespielten Zug"]
+        let ask = app.buttons["Jess fragen"], resume = app.buttons["Ab hier weiterspielen"], more = app.buttons["Mehr"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         sleep(1)
         shoot("17-analyse-anfang")
         // Was es am Anfang nicht gibt, ist auch nicht zu sehen.
         XCTAssertFalse(back.exists)
-        XCTAssertFalse(resume.exists)
+        XCTAssertFalse(offersToContinue(app))
         // Text und Symbol auf einer Fläche läsen sich wie ein einziger Knopf.
         XCTAssertGreaterThan(app.buttons["Filter"].frame.minX, app.buttons["Züge"].frame.maxX + 8)
         let field = app.descendants(matching: .any)["feld-e4"], place = field.frame, low = ask.frame, onward = next.frame
@@ -277,7 +277,6 @@ final class ReviewTests: UITestCase {
         next.tap()
         XCTAssertTrue(shownMove(app, "Bauer nach e5").waitForExistence(timeout: 5))
         XCTAssertEqual(next.frame, onward, "Der Pfeil bleibt, wo er ist, wenn der andere dazukommt")
-        XCTAssertGreaterThan(resume.frame.width, low.width, "Der lange Name braucht den meisten Platz")
         next.tap()
         let played = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bauer nach d6, Gespielt, Bewertung' AND label CONTAINS 'der Spieler'")).firstMatch
         XCTAssertTrue(played.waitForExistence(timeout: 30))
@@ -290,6 +289,10 @@ final class ReviewTests: UITestCase {
         XCTAssertEqual(field.frame, place, "Brett und Knöpfe bleiben, wo sie sind")
         XCTAssertEqual(ask.frame, low)
 
+        more.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("18b-analyse-mehr")
         app.buttons["Was die Zahlen bedeuten"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'gezählt in Bauern'")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Stockfish' OR label CONTAINS 'Maia'")).firstMatch.exists)
@@ -305,7 +308,9 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Ausprobiert"].exists)
         XCTAssertTrue(other.isSelected)
-        XCTAssertEqual(ask.frame, low, "Auch neben der Partie verrutscht nichts")
+        XCTAssertEqual(field.frame, place, "Auch neben der Partie verrutscht nichts")
+        XCTAssertEqual(resume.frame, low, "Beim Ausprobieren wechselt nur die Hauptaktion")
+        XCTAssertFalse(ask.exists)
         sleep(2)
         shoot("19-analyse-anderer-zug")
         let chosen = other.label
@@ -342,14 +347,14 @@ final class ReviewTests: UITestCase {
             .press(forDuration: 0.05, thenDragTo: graph.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.2)
         XCTAssertTrue(app.staticTexts["Zug 17 von 17"].waitForExistence(timeout: 5))
         XCTAssertFalse(next.exists)
-        XCTAssertFalse(resume.exists)
+        XCTAssertFalse(offersToContinue(app))
         XCTAssertEqual(ask.frame, low)
         sleep(2)
         shoot("20d-analyse-ende")
         // Das Matt des Gegners gehört als Schluss dazu, davor liegt der letzte eigene Zug.
         back.tap()
         XCTAssertTrue(app.staticTexts["Zug 16 von 17"].waitForExistence(timeout: 5))
-        XCTAssertTrue(resume.exists)
+        XCTAssertTrue(offersToContinue(app))
         next.tap()
         XCTAssertTrue(app.staticTexts["Zug 17 von 17"].waitForExistence(timeout: 5))
         XCTAssertFalse(next.exists)
@@ -427,6 +432,16 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(app.navigationBars["Partiedetails"].waitForExistence(timeout: 5))
     }
 
+    /// Beim Zug der Partie steht das Weiterspielen unter „Mehr“.
+    private func offersToContinue(_ app: XCUIApplication) -> Bool {
+        app.buttons["Mehr"].tap()
+        XCTAssertTrue(app.buttons["Was die Zahlen bedeuten"].waitForExistence(timeout: 5))
+        let isOffered = app.buttons["Ab hier weiterspielen"].exists
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+        XCTAssertTrue(app.buttons["Was die Zahlen bedeuten"].waitForNonExistence(timeout: 5))
+        return isOffered
+    }
+
     /// Die Hauptaktion der Besprechung, also die Leiste unten. Sie steht auf jeder Seite.
     private func tourBar(_ app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label IN {'Nächstes Highlight', 'Zum Abschluss', 'Fertig'}")).firstMatch
@@ -452,17 +467,17 @@ final class ReviewTests: UITestCase {
             shoot(name)
         }
         XCTAssertTrue(app.buttons["Jess fragen"].isHittable)
-        // Neben der Partie kommt „Zur Partie“ dazu und bricht nicht mitten im Wort um.
+        // Die Karte wird höher als sonst, der Weg zurück bricht aber nicht mitten im Wort um.
         let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bewertung' AND NOT label CONTAINS 'Gespielt'")).firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 30))
         for _ in 0..<4 where !other.isHittable { app.swipeDown(velocity: .slow) }
         other.tap()
-        let home = app.buttons["Zur Partie"]
+        let home = app.buttons["Zurück zum gespielten Zug"]
         XCTAssertTrue(home.waitForExistence(timeout: 5))
-        for _ in 0..<4 where !home.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !home.isHittable || home.frame.maxY > app.frame.maxY - 300 { app.swipeUp(velocity: .slow) }
         sleep(1)
         shoot("23e-gross-analyse-anderer-zug")
-        XCTAssertLessThan(home.frame.height, 80, "Eine Zeile")
+        XCTAssertLessThan(home.frame.height, 130, "Höchstens zwei Zeilen")
         app.buttons["Züge"].tap()
         XCTAssertTrue(app.buttons["Schließen"].waitForExistence(timeout: 5))
         sleep(1)
@@ -497,6 +512,15 @@ final class ReviewTests: UITestCase {
         for _ in 0..<4 { app.buttons["Nächster Zug"].tap() }
         sleep(3)
         shoot("45-hell-analyse")
+        let other = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bewertung' AND NOT label CONTAINS 'Gespielt'")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 30))
+        other.tap()
+        burst("45d-uebergang")
+        sleep(2)
+        shoot("45e-hell-analyse-anderer-zug")
+        app.buttons["Zurück zum gespielten Zug"].tap()
+        burst("45f-uebergang")
+        sleep(1)
         app.buttons["Züge"].tap()
         sleep(1)
         shoot("45b-hell-analyse-liste")

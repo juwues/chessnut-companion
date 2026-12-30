@@ -83,7 +83,7 @@ Abstände 4, 8, 12, 16 und 24. Nähe zeigt, was zusammengehört: Zwischen zwei G
 
 ## Elevation & Depth
 
-Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl und die Sprechblase des Coachs, dazu das Brett mit seinem Holzrahmen. Was über dem Inhalt schwebt, bekommt `floating(in:)`.
+Flach ist der Normalfall. Tiefe haben nur Hauptaktion, Auswahl, Sprechblase und ein ausprobierter Zug, dazu das Brett mit seinem Holzrahmen. Was über dem Inhalt schwebt, bekommt `floating(in:)`.
 
 ## Shapes
 

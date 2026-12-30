@@ -81,6 +81,9 @@ public final class MoveExplorer {
         return (shared + 1, .line(Array(detour.path[shared...])))
     }
 
+    /// Wohin `returnToGame()` führt, in derselben Zählung.
+    public var returnPly: Int { session.ply }
+
     // MARK: - Bewegen
 
     public func play(_ move: ChessMove) {

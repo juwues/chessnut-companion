@@ -87,6 +87,7 @@ private struct Crowd: HumanMovePredictor {
         #expect(explorer.place.ply == 3 && explorer.place.showing == .line([move("b1c3")]))
         #expect(session.position(at: explorer.place.ply, explorer.place.showing).fen == explorer.position.fen)
         #expect(explorer.playedWinChance == 0)
+        #expect(explorer.returnPly == 3, "Der Versuch steht für den gespielten Zug")
         #expect(explorer.candidates.first?.isShown == true && explorer.candidates.last?.isPlayed == true)
         #expect(explorer.line.moves.map(\.san) == ["Nc3", "Nf6", "e4"] && explorer.line.current == 0)
         // Der Variante folgen: Sie bleibt stehen, nur die Stelle wandert.
@@ -96,6 +97,11 @@ private struct Crowd: HumanMovePredictor {
         explorer.goBack()
         #expect(explorer.line.moves.map(\.san) == ["Nc3", "Nf6", "e4"] && explorer.line.current == 1)
         explorer.goBack()
+        explorer.goBack()
+        #expect(!explorer.isOffGame && session.ply == 3)
+        // Vom gespielten Zug aus weiterprobiert, geht es zu diesem zurück.
+        explorer.play(move("b8c6"))
+        #expect(explorer.isOffGame && explorer.place.ply == 4 && explorer.returnPly == 3)
         explorer.goBack()
         #expect(!explorer.isOffGame && session.ply == 3)
         explorer.goBack()
