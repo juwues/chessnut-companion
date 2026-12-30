@@ -118,12 +118,11 @@ struct ShareGameView: View {
         }
     }
 
-    @ViewBuilder private var sharePicture: some View {
-        if let picture {
-            ShareLink(item: picture.url, preview: SharePreview(film?.title ?? "", image: picture.preview)) { Text("Bild teilen") }
-        } else {
-            Button("Bild teilen") {}.disabled(true)
-        }
+    private var sharePicture: some View {
+        ShareLink(item: picture?.url ?? .temporaryDirectory, preview: SharePreview(film?.title ?? "", image: picture?.preview ?? Image(systemName: "photo"))) { Text("Bild teilen") }
+            .disabled(picture == nil)
+            // Nach dem Umschalten ist das neue Bild gleich da. Der Knopf wird erst blass, wenn es doch dauert, sonst flackerte er jedes Mal.
+            .animation(picture == nil ? .fade.delay(0.5) : .fade, value: picture == nil)
     }
 
     private func tidyUp() {

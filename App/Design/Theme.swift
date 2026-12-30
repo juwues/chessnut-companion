@@ -219,7 +219,8 @@ private struct MainSurface<S: InsettableShape>: ViewModifier {
                         .opacity(isEnabled || progress != nil ? 1 : 0)
                     Color.clear.raised(material, in: shape).opacity(isEnabled ? 1 : 0)
                 }
-                .animation(.fade, value: isEnabled)
+                // Gesperrt wird er sofort wie seine Schrift, sonst stünde sie dunkel auf der noch dunklen Fläche.
+                .animation(isEnabled ? .fade : nil, value: isEnabled)
             }
             .contentShape(shape)
     }
