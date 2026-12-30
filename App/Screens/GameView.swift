@@ -256,7 +256,7 @@ struct GameView: View {
                                               checkedKing: isEarlier ? nil : session.game.checkedKing, lit: looksBack ? [] : model.hub.litSquares, annotation: annotation, keepsPieces: true,
                                               legalMoves: legalMoves,
                                               // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
-                                              onMove: session.isEnded ? nil : { move($0, $1) }),
+                                              onMove: session.isEnded ? nil : { move($0, $1) }, onRefused: explain),
                              isOnTable: isOnTable, maxTableWidth: viewport == .zero ? .infinity : viewport.width * TableBoard.share)
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
@@ -402,7 +402,14 @@ struct GameView: View {
 
     private func move(_ from: Square, _ to: Square) {
         let options = legalMoves(from).filter { $0.to == to }
+        // Sonst stünde der Grund noch da, wenn der richtige Zug schon gespielt ist.
+        notice = nil
         if options.count > 1 { promotions = options } else if let move = options.first { session.play(move) }
+    }
+
+    private func explain(_ from: Square, _ to: Square?) {
+        guard session.phase == .playerToMove, !isEarlier, !looksBack, let refusal = MoveRefusal(from: from, to: to, in: session.game) else { return }
+        notice = .refusal(refusal)
     }
 
     // MARK: - Am echten Brett

@@ -37,6 +37,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 - Fehlende Figuren während eines Zugs sind kein Fehler. Eine Abweichung wird erst nach 1,5 s Ruhe gemeldet.
 - Nach dem Gegnerzug leuchten Start- und Zielfeld (Rochade: König- und Turmfelder), bis er nachgezogen ist. Danach gehen die LEDs aus.
 - Bei Abweichung leuchten genau die falschen Felder.
+- Ein Zugversuch, den die Regeln nicht erlauben (`forbiddenMove`), ist keine gewöhnliche Abweichung: Die App nennt den Grund (P23). Dafür muss das Brett vorher zur Partie gepasst haben, und genau eine Figur dessen, der hier zieht, steht woanders, bei der Rochade König und Turm. Stimmte zwischendurch mehr nicht, wird aufgeräumt, und bis das Brett wieder passt, zählt nichts als Versuch, außer dem Bild einer Rochade, denn das entsteht nicht zufällig. Beim Aufbauen nennt sie nie einen Grund.
 - Wer beim Berichtigen oder Aufbauen eine Figur anhebt, sieht nur noch ihr Feld, und es blinkt, unabhängig von B5. Passen mehrere, ist es das nächste, freie zuerst. Wird die Figur nicht gebraucht, bleibt das Brett 3 s dunkel, und mit Tönen erklingt der tiefe. Es zählt die zuletzt angehobene Figur. Nach dem Absetzen oder 10 s ohne Änderung leuchten wieder alle falschen Felder. Figuren neben dem Brett erkennt es erst beim Absetzen.
 - Fehlt beim Berichtigen nur noch die Figur in der Hand, darf der Nutzer mit ihr auch ziehen. Leuchten legale Zielfelder, gehen die vor.
 - Optional (Einstellung, Standard aus): Beim Anheben einer eigenen Figur leuchten ihre legalen Zielfelder.
@@ -195,9 +196,9 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 **P13 Am echten Brett:** Solange ein Brett verbunden ist, auch während eines Abbruchs, liegt das iPhone daneben.
 
 - Die App zeigt das Brett dann in 3D (`TableGeometry`). Unter „Mehr“ lässt es sich flach zeigen, die Wahl gilt für alle Partien am echten Brett. Ohne Brett ist es zum Ziehen immer flach, in 3D nur einen Moment beim Öffnen der Partie. Ziehen kann man in beiden Ansichten; in 3D gilt ein Tipp auf den Kopf einer Figur ihr und nicht dem Feld dahinter, sofern sie ziehen oder geschlagen werden kann.
-- Was am Brett zu tun ist, steht groß da (`BoardGuide.task`): eine kurze Überschrift mit den Feldern, darunter ein Satz. Ist nichts zu tun, steht dort, wer dran ist, und der letzte Zug. Nach dem Ende steht dort das Ergebnis, und abgeräumte Figuren gelten nicht als Abweichung.
+- Was am Brett zu tun ist, steht groß da (`BoardGuide.task`): eine kurze Überschrift mit den Feldern, darunter ein Satz. Ist nichts zu tun, steht dort, wer dran ist, und der letzte Zug. Nach dem Ende steht dort das Ergebnis, und abgeräumte Figuren gelten nicht als Abweichung. Geht ein Zug nicht, steht dort erst der Grund (P23).
 
-**P17 Ansagen** (`ReadAloud`: nichts, nur Coach, nur Züge oder beides; Standard nichts, in den Einstellungen und in der Partie umschaltbar, mit und ohne Brett): der Zug des Gegners mit Startfeld und alles, was der Coach sagt, auch Tipps, in der Reihenfolge, in der es erscheint (`Narrator`). Eigene Züge und Züge zu zweit nicht. In der Partie steht nur zur Wahl, was es dort gibt (`GameSession.readable`). Schließt man den Coach, verstummt er; ein Zug wird zu Ende gesagt. Es spricht die Stimme von iOS auf dem Gerät, auch bei stummgeschaltetem iPhone, und Musik wird so lange leiser.
+**P17 Ansagen** (`ReadAloud`: nichts, nur Coach, nur Züge oder beides; Standard nichts, in den Einstellungen und in der Partie umschaltbar, mit und ohne Brett): der Zug des Gegners mit Startfeld und alles, was der Coach sagt, auch Tipps, in der Reihenfolge, in der es erscheint (`Narrator`). Eigene Züge und Züge zu zweit nicht, wohl aber der Grund, wenn am Brett ein Zug nicht geht (P23). In der Partie steht nur zur Wahl, was es dort gibt (`GameSession.readable`). Schließt man den Coach, verstummt er; ein Zug wird zu Ende gesagt. Es spricht die Stimme von iOS auf dem Gerät, auch bei stummgeschaltetem iPhone, und Musik wird so lange leiser.
 
 **P20 Partie teilen** (`MoveReel`, `GameFilm`): Jede beendete Partie mit mindestens einem Zug lässt sich als kurzer Film ansehen und als Video teilen (MP4, 1080 × 1350, 30 Bilder je Sekunde). Er entsteht ganz auf dem Gerät. Das Schlussbild gibt es auch als eigenes Bild (JPEG, gleiche Größe). Es ist vor dem Video fertig, wird bis dahin gezeigt und bleibt, wenn das Video nicht gelingt.
 
@@ -221,6 +222,14 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 - In der Besprechung und der vollständigen Analyse klingt, was der Nutzer selbst zieht. Blättern, Zurücknehmen und Fortsetzen sind still, ebenso Fehlversuche, Schach, Niederlage und Remis.
 - Die Melodie wartet, bis die Figur steht, eine geschlagene liegt und ein angesagter Satz zu Ende ist. Im Hintergrund klingt nichts, und nichts wird nachgeholt. Nur der Live-Coach und ein Sieg am Brett melden sich dort mit ihrem Klang über die Live-Aktivität (P19).
 - Die Dateien erzeugt `scripts/sounds.py`.
+
+**P23 Warum ein Zug nicht geht** (`ChessGame.objection(to:)`, Sätze in `MoveRefusal`): erst der Grund, dann, was zu tun ist.
+
+- Der König stünde im Schach: Er zieht auf ein bedrohtes Feld, er steht schon darin, oder die Figur schützt ihn. Genannt wird immer die Figur, die ihn angreift. Von Matt ist keine Rede, denn es ist keins.
+- Die Rochade geht nicht: im Schach, schon gezogen, etwas steht dazwischen, oder ein Feld auf dem Weg ist bedroht.
+- Die Figur zieht nicht so (ein Satz, wie sie zieht), der Weg ist versperrt, oder die andere Seite ist am Zug.
+- Am echten Brett (B3) steht das in der Überschrift, auf der großen Uhr, in der Live-Aktivität und in der Übung (C15). Hebt man die Figur wieder an, zeigt die Aufstellhilfe ihr Feld. Gegen Computer und online wird es angesagt, wenn Züge angesagt werden, und zu Ende gesprochen.
+- Auf dem Bildschirm steht es als kurzer Hinweis, auch in Übung und Analyse, aber nur, wenn es um den König geht. Wie eine Figur zieht, zeigen dort die Zielpunkte. Es genügt, eine Figur anzutippen, die deshalb festhängt.
 
 ## 8. Oberfläche
 

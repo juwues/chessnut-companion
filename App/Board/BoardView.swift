@@ -58,6 +58,8 @@ struct BoardView: View {
     /// Legale Züge ab einem Feld. Leer heißt: hier darf nichts bewegt werden.
     var legalMoves: (Square) -> [ChessMove] = { _ in [] }
     var onMove: ((Square, Square) -> Void)?
+    /// Jemand wollte eine Figur auf ein Feld ziehen, das ihr verwehrt ist, oder hat eine angefasst, die gar nicht ziehen darf.
+    var onRefused: (Square, Square?) -> Void = { _, _ in }
     /// Die Figuren stehen nach einem Wechsel der Stellung auf ihren Plätzen.
     var onSettled: () -> Void = {}
 
@@ -249,6 +251,10 @@ struct BoardView: View {
                 if let drag {
                     hold(nil, cell)
                     if let target = square(at: value.location, cell), target != drag.from { finish(drag.from, target) }
+                } else if let from = touchedSquare(at: value.startLocation, cell), let field = square(at: value.location, cell), from != field,
+                          hypot(value.translation.width, value.translation.height) > 6, placement[from] != nil, legalMoves(from).isEmpty {
+                    // Eine Figur, die festhängt, lässt sich nicht mitnehmen. Gemeint war trotzdem der Zug.
+                    onRefused(from, field)
                 } else if let target = touchedSquare(at: value.location, cell) {
                     tap(target)
                 }
@@ -271,12 +277,14 @@ struct BoardView: View {
         if let from = selected, from != square, legalMoves(from).contains(where: { $0.to == square }) {
             finish(from, square)
         } else {
+            if let from = selected, from != square { onRefused(from, square) }
+            if placement[square] != nil, legalMoves(square).isEmpty { onRefused(square, nil) }
             selected = selected == square || legalMoves(square).isEmpty ? nil : square
         }
     }
 
     private func finish(_ from: Square, _ to: Square) {
-        guard legalMoves(from).contains(where: { $0.to == to }) else { return }
+        guard legalMoves(from).contains(where: { $0.to == to }) else { return onRefused(from, to) }
         selected = nil
         onMove?(from, to)
     }

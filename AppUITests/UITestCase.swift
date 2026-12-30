@@ -160,6 +160,12 @@ class UITestCase: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Willkommen bei .+")).firstMatch
     }
 
+    /// Jess oben auf der Seite „Coach Jess“. Die Figur ist Zierde und deshalb nur über ihren Platz links neben der Begrüßung zu treffen.
+    func tapJess(_ app: XCUIApplication) {
+        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"].frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: greeting.minX - 66, dy: greeting.midY)).tap()
+    }
+
     func openSettingsPage(_ app: XCUIApplication, _ title: String) {
         // Beim Brett steht der Status mit in der Zeile.
         let row = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, "\(title), ")).firstMatch

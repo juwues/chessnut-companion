@@ -67,6 +67,24 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Auf der eigenen Seite regt sich Jess erst von selbst, dann kommt jede Überraschung einmal.
+    func testLivelyJess() throws {
+        let app = launch("-hell")
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Coach Jess")
+        sleep(28)
+        for _ in 0..<4 {
+            tapJess(app)
+            sleep(8)
+        }
+        // Mitten in einer Regung oder Überraschung: Ein zweiter Tipp stört nicht.
+        tapJess(app)
+        sleep(1)
+        tapJess(app)
+        sleep(7)
+    }
+
     /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, sagt etwas zum neuen Zug, Brett hin und zurück drehen, aufgeben, Revanche.
     func testGameMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")
