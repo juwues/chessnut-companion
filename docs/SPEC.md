@@ -101,7 +101,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 Eine Frage steht nur da, wenn ihre Antwort etwas Neues sagt; Sätze, die schon dastehen, fallen aus der Antwort heraus. Jede Antwort bringt die Stellung mit, von der sie handelt.
 **C17 Danach** (`CoachRemark`): Nur wer die Meldung geöffnet hat, hört noch einmal vom Coach, höchstens zweimal und ohne dass die Partie wartet. Beides verschwindet mit dem nächsten eigenen Zug.
-- Reaktion: Nimmt der Spieler zurück und spielt gut, bestätigt der Coach den Zug mit Grund. Ein anderer guter Zug gilt als gut, nicht als zweite Wahl. Ein neuer Fehler ist eine neue Meldung (C7).
+- Reaktion: Nimmt der Spieler zurück und spielt gut, bestätigt der Coach den Zug mit Grund. Der nimmt auf, worum es in der Meldung ging (`Stake`): die Figur, die verloren gegangen wäre, das Matt, die ausgelassene Chance oder die Deckung, zu der er geraten hat. Er nennt es nur, wenn die Variante es belegt. Was auch der erste Zug schon geschafft hätte, ist allein kein Lob, höchstens ein „nicht nur …, sondern auch …“. Ein anderer guter Zug gilt als gut, nicht als zweite Wahl. Ein neuer Fehler ist eine neue Meldung (C7).
 - Abrundung nach dem Gegenzug: warum der Gegner nicht zurückgeschlagen hat, ob die Gefahr noch besteht, wenn der Spieler dabei geblieben ist, oder was jetzt zählt, ohne den Zug zu verraten. Hat der Coach nichts Belegbares, schweigt er.
 - Ein Tipp dazwischen beendet das Gespräch.
 
