@@ -22,7 +22,11 @@ struct CoachPanel: View {
                 .geometryGroup()
                 .transition(.rearranged)
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
-                if talk.isOpen { answers(talk).padding(.top, 8).id(talk.next).transition(.rearranged) }
+                if talk.isOpen { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions)).transition(.rearranged) }
+            } else if let remark = session.remark {
+                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) { paragraphs(remark.messages, name: "bemerkung") }
+                    .geometryGroup()
+                    .transition(.rearranged)
             } else if session.hintFailed {
                 Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
             } else if let reminder {
@@ -34,15 +38,22 @@ struct CoachPanel: View {
         // Erst danach, damit die Überschrift nicht mitten im Gespräch verschwindet.
         .onChange(of: session.talk == nil) { _, isOver in if isOver, introducesJess { model.settings.knowsJess = true } }
         .onChange(of: session.talk?.teaser) { _, teaser in
-            // Wird vorgelesen, hört man es schon.
-            if let teaser, !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Jess: \(teaser)").post() }
+            if let teaser { announce(teaser) }
         }
+        .onChange(of: session.remark?.messages) { _, messages in if let new = messages?.last { announce(new.text) } }
     }
+
+    private func announce(_ text: String) {
+        // Wird vorgelesen, hört man es schon.
+        if !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Jess: \(text)").post() }
+    }
+
+    /// Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
+    private func reader(_ side: Side) -> String? { session.isTwoPlayer ? "Für \(session.name(of: side))" : nil }
 
     private func title(_ talk: CoachTalk) -> String? {
         if introducesJess { return "Ich bin Jess, dein Coach" }
-        // Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
-        let reader = session.isTwoPlayer ? "Für \(session.name(of: talk.side))" : nil
+        let reader = reader(talk.side)
         let left = talk.kind == .mistake ? session.messagesLeft(for: talk.side).map(HelpText.messagesAfterThis) : nil
         guard let reader, let left else { return reader ?? left.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
         return "\(reader), \(left)"
@@ -88,26 +99,44 @@ struct CoachPanel: View {
     }
 
     @ViewBuilder private func conversation(_ talk: CoachTalk) -> some View {
-        ForEach(Array(talk.messages.enumerated()), id: \.offset) { index, message in
-            CoachParagraphs(message.text)
-                .foregroundStyle(index == talk.messages.count - 1 ? Color.ink : Color.inkMuted)
-                .accessibilityIdentifier("coach-nachricht-\(index + 1)")
-                .transition(.rearranged)
-        }
+        paragraphs(talk.messages, name: "nachricht")
         if let outage = talk.outage {
             Text(outage.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
         }
         if talk.isWaiting { TypingIndicator().transition(.rearranged) }
     }
 
-    /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs.
+    /// Was schon gesagt ist, wird leiser.
+    private func paragraphs(_ messages: [CoachMessage], name: String) -> some View {
+        ForEach(Array(messages.enumerated()), id: \.offset) { index, message in
+            CoachParagraphs(message.text)
+                .foregroundStyle(index == messages.count - 1 ? Color.ink : Color.inkMuted)
+                .accessibilityIdentifier("coach-\(name)-\(index + 1)")
+                .id(Self.place(ofMessage: index))
+                .transition(.rearranged)
+        }
+    }
+
+    /// Dorthin rollt die Partie, wenn das ganze Gespräch nicht auf den Bildschirm passt.
+    static func place(ofMessage index: Int) -> String { "coach-\(index)" }
+
+    /// Womit das Gespräch weitergehen kann.
+    private struct Choice: Hashable {
+        var next: CoachTalk.NextStep?
+        var questions: [CoachTalk.Question]
+    }
+
+    /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs: erst was er fragen, dann was er tun kann.
     private func answers(_ talk: CoachTalk) -> some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if !talk.questions.isEmpty { SuggestedQuestions(questions: talk.questions) { question in SuggestionPill(text: question.text) { session.ask(question.kind) } } }
+            buttons(talk)
+        }
+    }
+
+    private func buttons(_ talk: CoachTalk) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) { actions(talk); more(talk) }
-            VStack(alignment: .trailing, spacing: 4) {
-                more(talk)
-                HStack(spacing: 8) { actions(talk) }
-            }
             VStack(alignment: .trailing, spacing: 4) { more(talk); actions(talk) }
         }
         .onUserSide()
@@ -117,7 +146,7 @@ struct CoachPanel: View {
         if let next = talk.next {
             Button(title(next)) { session.showNext() }
                 .buttonStyle(.compact)
-                .disabled(talk.kind == .hint && talk.isWaiting)
+                .disabled(talk.isWaiting)
         }
     }
 
@@ -137,7 +166,6 @@ struct CoachPanel: View {
         switch step {
         case .idea: "Mehr verraten"
         case .solution: "Zug zeigen"
-        case .better: "Was wäre besser?"
         }
     }
 }

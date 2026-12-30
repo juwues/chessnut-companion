@@ -175,6 +175,14 @@ enum Purpose {
         }
     }
 
+    /// Der andere Zug vermeidet nur, was der gespielte kostet.
+    static func isSafety(_ kind: Kind) -> Bool {
+        switch kind {
+        case .preventsMate, .keeps, .rescues, .guards: true
+        default: false
+        }
+    }
+
     private static func isPassed(_ square: Square, _ side: Side, _ board: Placement) -> Bool {
         (side == .white ? square.rank >= 4 : square.rank <= 3) && Attacks.isPassed(square, side, in: board)
     }

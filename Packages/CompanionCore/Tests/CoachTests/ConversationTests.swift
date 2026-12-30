@@ -55,11 +55,15 @@ private let backRank = "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - - 0 1"
     }
 
     @Test func noQuestionLeadsBack() {
-        var seen: Set<TalkQuestion> = [], open = TalkQuestion.following(nil)
-        while let question = open.first {
-            #expect(seen.insert(question).inserted)
-            open = TalkQuestion.following(question)
+        var seen: Set<TalkQuestion> = []
+        func follow(_ path: [TalkQuestion]) {
+            for question in TalkQuestion.following(path.last) {
+                #expect(!path.contains(question))
+                seen.insert(question)
+                if path.count < 5 { follow(path + [question]) }
+            }
         }
+        follow([])
         #expect(seen.count == 4)
     }
 }

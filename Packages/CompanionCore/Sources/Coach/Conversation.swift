@@ -15,7 +15,7 @@ public enum TalkQuestion: String, Codable, Hashable, Sendable, CaseIterable {
     /// Was sich nach der letzten Frage anbietet, das Naheliegende zuerst. Zurück zu früheren Fragen führt kein Weg.
     public static func following(_ last: TalkQuestion?) -> [TalkQuestion] {
         switch last {
-        case nil: [.refutation, .better]
+        case nil: [.better, .refutation]
         case .refutation: [.better]
         case .better: [.objection, .continuation]
         case .objection: [.continuation]
@@ -127,4 +127,6 @@ public struct TalkMemory: Sendable {
     public init(_ situation: TalkSituation, asked: [TalkQuestion] = [], said: [String] = [], retry: MoveFacts? = nil) {
         self.situation = situation; self.asked = asked; self.said = said; self.retry = retry
     }
+
+    public func isFoundAlone(_ move: ChessMove) -> Bool { move == situation.facts.best.first && !asked.contains(.better) }
 }

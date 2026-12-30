@@ -161,6 +161,8 @@ extension LocalCoach {
         if reasons.isEmpty, let cover = cover(facts, best) { reasons.append(cover) }
         if reasons.isEmpty, let answer = [plausible(study.retry, cause, facts, best), next].compactMap({ $0 }).lazy.compactMap({ answerText($0, best, facts) }).first { reasons.append(answer) }
         if reasons.isEmpty { reasons = advantages.filter { $0 != .check }.prefix(1).map { Purpose.missed($0, voice, variant: variant) } }
+        // Dass nichts verloren geht, folgt schon aus der Ursache, sagt aber mehr als eine Zahl.
+        if reasons.isEmpty, let safe = Purpose.advantages(facts, voice).first(where: Purpose.isSafety) { reasons = [Purpose.missed(safe, voice, variant: variant)] }
         // „Damit … Damit …“ klingt nach Aufzählung.
         if reasons.count > 1, reasons[0].hasPrefix("Damit") || reasons[0].hasPrefix("Dort") || reasons[0].hasPrefix("So "), reasons[1].hasPrefix("Damit ") {
             reasons[1] = "Außerdem" + reasons[1].dropFirst("Damit".count)

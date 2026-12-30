@@ -9,8 +9,8 @@ public struct CoachTalk: Equatable, Sendable {
         case mistake
     }
 
-    /// Was der Spieler als Nächstes aufklappen kann.
-    public enum NextStep: Equatable, Sendable { case idea, solution, better }
+    /// Die nächste Stufe eines Tipps.
+    public enum NextStep: Hashable, Sendable { case idea, solution }
 
     /// Eine Frage, die der Spieler antippen kann.
     public struct Question: Hashable, Sendable {
@@ -48,8 +48,7 @@ public struct CoachTalk: Equatable, Sendable {
     var upcoming: [CoachMessage] = []
 
     public var next: NextStep? {
-        if kind == .mistake { return questions.contains { $0.kind == .better } ? .better : nil }
-        guard !upcoming.isEmpty, isOpen, !turns.isEmpty else { return nil }
+        guard kind == .hint, !upcoming.isEmpty, isOpen, !turns.isEmpty else { return nil }
         return upcoming.count > 1 ? .idea : .solution
     }
 
@@ -70,4 +69,6 @@ public struct CoachTalk: Equatable, Sendable {
 public struct CoachRemark: Equatable, Sendable {
     public let side: Side
     public internal(set) var messages: [CoachMessage]
+    /// Den besten Zug hat der Spieler ohne Hilfe gefunden.
+    public let isPraise: Bool
 }

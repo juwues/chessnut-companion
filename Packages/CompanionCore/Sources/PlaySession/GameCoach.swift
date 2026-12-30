@@ -132,10 +132,9 @@ final class GameCoach {
         if let doubt, let talk, talk.kind == .hint, talk.upcoming.isEmpty { self.talk?.questions = [doubt.question] }
     }
 
-    /// Klappt die nächste, meist schon vorgeladene Nachricht auf.
+    /// Klappt die nächste, meist schon vorgeladene Stufe des Tipps auf.
     func showNext() {
         guard let talk, talk.next != nil else { return }
-        guard talk.kind == .hint else { return ask(.better) }
         guard isRefining else { return reveal() }
         guard !talk.isWaiting else { return }
         self.talk?.isWaiting = true
@@ -334,7 +333,7 @@ final class GameCoach {
         }
         conversation?.stage = .reacted
         conversation?.memory.said.append(message.text)
-        remark = CoachRemark(side: facts.side, messages: [message])
+        remark = CoachRemark(side: facts.side, messages: [message], isPraise: memory.isFoundAlone(facts.move))
     }
 
     /// Der Gegner hat geantwortet, der Spieler ist wieder am Zug.
@@ -353,7 +352,7 @@ final class GameCoach {
             var threat: PositionEvaluation?
             if memory.retry == nil, let turned = LocalCoach.flipped(game) { threat = await self?.evaluation(of: turned) }
             guard !Task.isCancelled, let self, let message = LocalCoach.conclusion(memory, in: game, evaluation: now, threat: threat) else { return }
-            remark = CoachRemark(side: memory.situation.facts.side, messages: (remark?.messages ?? []) + [message])
+            remark = CoachRemark(side: memory.situation.facts.side, messages: (remark?.messages ?? []) + [message], isPraise: remark?.isPraise ?? false)
         }
     }
 

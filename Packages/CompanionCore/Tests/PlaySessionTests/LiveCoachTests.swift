@@ -127,11 +127,11 @@ extension GameSession {
 
         await session.openAndRead()
         #expect(session.talk?.messages.map(\.text) == ["Deine Dame steht dort ungedeckt. Dein Gegner kann sie mit dem Läufer schlagen."])
-        #expect(session.talk?.next == .better)
+        #expect(session.talk?.questions.map(\.kind) == [.better])
         #expect(session.coachBoard?.placement == session.game.placement)
-        session.showNext()
+        session.ask(.better)
         #expect(session.talk?.messages.count == 2)
-        #expect(session.talk?.next == nil)
+        #expect(session.talk?.questions.contains { $0.kind == .better } == false)
         // Der bessere Zug wird in der Stellung davor gezeigt.
         #expect(session.coachBoard?.placement[Square("d1")!] == Piece(.white, .queen))
 
@@ -282,7 +282,7 @@ extension GameSession {
         #expect(second.talk?.messages.first?.text != "Erklärung von Claude")
         await eventually { second.talk?.messages.last?.text == "Erklärung von Claude" }
         #expect(second.talk?.isWaiting == false)
-        #expect(second.talk?.next == .better)
+        #expect(second.talk?.questions.first?.kind == .better)
         #expect(await unclear.calls == 1)
     }
 }

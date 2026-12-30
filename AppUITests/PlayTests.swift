@@ -120,6 +120,49 @@ final class PlayTests: UITestCase {
         waitForStatus(app, "Dein Zug")
         waitForPiece(app, "d1", "weiße Dame")
         XCTAssertFalse(app.descendants(matching: .any)["coach-nachricht-1"].exists)
+        // Zum neuen Zug sagt Jess noch etwas, ohne dass die Partie darauf wartet.
+        tapSquare(app, "e4")
+        tapSquare(app, "d5")
+        let remark = app.descendants(matching: .any)["coach-bemerkung-1"]
+        XCTAssertTrue(remark.waitForExistence(timeout: 30))
+        shoot("24b-live-coach-bemerkung")
+        waitForStatus(app, "Dein Zug")
+        // Zum Gegenzug kommt womöglich ein zweiter Satz.
+        sleep(4)
+        XCTAssertTrue(remark.exists, "Sie bleibt bis zum nächsten eigenen Zug")
+        XCTAssertLessThanOrEqual(remark.frame.maxY, button(app, "Tipp").frame.minY)
+        shoot("24c-live-coach-bemerkung-danach")
+        play(app, "b1", "c3", "weißer Springer")
+        XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
+    }
+
+    /// Der beste Zug sieht nach Figurenverlust aus: Der Springer schlägt auf e5, wo ihn der Bauer nehmen kann. Nach dem Tipp darf man daran zweifeln.
+    func testHintAnswersTheDoubt() throws {
+        for (name, arguments) in [("dunkel", []), ("hell-gross", ["-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] {
+            let app = launch(["-partie", "e2e4,e7e5,g1f3,d7d6,f1c4,c8g4,b1c3,g7g6"] + arguments)
+            let resume = button(app, "Weiterspielen")
+            XCTAssertTrue(resume.waitForExistence(timeout: 20))
+            resume.tap()
+            waitForStatus(app, "Dein Zug")
+            button(app, "Tipp").tap()
+            for step in ["Mehr verraten", "Zug zeigen"] {
+                let next = button(app, step)
+                XCTAssertTrue(next.waitForExistence(timeout: 30))
+                reveal(next, in: app, above: button(app, "Tipp"), velocity: .slow)
+                next.tap()
+            }
+            let doubt = button(app, "Und wenn er zurückschlägt?"), answer = app.descendants(matching: .any)["coach-nachricht-4"]
+            XCTAssertTrue(doubt.waitForExistence(timeout: 30))
+            sleep(1)
+            shoot("26-\(name)-tipp-einwand")
+            reveal(doubt, in: app, above: button(app, "Tipp"), velocity: .slow)
+            doubt.tap()
+            XCTAssertTrue(answer.waitForExistence(timeout: 5))
+            XCTAssertTrue(answer.label.contains("schlägst du mit der Dame den Läufer"), answer.label)
+            sleep(1)
+            shoot("26-\(name)-tipp-einwand-antwort")
+            app.terminate()
+        }
     }
 
     /// Spricht der Coach länger, läuft sein Text unter den Werkzeugen durch, ohne sie unlesbar zu machen. Zum Ansehen, dunkel und hell.
