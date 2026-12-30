@@ -203,6 +203,44 @@ private struct Crowd: HumanMovePredictor {
         #expect(explorer.isOffGame && explorer.position.isOver && explorer.score == .mate(-1) && explorer.line.moves.count == 1)
     }
 
+    @Test func arrowsStopAtOwnMovesAndTheEnd() async throws {
+        // Weiß: Das Matt des Gegners ist die Schlussstellung und gehört dazu.
+        let (explorer, session) = try await explorer(at: 0)
+        #expect(session.steps(through: MoveFilter()) == [0, 2, 3])
+        session.tour.selection = session.steps(through: MoveFilter())
+        session.tour.includesStart = true
+        #expect(!explorer.canStepBack && explorer.canAdvance)
+        var plies: [Int] = []
+        while explorer.canAdvance, plies.count < 9 { explorer.advance(); plies.append(session.ply) }
+        #expect(plies == [1, 3, 4])
+        // Ein Gegnerzug aus der Liste: weiter und zurück geht es zum eigenen daneben.
+        session.tour.show(ply: 2)
+        explorer.advance()
+        #expect(session.ply == 3)
+        session.tour.show(ply: 2)
+        explorer.stepBack()
+        #expect(session.ply == 1)
+        explorer.stepBack()
+        #expect(session.ply == 0 && !explorer.canStepBack)
+        // „Nur meine Züge“ ändert daran nichts, eine Art lässt auch das Ende weg.
+        #expect(session.steps(through: MoveFilter(.all, ownOnly: true)) == [0, 2, 3])
+        let errors = session.steps(through: MoveFilter(.errors))
+        #expect(errors == session.plies(matching: MoveFilter(.errors, ownOnly: true)) && !errors.contains(3))
+        // Der eigene Zug beendete die Partie: nichts doppelt.
+        let (_, black) = try await self.explorer(side: .black, at: 0)
+        #expect(black.steps(through: MoveFilter()) == [1, 3])
+    }
+
+    @Test func arrowsStopAtEveryMoveForTwo() async throws {
+        let game = try ChessGame(moves: ["f2f3", "e7e5", "g2g4", "d8h4"].map(move))
+        let reviewer = GameReviewer(analyzer: analyzer, predictor: Crowd())
+        var record = GameRecord(opponent: nil, playerSide: .white, moves: game.moves.map(\.move), outcome: .win(.black, .checkmate))
+        record.review = try await reviewer.review(game, playerElo: 1200) { _ in }
+        let session = try ReviewSession(record: record, reviewer: reviewer, coach: nil)
+        #expect(session.steps(through: MoveFilter()) == [0, 1, 2, 3])
+        #expect(session.steps(through: MoveFilter(.all, ownOnly: true)) == [0, 2])
+    }
+
     @Test func scoreTexts() {
         #expect([Score.centipawns(134), .centipawns(-4), .centipawns(-60), .centipawns(1005), .mate(3), .mate(-2)].map(\.text) == ["+1,3", "0,0", "−0,6", "+10,1", "+M3", "−M2"])
         #expect(Score.mate(-2).spokenText(for: "dich") == "Matt in 2 gegen dich")

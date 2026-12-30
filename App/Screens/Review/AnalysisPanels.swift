@@ -21,7 +21,7 @@ extension MoveFilter.Kind {
         case .all: ("Zug", "Züge")
         case .highlights: ("Highlight", "Highlights")
         case .errors: ("Fehler", "Fehler")
-        case .strengths: ("Starker Zug", "starke Züge")
+        case .strengths: ("starker Zug", "starke Züge")
         }
     }
 
@@ -44,7 +44,7 @@ extension MoveFilter.Kind {
     }
 }
 
-/// Welche Züge Liste, Verlauf und Pfeile zeigen. Was in dieser Partie nicht vorkommt, ist gesperrt.
+/// Welche Züge Liste und Verlauf zeigen, und bei welchen davon die Pfeile halten. Was in dieser Partie nicht vorkommt, ist gesperrt.
 struct FilterMenu: View {
     var session: ReviewSession
     @Binding var filter: MoveFilter

@@ -57,7 +57,7 @@ struct AnalysisView: View {
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { open(panel == .moves ? nil : .moves) } label: {
                     // Von sich aus zeigte die Kopfleiste nur das Symbol.
                     HStack(spacing: 6) {
@@ -67,8 +67,10 @@ struct AnalysisView: View {
                     .padding(.horizontal, 6)
                 }
                 .tint(Color.ink)
-                FilterMenu(session: session, filter: $filter)
             }
+            // Auf einer gemeinsamen Fläche läsen sich Text und Symbol wie ein einziger Knopf.
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) { FilterMenu(session: session, filter: $filter) }
         }
         .onAppear {
             // Wer aus einer hier begonnenen Partie zurückkommt, ist noch an derselben Stelle.
@@ -76,9 +78,9 @@ struct AnalysisView: View {
             hasStarted = true
             // Beide Wege teilen sich den Rundgang, jeder beginnt vorn.
             session.tour.restart()
-            session.tour.selection = nil
+            aimArrows()
         }
-        .onChange(of: filter) { _, filter in session.tour.selection = filter.isActive ? session.plies(matching: filter) : nil }
+        .onChange(of: filter) { aimArrows() }
         .sensoryFeedback(.selection, trigger: explorer.path)
         .task(id: explorer.path) { await explorer.look() }
         .task {
@@ -98,6 +100,12 @@ struct AnalysisView: View {
             .boardFrame()
     }
 
+    /// Die Pfeile führen durch die eigenen Züge. Die Grundstellung gehört dazu, solange der Filter keine Art auswählt.
+    private func aimArrows() {
+        session.tour.selection = session.steps(through: filter)
+        session.tour.includesStart = filter.kind == .all
+    }
+
     // MARK: - Darunter
 
     private var details: some View {
@@ -105,9 +113,9 @@ struct AnalysisView: View {
             status
             if let review = session.record.review {
                 HStack(spacing: 8) {
-                    arrow("chevron.left", explorer.isOffGame ? "Vorheriger Zug" : filter.kind.previous, isEnabled: explorer.canStepBack) { explorer.stepBack() }
+                    arrow("chevron.left", explorer.isOffGame ? "Vorheriger Zug" : filter.kind.previous, isPossible: explorer.canStepBack) { explorer.stepBack() }
                     WinGraph(review: review, marks: marks(review), player: session.side, title: chanceTitle, ply: session.ply, select: browse).frame(height: 52)
-                    arrow("chevron.right", explorer.isOffGame ? "Nächster Zug" : filter.kind.next, isEnabled: explorer.canAdvance) { explorer.advance() }
+                    arrow("chevron.right", explorer.isOffGame ? "Nächster Zug" : filter.kind.next, isPossible: explorer.canAdvance) { explorer.advance() }
                 }
                 .padding(.top, 4)
             }
@@ -154,21 +162,30 @@ struct AnalysisView: View {
     private var place: String {
         if explorer.isOffGame { return "Ausprobiert" }
         let moves = session.game.moves, ply = session.ply
-        guard filter.isActive else { return ply == 0 ? "Vor dem ersten Zug" : "Zug \(moves[ply - 1].number) von \(moves.last?.number ?? 0)" }
-        let plies = session.plies(matching: filter), noun = filter.kind.noun
-        guard let index = plies.firstIndex(of: ply - 1) else { return plies.count == 1 ? "1 \(noun.one)" : "\(plies.count) \(noun.many)" }
-        return "\(noun.one) \(index + 1) von \(plies.count)"
+        guard filter.kind != .all else { return ply == 0 ? "Vor dem ersten Zug" : "Zug \(moves[ply - 1].number) von \(moves.last?.number ?? 0)" }
+        let steps = session.steps(through: filter), noun = filter.kind.noun
+        // Zeigt die Liste auch welche des Gegners, zählt sie mehr als die Pfeile. Dann steht dabei, um wessen es geht.
+        let isOwn = steps != session.plies(matching: filter)
+        if let index = steps.firstIndex(of: ply - 1) {
+            let title = isOwn ? "Dein \(noun.one)" : noun.one.prefix(1).uppercased() + noun.one.dropFirst()
+            return "\(title) \(index + 1) von \(steps.count)"
+        }
+        let count = steps.isEmpty ? "Kein \(noun.one)" : steps.count == 1 ? "1 \(noun.one)" : "\(steps.count) \(noun.many)"
+        return isOwn ? "\(count) von dir" : count
     }
 
-    private func arrow(_ symbol: String, _ label: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
+    /// Wohin es nicht weitergeht, dorthin zeigt auch kein Pfeil. Sein Platz bleibt frei, damit der Verlauf nicht breiter wird.
+    private func arrow(_ symbol: String, _ label: String, isPossible: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle, isEnabled: isEnabled)
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
         }
         .buttonStyle(PressStyle())
         // Gedrückt gehalten geht es weiter, wie bei den Pfeiltasten einer Tastatur.
         .buttonRepeatBehavior(.enabled)
-        .disabled(!isEnabled)
         .accessibilityLabel(label)
+        .disabled(!isPossible)
+        .opacity(isPossible ? 1 : 0)
+        .accessibilityHidden(!isPossible)
     }
 
     /// Stellen, die sich lohnen: die Highlights und jeder weitere Fehler des Nutzers. Wer filtert, sieht genau das Gefilterte.
@@ -226,7 +243,7 @@ struct AnalysisView: View {
     }
 
     private var note: some View {
-        Text(session.shownNote ?? "Der Pfeil rechts zeigt den ersten Zug. Tipp in den Verlauf, um an eine Stelle zu springen.")
+        Text(session.shownNote ?? "Der Pfeil rechts zeigt \(session.record.isTwoPlayer ? "den" : "deinen") ersten Zug. Tipp in den Verlauf, um an eine Stelle zu springen.")
             .font(.subheadline)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             .minimumScaleFactor(0.8)

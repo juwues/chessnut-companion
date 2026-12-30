@@ -10,9 +10,11 @@ public struct ReviewTour: Hashable, Sendable {
     public let moveCount: Int
     /// Halbzüge der Highlights, aufsteigend.
     public let highlights: [Int]
-    /// Halbzüge, an denen der Weg hält. `nil` heißt an jedem. Der Weg beginnt dann beim ersten davon, davor gibt es nichts.
+    /// Halbzüge, an denen der Weg hält. `nil` heißt an jedem. Der Weg beginnt dann beim ersten davon, davor gibt es nichts, außer mit `includesStart`.
     /// Umschalten lässt die gezeigte Stellung stehen, nur der nächste Schritt ändert sich.
     public var selection: [Int]? { didSet { selection = selection.map(inGame) } }
+    /// Mit Auswahl: Vor dem ersten ausgewählten Halbzug kommt noch die Ausgangsstellung.
+    public var includesStart = false
     public private(set) var stop: Stop = .start
 
     public init(moveCount: Int, highlights: [Int], selection: [Int]? = nil) {
@@ -39,7 +41,7 @@ public struct ReviewTour: Hashable, Sendable {
     }
 
     public var previous: Stop? {
-        let first: Stop? = selection == nil ? .start : nil
+        let first: Stop? = selection == nil || includesStart ? .start : nil
         return switch stop {
         case .start: nil
         case .move(let index): stops.last { $0 < index }.map(Stop.move) ?? first
@@ -62,6 +64,7 @@ public struct ReviewTour: Hashable, Sendable {
     public mutating func restartAtHighlight() {
         restart()
         selection = highlights
+        includesStart = false
         advance()
     }
 
