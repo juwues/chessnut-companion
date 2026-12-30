@@ -32,8 +32,8 @@ struct ReviewOverviewView: View {
                                     ownName: record.name(of: first), otherName: record.name(of: first.opposite),
                                     usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
                     // Jeder Weg steht bei dem, was er vertieft: das Gespräch beim Coach, die Analyse bei den Zahlen.
-                    if session.state == .done {
-                        analysisLink.transition(.page)
+                    if session.state == .done, agenda != nil {
+                        analysisLink.buttonStyle(.secondary).transition(.page)
                     }
                     GameDetails(record: record)
                 }
@@ -60,11 +60,7 @@ struct ReviewOverviewView: View {
     /// Was der Coach besprechen würde. `nil`, wenn ihm kein Zug aufgefallen ist: Dann bietet er auch kein Gespräch an.
     private var agenda: String? { LocalCoach.agenda(session.highlights, errors: record.review?.stats(for: side).errors ?? 0) }
 
-    /// Ohne Gespräch ist sie die Hauptaktion.
-    @ViewBuilder private var analysisLink: some View {
-        let link = NavigationLink("Vollständige Analyse", value: Route.analysis(record.id))
-        if agenda == nil { link.buttonStyle(.primary) } else { link.buttonStyle(.secondary) }
-    }
+    private var analysisLink: some View { NavigationLink("Vollständige Analyse", value: Route.analysis(record.id)) }
 
     /// Steht vom ersten Moment an da, auch solange der Coach noch rechnet.
     private var header: some View {
@@ -134,6 +130,9 @@ struct ReviewOverviewView: View {
                                 // VoiceOver liest den Satz schon beim Knopf.
                                 .accessibilityHidden(true)
                         }
+                    } else {
+                        // Die Hauptaktion steht immer hier, zu sehen ohne Rollen.
+                        analysisLink.buttonStyle(.primary)
                     }
                 }
                 .background(Color.ground)

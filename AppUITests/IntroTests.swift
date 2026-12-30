@@ -105,6 +105,7 @@ final class IntroTests: UITestCase {
         // Nach einem einzigen Zug ist nichts aufgefallen, also bietet Jess auch kein Gespräch an.
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Mir ist kein Zug aufgefallen'")).firstMatch.exists)
         XCTAssertFalse(app.buttons["Mit Jess besprechen"].exists)
+        XCTAssertLessThan(app.buttons["Vollständige Analyse"].frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         openFullAnalysis(app)
         XCTAssertTrue(app.buttons["Erster Zug"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
