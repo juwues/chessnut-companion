@@ -180,7 +180,7 @@ extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
 extension AnyTransition {
     /// Eine Kachel wächst zur Seite auf, die sie öffnet, und die Seite schrumpft wieder auf sie zurück. Beide Lagen in den Koordinaten des Inhalts.
     /// `bottom`: wie weit der Inhalt unten über seinen Rahmen hinausragt.
-    static func unfold(_ tile: some View, from start: CGRect, to page: CGRect, bottom: CGFloat) -> AnyTransition {
+    @MainActor static func unfold(_ tile: some View, from start: CGRect, to page: CGRect, bottom: CGFloat) -> AnyTransition {
         .modifier(active: Unfold(progress: 0, tile: tile, start: start, page: page, bottom: bottom),
                   identity: Unfold(progress: 1, tile: tile, start: start, page: page, bottom: bottom))
     }
