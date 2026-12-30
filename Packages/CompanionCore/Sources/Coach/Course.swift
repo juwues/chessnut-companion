@@ -46,10 +46,25 @@ struct Course {
     func settled(above baseline: Int, from start: Int = 0) -> Int? {
         let final = finalBalance ?? baseline
         return steps.indices.dropFirst(start).first { index in
-            steps[index].side == side && steps[index].victim != nil && steps[index].isQuiet
+            (index > 0 || Self.exchange(steps[index]) > 0) && steps[index].side == side && steps[index].victim != nil && steps[index].isQuiet
                 && steps[index].balance > baseline && steps[index].balance >= final - 1
                 && steps[(index + 1)...].allSatisfy { !$0.isQuiet || $0.balance > baseline }
         }
+    }
+
+    /// Was ein Schlagzug einbringt, wenn danach alle auf diesem Feld weiterschlagen, solange es sich lohnt. Den ersten Zug einer Variante
+    /// beurteilt der Leser so: Lässt der Gegner das Zurückschlagen darin aus, ist die Beute trotzdem nicht gewonnen.
+    private static func exchange(_ step: Step) -> Int {
+        guard let victim = step.victim else { return 0 }
+        func retake(_ game: ChessGame, _ standing: PieceKind) -> Int {
+            func price(_ move: ChessMove) -> Int { game.placement[move.from].map { $0.kind == .king ? 100 : Motif.value($0.kind) } ?? 100 }
+            guard let move = game.legalMoves.filter({ $0.to == step.move.to }).min(by: { (price($0), $0.uci) < (price($1), $1.uci) }),
+                  let piece = game.placement[move.from]?.kind else { return 0 }
+            var next = game
+            guard (try? next.play(move)) != nil else { return 0 }
+            return max(0, Motif.value(standing) - retake(next, piece))
+        }
+        return Motif.value(victim) - retake(step.after, step.move.promotion ?? step.piece)
     }
 
     /// Materialstand am letzten ruhigen Punkt.

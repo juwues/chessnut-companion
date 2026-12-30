@@ -96,6 +96,13 @@ private actor Script: PositionAnalyzer {
         #expect(result.better.text.hasSuffix("hättest du deine Dame behalten."), "\(result.better.text)")
     }
 
+    /// Der Bauer lässt sich gleich zurückschlagen. Dass die Engine etwas anderes noch besser findet, macht den Tausch nicht zum Gewinn.
+    @Test func aCaptureThatCanBeRetakenIsNoGain() {
+        let result = talk("rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "d1g4", best: "e4d5 g8f6 d2d4 e7e6 c2c4", reply: "c8g4 f1b5",
+                          .centipawns(50), .centipawns(-800))
+        #expect(!result.better.text.contains("mehr gehabt"), "\(result.better.text)")
+    }
+
     @Test func badTradeNamesThePrice() {
         let result = talk("4k3/3p4/2p5/8/3N4/8/7P/4K3 w - - 0 1", "d4c6", best: "d4f5", reply: "d7c6 h2h3", .centipawns(200), .centipawns(-200))
         #expect(result.problem.text == "Jetzt kann dein Gegner mit dem Bauern deinen Springer auf c6 schlagen. Für deinen Springer bekommst du nur einen Bauern.")

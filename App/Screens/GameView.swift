@@ -208,12 +208,12 @@ struct GameView: View {
         var talk: CoachTalk?
         var remark: CoachRemark?
         var reminder: Resolution?
-        var isEnded, isRemoteTalking, showsPlayers, showsHeadline, hintFailed: Bool
+        var isEnded, isRemoteTalking, isCoachReacting, showsPlayers, showsHeadline, hintFailed: Bool
     }
 
     private var arrangement: Arrangement {
         Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, remark: session.remark, reminder: reminder, isEnded: session.isEnded,
-                    isRemoteTalking: isRemoteTalking, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
+                    isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
     }
 
     private var content: some View {
@@ -275,7 +275,11 @@ struct GameView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // Ganz leer nähme iOS das Feld aus der Leiste und spielte das Ausblenden erst nach, wenn wieder ein Titel kommt.
-                ZStack { Text(title).font(.headline).accessibilityIdentifier("status").id(titleSwaps).transition(.swap) }
+                ZStack {
+                    // Hält den Platz des längsten Titels. Sonst spränge der alte beim Wechsel zur Seite, bevor er ausgeblendet ist. Nach dem Ende steht rechts ein Knopf mehr.
+                    if !session.isEnded { Text(verbatim: "Gegner wartet auf dich").font(.headline).hidden() }
+                    Text(title).font(.headline).accessibilityIdentifier("status").id(titleSwaps).transition(.swap)
+                }
                     // Nur die Deckkraft, sonst blendete der alte Text noch aus, während das Feld schon wieder erscheint.
                     .animation(.fade) { $0.opacity(showsTitle ? 1 : 0) }
                     .accessibilityHidden(!showsTitle)
@@ -476,9 +480,9 @@ struct GameView: View {
                     .id("coach")
                     .transition(.rearranged)
             }
-            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach oder meldet sich
+            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach gleich oder meldet sich
             // der Gegner, schaute sie nur halb unter den Werkzeugen hervor.
-            if !session.isEnded, !isSettingUp, !isCoachTalking, !isRemoteTalking { moves.transition(.rearranged) }
+            if !session.isEnded, !isSettingUp, !isCoachTalking, !session.isCoachReacting, !isRemoteTalking { moves.transition(.rearranged) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }

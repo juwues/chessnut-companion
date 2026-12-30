@@ -48,6 +48,8 @@ public final class GameSession: Identifiable {
     public var talk: CoachTalk? { coach?.talk }
     /// Was der Coach nach dem Gespräch noch sagt, während die Partie weiterläuft.
     public var remark: CoachRemark? { coach?.remark }
+    /// Eine Bemerkung zum neuen Zug ist womöglich unterwegs. Was ihr Platz machen müsste, erscheint erst danach.
+    public var isCoachReacting: Bool { coach?.isReacting ?? false }
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public var hintFailed: Bool { coach?.hintFailed ?? false }
 

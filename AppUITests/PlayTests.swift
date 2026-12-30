@@ -137,9 +137,10 @@ final class PlayTests: UITestCase {
     }
 
     /// Der beste Zug sieht nach Figurenverlust aus: Der Springer schlägt auf e5, wo ihn der Bauer nehmen kann. Nach dem Tipp darf man daran zweifeln.
+    /// Die Stellung ist eindeutig, auch wenn der Rechner nur wenige Züge tief kommt.
     func testHintAnswersTheDoubt() throws {
         for (name, arguments) in [("dunkel", []), ("hell-gross", ["-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] {
-            let app = launch(["-partie", "e2e4,e7e5,g1f3,d7d6,f1c4,c8g4,b1c3,g7g6"] + arguments)
+            let app = launch(["-partie", "e2e4,e7e5,g1f3,f7f6,f1c4,h7h6"] + arguments)
             let resume = button(app, "Weiterspielen")
             XCTAssertTrue(resume.waitForExistence(timeout: 20))
             resume.tap()
@@ -158,7 +159,7 @@ final class PlayTests: UITestCase {
             reveal(doubt, in: app, above: button(app, "Tipp"), velocity: .slow)
             doubt.tap()
             XCTAssertTrue(answer.waitForExistence(timeout: 5))
-            XCTAssertTrue(answer.label.contains("schlägst du mit der Dame den Läufer"), answer.label)
+            XCTAssertTrue(answer.label.contains("mit der Dame auf h5 Schach"), answer.label)
             sleep(1)
             shoot("26-\(name)-tipp-einwand-antwort")
             app.terminate()
@@ -188,6 +189,14 @@ final class PlayTests: UITestCase {
             shoot("25-\(name)-werkzeuge-2")
             XCTAssertEqual(hint.frame, place, "Die Werkzeuge rollen nicht mit")
             XCTAssertTrue(hint.isHittable)
+            // Eine dritte Antwort passt auf kleinen iPhones nicht mehr ganz hin, das Bild folgt ihr.
+            button(app, "Wie ginge es dann weiter?").tap()
+            let newest = app.descendants(matching: .any)["coach-nachricht-3"]
+            XCTAssertTrue(newest.waitForExistence(timeout: 5))
+            sleep(1)
+            shoot("25-\(name)-werkzeuge-3")
+            XCTAssertLessThan(newest.frame.minY, hint.frame.minY)
+            XCTAssertGreaterThanOrEqual(newest.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         }
     }
 

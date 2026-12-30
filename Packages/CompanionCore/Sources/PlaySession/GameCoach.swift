@@ -32,6 +32,8 @@ final class GameCoach {
 
     private(set) var talk: CoachTalk? { didSet { if talk != oldValue { onAdvice?(talk?.solution) } } }
     private(set) var remark: CoachRemark?
+    /// Prüft den Zug nach dem Zurücknehmen, gleich kommt meist eine Bemerkung.
+    private(set) var isReacting = false
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     private(set) var hintFailed = false
     /// Der Zug, den der Coach gerade empfiehlt.
@@ -397,6 +399,8 @@ final class GameCoach {
     /// `isShared`: Zu zweit liest der Gegner mit.
     func check(from before: ChessGame, to after: ChessGame, isShared: Bool) async -> Mistake? {
         let isRetry = conversation?.stage == .retrying, isExcused = excused.contains(EnginePosition(after))
+        isReacting = isRetry
+        defer { isReacting = false }
         guard isRetry || !isExcused, let facts = await assess(from: before, to: after), !Task.isCancelled else { return nil }
         if !isExcused, facts.deservesNudge { return await Mistake(situation: Self.situation(facts, isShared: isShared), before: EnginePosition(before)) }
         react(to: facts, in: after)

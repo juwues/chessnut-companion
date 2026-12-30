@@ -128,7 +128,8 @@ struct CoachPanel: View {
 
     /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs: erst was er fragen, dann was er tun kann.
     private func answers(_ talk: CoachTalk) -> some View {
-        VStack(alignment: .trailing, spacing: 8) {
+        // Die Knöpfe darunter sind höher, als sie aussehen.
+        VStack(alignment: .trailing, spacing: 4) {
             if !talk.questions.isEmpty { SuggestedQuestions(questions: talk.questions) { question in SuggestionPill(text: question.text) { session.ask(question.kind) } } }
             buttons(talk)
         }
