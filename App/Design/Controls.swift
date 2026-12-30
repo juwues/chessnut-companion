@@ -274,6 +274,10 @@ struct DownloadButton: View {
     var start: () -> Void
     var cancel: () -> Void
 
+    /// Die Aufschrift vor dem Antippen. Ihre Breite bleibt auch dem Ring.
+    @State private var lastTitle: String?
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 36
+    @ScaledMetric(relativeTo: .subheadline) private var cross: CGFloat = 13
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isLoading: Bool { progress != nil }
@@ -281,7 +285,7 @@ struct DownloadButton: View {
     var body: some View {
         Button(action: isLoading ? cancel : start) {
             // Der Ring behält den Platz der Pill, sonst bräche der Text daneben beim Antippen neu um.
-            label.hidden()
+            label(isLoading ? lastTitle ?? title : title).hidden()
                 .overlay { surface }
                 // Sichtbar 36 pt, tippbar 44.
                 .padding(.vertical, 4)
@@ -290,10 +294,12 @@ struct DownloadButton: View {
         .buttonStyle(PressStyle())
         .animation(reduceMotion ? nil : .page, value: isLoading)
         .accessibilityLabel(isLoading ? "Laden von \(name) abbrechen" : "\(name) \(title.lowercased())")
-        .accessibilityValue(progress.map { "\(Int($0 * 100)) Prozent" } ?? "")
+        .accessibilityValue(progress.map { $0 > 0 ? "\(Int($0 * 100)) Prozent" : "Wird vorbereitet" } ?? "")
+        .accessibilityAddTraits(isLoading ? .updatesFrequently : [])
+        .onChange(of: isLoading ? nil : title, initial: true) { _, title in lastTitle = title ?? lastTitle }
     }
 
-    private var label: some View {
+    private func label(_ title: String) -> some View {
         Text(title).font(.subheadline.weight(.semibold)).fixedSize().padding(.horizontal, 18).padding(.vertical, 6).frame(minHeight: 36)
     }
 
@@ -301,29 +307,35 @@ struct DownloadButton: View {
         Capsule()
             .fill(Color.action.opacity(isLoading ? 0 : 0.14))
             .overlay { Capsule().inset(by: ProgressArc.width / 2).stroke(Color.action.opacity(isLoading ? 0.2 : 0), lineWidth: ProgressArc.width) }
-            .frame(maxWidth: isLoading ? 36 : .infinity, maxHeight: isLoading ? 36 : .infinity)
+            .frame(maxWidth: isLoading ? side : .infinity, maxHeight: isLoading ? side : .infinity)
             .overlay {
                 if let progress {
-                    ring(progress).padding(ProgressArc.width / 2).frame(width: 36, height: 36)
-                        .overlay { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)) }
+                    ring(progress).padding(ProgressArc.width / 2).frame(width: side, height: side)
+                        .overlay { Image(systemName: "xmark").font(.system(size: cross, weight: .bold)) }
                         .transition(.swap)
                 } else {
-                    label.transition(.swap)
+                    label(title).transition(.swap)
                 }
             }
             .foregroundStyle(Color.action)
     }
 
-    @ViewBuilder private func ring(_ progress: Double) -> some View {
-        if progress > 0 {
-            // Ein erster Punkt ist gleich zu sehen, auch wenn das Modell groß ist.
-            ProgressArc(share: max(0.02, progress)).animation(.linear(duration: 0.2), value: progress)
-        } else {
-            // Nach der Uhr gedreht wie die Punkte in `TypingIndicator`.
-            TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { context in
-                ProgressArc(share: 0.25).rotationEffect(.degrees(reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
+    private func ring(_ progress: Double) -> some View {
+        ZStack {
+            if progress > 0 {
+                // Ein erster Punkt ist gleich zu sehen, auch wenn der Download groß ist.
+                ProgressArc(share: max(0.02, progress)).animation(.linear(duration: 0.2), value: progress).transition(.swap)
+            } else if !reduceMotion {
+                // Nach der Uhr gedreht wie die Punkte in `TypingIndicator`. Stünde der Bogen still, sähe er aus wie ein Viertel Fortschritt.
+                TimelineView(.animation) { context in
+                    ProgressArc(share: 0.25).rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
+                }
+                .transition(.swap)
+            } else {
+                Color.clear
             }
         }
+        .animation(.fade, value: progress > 0)
     }
 }
 
