@@ -91,6 +91,8 @@ public final class GameSession: Identifiable {
     private let onChange: @MainActor (GameChange) -> Void
     @ObservationIgnored private var thinking: Task<Void, Never>?
     @ObservationIgnored private var isInBackground = false
+    /// Vorher antwortet der Computer-Gegner nicht. Für Tests lesbar.
+    @ObservationIgnored private(set) var earliestReply: ContinuousClock.Instant?
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
@@ -458,6 +460,7 @@ public final class GameSession: Identifiable {
         }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
+        earliestReply = earliest
         guard let before, isCoached(before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
         coach?.willCheck()
         thinking = Task { [weak self, coach, game] in

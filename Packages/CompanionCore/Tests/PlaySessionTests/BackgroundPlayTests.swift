@@ -116,20 +116,17 @@ private struct QueenLoss: PositionAnalyzer {
     }
 
     /// Wach ist die App nur ein paar Sekunden je Signal vom Brett.
-    /// Gemessen an derselben Partie im Vordergrund: Auf vollen Rechnern kommen beide Antworten gleich viel später.
+    /// Ohne Stoppuhr: Auf vollen Rechnern käme die Antwort selbst später.
     @Test func opponentHurriesInTheBackground() async throws {
-        func session() async throws -> GameSession {
-            try await start("e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1 g8f6", opponent: Reply(move: "d7d6"), thinkTime: ThinkTime(pace: .relaxed))
+        for (isInBackground, range) in [(false, 3.0...12), (true, 0.0...2)] {
+            let session = try await start("e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1 g8f6", opponent: Reply(move: "d7d6"), thinkTime: ThinkTime(pace: .relaxed))
+            session.setInBackground(isInBackground)
+            let begin = ContinuousClock.now
+            #expect(session.play(ChessMove(uci: "d2d3")!))
+            let played = ContinuousClock.now, earliest = try #require(session.earliestReply)
+            #expect(earliest >= begin + .seconds(range.lowerBound) && earliest <= played + .seconds(range.upperBound), "Hintergrund: \(isInBackground)")
+            session.pause()
         }
-        let calm = try await session(), hurried = try await session()
-        hurried.setInBackground(true)
-        // Ohne Eile dauert es bei diesem Tempo mindestens 3 s, mit Eile höchstens 2.
-        #expect(calm.play(ChessMove(uci: "d2d3")!))
-        #expect(hurried.play(ChessMove(uci: "d2d3")!))
-        await eventually("Antwort") { hurried.game.moves.count == 10 }
-        #expect(calm.game.moves.count == 9)
-        calm.pause()
-        hurried.pause()
     }
 
     @Test func coachHoldsTheOpponentOnlyBriefly() async throws {
