@@ -219,7 +219,7 @@ struct CoachSettingsView: View {
     private func introduction(isLive: Bool) -> some View {
         CoachBubble(style: .large, title: "Hi, ich bin Jess und kann dich coachen", figure: 104, castsShadow: false) {
             Text(isLive ? "In der Partie klingt das zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
-                : "In der Partie warte ich, bis du mich fragst. Danach gehe ich sie gern mit dir durch.")
+                : "In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch.")
                 .fixedSize(horizontal: false, vertical: true)
                 .id(isLive)
                 .transition(.swap)
