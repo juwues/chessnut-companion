@@ -97,10 +97,10 @@ struct AccountGamesView: View {
     @ViewBuilder private var older: some View {
         if let games {
             if let problem = games.problem { Text(problem.text(platform)) }
-            if games.isLoading {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 56).accessibilityLabel("Partien werden gesucht")
-            } else if games.hasOlder {
-                Button(games.problem == nil ? "Ältere Partien anzeigen" : "Noch einmal versuchen", action: load).buttonStyle(.secondary)
+            if games.isLoading || games.hasOlder {
+                Button(games.isLoading ? "Partien werden gesucht" : games.problem == nil ? "Ältere Partien anzeigen" : "Noch einmal versuchen", action: load)
+                    .buttonStyle(.secondary)
+                    .waiting(games.isLoading)
             }
         }
     }
@@ -111,11 +111,12 @@ struct AccountGamesView: View {
             case .lichess:
                 Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
                     .windowAction()
-                    .disabled(model.lichess.isSigningIn)
+                    .waiting(model.lichess.isSigningIn)
             case .chessCom:
                 Button(model.chessCom.isChecking ? "Name wird geprüft" : "Partien suchen", action: connect)
                     .windowAction()
-                    .disabled(model.chessCom.isChecking || !canConnect)
+                    .waiting(model.chessCom.isChecking)
+                    .disabled(!canConnect)
             }
         } else if found.isEmpty, games?.problem != nil {
             Button("Noch einmal versuchen", action: load).windowAction()
