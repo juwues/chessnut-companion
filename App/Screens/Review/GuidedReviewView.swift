@@ -85,7 +85,12 @@ struct GuidedReviewView: View {
     }
 
     private var scene: BoardScene {
-        if let search { return session.scene(ply: page.ply, searching: search) }
+        if let search {
+            var scene = session.scene(ply: page.ply, searching: search)
+            // Beim Aufstellen zählen nur die leuchtenden Felder. Der Pfeil läse sich dort wie ein Zug, den man ausführen soll.
+            if search.isOnBoard, search.state == .searching, model.hub.isSettingUp { scene.annotation.arrows = [] }
+            return scene
+        }
         return session.scene(ply: page.ply, moment: flaw ?? page.moment, showing)
     }
 

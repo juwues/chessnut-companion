@@ -289,6 +289,7 @@ final class ReviewTests: UITestCase {
         XCTAssertFalse(board.exists)
         // Auch der Weg zurück ist erreichbar.
         let back = app.buttons["Doch lieber am Bildschirm"]
+        XCTAssertLessThan(back.frame.minY, app.buttons["Gib mir einen Tipp"].frame.minY, "Bei großer Schrift steht der Rückweg zuerst")
         for _ in 0..<4 where back.frame.maxY > tourBar(app).frame.minY - 16 { app.swipeUp(velocity: .slow) }
         XCTAssertLessThanOrEqual(back.frame.maxY, tourBar(app).frame.minY)
         back.tap()

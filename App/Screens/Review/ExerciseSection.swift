@@ -10,6 +10,7 @@ struct ExerciseSection: View {
     var former: CoachMood
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -27,6 +28,8 @@ struct ExerciseSection: View {
                     .overlay(alignment: .topLeading) { if isChecking { TypingIndicator().transition(.identity) } }
             }
             VStack(alignment: .trailing, spacing: 8) {
+                // Bei sehr großer Schrift passt nur die erste Antwort über die Leiste, und am Brett ist der Rückweg die wichtigste.
+                if exercise.isOnBoard, typeSize.isAccessibilitySize { wayBack }
                 SuggestedReplies {
                     if exercise.isRejected {
                         SuggestionPill(text: "Noch ein Versuch") { exercise.retry() }.transition(.sentence)
@@ -37,7 +40,7 @@ struct ExerciseSection: View {
                 }
                 // An derselben Stelle geht es wieder zurück, sonst müsste man erst alle Figuren aufstellen.
                 if exercise.isOnBoard {
-                    SuggestionPill(text: "Doch lieber am Bildschirm") { exercise.leaveBoard() }.transition(.sentence)
+                    if !typeSize.isAccessibilitySize { wayBack }
                 } else if offersBoard {
                     SuggestionPill(text: "Ich probiere es am Brett") { exercise.moveToBoard() }.transition(.sentence)
                 }
@@ -49,6 +52,10 @@ struct ExerciseSection: View {
         }
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: text)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .page, value: instruction)
+    }
+
+    private var wayBack: some View {
+        SuggestionPill(text: "Doch lieber am Bildschirm") { exercise.leaveBoard() }.transition(.sentence)
     }
 
     private var text: String {
