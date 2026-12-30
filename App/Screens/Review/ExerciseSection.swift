@@ -5,6 +5,7 @@ import SwiftUI
 /// Der Nutzer sucht den besseren Zug selbst (C15). Der Coach sagt nur kurz, warum der Zug schwach war, damit unter dem Brett auch die Antworten Platz haben.
 struct ExerciseSection: View {
     var exercise: Exercise
+    var mood: CoachMood
     /// Siehe `CoachFigure.former`.
     var former: CoachMood
     @Environment(AppModel.self) private var model
@@ -18,7 +19,7 @@ struct ExerciseSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("brettanweisung")
             }
-            CoachBubble(mood: isChecking ? .thinking : .concerned, former: former) {
+            CoachBubble(mood: mood, former: former) {
                 // Übereinander, sonst schöbe der alte Satz den neuen beim Überblenden nach unten.
                 ZStack(alignment: .topLeading) { CoachParagraphs(text).id(text).transition(.sentence) }
                     // Beim Prüfen bleibt die Blase gleich hoch, sonst sprängen die Antworten kurz weg und wieder zurück.

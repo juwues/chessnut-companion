@@ -4,7 +4,7 @@ import SwiftUI
 /// Die gerenderten Filme von Jess aus `scripts/coach-figure.py`. Jeder beginnt beim selben Bild mit geschlossenen Augen und endet in
 /// seiner Miene. So geht jede Miene mit einem Blinzeln in jede andere über. `glance` lässt beim Überlegen den Blick wandern.
 enum CoachFilm: String, CaseIterable, Sendable {
-    case calm, thinking, pleased, concerned, glance
+    case calm, thinking, pleased, concerned, surprised, glance
 
     /// Bilder je Sekunde.
     static let rate = 30.0
@@ -64,9 +64,9 @@ struct CoachPortrait: View {
     var shot: CoachShot
     var size: CGFloat
 
-    // Auf eigenem Grund sieht die Figur hell und dunkel gleich aus.
-    private static let ground = LinearGradient(colors: [Color(red: 0xE9 / 255, green: 0xD2 / 255, blue: 0xA8 / 255),
-                                                        Color(red: 0xC9 / 255, green: 0x9F / 255, blue: 0x68 / 255)],
+    // Nussbaum: Davor steht die helle Figur klar, und sie sieht hell und dunkel gleich aus.
+    private static let ground = LinearGradient(colors: [Color(red: 0x8F / 255, green: 0x64 / 255, blue: 0x40 / 255),
+                                                        Color(red: 0x57 / 255, green: 0x38 / 255, blue: 0x23 / 255)],
                                                startPoint: .top, endPoint: .bottom)
 
     var body: some View {

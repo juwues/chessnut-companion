@@ -201,6 +201,7 @@ final class ReviewTests: UITestCase {
         let place = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9] von [0-9]'")).firstMatch.label
         sleep(2)
         XCTAssertEqual(app.buttons["karte"].label, "Mehr Platz zum Lesen")
+        shoot("115b-fehler-naechster")
         solution.tap()
         XCTAssertTrue(app.buttons["Gespielten Zug zeigen"].waitForExistence(timeout: 5))
         sleep(2)

@@ -15,7 +15,7 @@ struct GalleryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                HStack { ForEach(CoachMood.allCases, id: \.self) { CoachFigure(size: 72, mood: $0) } }
+                HStack { ForEach(CoachMood.allCases, id: \.self) { CoachFigure(size: 56, mood: $0) } }
                 HStack(spacing: 16) {
                     CoachFigure(size: 104, mood: mood)
                     CoachFigure(mood: mood)
