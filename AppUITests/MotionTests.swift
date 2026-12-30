@@ -59,7 +59,7 @@ final class MotionTests: UITestCase {
         app.launch()
         let next = app.buttons["Nächste Miene"]
         XCTAssertTrue(next.waitForExistence(timeout: 20))
-        for pause: UInt32 in [2, 5, 2, 2, 2] {
+        for pause: UInt32 in [2, 5, 2, 2, 2, 2] {
             next.tap()
             sleep(pause)
         }

@@ -60,7 +60,7 @@ Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben
 
 Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Gesperrte Knöpfe sind flach mit leiser Schrift statt durchscheinend.
 
-Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführung `#2E4634` nach `#3A5841`, Grund von Jess aus hellem Holz `#E9D2A8` nach `#C99F68`, Brettfelder `#E9E4D4` und `#7A9270`. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
+Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführung `#2E4634` nach `#3A5841`, Grund von Jess aus Nussbaum `#8F6440` nach `#573823`, Brettfelder `#E9E4D4` und `#7A9270`. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
 
 ## Wörter und Zeichen
 
@@ -76,7 +76,7 @@ Farben, die nur an einer Stelle vorkommen: Filz hinter den Bildern der Einführu
 
 ### Figur
 
-Jess ist eine gedrechselte Schachfigur in 3D: ein cremefarbener Springer mit grüner Mähne, Ring am Hals und Gesicht, schräg von vorn, der Blick geht zur Sprechblase. Vier Stimmungen: ruhig, denkt, freut sich, besorgt. Der runde Grund ist aus hellem Holz, unten schneidet der Kreis die Figur ab, oben ragen nur die Ohren heraus und zeigen die Stimmung mit: gespitzt oder angelegt. Neben jeder Sprechblase ist Jess gleich groß (44), im Mittelpunkt größer (72), am größten (104) auf der eigenen Seite in den Einstellungen. Jess erscheint nur, wo es etwas zu sagen gibt, und nimmt nie dem Brett oder der Bedienung den Platz.
+Jess ist eine Schachfigur in 3D: ein cremefarbener Springer, aus einem Block geschnitten, mit wenigen geraden Kanten, grüner Mähne und Pony. Man sieht Jess fast von der Seite, der Blick geht zur Sprechblase. Fünf Stimmungen: ruhig, denkt, freut sich, besorgt, erstaunt. Besorgt heißt, dass etwas verloren ging. Erstaunt heißt, dass mehr drin war, etwa bei einer verpassten Chance. Der runde Grund ist aus Nussbaum, unten schneidet der Kreis die Figur ab, oben ragen nur die Ohren heraus und zeigen die Stimmung mit: gespitzt oder angelegt. Neben jeder Sprechblase ist Jess gleich groß (44), im Mittelpunkt größer (72), am größten (104) auf der eigenen Seite in den Einstellungen. Jess erscheint nur, wo es etwas zu sagen gibt, und nimmt nie dem Brett oder der Bedienung den Platz.
 
 Form und Mienen stehen als Zahlen in `scripts/coach-figure.py`. Das Skript rendert sie zu kurzen Filmen in `App/Jess`, die `CoachFigure` abspielt, denn 3D in Echtzeit wäre für 44 Punkt zu teuer. Eine neue Miene ist eine neue Haltung im Skript und passt durch das gemeinsame Blinzeln von selbst zu allen anderen.
 

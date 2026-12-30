@@ -42,8 +42,8 @@ struct GuidedReviewView: View {
         var exercise: Exercise?
         /// Miene des Coachs auf der Seite davor. Mit ihr beginnt er hier.
         var formerMood = CoachMood.calm
-        /// Der Fehler war beim Betreten schon besprochen.
-        var wasSolved = false
+        /// Seine Miene in der noch offenen Aufgabe. Mit ihr beginnt er die Auflösung, also muss sie vorher feststehen.
+        var searchMood: CoachMood?
     }
 
     /// Wie weit der Nutzer auf dieser Seite ist. Beim Blättern zu einem schon gelösten Fehler gibt es nichts zu melden.
@@ -55,14 +55,19 @@ struct GuidedReviewView: View {
     private var mood: CoachMood {
         switch page.stop {
         case .start: .calm
-        case .move:
-            switch page.exercise?.state {
-            case .solved: .pleased
-            // Freuen wäre hier unpassend: Der Nutzer liest gerade, was er übersehen hat.
-            case .revealed: .calm
-            case .searching, .checking, .wrong, .unchecked, nil: page.highlight?.kind.mood ?? .calm
-            }
+        case .move: mood(page.exercise?.state)
         case .end: .pleased
+        }
+    }
+
+    private func mood(_ state: Exercise.State?) -> CoachMood {
+        switch state {
+        case .checking: .thinking
+        case .wrong, .unchecked: .concerned
+        case .solved: .pleased
+        // Freuen wäre hier unpassend: Der Nutzer liest gerade, was er übersehen hat.
+        case .revealed: .calm
+        case .searching, nil: page.highlight?.kind.mood ?? .calm
         }
     }
 
@@ -154,7 +159,9 @@ struct GuidedReviewView: View {
             UIApplication.shared.isIdleTimerDisabled = isOnBoard
         }
         .onChange(of: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
-            guard old.turn == new.turn, let text = verdict(new.state) else { return }
+            guard old.turn == new.turn else { return }
+            if search != nil { page.searchMood = mood(new.state) }
+            guard let text = verdict(new.state) else { return }
             if case .solved = new.state { model.sounds.play(.solved) }
             AccessibilityNotification.Announcement("Jess: \(text)").post()
         }
@@ -168,8 +175,8 @@ struct GuidedReviewView: View {
     private func turnPage(to stop: ReviewTour.Stop) {
         let exercise = session.exercise(at: session.ply)
         page = Page(stop: stop, turn: page.turn + 1, ply: session.ply, move: session.shownMove, highlight: session.shownHighlight,
-                    moment: session.shownMoment, advice: session.betterAdvice, exercise: stop == .end ? nil : exercise, formerMood: mood,
-                    wasSolved: exercise?.isOver == true)
+                    moment: session.shownMoment, advice: session.betterAdvice, exercise: stop == .end ? nil : exercise, formerMood: mood)
+        if search != nil { page.searchMood = mood }
         // Antworten des Modells bleiben über die Seite hinaus erhalten, sie kosten jedes Mal eine Anfrage.
         asked = session.answers.filter { $0.ply == session.ply }.map { .coach($0.question) }
         flaw = nil
@@ -220,7 +227,7 @@ struct GuidedReviewView: View {
                     if exercise.isOver {
                         VStack(alignment: .leading, spacing: 16) { solution(exercise) }.asSheet().zIndex(1).transition(.page)
                     } else {
-                        ExerciseSection(exercise: exercise, former: page.formerMood).asSheet().transition(.page)
+                        ExerciseSection(exercise: exercise, mood: mood, former: page.formerMood).asSheet().transition(.page)
                     }
                 }
                 .animation(.page, value: exercise.isOver)
@@ -234,7 +241,7 @@ struct GuidedReviewView: View {
     }
 
     @ViewBuilder private func solution(_ exercise: Exercise) -> some View {
-        CoachBubble(mood: mood, former: page.wasSolved ? page.formerMood : .concerned) { CoachParagraphs(verdict(exercise.state) ?? "") }
+        CoachBubble(mood: mood, former: page.searchMood ?? page.formerMood) { CoachParagraphs(verdict(exercise.state) ?? "") }
         boardSwitch
         conversation(about: [.flaw])
     }
@@ -253,7 +260,7 @@ struct GuidedReviewView: View {
                 CoachBubble { CoachParagraphs(page.advice ?? "") }
                 boardSwitch
             case .flaw:
-                CoachBubble(mood: .concerned, title: session.bubbleTitle(flaw, highlight: page.highlight)) { CoachParagraphs(flaw?.message.text ?? "") }
+                CoachBubble(mood: page.highlight?.kind.mood ?? .concerned, title: session.bubbleTitle(flaw, highlight: page.highlight)) { CoachParagraphs(flaw?.message.text ?? "") }
             case .coach: EmptyView()
             }
         }
@@ -332,7 +339,9 @@ extension Highlight.Kind {
 
     var mood: CoachMood {
         switch self {
-        case .mistake, .missedChance: .concerned
+        case .mistake: .concerned
+        // Hier ging nichts kaputt, es lag nur mehr drin. Staunen macht neugierig, Sorge klänge nach einem Patzer.
+        case .missedChance: .surprised
         case .strength: .pleased
         case .refinement: .calm
         }

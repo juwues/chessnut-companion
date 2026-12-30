@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum CoachMood: String, CaseIterable, Sendable {
-    case calm, thinking, pleased, concerned
+    case calm, thinking, pleased, concerned, surprised
 
     var film: CoachFilm {
         switch self {
@@ -9,6 +9,7 @@ enum CoachMood: String, CaseIterable, Sendable {
         case .thinking: .thinking
         case .pleased: .pleased
         case .concerned: .concerned
+        case .surprised: .surprised
         }
     }
 }
