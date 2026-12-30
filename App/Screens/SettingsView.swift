@@ -17,7 +17,7 @@ struct SettingsView: View {
                         // Ohne Brett steht hier nichts: „Nicht verbunden“ passt auf kleinen iPhones nicht daneben.
                         if model.hub.state.isConnected { ConnectedLabel("Verbunden") }
                     } label: {
-                        SettingsLabel("Physisches Brett", icon: Image(.physicalBoard))
+                        SettingsLabel("Bluetooth-Schachbrett", icon: Image(.physicalBoard))
                     }
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
@@ -94,7 +94,7 @@ struct BoardSettingsView: View {
     var body: some View {
         @Bindable var settings = model.settings
         let live = model.hub.state.isConnected ? model.hub.livePlacement : nil
-        SettingsPage(title: "Physisches Brett") {
+        SettingsPage(title: "Bluetooth-Schachbrett") {
             // Wie im Fenster, das es sucht: Farbe hat es erst verbunden, dann steht darauf, was wirklich darauf steht.
             TableBoard(placement: live ?? .start)
                 .saturation(live == nil ? 0 : 1)

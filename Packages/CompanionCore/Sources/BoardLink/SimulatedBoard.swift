@@ -20,10 +20,13 @@ public final class SimulatedBoard: BoardConnection {
     private let continuation: AsyncStream<BoardEvent>.Continuation
     private let state: Mutex<State>
     private let searchTime: Duration
+    private let isAllowed: Bool
 
     /// `recordings`: Speicher des Bretts, die neueste Partie zuletzt. `searchTime`: So lange dauert es, bis das Brett gefunden ist.
-    public init(placement: Placement = .start, recordings: [BoardRecording] = [], searchTime: Duration = .zero) {
+    /// `isAllowed`: Ob die App Bluetooth benutzen darf.
+    public init(placement: Placement = .start, recordings: [BoardRecording] = [], searchTime: Duration = .zero, isAllowed: Bool = true) {
         self.searchTime = searchTime
+        self.isAllowed = isAllowed
         (events, continuation) = AsyncStream.makeStream(of: BoardEvent.self)
         state = Mutex(State(placement: placement, recordings: recordings))
     }
@@ -34,6 +37,7 @@ public final class SimulatedBoard: BoardConnection {
     public var leds: LEDPattern { ledPatterns.last ?? .off }
 
     public func connect() async {
+        guard isAllowed else { return report(.unauthorized) }
         let attempt = state.withLock {
             $0.attempt += 1
             if searchTime > .zero { continuation.yield(.state(.scanning)) }

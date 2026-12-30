@@ -4,17 +4,19 @@ import PlaySession
 import SwiftUI
 
 extension EnvironmentValues {
-    /// Auf `true` gesetzt öffnet sich das Fenster „Physisches Brett“.
+    /// Auf `true` gesetzt öffnet sich das Fenster „Bluetooth-Schachbrett“.
     @Entry var isSearchingBoard: Binding<Bool> = .constant(false)
 }
 
 extension View {
-    /// Zeigt hier das Fenster „Physisches Brett“. Gehört an die Wurzel und an jedes Fenster mit einem Knopf dafür,
+    /// Zeigt hier das Fenster „Bluetooth-Schachbrett“. Gehört an die Wurzel und an jedes Fenster mit einem Knopf dafür,
     /// denn über einem offenen Fenster kann nur dieses selbst das nächste öffnen.
-    func boardSearchWindow() -> some View { modifier(BoardSearchWindow()) }
+    /// `resumes`: nur an der Wurzel. Beim Erlauben von Bluetooth in den Einstellungen beendet iOS die App, danach geht es hier weiter.
+    func boardSearchWindow(resumes: Bool = false) -> some View { modifier(BoardSearchWindow(resumes: resumes)) }
 }
 
 private struct BoardSearchWindow: ViewModifier {
+    var resumes: Bool
     @Environment(AppModel.self) private var model
     @State private var isShown = false
 
@@ -22,6 +24,11 @@ private struct BoardSearchWindow: ViewModifier {
         content
             .environment(\.isSearchingBoard, $isShown)
             .sheet(isPresented: $isShown) { BoardSearchView(search: model.makeBoardSearch()) }
+            .onAppear {
+                guard resumes, model.settings.resumesBoardSearch else { return }
+                model.settings.resumesBoardSearch = false
+                isShown = ChessnutBluetoothBoard.isAllowed
+            }
     }
 }
 
@@ -77,11 +84,11 @@ struct BoardRow: View {
                     .foregroundStyle(Color.action)
                 }
             }
-            .accessibilityLabel("Physisches Brett, \(name) verbunden")
+            .accessibilityLabel("Bluetooth-Schachbrett, \(name) verbunden")
         } else {
             Button { isSearching.wrappedValue = true } label: { line { Text("Verbinden").foregroundStyle(Color.action) } }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel("Physisches Brett verbinden")
+                .accessibilityLabel("Bluetooth-Schachbrett verbinden")
         }
     }
 
@@ -89,7 +96,7 @@ struct BoardRow: View {
         let isLarge = typeSize.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
-            Text("Physisches Brett").foregroundStyle(Color.ink)
+            Text("Bluetooth-Schachbrett").foregroundStyle(Color.ink)
             if !isLarge { Spacer(minLength: 12) }
             value()
         }
@@ -137,6 +144,9 @@ struct BoardSearchView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         WindowMessage(title, text)
                         if !tips.isEmpty { tipList }
+                        if search.phase == .unauthorized {
+                            Text("Das Brett ist optional. Du kannst jederzeit auch einfach in der App spielen.").foregroundStyle(Color.inkMuted)
+                        }
                     }
                     .id(search.phase)
                     .transition(.swap)
@@ -149,7 +159,7 @@ struct BoardSearchView: View {
             .scrollBounceBehavior(.basedOnSize)
             .screen()
             .safeAreaBar(edge: .bottom, spacing: 0) { action }
-            .navigationTitle("Physisches Brett")
+            .navigationTitle("Bluetooth-Schachbrett")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
@@ -157,7 +167,10 @@ struct BoardSearchView: View {
             .animation(.page, value: search.phase)
         }
         .onAppear { search.start() }
-        .onDisappear { search.stop() }
+        .onDisappear {
+            search.stop()
+            model.settings.resumesBoardSearch = false
+        }
         .onChange(of: search.phase) { _, _ in AccessibilityNotification.Announcement(title).post() }
         .task(id: search.phase) {
             guard case .connected = search.phase else { return }
@@ -179,7 +192,7 @@ struct BoardSearchView: View {
         switch search.phase {
         case .searching: "Brett wird gesucht"
         case .bluetoothOff: "Bluetooth ist aus"
-        case .unauthorized: "Bluetooth ist für die App gesperrt"
+        case .unauthorized: "Dein Brett braucht Bluetooth"
         case .notFound: "Kein Brett gefunden"
         case .connected(let name): "\(name) ist verbunden"
         }
@@ -191,7 +204,7 @@ struct BoardSearchView: View {
             isClockRunningOnline ? "Die App sucht es über Bluetooth. Danach stellst du die Figuren auf, deine Uhr läuft dabei weiter."
                 : "Die App sucht es über Bluetooth. Leg dein Gerät neben das Brett, meist dauert es nur ein paar Sekunden."
         case .bluetoothOff: "Schalte es im Kontrollzentrum ein, dann geht die Suche von selbst weiter."
-        case .unauthorized: "Erlaube Bluetooth in den Einstellungen deines Geräts, damit die App dein Brett findet."
+        case .unauthorized: "Darüber sieht die App deine Züge und zeigt dir die des Gegners direkt auf dem Brett. Für etwas anderes nutzt sie es nicht."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
         // Den Akku meldet das Brett erst etwas später, der Text soll in der kurzen Zeit nicht mehr wechseln.
         case .connected: "Du kannst jetzt darauf spielen."
@@ -214,7 +227,12 @@ struct BoardSearchView: View {
             ("light.max", "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
             ("ipad.and.iphone", "Hängt das Brett noch an einer anderen App? Dann schalte es aus und wieder ein."),
         ]
-        case .bluetoothOff, .unauthorized, .connected: []
+        // iOS fragt nur ein einziges Mal. Danach führt der Weg allein über die Einstellungen.
+        case .unauthorized: [
+            ("gearshape", "Tipp unten auf „Einstellungen öffnen“ und schalte dort Bluetooth ein."),
+            ("arrow.uturn.backward", "Komm danach zurück, dann sucht die App dein Brett."),
+        ]
+        case .bluetoothOff, .connected: []
         }
     }
 
@@ -237,10 +255,17 @@ struct BoardSearchView: View {
         switch search.phase {
         case .notFound: Button("Noch einmal suchen") { search.start() }.windowAction()
         case .unauthorized:
-            Button("Einstellungen öffnen") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            VStack(spacing: 8) {
+                Button("Einstellungen öffnen") {
+                    model.settings.resumesBoardSearch = true
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .buttonStyle(.primary)
+                Button("Ohne Brett weiter") { dismiss() }.buttonStyle(.secondary)
             }
-            .windowAction()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .bottomBar()
         case .searching, .bluetoothOff, .connected: EmptyView()
         }
     }
@@ -253,6 +278,10 @@ private struct SearchPicture: View {
     var placement: Placement?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let sign = Color(red: 0, green: 0x82 / 255, blue: 0xFC / 255)
+    private static let signOff = Color(red: 0x7A / 255, green: 0x76 / 255, blue: 0x6E / 255)
+    private static let signGround = Color(red: 0xEC / 255, green: 0xEA / 255, blue: 0xE5 / 255)
 
     private var isFound: Bool { if case .connected = phase { true } else { false } }
     private var shown: Placement? { isFound ? placement : nil }
@@ -282,12 +311,12 @@ private struct SearchPicture: View {
                         .background(Color.ground, in: Circle().inset(by: -4))
                         .transition(reduceMotion ? AnyTransition.opacity : .scale(scale: 0.6).combined(with: .opacity))
                 } else {
-                    // Ein eigenes Funkzeichen: Das Bluetooth-Logo dürfen nur Mitglieder der Bluetooth SIG zeigen.
-                    Image(systemName: "dot.radiowaves.left.and.right")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(Color.ground)
-                        .frame(width: 38, height: 38)
-                        .background(isDimmed ? Color.outline : .connection, in: .circle)
+                    // Das Zeichen, das jeder aus den Einstellungen kennt, in seinem eigenen Blau. Der helle Kreis ist deshalb auch im Dunkeln hell.
+                    Image(.bluetoothSign).resizable()
+                        .frame(width: 27, height: 27)
+                        .foregroundStyle(isDimmed ? Self.signOff : Self.sign)
+                        .frame(width: 42, height: 42)
+                        .background(Self.signGround, in: .circle)
                         .background(Color.ground, in: Circle().inset(by: -4))
                         .transition(.opacity)
                 }

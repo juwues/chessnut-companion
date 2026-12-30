@@ -11,6 +11,9 @@ import Foundation
 final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendable {
     let events: AsyncStream<BoardEvent>
 
+    /// Fragt nicht nach der Erlaubnis, anders als das Anlegen von `CBCentralManager`.
+    static var isAllowed: Bool { CBCentralManager.authorization == .allowedAlways }
+
     private static let lastPeripheralKey = "board.lastPeripheral"
     private static let writeSpacing: TimeInterval = 0.2
     private static let batteryInterval: TimeInterval = 60

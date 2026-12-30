@@ -86,6 +86,21 @@ import Testing
         await eventually("sucht") { hub.state == .scanning }
         board.report(.unauthorized)
         await eventually("gesperrt") { search.phase == .unauthorized }
+        // Wer in den Einstellungen war und es erlaubt hat, muss nichts noch einmal antippen.
+        board.report(.scanning)
+        await eventually("sucht von selbst weiter") { search.phase == .searching }
+    }
+
+    @Test func deniedPermissionStaysUntilItIsGranted() async throws {
+        let hub = BoardHub(connection: SimulatedBoard(isAllowed: false)), search = BoardSearch(hub: hub, limit: .milliseconds(50))
+        for _ in 1...2 {
+            search.start()
+            await eventually("abgelehnt") { search.phase == .unauthorized }
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(search.phase == .unauthorized, "Kein Zeitlimit, solange die Erlaubnis fehlt")
+            search.stop()
+            await eventually("Suche beendet") { hub.state == .disconnected }
+        }
     }
 
     @Test func stoppingEndsTheSearch() async {
