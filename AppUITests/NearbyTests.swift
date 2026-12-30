@@ -19,6 +19,7 @@ final class NearbyTests: UITestCase {
         shoot("110-zwei-iphones")
         button(app, "Einladen").tap()
         XCTAssertTrue(app.descendants(matching: .any)["einladung"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Eure Geräte verbinden sich über WLAN. Schaltet es auf beiden ein, Internet braucht ihr nicht."].exists)
         shoot("111-einladen")
 
         waitForStatus(app, "Dein Zug", timeout: 15)

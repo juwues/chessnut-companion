@@ -244,7 +244,7 @@ final class BoardTests: UITestCase {
             app.navigationBars["Physisches Brett"].buttons["Schließen"].tap()
             XCTAssertTrue(search.waitForNonExistence(timeout: 5))
         }
-        XCTAssertTrue(app.staticTexts["Danach stellst du die Figuren auf. Deine Uhr läuft dabei weiter."].exists)
+        XCTAssertTrue(app.staticTexts["Die App sucht es über Bluetooth. Danach stellst du die Figuren auf, deine Uhr läuft dabei weiter."].exists)
         sleep(1)
         shoot("105-online-brett-suche")
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))

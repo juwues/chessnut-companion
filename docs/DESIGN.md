@@ -24,6 +24,8 @@ colors:
   action: "#A9D09B"
   action-light: "#35682F"
   active: "#4B7F44"
+  connection: "#82B4F5"
+  connection-light: "#1E62C4"
   good: "#8DB580"
   good-light: "#3B7035"
   mistake: "#E0A24C"
@@ -67,6 +69,7 @@ Warm statt kühl, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bed
 - **Grün** (`action`) heißt tippbar: grüne Schrift auf zarter Tönung. Kräftiges Grün (`active`) heißt eingeschaltet oder ausgewählt.
 - **Die Hauptaktion** (`main-top` nach `main-bottom`) ist der stärkste Kontrast auf dem Bildschirm, sonst nichts.
 - **Rot** (`blunder`) heißt Patzer oder dass etwas verloren geht. „Trennen“ und „Abmelden“ sind gewöhnliche Aktionen.
+- **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar. Beim Verbinden steht auch das Wort da.
 - **Bernstein** gehört den Feldern und LEDs auf dem gezeigten Brett, nie einer Schrift oder einem Zeichen. `mistake` ist allein die Einstufung „Fehler“.
 - Text hat mindestens 4,5:1 Kontrast auf Grund und Fläche, Zustände 3:1.
 
