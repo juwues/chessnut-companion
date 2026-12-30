@@ -26,8 +26,8 @@ struct IntroPicture: View {
             let scale = max(0.01, min(proxy.size.width / Self.visibleWidth, proxy.size.height / canvas.height))
             scene
                 .frame(width: canvas.width, height: canvas.height)
-                // Ist das Bild kleiner als sein Platz, sähe man sonst, wo die Schatten abgeschnitten sind.
-                .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.91), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
+                // Füllt das Bild bei sehr großer Schrift die Breite nicht aus, liefen die Schatten sonst gegen eine Kante.
+                .mask { SideFade(share: Self.width * scale < proxy.size.width ? 0.13 : 0) }
                 .scaleEffect(scale, anchor: .bottom)
                 // Steht unten auf: Manche Telefone und Stufen laufen über den Rand hinaus.
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
@@ -105,5 +105,16 @@ struct IntroPicture: View {
                 // Erst der Einfall, dann was man dazu fragen kann.
                 .animation(.easeOut(duration: 0.3).delay(0.5), value: isOn)
         }
+    }
+}
+
+/// Läuft links und rechts weich aus. `share` ist der Anteil der Breite je Seite.
+private struct SideFade: View {
+    var share: CGFloat
+
+    var body: some View {
+        // Sanft an beiden Enden, eine gerade Rampe sähe man wieder als Kante.
+        let stops = stride(from: 0, through: 1, by: 0.125).map { t in Gradient.Stop(color: .black.opacity(share == 0 ? 1 : t * t * (3 - 2 * t)), location: t * share) }
+        LinearGradient(stops: stops + stops.reversed().map { .init(color: $0.color, location: 1 - $0.location) }, startPoint: .leading, endPoint: .trailing)
     }
 }
