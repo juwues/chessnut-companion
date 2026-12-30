@@ -257,7 +257,7 @@ struct GameView: View {
                                               legalMoves: legalMoves,
                                               // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
                                               onMove: session.isEnded ? nil : { move($0, $1) }),
-                             isOnTable: isOnTable, maxTableWidth: viewport == .zero ? .infinity : viewport.width)
+                             isOnTable: isOnTable, maxTableWidth: viewport == .zero ? .infinity : viewport.width * TableBoard.share)
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
                 if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16).transition(.rearranged) }

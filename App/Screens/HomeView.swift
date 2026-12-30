@@ -104,8 +104,7 @@ private struct HomeBoard: View {
     var body: some View {
         let placement = (try? game?.game().placement) ?? .start
         TableBoard(placement: live ?? placement, bottom: game?.playerSide ?? .white, lastMove: live == nil ? game?.moves.last : nil)
-            // So breit, dass es mit den Knöpfen darunter abschließt.
-            .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.915, 500) }
+            .containerRelativeFrame(.horizontal) { width, _ in min(width * TableBoard.share, 500) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
     }

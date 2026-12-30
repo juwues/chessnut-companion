@@ -13,6 +13,8 @@ struct TableBoard: View {
 
     /// Größe in Feldern. Höher als das Brett, damit auch ein König auf der letzten Reihe ganz zu sehen ist.
     static let extent = CGSize(width: 12.1, height: 9.6)
+    /// So breit im Verhältnis zum Bildschirm schließt es mit den Knöpfen ab.
+    static let share = 0.915
 
     var body: some View {
         ZStack {
@@ -154,19 +156,16 @@ private struct TablePlace: ViewModifier, Animatable {
 private struct BoardPose: Equatable {
     /// 0 flach auf dem Bildschirm, 1 auf dem Tisch. Gleichmäßig animiert, die Kurven stecken in den Abschnitten.
     var progress = 0.0
-    var reducesMotion = false
 
     /// So gut wie unsichtbar. Bei 0 zeichnet SwiftUI eine Ebene erst, wenn sie auftaucht, und die Drehung bliebe dafür kurz stehen.
     private static let hidden = 0.002
 
     /// Wie weit das flache Brett sich hingelegt hat.
-    var lying: Double { reducesMotion ? (progress < 0.5 ? 0 : 1) : share(0.08, 0.72) }
-    var flatPieces: Double { max(Self.hidden, 1 - (reducesMotion ? share(0, 0.45) : share(0, 0.25))) }
+    var lying: Double { share(0.08, 0.72) }
+    var flatPieces: Double { max(Self.hidden, 1 - share(0, 0.25)) }
     /// Verschwindet erst, wenn das Brett auf dem Tisch es ganz verdeckt.
-    var flatBoard: Double { max(Self.hidden, 1 - (reducesMotion ? share(0, 0.45) : share(0.94, 1))) }
-    var table: Double { max(Self.hidden, reducesMotion ? share(0.55, 1) : share(0.7, 0.94)) }
-    /// Was auf den Feldern liegt, etwa der letzte Zug, dreht sich mit dem Brett.
-    var marks: Double { reducesMotion ? 1 - share(0, 0.45) + share(0.55, 1) : 1 }
+    var flatBoard: Double { max(Self.hidden, 1 - share(0.94, 1)) }
+    var table: Double { max(Self.hidden, share(0.7, 0.94)) }
 
     /// Wie weit der Abschnitt von `start` bis `end` ist, mit weichem Anfang und Ende.
     private func share(_ start: Double, _ end: Double) -> Double {
@@ -196,13 +195,11 @@ struct TurningBoard: View {
         let bottom = isOnTable ? seat ?? board.bottom : board.bottom
         GeometryReader { proxy in
             let side = proxy.size.width, width = min(side * Self.tableWidth, maxTableWidth)
-            // Wie viel breiter ein Feld auf dem Tisch ist als eines auf dem flachen Brett.
-            let ratio = width / TableBoard.extent.width / max(1, (side - 2 * BoardFrame.rim) / 8)
             // Jede Ebene meldet dieselbe Größe. Sonst zieht die breitere Tischansicht die anderen in die Länge, und Holz und Figuren passen nicht zusammen.
             ZStack {
                 BoardSurface().clipShape(.rect(cornerRadius: 6)).boardFrame()
                     .turns(with: bottom, isAnimated: !isOnTable)
-                    .modifier(LyingDown(ratio: ratio))
+                    .modifier(LyingDown(tableWidth: width))
                     .modifier(Fading(part: \.flatBoard))
                     .allowsHitTesting(false)
                 TableSlab().frame(width: width)
@@ -211,8 +208,7 @@ struct TurningBoard: View {
                 touchable(bottom)
                     .boardFrame(isVisible: false)
                     .turns(with: bottom, isAnimated: !isOnTable)
-                    .modifier(LyingDown(ratio: ratio))
-                    .modifier(Fading(part: \.marks))
+                    .modifier(LyingDown(tableWidth: width))
                     .opacity(isClearing ? 0 : 1)
                 TablePieces(placement: board.placement, bottom: bottom, lifted: lifted, keepsPieces: board.keepsPieces)
                     .frame(width: width)
@@ -224,7 +220,7 @@ struct TurningBoard: View {
                     .animation(.easeOut(duration: 0.2), value: board.annotation)
                     .boardFrame(isVisible: false)
                     .turns(with: bottom, isAnimated: !isOnTable)
-                    .modifier(LyingDown(ratio: ratio))
+                    .modifier(LyingDown(tableWidth: width))
                     .opacity(isClearing ? 0 : 0.4)
                     .modifier(Fading(part: \.table))
                     .allowsHitTesting(false)
@@ -233,7 +229,8 @@ struct TurningBoard: View {
         }
         .aspectRatio(1, contentMode: .fit)
         // Nur die Drehung folgt dieser Kurve. Ändert sich zugleich die Größe, bewegt sie sich mit dem Bildschirm.
-        .animation(.turn) { $0.modifier(Posing(progress: isOnTable ? 1 : 0, reducesMotion: reduceMotion)) }
+        // Mit „Bewegung reduzieren“ wechselt das Bild sofort, wie die ganze Seite. Blendete es noch aus, stünde es dabei schon in der neuen Größe da.
+        .animation(reduceMotion ? nil : .turn) { $0.modifier(Posing(progress: isOnTable ? 1 : 0)) }
         .onChange(of: board.bottom, initial: true) { old, new in
             guard isOnTable, seat != nil, old != new else { return seat = new }
             // Auf dem Tisch lassen sich Bilder nicht drehen. Von beiden Seiten sieht das Brett gleich aus, also gehen nur die Figuren und kommen andersherum wieder.
@@ -257,14 +254,13 @@ struct TurningBoard: View {
 /// Gibt den Moment der Drehung an alle Ebenen weiter, damit keine den anderen hinterherläuft.
 private struct Posing: ViewModifier, Animatable {
     var progress: Double
-    var reducesMotion: Bool
 
     nonisolated var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }
 
-    func body(content: Content) -> some View { content.environment(\.boardPose, BoardPose(progress: progress, reducesMotion: reducesMotion)) }
+    func body(content: Content) -> some View { content.environment(\.boardPose, BoardPose(progress: progress)) }
 }
 
 private struct Fading: ViewModifier {
@@ -284,16 +280,24 @@ struct OnlyOnFlatBoard: ViewModifier {
 /// Legt das flache Brett um seine Mitte auf den Tisch. Dort liegt jedes Feld genau auf dem gleichen Feld des Bildes darunter: Ohne Perspektive
 /// genügt dafür Drehen, Stauchen und Vergrößern.
 private struct LyingDown: ViewModifier {
-    var ratio: Double
+    var tableWidth: CGFloat
     @Environment(\.boardPose) private var pose
 
-    func body(content: Content) -> some View { content.modifier(Effect(lying: pose.lying, ratio: ratio)) }
+    func body(content: Content) -> some View { content.modifier(Effect(tableWidth: tableWidth, lying: pose.lying)) }
 
     private struct Effect: GeometryEffect {
+        /// Wächst mit, wenn sich zugleich die Seite umbaut. Sonst lägen die Felder unterwegs neben denen des Bilds darunter.
+        var tableWidth: CGFloat
         var lying: Double
-        var ratio: Double
+
+        var animatableData: CGFloat {
+            get { tableWidth }
+            set { tableWidth = newValue }
+        }
 
         func effectValue(size: CGSize) -> ProjectionTransform {
+            // Wie viel breiter ein Feld auf dem Tisch ist als eines auf dem flachen Brett.
+            let ratio = tableWidth / TableBoard.extent.width / max(1, (size.width - 2 * BoardFrame.rim) / 8)
             let upright = Double.pi / 2, angle = TableGeometry.turn * lying
             // So breit wie das Brett mit seinen Ecken ist, wächst es gleichmäßig. Unterwegs ragt es so nie über den Bildschirm hinaus.
             let breadth = { (angle: Double) in cos(angle) + sin(angle) }
