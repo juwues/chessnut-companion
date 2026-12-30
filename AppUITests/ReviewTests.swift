@@ -349,6 +349,7 @@ final class ReviewTests: UITestCase {
         for _ in 0..<6 { next.tap() }
         let field = app.descendants(matching: .any)["feld-a1"], place = field.frame
         list.tap()
+        burst("20-oeffnen")
         XCTAssertTrue(app.staticTexts["Alle Züge"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("20-analyse-liste")
@@ -379,6 +380,14 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Fehler ' AND label CONTAINS ' von '")).firstMatch.waitForExistence(timeout: 5))
         sleep(3)
         shoot("20c-analyse-fehler")
+
+        // Herunterziehen schließt wie das X.
+        list.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        sleep(1)
+        let title = app.staticTexts["Fehler, auch kleine"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 160)))
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
 
         // Jess spricht über den gezeigten Zug, und das Brett zeigt, wovon die Rede ist.
         while nextError.isEnabled, app.buttons.matching(NSPredicate(format: "label CONTAINS 'Beste Wahl'")).firstMatch.exists == false { nextError.tap() }
