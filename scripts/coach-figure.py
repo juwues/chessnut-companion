@@ -2,7 +2,8 @@
 """Rendert Jess, den Coach, als bewegte 3D-Figur für `CoachFigure`.
 
 Aufruf: pip install bpy numpy pillow pillow-heif scikit-image && scripts/coach-figure.py
-Rund 10 Minuten auf vier Kernen. Mit `--preview bild.png` entstehen nur die vier Mienen und das Blinzeln nebeneinander, zum Ansehen.
+Rund 10 Minuten auf vier Kernen. Mit `--preview bild.png` entstehen nur die vier Mienen und das Blinzeln nebeneinander, zum Ansehen,
+mit `--film concerned` nur dieser eine Film.
 
 Jede Miene ist eine Haltung (`Pose`) desselben Modells. Alle Filme beginnen beim selben Bild mit geschlossenen Augen: So führt der
 Weg von jeder Miene in jede andere über ein Blinzeln, und vier Filme genügen für zwölf Übergänge. Ein fünfter lässt den Blick wandern.
@@ -30,6 +31,7 @@ class Pose:
     roll: float = 0  # Kopf neigen
     ear: float = 0  # Ohren anlegen
     ear_out: float = 0
+    ear_far: float = 0  # Um so viel steht das hintere Ohr weiter ab als das vordere
     upper: float = 0.42  # Lider, 0 offen, 1 bis zur Mitte
     lower: float = 0
     cheek: float = 0  # Unterlid wölbt sich nach oben, wie beim Lachen
@@ -52,7 +54,7 @@ MOODS = {
     "thinking": Pose(gaze_x=10, gaze_y=24, roll=-6, pitch=4, brow=0.05, brow_tilt=-0.5, smile=0.1, mouth_width=0.13, mouth_x=0.07,
                      ear=4, upper=0.30),
     "pleased": Pose(cheek=1, lower=0.80, upper=0.25, open=0.085, smile=0.8, mouth_width=0.29, pitch=6, ear=-6, brow=0.07),
-    "concerned": Pose(brow_tilt=1.0, brow=0.03, smile=-0.8, mouth_width=0.19, pitch=-5, ear=14, ear_out=44, gaze_x=-13, gaze_y=7,
+    "concerned": Pose(brow_tilt=1.0, brow=0.03, smile=-0.8, mouth_width=0.19, pitch=-5, ear=-10, ear_out=44, ear_far=-20, gaze_x=-13, gaze_y=7,
                       upper=0.34, lower=0.1, lid_roll=17),
 }
 CLOSED = Pose(upper=1.13, lower=0.87, gaze_x=-8, gaze_y=0, smile=0.4, mouth_width=0.23, brow=-0.03, pitch=-2)
@@ -155,7 +157,9 @@ def mouth(p, pose):
 
 def ears(p, pose):
     """Tütenform: außen spitz zulaufend, nach vorn ausgehöhlt."""
-    q = (mirrored(p) - vec(0.2, -0.06, 0.4)) @ turn(pose.ear, 12 + pose.ear_out, -18)
+    near = (mirrored(p) - vec(0.2, -0.06, 0.4)) @ turn(pose.ear, 12 + pose.ear_out, -18)
+    far = (mirrored(p) - vec(0.2, -0.06, 0.4)) @ turn(pose.ear, 12 + pose.ear_out + pose.ear_far, -18)
+    q = np.where(p[..., :1] > 0, near, far)
     x, y, z = q[..., 0], q[..., 1], q[..., 2]
     t = np.clip((z + 0.05) / 0.56, 0, 1)
     radius = 0.175 * np.sqrt(np.maximum(1 - t ** 2.2, 0)) * (0.78 + 1.2 * t * (1 - t))
@@ -438,11 +442,12 @@ def main():
         return
     from pillow_heif import register_heif_opener
     register_heif_opener()
-    names = [(film, frame) for film, count in FRAMES.items() for frame in range(count)]
+    films = [sys.argv[sys.argv.index("--film") + 1]] if "--film" in sys.argv else list(FRAMES)
+    names = [(film, frame) for film in films for frame in range(FRAMES[film])]
     pictures = dict(zip(names, render([pose(*name) for name in names])))
     TARGET.mkdir(exist_ok=True)
-    for film, count in FRAMES.items():
-        side_by_side([pictures[film, frame] for frame in range(count)]).save(TARGET / f"jess-{film}.heic", quality=82)
+    for film in films:
+        side_by_side([pictures[film, frame] for frame in range(FRAMES[film])]).save(TARGET / f"jess-{film}.heic", quality=82)
 
 
 if __name__ == "__main__":
