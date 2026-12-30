@@ -46,6 +46,7 @@ struct GalleryView: View {
                 ForEach(Side.allCases, id: \.self) { CapturedPieces(placement: Self.endgame, by: $0) }
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
+                    Button {} label: { JessLabel("Mit Jess besprechen") }.buttonStyle(.primary)
                     Button("Nebenaktion") {}.buttonStyle(.secondary)
                     Button("Nebenaktion gesperrt") {}.buttonStyle(.secondary).disabled(true)
                     HStack {
