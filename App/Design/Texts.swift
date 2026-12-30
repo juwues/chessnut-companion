@@ -175,7 +175,7 @@ extension Notice {
         return Notice(text: "Ansagen: \(choice.title(of: offered).replacing("Nur ", with: "nur "))", symbol: "speaker.wave.2")
     }
 
-    static func refusal(_ refusal: MoveRefusal) -> Notice { Notice(text: refusal.explanation, symbol: "crown") }
+    static func refusal(_ refusal: MoveRefusal) -> Notice { Notice(text: refusal.title, detail: refusal.reason, symbol: "crown") }
 
     /// `toComputer`: die Seite, die er übernimmt. `nil`, wenn ab jetzt zwei Menschen spielen.
     static func handover(toComputer side: Side?) -> Notice {

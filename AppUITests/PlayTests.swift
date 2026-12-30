@@ -311,11 +311,12 @@ final class PlayTests: UITestCase {
         waitForStatus(app, "Schach, dein Zug")
         tapSquare(app, "e1")
         tapSquare(app, "f2")
-        XCTAssertTrue(app.staticTexts["Auf f2 wäre dein König im Schach. Die Dame auf h4 bedroht das Feld."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Auf f2 wäre dein König im Schach"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Die Dame auf h4 bedroht das Feld."].exists)
         sleep(1)
         shoot("161-zug-geht-nicht-koenig")
         tapSquare(app, "h2")
-        let stuck = app.staticTexts["Dein König bleibt so im Schach. Die Dame auf h4 greift ihn an."]
+        let stuck = app.staticTexts["Dein König bleibt so im Schach"]
         XCTAssertTrue(stuck.waitForExistence(timeout: 5))
         shoot("161-zug-geht-nicht-figur")
         // Der erlaubte Zug räumt den Hinweis weg.

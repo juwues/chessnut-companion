@@ -20,9 +20,14 @@ struct AnalysisView: View {
     @State private var explainsNumbers = false
     @State private var isContinuing = false
     @State private var notice: Notice?
+    /// Höhe der Seite und darin die Oberkante der Knöpfe ganz unten.
+    @State private var page: CGFloat = 0
+    @State private var actionsTop: CGFloat = 0
     @State private var hasStarted = false
     /// Was unter dem Brett steht, vom Status bis zu den Knöpfen. Wächst mit der Schrift.
     @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 378
+
+    private static let space = "analyse"
 
     init(session: ReviewSession) {
         self.session = session
@@ -55,8 +60,11 @@ struct AnalysisView: View {
                 }
             }
         }
+        .coordinateSpace(.named(Self.space))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { page = $0 }
         .screen()
-        .notice($notice)
+        // Liegt eine Fläche über den Knöpfen, gibt es dort nichts freizuhalten.
+        .notice($notice, lift: panel == nil ? max(0, page - actionsTop) : 0)
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -127,7 +135,9 @@ struct AnalysisView: View {
                 // Über den Kacheln, sonst verdeckte die Erklärung genau die Zahlen, um die es geht.
                 .popover(isPresented: showsNumbers(!typeSize.isAccessibilitySize), attachmentAnchor: .point(.top)) { numbers }
                 .padding(.top, 6)
-            actions.padding(.top, 12)
+            actions
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).minY } action: { actionsTop = $0 }
+                .padding(.top, 12)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 4)

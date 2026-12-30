@@ -164,6 +164,15 @@ final class ReviewTests: UITestCase {
         // Die Antworten sind immer zu sehen, ohne dass man rollt.
         let bar = app.buttons["Nächstes Highlight"]
         XCTAssertLessThan(solution.frame.maxY, bar.frame.minY)
+        // Auf d2 stünde der König im Schach. Auch hier steht der Grund.
+        tapSquare(app, "e1")
+        tapSquare(app, "d2")
+        let reason = app.staticTexts["Der Springer auf e4 bedroht das Feld."]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("161-zug-geht-nicht-aufgabe")
+        reason.tap()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
         tapSquare(app, "f3")
         shoot("111b-fehler-figur-gewaehlt")
         tapSquare(app, "d4")
@@ -346,10 +355,13 @@ final class ReviewTests: UITestCase {
         play(app, "f1", "b5", "weißer Läufer")
         sleep(1)
         tapSquare(app, "h7")
-        let reason = app.staticTexts["Dein König bleibt so im Schach. Der Läufer auf b5 greift ihn an."]
+        let reason = app.staticTexts["Der Läufer auf b5 greift ihn an."]
         XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        sleep(1)
         shoot("161-zug-geht-nicht-analyse")
-        XCTAssertTrue(reason.waitForNonExistence(timeout: 20))
+        XCTAssertLessThan(reason.frame.maxY, resume.frame.minY, "Die Knöpfe bleiben frei")
+        reason.tap()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
         back.tap()
         waitForPiece(app, "f1", "weißer Läufer")
         XCTAssertTrue(home.waitForNonExistence(timeout: 5))
