@@ -125,7 +125,7 @@ struct GuidedReviewView: View {
             TourControls(session: session, hasClosingPage: true, isTurning: isTurning, finishTitle: "Fertig") { dismiss() }
         }
         .screen()
-        .navigationTitle("Mit dem Coach")
+        .navigationTitle("Mit Jess")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let progress = session.tour.highlightProgress {
@@ -156,7 +156,7 @@ struct GuidedReviewView: View {
         .onChange(of: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
             guard old.turn == new.turn, let text = verdict(new.state) else { return }
             if case .solved = new.state { model.sounds.play(.solved) }
-            AccessibilityNotification.Announcement("Coach: \(text)").post()
+            AccessibilityNotification.Announcement("Jess: \(text)").post()
         }
         .sensoryFeedback(.success, trigger: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
             if old.turn == new.turn, case .solved = new.state { true } else { false }

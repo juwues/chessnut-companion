@@ -111,7 +111,7 @@ class UITestCase: XCTestCase {
 
     /// Der Knopf des Coachs erscheint erst mit seinem Fazit.
     func waitForReview(_ app: XCUIApplication, timeout: TimeInterval = 180) {
-        XCTAssertTrue(app.buttons["Mit dem Coach besprechen"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.buttons["Mit Jess besprechen"].waitForExistence(timeout: timeout))
     }
 
     /// Steht unter den Vergleichswerten, auf kleinen iPhones erst nach dem Rollen.
@@ -130,7 +130,7 @@ class UITestCase: XCTestCase {
                 app.terminate()
                 app.launch()
                 openReview(app)
-                app.buttons["Mit dem Coach besprechen"].tap()
+                app.buttons["Mit Jess besprechen"].tap()
                 XCTAssertTrue(next.waitForExistence(timeout: 5))
             }
             for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }

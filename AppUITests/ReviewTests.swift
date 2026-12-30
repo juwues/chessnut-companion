@@ -10,11 +10,11 @@ final class ReviewTests: UITestCase {
         // Erst welche Partie das ist, dann spricht der Coach.
         XCTAssertTrue(app.navigationBars["Partiedetails"].exists)
         let title = app.staticTexts["Verloren gegen den Computer"], text = app.staticTexts["Matt nach 17 Zügen"]
-        let board = app.descendants(matching: .any)["Schlussstellung"], coach = app.buttons["Mit dem Coach besprechen"]
+        let board = app.descendants(matching: .any)["Schlussstellung"], coach = app.buttons["Mit Jess besprechen"]
         XCTAssertTrue(title.exists)
         XCTAssertLessThan(title.frame.maxY, text.frame.minY)
         XCTAssertLessThan(board.frame.maxX, title.frame.minX)
-        XCTAssertLessThan(max(board.frame.maxY, text.frame.maxY), app.otherElements["Coach"].firstMatch.frame.minY)
+        XCTAssertLessThan(max(board.frame.maxY, text.frame.maxY), app.otherElements["Jess"].firstMatch.frame.minY)
         XCTAssertLessThan(coach.frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         shoot("08-auswertung-uebersicht")
         app.swipeUp()
@@ -23,7 +23,7 @@ final class ReviewTests: UITestCase {
         // Das Brett rollt mit der Seite weg.
         XCTAssertFalse(board.isHittable)
         shoot("08b-auswertung-details")
-        app.buttons["Mit dem Coach besprechen"].tap()
+        app.buttons["Mit Jess besprechen"].tap()
         // Es geht sofort mit dem ersten Highlight los.
         let next = app.buttons["Nächstes Highlight"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
@@ -130,12 +130,12 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("10c-coach-ende")
         let position = app.descendants(matching: .any)["entscheidende-stellung"], again = app.buttons["Neue Partie"]
-        XCTAssertLessThan(app.otherElements["Coach"].firstMatch.frame.maxY, position.frame.minY, "Erst der Vorsatz, dann das Bild dazu")
+        XCTAssertLessThan(app.otherElements["Jess"].firstMatch.frame.maxY, position.frame.minY, "Erst der Vorsatz, dann das Bild dazu")
         XCTAssertLessThan(again.frame.maxY, app.buttons["Fertig"].frame.minY, "Alles ohne Rollen zu sehen")
         app.buttons["Fertig"].tap()
         // Beide Wege öffnen sich zuverlässig und beginnen jedes Mal wieder vorn.
-        for (way, first) in [("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach besprechen", "Nächstes Highlight"),
-                             ("Vollständige Analyse", "Erster Zug"), ("Mit dem Coach besprechen", "Nächstes Highlight")] {
+        for (way, first) in [("Vollständige Analyse", "Erster Zug"), ("Mit Jess besprechen", "Nächstes Highlight"),
+                             ("Vollständige Analyse", "Erster Zug"), ("Mit Jess besprechen", "Nächstes Highlight")] {
             let link = app.buttons[way]
             XCTAssertTrue(link.waitForExistence(timeout: 5))
             if way == "Vollständige Analyse" { reveal(link, in: app, velocity: .slow) } else { for _ in 0..<4 where !link.isHittable { app.swipeDown() } }
@@ -149,11 +149,11 @@ final class ReviewTests: UITestCase {
     func testSolveMistakes() throws {
         let app = launch("-falle")
         openReview(app)
-        let coach = app.buttons["Mit dem Coach besprechen"], agenda = coach.value as? String ?? ""
+        let coach = app.buttons["Mit Jess besprechen"], agenda = coach.value as? String ?? ""
         XCTAssertTrue(agenda.hasPrefix("Besprochen werden ein Fehler") && agenda.contains("eine verpasste Chance"), agenda)
         XCTAssertLessThan(coach.frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         shoot("110-fehler-uebersicht")
-        app.buttons["Mit dem Coach besprechen"].tap()
+        app.buttons["Mit Jess besprechen"].tap()
         let solution = app.buttons["Zeig die Lösung"], hint = app.buttons["Gib mir einen Tipp"], again = app.buttons["Noch ein Versuch"]
         goToExercise(app)
         XCTAssertFalse(app.buttons["Ab hier weiterspielen"].exists)
@@ -225,7 +225,7 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("120-weiterspielen-ergebnis")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Mit dem Coach"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Mit Jess"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts[place].exists)
         sleep(1)
         shoot("121-weiterspielen-zurueck")
@@ -240,7 +240,7 @@ final class ReviewTests: UITestCase {
     func testSolveMistakeOnBoardWithLargeText() throws {
         let app = launch("-falle", "-hell", "-boardMoves", "e2e4", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openReview(app)
-        app.buttons["Mit dem Coach besprechen"].tap()
+        app.buttons["Mit Jess besprechen"].tap()
         goToExercise(app)
         sleep(2)
         shoot("122-hell-fehler-suchen")
@@ -433,7 +433,7 @@ final class ReviewTests: UITestCase {
         sleep(1)
         shoot("41b-hell-uebersicht-gescrollt")
         explainOpening(app, shot: "41c-hell-eroeffnung")
-        app.buttons["Mit dem Coach besprechen"].tap()
+        app.buttons["Mit Jess besprechen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         burst("42-uebergang")
         sleep(2)
@@ -479,7 +479,7 @@ final class ReviewTests: UITestCase {
         app.swipeUp()
         shoot("21b-hell-vergleich")
         explainOpening(app, shot: "21c-hell-eroeffnung")
-        app.buttons["Mit dem Coach besprechen"].tap()
+        app.buttons["Mit Jess besprechen"].tap()
         XCTAssertTrue(app.buttons["Nächstes Highlight"].waitForExistence(timeout: 5))
         sleep(2)
         shoot("22-hell-highlight")
@@ -509,7 +509,7 @@ final class ReviewTests: UITestCase {
 
         app = launch("-tageslimit")
         openReview(app)
-        app.buttons["Mit dem Coach besprechen"].tap()
+        app.buttons["Mit Jess besprechen"].tap()
         // Beim Durchgehen lenkt der Ausfall nicht ab, am Ende erklärt er die kurzen Texte.
         let next = app.buttons["Nächstes Highlight"], end = app.buttons["Zum Abschluss"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
@@ -562,7 +562,7 @@ final class ReviewTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Unterbrochene Partie gegen den Computer"].exists)
         XCTAssertTrue(app.staticTexts["Zug 2, du bist dran"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["Letzte Stellung"].exists)
-        XCTAssertFalse(app.buttons["Mit dem Coach besprechen"].exists)
+        XCTAssertFalse(app.buttons["Mit Jess besprechen"].exists)
         sleep(1)
         shoot("39-partiedetails-unterbrochen")
         app.buttons["Weiterspielen"].tap()
