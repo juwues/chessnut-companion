@@ -20,20 +20,6 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
         #expect(BoardGuide.text(for: .executeOpponentMove(ChessMove(uci: "a7a8q")!), game: game) == "Zieh den Bauern nach a8 und tausch ihn gegen eine Dame")
     }
 
-    @Test(arguments: [
-        ("r3k2r/8/8/8/1b6/8/8/R3K2R w KQkq - 0 1", "e1 f1 g1 h1", "Im Schach darfst du nicht rochieren. Stell den König zurück auf e1 und den Turm auf h1."),
-        ("r3k2r/8/8/8/8/8/8/R3K2R w Qkq - 0 1", "e1 f1 g1 h1", "Rochade geht nicht mehr, König oder Turm haben schon gezogen. Stell den König zurück auf e1 und den Turm auf h1."),
-        ("r3k2r/8/8/8/8/8/5q2/R3K2R b KQkq - 0 1", "e8 d8 c8 a8", nil),
-        ("3rk3/8/8/8/8/8/8/R3K2R w KQ - 0 1", "e1 d1 c1 a1", "Rochade geht nicht, der König würde über das bedrohte Feld d1 ziehen. Stell den König zurück auf e1 und den Turm auf a1."),
-        ("r3k2r/8/8/8/8/8/8/2R1K3 b kq - 0 1", "e8 d8 c8 a8", "Rochade geht nicht, c8 ist bedroht. Stell den König zurück auf e8 und den Turm auf a8."),
-        ("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1 h1", nil),
-    ] as [(String, String, String?)])
-    func forbiddenCastling(fen: String, squares: String, expected: String?) throws {
-        let game = try #require(ChessGame(fen: fen))
-        let text = BoardGuide.text(for: .mismatch(squares.split(separator: " ").compactMap { Square(String($0)) }), game: game)
-        if let expected { #expect(text == expected) } else { #expect(text?.contains("ochade") == false) }
-    }
-
     @Test func mismatches() throws {
         let start = ChessGame()
         #expect(BoardGuide.text(for: .mismatch(sq("d1")), game: start) == "Auf d1 gehört die weiße Dame")
@@ -96,9 +82,6 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
         #expect(BoardGuide.task(for: .mismatch(sq("e4", "e5")), game: start) == BoardTask("e4, e5 müssen leer sein", "Die Felder leuchten."))
         #expect(BoardGuide.task(for: .mismatch(Array(Square.allCases.prefix(8))), game: start) == BoardTask("Stell die Grundstellung auf", "Leuchtende Felder stimmen noch nicht."))
         #expect(BoardGuide.task(for: .inSync, game: start) == nil)
-        let check = try #require(ChessGame(fen: "r3k2r/8/8/8/1b6/8/8/R3K2R w KQkq - 0 1"))
-        #expect(BoardGuide.task(for: .mismatch(sq("e1", "f1", "g1", "h1")), game: check)
-            == BoardTask("Rochade geht nicht", "Im Schach darfst du nicht rochieren. Stell den König zurück auf e1 und den Turm auf h1."))
     }
 
     /// König zuerst: Was fehlt, ist der Turm auf seinem neuen Feld, nicht auf dem alten.
@@ -114,6 +97,48 @@ private func sq(_ names: String...) -> [Square] { names.map { Square($0)! } }
         #expect(BoardGuide.setupTask(for: .inSync, on: .start, game: game) == BoardTask("Noch 4 Felder stimmen nicht", "Sie leuchten auf deinem Brett."))
         #expect(BoardGuide.setupTask(for: .inSync, on: nil, game: game) == BoardTask("Stell die gezeigte Stellung auf", "Leuchtende Felder stimmen noch nicht."))
         #expect(BoardGuide.setupTask(for: .mismatch(sq("e4")), on: nil, game: game).title == "Auf e4 gehört der weiße Bauer")
+    }
+}
+
+/// Spec P13: Erst der Grund, dann, was zu tun ist.
+@Suite struct MoveRefusalTests {
+    @Test(arguments: [
+        ("6k1/8/8/8/8/2r5/1q4K1/8 w - - 0 1", "g2g3", "", "Auf g3 wäre dein König im Schach", "Der Turm auf c3 bedroht das Feld. Stell den König zurück auf g2."),
+        ("4k3/8/8/2p5/3p4/4K3/8/8 w - - 0 1", "e3d4", "", "Auf d4 wäre dein König im Schach",
+         "Der Bauer auf c5 bedroht das Feld. Stell den König zurück auf e3 und den schwarzen Bauern auf d4."),
+        ("4k3/8/8/8/1q6/8/8/R3K1N1 w - - 0 1", "g1f3", "", "Dein König bleibt so im Schach", "Die Dame auf b4 greift ihn an. Stell den Springer zurück auf g1."),
+        ("4k3/8/8/8/7q/8/5P2/4K3 w - - 0 1", "f2f3", "", "So stünde dein König im Schach", "Der Bauer schützt ihn vor der Dame auf h4. Stell den Bauern zurück auf f2."),
+        ("4k3/8/8/8/8/8/8/Q3K3 w - - 0 1", "a1b3", "", "So zieht die Dame nicht", "Sie zieht gerade oder schräg. Stell die Dame zurück auf a1."),
+        ("4k3/8/8/8/q7/8/8/R3K3 w - - 0 1", "a1a6", "", "Der Weg ist versperrt", "Auf a4 steht eine Dame. Stell den Turm zurück auf a1."),
+        ("4k3/8/8/8/8/8/P7/4K3 b - - 0 1", "a2a4", "", "Schwarz ist am Zug", "Stell den Bauern zurück auf a2."),
+        ("r3k2r/8/8/8/1b6/8/8/R3K2R w KQkq - 0 1", "e1g1", "", "Rochade geht nicht", "Im Schach darfst du nicht rochieren. Stell den König zurück auf e1."),
+        ("r3k2r/8/8/8/8/8/8/R3K2R w Qkq - 0 1", "e1g1", "e1 f1 g1 h1", "Rochade geht nicht",
+         "König oder Turm haben schon gezogen. Stell den König zurück auf e1 und den Turm auf h1."),
+        ("3rk3/8/8/8/8/8/8/R3K2R w KQ - 0 1", "e1c1", "a1 c1 d1 e1", "Rochade geht nicht",
+         "Der König würde über das bedrohte Feld d1 ziehen. Stell den König zurück auf e1 und den Turm auf a1."),
+        ("r3k2r/8/8/8/8/8/8/2R1K3 b kq - 0 1", "e8c8", "a8 c8 d8 e8", "Rochade geht nicht", "Das Feld c8 ist bedroht. Stell den König zurück auf e8 und den Turm auf a8."),
+        ("rn2k3/8/8/8/8/8/8/4K3 b q - 0 1", "e8c8", "a8 c8 d8 e8", "Rochade geht nicht",
+         "Zwischen König und Turm steht noch eine Figur. Stell den König zurück auf e8 und den Turm auf a8."),
+    ] as [(String, String, String, String, String)])
+    func reasonsOnTheBoard(fen: String, uci: String, squares: String, title: String, detail: String) throws {
+        let game = try #require(ChessGame(fen: fen)), move = try #require(ChessMove(uci: uci))
+        let wrong = squares.isEmpty ? [move.from, move.to] : squares.split(separator: " ").compactMap { Square(String($0)) }
+        #expect(BoardGuide.task(for: .forbiddenMove(move, squares: wrong), game: game) == BoardTask(title, detail))
+        #expect(BoardGuide.text(for: .forbiddenMove(move, squares: wrong), game: game) == "\(title). \(detail)")
+    }
+
+    /// Auf dem Bildschirm zeigen Punkte, wie eine Figur zieht. Erklärt wird nur, was sie nicht verraten.
+    @Test func reasonsOnTheScreen() throws {
+        let pinned = try #require(ChessGame(fen: "4r1k1/8/8/8/8/8/P3N3/4K3 w - - 0 1"))
+        func text(_ from: String, _ to: String?) -> String? { MoveRefusal(from: Square(from)!, to: to.flatMap { Square($0) }, in: pinned)?.explanation }
+        let reason = "So stünde dein König im Schach. Der Springer schützt ihn vor dem Turm auf e8."
+        #expect(text("e2", nil) == reason)
+        #expect(text("e2", "c3") == reason)
+        #expect(text("a2", "b3") == nil)
+        #expect(text("a2", nil) == nil)
+        #expect(text("e1", nil) == nil)
+        // Zieht jemand die gefesselte Figur irgendwohin, bleibt der Grund derselbe.
+        #expect(text("e2", "e5") == reason)
     }
 }
 

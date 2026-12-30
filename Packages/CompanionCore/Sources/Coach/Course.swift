@@ -54,7 +54,7 @@ struct Course {
 
     /// Was ein Schlagzug einbringt, wenn danach alle auf diesem Feld weiterschlagen, solange es sich lohnt. Den ersten Zug einer Variante
     /// beurteilt der Leser so: Lässt der Gegner das Zurückschlagen darin aus, ist die Beute trotzdem nicht gewonnen.
-    private static func exchange(_ step: Step) -> Int {
+    static func exchange(_ step: Step) -> Int {
         guard let victim = step.victim else { return 0 }
         func retake(_ game: ChessGame, _ standing: PieceKind) -> Int {
             func price(_ move: ChessMove) -> Int { game.placement[move.from].map { $0.kind == .king ? 100 : Motif.value($0.kind) } ?? 100 }
@@ -79,6 +79,29 @@ struct Course {
         }
         .max { Motif.value(steps[$0].victim ?? .pawn) < Motif.value(steps[$1].victim ?? .pawn) }
         .map { ($0, steps[$0]) }
+    }
+
+    /// Der Schlagzug, der sich in absehbarer Zeit auszahlt.
+    func gain(above baseline: Int) -> (index: Int, step: Step)? {
+        settled(above: baseline).flatMap { $0 <= 6 ? prize(upTo: $0) : nil }
+    }
+
+    /// Wo die Figur, die in diesem Schritt geschlagen wird, am Anfang stand.
+    func origin(of index: Int) -> Square? {
+        guard steps.indices.contains(index), let victim = steps[index].victim else { return nil }
+        let square = steps[..<index].reversed().reduce(steps[index].move.to) { $1.side != steps[index].side && $1.move.to == $0 ? $1.move.from : $0 }
+        return steps[0].before.placement[square] == Piece(steps[index].side.opposite, victim) ? square : nil
+    }
+
+    /// Ob die Figur, die am Anfang auf diesem Feld steht, die Variante übersteht.
+    func keeps(_ square: Square) -> Bool {
+        guard let piece = steps.first?.before.placement[square] else { return false }
+        var current = square
+        for step in steps {
+            if step.move.from == current { current = step.move.to }
+            guard step.after.placement[current]?.side == piece.side else { return false }
+        }
+        return true
     }
 
     /// Was beide Seiten bis einschließlich `end` geschlagen haben, gleiche Figuren gegeneinander aufgerechnet.

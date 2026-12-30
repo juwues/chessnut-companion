@@ -58,6 +58,8 @@ public struct BoardSynchronizer: Sendable {
     private var pending: Pending?
     /// Zug, den das Brett gerade gemeldet hat und der noch nicht in der Partie steht.
     private var reported: ChessMove?
+    /// Es stimmte schon mehr nicht, als ein Zug erklärt. Wer dann aufräumt, versucht keinen Zug.
+    private var isTidying = false
     /// Der Spieler schaut sich die Stellung vor dem letzten Zug noch einmal an.
     private var isLookingBack = false
     /// Das Brett zeigte dabei diese oder die aktuelle Stellung. Nur dann kann es danach etwas zurückstellen.
@@ -234,7 +236,7 @@ public struct BoardSynchronizer: Sendable {
     private var isCorrecting: Bool {
         guard game?.isOver != true else { return false }
         return switch status {
-        case .mismatch, .placing: true
+        case .mismatch, .forbiddenMove, .placing: true
         case .inSync, .lifted, .executeOpponentMove: phase == .settingUp
         }
     }
@@ -259,6 +261,7 @@ public struct BoardSynchronizer: Sendable {
         }
         pending = nil
         phase = .matched
+        isTidying = false
         reported = nil
         show(.inSync, [], into: &outputs)
         return true
@@ -354,13 +357,23 @@ public struct BoardSynchronizer: Sendable {
         } else if game?.isOver == true {
             // Jetzt räumt man ab oder stellt neu auf, daran ist nichts zu berichtigen.
             show(.inSync, [], into: &outputs)
-        } else if isRested || phase == .settingUp {
-            show(.mismatch(wrong), Set(wrong), into: &outputs)
         } else {
             // Ein neuer Hinweis wartet die Ruhezeit ab, ein vorhandener folgt gleich.
-            if isCorrecting { show(.mismatch(wrong), Set(wrong), into: &outputs) }
-            waitForRest()
+            if isRested || isCorrecting { show(fault(in: reading), Set(wrong), into: &outputs) }
+            if !isRested, phase != .settingUp { waitForRest() }
         }
+    }
+
+    private mutating func fault(in reading: BoardReading) -> BoardSyncStatus {
+        let wrong = reading.wrongSquares
+        // Beim Zurückschauen stellt man eigene Figuren zurück, das ist kein Zugversuch.
+        // Das Bild einer Rochade entsteht nicht zufällig, auch wenn sie in Etappen kam oder das Brett vorher nie zur Ruhe.
+        let isAttempt = wrong.count == 4 ? phase == .matched || phase == .following : phase == .matched && !isTidying
+        if isAttempt, pending == nil, !isLookingBack, let move = reading.forbiddenMove(by: playerSide) {
+            return .forbiddenMove(move, squares: wrong)
+        }
+        if reading.isDisordered { isTidying = true }
+        return .mismatch(wrong)
     }
 
     private mutating func waitForRest() { restDeadline = lastChange.map { $0 + Self.restTime } }

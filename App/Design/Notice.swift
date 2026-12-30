@@ -5,12 +5,15 @@ import SwiftUI
 struct Notice: Equatable {
     fileprivate let id = UUID()
     var text: String
+    /// Erklärt den Satz darüber. Damit bleibt der Hinweis länger stehen.
+    var detail: String?
     var symbol: String
 }
 
 extension View {
     /// Steht über der Leiste am unteren Rand, wenn es innerhalb von `safeAreaBar` angewandt wird, und geht von selbst wieder.
-    func notice(_ notice: Binding<Notice?>) -> some View { modifier(NoticeModifier(notice: notice)) }
+    /// `lift`: Höhe der Knöpfe, die ohne eigene Leiste ganz unten auf der Seite stehen. Er bleibt auch dort darüber.
+    func notice(_ notice: Binding<Notice?>, lift: CGFloat = 0) -> some View { modifier(NoticeModifier(notice: notice, lift: lift)) }
 
     /// Fläche, auf der jeder Hinweis am unteren Rand liegt.
     func noticeSurface(bottom: CGFloat = 8) -> some View {
@@ -34,9 +37,13 @@ struct NoticeLabel: View {
         HStack(spacing: 8) {
             // Bei sehr großer Schrift braucht der Text die ganze Breite.
             if !typeSize.isAccessibilitySize { Image(systemName: notice.symbol).foregroundStyle(Color.inkMuted).accessibilityHidden(true) }
-            Text(notice.text).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                // Klein genug für eine Zeile auf dem kleinsten iPhone, auch „Computer spielt jetzt Schwarz“.
+                Text(notice.text).font(.subheadline.weight(.semibold))
+                if let detail = notice.detail { Text(detail).font(.footnote).foregroundStyle(Color.inkMuted) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        // Klein genug für eine Zeile auf dem kleinsten iPhone, auch „Computer spielt jetzt Schwarz“.
         .font(.subheadline.weight(.semibold))
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -48,6 +55,7 @@ struct NoticeLabel: View {
 
 private struct NoticeModifier: ViewModifier {
     @Binding var notice: Notice?
+    var lift: CGFloat
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -66,14 +74,15 @@ private struct NoticeModifier: ViewModifier {
                 }
                 // Folgt gleich der nächste Hinweis, wechselt nur der Text.
                 .animation(.page, value: notice == nil)
+                .padding(.bottom, lift)
             }
             .task(id: notice?.id) {
                 guard let notice else { return }
                 // Das Menü schließt sich gerade, ohne Vorrang fiele VoiceOver sich selbst ins Wort.
-                var message = AttributedString(notice.text)
+                var message = AttributedString([notice.text, notice.detail].compactMap(\.self).joined(separator: ". "))
                 message.accessibilitySpeechAnnouncementPriority = .high
                 AccessibilityNotification.Announcement(message).post()
-                guard (try? await Task.sleep(for: model.noticeLimit)) != nil else { return }
+                guard (try? await Task.sleep(for: notice.detail == nil ? model.noticeLimit : model.noticeLimit * 2)) != nil else { return }
                 self.notice = nil
             }
     }

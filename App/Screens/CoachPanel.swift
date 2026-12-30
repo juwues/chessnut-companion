@@ -26,8 +26,9 @@ struct CoachPanel: View {
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
                 if talk.isOpen { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions, locked: talk.lockedQuestion)).transition(.rearranged) }
             } else if let remark = session.remark {
-                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) { paragraphs(remark.messages, name: "bemerkung") }
+                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) { closable(remark) }
                     .geometryGroup()
+                    .accessibilityAction(.escape) { session.closeRemark() }
                     .transition(.rearranged)
             } else if session.hintFailed {
                 Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
@@ -109,6 +110,21 @@ struct CoachPanel: View {
 
     private func teaser(_ text: String) -> some View {
         Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Hier gibt es nichts zu antworten, nur zu schließen. Dann gehört der Platz wieder dem Brett.
+    private func closable(_ remark: CoachRemark) -> some View {
+        // Bei sehr großer Schrift steht das Kreuz darunter, wie bei der Meldung.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+        return layout {
+            paragraphs(remark.messages, name: "bemerkung").frame(maxWidth: .infinity, alignment: .leading)
+            Button { session.closeRemark() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.quiet)
+                .accessibilityLabel("Hinweis schließen")
+                // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der ersten Zeile steht.
+                .padding(.vertical, isLarge ? 0 : -11)
+        }
     }
 
     private func conversation(_ talk: CoachTalk) -> some View {

@@ -11,6 +11,12 @@ extension GameSession {
         return BoardGuide.task(for: board.status, game: game)
     }
 
+    /// Warum der Zug nicht geht, der gerade auf dem echten Brett steht.
+    var refusal: MoveRefusal? {
+        guard let board, board.state.isConnected, !board.isSettingUp, !isEnded, case .forbiddenMove(let move, let squares) = board.status else { return nil }
+        return MoveRefusal(move, squares: squares, in: game)
+    }
+
     /// Wer dran ist oder wie es ausging.
     public var statusText: String {
         if talk?.looksBack == true { return "Vor dem Gegnerzug" }
@@ -76,6 +82,7 @@ extension GameSession {
         if let board, board.state.isConnected {
             switch board.status {
             case .placing(let piece, _, _): return piece
+            case .forbiddenMove(let move, _): return game.placement[move.from]
             case .mismatch: return nil
             case .inSync, .lifted, .executeOpponentMove: break
             }
