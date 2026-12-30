@@ -372,7 +372,7 @@ private struct SetupPage: View {
 
     private var engine: some View {
         let choice = model.settings.opponentChoice
-        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Wähle zwischen zwei bewährten Schachengines.") {
+        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Wähle zwischen 2 bewährten Schachengines.") {
             VStack(spacing: 8) {
                 ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
                     ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
@@ -420,8 +420,8 @@ private struct SetupPanel<Control: View>: View {
             if let title {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
-                    // Bleibt auf einer Zeile, sonst rutscht auf kleinen iPhones die zweite Engine aus dem Bild.
-                    explanation.lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.85)
+                    // In normaler Schriftgröße eine Zeile, sonst rutscht auf kleinen iPhones die zweite Engine aus dem Bild. Größere Schrift bricht um.
+                    explanation.lineLimit(typeSize > .large ? nil : 1).minimumScaleFactor(0.85)
                 }
                 control
             } else {
