@@ -31,7 +31,7 @@ struct GalleryView: View {
                 }
                 VStack(spacing: 12) {
                     UserBubble(text: "Was wäre besser gewesen?")
-                    CoachBubble(mood: .pleased) {
+                    CoachBubble {
                         CoachParagraphs("Besser wäre es gewesen, mit dem Läufer den Bauern auf b7 zu schlagen.\n\nDamit hättest du den Turm auf a8 angegriffen. Kurz darauf hättest du ihn gewonnen.")
                     }
                     Button("Gespielten Zug zeigen") {}.buttonStyle(.compact).onUserSide()
