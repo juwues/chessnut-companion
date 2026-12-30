@@ -73,6 +73,22 @@ final class FilmTests: UITestCase {
         XCTAssertTrue(button(app, "Video entsteht").waitForExistence(timeout: 5) || again.waitForExistence(timeout: 60))
     }
 
+    /// „Video teilen“ wartet als gesperrte Hauptaktion, füllt sich und wird an Ort und Stelle zur fertigen.
+    @MainActor func testVideoButtonFillsUp() throws {
+        let app = launch(["-wenige-bilder", "-film-langsam", "-hell", "-film"])
+        let waiting = button(app, "Video entsteht")
+        XCTAssertTrue(waiting.waitForExistence(timeout: 20))
+        XCTAssertFalse(waiting.isEnabled)
+        let place = waiting.frame
+        burst("teilen-fuellt")
+        let ready = app.buttons["Video teilen"]
+        XCTAssertTrue(ready.waitForExistence(timeout: 180))
+        XCTAssertTrue(ready.isEnabled)
+        XCTAssertEqual(ready.frame, place)
+        sleep(1)
+        shoot("teilen-fertig")
+    }
+
     /// Film, Schalter und beide Knöpfe übereinander und ganz im Bild, die Knöpfe nebeneinander.
     @MainActor private func checkFitsWithoutScrolling(_ app: XCUIApplication) {
         let film = button(app, "Film der Partie").frame, video = app.buttons["Video teilen"].frame, picture = app.buttons["Bild teilen"].frame

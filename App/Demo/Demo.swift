@@ -59,6 +59,8 @@ struct Demo {
     /// `-wenige-bilder` schreibt das Video mit zwei Bildern je Sekunde. Die Rechner von GitHub zeichnen 3D ohne Grafikchip,
     /// ein ganzer Film dauert dort mehrere Minuten.
     static let savesFrames = ProcessInfo.processInfo.arguments.contains("-wenige-bilder")
+    /// `-film-langsam`: Mit `-wenige-bilder` wäre das Video auf einem schnellen Mac fertig, bevor der Test den wartenden Knopf ansieht.
+    static let filmIsSlow = ProcessInfo.processInfo.arguments.contains("-film-langsam")
     /// `-galerie` zeigt statt der App alle gemeinsamen Komponenten.
     static let showsGallery = ProcessInfo.processInfo.arguments.contains("-galerie")
 

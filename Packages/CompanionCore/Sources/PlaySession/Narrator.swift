@@ -8,7 +8,7 @@ public struct ReadAloud: OptionSet, Codable, Hashable, Sendable {
 
     /// Alles, was der Coach sagt, auch Tipps.
     public static let coach = ReadAloud(rawValue: 1)
-    /// Züge, die der Nutzer am Brett nachziehen muss.
+    /// Züge, die der Nutzer am Brett nachziehen muss, und warum dort einer nicht geht.
     public static let moves = ReadAloud(rawValue: 2)
     public static let all: ReadAloud = [.coach, .moves]
 
@@ -26,9 +26,12 @@ public struct Narration: Equatable, Sendable {
     /// Letzter Zug, wenn ihn der Nutzer am Brett nachziehen muss.
     let move: String?
     let coach: [String]
+    /// Warum der Zug nicht geht, der gerade auf dem Brett steht.
+    var refusal: String?
 
     public func only(_ parts: ReadAloud) -> Narration {
-        Narration(game: game, ply: ply, move: parts.contains(.moves) ? move : nil, coach: parts.contains(.coach) ? coach : [])
+        Narration(game: game, ply: ply, move: parts.contains(.moves) ? move : nil, coach: parts.contains(.coach) ? coach : [],
+                  refusal: parts.contains(.moves) ? refusal : nil)
     }
 }
 
@@ -39,11 +42,12 @@ extension GameSession {
     public var narration: Narration {
         // Eigene Züge kommen vom Brett, die muss niemand hören. Zu zweit gilt das für beide.
         let move = game.lastMove.flatMap { isTwoPlayer || $0.side == playerSide ? nil : MoveWording($0).spoken }
-        guard let side = talk?.side ?? remark?.side else { return Narration(game: id, ply: game.moves.count, move: move, coach: []) }
+        let refusal = refusal?.text
+        guard let side = talk?.side ?? remark?.side else { return Narration(game: id, ply: game.moves.count, move: move, coach: [], refusal: refusal) }
         var coach = talk.map { talk in talk.isOpen ? talk.messages.map(\.text) : [talk.teaser].compactMap(\.self) } ?? remark?.messages.map(\.text) ?? []
         // Zu zweit hören beide mit, da muss klar sein, wer gemeint ist.
         if isTwoPlayer, let first = coach.first { coach[0] = "Für \(name(of: side)): \(first)" }
-        return Narration(game: id, ply: game.moves.count, move: move, coach: coach)
+        return Narration(game: id, ply: game.moves.count, move: move, coach: coach, refusal: refusal)
     }
 }
 
@@ -64,9 +68,10 @@ extension MoveWording {
     func rest()
 }
 
-/// Liest Züge und Coach der Reihe nach vor. Ist der Coach fertig oder geschlossen, verstummt er, ein Zug wird immer zu Ende gesagt.
+/// Liest Züge und Coach der Reihe nach vor. Ist der Coach fertig oder geschlossen, verstummt er. Ein Zug wird immer zu Ende gesagt, ebenso,
+/// warum einer nicht geht, denn die Figur hebt man dabei schon wieder an.
 @MainActor public final class Narrator {
-    private enum Topic { case move, coach }
+    private enum Topic { case move, coach, refusal }
 
     private let output: any SpeechOutput
     private var last: Narration?
@@ -95,6 +100,9 @@ extension MoveWording {
             queue.removeAll { $0.topic == .coach }
             if current == .coach { output.stop() }
         }
+        let isNewRefusal = narration.refusal != nil && (!isSameGame || narration.refusal != old?.refusal)
+        if isNewRefusal || narration.refusal == nil { queue.removeAll { $0.topic == .refusal } }
+        if isNewRefusal, let refusal = narration.refusal { queue.append((.refusal, refusal)) }
         // Nach dem Zurücknehmen steht wieder ein Zug da, den man schon gehört hat.
         if let move = narration.move, !isSameGame || narration.ply > old?.ply ?? 0 { queue.append((.move, move)) }
         queue += narration.coach.dropFirst(isContinued ? known.count : 0).map { (.coach, $0) }

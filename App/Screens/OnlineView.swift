@@ -208,7 +208,7 @@ struct OnlineStart: View {
         if !model.lichess.canPlay {
             MainBar(piece: Piece(.white, .knight), title: model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden",
                     subtitle: "Ein kostenloses Konto genügt", symbol: "person.crop.circle") { model.signInToLichess() }
-                .disabled(model.lichess.isSigningIn)
+                .waiting(model.lichess.isSigningIn)
         } else if let wait = model.lobby?.wait {
             // Neben dem Knopf bliebe bei sehr großer Schrift nur Platz für einzelne Silben.
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))

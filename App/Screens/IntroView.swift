@@ -108,7 +108,7 @@ struct IntroView: View {
             } else {
                 Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
                     .buttonStyle(.compact)
-                    .disabled(model.lichess.isSigningIn)
+                    .waiting(model.lichess.isSigningIn)
                 if let problem = model.lichess.problem { Text(problem.text).font(.subheadline) }
             }
         }

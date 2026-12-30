@@ -149,6 +149,25 @@ final class SettingsTests: UITestCase {
         shoot("46-coach-wartet")
     }
 
+    /// Antippen bringt nur Jess in Bewegung. Die Seite bleibt, wie sie ist, und danach bedienbar.
+    func testJessSurprises() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Coach Jess")
+        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"], place = greeting.frame
+        for number in 1...4 {
+            tapJess(app)
+            usleep(1_200_000)
+            shoot("47-jess-ueberraschung-\(number)")
+            sleep(5)
+        }
+        XCTAssertEqual(greeting.frame, place)
+        let live = app.switches["Live-Coach"].switches.firstMatch
+        (live.exists ? live : app.switches["Live-Coach"]).tap()
+        XCTAssertTrue(app.staticTexts["In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch."].waitForExistence(timeout: 5))
+    }
+
     /// Bei sehr großer Schrift bricht die Begrüßung neben Jess um, ohne dass etwas abgeschnitten wird.
     func testCoachPageWithLargeType() throws {
         let app = launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
@@ -238,8 +257,17 @@ final class SettingsTests: UITestCase {
             XCTAssertTrue(app.descendants(matching: .any)["Jess schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
+            // Ein Bild mit der Hauptaktion, eins mit den übrigen Knöpfen, gesperrt und wartend.
+            for (last, shot) in [("Nebenaktion wartet", "gesperrt"), ("Startbalken wartet", "gesperrt-klein")] {
+                let waiting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", last)).firstMatch
+                for _ in 0..<4 where !waiting.isHittable { app.swipeUp(velocity: .slow) }
+                XCTAssertTrue(waiting.isHittable)
+                XCTAssertFalse(waiting.isEnabled)
+                sleep(1)
+                shoot("20-galerie-\(name)-\(shot)")
+            }
             let captured = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'Bauerneinheiten Vorsprung'")).firstMatch
-            for _ in 0..<3 where !captured.isHittable { app.swipeDown(velocity: .slow) }
+            for _ in 0..<6 where !captured.isHittable { app.swipeDown(velocity: .slow) }
             XCTAssertTrue(captured.isHittable)
             sleep(1)
             shoot("20-galerie-\(name)-geschlagene")

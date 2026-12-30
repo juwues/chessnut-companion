@@ -23,6 +23,7 @@ struct GuidedReviewView: View {
     @State private var asked: [AskedQuestion.Topic] = []
     /// Was an dem gespielten Zug schlecht war. Eigens festgehalten, damit die Fassung des Modells nicht beim Lesen den Text austauscht.
     @State private var flaw: CoachMoment?
+    @State private var notice: Notice?
     /// Vom Nutzer umgeschaltet. Sonst zeigt das Brett, wovon zuletzt die Rede war.
     @State private var chosen: ReviewSession.Showing?
     @State private var newest: AskedQuestion?
@@ -104,7 +105,7 @@ struct GuidedReviewView: View {
                         isAtBoard: search?.isOnBoard == true) {
                 if showsBoard {
                     ReviewBoard(session: session, scene: scene, lit: search?.isOnBoard == true ? model.hub.litSquares : [],
-                                legalMoves: { search?.legalMoves(from: $0) ?? [] }, onMove: search == nil ? nil : { search?.play($0) })
+                                legalMoves: { search?.legalMoves(from: $0) ?? [] }, onMove: search == nil ? nil : { search?.play($0) }, notice: $notice)
                         .overlay {
                             // Nach einem Fehlversuch genügt es, wieder aufs Brett zu tippen.
                             if let search, search.isRejected { Color.clear.contentShape(Rectangle()).onTapGesture { search.retry() } }
@@ -133,6 +134,7 @@ struct GuidedReviewView: View {
             .id(showsBoard)
             .transition(.opacity)
         }
+        .notice($notice)
         .safeAreaBar(edge: .bottom, spacing: 0) {
             TourControls(session: session, isTurning: isTurning) { dismiss() }
         }

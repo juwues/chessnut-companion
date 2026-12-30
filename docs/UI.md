@@ -12,6 +12,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Wichtigste Aktion / weitere Aktion, volle Breite | `.buttonStyle(.primary)` / `.secondary`, unter dem Brett der Analyse `.primary` mit `.controlSize(.small)` |
 | Zusatzpaket freischalten | `.buttonStyle(.unlock)`, die Hauptaktion in Lila, nur im Fenster zum Zusatzpaket |
 | Kleine Aktion als Pill / Nebensache als reiner Text | `.buttonStyle(.compact)` / `.quiet` |
+| Knopf, der nur wartet, bis etwas von selbst fertig ist | `.waiting(_:progress:)` statt `.disabled`, die Beschriftung sagt, worauf („Video entsteht“) |
 | Ein und aus | `Toggle`, Stil gilt überall |
 | Regler | `Slider` mit `.tint(Color.active)` |
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, bei Weiß oder Schwarz mit dem König davor, mit Bild `ChoiceTile` |
@@ -33,7 +34,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, noch gesperrt in Lila mit Schloss (`isLocked`), andere Aktionen `.compact` mit `.onUserSide()` |
 | Werkzeug während der Partie | `ToolButton`, mit Auswahl `ToolMenu` |
 | Was am echten Brett zu tun ist, auf Armlänge lesbar, und nach jeder Partie das Ergebnis | `BoardHeadline` |
-| Einer Aktion sieht man sonst nicht an, dass sie angekommen ist, etwa einer Wahl in einem Menü, das sich dabei schließt | `Notice` mit `.notice()`: Zeichen und wenige Wörter über der unteren Leiste, geht nach drei Sekunden von selbst, beim Antippen sofort und sobald der Coach etwas sagt. Nicht, wo ein Schalter, eine Zeile oder der Bildschirm die Änderung schon zeigt. Mit „Rückgängig“ `.deletionNotice()` auf derselben Fläche |
+| Einer Aktion sieht man sonst nicht an, dass sie angekommen ist, etwa einer Wahl in einem Menü, das sich dabei schließt | `Notice` mit `.notice()`: Zeichen und wenige Wörter über der unteren Leiste, geht nach drei Sekunden von selbst, beim Antippen sofort und sobald der Coach etwas sagt. Nicht, wo ein Schalter, eine Zeile oder der Bildschirm die Änderung schon zeigt. Auch, warum ein Zug auf dem Bildschirm nicht geht (`.refusal`), denn sonst bliebe das Antippen ohne Spur. Dort steht der Grund als zweite Zeile, und der Hinweis bleibt doppelt so lange. Knöpfe ganz unten bleiben immer frei, auch ohne eigene Leiste (`lift`). Mit „Rückgängig“ `.deletionNotice()` auf derselben Fläche |
 | Jemand anderes will etwas, während man woanders ist | Banner am oberen Rand, `InvitationLabel`, bedient wie eine Mitteilung von iOS: Antippen führt hin, Hochwischen schließt, nach fünf Sekunden geht es von selbst, deshalb kein X. In der Partie so niedrig, dass Brett und Uhr frei bleiben |
 | Etwas geht gleich von selbst weiter | `CountdownRing` um den Knopf, der es sofort auslöst |
 | Hier steht noch nichts | `EmptyNotice`: der Coach, ein Satz von ihm und die Aktion, die das ändert |
@@ -65,7 +66,9 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben keinen Rand, wie die Abschnitte in den Einstellungen. Das Glas der Kopfleiste kommt vom System. Zwischen Titel und Satz stehen 4, bis zum Brett darunter 24.
 
 
-Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt, flach und mit leiser Schrift, ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
+Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
+
+Ein gesperrter Knopf bleibt als er selbst erkennbar: gleiche Form, gleiche Farbe, nur leise und ohne Tiefe. Von der Hauptaktion bleiben 14 % ihres Verlaufs, von der Tönung der Nebenaktion die Hälfte, die Schrift ist zu 70 % mit `ink-locked` gedämpft (`Color.locked`). Wartet er nur, bis etwas fertig ist, sieht man das an ihm: Ist bekannt, wie weit es ist, füllt sich die Hauptaktion von links mit ihrer vollen Farbe und wölbt sich, sobald sie bereit ist. Sonst dreht sich vor der Beschriftung ein kleiner Ladekreis, beim Startbalken anstelle seines Zeichens.
 
 Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#64B059` nach `#3B8040`, frischer als die Felder des Bretts und passend zu allem Eingeschalteten.
 
@@ -85,9 +88,11 @@ Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern d
 
 ### Figur
 
-Jess ist eine Schachfigur in 3D: ein cremefarbener Springer, aus einem Block geschnitten, mit wenigen geraden Kanten, grüner Mähne und Pony. Man sieht Jess fast von der Seite, der Blick geht zur Sprechblase. Fünf Stimmungen: ruhig, denkt, freut sich, besorgt, erstaunt. Besorgt heißt, dass etwas verloren ging. Erstaunt heißt, dass mehr drin war, etwa bei einer verpassten Chance. Der runde Grund ist ein ruhiges Warmgrau: auf Hell zart vom Bildschirm abgesetzt, auf Dunkel gedämpft und klar dunkler als das Gesicht, damit er nicht leuchtet und nicht mit ihm verschwimmt. Unten schneidet der Kreis die Figur ab, oben ragen nur die Ohren heraus und zeigen die Stimmung mit: gespitzt oder angelegt. Neben jeder Sprechblase ist Jess gleich groß (44), im Mittelpunkt größer (72), am größten (104) auf der eigenen Seite in den Einstellungen. Jess erscheint nur, wo es etwas zu sagen gibt, und nimmt nie dem Brett oder der Bedienung den Platz.
+Jess ist eine Schachfigur in 3D: ein cremefarbener Springer, aus einem Block geschnitten, mit wenigen geraden Kanten, Mähne und Pony in kräftigem, mattem Grün wie die Einführung. Man sieht Jess fast von der Seite, der Blick geht zur Sprechblase. Fünf Stimmungen: ruhig, denkt, freut sich, besorgt, erstaunt. Besorgt heißt, dass etwas verloren ging. Erstaunt heißt, dass mehr drin war, etwa bei einer verpassten Chance. Der runde Grund ist ein ruhiges Warmgrau: auf Hell zart vom Bildschirm abgesetzt, auf Dunkel gedämpft und klar dunkler als das Gesicht, damit er nicht leuchtet und nicht mit ihm verschwimmt. Unten schneidet der Kreis die Figur ab, oben ragen nur die Ohren heraus und zeigen die Stimmung mit: gespitzt oder angelegt. Neben jeder Sprechblase ist Jess gleich groß (44), im Mittelpunkt größer (72), am größten (104) auf der eigenen Seite in den Einstellungen. Jess erscheint nur, wo es etwas zu sagen gibt, und nimmt nie dem Brett oder der Bedienung den Platz.
 
 Form und Mienen stehen als Zahlen in `scripts/coach-figure.py`. Das Skript rendert sie zu kurzen Filmen in `App/Jess`, die `CoachFigure` abspielt, denn 3D in Echtzeit wäre für 44 Punkt zu teuer. Eine neue Miene ist eine neue Haltung im Skript und passt durch das gemeinsame Blinzeln von selbst zu allen anderen.
+
+Nur oben auf der Seite „Coach Jess“ ist Jess von sich aus lebendig (`isLively`), denn dort geht es um Jess, und niemand wartet auf etwas. Alle paar Sekunden schaut Jess umher, zwinkert, hebt die Brauen oder schnauft. Antippen bringt eine Überraschung: Jess prustet, trinkt ein Glas Wasser leer, knabbert an einem Bauern oder bekommt eine Sonnenbrille. Alle vier kommen einmal, bevor sich eine wiederholt (`ShuffleBag`). Jede läuft zu Ende, Tipps dazwischen zählen nicht (`TapGate`). Was hereinfliegt, bleibt im Kreis und verdeckt keinen Text. Nichts auf der Seite weist darauf hin, es soll entdeckt werden. Die Szenen stehen als `SCENES` im Skript, Pausen und Wiederholungen in `CoachScene`.
 
 ### Gesicht auf Knöpfen
 
@@ -111,7 +116,7 @@ Mit „Bewegung reduzieren“ wird überblendet, sofern unten nichts anderes ste
 
 Spürbar ist am Brett nur, was in der Partie passiert: dein Zug, der des Gegners und ihr Ende. In der Auswertung kommt die gelöste Aufgabe dazu. Beim Blättern in Zügen und am Regler für die Spielstärke bleibt das iPhone still. Welcher Klang dazu kommt, steht in der [Spezifikation](SPEC.md) unter P21.
 
-Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch Jess steht still; Miene und Haltung des Kopfes ändern sich nur mit der Stimmung, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
+Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch Jess steht still, außer auf der eigenen Seite; Miene und Haltung des Kopfes ändern sich nur mit der Stimmung, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
 
 | Moment | Bewegung |
 | --- | --- |
@@ -131,6 +136,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Das Bluetooth-Schachbrett kommt oder geht | Auf der Startseite legt sich das flache Brett auf den Tisch oder richtet sich wieder auf. Erst gehen die Figuren, dann dreht sich das leere Brett, dann stehen die anderen da. Zwei Bilder sind nie durchscheinend übereinander zu sehen, und darunter bleibt alles an seinem Platz. Mit „Bewegung reduzieren“ blendet erst das eine aus, dann das andere ein |
 | Das Brett wird gesucht | Dünne, fast durchsichtige Kreise liegen auf dem Tisch, kommen langsam unter dem Brett hervor und verblassen. Mit „Bewegung reduzieren“ stehen sie |
 | Jess überlegt | Der Blick wandert ab und zu, solange gerechnet oder auf eine Antwort gewartet wird |
+| Seite „Coach Jess“ | Jess regt sich alle paar Sekunden kurz und überrascht beim Antippen, dazu eine leichte Vibration. Mit „Bewegung reduzieren“ regt sich nichts von selbst, und Antippen zeigt für zwei Sekunden ein einzelnes Bild der Überraschung |
 | Der Coach schreibt | Drei Punkte heben sich nacheinander, wie in Chat-Apps. Steht noch nichts in der Blase, ist sie klein und wächst, sobald der Text da ist. Mit „Bewegung reduzieren“ werden die Punkte nur heller und dunkler |
 | Du gewinnst, zu zweit an einem Gerät jeder von euch | Der Coach freut sich neben dem Ergebnis, einmal fällt Konfetti, kurz und nur hier, und eine kurze Fanfare erklingt. Niederlage und Remis bleiben ruhig. Mit „Bewegung reduzieren“ fällt keins |
 | Ende des Films | Der König kippt, die Kamera hebt sich leicht, und die Fläche für das Ergebnis gleitet unter dem Brett hervor, danach kommen die Zeilen darauf. Dann steht alles still |
@@ -158,7 +164,7 @@ Dasselbe schwebende Fenster wie die Einführung, nur so hoch wie sein Inhalt: ob
 
 Es sperrt nie, was man zum Spielen oder Verstehen braucht, und drängt sich nicht auf (Spezifikation C20). Im Gespräch steht auf der lila Pill die echte nächste Frage, nicht „Mehr freischalten“: So weiß man, was man bekäme, und kann sie übergehen wie jede andere. „Weiter“ bleibt gleich wichtig.
 
-Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch, ist er gesperrt; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
+Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch oder läuft der Kauf, wartet er mit Ladekreis; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
 
 ### Gegner und Ergebnis in Worten
 
@@ -184,7 +190,7 @@ Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Sta
 
 ### Partie am echten Brett
 
-Oben groß (`BoardHeadline`) der Zug zum Nachziehen oder die Korrektur, sonst der Status mit dem letzten Zug darunter. Beim Aufstellen steht dort gleich, was fehlt („Auf e4 gehört der weiße Bauer“), denn „Brett aufstellen“ sagt schon die Kopfleiste. Was für die ganze Zeit gilt, steht leise unter dem Brett, damit oben nur der nächste Handgriff steht. Die Zugfolge kommt erst danach. Die Überschrift hält Platz für zwei Zeilen, damit das Brett nicht springt. Der Titel in der Kopfleiste sagt nie dasselbe wie sie. Spielerzeilen nur mit Bedenkzeit und online, denn die geschlagenen Figuren liegen neben dem Brett.
+Oben groß (`BoardHeadline`) der Zug zum Nachziehen oder die Korrektur, sonst der Status mit dem letzten Zug darunter. Beim Aufstellen steht dort gleich, was fehlt („Auf e4 gehört der weiße Bauer“), denn „Brett aufstellen“ sagt schon die Kopfleiste. Was für die ganze Zeit gilt, steht leise unter dem Brett, damit oben nur der nächste Handgriff steht. Die Zugfolge kommt erst danach. Hat jemand einen Zug versucht, der nicht geht, nennt die Überschrift den Grund („Auf f2 wäre dein König im Schach“) und der Satz darunter die Figur, die schuld ist, und was zurück muss. Die Überschrift hält Platz für zwei Zeilen, damit das Brett nicht springt. Der Titel in der Kopfleiste sagt nie dasselbe wie sie. Spielerzeilen nur mit Bedenkzeit und online, denn die geschlagenen Figuren liegen neben dem Brett.
 
 ### Partie, Anfang und Ende
 

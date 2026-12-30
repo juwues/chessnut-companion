@@ -1,5 +1,6 @@
 #if DEBUG
 import ChessDomain
+import PlaySession
 import SwiftUI
 
 /// Alle gemeinsamen Komponenten auf einen Blick, für Screenshots und Kontrastprüfung.
@@ -53,13 +54,27 @@ struct GalleryView: View {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
                     Button {} label: { JessLabel("Mit Jess besprechen") }.buttonStyle(.primary)
                     Button("Freischalten") {}.buttonStyle(.unlock)
+                    Button("Hauptaktion gesperrt") {}.buttonStyle(.primary).disabled(true)
+                    Button("Hauptaktion wartet") {}.buttonStyle(.primary).waiting(true)
+                    Button("Hauptaktion zu 45 % fertig") {}.buttonStyle(.primary).waiting(true, progress: 0.45)
+                    Button("Freischalten wartet") {}.buttonStyle(.unlock).waiting(true)
                     Button("Nebenaktion") {}.buttonStyle(.secondary)
                     Button("Nebenaktion gesperrt") {}.buttonStyle(.secondary).disabled(true)
+                    Button("Nebenaktion wartet") {}.buttonStyle(.secondary).waiting(true)
                     HStack {
                         Button("Klein") {}.buttonStyle(.compact)
                         Button("Leise") {}.buttonStyle(.quiet)
+                    }
+                    HStack {
                         ForEach([nil, 0, 0.4] as [Double?], id: \.self) { DownloadButton(name: "Beispiel", progress: $0) {} cancel: {} }
                     }
+                    HStack {
+                        Button("Gesperrt") {}.buttonStyle(.compact).disabled(true)
+                        Button("Wartet") {}.buttonStyle(.compact).waiting(true)
+                        Button("Gesperrt") {}.buttonStyle(.quiet).disabled(true)
+                    }
+                    MainBar(piece: Piece(.white, .knight), title: "Startbalken gesperrt", subtitle: "Mit einem Satz dazu") {}.disabled(true)
+                    MainBar(piece: Piece(.white, .knight), title: "Startbalken wartet", subtitle: "Mit einem Satz dazu") {}.waiting(true)
                     Button {} label: { JessLabel("Jess fragen") }.buttonStyle(.primary).controlSize(.small)
                 }
                 VStack(spacing: 12) {
@@ -78,6 +93,9 @@ struct GalleryView: View {
                 EmptyNotice("Spiel eine Partie, danach sehen wir sie uns gemeinsam an.") { Button("Hauptaktion") {}.buttonStyle(.primary) }
                 NoticeLabel(notice: .liveCoach(true)).frame(maxWidth: .infinity)
                 InvitationLabel(name: "anna_b", title: "anna_b fordert dich heraus", detail: "15 Min. + 10 Sek., ungewertet")
+                if let game = ChessGame(fen: "4r1k1/8/8/8/8/8/4N3/4K3 w - - 0 1"), let from = Square("e2"), let refusal = MoveRefusal(from: from, to: nil, in: game) {
+                    NoticeLabel(notice: .refusal(refusal)).frame(maxWidth: .infinity)
+                }
                 ResolutionBubble(advice: "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann.")
                 VStack(alignment: .leading, spacing: 14) {
                     FeatureRow("Fähigkeit mit LED", "Ein Satz dazu, der auch über zwei Zeilen gehen darf.") { FieldMark() }
