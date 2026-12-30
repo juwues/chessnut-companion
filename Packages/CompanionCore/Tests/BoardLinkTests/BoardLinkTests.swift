@@ -117,6 +117,8 @@ private struct Rig {
 
     mutating func rest() { wait(.seconds(3)) }
 
+    mutating func lookBack(_ isOn: Bool) { apply(sync.lookBack(isOn, now: now)) }
+
     mutating func lift(_ name: String, settle: Bool = true) {
         board[sq(name)] = nil
         send()
@@ -611,6 +613,57 @@ private let castleFEN = "r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1"
         // Auch der Zug des Computers lässt sich nicht für ihn zurückstellen.
         rig.move("e2", "e4"); rig.move("e7", "e5"); rig.move("e5", "e7"); rig.rest()
         #expect(rig.takeBacks == 0)
+    }
+
+    /// Der Bildschirm zeigt die Stellung vor dem Gegnerzug, das Brett darf mitgehen. Danach gehört der Zug wieder darauf.
+    @Test func lookingBackTheBoardMayFollow() {
+        var rig = Rig()
+        rig.sync.allowsTakeBack = true
+        rig.move("e2", "e4")
+        rig.play("e2e4"); rig.play("e7e5")
+        #expect(rig.status == .executeOpponentMove(ChessMove(uci: "e7e5")!))
+        rig.lookBack(true)
+        #expect(rig.status == .inSync && rig.leds.isEmpty, "Es steht schon, was der Bildschirm zeigt")
+        rig.lookBack(false)
+        #expect(rig.status == .executeOpponentMove(ChessMove(uci: "e7e5")!) && rig.leds == [sq("e7"), sq("e5")])
+        rig.move("e7", "e5"); rig.rest()
+        rig.lookBack(true)
+        rig.move("e5", "e7"); rig.rest()
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+        rig.lookBack(false)
+        #expect(rig.status == .executeOpponentMove(ChessMove(uci: "e7e5")!))
+        rig.move("e7", "e5"); rig.rest()
+        #expect(rig.status == .inSync && rig.takeBacks == 0 && rig.moves == ["e2e4"])
+    }
+
+    @Test(arguments: [true, false])
+    func lookingBackBothMovesCanBeTakenBack(isReplyShown: Bool) {
+        var rig = Rig()
+        rig.sync.allowsTakeBack = true
+        let start = rig.game
+        rig.move("e2", "e4")
+        rig.play("e2e4"); rig.play("e7e5")
+        if isReplyShown { rig.move("e7", "e5"); rig.rest() }
+        rig.lookBack(true)
+        if isReplyShown { rig.move("e5", "e7") }
+        #expect(rig.takeBacks == 0)
+        rig.move("e4", "e2")
+        #expect(rig.takeBacks == 1)
+        rig.game = start
+        rig.update(); rig.rest()
+        #expect(rig.status == .inSync && rig.leds.isEmpty)
+        rig.move("d2", "d4")
+        #expect(rig.moves == ["e2e4", "d2d4"])
+    }
+
+    /// Steht der eigene Zug noch gar nicht auf dem Brett, ist Zurückschauen kein Zurückstellen.
+    @Test func lookingBackNeedsTheMoveOnTheBoard() {
+        var rig = Rig()
+        rig.sync.allowsTakeBack = true
+        rig.play("e2e4"); rig.play("e7e5"); rig.rest()
+        rig.lookBack(true); rig.rest()
+        #expect(rig.takeBacks == 0)
+        if case .mismatch = rig.status {} else { Issue.record("Beide Züge fehlen auf dem Brett") }
     }
 
     @Test func puttingBackIsAMismatchWhereItIsNotAllowed() {

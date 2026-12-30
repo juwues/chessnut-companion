@@ -71,7 +71,7 @@ Warm statt kühl, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bed
 - **Grün** (`action`) heißt tippbar: grüne Schrift auf zarter Tönung. Kräftiges Grün (`active`) heißt eingeschaltet oder ausgewählt.
 - **Die Hauptaktion** (`main-top` nach `main-bottom`) ist der stärkste Kontrast auf dem Bildschirm, sonst nichts.
 - **Rot** (`blunder`) heißt Patzer oder dass etwas verloren geht. „Trennen“ und „Abmelden“ sind gewöhnliche Aktionen.
-- **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar. Beim Verbinden steht auch das Wort da.
+- **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar, das Wort steht dabei. Das Bluetooth-Zeichen behält sein eigenes Blau.
 - **Bernstein** gehört den Feldern und LEDs auf dem gezeigten Brett, nie einer Schrift oder einem Zeichen. `mistake` ist allein die Einstufung „Fehler“.
 - **Lila** (`extra`) gehört dem Zusatzpaket und steht nur, wo noch etwas gesperrt ist. Das Angebot dazu öffnet sich nie von selbst.
 - Text hat mindestens 4,5:1 Kontrast auf Grund und Fläche, Zustände 3:1.
@@ -109,7 +109,7 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 
 Erst in der Galerie nachsehen (`-demo -galerie`), dann bauen. Welcher Baustein wofür da ist, steht in [UI.md](UI.md#bausteine).
 
-Das App-Icon ist `App/AppIcon.icon` (Icon Composer): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als Strich vor dem Brett. Nur Einstellungen aus Icon Composer 1 verwenden, sonst baut Xcode 26 die App nicht.
+Das App-Icon ist `App/AppIcon.icon`, erzeugt von `scripts/app-icon.py` (Skill `app-icon`): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als Strich vor dem Brett. Nur Einstellungen aus Icon Composer 1 verwenden, sonst baut Xcode 26 die App nicht.
 
 ## Do's and Don'ts
 

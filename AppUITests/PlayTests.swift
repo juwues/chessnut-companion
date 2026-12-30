@@ -79,6 +79,37 @@ final class PlayTests: UITestCase {
         shoot("05-ergebnis")
     }
 
+    /// Der Gegner hat schon gezogen: Der Hinweis lässt sich noch nachholen, auch samt Zurücknehmen. Danach geht er von selbst.
+    func testMissedCoachMessage() throws {
+        let app = launch("-partie", "e2e4,d7d5")
+        let resume = button(app, "Weiterspielen")
+        XCTAssertTrue(resume.waitForExistence(timeout: 20))
+        resume.tap()
+        waitForStatus(app, "Dein Zug")
+        play(app, "d1", "g4", "weiße Dame")
+        let missed = button(app, "Verpassten Hinweis ansehen")
+        XCTAssertTrue(missed.waitForExistence(timeout: 60))
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        sleep(1)
+        shoot("22b-live-coach-verpasst")
+        missed.tap()
+        waitForStatus(app, "Vor dem Gegnerzug", timeout: 5)
+        waitForPiece(app, "g4", "weiße Dame")
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("22c-live-coach-nachgeholt")
+        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
+        button(app, "Zug zurücknehmen").tap()
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        waitForPiece(app, "d1", "weiße Dame")
+        waitForPiece(app, "d5", "schwarzer Bauer")
+
+        play(app, "f1", "a6", "weißer Läufer")
+        XCTAssertTrue(missed.waitForExistence(timeout: 60))
+        XCTAssertTrue(missed.waitForNonExistence(timeout: 30), "Beim Überlegen soll er nicht stehen bleiben")
+        waitForStatus(app, "Dein Zug", timeout: 2)
+    }
+
     /// Dg4 stellt die Dame ein: Der Coach meldet sich, zeigt den besseren Zug, und der Zug lässt sich zurücknehmen.
     func testLiveCoach() throws {
         let app = launch("-partie", "e2e4,d7d5")

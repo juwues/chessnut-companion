@@ -63,9 +63,9 @@ class UITestCase: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
-    /// Je nach Überschrift heißt der Knopf „Physisches Brett verbinden“ oder „Brett verbinden“. Verdeckt hat ihn auch die Startseite.
+    /// Je nach Überschrift heißt der Knopf „Bluetooth-Schachbrett verbinden“ oder „Brett verbinden“. Verdeckt hat ihn auch die Startseite.
     func tapConnectBoard(_ app: XCUIApplication) {
-        let button = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
+        let button = app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] 'brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
         guard let button else { return XCTFail("„Brett verbinden“ ist nicht zu sehen") }
         button.tap()
     }
@@ -76,7 +76,7 @@ class UITestCase: XCTestCase {
     /// Bis das Brett verbunden ist und sich das Fenster von selbst geschlossen hat.
     func connectBoard(_ app: XCUIApplication, shot: String? = nil) {
         tapConnectBoard(app)
-        let window = app.navigationBars["Physisches Brett"]
+        let window = app.navigationBars["Bluetooth-Schachbrett"]
         // Das simulierte Brett ist sofort gefunden, dann ist das Fenster vielleicht schon wieder zu.
         let isShown = window.waitForExistence(timeout: 3)
         if let shot {

@@ -105,6 +105,8 @@ final class AppSettings: Observable {
     /// Partien, die nach dem Laden auf dem Brett geblieben sind.
     @Setting("board.keptGames") var keptOnBoard = 0
     @Setting("board.remember") var remembersBoard = false
+    /// In den Einstellungen des Geräts wird gerade Bluetooth erlaubt, danach geht die Suche weiter.
+    @Setting("board.resumeSearch") var resumesBoardSearch = false
     @Setting("lichess.upload") var uploadsToLichess = true
     /// Öffentlicher Name bei Chess.com, ein Zugang gehört nicht dazu.
     @Setting("chesscom.name") var chessComName: String? = nil

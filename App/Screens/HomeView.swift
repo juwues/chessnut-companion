@@ -12,7 +12,7 @@ struct HomeView: View {
                 VStack(spacing: 16) {
                     HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
                     VStack(spacing: 8) {
-                        BoardStatusRow(alignment: .center, connectTitle: "Physisches Brett verbinden")
+                        BoardStatusRow(alignment: .center, connectTitle: "Bluetooth-Schachbrett verbinden")
                         StoredGamesButton()
                     }
                 }
@@ -95,7 +95,7 @@ struct HomeView: View {
 }
 
 /// Womit es bei der Hauptaktion losgeht: die Stellung der Partie zum Weiterspielen, sonst die Grundstellung.
-/// Mit physischem Brett stattdessen, was gerade darauf steht.
+/// Mit Bluetooth-Schachbrett stattdessen, was gerade darauf steht.
 private struct HomeBoard: View {
     var game: GameRecord?
     /// Kommt erst kurz nach dem Verbinden.
