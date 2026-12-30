@@ -75,7 +75,7 @@ final class FilmTests: UITestCase {
 
     /// „Video teilen“ wartet als gesperrte Hauptaktion, füllt sich und wird an Ort und Stelle zur fertigen.
     @MainActor func testVideoButtonFillsUp() throws {
-        let app = launch(["-wenige-bilder", "-hell", "-film"])
+        let app = launch(["-wenige-bilder", "-film-langsam", "-hell", "-film"])
         let waiting = button(app, "Video entsteht")
         XCTAssertTrue(waiting.waitForExistence(timeout: 20))
         XCTAssertFalse(waiting.isEnabled)

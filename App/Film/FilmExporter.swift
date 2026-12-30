@@ -85,6 +85,9 @@ import SwiftUI
                 guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: CMTimeScale(Self.framesPerSecond))) else {
                     throw Failure.writing("\(String(describing: writer.error))")
                 }
+                #if DEBUG
+                if Demo.filmIsSlow { try await Task.sleep(for: .milliseconds(400)) }
+                #endif
                 progress(Double(index + 1) / Double(count))
             }
             input.markAsFinished()
