@@ -52,7 +52,7 @@ struct CoachPanel: View {
     private func reader(_ side: Side) -> String? { session.isTwoPlayer ? "Für \(session.name(of: side))" : nil }
 
     private func title(_ talk: CoachTalk) -> String? {
-        if introducesJess { return "Ich bin Jess, dein Coach" }
+        if introducesJess { return "Hi, ich bin Jess, dein Coach" }
         let reader = reader(talk.side)
         let left = talk.kind == .mistake ? session.messagesLeft(for: talk.side).map(HelpText.messagesAfterThis) : nil
         guard let reader, let left else { return reader ?? left.map { $0.prefix(1).uppercased() + $0.dropFirst() } }

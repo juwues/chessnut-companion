@@ -113,7 +113,7 @@ struct ReviewOverviewView: View {
             if let verdict = session.verdict {
                 VStack(spacing: 16) {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                        CoachParagraphs((introducesJess ? "Ich bin Jess, dein Coach.\n\n" : "") + verdict.text
+                        CoachParagraphs((introducesJess ? "Hi, ich bin Jess, dein Coach.\n\n" : "") + verdict.text
                             + (agenda == nil ? "\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : ""))
                     }
                     if let agenda {
