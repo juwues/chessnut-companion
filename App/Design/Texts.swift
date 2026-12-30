@@ -385,7 +385,7 @@ extension OnlinePlay.Problem {
         switch self {
         case .moveRejected: "Lichess hat den Zug nicht angenommen."
         case .actionFailed: "Das kam bei Lichess nicht an. Versuch es noch einmal."
-        case .signedOut: "Lichess hat die Anmeldung beendet. Melde dich in den Einstellungen neu an."
+        case .signedOut: "Lichess hat die Anmeldung beendet. Melde dich in deinem Profil neu an."
         case .notPlayable: "Diese Partie lässt sich hier nicht weiterspielen. Öffne sie bei Lichess."
         }
     }
