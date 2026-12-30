@@ -184,8 +184,8 @@ struct StepBar<Main: View>: View {
     enum Step {
         case move, highlight
 
-        var title: String { self == .move ? "Voriger" : "Voriges" }
-        var spokenTitle: String { self == .move ? "Voriger Zug" : "Voriges Highlight" }
+        var title: String { self == .move ? "Vorheriger" : "Vorheriges" }
+        var spokenTitle: String { self == .move ? "Vorheriger Zug" : "Vorheriges Highlight" }
     }
 
     var step = Step.move
@@ -200,7 +200,7 @@ struct StepBar<Main: View>: View {
                 .accessibilityLabel(step.spokenTitle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .containerRelativeFrame(.horizontal) { width, _ in width * 0.3 }
+                .containerRelativeFrame(.horizontal) { width, _ in width * 0.35 }
                 .disabled(!canGoBack)
             main
         }
