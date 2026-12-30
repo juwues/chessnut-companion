@@ -174,16 +174,18 @@ struct AnalysisView: View {
 
     /// Wohin es nicht weitergeht, dorthin zeigt auch kein Pfeil. Sein Platz bleibt frei, damit der Verlauf nicht breiter wird.
     private func arrow(_ symbol: String, _ label: String, isPossible: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
+        ZStack {
+            if isPossible {
+                Button(action: action) {
+                    Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
+                }
+                .buttonStyle(PressStyle())
+                // Gedrückt gehalten geht es weiter, wie bei den Pfeiltasten einer Tastatur.
+                .buttonRepeatBehavior(.enabled)
+                .accessibilityLabel(label)
+            }
         }
-        .buttonStyle(PressStyle())
-        // Gedrückt gehalten geht es weiter, wie bei den Pfeiltasten einer Tastatur.
-        .buttonRepeatBehavior(.enabled)
-        .accessibilityLabel(label)
-        .disabled(!isPossible)
-        .opacity(isPossible ? 1 : 0)
-        .accessibilityHidden(!isPossible)
+        .frame(width: 44, height: 44)
     }
 
     /// Stellen, die sich lohnen: die Highlights und jeder weitere Fehler des Nutzers. Wer filtert, sieht genau das Gefilterte.
@@ -207,15 +209,18 @@ struct AnalysisView: View {
             // Hier rollt die Seite ohnehin, und die Karte wird höher als ihr Platz.
             if isOffGame { trial } else { played }
         } else {
-            played
-                .opacity(isOffGame ? 0 : 1)
-                .animation(isOffGame ? .fade : .fade.delay(0.12), value: isOffGame)
-                .accessibilityHidden(isOffGame)
+            // Hält den Platz, und zwar für beide denselben.
+            played.hidden()
                 .overlay(alignment: .top) {
-                    // Erst geht das eine, dann kommt das andere. Sonst stünden zwei Züge durchscheinend übereinander.
-                    ZStack { if isOffGame { trial.fixedSize(horizontal: false, vertical: true).transition(.trial(isCalm: reduceMotion)) } }
-                        .animation(.page, value: isOffGame)
-                        .offset(y: -6)
+                    ZStack(alignment: .top) {
+                        if isOffGame {
+                            trial.fixedSize(horizontal: false, vertical: true).offset(y: -6).transition(.trial(isCalm: reduceMotion))
+                        } else {
+                            // Erst geht das eine, dann kommt das andere. Sonst stünden zwei Züge durchscheinend übereinander.
+                            played.transition(.swap)
+                        }
+                    }
+                    .animation(.page, value: isOffGame)
                 }
         }
     }
