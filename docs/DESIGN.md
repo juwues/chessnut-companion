@@ -109,7 +109,7 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 
 Erst in der Galerie nachsehen (`-demo -galerie`), dann bauen. Welcher Baustein wofür da ist, steht in [UI.md](UI.md#bausteine).
 
-Das App-Icon ist `App/AppIcon.icon` (Icon Composer): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als Strich vor dem Brett. Nur Einstellungen aus Icon Composer 1 verwenden, sonst baut Xcode 26 die App nicht.
+Das App-Icon ist `App/AppIcon.icon`, erzeugt von `scripts/app-icon.py` (Skill `app-icon`): flache Ebenen als SVG, je eine für hell, dunkel und getönt. Glanz und Schatten macht iOS. Der König hat keine Glanzkante, sie stünde als Strich vor dem Brett. Nur Einstellungen aus Icon Composer 1 verwenden, sonst baut Xcode 26 die App nicht.
 
 ## Do's and Don'ts
 
