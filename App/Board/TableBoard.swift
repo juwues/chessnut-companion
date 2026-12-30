@@ -2,7 +2,7 @@ import ChessDomain
 import SwiftUI
 
 /// Das Brett, wie es auf dem Tisch steht: schräg von oben, mit stehenden Figuren.
-/// Steht für das physische Brett, das auf dem Bildschirm zeigt `BoardView`. Füllt die Breite, die es bekommt.
+/// Steht für das Bluetooth-Schachbrett, das auf dem Bildschirm zeigt `BoardView`. Füllt die Breite, die es bekommt.
 struct TableBoard: View {
     var placement: Placement
     var bottom: Side = .white

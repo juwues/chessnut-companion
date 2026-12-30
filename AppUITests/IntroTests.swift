@@ -48,7 +48,7 @@ final class IntroTests: UITestCase {
         shoot("33-einfuehrung-unten")
         XCTAssertFalse(app.buttons["Intro überspringen"].exists)
         // Ihr Inhalt dahinter muss ausgeblendet sein.
-        XCTAssertFalse(app.buttons["Physisches Brett verbinden"].exists)
+        XCTAssertFalse(app.buttons["Bluetooth-Schachbrett verbinden"].exists)
         button(app, "Jetzt spielen").tap()
         // Die Partie läuft, ohne Umweg über „Neue Partie“.
         waitForStatus(app, "Dein Zug")
@@ -66,7 +66,7 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(app.buttons["Engine, Stockfish"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Physisches Brett")
+        openSettingsPage(app, "Bluetooth-Schachbrett")
         // „Ich lerne noch“ aus der Einführung hat die Zielfelder eingeschaltet.
         XCTAssertEqual(app.switches["Zielfelder leuchten lassen"].value as? String, "1")
         shoot("34-brettoptionen")

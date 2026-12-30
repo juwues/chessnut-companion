@@ -13,6 +13,7 @@ struct PressStyle: ButtonStyle {
 
 /// Die wichtigste Aktion, volle Breite. Höchstens eine je Bildschirm.
 struct PrimaryButtonStyle: ButtonStyle {
+    var material = RaisedMaterial.main
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
 
@@ -21,7 +22,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .wideLabel(height: controlSize == .small ? 48 : 56)
-            .mainSurface(in: shape, isEnabled: isEnabled)
+            .mainSurface(material, in: shape, isEnabled: isEnabled)
             .pressable(configuration.isPressed)
             .opaqueInBar(shape)
     }
@@ -93,7 +94,11 @@ struct CloseButton: View {
     var body: some View { Button("Schließen", systemImage: "xmark", role: .close, action: action).tint(Color.ink) }
 }
 
-extension ButtonStyle where Self == PrimaryButtonStyle { static var primary: PrimaryButtonStyle { .init() } }
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var primary: PrimaryButtonStyle { .init() }
+    /// Hauptaktion, die das Zusatzpaket freischaltet.
+    static var unlock: PrimaryButtonStyle { .init(material: .extra) }
+}
 extension ButtonStyle where Self == SecondaryButtonStyle { static var secondary: SecondaryButtonStyle { .init() } }
 extension ButtonStyle where Self == CompactButtonStyle { static var compact: CompactButtonStyle { .init() } }
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { .init() } }
@@ -246,11 +251,96 @@ struct CountdownRing: View {
         TimelineView(.animation(minimumInterval: reduceMotion ? 1 : nil)) { _ in
             let left = ContinuousClock.now.duration(to: range.upperBound) / range.lowerBound.duration(to: range.upperBound)
             ZStack {
-                Circle().stroke(Color.action.opacity(0.14), lineWidth: 2.5)
-                Circle().trim(from: 0, to: min(1, max(0, left))).stroke(Color.action, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                Circle().stroke(Color.action.opacity(0.14), lineWidth: ProgressArc.width)
+                ProgressArc(share: left)
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Der farbige Teil eines Rings, von oben im Uhrzeigersinn.
+private struct ProgressArc: View {
+    static let width = 2.5
+    var share: Double
+
+    var body: some View {
+        Circle().trim(from: 0, to: min(1, max(0, share))).stroke(Color.action, style: .init(lineWidth: Self.width, lineCap: .round)).rotationEffect(.degrees(-90))
+    }
+}
+
+/// Lädt etwas Großes, wie im App Store: Aus der Pill wird ein Ring, der den Fortschritt zeigt, und das X darin bricht ab.
+struct DownloadButton: View {
+    /// Was geladen wird. Hört man, sieht man aber nicht, denn es steht schon in der Zeile.
+    var name: String
+    var title = "Laden"
+    /// Von 0 bis 1. `nil`, solange nichts lädt, und genau 0, bis die ersten Daten da sind.
+    var progress: Double?
+    var start: () -> Void
+    var cancel: () -> Void
+
+    /// Die Aufschrift vor dem Antippen. Ihre Breite bleibt auch dem Ring.
+    @State private var lastTitle: String?
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 36
+    @ScaledMetric(relativeTo: .subheadline) private var cross: CGFloat = 13
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isLoading: Bool { progress != nil }
+
+    var body: some View {
+        Button(action: isLoading ? cancel : start) {
+            // Der Ring behält den Platz der Pill, sonst bräche der Text daneben beim Antippen neu um.
+            label(isLoading ? lastTitle ?? title : title).hidden()
+                .overlay { surface }
+                // Sichtbar 36 pt, tippbar 44.
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .animation(reduceMotion ? nil : .page, value: isLoading)
+        .accessibilityLabel(isLoading ? "Laden von \(name) abbrechen" : "\(name) \(title.lowercased())")
+        .accessibilityValue(progress.map { $0 > 0 ? "\(Int($0 * 100)) Prozent" : "Wird vorbereitet" } ?? "")
+        .accessibilityAddTraits(isLoading ? .updatesFrequently : [])
+        .onChange(of: isLoading ? nil : title, initial: true) { _, title in lastTitle = title ?? lastTitle }
+    }
+
+    private func label(_ title: String) -> some View {
+        Text(title).font(.subheadline.weight(.semibold)).fixedSize().padding(.horizontal, 18).padding(.vertical, 6).frame(minHeight: 36)
+    }
+
+    private var surface: some View {
+        Capsule()
+            .fill(Color.action.opacity(isLoading ? 0 : 0.14))
+            .overlay { Capsule().inset(by: ProgressArc.width / 2).stroke(Color.action.opacity(isLoading ? 0.2 : 0), lineWidth: ProgressArc.width) }
+            .frame(maxWidth: isLoading ? side : .infinity, maxHeight: isLoading ? side : .infinity)
+            .overlay {
+                if let progress {
+                    ring(progress).padding(ProgressArc.width / 2).frame(width: side, height: side)
+                        .overlay { Image(systemName: "xmark").font(.system(size: cross, weight: .bold)) }
+                        .transition(.swap)
+                } else {
+                    label(title).transition(.swap)
+                }
+            }
+            .foregroundStyle(Color.action)
+    }
+
+    private func ring(_ progress: Double) -> some View {
+        ZStack {
+            if progress > 0 {
+                // Ein erster Punkt ist gleich zu sehen, auch wenn der Download groß ist.
+                ProgressArc(share: max(0.02, progress)).animation(.linear(duration: 0.2), value: progress).transition(.swap)
+            } else if !reduceMotion {
+                // Nach der Uhr gedreht wie die Punkte in `TypingIndicator`. Stünde der Bogen still, sähe er aus wie ein Viertel Fortschritt.
+                TimelineView(.animation) { context in
+                    ProgressArc(share: 0.25).rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
+                }
+                .transition(.swap)
+            } else {
+                Color.clear
+            }
+        }
+        .animation(.fade, value: progress > 0)
     }
 }
 

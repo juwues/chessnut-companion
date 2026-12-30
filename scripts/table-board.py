@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rendert das physische Brett und seine Figuren für `TableBoard`.
+"""Rendert das Bluetooth-Schachbrett und seine Figuren für `TableBoard`.
 
 Aufruf: pip install bpy numpy pillow && scripts/table-board.py
 Die Kamera hat keine Perspektive. Dadurch sieht eine Figur auf jedem Feld gleich aus, und zwölf Bilder genügen für jede Stellung.

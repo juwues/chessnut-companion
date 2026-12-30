@@ -34,6 +34,8 @@ public struct CoachTalk: Equatable, Sendable {
     /// Kurzfassung, solange die Meldung zugeklappt ist.
     public let teaser: String?
     public internal(set) var isOpen: Bool
+    /// Erst nach dem Zug des Gegners geöffnet. Das Brett zeigt solange die Stellung davor.
+    public internal(set) var looksBack = false
     public internal(set) var turns: [Turn] = []
     public var messages: [CoachMessage] { turns.map(\.message) }
     /// Was jetzt zur Wahl steht, höchstens zwei. Nach einem Tipp nur der Zweifel an seinem Zug.

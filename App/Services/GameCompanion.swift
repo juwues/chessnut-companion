@@ -4,7 +4,7 @@ import Observation
 import PlaySession
 import UIKit
 
-/// Begleitet die laufende Partie, auch wenn die App nicht zu sehen ist: sagt an, lässt Züge und den Sieg klingen, hält die Live-Aktivität aktuell und meldet Rechenzeit an.
+/// Begleitet die laufende Partie, auch wenn die App nicht zu sehen ist: sagt an, lässt Züge, den Live-Coach und den Sieg klingen, hält die Live-Aktivität aktuell und meldet Rechenzeit an.
 /// Bildschirme taugen dafür nicht, denn SwiftUI aktualisiert sie im Hintergrund nicht.
 @MainActor @Observable
 final class GameCompanion {
@@ -74,7 +74,7 @@ final class GameCompanion {
     }
 
     private func soundState(of session: GameSession) -> SoundState {
-        SoundState(moment: session.soundMoment(isAtBoard: isAtBoard, readsMoves: settings.readAloud.contains(.moves)), isInForeground: isInForeground)
+        SoundState(moment: session.soundMoment(isAtBoard: isAtBoard, reads: settings.readAloud), isInForeground: isInForeground)
     }
 
     private var isAtBoard: Bool {
@@ -124,7 +124,8 @@ private struct LiveActivity {
                 await Self.end(id, with: content)
             } else {
                 // Der Hinweis hilft nur, solange der Gegner wartet, also gleich melden.
-                await Self.update(id, with: content, alert: state.isFromCoach && shown?.isFromCoach == false && !isInForeground ? state : nil)
+                await Self.update(id, with: content, alert: state.isFromCoach && shown?.isFromCoach == false && !isInForeground ? state : nil,
+                                  sound: .named(SoundService.nudgeFile))
             }
             shown = state
         } else if isInForeground, !state.isOver, ActivityAuthorizationInfo().areActivitiesEnabled {
@@ -139,7 +140,7 @@ private struct LiveActivity {
         for activity in Activity<GameActivity>.activities where isOutdated(activity.attributes.game) { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
-    private nonisolated static func update(_ id: String, with content: ActivityContent<LiveGame>, alert: LiveGame?, sound: AlertConfiguration.AlertSound = .default) async {
+    private nonisolated static func update(_ id: String, with content: ActivityContent<LiveGame>, alert: LiveGame?, sound: AlertConfiguration.AlertSound) async {
         let alert = alert.map { AlertConfiguration(title: "\($0.title)", body: "\($0.detail ?? "")", sound: sound) }
         await Activity<GameActivity>.activities.first { $0.id == id }?.update(content, alertConfiguration: alert)
     }
