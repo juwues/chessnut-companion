@@ -38,6 +38,8 @@ struct GameView: View {
     @State private var clockLeft: Side?
     @State private var scrolled = Scrolled.none
     @State private var notice: Notice?
+    /// Das Brett hat sich nach dem Öffnen der Partie aufgerichtet. Bleibt so, auch für die Revanche und nach der großen Uhr.
+    @State private var hasEntered = false
 
     @Environment(\.isSearchingBoard) private var isSearching
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -93,6 +95,11 @@ struct GameView: View {
                 guard isLandscape else { return }
                 // Wer das Gerät dreht, hat die große Uhr gefunden, auch ohne Karte.
                 if model.explainer == .clock { model.explainer = nil } else { model.settings.explained.insert(.clock) }
+            }
+            .task {
+                // Erst steht die Seite, dann dreht sich das Brett.
+                try? await Task.sleep(for: .milliseconds(500))
+                hasEntered = true
             }
             .task(id: dueExplainer) {
                 // Erst soll die Partie dastehen, dann die Karte.
@@ -245,13 +252,12 @@ struct GameView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
-                          checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation, keepsPieces: true,
-                          legalMoves: legalMoves,
-                          // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
-                          onMove: session.isEnded ? nil : { move($0, $1) })
-                    .boardFrame()
-                    .turns(with: bottom)
+                TurningBoard(board: BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
+                                              checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation, keepsPieces: true,
+                                              legalMoves: legalMoves,
+                                              // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
+                                              onMove: session.isEnded ? nil : { move($0, $1) }),
+                             isOnTable: isOnTable, maxTableWidth: viewport == .zero ? .infinity : viewport.width)
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .padding(.horizontal, 4)
                 if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16).transition(.rearranged) }
@@ -326,6 +332,12 @@ struct GameView: View {
                     }
                     // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
                     if !session.isEnded { Button("Große Schachuhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
+                    if model.isAtBoard {
+                        let settings = model.settings
+                        Button(settings.showsBoardIn3D ? "Brett flach zeigen" : "Brett in 3D zeigen", systemImage: settings.showsBoardIn3D ? "view.2d" : "view.3d") {
+                            settings.showsBoardIn3D.toggle()
+                        }
+                    }
                     Button("Brett drehen", systemImage: "arrow.up.arrow.down") { flippedGame = isFlipped ? nil : session.id }
                     if !session.isEnded, session.remote == nil {
                         Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
@@ -363,6 +375,9 @@ struct GameView: View {
     private var isFlipped: Bool { flippedGame == session.id }
     private var bottom: Side { isFlipped ? session.playerSide.opposite : session.playerSide }
     private var opponentSide: Side { session.playerSide.opposite }
+
+    /// Am echten Brett sieht es aus wie dort. Sonst liegt es wie auf der Startseite da, bis die Seite steht, und wird dann flach zum Ziehen.
+    private var isOnTable: Bool { model.isAtBoard && model.settings.showsBoardIn3D || !hasEntered && !reduceMotion }
 
     private var shownPlacement: Placement { session.coachBoard?.placement ?? session.game.placement }
     /// Der Coach zeigt gerade die Stellung vor dem letzten Zug.

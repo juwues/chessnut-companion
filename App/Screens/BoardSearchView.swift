@@ -322,7 +322,7 @@ private struct SearchCircles: View {
         let width = 2 * (120 + 85 * progress)
         return Ellipse()
             .stroke(Color.action, lineWidth: 1.25)
-            .frame(width: width, height: width * TableBoard.flatness)
+            .frame(width: width, height: width * TableGeometry.flatness)
             .opacity(0.35 * min(1, progress * 5) * pow(1 - progress, 1.3))
     }
 }

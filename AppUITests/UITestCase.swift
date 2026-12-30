@@ -33,7 +33,11 @@ class UITestCase: XCTestCase {
     }
 
     func tapSquare(_ app: XCUIApplication, _ name: String) {
-        app.descendants(matching: .any)["feld-\(name)"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let field = app.descendants(matching: .any)["feld-\(name)"]
+        // Beim Öffnen der Partie richtet sich das Brett erst auf. Auf Bewegungen aus SwiftUI wartet XCTest nicht.
+        var place = CGRect.null
+        for _ in 0..<20 where place != field.frame { place = field.frame }
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     func waitForPiece(_ app: XCUIApplication, _ square: String, _ piece: String, timeout: TimeInterval = 5) {

@@ -96,6 +96,8 @@ final class AppSettings: Observable {
     @Setting("game.timeControl") var timeControl: TimeControl? = nil
     @Setting("board.legalTargets") var showsLegalTargets = false
     @Setting("board.blink") var blinksOpponentMove = false
+    /// Wie die App das Brett zeigt, während am echten gespielt wird. Ohne Brett ist es immer flach.
+    @Setting("board.in3D") var showsBoardIn3D = true
     @Setting("board.tones") var playsBoardTones = false
     @Setting("spoken") var readAloud: ReadAloud = []
     /// Klänge der App, nicht zu verwechseln mit den Tönen des Bretts.
