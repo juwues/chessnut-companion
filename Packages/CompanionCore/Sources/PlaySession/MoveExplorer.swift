@@ -195,6 +195,8 @@ public final class MoveExplorer {
     private func candidates(after before: [ChessMove], shown: ChessMove?) -> [Candidate] {
         let position = position(after: before), known = findings[before] ?? Findings()
         let reviewed = reviewed(after: before)
+        // Die zweite Suche geht manchmal knapp anders aus. Vorn bleibt der Zug, den die Auswertung und Jess den besten nennen.
+        let leader = reviewed.flatMap { $0.judgement == .best ? $0.move : session.betterMove(at: before.count + 1) }
 
         var scores: [ChessMove: Score] = [:]
         for line in known.lines { if let move = line.firstMove { scores[move] = line.score } }
@@ -202,16 +204,12 @@ public final class MoveExplorer {
         if let reviewed {
             let isWhite = reviewed.side == .white
             // Bis die eigene Suche fertig ist, genügt, was die Auswertung schon weiß.
-            if known.lines.isEmpty, let best = reviewed.bestMove { scores[best] = isWhite ? reviewed.scoreBefore : reviewed.scoreBefore.negated }
+            if let best = reviewed.bestMove, known.lines.isEmpty || best == leader && scores[best] == nil { scores[best] = isWhite ? reviewed.scoreBefore : reviewed.scoreBefore.negated }
             // Zum gespielten Zug steht überall dieselbe Zahl.
             scores[reviewed.move] = Self.own(isWhite ? reviewed.scoreAfter : reviewed.scoreAfter.negated, mates: reviewed.san.hasSuffix("#"))
         }
         let moves = Set(scores.keys).union([shown, known.favourite, reviewed?.move].compactMap(\.self))
-        func rank(_ move: ChessMove) -> Int {
-            // Als bester eingestuft, bleibt er auch vorn, wenn die zweite Suche knapp anders ausgeht.
-            if reviewed?.move == move, reviewed?.judgement == .best { return .max }
-            return scores[move]?.rank ?? .min
-        }
+        func rank(_ move: ChessMove) -> Int { move == leader ? .max : scores[move]?.rank ?? .min }
         return moves.sorted { (rank($0), $1.uci) > (rank($1), $0.uci) }.compactMap { move in
             guard let wording = MoveWording(move, in: position) else { return nil }
             let score = scores[move]

@@ -13,6 +13,7 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
     func evaluate(_ position: EnginePosition, limit: SearchLimit, multiPV: Int) async throws -> PositionEvaluation {
         let moves = position.moves.joined(separator: " ")
         asked.append((moves, multiPV))
+        if let lines = changed[moves] { return PositionEvaluation(lines: Array(lines.prefix(multiPV))) }
         let lines: [EngineLine] = switch moves {
         case "": [line(30, "e2e4 e7e5"), line(25, "d2d4"), line(20, "g1f3")]
         case "f2f3 e7e5": [line(-60, "b1c3 g8f6 e2e4"), line(-70, "e2e4 g8f6"), line(-80, "d2d3")]
@@ -25,6 +26,9 @@ private actor ScriptedAnalyzer: PositionAnalyzer {
     }
 
     func forget() { asked = [] }
+    /// Ab jetzt geht die Suche dort anders aus.
+    func change(_ moves: String, to lines: [(Int, String)]) { changed[moves] = lines.map { line($0.0, $0.1) } }
+    private var changed: [String: [EngineLine]] = [:]
     private nonisolated func line(_ score: Int, _ pv: String) -> EngineLine { EngineLine(score: .centipawns(score), pv: pv.split(separator: " ").map(String.init), depth: 9) }
 }
 
@@ -146,6 +150,21 @@ private struct Crowd: HumanMovePredictor {
         #expect(!explorer.choices.contains { $0.candidate.isShown })
         explorer.show(explorer.choices.first { $0.role == .played }!)
         #expect(!explorer.isOffGame && session.ply == 1)
+    }
+
+    /// Geht die zweite Suche knapp anders aus als die Auswertung, bleibt der Zug vorn, den auch Jess nennt.
+    @Test func bestChoiceMatchesTheReview() async throws {
+        let (explorer, session) = try await explorer(at: 3)
+        #expect(session.betterMove(at: 3) == move("b1c3"))
+        await analyzer.change("f2f3 e7e5", to: [(-50, "e2e4 g8f6"), (-55, "d2d4"), (-65, "d2d3")])
+        await explorer.look()
+        #expect(explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } == ["Sc3 best", "a3 popular", "g4 played"])
+        #expect(explorer.choices.first?.candidate.score?.text == "−0,6")
+        await analyzer.change("f2f3 e7e5", to: [(-50, "e2e4 g8f6"), (-70, "b1c3 g8f6"), (-75, "d2d3")])
+        let again = MoveExplorer(session: session)
+        await again.look()
+        #expect(again.candidates.map(\.wording.notation) == ["Sc3", "e4", "d3", "a3", "g4"])
+        #expect(again.candidates.first?.score?.text == "−0,7")
     }
 
     /// Dieselben zwei Pfeile führen durch die Partie und durch eine Variante.
