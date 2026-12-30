@@ -134,7 +134,7 @@ def track(events):
     return b"MTrk" + struct.pack(">I", len(data)) + data
 
 
-def melody(name, parts, seconds, fade, peak, fades_early=False):
+def perform(parts, seconds, fade, fades_early=False):
     """`parts`: Instrument, Lautstärke, Platz von links (0) nach rechts (127) und Noten als Beginn, Dauer, Töne, Anschlag. Ein Tick ist 1 ms.
 
     `fades_early`: wird gleich leiser und verklingt lang, statt erst zu halten und dann abzufallen.
@@ -160,7 +160,17 @@ def melody(name, parts, seconds, fade, peak, fades_early=False):
     count = int(fade * RATE)
     x = np.linspace(0, 1, count)
     sound[-count:] *= ((1 - x) ** 2.4 if fades_early else np.cos(np.pi * x) * 0.5 + 0.5)[:, None]
-    save(name, sound, peak)
+    return sound
+
+
+def melody(name, parts, seconds, fade, peak, fades_early=False):
+    save(name, perform(parts, seconds, fade, fades_early), peak)
+
+
+def message():
+    """Meldung des Live-Coachs: Marimba wie bei der gelösten Aufgabe, aber nach unten, tiefer und gedämpft. Man soll den Ton am Brett bemerken und gut überhören können."""
+    sound = perform([(MARIMBA, 110, 64, [(0, 0.4, "A4", 46), (0.17, 0.6, "E4", 52)])], 0.75, 0.4).mean(axis=1)
+    save("nudge-1", soften(soften(sound, 1200), 1200), 0.41)
 
 
 def melodies():
@@ -179,3 +189,4 @@ if __name__ == "__main__":
     TARGET.mkdir(exist_ok=True)
     pieces()
     melodies()
+    message()

@@ -67,7 +67,6 @@ struct StrengthPicker: View {
                 .accessibilityAdjustableAction { direction in
                     choose(direction == .increment ? scale.stronger(than: elo) : scale.weaker(than: elo))
                 }
-                .sensoryFeedback(.selection, trigger: elo)
             HStack {
                 Text(StrengthLevel(elo: scale.value(at: scale.positions.lowerBound)).title)
                 Spacer()

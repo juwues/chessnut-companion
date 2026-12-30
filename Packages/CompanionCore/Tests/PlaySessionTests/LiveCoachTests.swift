@@ -93,10 +93,11 @@ private let vague: [String: [EngineLine]] = [
 }
 
 @MainActor private func session(_ analyzer: any PositionAnalyzer, writer: FakeWriter? = nil, isOn: @escaping @MainActor () -> Bool = { true }, patience: Duration = .seconds(60),
-                                coachPatience: Duration = .seconds(60), board: BoardHub? = nil) throws -> GameSession {
-    let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
+                                coachPatience: Duration = .seconds(60), missedPatience: Duration = .seconds(60), board: BoardHub? = nil,
+                                control: TimeControl? = nil) throws -> GameSession {
+    let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! }, timeControl: control)
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, writer: writer,
-                                  isLiveCoachOn: { _, _ in isOn() }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
+                                  isLiveCoachOn: { _, _ in isOn() }, board: board, thinkTime: .none, nudgePatience: patience, missedPatience: missedPatience, coachPatience: coachPatience)
     session.start()
     return session
 }
@@ -151,6 +152,98 @@ extension GameSession {
         #expect(session.talk?.isOpen == false)
         session.play(ChessMove(uci: "b1c3")!)
         #expect(session.talk == nil)
+    }
+
+    /// Der Gegner hat schon gezogen: Das Brett geht für den Hinweis einen Zug zurück, die Partie nicht.
+    @Test func aMissedNudgeShowsThePositionBeforeTheReply() async throws {
+        let session = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30), control: TimeControl(minutes: 5))
+        session.play(blunder)
+        let own = session.game.placement
+        await eventually { session.game.moves.count == 4 && session.missedTalkTime != nil }
+        #expect(session.isTalkMissed && session.coachBoard == nil && session.clock.running == .white)
+        await session.openAndRead()
+        #expect(!session.isTalkMissed && session.missedTalkTime == nil)
+        #expect(session.coachBoard?.placement == own && session.game.moves.count == 4)
+        #expect(session.statusText == "Vor dem Gegnerzug" && session.statusDetail == "Dein Zug war: Dame nach g4")
+        #expect(session.clock.running == nil, "Beim Lesen steht die Uhr wie sonst auch")
+        session.closeTalk()
+        #expect(session.talk == nil && session.coachBoard == nil && session.statusText == "Dein Zug" && session.clock.running == .white)
+    }
+
+    @Test func aMissedNudgeCanStillBeTakenBack() async throws {
+        let session = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30))
+        session.play(blunder)
+        await eventually { session.isTalkMissed }
+        await session.openAndRead()
+        session.takeBack()
+        #expect(session.game.uciMoves == opening && session.talk == nil && session.phase == .playerToMove)
+        // Das Gespräch geht weiter wie nach einer rechtzeitig geöffneten Meldung.
+        session.play(ChessMove(uci: "e4d5")!)
+        await eventually("Reaktion") { session.remark != nil }
+    }
+
+    @Test func playingOnEndsTheMissedNudge() async throws {
+        for opens in [true, false] {
+            let session = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30))
+            session.play(blunder)
+            await eventually { session.isTalkMissed }
+            if opens { await session.openAndRead() }
+            session.play(ChessMove(uci: "b1c3")!)
+            #expect(session.talk == nil && session.coachBoard == nil && session.missedTalkTime == nil)
+        }
+    }
+
+    /// Wer nur überlegt, den stört sie nicht länger. Geöffnet bleibt sie stehen.
+    @Test func aMissedNudgeGoesByItself() async throws {
+        let thinking = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30), missedPatience: .milliseconds(80))
+        thinking.play(blunder)
+        await eventually { thinking.isTalkMissed }
+        await eventually("geht von selbst") { thinking.talk == nil }
+        #expect(thinking.phase == .playerToMove && thinking.missedTalkTime == nil)
+
+        let reading = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30), missedPatience: .milliseconds(300))
+        reading.play(blunder)
+        await eventually { reading.isTalkMissed }
+        await reading.openAndRead()
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(reading.talk?.looksBack == true)
+    }
+
+    /// Bei gesperrtem iPhone läuft die Zeit nicht ab, sonst wäre die Meldung weg, bevor man hinschaut.
+    @Test func theMissedNudgeWaitsForTheReturn() async throws {
+        let session = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30), missedPatience: .milliseconds(60))
+        session.play(blunder)
+        session.setInBackground(true)
+        await eventually { session.isTalkMissed }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(session.isTalkMissed && session.missedTalkTime == nil)
+        session.setInBackground(false)
+        await eventually { session.talk == nil }
+    }
+
+    /// Am Brett zieht man erst den Gegner nach. Danach darf man es für den Hinweis auch zurückstellen.
+    @Test func atTheBoardTheTimeStartsAfterTheReplyIsPlayed() async throws {
+        let board = SimulatedBoard(), hub = BoardHub(connection: board)
+        board.set(try ChessGame(moves: opening.map { ChessMove(uci: $0)! }).placement)
+        hub.connect()
+        await eventually("verbunden") { hub.state.isConnected && hub.placement != nil }
+        let session = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30), missedPatience: .seconds(60), board: hub)
+        await eventually("bereit") { session.phase == .playerToMove && !hub.isSettingUp }
+        func move(_ uci: String) { ChessMove(uci: uci).map { board.move(from: $0.from, to: $0.to) } }
+        move("d1g4")
+        await eventually("Gegnerzug leuchtet") { session.isTalkMissed && hub.litSquares.count == 2 }
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(session.missedTalkTime == nil)
+        move("a7a6")
+        await eventually("nachgezogen") { session.missedTalkTime != nil }
+        await session.openAndRead()
+        move("a6a7")
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(session.game.moves.count == 4 && session.boardTask == nil && hub.litSquares.isEmpty)
+        move("g4d1")
+        await eventually("zurückgenommen") { session.game.uciMoves == opening }
+        #expect(session.talk == nil && hub.litSquares.isEmpty)
+        session.pause()
     }
 
     @Test func switchingOffClosesTheNudgeAndLetsTheOpponentMove() async throws {

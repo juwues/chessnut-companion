@@ -59,9 +59,9 @@ class UITestCase: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
-    /// Je nach Überschrift heißt der Knopf „Physisches Brett verbinden“ oder „Brett verbinden“. Verdeckt hat ihn auch die Startseite.
+    /// Je nach Überschrift heißt der Knopf „Bluetooth-Schachbrett verbinden“ oder „Brett verbinden“. Verdeckt hat ihn auch die Startseite.
     func tapConnectBoard(_ app: XCUIApplication) {
-        let button = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
+        let button = app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] 'brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
         guard let button else { return XCTFail("„Brett verbinden“ ist nicht zu sehen") }
         button.tap()
     }
@@ -72,7 +72,7 @@ class UITestCase: XCTestCase {
     /// Bis das Brett verbunden ist und sich das Fenster von selbst geschlossen hat.
     func connectBoard(_ app: XCUIApplication, shot: String? = nil) {
         tapConnectBoard(app)
-        let window = app.navigationBars["Physisches Brett"]
+        let window = app.navigationBars["Bluetooth-Schachbrett"]
         // Das simulierte Brett ist sofort gefunden, dann ist das Fenster vielleicht schon wieder zu.
         let isShown = window.waitForExistence(timeout: 3)
         if let shot {
@@ -165,6 +165,15 @@ class UITestCase: XCTestCase {
         reveal(row, in: app)
         row.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+    }
+
+    /// Lichess und Chess.com stehen im Profil, hier über die Einstellungen erreicht.
+    func openProfile(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5))
+        button(app, "Profil").tap()
+        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
     }
 
     func loadGames(_ app: XCUIApplication, from source: String, shot: String? = nil) {

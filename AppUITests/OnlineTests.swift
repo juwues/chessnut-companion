@@ -262,7 +262,7 @@ final class OnlineTests: UITestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 20), "der Name ist gemerkt")
         app.buttons["Schließen"].tap()
         app.navigationBars.buttons.firstMatch.tap()
-        openPlatforms(app)
+        openProfile(app)
         let disconnect = app.buttons["Chess.com trennen"]
         reveal(disconnect, in: app)
         XCTAssertTrue(app.staticTexts["Verbunden als Springer_64"].exists)
@@ -273,7 +273,7 @@ final class OnlineTests: UITestCase {
         app.terminate()
 
         app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
-        openPlatforms(app)
+        openProfile(app)
         let connect = app.buttons["Chess.com verbinden"]
         reveal(connect, in: app, swipes: 8)
         sleep(1)
@@ -282,12 +282,6 @@ final class OnlineTests: UITestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         sleep(1)
         shoot("107-hell-chesscom-name")
-    }
-
-    private func openPlatforms(_ app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
-        app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Online-Plattformen")
     }
 
     private func openGames(_ app: XCUIApplication) {

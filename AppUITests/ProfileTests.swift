@@ -1,6 +1,6 @@
 import XCTest
 
-/// Profil: Name, Spielstärke, Vorsatz und der Weg zu den Online-Plattformen.
+/// Profil: Name, Spielstärke, Vorsatz und Online-Konten.
 @MainActor
 final class ProfileTests: UITestCase {
     /// Anfangs weiß die App nichts über den Spieler. Was er im Profil einträgt, gilt in der ganzen App.
@@ -31,8 +31,8 @@ final class ProfileTests: UITestCase {
         app.buttons["Übernehmen"].tap()
         XCTAssertTrue(app.buttons["Spielstärke ändern"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'von dir angegeben'")).firstMatch.exists)
-        reveal(app.staticTexts["Noch kein Vorsatz"], in: app)
-        XCTAssertTrue(app.staticTexts["Noch kein Vorsatz"].exists)
+        reveal(app.staticTexts["Noch keiner"], in: app)
+        XCTAssertTrue(app.staticTexts["Noch keiner"].exists)
         sleep(1)
         shoot("163-profil-ohne-vorsatz")
         // Von hier geht es gleich zur Partie, und der Computer-Gegner ist so stark wie angegeben.
@@ -66,17 +66,17 @@ final class ProfileTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Hobbyspieler"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'geschätzt aus deinen letzten 5\u{00A0}Partien'")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
+        let bubble = app.otherElements["Jess"].firstMatch
+        XCTAssertTrue(bubble.staticTexts.firstMatch.exists)
+        XCTAssertFalse(bubble.staticTexts["Dein Vorsatz"].exists, "Überschrift des Abschnitts, nicht Teil der Sprechblase")
         sleep(1)
         shoot("166-profil-mit-vorsatz")
-        let platforms = button(app, "Online-Plattformen")
-        reveal(platforms, in: app)
-        XCTAssertEqual(platforms.label, "Online-Plattformen, Verbunden mit Lichess")
-        platforms.tap()
-        XCTAssertTrue(app.buttons["Bei Lichess abmelden"].waitForExistence(timeout: 5))
+        let chessCom = app.buttons["Chess.com verbinden"]
+        reveal(chessCom, in: app)
+        XCTAssertTrue(chessCom.isHittable)
+        XCTAssertTrue(app.staticTexts["Angemeldet als springer64"].exists)
         sleep(1)
-        shoot("167-online-plattformen")
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
+        shoot("167-online-konten")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 5), "Zurück geht es dorthin, wo man herkam")
     }

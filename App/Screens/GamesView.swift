@@ -82,10 +82,14 @@ struct ImportSources: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Vom physischen Brett", image: .physicalBoard) { model.showImport() }
-        ForEach(ChessPlatform.allCases) { platform in
-            Button("Von \(platform.title)", systemImage: platform.symbol) { model.showGames(from: platform) }
+        Group {
+            Button("Vom Bluetooth-Schachbrett", image: .physicalBoard) { model.showImport() }
+            ForEach(ChessPlatform.allCases) { platform in
+                Button("Von \(platform.title)", image: platform.icon) { model.showGames(from: platform) }
+            }
         }
+        // Grau wie in den Einstellungen. Im Grün der App sähe der Bauer aus wie ein verfälschtes Logo von Chess.com.
+        .tint(Color.inkMuted)
     }
 }
 
