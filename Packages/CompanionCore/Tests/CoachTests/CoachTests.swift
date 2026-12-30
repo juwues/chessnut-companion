@@ -55,12 +55,17 @@ func coach(_ http: FakeHTTP, key: String? = "sk-geheim") -> ModelCoach {
 let openingEvaluation = PositionEvaluation(lines: [EngineLine(score: .centipawns(35), pv: ["g1f3", "b8c6"], depth: 12)])
 
 func hints(_ http: FakeHTTP, key: String? = "sk-geheim") async throws -> HintSet {
-    try await coach(http, key: key).hints(
-        following: CoachMessage(text: "Was fehlt noch?"), for: opening(), evaluation: openingEvaluation, player: .white, playerElo: 1200)
+    try await openingHints(coach(http, key: key))
+}
+
+func openingHints(_ writer: any ConversationWriter) async throws -> HintSet {
+    var local = HintScript(set: LocalCoach.hints(for: opening(), evaluation: openingEvaluation).set)
+    local.set.question.text = "Was fehlt noch?"
+    return try await writer.hints(for: opening(), evaluation: openingEvaluation, study: nil, from: local, playerElo: 1200).set
 }
 
 func hintReply(_ idea: String, _ solution: String = "Springer nach f3 entwickelt eine Figur.") -> HTTPResponse {
-    reply([["type": "text", "text": object(["idee": idea, "loesung": solution])]])
+    reply([["type": "text", "text": object(["idee": idea, "loesung": solution, "einwand": ""])]])
 }
 
 /// 1. e4 e5 2. Ke2: Weiß verstellt sich mit dem König den Weg.
@@ -230,15 +235,6 @@ func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 
         let result = try await hints(FakeHTTP([hintReply("Entwickle dich.", text)]))
         #expect(result.solution.text.hasPrefix("Zieh den Springer nach f3."))
     }
-
-    @Test func explainsMistakeOrGivesUp() async throws {
-        let facts = MoveFacts(before: opening(), move: ChessMove(uci: "e1e2")!, scoreBefore: .centipawns(30), scoreAfter: .centipawns(-150),
-                              best: [ChessMove(uci: "g1f3")!], reply: [ChessMove(uci: "d7d5")!])!
-        let good = reply([["type": "text", "text": object(["text": "Dein König steht jetzt deinen eigenen Figuren im Weg."])]])
-        #expect(try await coach(FakeHTTP([good])).explain(facts, playerElo: 900).text.hasPrefix("Dein König"))
-        let bad = reply([["type": "text", "text": object(["text": "Nach Dh4 bist du verloren."])]])
-        await #expect(throws: CoachError.unusableAnswer) { try await coach(FakeHTTP([bad])).explain(facts, playerElo: 900) }
-    }
 }
 
 @Suite struct ValidationTests {
@@ -405,7 +401,7 @@ func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 
         try game.play(ChessMove(uci: "d3c4")!)
         var facts = FactPack(player: .white, playerElo: 900)
         facts.addCandidates(PositionEvaluation(lines: [line("b5c4")]), in: game, after: game.lastMove)
-        #expect(facts.text.contains("Bilanz samt gespieltem Zug: du schlägst Läufer; der Gegner schlägt Läufer"))
+        #expect(facts.text.contains("Bilanz samt dem Zug davor: du schlägst Läufer; der Gegner schlägt Läufer"))
     }
 
     @Test func effectsNameLostGuardsAndWeakSquares() {
@@ -459,7 +455,7 @@ func ask(_ http: FakeHTTP, _ question: CoachQuestion = .keyPoint, on ply: Int = 
         let before = ChessGame(fen: "r1bqkb1r/pp3pp1/2np1n1p/2p1p1B1/3PP3/2P2N2/PP2BPPP/RN1QK2R w KQkq - 0 7")!
         facts.addMistake(MoveFacts(before: before, move: ChessMove(uci: "d4e5")!, scoreBefore: .centipawns(82), scoreAfter: .centipawns(-59),
                                    best: [ChessMove(uci: "g5f6")!], reply: ["h6g5", "e5f6", "d8f6"].map { ChessMove(uci: $0)! })!)
-        #expect(facts.text.contains("Bilanz samt gespieltem Zug: du schlägst Bauer, Springer; der Gegner schlägt Läufer, Bauer"))
+        #expect(facts.text.contains("Bilanz samt dem Zug davor: du schlägst Bauer, Springer; der Gegner schlägt Läufer, Bauer"))
     }
 }
 

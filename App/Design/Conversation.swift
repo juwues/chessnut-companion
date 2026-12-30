@@ -31,7 +31,7 @@ struct CoachParagraphs: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(CoachText.paragraphs(text).enumerated()), id: \.offset) { _, paragraph in
                 Text(paragraph).fixedSize(horizontal: false, vertical: true)
             }

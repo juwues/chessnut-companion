@@ -27,9 +27,7 @@ private final class MemoryStore: CoachSecretStore {
         ModelCoach(model: InvitationAPI(url: URL(string: "https://coach.example")!, code: { "geheim" }, http: http), analyzer: FakeAnalyzer())
     }
 
-    private func hints(_ http: FakeHTTP) async throws -> HintSet {
-        try await coach(http).hints(following: CoachMessage(text: "Was fehlt noch?"), for: opening(), evaluation: openingEvaluation, player: .white, playerElo: 1200)
-    }
+    private func hints(_ http: FakeHTTP) async throws -> HintSet { try await openingHints(coach(http)) }
 
     private func ask(_ http: FakeHTTP) async throws -> CoachMessage {
         try await coach(http).answer(.keyPoint, on: 1, of: kingWalkReview(), in: kingWalk(), player: .white, playerElo: 1200)
@@ -37,7 +35,7 @@ private final class MemoryStore: CoachSecretStore {
 
     /// Anweisungen und Schema liegen bei der Funktion, gesendet werden nur Kennzeichen und Fakten.
     @Test func sendsTaskAndFacts() async throws {
-        let http = FakeHTTP([result(["idee": "Denk an deine Leichtfiguren.", "loesung": "Springer nach f3 entwickelt eine Figur."])])
+        let http = FakeHTTP([result(["idee": "Denk an deine Leichtfiguren.", "loesung": "Springer nach f3 entwickelt eine Figur.", "einwand": ""])])
         #expect(try await hints(http).idea.text == "Denk an deine Leichtfiguren.")
         let request = await http.requests[0], body = await http.body(0)
         #expect(request.url?.absoluteString == "https://coach.example")
@@ -137,7 +135,7 @@ private final class MemoryStore: CoachSecretStore {
         try account.disconnect()
         #expect(account.access == nil)
         await #expect(throws: CoachError.missingKey) {
-            _ = try await coach.hints(following: CoachMessage(text: "?"), for: opening(), evaluation: openingEvaluation, player: .white, playerElo: 1200)
+            _ = try await openingHints(coach)
         }
         #expect(await http.requests.isEmpty)
     }

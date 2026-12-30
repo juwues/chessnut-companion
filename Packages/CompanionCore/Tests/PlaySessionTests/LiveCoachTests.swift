@@ -40,29 +40,32 @@ private struct ReplyingOpponent: MoveProvider {
     func move(for position: EnginePosition, opponent: OpponentConfig) async throws -> ChessMove { ChessMove(uci: reply)! }
 }
 
-private actor FakeCoach: ChessCoach {
+private actor FakeWriter: ConversationWriter {
     private(set) var calls = 0
-    private let delay: Duration
+    private let gate: Gate?
     private let error: CoachError?
-    init(delay: Duration = .zero, error: CoachError? = nil) { self.delay = delay; self.error = error }
+    init(gate: Gate? = nil, error: CoachError? = nil) { self.gate = gate; self.error = error }
 
     private func work() async throws {
         calls += 1
-        try await Task.sleep(for: delay)
+        try await gate?.pass()
         if let error { throw error }
     }
 
-    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation, player: Side, playerElo: Int) async throws -> HintSet {
+    func script(for situation: TalkSituation, from local: ConversationScript, playerElo: Int) async throws -> ConversationScript {
         try await work()
-        return HintSet(question: question, idea: CoachMessage(text: "Idee von Claude"), solution: CoachMessage(text: "Lösung von Claude"))
+        var script = local
+        if !situation.talk.isConcrete { script.explanation = CoachMessage(text: "Ursache von Claude.") }
+        script.answers[.better]?.message.text = "Besser von Claude."
+        return script
     }
-    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage {
+
+    func hints(for game: ChessGame, evaluation: PositionEvaluation, study: Study?, from local: HintScript, playerElo: Int) async throws -> HintScript {
         try await work()
-        return CoachMessage(text: "Erklärung von Claude")
-    }
-    func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport { throw CoachError.refused }
-    func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage {
-        throw CoachError.refused
+        var script = local
+        script.set.idea.text = "Idee von Claude."
+        script.set.solution.text = "Lösung von Claude."
+        return script
     }
 }
 
@@ -89,10 +92,10 @@ private let vague: [String: [EngineLine]] = [
     Issue.record("Zeit abgelaufen: \(what)")
 }
 
-@MainActor private func session(_ analyzer: any PositionAnalyzer, coach: FakeCoach? = nil, isOn: @escaping @MainActor () -> Bool = { true }, patience: Duration = .seconds(60),
+@MainActor private func session(_ analyzer: any PositionAnalyzer, writer: FakeWriter? = nil, isOn: @escaping @MainActor () -> Bool = { true }, patience: Duration = .seconds(60),
                                 coachPatience: Duration = .seconds(60), board: BoardHub? = nil) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! })
-    let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, coach: coach,
+    let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, writer: writer,
                                   isLiveCoachOn: { _, _ in isOn() }, board: board, thinkTime: .none, nudgePatience: patience, coachPatience: coachPatience)
     session.start()
     return session
@@ -264,26 +267,47 @@ extension GameSession {
         #expect(session.talk == nil)
     }
 
-    /// Claude wird erst beim Aufklappen gefragt, und nur, wenn die Regeln nichts Konkretes wissen.
-    @Test func claudeOnlyForUnclearMistakes() async throws {
-        let clear = FakeCoach(), unclear = FakeCoach()
-        let first = try session(ScriptedAnalyzer(queenLoss), coach: clear)
-        first.play(blunder)
-        await eventually { first.phase == .coachInterrupts }
-        await first.openAndRead()
-        #expect(first.talk?.isWaiting == false)
-        #expect(await clear.calls == 0)
+    /// Viele Meldungen bleiben ungelesen. Die Ursache steht immer sofort da, geschrieben wird für die Fragen danach.
+    @Test func claudeIsAskedOnceWhenTheNudgeOpens() async throws {
+        let writer = FakeWriter()
+        let session = try session(ScriptedAnalyzer(queenLoss), writer: writer)
+        session.play(blunder)
+        await eventually { session.phase == .coachInterrupts }
+        #expect(await writer.calls == 0)
+        await session.openAndRead()
+        #expect(session.talk?.messages.first?.text.hasPrefix("Deine Dame steht dort ungedeckt.") == true)
+        #expect(session.talk?.isWaiting == false)
+        session.ask(.better)
+        await eventually { session.talk?.messages.last?.text == "Besser von Claude." }
+        #expect(await writer.calls == 1)
+    }
 
-        let second = try session(ScriptedAnalyzer(vague), coach: unclear)
-        second.play(ChessMove(uci: "g2g4")!)
-        await eventually { second.phase == .coachInterrupts }
-        #expect(await unclear.calls == 0)
-        await second.openAndRead()
-        #expect(second.talk?.messages.first?.text != "Erklärung von Claude")
-        await eventually { second.talk?.messages.last?.text == "Erklärung von Claude" }
-        #expect(second.talk?.isWaiting == false)
-        #expect(second.talk?.questions.first?.kind == .better)
-        #expect(await unclear.calls == 1)
+    @Test func aGeneralCauseIsExplainedAfterwards() async throws {
+        let gate = Gate(), writer = FakeWriter(gate: gate)
+        let session = try session(ScriptedAnalyzer(vague), writer: writer)
+        session.play(ChessMove(uci: "g2g4")!)
+        await eventually { session.phase == .coachInterrupts }
+        await session.openAndRead()
+        #expect(session.talk?.messages.count == 1 && session.talk?.isWaiting == true)
+        await gate.open()
+        await eventually { session.talk?.messages.last?.text == "Ursache von Claude." }
+        #expect(session.talk?.messages.count == 2 && session.talk?.isWaiting == false)
+        #expect(session.talk?.questions.first?.kind == .better)
+        #expect(await writer.calls == 1)
+    }
+
+    /// Wer schon weitergefragt hat, bekommt die genauere Ursache nicht mehr dazwischengeschoben.
+    @Test func whoAsksOnSkipsTheExplanation() async throws {
+        let gate = Gate(), session = try session(ScriptedAnalyzer(vague), writer: FakeWriter(gate: gate))
+        session.play(ChessMove(uci: "g2g4")!)
+        await eventually { session.phase == .coachInterrupts }
+        await session.openAndRead()
+        session.ask(.better)
+        #expect(session.talk?.isWaiting == true)
+        await gate.open()
+        await eventually { session.talk?.messages.count == 2 }
+        #expect(session.talk?.messages.last?.text == "Besser von Claude.")
+        #expect(session.talk?.turns.last?.question?.kind == .better)
     }
 }
 
@@ -291,8 +315,7 @@ extension GameSession {
     private let unclear = [key: [line(.centipawns(60), "a2a3 a7a6")]]
 
     @Test func localHintIsCompleteAtOnce() async throws {
-        let coach = FakeCoach()
-        let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "b1c3 a7a6")]]), coach: coach)
+        let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "b1c3 a7a6")]]))
         session.requestHint()
         #expect(session.talk?.isWaiting == true)
         await eventually { session.talk?.messages.count == 1 }
@@ -303,12 +326,11 @@ extension GameSession {
         #expect(session.talk?.messages.count == 3)
         #expect(session.talk?.next == nil)
         #expect(session.coachBoard?.annotation.arrows.count == 1)
-        #expect(await coach.calls == 0)
     }
 
     /// Unter fast gleich guten Zügen zählt der, den ein Einsteiger versteht. Idee und Lösung meinen denselben.
     @Test func hintPrefersAMoveWithAReason() async throws {
-        let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "a2a3 a7a6"), line(.centipawns(50), "b1c3 a7a6")]]), coach: FakeCoach())
+        let session = try session(ScriptedAnalyzer([key: [line(.centipawns(60), "a2a3 a7a6"), line(.centipawns(50), "b1c3 a7a6")]]), writer: FakeWriter())
         session.requestHint()
         await eventually { session.talk?.messages.count == 1 }
         await session.revealNext()
@@ -344,29 +366,45 @@ extension GameSession {
     }
 
     @Test func claudeFillsTheLaterLevelsWithOneRequest() async throws {
-        let coach = FakeCoach(delay: .milliseconds(50))
-        let session = try session(ScriptedAnalyzer(unclear), coach: coach)
+        let gate = Gate(), writer = FakeWriter(gate: gate)
+        let session = try session(ScriptedAnalyzer(unclear), writer: writer)
         session.requestHint()
         await eventually { session.talk?.messages.count == 1 }
         // Zu schnell geklickt: Die Nachricht bleibt stehen, die nächste kommt dazu.
         session.showNext()
         #expect(session.talk?.messages.count == 1)
         #expect(session.talk?.isWaiting == true)
-        await eventually { session.talk?.messages.last?.text == "Idee von Claude" }
+        await gate.open()
+        await eventually { session.talk?.messages.last?.text == "Idee von Claude." }
         session.showNext()
-        #expect(session.talk?.messages.last?.text == "Lösung von Claude")
-        #expect(await coach.calls == 1)
+        #expect(session.talk?.messages.last?.text == "Lösung von Claude.")
+        #expect(await writer.calls == 1)
+    }
+
+    /// Die Idee kam zu früh für Claude, für die Lösung ist die Antwort da.
+    @Test func aLateAnswerCountsForTheNextLevel() async throws {
+        let gate = Gate()
+        let session = try session(ScriptedAnalyzer(unclear), writer: FakeWriter(gate: gate), coachPatience: .milliseconds(200))
+        session.requestHint()
+        await eventually { session.talk?.messages.count == 1 }
+        await session.revealNext()
+        let idea = try #require(session.talk?.messages.last?.text)
+        #expect(idea != "Idee von Claude.")
+        await gate.open()
+        await eventually { session.talk?.upcoming.first?.text == "Lösung von Claude." }
+        session.showNext()
+        #expect(session.talk?.messages.suffix(2).map(\.text) == [idea, "Lösung von Claude."])
     }
 
     @Test(arguments: [CoachError.offline, nil]) func slowOrFailingClaudeFallsBack(error: CoachError?) async throws {
-        let coach = FakeCoach(delay: error == nil ? .seconds(60) : .zero, error: error)
-        let session = try session(ScriptedAnalyzer(unclear), coach: coach, coachPatience: .milliseconds(40))
+        let writer = FakeWriter(gate: error == nil ? Gate() : nil, error: error)
+        let session = try session(ScriptedAnalyzer(unclear), writer: writer, coachPatience: .milliseconds(40))
         session.requestHint()
         await eventually { session.talk?.messages.count == 1 }
         session.showNext()
         await eventually { session.talk?.messages.count == 2 }
-        #expect(session.talk?.messages.last?.text != "Idee von Claude")
-        session.showNext()
+        #expect(session.talk?.messages.last?.text != "Idee von Claude.")
+        await session.revealNext()
         #expect(session.talk?.messages.count == 3)
     }
 
@@ -405,7 +443,7 @@ extension GameSession {
 
     /// Einmal je Partie, sonst stünde der Satz unter jedem Tipp.
     @Test func dailyLimitIsExplainedOnce() async throws {
-        let session = try session(ScriptedAnalyzer(unclear), coach: FakeCoach(error: .dailyLimit))
+        let session = try session(ScriptedAnalyzer(unclear), writer: FakeWriter(error: .dailyLimit))
         session.requestHint()
         await eventually { session.talk?.outage == .dailyLimit }
         session.showNext()
@@ -419,7 +457,7 @@ extension GameSession {
     }
 
     @Test func singleUnusableAnswerStaysUnnoticed() async throws {
-        let session = try session(ScriptedAnalyzer(unclear), coach: FakeCoach(error: .unusableAnswer))
+        let session = try session(ScriptedAnalyzer(unclear), writer: FakeWriter(error: .unusableAnswer))
         session.requestHint()
         await eventually { session.talk?.messages.count == 1 }
         session.showNext()

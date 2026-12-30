@@ -54,7 +54,7 @@ public struct CoachTalk: Equatable, Sendable {
 
     /// Der Zug aus der letzten Stufe eines Tipps, sobald sie zu lesen ist.
     var solution: ChessMove? {
-        guard kind == .hint, isOpen, !isWaiting, upcoming.isEmpty, let arrow = turns.last(where: { $0.question == nil })?.message.annotation.arrows.first else { return nil }
+        guard kind == .hint, isOpen, upcoming.isEmpty, let arrow = turns.last(where: { $0.question == nil })?.message.annotation.arrows.first else { return nil }
         return ChessMove(from: arrow.from, to: arrow.to)
     }
 

@@ -30,7 +30,7 @@ enum CoachTask: Sendable {
     var schema: JSONValue {
         switch self {
         case .hints: Prompts.hintSchema
-        case .mistake: Prompts.textSchema
+        case .mistake: Prompts.mistakeSchema
         case .report: Prompts.reportSchema
         case .question: Prompts.messageSchema
         }
