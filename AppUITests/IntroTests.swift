@@ -111,6 +111,9 @@ final class IntroTests: UITestCase {
     private func startWithoutIntroduction(_ app: XCUIApplication) {
         XCTAssertTrue(app.buttons["Intro überspringen"].waitForExistence(timeout: 20))
         app.buttons["Intro überspringen"].tap()
+        // Solange das Fenster ausblendet, fängt es Berührungen noch ab.
+        XCTAssertTrue(app.buttons["Intro überspringen"].waitForNonExistence(timeout: 5))
+        sleep(1)
         button(app, "Neue Partie").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
         button(app, "Partie starten").tap()
