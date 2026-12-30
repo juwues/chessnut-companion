@@ -30,7 +30,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, noch gesperrt in Lila mit Schloss (`isLocked`), andere Aktionen `.compact` mit `.onUserSide()` |
 | Werkzeug während der Partie | `ToolButton`, mit Auswahl `ToolMenu` |
 | Was am echten Brett zu tun ist, auf Armlänge lesbar, und nach jeder Partie das Ergebnis | `BoardHeadline` |
-| Einer Aktion sieht man sonst nicht an, dass sie angekommen ist, etwa einer Wahl in einem Menü, das sich dabei schließt | `Notice` mit `.notice()`: Zeichen und wenige Wörter über der unteren Leiste, geht nach drei Sekunden von selbst, beim Antippen sofort und sobald der Coach etwas sagt. Nicht, wo ein Schalter, eine Zeile oder der Bildschirm die Änderung schon zeigt. Mit „Rückgängig“ `.deletionNotice()` auf derselben Fläche |
+| Einer Aktion sieht man sonst nicht an, dass sie angekommen ist, etwa einer Wahl in einem Menü, das sich dabei schließt | `Notice` mit `.notice()`: Zeichen und wenige Wörter über der unteren Leiste, geht nach drei Sekunden von selbst, beim Antippen sofort und sobald der Coach etwas sagt. Nicht, wo ein Schalter, eine Zeile oder der Bildschirm die Änderung schon zeigt. Auch, warum ein Zug auf dem Bildschirm nicht geht (`.refusal`), denn sonst bliebe das Antippen ohne Spur. Mit „Rückgängig“ `.deletionNotice()` auf derselben Fläche |
 | Etwas geht gleich von selbst weiter | `CountdownRing` um den Knopf, der es sofort auslöst |
 | Hier steht noch nichts | `EmptyNotice`: der Coach, ein Satz von ihm und die Aktion, die das ändert |
 | Text und Hauptaktion eines Fensters | `WindowMessage`, `.windowAction()` |
@@ -179,7 +179,7 @@ Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Sta
 
 ### Partie am echten Brett
 
-Oben groß (`BoardHeadline`) der Zug zum Nachziehen oder die Korrektur, sonst der Status mit dem letzten Zug darunter. Beim Aufstellen steht dort gleich, was fehlt („Auf e4 gehört der weiße Bauer“), denn „Brett aufstellen“ sagt schon die Kopfleiste. Was für die ganze Zeit gilt, steht leise unter dem Brett, damit oben nur der nächste Handgriff steht. Die Zugfolge kommt erst danach. Die Überschrift hält Platz für zwei Zeilen, damit das Brett nicht springt. Der Titel in der Kopfleiste sagt nie dasselbe wie sie. Spielerzeilen nur mit Bedenkzeit und online, denn die geschlagenen Figuren liegen neben dem Brett.
+Oben groß (`BoardHeadline`) der Zug zum Nachziehen oder die Korrektur, sonst der Status mit dem letzten Zug darunter. Beim Aufstellen steht dort gleich, was fehlt („Auf e4 gehört der weiße Bauer“), denn „Brett aufstellen“ sagt schon die Kopfleiste. Was für die ganze Zeit gilt, steht leise unter dem Brett, damit oben nur der nächste Handgriff steht. Die Zugfolge kommt erst danach. Hat jemand einen Zug versucht, der nicht geht, nennt die Überschrift den Grund („Auf f2 wäre dein König im Schach“) und der Satz darunter die Figur, die schuld ist, und was zurück muss. Die Überschrift hält Platz für zwei Zeilen, damit das Brett nicht springt. Der Titel in der Kopfleiste sagt nie dasselbe wie sie. Spielerzeilen nur mit Bedenkzeit und online, denn die geschlagenen Figuren liegen neben dem Brett.
 
 ### Partie, Anfang und Ende
 

@@ -255,7 +255,7 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         board.move(from: Square("e2")!, to: Square("e4")!)
         await eventually("Zug vom Brett") { table.session.game.uciMoves == ["e2e4"] && hub.status == .inSync }
         board.move(from: Square("e4")!, to: Square("e2")!)
-        await eventually("Abweichung") { hub.status == .mismatch([Square("e2")!, Square("e4")!]) }
+        await eventually("Abweichung") { hub.status == .forbiddenMove(ChessMove(uci: "e4e2")!, squares: [Square("e2")!, Square("e4")!]) }
         #expect(table.session.game.uciMoves == ["e2e4"])
         #expect(!table.server.requests.contains { $0.contains("takeback") })
     }

@@ -58,6 +58,8 @@ public struct BoardSynchronizer: Sendable {
     private var pending: Pending?
     /// Zug, den das Brett gerade gemeldet hat und der noch nicht in der Partie steht.
     private var reported: ChessMove?
+    /// Es stimmte schon mehr nicht, als ein Zug erklärt. Wer dann aufräumt, versucht keinen Zug.
+    private var isTidying = false
     private var standIns = StandIns()
     private var hand = PiecesInHand()
 
@@ -211,7 +213,7 @@ public struct BoardSynchronizer: Sendable {
     private var isCorrecting: Bool {
         guard game?.isOver != true else { return false }
         return switch status {
-        case .mismatch, .placing: true
+        case .mismatch, .forbiddenMove, .placing: true
         case .inSync, .lifted, .executeOpponentMove: phase == .settingUp
         }
     }
@@ -236,6 +238,7 @@ public struct BoardSynchronizer: Sendable {
         }
         pending = nil
         phase = .matched
+        isTidying = false
         reported = nil
         show(.inSync, [], into: &outputs)
         return true
@@ -319,13 +322,21 @@ public struct BoardSynchronizer: Sendable {
         } else if game?.isOver == true {
             // Jetzt räumt man ab oder stellt neu auf, daran ist nichts zu berichtigen.
             show(.inSync, [], into: &outputs)
-        } else if isRested || phase == .settingUp {
-            show(.mismatch(wrong), Set(wrong), into: &outputs)
         } else {
             // Ein neuer Hinweis wartet die Ruhezeit ab, ein vorhandener folgt gleich.
-            if isCorrecting { show(.mismatch(wrong), Set(wrong), into: &outputs) }
-            waitForRest()
+            if isRested || isCorrecting { show(fault(in: reading), Set(wrong), into: &outputs) }
+            if !isRested, phase != .settingUp { waitForRest() }
         }
+    }
+
+    private mutating func fault(in reading: BoardReading) -> BoardSyncStatus {
+        let wrong = reading.wrongSquares
+        // Das Bild einer Rochade entsteht nicht zufällig, auch wenn sie in Etappen kam.
+        if phase == .matched, pending == nil, !isTidying || wrong.count == 4, let move = reading.forbiddenMove(by: playerSide) {
+            return .forbiddenMove(move, squares: wrong)
+        }
+        if reading.isDisordered { isTidying = true }
+        return .mismatch(wrong)
     }
 
     private mutating func waitForRest() { restDeadline = lastChange.map { $0 + Self.restTime } }

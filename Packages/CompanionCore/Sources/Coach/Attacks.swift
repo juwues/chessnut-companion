@@ -2,10 +2,7 @@ import ChessDomain
 
 /// Angriffe auf ein Feld. Fesselungen bleiben unberücksichtigt.
 enum Attacks {
-    static func attackers(of target: Square, by side: Side, in board: Placement) -> [Square] {
-        board.pieces.filter { $0.piece.side == side && attacks($0.piece, from: $0.square, to: target, in: board) }
-            .map(\.square)
-    }
+    static func attackers(of target: Square, by side: Side, in board: Placement) -> [Square] { board.attackers(of: target, by: side) }
 
     /// Angegriffene Figuren ohne Deckung (ohne König).
     static func hanging(_ side: Side, in board: Placement) -> [Square] {
@@ -19,13 +16,13 @@ enum Attacks {
     /// Gegnerische Figuren, die die Figur auf `square` angreift.
     static func targets(from square: Square, in board: Placement) -> [Square] {
         guard let piece = board[square] else { return [] }
-        return board.pieces.filter { $0.piece.side != piece.side && attacks(piece, from: square, to: $0.square, in: board) }.map(\.square)
+        return board.pieces.filter { $0.piece.side != piece.side && board.attacks(from: square, to: $0.square) }.map(\.square)
     }
 
     /// Eigene Figuren, die die Figur auf `square` deckt.
     static func guarded(from square: Square, in board: Placement) -> [Square] {
         guard let piece = board[square] else { return [] }
-        return board.pieces.filter { $0.piece.side == piece.side && $0.piece.kind != .king && attacks(piece, from: square, to: $0.square, in: board) }.map(\.square)
+        return board.pieces.filter { $0.piece.side == piece.side && $0.piece.kind != .king && board.attacks(from: square, to: $0.square) }.map(\.square)
     }
 
     /// Figuren (ohne Bauern und König), die ungedeckt oder von einer billigeren Figur angegriffen sind, wertvollste zuerst.
@@ -63,32 +60,6 @@ enum Attacks {
     /// Felder, auf die eine Figur ziehen oder schlagen könnte: ein Maß für ihre Beweglichkeit.
     static func reach(from square: Square, in board: Placement) -> Int {
         guard let piece = board[square] else { return 0 }
-        return Square.allCases.count { board[$0]?.side != piece.side && attacks(piece, from: square, to: $0, in: board) }
-    }
-
-    private static func attacks(_ piece: Piece, from: Square, to: Square, in board: Placement) -> Bool {
-        let file = to.file - from.file, rank = to.rank - from.rank
-        guard file != 0 || rank != 0 else { return false }
-        let straight = file == 0 || rank == 0
-        let diagonal = abs(file) == abs(rank)
-        switch piece.kind {
-        case .pawn: return abs(file) == 1 && rank == (piece.side == .white ? 1 : -1)
-        case .knight: return abs(file * rank) == 2
-        case .king: return max(abs(file), abs(rank)) == 1
-        case .bishop: return diagonal && isClear(from, to, board)
-        case .rook: return straight && isClear(from, to, board)
-        case .queen: return (straight || diagonal) && isClear(from, to, board)
-        }
-    }
-
-    private static func isClear(_ from: Square, _ to: Square, _ board: Placement) -> Bool {
-        let file = (to.file - from.file).signum(), rank = (to.rank - from.rank).signum()
-        var x = from.file + file, y = from.rank + rank
-        while let square = Square(file: x, rank: y), square != to {
-            if board[square] != nil { return false }
-            x += file
-            y += rank
-        }
-        return true
+        return Square.allCases.count { board[$0]?.side != piece.side && board.attacks(from: square, to: $0) }
     }
 }

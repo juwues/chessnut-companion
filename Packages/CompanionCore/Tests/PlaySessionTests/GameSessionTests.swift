@@ -298,7 +298,7 @@ private actor ScriptedOpponent: MoveProvider {
         if isAllowed {
             await eventually("Rochade") { played == [ChessMove(uci: "e1g1")!] }
         } else {
-            await eventually("Hinweis") { BoardGuide.text(for: hub.status, game: game)?.hasPrefix("Im Schach") == true }
+            await eventually("Hinweis") { BoardGuide.text(for: hub.status, game: game)?.contains("Im Schach darfst du nicht rochieren") == true }
             #expect(played.isEmpty)
         }
     }

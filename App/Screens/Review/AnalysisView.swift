@@ -19,6 +19,7 @@ struct AnalysisView: View {
     @State private var position = ScrollPosition(edge: .top)
     @State private var explainsNumbers = false
     @State private var isContinuing = false
+    @State private var notice: Notice?
     @State private var hasStarted = false
     /// Was unter dem Brett steht, vom Status bis zu den Knöpfen. Wächst mit der Schrift.
     @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 378
@@ -55,6 +56,7 @@ struct AnalysisView: View {
             }
         }
         .screen()
+        .notice($notice)
         .navigationTitle("Analyse")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -95,7 +97,7 @@ struct AnalysisView: View {
     private func board(side: CGFloat) -> some View {
         let place = explorer.place, field = max(0, side - 2 * BoardFrame.rim)
         return ReviewBoard(session: session, scene: BoardScene(stand: .init(ply: place.ply, showing: place.showing)),
-                           legalMoves: { explorer.position.legalMoves(from: $0) }, onMove: { explorer.play($0) })
+                           legalMoves: { explorer.position.legalMoves(from: $0) }, onMove: { explorer.play($0) }, notice: $notice)
             .environment(\.isBoardOnPage, true)
             .frame(width: field, height: field)
             .boardFrame()

@@ -161,6 +161,23 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(lit.waitForNonExistence(timeout: 5))
     }
 
+    /// Geht ein Zug am Brett nicht, steht der Grund groß da.
+    func testForbiddenMoveOnBoard() throws {
+        // Nach dem Schach der Dame weicht der König auf ein Feld aus, das sie auch bedroht.
+        let moves = "e2e4,e7e5,f2f4,d8h4"
+        for (arguments, name) in [([], "dunkel"), (["-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"], "hell-grosse-schrift")] {
+            let app = launch(["-partie", moves, "-boardMoves", moves + ",e1f2"] + arguments)
+            XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+            button(app, "Weiterspielen").tap()
+            let reason = app.staticTexts.matching(NSPredicate(format: "identifier == 'brettanweisung' AND label == 'Auf f2 wäre dein König im Schach'")).firstMatch
+            XCTAssertTrue(reason.waitForExistence(timeout: 30))
+            XCTAssertTrue(app.staticTexts["Die Dame auf h4 bedroht das Feld. Stell den König zurück auf e1."].exists)
+            sleep(1)
+            shoot("160-\(name)-zug-geht-nicht-am-brett")
+            app.terminate()
+        }
+    }
+
     /// Dg4 kommt vom Brett: Der Coach meldet sich auch neben der großen Überschrift.
     func testLiveCoachOnBoard() throws {
         let app = launch("-hell", "-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")

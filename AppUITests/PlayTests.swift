@@ -303,6 +303,26 @@ final class PlayTests: UITestCase {
         shoot("135-eigener-schnitt-2")
     }
 
+    /// Eine Figur, die wegen des Königs nicht darf, bleibt nicht stumm liegen.
+    func testForbiddenMoveOnScreen() throws {
+        let app = launch("-partie", "e2e4,e7e5,f2f4,d8h4")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Schach, dein Zug")
+        tapSquare(app, "e1")
+        tapSquare(app, "f2")
+        XCTAssertTrue(app.staticTexts["Auf f2 wäre dein König im Schach. Die Dame auf h4 bedroht das Feld."].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("161-zug-geht-nicht-koenig")
+        tapSquare(app, "h2")
+        let stuck = app.staticTexts["Dein König bleibt so im Schach. Die Dame auf h4 greift ihn an."]
+        XCTAssertTrue(stuck.waitForExistence(timeout: 5))
+        shoot("161-zug-geht-nicht-figur")
+        // Der erlaubte Zug räumt den Hinweis weg.
+        play(app, "g2", "g3", "weißer Bauer")
+        XCTAssertTrue(stuck.waitForNonExistence(timeout: 2))
+    }
+
     /// Nach dem Ende bleibt das Ergebnis stehen, auch wenn am Brett schon abgeräumt wird.
     func testResultOnBoard() throws {
         let moves = "e2e4,e7e5,f1c4,b8c6,d1h5,g8f6"
