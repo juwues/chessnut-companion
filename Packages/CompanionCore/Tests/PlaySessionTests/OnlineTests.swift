@@ -469,6 +469,11 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         #expect(hall.started.isEmpty)
         hall.lobby.joinRunning()
         #expect(hall.started.map(\.game.id) == ["g1"])
+        // Meldet Lichess den Beginn noch einmal, gilt er nur bis zum Ende der Partie.
+        hall.event(FakeLichess.event(start: "g1"))
+        await eventually("läuft noch") { hall.lobby.running?.id == "g1" }
+        hall.event(#"{"type":"gameFinish","game":{"gameId":"g1"}}"#)
+        await eventually("vorbei") { hall.lobby.running == nil }
         hall.lobby.close()
     }
 
@@ -489,10 +494,83 @@ private final class Helper: MoveProvider, PositionAnalyzer {
     @Test func missingPermissionAsksForANewSignIn() async {
         let hall = Hall()
         await hall.ready()
-        hall.server.answer("/api/stream/event", 403)
+        var signOuts = 0
+        hall.lobby.onSignedOut = { signOuts += 1 }
+        hall.server.answer("/api/stream/event", 403, 403)
         hall.lobby.open()
+        await eventually("gefragt") { hall.server.count("GET /api/stream/event") == 2 }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(hall.lobby.notice == nil && signOuts == 0, "erst, wenn jemand spielen will")
+        hall.lobby.enter()
         await eventually("Erlaubnis fehlt") { hall.lobby.notice == .signedOut }
+        #expect(signOuts == 1)
         hall.lobby.close()
+    }
+
+    /// Jede Einladung wird einmal gemeldet, auch wenn Lichess sie nach einem Abbruch noch einmal schickt.
+    @Test func invitationsAreNews() async throws {
+        let hall = Hall()
+        await hall.ready()
+        hall.event(FakeLichess.challenge("c1"))
+        hall.event(FakeLichess.challenge("c2", from: "Bernd"))
+        await eventually("beide da") { hall.lobby.challenges.count == 2 }
+        #expect(hall.lobby.news?.id == "c1" && hall.lobby.waiting == nil)
+        hall.lobby.markAnnounced(try #require(hall.lobby.news))
+        #expect(hall.lobby.news?.id == "c2" && hall.lobby.waiting?.id == "c1")
+
+        hall.server.greet("/api/stream/event", FakeLichess.challenge("c1"))
+        hall.server.close("/api/stream/event", dropped: true)
+        await eventually("wieder da") { hall.lobby.challenges.map(\.id) == ["c1"] }
+        #expect(hall.lobby.news == nil && hall.lobby.waiting?.id == "c1")
+        hall.event(#"{"type":"challengeCanceled","challenge":{"id":"c1"}}"#)
+        await eventually("zurückgezogen") { hall.lobby.waiting == nil }
+
+        hall.lobby.enter()
+        hall.event(FakeLichess.challenge("c3"))
+        await eventually("steht dort") { hall.lobby.challenges.map(\.id) == ["c3"] }
+        #expect(hall.lobby.news == nil, "Der Bildschirm zeigt sie selbst")
+        hall.lobby.leave()
+        hall.event(FakeLichess.challenge("c4"))
+        await eventually("hört weiter zu") { hall.lobby.news?.id == "c4" }
+        // Am Computer angenommen.
+        hall.event(FakeLichess.event(start: "c4"))
+        await eventually("erledigt") { hall.lobby.news == nil && hall.lobby.running?.id == "c4" }
+        hall.lobby.close()
+    }
+
+    @Test func backgroundStopsListening() async {
+        let hall = Hall()
+        await hall.ready()
+        hall.lobby.setInBackground(true)
+        hall.event(FakeLichess.challenge("c1"))
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(hall.lobby.challenges.isEmpty)
+        hall.server.greet("/api/stream/event", FakeLichess.challenge("c1"))
+        hall.lobby.setInBackground(false)
+        await eventually("nachgeholt") { hall.lobby.news?.id == "c1" }
+        hall.lobby.close()
+    }
+
+    /// Lichess meldet eine angebotene Revanche als Herausforderung, von einem Gast ohne Namen.
+    @Test func rematchOfferIsTaken() async {
+        let hall = Hall()
+        await hall.ready()
+        let game = OnlineGame(id: "g1", opponentName: "Anna", opponentRating: 1520, isFriend: true)
+        hall.event(FakeLichess.challenge("n1", rematchOf: "g1"))
+        await eventually("Angebot") { hall.lobby.news?.rematchOf == "g1" }
+        hall.lobby.rematch(of: game, control, side: .black)
+        await eventually("angenommen") { hall.server.requests.contains("POST /api/challenge/n1/accept") }
+        hall.event(FakeLichess.event(start: "n1"))
+        await eventually("Partie") { hall.started.map(\.game.id) == ["n1"] }
+        hall.lobby.rematch(of: game, control, side: .black)
+        await eventually("ohne Angebot eine neue") { hall.server.count("POST /api/challenge/Anna") == 1 }
+        hall.lobby.close()
+
+        let guest = Hall()
+        await guest.ready()
+        guest.event(#"{"type":"challenge","challenge":{"id":"n2","challenger":null,"variant":{"key":"standard"},"rated":false,"speed":"rapid","timeControl":{"type":"clock","limit":600,"increment":5},"color":"white","rematchOf":"g2"}}"#)
+        await eventually("Gast") { guest.lobby.news?.id == "n2" }
+        guest.lobby.close()
     }
 
     @Test func namesAndTimes() {

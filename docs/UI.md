@@ -36,6 +36,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Werkzeug während der Partie | `ToolButton`, mit Auswahl `ToolMenu` |
 | Was am echten Brett zu tun ist, auf Armlänge lesbar, und nach jeder Partie das Ergebnis | `BoardHeadline` |
 | Einer Aktion sieht man sonst nicht an, dass sie angekommen ist, etwa einer Wahl in einem Menü, das sich dabei schließt | `Notice` mit `.notice()`: Zeichen und wenige Wörter über der unteren Leiste, geht nach drei Sekunden von selbst, beim Antippen sofort und sobald der Coach etwas sagt. Nicht, wo ein Schalter, eine Zeile oder der Bildschirm die Änderung schon zeigt. Auch, warum ein Zug auf dem Bildschirm nicht geht (`.refusal`), denn sonst bliebe das Antippen ohne Spur. Dort steht der Grund als zweite Zeile, und der Hinweis bleibt doppelt so lange. Knöpfe ganz unten bleiben immer frei, auch ohne eigene Leiste (`lift`). Mit „Rückgängig“ `.deletionNotice()` auf derselben Fläche |
+| Jemand anderes will etwas, während man woanders ist | Banner am oberen Rand, `InvitationLabel`, bedient wie eine Mitteilung von iOS: Antippen führt hin, Hochwischen schließt, nach fünf Sekunden geht es von selbst, deshalb kein X. In der Partie so niedrig, dass Brett und Uhr frei bleiben |
 | Etwas geht gleich von selbst weiter | `CountdownRing` um den Knopf, der es sofort auslöst |
 | Hier steht noch nichts | `EmptyNotice`: der Coach, ein Satz von ihm und die Aktion, die das ändert |
 | Text und Hauptaktion eines Fensters | `WindowMessage`, `.windowAction()` |
@@ -144,6 +145,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Eine Überschrift sagt etwas Neues | Erst geht der alte Text, dann kommt der neue (`.swaps(with:)`), auch wenn sich ringsum gerade alles verschiebt |
 | Anderer Zug in der Analyse | Die angetippte Kachel geht zur Karte auf, wie eine App vom Home-Bildschirm, und kehrt beim Schließen an ihren Platz zurück. Erst geht ihr Inhalt, dann kommt der der Karte. Ein auf dem Brett gezogener Zug hat keine Kachel, dann kommt die Karte von unten, ebenso bei sehr großer Schrift. Mit „Bewegung reduzieren“ blendet sie nur |
 | Hinweis am unteren Rand | Kommt von unten und geht dorthin zurück, der Inhalt darunter bewegt sich nicht. Folgt gleich der nächste, wechselt nur der Text |
+| Einladung am oberen Rand | Kommt von oben, folgt dem Finger und geht dorthin zurück, der Inhalt darunter bewegt sich nicht. Solange der Finger darauf liegt, bleibt sie. Beim Antippen ist sie weg, bevor die Seite wechselt. Folgt gleich die nächste, geht erst die alte |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz. Rutschte sonst in der Partie das Brett aus dem Bild, gehen im selben Zug die älteren |
 
 ## Bildschirme
@@ -173,6 +175,8 @@ Der Computer ist immer als Computer zu erkennen, am Wort oder in der Partienlist
 ### Start
 
 Oben links das Profil, ein Personen-Symbol mit Namen, gegenüber die Einstellungen, beide im selben Stil. Ohne eigenen Namen steht dort der von Lichess oder Chess.com, sonst nur das Symbol. Darunter Brettstatus (ohne Brett nur „Bluetooth-Schachbrett verbinden“, verbunden Name und Akku, antippen zeigt „Brett trennen“), Brettbild passend zur Hauptaktion (bei „Weiterspielen“ die letzte Stellung dieser Partie, sonst die Grundstellung; mit verbundenem Brett die Figuren, die gerade darauf stehen), immer in 3D, Hauptaktion „Neue Partie“ gegen den Computer, darunter als Nebenaktionen „Zu zweit“ und „Online“. Ist eine Partie unterbrochen, heißt die Hauptaktion „Weiterspielen“, und alle drei Wege stehen klein darunter. Dann letzte Partien.
+
+Ist eine Einladung von Lichess noch offen und ihr Banner schon fort, steht unter den drei Wegen leise „Einladung von anna_b ansehen“.
 
 ### Neue Partie
 

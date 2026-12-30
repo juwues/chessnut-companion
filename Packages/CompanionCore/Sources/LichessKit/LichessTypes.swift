@@ -68,10 +68,12 @@ public struct LichessChallenge: Decodable, Hashable, Sendable, Identifiable {
     public var clockIncrement: Int
     /// Farbe des Herausforderers, `nil`, wenn gelost wird.
     public var challengerSide: Side?
+    /// Die Partie, zu der jemand eine Revanche möchte. Lichess meldet sie wie eine Herausforderung.
+    public var rematchOf: String?
     public var isPlayable: Bool
 
     private struct Clock: Decodable { var limit: Int?; var increment: Int? }
-    private enum CodingKeys: String, CodingKey { case id, challenger, rated, timeControl, color, speed, variant }
+    private enum CodingKeys: String, CodingKey { case id, challenger, rated, timeControl, color, speed, variant, rematchOf }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -82,6 +84,7 @@ public struct LichessChallenge: Decodable, Hashable, Sendable, Identifiable {
         clockLimit = clock?.limit
         clockIncrement = clock?.increment ?? 0
         challengerSide = try container.decodeIfPresent(String.self, forKey: .color).flatMap(Side.init(rawValue:))
+        rematchOf = try container.decodeIfPresent(String.self, forKey: .rematchOf)
         let speed = try container.decodeIfPresent(String.self, forKey: .speed) ?? ""
         let variant = try container.decodeIfPresent(Variant.self, forKey: .variant)?.key ?? "standard"
         isPlayable = variant == "standard" && ["blitz", "rapid", "classical"].contains(speed)
