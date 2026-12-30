@@ -484,7 +484,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
         #expect(!host.play.isConnected)
     }
 
-    // MARK: - Physisches Brett
+    // MARK: - Bluetooth-Schachbrett
 
     @Test func boardOfOnePhonePlaysAgainstTheOther() async throws {
         let board = SimulatedBoard(), hub = BoardHub(connection: board)
