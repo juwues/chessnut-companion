@@ -25,7 +25,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Bluetooth-Schachbrett ist gerade verbunden | `ConnectedLabel`, im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |
 | Schachbrett, immer im Rahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()`, nur die Felder `BoardSurface`. Das Aussehen (`boardStyle`) kommt von der Wurzel, nie vom einzelnen Bildschirm |
 | Bluetooth-Schachbrett als Gegenstand auf dem Tisch, auch mit leuchtenden Feldern | `TableBoard`, Bilder aus `scripts/table-board.py` |
-| Brett als Symbol, einfarbig neben SF Symbols | `Image(.physicalBoard)` für das auf dem Tisch, `Image(.screenBoard)` für das auf dem Bildschirm, beide aus `scripts/board-symbols.py` |
+| Brett als Symbol, einfarbig neben SF Symbols | `Image(.physicalBoard)` für das auf dem Tisch, `Image(.screenBoard)` für das auf dem Bildschirm, beide aus `scripts/board-symbols.py`. In Apples Bibliothek gibt es kein schräges Schachbrett, das erste ist deshalb in VectorCraft nach `graph.3d` und `checkerboard.rectangle` gezeichnet |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Filme aus `scripts/coach-figure.py`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, noch gesperrt in Lila mit Schloss (`isLocked`), andere Aktionen `.compact` mit `.onUserSide()` |
 | Werkzeug während der Partie | `ToolButton`, mit Auswahl `ToolMenu` |
@@ -72,7 +72,7 @@ Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern d
 - Jess ist der Coach. Vorgestellt wird Jess auf der Seite der Einführung oder, wer sie überspringt, einmal beim ersten Gespräch („Hi, ich bin Jess, dein Coach“, `AppSettings.knowsJess`). Danach heißt es nur „Jess“, ohne „er“ oder „sie“: Satz umstellen oder den Namen wiederholen. „Live-Coach“ heißt allein die Funktion, „Coach Jess“ die Seite in den Einstellungen. Nur dort begrüßt Jess dich jedes Mal. Wo Jess noch nicht vorgestellt ist, heißt es „dein Coach“.
 - Feste Wörter: importieren, ansagen, besprechen, übergeben, Schachuhr, Mitspielende, Gerät (nicht „iPhone“).
 - Das Schachbrett auf dem Tisch heißt beim ersten Mal „Bluetooth-Schachbrett“ (Bluetooth sagt auch Einsteigern, dass die App damit sprechen kann). Steht es schon im Titel oder in der Überschrift darüber, genügt „Brett“, auch auf Knöpfen („Brett verbinden“).
-- Auch im Bild unterscheiden sie sich: Das Brett auf dem Tisch steht schräg in 3D und trägt Figuren, das auf dem Bildschirm liegt flach, auch als Symbol.
+- Auch im Bild unterscheiden sie sich: Das Brett auf dem Tisch steht schräg in 3D und trägt Figuren, das auf dem Bildschirm ist flach. Als Symbol liegt das erste schräg und zeigt seine Dicke, das zweite sieht man von oben.
 - Eine Erklärung steht als Untertitel bei dem, was sie erklärt: ein Satz, was es ist, mit dem wichtigsten Nutzen. Begriffe, die es nur hier gibt (Live-Coach), haben sie immer dabei. Nur Zustimmung und Kosten dürfen länger sein.
 - Was sich in jeder Zeile einer Liste wiederholt, wie Art oder Herkunft, zeigt ein Zeichen vorn. Worte bleiben für das, was eine Zeile von der nächsten unterscheidet.
 - Ein Häkchen sagt, dass etwas einmal geklappt hat. Was sich jederzeit ändern kann, zeigt ein Punkt neben dem Text.
