@@ -157,7 +157,8 @@ struct BoardView: View {
                 let shape = placement[target] == nil
                     ? Path(ellipseIn: rect.insetBy(dx: cell * 0.35, dy: cell * 0.35))
                     : Path(ellipseIn: rect.insetBy(dx: cell * 0.05, dy: cell * 0.05)).strokedPath(.init(lineWidth: cell * 0.08))
-                context.fill(shape, with: .color(.black.opacity(0.22)))
+                // Heller gingen sie auf Marmor und in der Maserung unter, besonders schräg in 3D.
+                context.fill(shape, with: .color(.black.opacity(0.4)))
             }
         }
         .background { if hasSurface { BoardSurface() } }
