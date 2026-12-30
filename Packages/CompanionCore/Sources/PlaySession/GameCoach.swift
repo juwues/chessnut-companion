@@ -395,11 +395,13 @@ final class GameCoach {
     /// Rechnet vor, während der Spieler überlegt.
     func prepare(_ game: ChessGame) { Task { _ = await evaluation(of: game) } }
 
+    /// Direkt mit dem Zug aufrufen, `check` beginnt erst einen Moment später. Bis dahin blitzte sonst auf, was der Bemerkung gleich weicht.
+    func willCheck() { isReacting = conversation?.stage == .retrying }
+
     /// Prüft den Zug zwischen beiden Stellungen. `nil`, wenn der Spieler ihn nicht überdenken muss; hat er davor zurückgenommen, reagiert der Coach darauf.
     /// `isShared`: Zu zweit liest der Gegner mit.
     func check(from before: ChessGame, to after: ChessGame, isShared: Bool) async -> Mistake? {
         let isRetry = conversation?.stage == .retrying, isExcused = excused.contains(EnginePosition(after))
-        isReacting = isRetry
         defer { isReacting = false }
         guard isRetry || !isExcused, let facts = await assess(from: before, to: after), !Task.isCancelled else { return nil }
         if !isExcused, facts.deservesNudge { return await Mistake(situation: Self.situation(facts, isShared: isShared), before: EnginePosition(before)) }
@@ -433,6 +435,7 @@ final class GameCoach {
     /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg,
     /// ebenso, wenn sie nach der Suche nicht mehr gewünscht ist.
     func comment(from before: ChessGame, to after: ChessGame, isWanted: @escaping @MainActor () -> Bool) {
+        willCheck()
         talking = Task { [weak self] in
             guard let mistake = await self?.check(from: before, to: after, isShared: true), !Task.isCancelled, isWanted() else { return }
             self?.announce(mistake, in: after)

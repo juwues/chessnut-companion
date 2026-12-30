@@ -150,7 +150,7 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
         play.session.takeBack()
         #expect(play.session.remark == nil)
         play.move("e4d5")
-        await eventually("Prüfung") { play.session.isCoachReacting || play.session.remark != nil }
+        #expect(play.session.isCoachReacting, "Schon mit dem Zug, sonst blitzt die Zugzeile auf")
         await play.remark(1)
         #expect(!play.session.isCoachReacting)
         #expect(play.remarks == ["Genau. So verlierst du deine Dame nicht."])

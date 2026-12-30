@@ -459,6 +459,7 @@ public final class GameSession: Identifiable {
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
         let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
         guard let before, isCoached(before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
+        coach?.willCheck()
         thinking = Task { [weak self, coach, game] in
             let mistake = await coach?.check(from: before, to: game, isShared: false)
             guard !Task.isCancelled, let self else { return }

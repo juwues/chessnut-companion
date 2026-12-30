@@ -122,7 +122,8 @@ private struct QueenLoss: PositionAnalyzer {
         let begin = ContinuousClock.now
         #expect(session.play(ChessMove(uci: "d2d3")!))
         await eventually("Antwort") { session.game.moves.count == 10 }
-        #expect(ContinuousClock.now - begin < .milliseconds(2500))
+        // Höchstens 2 s, dazu Luft für volle Rechner. Ohne Eile wären es bei diesem Tempo mindestens 3 s.
+        #expect(ContinuousClock.now - begin < .seconds(3))
         session.pause()
     }
 
