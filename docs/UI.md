@@ -63,7 +63,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 ## Maße
 
-Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben keinen Rand, wie die Abschnitte in den Einstellungen. Das Glas der Kopfleiste kommt vom System. Zwischen Titel und Satz stehen 4, bis zum Brett darunter 24.
+Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben keinen Rand, wie die Abschnitte in den Einstellungen. Das Glas der Kopfleiste kommt vom System, auch bei Profil und Einstellungen auf der Startseite. Zwischen Titel und Satz stehen 4, bis zum Brett darunter 24.
 
 
 Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
@@ -116,7 +116,7 @@ Mit „Bewegung reduzieren“ wird überblendet, sofern unten nichts anderes ste
 
 Spürbar ist am Brett nur, was in der Partie passiert: dein Zug, der des Gegners und ihr Ende. In der Auswertung kommt die gelöste Aufgabe dazu. Beim Blättern in Zügen und am Regler für die Spielstärke bleibt das iPhone still. Welcher Klang dazu kommt, steht in der [Spezifikation](SPEC.md) unter P21.
 
-Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch Jess steht still, außer auf der eigenen Seite; Miene und Haltung des Kopfes ändern sich nur mit der Stimmung, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um. Der Knopf für die Einstellungen gehört deshalb auf der Startseite zur Seite.
+Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit derselben Kurve (`Animation.page`). Nur wenn sich das ganze Brett dreht, dauert es etwas länger. Das Brett ist dabei ein Gegenstand: Felder, Figuren und Pfeile wachsen, schrumpfen und wandern zusammen, auch was erst unterwegs dazukommt. Texte, Symbole und Zahlen darin bewegen sich nicht für sich. Auch Jess steht still, außer auf der eigenen Seite; Miene und Haltung des Kopfes ändern sich nur mit der Stimmung, nach einem Seitenwechsel erst, wenn die neue Seite steht. Die Kopfleiste von iOS formt Knöpfe beim Seitenwechsel von selbst ineinander um, wie in Apples eigenen Apps. Das bleibt so, auch auf der Startseite.
 
 | Moment | Bewegung |
 | --- | --- |
