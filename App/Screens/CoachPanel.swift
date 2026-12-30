@@ -24,7 +24,7 @@ struct CoachPanel: View {
                 .geometryGroup()
                 .transition(.rearranged)
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
-                if talk.isOpen { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions)).transition(.rearranged) }
+                if talk.isOpen { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions, locked: talk.lockedQuestion)).transition(.rearranged) }
             } else if let remark = session.remark {
                 CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) { paragraphs(remark.messages, name: "bemerkung") }
                     .geometryGroup()
@@ -131,6 +131,7 @@ struct CoachPanel: View {
     private struct Choice: Hashable {
         var next: CoachTalk.NextStep?
         var questions: [CoachTalk.Question]
+        var locked: CoachTalk.Question?
     }
 
     /// Was der Spieler antworten kann, auf seiner Seite des Gesprächs: erst was er fragen, dann was er tun kann.
@@ -138,6 +139,11 @@ struct CoachPanel: View {
         // Die Knöpfe darunter sind höher, als sie aussehen.
         VStack(alignment: .trailing, spacing: 4) {
             if !talk.questions.isEmpty { SuggestedQuestions(questions: talk.questions) { question in SuggestionPill(text: question.text) { session.ask(question.kind) } } }
+            if let locked = talk.lockedQuestion {
+                SuggestedQuestions(questions: [locked]) { question in
+                    SuggestionPill(text: question.text, isLocked: true) { model.packageOccasion = .question(question.kind) }
+                }
+            }
             buttons(talk)
         }
     }

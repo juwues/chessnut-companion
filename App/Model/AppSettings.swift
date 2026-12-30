@@ -108,6 +108,12 @@ final class AppSettings: Observable {
     @Setting("coach.live") var liveCoach = true
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
     @Setting("coach.two") var coachForTwo = CoachAudience.nobody
+    /// Partien, in denen man Jess ohne das Zusatzpaket beliebig viel fragen kann.
+    @Setting("coach.allowance") var coachAllowance = CoachAllowance()
+    /// Was zuletzt freigeschaltet war, damit es beim Start sofort gilt.
+    @Setting("package.state") var packageState = ExtraPackage.State()
+    /// Gewähltes Brett. Zu sehen ist `AppModel.boardStyle`.
+    @Setting("app.boardStyle") var boardStyle = BoardStyle.green
     /// Ob klar ist, dass Jess der Coach ist. Sonst stellt sich Jess beim ersten Gespräch vor.
     @Setting("coach.introduced") var knowsJess = false
     @Setting("app.introSeen") var hasSeenIntro = false

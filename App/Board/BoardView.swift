@@ -4,7 +4,7 @@ import PlaySession
 import SwiftUI
 
 extension View {
-    /// Holzrahmen, das Aussehen jedes Bretts in der App. Um ein kleines Brett wird er mit ihm schmaler.
+    /// Rahmen, das Aussehen jedes Bretts in der App. Um ein kleines Brett wird er mit ihm schmaler.
     func boardFrame(rim: CGFloat = BoardFrame.rim) -> some View {
         environment(\.boardRim, rim).padding(rim).background { BoardFrame(rim: rim) }
             // Verschiebt sich das Brett, dann als Ganzes. Sonst stünde eine Figur, die unterwegs dazukommt, schon am Ziel.
@@ -20,15 +20,27 @@ struct BoardFrame: View {
     var rim = BoardFrame.rim
 
     @Environment(\.boardAngle) private var angle
+    @Environment(\.boardStyle) private var style
 
     /// Das Licht kommt immer von oben, auch wenn sich das Brett dreht.
     private func edge(_ y: Double) -> UnitPoint { UnitPoint(x: 0.5 + y * sin(angle.radians), y: 0.5 + y * cos(angle.radians)) }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: rim + 8, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: rim + 8, style: .continuous)
+        shape
             .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.17), Color(red: 0.21, green: 0.14, blue: 0.10)], startPoint: edge(-0.5), endPoint: edge(0.5)))
             .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: edge(-0.5), endPoint: .center), lineWidth: 1)
             .shadow(color: .black.opacity(0.22), radius: 12, x: 6 * sin(angle.radians), y: 6 * cos(angle.radians))
+            .overlay {
+                if let texture = style.frameTexture {
+                    texture.resizable().interpolation(.high).clipShape(shape)
+                    shape
+                        .fill(LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: edge(-0.5), endPoint: edge(0.5)))
+                        .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: edge(-0.5), endPoint: .center), lineWidth: 1)
+                    // Die Spielfläche liegt eine Spur tiefer als der Rahmen.
+                    RoundedRectangle(cornerRadius: 7).stroke(.black.opacity(0.35), lineWidth: 1.5).padding(rim - 0.5)
+                }
+            }
     }
 }
 
@@ -119,7 +131,6 @@ struct BoardView: View {
             let cell = size.width / 8
             for square in Square.allCases {
                 let rect = self.rect(square, cell)
-                context.fill(Path(rect), with: .color(square.isLight ? .lightSquare : .darkSquare))
                 if square == selected { context.fill(Path(rect), with: .color(.white.opacity(0.45))) }
                 if square == checkedKing {
                     context.fill(Path(rect), with: .radialGradient(Gradient(colors: [Self.checkRed, Self.checkRed.opacity(0)]),
@@ -135,6 +146,7 @@ struct BoardView: View {
                 context.fill(shape, with: .color(.black.opacity(0.22)))
             }
         }
+        .background { BoardSurface() }
         .accessibilityHidden(true)
     }
 
@@ -344,7 +356,7 @@ private struct Upright: ViewModifier {
     func body(content: Content) -> some View { content.rotationEffect(-angle) }
 }
 
-/// Zeilen und Linien im Holz, wie auf einem echten Brett. Auf den Feldern lägen sie unter den Figuren.
+/// Zeilen und Linien im Rahmen, wie auf einem echten Brett. Auf den Feldern lägen sie unter den Figuren.
 private struct Coordinates: View {
     var bottom: Side
 
@@ -352,18 +364,19 @@ private struct Coordinates: View {
     @Environment(\.boardRim) private var rim
     @Environment(\.boardAngle) private var angle
     @Environment(\.isBoardTurned) private var isTurned
+    @Environment(\.boardStyle) private var style
 
     var body: some View {
         // Um ein kleines Brett ist der Rahmen zu schmal, dort sucht auch niemand ein Feld.
         if rim >= BoardFrame.rim {
             // Dreht sich das Brett, fahren sie mit und wechseln auf halbem Weg die Seite. Dann sind sie gerade nicht zu sehen.
-            let isOver = cos(angle.radians) < 0, bottom = isTurned ? isOver ? Side.black : .white : bottom, angle = angle
+            let isOver = cos(angle.radians) < 0, bottom = isTurned ? isOver ? Side.black : .white : bottom, angle = angle, color = style.label
             Canvas { context, size in
                 func draw(_ text: String, at point: CGPoint) {
                     var context = context
                     context.translateBy(x: isOver ? size.width - point.x : point.x, y: isOver ? size.height - point.y : point.y)
                     context.rotate(by: -angle)
-                    context.draw(Self.label(text), at: .zero)
+                    context.draw(Self.label(text, color), at: .zero)
                 }
                 for step in 0..<8 {
                     let index = bottom == .white ? step : 7 - step, middle = rim + (CGFloat(step) + 0.5) * side / 8
@@ -379,8 +392,8 @@ private struct Coordinates: View {
         }
     }
 
-    private nonisolated static func label(_ text: String) -> Text {
-        Text(text).font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(red: 0.95, green: 0.88, blue: 0.74).opacity(0.8))
+    private nonisolated static func label(_ text: String, _ color: Color) -> Text {
+        Text(text).font(.system(size: 9, weight: .semibold)).foregroundStyle(color.opacity(0.8))
     }
 }
 

@@ -13,7 +13,7 @@ public protocol PackageStore: AnyObject {
     func price() async throws -> String
     func isOwned() async -> Bool
     func purchase() async throws -> PurchaseOutcome
-    /// Fragt nach Käufen auf anderen Geräten.
+    /// Fragt nach Käufen auf anderen Geräten. Wirft `CancellationError`, wenn der Nutzer sich dafür nicht anmelden will.
     func restore() async throws
     /// Gekauft, freigegeben oder erstattet, auch ohne Zutun der App.
     func changes() -> AsyncStream<Void>
@@ -57,8 +57,6 @@ public final class ExtraPackage {
     @ObservationIgnored public var onStateChange: ((State) -> Void)?
     /// Es ist etwas dazugekommen oder weggefallen.
     @ObservationIgnored public var onAccessChange: (() -> Void)?
-    /// Nach `onAccessChange`, nur beim Freischalten.
-    @ObservationIgnored public var onUnlock: (() -> Void)?
 
     private let store: (any PackageStore)?
     private let isPublicRelease: @MainActor () async -> Bool
@@ -115,7 +113,7 @@ public final class ExtraPackage {
     public func restore() async {
         await work {
             guard let store else { return }
-            do { try await store.restore() } catch { return problem = .restoreFailed }
+            do { try await store.restore() } catch is CancellationError { return } catch { return problem = .restoreFailed }
             await refresh()
             if !state.isBought { problem = .nothingToRestore }
         }
@@ -149,6 +147,5 @@ public final class ExtraPackage {
         edit()
         guard isUnlocked != wasUnlocked else { return }
         onAccessChange?()
-        if isUnlocked { onUnlock?() }
     }
 }

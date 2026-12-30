@@ -23,7 +23,8 @@ import Testing
         while isHeld { await Task.yield() }
         return try outcome.get()
     }
-    func restore() async throws { if displayPrice == nil { throw Offline() } }
+    var restoreError: (any Error)?
+    func restore() async throws { if let restoreError { throw restoreError } }
     func changes() -> AsyncStream<Void> { stream }
 
     func change(owned: Bool) {
@@ -44,7 +45,7 @@ import Testing
         let shop = Shop(), package = ExtraPackage(offersTesterUnlock: false, store: shop)
         var kept: ExtraPackage.State?, unlocked = 0
         package.onStateChange = { kept = $0 }
-        package.onUnlock = { unlocked += 1 }
+        package.onAccessChange = { unlocked += 1 }
         #expect(package.offer == .purchase)
         #expect(!package.isUnlocked)
         #expect(package.price == .loading)
@@ -136,6 +137,14 @@ import Testing
         let shop = Shop(), package = ExtraPackage(offersTesterUnlock: false, store: shop)
         await package.restore()
         #expect(package.problem == .nothingToRestore)
+        shop.restoreError = Shop.Offline()
+        await package.restore()
+        #expect(package.problem == .restoreFailed)
+        // Wer die Anmeldung abbricht, weiß das selbst.
+        shop.restoreError = CancellationError()
+        await package.restore()
+        #expect(package.problem == nil)
+        shop.restoreError = nil
         shop.owned = true
         await package.restore()
         #expect(package.isUnlocked)
