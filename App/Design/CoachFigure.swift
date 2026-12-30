@@ -34,9 +34,8 @@ struct CoachFigure: View {
     @State private var thought = Self.lastThought
     @State private var habits = ShuffleBag(CoachScene.habits)
     @State private var surprises = ShuffleBag(CoachScene.surprises)
-    @State private var taps = 0
-    @State private var answeredTaps = 0
-    @State private var isSurprising = false
+    /// Eine Überraschung läuft immer zu Ende, Tipps dazwischen zählen nicht.
+    @State private var gate = TapGate()
     /// Mit „Bewegung reduzieren“ statt einer Überraschung kurz ihr schönstes Bild.
     @State private var still: CoachShot?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -46,11 +45,11 @@ struct CoachFigure: View {
             // Der Film hat seinen eigenen Takt. Eine Animation des Bildschirms ringsum blendete sonst zwei Bilder ineinander.
             .animation(nil, value: shot)
             // Sonst bliebe ein Tipp auf Jess in einem Knopf hier hängen.
-            .gesture(TapGesture().onEnded { if !isSurprising { taps += 1 } }, isEnabled: isLively)
-            .sensoryFeedback(.impact(weight: .light), trigger: taps)
+            .gesture(TapGesture().onEnded { gate.tap() }, isEnabled: isLively)
+            .sensoryFeedback(.impact(weight: .light), trigger: gate.taps)
             .accessibilityHidden(true)
             // Verschwindet die Figur oder wechselt die Stimmung erneut, endet die Aufgabe, und die nächste beginnt beim jetzigen Bild.
-            .task(id: Trigger(mood: mood, isStill: reduceMotion, taps: taps)) { try? await express() }
+            .task(id: Trigger(mood: mood, isStill: reduceMotion, taps: gate.taps)) { try? await express() }
     }
 
     private var arrival: CoachShot { former == .thinking ? thought : .rest(former) }
@@ -62,13 +61,13 @@ struct CoachFigure: View {
     }
 
     private func express() async throws {
+        let asked = isLively ? gate.begin() : nil
+        defer { if let asked { gate.finish(asked) } }
         guard !reduceMotion else {
             shot = .rest(mood)
-            if let surprise = askedSurprise() { try await show(surprise) }
+            if asked != nil, let surprise = surprises.next() { try await show(surprise) }
             return
         }
-        let surprise = askedSurprise()
-        defer { if surprise != nil { isSurprising = false } }
         let current = shot ?? arrival
         if mood == .thinking { Self.lastThought = current }
         let path = current.path(to: mood)
@@ -89,21 +88,16 @@ struct CoachFigure: View {
             try await play(glance.dropLast().reversed())
         }
         guard isLively, mood == .calm else { return }
-        if let surprise { try await perform(surprise) }
-        isSurprising = false
+        if let asked {
+            if let surprise = surprises.next() { try await perform(surprise) }
+            // Schon jetzt, nicht erst am Ende der Aufgabe: Danach laufen darin die Regungen weiter, und die darf ein Tipp unterbrechen.
+            gate.finish(asked)
+        }
         while let habit = habits.next() {
             // Lang genug, dass man in Ruhe lesen kann, und nie im selben Takt.
             try await pause(.random(in: 3...6.5))
             try await perform(habit)
         }
-    }
-
-    /// Jeder Tipp zählt einmal, auch wenn die Aufgabe später von vorn beginnt.
-    private func askedSurprise() -> CoachScene? {
-        guard isLively, taps > answeredTaps else { return nil }
-        answeredTaps = taps
-        isSurprising = true
-        return surprises.next()
     }
 
     private func perform(_ scene: CoachScene) async throws {
@@ -118,10 +112,7 @@ struct CoachFigure: View {
     }
 
     private func show(_ scene: CoachScene) async throws {
-        defer {
-            still = nil
-            isSurprising = false
-        }
+        defer { still = nil }
         await scene.film.prepare()
         still = CoachShot(film: scene.film, index: scene.still)
         try await pause(2)

@@ -88,7 +88,7 @@ Jess ist eine Schachfigur in 3D: ein cremefarbener Springer, aus einem Block ges
 
 Form und Mienen stehen als Zahlen in `scripts/coach-figure.py`. Das Skript rendert sie zu kurzen Filmen in `App/Jess`, die `CoachFigure` abspielt, denn 3D in Echtzeit wäre für 44 Punkt zu teuer. Eine neue Miene ist eine neue Haltung im Skript und passt durch das gemeinsame Blinzeln von selbst zu allen anderen.
 
-Nur oben auf der Seite „Coach Jess“ ist Jess von sich aus lebendig (`isLively`), denn dort geht es um Jess, und niemand wartet auf etwas. Alle paar Sekunden schaut Jess umher, zwinkert, hebt die Brauen oder schnauft. Antippen bringt eine Überraschung: Jess prustet, trinkt ein Glas Wasser leer, knabbert an einem Bauern oder bekommt eine Sonnenbrille. Alle vier kommen einmal, bevor sich eine wiederholt (`ShuffleBag`). Was hereinfliegt, bleibt im Kreis und verdeckt keinen Text. Nichts auf der Seite weist darauf hin, es soll entdeckt werden. Die Szenen stehen als `SCENES` im Skript, Pausen und Wiederholungen in `CoachScene`.
+Nur oben auf der Seite „Coach Jess“ ist Jess von sich aus lebendig (`isLively`), denn dort geht es um Jess, und niemand wartet auf etwas. Alle paar Sekunden schaut Jess umher, zwinkert, hebt die Brauen oder schnauft. Antippen bringt eine Überraschung: Jess prustet, trinkt ein Glas Wasser leer, knabbert an einem Bauern oder bekommt eine Sonnenbrille. Alle vier kommen einmal, bevor sich eine wiederholt (`ShuffleBag`). Jede läuft zu Ende, Tipps dazwischen zählen nicht (`TapGate`). Was hereinfliegt, bleibt im Kreis und verdeckt keinen Text. Nichts auf der Seite weist darauf hin, es soll entdeckt werden. Die Szenen stehen als `SCENES` im Skript, Pausen und Wiederholungen in `CoachScene`.
 
 ### Gesicht auf Knöpfen
 
