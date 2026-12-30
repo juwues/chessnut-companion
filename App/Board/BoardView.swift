@@ -16,7 +16,7 @@ extension View {
 
 struct BoardFrame: View {
     /// Breit genug für die Koordinaten.
-    static let rim: CGFloat = 14
+    nonisolated static let rim: CGFloat = 14
 
     var rim = BoardFrame.rim
 

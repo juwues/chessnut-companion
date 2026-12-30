@@ -266,7 +266,8 @@ struct GameView: View {
             .padding(.vertical, 4)
             // Samt Abstand, sonst rollt die Überschrift ein Stück unter die Kopfleiste und wird unscharf.
             .id("top")
-            .animation(reduceMotion ? nil : .rearrange, value: arrangement)
+            // Beim Öffnen misst sich die Seite erst aus. Bewegte sich das mit, schrumpfte das Brett, während sie hereinfährt.
+            .animation(reduceMotion || !hasEntered ? nil : .rearrange, value: arrangement)
         }
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
