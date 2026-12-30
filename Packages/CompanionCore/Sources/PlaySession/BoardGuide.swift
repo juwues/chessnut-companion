@@ -43,7 +43,7 @@ public enum BoardGuide {
     public static func setupText(for status: BoardSyncStatus, on board: Placement?, game: ChessGame) -> String {
         let wrong = board?.differences(to: game.placement).count ?? 0
         // Eine einzelne Figur lässt sich nennen, sonst zeigen die Felder, was fehlt.
-        if wrong > 2, !status.isPlacing { return "Stell die gezeigte Stellung auf, noch \(wrong) Felder" }
+        if wrong > 2, !status.isPlacing { return "Stell das Brett auf, noch \(wrong) Felder" }
         return text(for: status, game: game) ?? "Stell die gezeigte Stellung auf"
     }
 
