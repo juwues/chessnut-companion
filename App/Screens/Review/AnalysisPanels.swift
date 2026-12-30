@@ -51,14 +51,18 @@ struct FilterMenu: View {
 
     var body: some View {
         Menu {
-            ForEach(MoveFilter.Kind.allCases, id: \.self) { kind in
-                let count = session.plies(matching: MoveFilter(kind, ownOnly: filter.ownOnly)).count
-                Toggle("\(kind.title) (\(count))", isOn: Binding { filter.kind == kind } set: { _ in filter.kind = kind })
-                    .disabled(count == 0 && filter.kind != kind)
+            Group {
+                ForEach(MoveFilter.Kind.allCases, id: \.self) { kind in
+                    let count = session.plies(matching: MoveFilter(kind, ownOnly: filter.ownOnly)).count
+                    Toggle("\(kind.title) (\(count))", isOn: Binding { filter.kind == kind } set: { _ in filter.kind = kind })
+                        .disabled(count == 0 && filter.kind != kind)
+                }
+                Divider()
+                Toggle(session.record.isTwoPlayer ? "Nur Züge von \(session.record.name(of: session.side))" : "Nur meine Züge", isOn: $filter.ownOnly)
+                    .menuActionDismissBehavior(.disabled)
             }
-            Divider()
-            Toggle(session.record.isTwoPlayer ? "Nur Züge von \(session.record.name(of: session.side))" : "Nur meine Züge", isOn: $filter.ownOnly)
-                .menuActionDismissBehavior(.disabled)
+            // Mit dem Schalterstil der App wären die Einträge im Menü gesperrt.
+            .toggleStyle(.automatic)
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
                 .foregroundStyle(filter.isActive ? Color.white : Color.ink)

@@ -312,7 +312,7 @@ struct AnalysisView: View {
         }
     }
 
-    /// Kein Sheet: Darüber sperrt iOS das Filtermenü, und es ließe einen Streifen der Seite unter dem Brett hervorschauen.
+    /// Kein Sheet: Das zeichnet iOS etwas kleiner, und unter dem Brett schaute ein Streifen der Seite hervor.
     @ViewBuilder private func covering(_ panel: Panel) -> some View {
         switch panel {
         case .moves:
@@ -332,20 +332,22 @@ private struct UnderBoard<Content: View>: View {
     var title: String
     var close: () -> Void
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
     @GestureState(resetTransaction: Transaction(animation: .page)) private var pull: CGFloat = 0
 
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
-        VStack(spacing: 0) {
+        // Wie unter der Kopfleiste läuft der Inhalt weich aus.
+        content.safeAreaBar(edge: .top, spacing: 0) {
             HStack(spacing: 8) {
                 Button(action: close) {
-                    Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).background(Color.ink.opacity(0.09), in: .circle)
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel("Schließen")
                 Text(title)
                     .font(.headline)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     .minimumScaleFactor(0.75)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -353,12 +355,11 @@ private struct UnderBoard<Content: View>: View {
                 // Hält den Titel in der Mitte.
                 Color.clear.frame(width: 44, height: 44)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
             .gesture(DragGesture().updating($pull) { value, pull, _ in pull = max(0, value.translation.height) }
                 .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } })
-            content
         }
         .background { shape.fill(Color.ground).overlay { shape.stroke(Color.hairline, lineWidth: 1) }.padding(.horizontal, -1).ignoresSafeArea(edges: .bottom) }
         .offset(y: pull)
