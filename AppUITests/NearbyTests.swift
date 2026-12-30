@@ -186,6 +186,7 @@ final class NearbyTests: UITestCase {
         shoot("120-hell-einladen")
         // Die Farbe ist gelost, der andere geht nach seinem ersten Zug.
         XCTAssertTrue(app.staticTexts["status"].waitForExistence(timeout: 15))
+        sleep(1)
         shoot("120b-hell-hilfe-nur-anna")
         XCTAssertFalse(button(app, "Tipp").exists)
         if app.staticTexts.matching(NSPredicate(format: "identifier == 'status' AND label == 'Dein Zug'")).firstMatch.waitForExistence(timeout: 3),
