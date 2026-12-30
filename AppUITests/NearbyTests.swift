@@ -80,7 +80,7 @@ final class NearbyTests: UITestCase {
         XCTAssertTrue(app.buttons["Hilfe von Jess, Für beide"].waitForExistence(timeout: 5))
         let limit = app.buttons["Hilfe pro Person, Unbegrenzt"]
         XCTAssertTrue(limit.waitForExistence(timeout: 5))
-        reveal(limit, in: app)
+        reveal(limit, in: app, above: button(app, "Einladen"))
         limit.tap()
         XCTAssertTrue(app.buttons["Je 1-mal"].waitForExistence(timeout: 5))
         app.buttons["Je 1-mal"].tap()
@@ -90,7 +90,7 @@ final class NearbyTests: UITestCase {
         button(app, "Einladen").tap()
 
         waitForStatus(app, "Dein Zug", timeout: 20)
-        let note = app.staticTexts["Ihr habt beide höchstens 1 Tipp und 1 Meldung von Jess."]
+        let note = app.staticTexts["Ihr habt beide höchstens 1\u{00A0}Tipp und 1\u{00A0}Meldung von Jess."]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         let hint = button(app, "1 Tipp")
         XCTAssertTrue(hint.exists)
@@ -169,7 +169,7 @@ final class NearbyTests: UITestCase {
         let app = launch("-mitspieler", "-verlassen", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         openTwoPhones(app)
         let help = button(app, "Hilfe von Jess")
-        reveal(help, in: app)
+        reveal(help, in: app, above: button(app, "Einladen"))
         help.tap()
         XCTAssertTrue(app.buttons["Nur für dein Gegenüber"].waitForExistence(timeout: 5))
         app.buttons["Nur für dein Gegenüber"].tap()
@@ -186,6 +186,7 @@ final class NearbyTests: UITestCase {
         shoot("120-hell-einladen")
         // Die Farbe ist gelost, der andere geht nach seinem ersten Zug.
         XCTAssertTrue(app.staticTexts["status"].waitForExistence(timeout: 15))
+        sleep(1)
         shoot("120b-hell-hilfe-nur-anna")
         XCTAssertFalse(button(app, "Tipp").exists)
         if app.staticTexts.matching(NSPredicate(format: "identifier == 'status' AND label == 'Dein Zug'")).firstMatch.waitForExistence(timeout: 3),

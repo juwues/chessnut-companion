@@ -219,7 +219,7 @@ struct TwoPlayerGameView: View {
         NewGameQuestion(text: "Wie heißt du?") {
             NameField(prompt: "Dein Name", text: $settings.ownName, contentType: .givenName)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.vertical, 6)
                 .outlined()
         }
         VStack(alignment: .leading, spacing: 8) {
@@ -229,7 +229,7 @@ struct TwoPlayerGameView: View {
                 ChoiceRow(title: "Hilfe von Jess", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
                 if settings.helpAtTwoPhones != .nobody { HelpLimitRow() }
             }
-            Text("Wer einlädt, entscheidet über Farbe und Hilfe. Auswerten könnt ihr danach beide.")
+            Text("Wer einlädt, entscheidet über Farbe und Hilfe.")
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -279,7 +279,7 @@ struct TwoPlayerGameView: View {
         .padding(.leading, 12)
         // Rechts liegt der Knopf zum Tauschen.
         .padding(.trailing, 72)
-        .padding(.vertical, 10)
+        .padding(.vertical, 6)
         .outlined()
     }
 }

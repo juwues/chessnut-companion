@@ -607,7 +607,9 @@ struct GameView: View {
                     // Am zweiten iPhone muss die Aufgabe ankommen, Lichess nimmt sie auch später.
                     tool("Aufgeben", "flag", isEnabled: session.nearby == nil ? remote.isSynced : remote.isConnected && !session.game.moves.isEmpty) { isEnding = true }
                 }
-                tool("Remis anbieten", "equal", isEnabled: remote.isConnected && session.game.moves.count >= 2 && remote.asked == nil) { remote.ask(for: .draw) }
+                // Ausgeschrieben passt es neben drei anderen nur winzig hinein.
+                tool("Remis", "equal", isEnabled: remote.isConnected && session.game.moves.count >= 2 && remote.asked == nil) { remote.ask(for: .draw) }
+                    .accessibilityLabel("Remis anbieten")
             } else {
                 // Sein Platz bleibt frei, sonst schieben sich die anderen Werkzeuge darüber.
                 ZStack {

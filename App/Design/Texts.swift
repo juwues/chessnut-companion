@@ -120,7 +120,9 @@ extension CoachAudience {
 
     /// Beide sollen wissen, wer Hilfe hat, denn am anderen Gerät sieht man sie nicht. `nil`, wenn es keine gibt.
     func note(partner: String?, limit: Int?) -> String? {
-        let help = limit.map { "höchstens \(HelpText.hints($0)) und \(HelpText.messages($0)) von Jess" } ?? "Hilfe von Jess"
+        // Die Zahl bleibt bei ihrem Wort, wenn der Satz umbricht.
+        let counts = limit.map { [HelpText.hints($0), HelpText.messages($0)].map { $0.replacing(" ", with: "\u{00A0}") } }
+        let help = counts.map { "höchstens \($0[0]) und \($0[1]) von Jess" } ?? "Hilfe von Jess"
         return switch self {
         case .nobody: nil
         case .both: "Ihr habt beide \(help)."
