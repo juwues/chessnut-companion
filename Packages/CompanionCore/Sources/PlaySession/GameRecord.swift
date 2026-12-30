@@ -70,6 +70,16 @@ public struct PlayerNames: Codable, Hashable, Sendable {
     }
 }
 
+/// Wozu der Coach in einer Partie mit Höchstzahl schon etwas gesagt hat. Je Stellung zählt es einmal, noch einmal nachsehen kostet nichts.
+struct HelpUse: Codable, Hashable {
+    enum Kind: String, Codable { case hint, message }
+
+    var kind: Kind
+    /// Wem er geholfen hat. Zu zweit zählt jeder für sich.
+    var side: Side
+    var fen: String
+}
+
 /// Gespeicherte Partie, laufend oder beendet.
 public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
@@ -107,10 +117,14 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public private(set) var online: OnlineGame?
     /// Fehlt bei Partien, die nicht an zwei iPhones gespielt werden.
     public internal(set) var nearby: NearbyGame?
+    /// So viele Tipps und ebenso viele Meldungen des Live-Coachs gibt es für jeden höchstens. Zu zweit vor der Partie gewählt.
+    public private(set) var helpLimit: Int?
+    /// Fehlt, solange nichts zu zählen war.
+    var helpUse: Set<HelpUse>?
 
     public init(id: UUID = UUID(), startedAt: Date = Date(), opponent: OpponentConfig?, playerSide: Side, names: PlayerNames? = nil,
                 startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil,
-                timeControl: TimeControl? = nil) {
+                timeControl: TimeControl? = nil, helpLimit: Int? = nil) {
         self.id = id
         self.startedAt = startedAt
         self.opponent = opponent
@@ -120,6 +134,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         self.moves = moves
         self.outcome = outcome
         clock = GameClock(control: timeControl)
+        self.helpLimit = helpLimit
     }
 
     /// Spielt aus einer Stellung der Auswertung gegen den Computer weiter. Eine eigene Partie: Die Züge davor gehören der alten.
@@ -128,15 +143,16 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     }
 
     /// Beginnt mit den Figuren, die schon auf dem Brett standen. Was davor geschah, weiß niemand.
-    public init(fromBoard position: ChessGame, opponent: OpponentConfig?, playerSide: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil) {
-        self.init(opponent: opponent, playerSide: playerSide, names: names, startFEN: position.fen, timeControl: timeControl)
+    public init(fromBoard position: ChessGame, opponent: OpponentConfig?, playerSide: Side, names: PlayerNames? = nil, timeControl: TimeControl? = nil,
+                helpLimit: Int? = nil) {
+        self.init(opponent: opponent, playerSide: playerSide, names: names, startFEN: position.fen, timeControl: timeControl, helpLimit: helpLimit)
         setUpOnBoard = startsFromPosition ? true : nil
     }
 
     /// Noch einmal ab derselben Startstellung, mit denselben Spielern und Farben.
     public init(repeating record: GameRecord) {
         self.init(opponent: record.opponent, playerSide: record.playerSide, names: record.names, startFEN: record.startFEN,
-                  timeControl: record.clock?.control)
+                  timeControl: record.clock?.control, helpLimit: record.helpLimit)
         setUpOnBoard = record.setUpOnBoard
     }
 
@@ -160,7 +176,7 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
 
     /// Partie an zwei iPhones, aus Sicht dessen, der dieses hier hält.
     public init(nearby: NearbyGame) {
-        self.init(opponent: nil, playerSide: nearby.side)
+        self.init(opponent: nil, playerSide: nearby.side, helpLimit: nearby.invitation.helpLimit)
         self.nearby = nearby
     }
 
