@@ -2,11 +2,11 @@
 """Rendert Jess, den Coach, als bewegte 3D-Figur für `CoachFigure`.
 
 Aufruf: pip install bpy numpy pillow pillow-heif scikit-image && scripts/coach-figure.py
-Rund 10 Minuten auf vier Kernen. Mit `--preview bild.png` entstehen nur die vier Mienen und das Blinzeln nebeneinander, zum Ansehen,
+Rund 10 Minuten auf vier Kernen. Mit `--preview bild.png` entstehen nur die Mienen und das Blinzeln nebeneinander, zum Ansehen,
 mit `--film concerned` nur dieser eine Film.
 
 Jede Miene ist eine Haltung (`Pose`) desselben Modells. Alle Filme beginnen beim selben Bild mit geschlossenen Augen: So führt der
-Weg von jeder Miene in jede andere über ein Blinzeln, und vier Filme genügen für zwölf Übergänge. Ein fünfter lässt den Blick wandern.
+Weg von jeder Miene in jede andere über ein Blinzeln, und ein Film je Miene genügt. `glance` lässt beim Überlegen den Blick wandern.
 """
 import math
 import multiprocessing
@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 TARGET = pathlib.Path(__file__).parent.parent / "App/Jess"
 WIDTH, HEIGHT = 288, 346  # Der Kreis ist so breit wie das Bild, darüber ist Platz für die Ohren. Steht auch in `CoachFilm`.
-FRAMES = {"calm": 14, "thinking": 14, "pleased": 14, "concerned": 14, "glance": 9}  # 30 Bilder je Sekunde
+FRAMES = {"calm": 14, "thinking": 14, "pleased": 14, "concerned": 14, "surprised": 14, "glance": 9}  # 30 Bilder je Sekunde
 STEP = 0.012  # Feinheit des Netzes, der Kopf ist rund eine Einheit groß
 
 
@@ -29,21 +29,20 @@ class Pose:
     """Haltung und Miene. Winkel in Grad, Längen in Einheiten des Modells."""
     pitch: float = 0  # Kopf heben
     roll: float = 0  # Kopf neigen
+    yaw: float = 0  # Kopf drehen
     ear: float = 0  # Ohren anlegen
-    ear_out: float = 0
-    ear_far: float = 0  # Um so viel steht das hintere Ohr weiter ab als das vordere
-    upper: float = 0.42  # Lider, 0 offen, 1 bis zur Mitte
-    lower: float = 0
-    cheek: float = 0  # Unterlid wölbt sich nach oben, wie beim Lachen
-    lid_roll: float = 0  # Lider fallen nach außen ab
-    gaze_x: float = -12  # Mit -12 sieht Jess fast aus dem Bild heraus
-    gaze_y: float = 2
-    brow: float = 0
-    brow_tilt: float = 0
-    smile: float = 0.55
-    open: float = 0
-    mouth_width: float = 0.27
-    mouth_x: float = 0
+    lid: float = 0.098  # Höhe des Oberlids über der Mitte des Auges
+    lid_tilt: float = 0
+    shut: float = 0  # 0 Auge offen, 1 nur noch ein Bogen
+    arc: float = -0.04  # Wölbung dieses Bogens, nach oben lacht er
+    eye: float = 0.09
+    gaze_x: float = 0
+    gaze_y: float = 0
+    brow: float = 0.03
+    brow_tilt: float = 0.08  # Außen tiefer. Fallen die Brauen innen ab, wirkt Jess böse.
+    mouth: float = 0  # Höhe des Mundwinkels vorn
+    smile: float = 0.041  # Um so viel steigt der Mund nach hinten an
+    open: float = 0  # 1 ist ein rundes O
 
     def toward(self, other, amount):
         return Pose(*(a + (b - a) * amount for a, b in ((getattr(self, f.name), getattr(other, f.name)) for f in fields(self))))
@@ -51,14 +50,13 @@ class Pose:
 
 MOODS = {
     "calm": Pose(),
-    "thinking": Pose(gaze_x=10, gaze_y=24, roll=-6, pitch=4, brow=0.05, brow_tilt=-0.5, smile=0.1, mouth_width=0.13, mouth_x=0.07,
-                     ear=4, upper=0.30),
-    "pleased": Pose(cheek=1, lower=0.80, upper=0.25, open=0.085, smile=0.8, mouth_width=0.29, pitch=6, ear=-6, brow=0.07),
-    "concerned": Pose(brow_tilt=1.0, brow=0.03, smile=-0.8, mouth_width=0.19, pitch=-5, ear=-10, ear_out=44, ear_far=-20, gaze_x=-13, gaze_y=7,
-                      upper=0.34, lower=0.1, lid_roll=17),
+    "thinking": Pose(pitch=5, roll=-6, ear=4, lid=0.126, gaze_x=0.02, gaze_y=0.03, brow=0.045, brow_tilt=0.176, mouth=0.035, smile=-0.1),
+    "pleased": Pose(pitch=6, ear=-6, shut=1, arc=0.076, brow=0.045, brow_tilt=0.064, smile=0.082),
+    "concerned": Pose(pitch=-6, ear=-24, lid=0.081, lid_tilt=0.4, brow=0.045, brow_tilt=0.416, mouth=0.055, smile=-0.2),
+    "surprised": Pose(pitch=5, ear=8, lid=0.148, eye=0.097, gaze_y=0.012, brow=0.085, brow_tilt=0.096, smile=0, open=1),
 }
-CLOSED = Pose(upper=1.13, lower=0.87, gaze_x=-8, gaze_y=0, smile=0.4, mouth_width=0.23, brow=-0.03, pitch=-2)
-GLANCE = replace(MOODS["thinking"], gaze_x=-24, gaze_y=20, roll=-3)
+CLOSED = Pose(pitch=-2, shut=1, brow=0, brow_tilt=0.064, smile=0.027)
+GLANCE = replace(MOODS["thinking"], yaw=9, roll=-3, pitch=3, gaze_x=-0.025, gaze_y=0.02)
 
 
 def spring(t):
@@ -74,14 +72,27 @@ def pose(film, frame):
     result = CLOSED.toward(mood, spring(t))
     # Die Augen gehen schneller auf, als der Kopf in seine Haltung findet, und schwingen nicht über.
     lids = 1 - (1 - min(t / 0.42, 1)) ** 2
-    return replace(result, **{name: getattr(CLOSED.toward(mood, lids), name) for name in ("upper", "lower", "cheek", "lid_roll")},
+    return replace(result, **{name: getattr(CLOSED.toward(mood, lids), name) for name in ("lid", "lid_tilt", "shut", "arc", "eye")},
                    open=max(result.open, 0))
 
 
-# Form: Abstandsfelder, weich miteinander verschmolzen. Quer x, nach vorn y, nach oben z.
+# Form: Abstandsfelder, mit gefasten Kanten verschnitten. Quer x, nach vorn y, nach oben z. Die Umrisse sind Punkte (y, z) in der
+# Seitenansicht: ein Springer aus einem Block, mit wenigen geraden Schnitten.
 
-EYE, EYE_RADIUS = np.array([0.215, 0.33, 0.17], np.float32), 0.205
 NECK = np.array([0, -0.12, -0.45], np.float32)
+BACK = [(-0.58, -1.5), (-0.58, -0.5), (-0.5, -0.05), (-0.34, 0.32), (-0.12, 0.6), (0.16, 0.6)]
+MUZZLE = [(0.7, 0.005), (0.575, -0.42), (0.45, -0.485), (0.1, -0.29)]
+MUZZLE_OPEN = [(0.7, 0.015), (0.555, -0.485), (0.43, -0.555), (0.1, -0.3)]
+CHEST = [(0, -0.44), (0.38, -0.98), (0.38, -1.5)]
+MANE = [(-0.1, 0.745), (-0.2, 0.725), (-0.45, 0.385), (-0.625, -0.02), (-0.71, -0.49), (-0.71, -1.5),
+        (-0.35, -1.5), (-0.35, -0.5), (-0.275, -0.07), (-0.15, 0.24), (-0.1, 0.36)]
+FRINGE = [(-0.12, 0.555), (-0.12, 0.745), (0.17, 0.745), (0.475, 0.41), (0.395, 0.335), (0.3, 0.425), (0.14, 0.565)]
+BROW = [(-0.115, -0.045), (-0.1, 0), (-0.03, 0.03), (0.05, 0.03), (0.11, -0.005), (0.1, -0.035), (0.03, -0.005), (-0.03, -0.008)]
+# Breite, Tiefe von und bis, Höhe: Das Ohr läuft zu und ist oben gerade abgeschnitten.
+EAR = [(0.07, -0.1, 0.1, -0.1, -0.1), (0.065, -0.095, 0.085, 0.12, 0.12), (0.05, -0.08, 0.01, 0.42, 0.385)]
+EAR_PLACE = np.array([0.245, -0.01, 0.62], np.float32)  # Näher beieinander sähe Jess klein aus wie ein Einhorn.
+EYE_PLACE, BROW_PLACE = (0.095, 0.125), (0.1, 0.33)
+MOUTH, MOUTH_ANGLE = (0.635, -0.265), math.radians(35)
 
 
 def vec(*values):
@@ -97,25 +108,9 @@ def cut(a, b, k):
     return -merge(-a, -b, k)
 
 
-def ellipsoid(p, center, radii):
-    q, r = p - vec(*center), vec(*radii)
-    outer = np.linalg.norm(q / r, axis=-1)
-    return outer * (outer - 1) / np.maximum(np.linalg.norm(q / (r * r), axis=-1), 1e-6)
-
-
-def cone(p, a, b, start, end):
-    a, b = vec(*a), vec(*b)
-    t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
-    return np.linalg.norm(p - a - t[..., None] * (b - a), axis=-1) - (start + (end - start) * t)
-
-
 def smooth(x, a, b):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
-
-
-def mirrored(p):
-    return np.concatenate([np.abs(p[..., :1]), p[..., 1:]], -1)
 
 
 def turn(pitch, side, yaw):
@@ -126,73 +121,103 @@ def turn(pitch, side, yaw):
 def unbent(p, pose):
     """Dreht die Punkte in die gerade Haltung zurück. Der Fuß steht fest, dazwischen gibt der Hals nach."""
     share = smooth(p[..., 2], -1.0, -0.35)[..., None]
-    return p * (1 - share) + ((p - NECK) @ turn(pose.pitch, pose.roll, 0) + NECK) * share
+    return p * (1 - share) + ((p - NECK) @ turn(pose.pitch, pose.roll, pose.yaw) + NECK) * share
 
 
-def skull(p):
-    s = mirrored(p)
-    d = ellipsoid(p, (0, 0, 0.08), (0.47, 0.48, 0.46))
-    d = merge(d, cone(p, (0, 0.2, -0.09), (0, 0.56, -0.25), 0.37, 0.31), 0.22)  # Maul
-    d = merge(d, ellipsoid(s, (0.13, 0.63, -0.24), (0.215, 0.2, 0.22)), 0.16)  # Nase
-    d = merge(d, ellipsoid(s, (0.25, 0.1, -0.18), (0.28, 0.32, 0.33)), 0.2)  # Wangen
-    return merge(d, cone(p, (0, -0.14, -0.1), (0, -0.22, -0.8), 0.38, 0.375), 0.22)  # Hals
+def outline(u, v, points):
+    """Abstand zu einem Vieleck, innen negativ."""
+    nearest, sign = np.full(u.shape, 1e9, np.float32), np.ones(u.shape, np.float32)
+    for (au, av), (bu, bv) in zip(points, points[-1:] + points[:-1]):
+        eu, ev, wu, wv = bu - au, bv - av, u - au, v - av
+        t = np.clip((wu * eu + wv * ev) / (eu * eu + ev * ev), 0, 1)
+        nearest = np.minimum(nearest, (wu - eu * t) ** 2 + (wv - ev * t) ** 2)
+        above, below, left = v >= av, v < bv, eu * wv > ev * wu
+        sign = np.where((above & below & left) | ~(above | below | left), -sign, sign)
+    return sign * np.sqrt(nearest)
 
 
-def foot(p):
-    """Gedrechselter Ring und Fuß wie bei einer Schachfigur."""
-    radius = np.hypot(p[..., 0], p[..., 1] + 0.24)
-    ring = np.hypot(np.maximum(radius - 0.41, 0), p[..., 2] + 0.8) - 0.07
-    return merge(ring, np.maximum(radius - 0.4 - 0.45 * smooth(-p[..., 2], 0.88, 1.45), p[..., 2] + 0.84), 0.03)
+def slab(side, x, half, bevel, k=0.018):
+    """Platte aus einem Umriss, mit gefaster Kante."""
+    edge = np.abs(x) - half
+    return cut(cut(side, edge, k), (side + edge + bevel) * 0.7071, k)
+
+
+def head(p, open=0):
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    muzzle = [(a + (c - a) * open, b + (d - b) * open) for (a, b), (c, d) in zip(MUZZLE, MUZZLE_OPEN)]
+    nostril = np.hypot(np.hypot(y - 0.56, z - 0.005), (np.abs(x) - 0.3) * 0.8) - 0.034
+    return cut(slab(outline(y, z, BACK + muzzle + CHEST), x, 0.3, 0.075), -nostril, 0.01)
 
 
 def mouth(p, pose):
-    """Schlitz entlang einer Linie um das Maul, offen wird daraus ein Lachen."""
-    x, z, width = p[..., 0] - pose.mouth_x, p[..., 2], pose.mouth_width
-    share = np.clip(np.abs(x) / width, 0, 1)
-    line, slit = -0.4 + 1.9 * pose.smile * x * x, 0.017 * np.sqrt(np.maximum(1 - share ** 4, 0))
-    slope = np.sqrt(1 + (3.8 * pose.smile * x) ** 2)
-    d = cut((z - line - slit) / slope, (line - slit - pose.open * (1 - share ** 2) - z) / slope, 0.01)
-    return np.maximum(cut(d, np.abs(x) - width, 0.01), 0.35 - p[..., 1])
+    """Schnitt ins Holz, der sich mit der Miene hebt oder senkt. Offen wächst darin ein Kreis, den das Maul vorn anschneidet.
 
-
-def ears(p, pose):
-    """Tütenform: außen spitz zulaufend, nach vorn ausgehöhlt."""
-    near = (mirrored(p) - vec(0.2, -0.06, 0.4)) @ turn(pose.ear, 12 + pose.ear_out, -18)
-    far = (mirrored(p) - vec(0.2, -0.06, 0.4)) @ turn(pose.ear, 12 + pose.ear_out + pose.ear_far, -18)
-    q = np.where(p[..., :1] > 0, near, far)
-    x, y, z = q[..., 0], q[..., 1], q[..., 2]
-    t = np.clip((z + 0.05) / 0.56, 0, 1)
-    radius = 0.175 * np.sqrt(np.maximum(1 - t ** 2.2, 0)) * (0.78 + 1.2 * t * (1 - t))
-    outer = np.maximum((np.hypot(x, y / 0.72) - radius) * 0.75, -0.12 - z)
-    hollow = np.maximum((np.hypot(x, y - 0.1) - np.maximum(radius - 0.05, 0) * 0.95) * 0.75, np.maximum(z - 0.44, 0.03 - z))
-    return outer, hollow
+    Liefert den Schnitt und das dunkle Holz dahinter."""
+    y, z = p[..., 1] - MOUTH[0], p[..., 2] - MOUTH[1]
+    c, s = math.cos(MOUTH_ANGLE), math.sin(MOUTH_ANGLE)
+    y, z = y * c - z * s, y * s + z * c
+    back = np.clip(-y / 0.3, 0, 1.2)
+    slit = np.abs(z - pose.mouth - pose.smile * back * back) - max(0.24 * pose.open * (1 - pose.open), 0)
+    corner = -0.25 + 0.18 * min(pose.open / 0.4, 1) - y  # Der Mundwinkel rückt nach vorn, bis der Kreis ihn verdeckt.
+    gap, behind = np.maximum(slit - 0.017, corner), np.maximum(slit - 0.05, corner + 0.02)
+    if pose.open > 0.05:
+        circle = np.hypot(y + 0.068, z + 0.014) - 0.103 * pose.open
+        gap, behind = np.minimum(gap, circle), np.minimum(behind, circle - 0.03)
+    return gap, behind
 
 
 def mane(p):
-    """Kamm aus Wülsten wie in Holz geschnitzt, davor drei Strähnen in der Stirn."""
-    d = np.full(p.shape[:-1], 9, np.float32)
-    for i in range(9):
-        t = i / 8
-        angle, below = math.radians(78 + t * 88), (t - 0.62) / 0.38
-        center = (0, -0.52 - 0.16 * below, 0.33 - 0.98 * below) if below > 0 else (0, 0.02 + 0.561 * math.cos(angle), 0.6 * math.sin(angle) - 0.02)
-        radius = 0.2 + 0.06 * math.sin(math.pi * min(t * 1.1, 1))
-        d = merge(d, ellipsoid(p, center, (0.18, radius, radius)), 0.03)
-    for start, end, length, width in ((0, 0.08, 0.24, 0.105), (-0.06, -0.12, 0.18, 0.09), (0.07, 0.2, 0.15, 0.085)):
-        points = []
-        for u in (k / 6 for k in range(7)):
-            reach = length / 0.3
-            points.append(((start + (end - start) * u, 0.12 + 0.36 * math.sin(u * 1.5) * reach ** 0.5, 0.6 - 0.24 * u * u * reach),
-                           width * (1 - 0.85 * u ** 2.2)))
-        for (a, start_width), (b, end_width) in zip(points, points[1:]):
-            d = merge(d, cone(p, a, b, start_width, end_width), 0.03)
-    return d
+    """Ein Block, dessen Kanten dem Körper folgen. Der Pony greift über die Stirn, zwei Kerben auf jeder Seite teilen ihn."""
+    x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+    fringe = slab(outline(y, z, FRINGE), x, 0.345, 0.05, 0.015)
+    depth = 0.7 * (y - 0.17) + 0.72 * (z - 0.745)  # Unter der Oberseite der Schräge
+    notch = np.maximum(np.abs(x - 0.115) - 0.022 + np.maximum(-depth, 0) * 0.25, np.maximum(-0.045 - depth, 0.16 - y))
+    return np.minimum(cut(fringe, -notch, 0.008), slab(outline(y, z, MANE), x, 0.37, 0.075))
+
+
+def ear(q):
+    """Zwei gestapelte Stümpfe, als Schnitt ihrer Ebenen."""
+    from scipy.spatial import ConvexHull
+    corners = np.array([(x, y, z) for half, near, far, low, high in EAR for x in (-half, half) for y, z in ((near, low), (far, high))])
+    planes = []
+    for plane in ConvexHull(corners).equations:
+        if not any(np.allclose(plane, known, atol=1e-3) for known in planes):
+            planes.append(plane)
+    result = None
+    for plane in planes:
+        d = q @ plane[:3].astype(np.float32) + np.float32(plane[3])
+        result = d if result is None else cut(result, d, 0.016)
+    return result
+
+
+def lids(u, pose):
+    """Kante des Oberlids und des Unterlids. Schließt sich das Auge, treffen sie sich als Bogen."""
+    line = pose.arc * (1 - (u / 0.115) ** 2) - 0.02
+    lid, below = pose.lid + pose.lid_tilt * u, -0.2
+    # Erst fällt das Oberlid, das Unterlid kommt ihm ganz zuletzt entgegen.
+    return lid + (line + 0.024 - lid) * pose.shut, below + (line - 0.024 - below) * pose.shut ** 3
+
+
+def eye(u, v, pose):
+    """Fläche zwischen den Lidern."""
+    upper, lower = lids(u, pose)
+    steep = np.sqrt(1 + (pose.lid_tilt * (1 - pose.shut) - 2 * pose.arc * u / 0.115 ** 2 * pose.shut) ** 2)
+    width, ends = pose.eye + 0.02 * pose.shut, pose.shut ** 6
+    side = (np.hypot(u, v / 1.3) - width) * (1 - ends) + (np.abs(u) - 0.112) * ends
+    return cut(cut(side, (v - upper) / steep, 0.012), (lower - v) / steep, 0.012)
+
+
+def eyebrow(u, v, pose):
+    v = v - pose.brow + 0.03
+    c, s = math.cos(pose.brow_tilt), math.sin(pose.brow_tilt)
+    return outline(u * c + v * s, v * c - u * s, BROW)
 
 
 # Aufbau in Blender
 
 class Studio:
-    # Kamera schräg von vorn: Jess blickt nach rechts, zur Sprechblase.
-    TURN, TILT, CENTER, FRAME, DISTANCE = 36, 5, (0, 0.09, -0.02), 1.84, 7
+    # Kamera fast von der Seite, wie man einen Springer erkennt: Jess blickt nach rechts, zur Sprechblase.
+    TURN, TILT, CENTER, FRAME, DISTANCE = 60, 5, (0, -0.04, -0.03), 1.96, 7
 
     def __init__(self):
         import bpy
@@ -200,10 +225,10 @@ class Studio:
         self.bpy, self.Matrix, self.Vector = bpy, Matrix, Vector
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.scene, self.things = bpy.context.scene, []
-        self.cream = self.material("F3E8D0", 0.42, 0.3, soft=0.12)
-        self.green, self.brow = self.material("5F8556", 0.45, 0.25), self.material("3F6239", 0.5, 0.2)
-        self.inner_ear, self.throat, self.tongue = self.material("D2A884", 0.6), self.material("4A2520", 0.6), self.material("C9685A", 0.45, 0.3)
-        self.eye = self.eye_material()
+        self.cream, self.green = self.material("F0E2C4", 0.42, 0.25, soft=0.05), self.material("8DB878", 0.45, 0.25)
+        self.brown = self.material("3E2718", 0.45, 0.3)
+        self.black, self.white = self.material("16110F", 0.08, 0.8), self.material("FFFFFF", 0.2)
+        self.eyes, self.brows = self.seat(*EYE_PLACE), self.seat(*BROW_PLACE)
         self.set_up()
 
     @staticmethod
@@ -218,20 +243,6 @@ class Studio:
         for name, value in {"Base Color": self.color(hex), "Roughness": roughness, "Coat Weight": coat, "Coat Roughness": 0.2,
                             "Subsurface Weight": soft, "Subsurface Radius": (0.12, 0.07, 0.04), "Subsurface Scale": 1}.items():
             inputs[name].default_value = value
-        return result
-
-    def eye_material(self):
-        """Ringe um die Blickrichtung: Weiß, Iris, Pupille."""
-        result = self.material("FFFFFF", 0.12, 0.6)
-        nodes, links = result.node_tree.nodes, result.node_tree.links
-        place, split, ramp = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeSeparateXYZ"), nodes.new("ShaderNodeValToRGB")
-        links.new(place.outputs["Object"], split.inputs[0])
-        links.new(split.outputs["Y"], ramp.inputs[0])
-        links.new(ramp.outputs[0], nodes["Principled BSDF"].inputs["Base Color"])
-        stops = ramp.color_ramp.elements
-        stops[0].color, stops[1].color = self.color("FFFCF4"), self.color("17120F")
-        for position, hex in ((0.775, "FFFCF4"), (0.79, "3B2415"), (0.85, "7A4B26"), (0.895, "6A3F20"), (0.905, "17120F")):
-            stops.new(position).color = self.color(hex)
         return result
 
     def direction(self, turn, tilt):
@@ -254,7 +265,7 @@ class Studio:
         sky = world.node_tree.nodes["Background"].inputs
         sky[0].default_value, sky[1].default_value = (1, 0.97, 0.92, 1), 0.45
         # Hauptlicht von rechts oben, Aufhellung von links, zwei Lichter von hinten für die Kanten.
-        for turn, tilt, size, power in ((-38, 48, 2.2, 150), (60, 15, 3, 30), (150, 45, 2, 120), (-150, 40, 2, 60)):
+        for turn, tilt, size, power in ((-38, 48, 2.2, 126), (60, 15, 3, 25), (150, 45, 2, 101), (-150, 40, 2, 50)):
             light = self.bpy.data.lights.new("l", "AREA")
             light.energy, light.size, light.color = power, size, (1, 0.95, 0.89)
             self.place(light, self.direction(self.TURN + turn, tilt), 4)
@@ -281,7 +292,10 @@ class Studio:
     def surface(self, field, corner, paint, matrix=None, step=STEP):
         from skimage import measure
         points, faces, _, _ = measure.marching_cubes(field, 0, spacing=(step,) * 3)
-        return self.mesh((points + np.array(corner)).tolist(), faces[:, ::-1].tolist(), paint, matrix)
+        thing = self.mesh((points + np.array(corner)).tolist(), faces[:, ::-1].tolist(), paint, matrix)
+        # Wo eine ebene Fläche fast genau auf einer Lage des Gitters liegt, entstehen winzige Dreiecke, zu sehen als dunkle Linie.
+        thing.modifiers.new("weld", "WELD").merge_threshold = step * 0.15
+        return thing
 
     def ball(self, matrix, paint):
         self.bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=48, radius=1)
@@ -291,56 +305,28 @@ class Studio:
         thing.matrix_world = matrix
         self.things.append(thing)
 
-    def lid(self, radius, start, end, bulge, matrix, across=48, along=24):
-        """Kugelschale um die Querachse des Auges, 0 Grad ist vorn, 90 oben."""
-        points = []
-        for i in range(across + 1):
-            angle = math.pi * i / across
-            edge = end + bulge * (1 - math.sin(angle) ** 1.5)
-            for j in range(along + 1):
-                a = math.radians(start + (edge - start) * j / along)
-                points.append((math.cos(angle) * radius, math.sin(angle) * math.cos(a) * radius, math.sin(angle) * math.sin(a) * radius))
-        row = along + 1
-        faces = [(i * row + j, i * row + j + 1, (i + 1) * row + j + 1, (i + 1) * row + j) for i in range(across) for j in range(along)]
-        thing = self.mesh(points, faces, self.cream, matrix)
-        shell = thing.modifiers.new("shell", "SOLIDIFY")
-        shell.thickness, shell.offset = 0.03, 1
-        rim = thing.modifiers.new("rim", "BEVEL")
-        rim.width, rim.segments, rim.angle_limit = 0.012, 4, math.radians(50)
+    def seat(self, y, z):
+        """Platz auf der Seite des Kopfes: u nach vorn, v nach oben, n nach außen."""
+        def distance(point):
+            return float(head(point[None])[0])
+        spot = vec(0.8, y, z)
+        while (gap := distance(spot)) > 0.001:
+            spot[0] -= gap * 0.6
+        steps = np.eye(3, dtype=np.float32) * 0.03
+        n = self.Vector([distance(spot + step) - distance(spot - step) for step in steps]).normalized()
+        u = self.Vector((0, 1, 0))
+        u = (u - n * n.dot(u)).normalized()
+        v = n.cross(u)
+        return self.Matrix([(u[i], v[i], n[i], spot[i]) for i in range(3)] + [(0, 0, 0, 1)])
 
-    def lash_line(self, angle, matrix):
-        """Dunkle Linie, wo sich die Lider treffen. Ohne sie wirkt das geschlossene Auge wie eine glatte Kugel."""
-        a, radius = math.radians(angle), EYE_RADIUS * 1.015 + 0.026
-        points = [(math.cos(t) * radius, math.sin(t) * math.cos(a) * radius, math.sin(t) * math.sin(a) * radius)
-                  for t in np.linspace(0.12, 0.88, 17) * math.pi]
-        low, high = np.min(points, 0) - 0.04, np.max(points, 0) + 0.04
-        grid = lattice(low, high, 0.006)
-        d = np.min([cone(grid, a, b, 0.013, 0.013) for a, b in zip(points, points[1:])], 0)
-        self.surface(d, low, self.throat, matrix, 0.006)
-
-    def eyebrow(self, side, pose, matrix):
-        points = []
-        for t in np.linspace(-1, 1, 9):
-            x, z = 0.2 + 0.125 * t, 0.43 + pose.brow + 0.035 * (1 - t * t) - 0.095 * pose.brow_tilt * t
-            # Von außen zur Kopfmitte, bis die Braue aufliegt.
-            middle = vec(x * 0.6, -0.05, 0.08)
-            inward = middle - vec(x, 0.34, z)
-            inward /= np.linalg.norm(inward)
-            spot = middle - inward
-            for _ in range(60):
-                gap = min(float(skull(spot[None])[0]), float(np.linalg.norm(spot - EYE)) - EYE_RADIUS * 1.14)
-                if gap < 0.004:
-                    break
-                spot = spot + inward * gap * 0.8
-            spot = spot - inward * 0.012
-            points.append(((side * spot[0], spot[1], spot[2]), 0.04 * (1 - 0.45 * t * t)))
-        places = np.array([p for p, _ in points])
-        low = places.min(0) - 0.08
-        grid = lattice(low, places.max(0) + 0.08, 0.008)
-        d = np.full(grid.shape[:-1], 9, np.float32)
-        for (a, start), (b, end) in zip(points, points[1:]):
-            d = merge(d, cone(grid, a, b, start, end), 0.02)
-        self.surface(d, low, self.brow, matrix, 0.008)
+    def plate(self, shape, size, thick, dome, rounding, paint, matrices):
+        """Flache Einlage, die leicht aus dem Holz steht."""
+        low = (-size, -size, -0.06)
+        grid = lattice(low, (size, size, thick + 0.03), 0.006)
+        u, v, n = grid[..., 0], grid[..., 1], grid[..., 2]
+        d = cut(np.maximum(shape(u, v), -n - 0.05), n - thick + dome * (u * u + v * v), rounding)
+        for matrix in matrices:
+            self.surface(d, low, paint, matrix, 0.006)
 
     def build(self, pose):
         for thing in self.things:
@@ -349,39 +335,35 @@ class Studio:
             self.bpy.data.meshes.remove(data)
         self.things = []
 
-        low = (-0.95, -1.2, -1.45)
-        grid = lattice(low, (0.95, 1.05, 1.12), STEP)
-        p = unbent(grid, pose)
-        s = mirrored(p)
-        plain = skull(p)
-        solid = merge(plain, foot(grid), 0.02)
-        solid = cut(solid, EYE_RADIUS * 0.98 - np.linalg.norm(s - EYE, axis=-1), 0.05)
-        inside = solid + 0.075
-        outer, hollow = ears(p, pose)
-        solid = cut(merge(solid, outer, 0.09), -hollow, 0.03)
-        solid = cut(solid, -ellipsoid(s, (0.135, 0.825, -0.165), (0.04, 0.07, 0.052)), 0.03)
-        solid = cut(solid, -np.maximum(mouth(p, pose), -(plain + 0.09)), 0.022)
-        self.surface(solid, low, self.cream)
-        self.surface(np.maximum(np.maximum(inside, 0.3 - p[..., 1]), p[..., 2] + 0.27), low, self.throat)
+        low = (-0.62, -1.12, -1.45)
+        p = unbent(lattice(low, (0.62, 1.0, 1.12), STEP), pose)
+        solid = head(p, pose.open)
+        gap, behind = mouth(p, pose)
+        self.surface(cut(solid, -gap, 0.01), low, self.cream)
+        self.surface(np.maximum(solid + 0.035 + 0.02 * pose.open, behind), low, self.brown)
         self.surface(mane(p), low, self.green)
-        self.surface(np.maximum(outer + 0.012, hollow - 0.006), low, self.inner_ear)
 
-        # Augen, Lider, Brauen und Zunge sind starr und folgen dem Kopf.
+        # Ohren, Augen und Brauen sind starr und folgen dem Kopf.
         Matrix, Vector = self.Matrix, self.Vector
-        head = Matrix.Translation(Vector(NECK)) @ Matrix(turn(pose.pitch, pose.roll, 0).tolist()).to_4x4() @ Matrix.Translation(-Vector(NECK))
-        if pose.open > 0.02:
-            self.ball(head @ Matrix.Translation((pose.mouth_x, 0.6, -0.44 - pose.open * 0.75)) @ Matrix.Diagonal((0.13, 0.15, 0.05, 1)), self.tongue)
-        for side in (1, -1):
-            splay = math.radians(-13 * side)
-            socket = head @ Matrix.Translation(Vector((side * EYE[0], EYE[1], EYE[2]))) @ Matrix.Rotation(splay, 4, "Z")
-            gaze = Matrix.Rotation(math.radians(pose.gaze_x) - 0.75 * splay, 4, "Z") @ Matrix.Rotation(math.radians(pose.gaze_y), 4, "X")
-            self.ball(socket @ gaze @ Matrix.Diagonal((EYE_RADIUS, EYE_RADIUS, EYE_RADIUS, 1)), self.eye)
-            lids = socket @ Matrix.Rotation(math.radians(side * pose.lid_roll), 4, "Y")
-            self.lid(EYE_RADIUS * 1.015, 150, 95 - 95 * pose.upper, 0, lids)
-            self.lid(EYE_RADIUS * 1.01, -150, -95 + 95 * pose.lower, -30 * pose.cheek, lids)
-            if pose.upper + pose.lower >= 2:
-                self.lash_line(95 - 95 * pose.upper, lids)
-            self.eyebrow(side, pose, head)
+        bent = Matrix(turn(pose.pitch, pose.roll, pose.yaw).tolist()).to_4x4()
+        near = Matrix.Translation(Vector(NECK)) @ bent @ Matrix.Translation(-Vector(NECK))
+        both = near, near @ Matrix.Diagonal((-1, 1, 1, 1))
+        low = (0, EAR_PLACE[1] - 0.32, EAR_PLACE[2] - 0.16)
+        ears = ear((lattice(low, (0.5, EAR_PLACE[1] + 0.32, 1.12), 0.006) - EAR_PLACE) @ turn(pose.ear, 15, 0))
+        for side in both:
+            self.surface(ears, low, self.cream, side, 0.006)
+
+        shut = pose.shut
+        self.plate(lambda u, v: eye(u, v, pose), 0.15, 0.03 - 0.008 * shut, 1.5 * (1 - shut), 0.02 - 0.008 * shut, self.black,
+                   [side @ self.eyes for side in both])
+        x, y = 0.022 + pose.gaze_x, 0.018 + pose.gaze_y
+        # Unter dem Lid ist kein Lichtpunkt.
+        size = min(lids(x, pose)[0] - y - 0.006, 0.021)
+        if size > 0.002:
+            for side in both:
+                self.ball(side @ self.eyes @ Matrix.Translation((x, y, 0.026)) @ Matrix.Diagonal((size, size, 0.008, 1)), self.white)
+        # Nur die nahe Braue, die ferne stünde als Zacke über den Umriss.
+        self.plate(lambda u, v: eyebrow(u, v, pose), 0.21, 0.05, 0, 0.015, self.brown, [near @ self.brows])
 
     def photograph(self, pose, path):
         self.build(pose)
