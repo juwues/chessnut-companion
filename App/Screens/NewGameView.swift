@@ -334,7 +334,7 @@ private struct DeviceChoice: View {
     }
 }
 
-private struct NameField: View {
+struct NameField: View {
     var prompt: String
     @Binding var text: String
     var contentType: UITextContentType?
@@ -345,5 +345,7 @@ private struct NameField: View {
             .autocorrectionDisabled()
             .submitLabel(.done)
             .frame(minHeight: 44)
+            // Was nicht mehr passt, soll man beim Tippen merken und nicht erst an einem gekürzten Namen anderswo.
+            .onChange(of: text, initial: true) { if text.count > PlayerNames.maxLength { text = String(text.prefix(PlayerNames.maxLength)) } }
     }
 }

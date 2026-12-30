@@ -362,6 +362,8 @@ struct RowLabel: View {
                     // Deutsche Texte trennt iOS von selbst, neben einem Knopf schon bei „syn-chronisiere“. Als englisch gesetzt bleibt das Wort ganz.
                     // Bei sehr großer Schrift passt ein langes Wort in keine Zeile, dann ist die Trennung besser.
                     .typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: !typeSize.isAccessibilitySize)
+                    // Sonst kürzt eine Zeile mit mehreren Einträgen den Satz, statt ihn umzubrechen.
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

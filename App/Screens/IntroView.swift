@@ -125,7 +125,12 @@ struct IntroView: View {
             .animation(nil, value: page)
     }
 
-    private func close() { model.isShowingIntro = false }
+    private func close() {
+        // Wer beim ersten Mal die vorgewählte Stärke so stehen lässt, meint sie auch.
+        let settings = model.settings
+        if page == .setup, !settings.hasSeenIntro, settings.statedStrength == nil, let elo = settings.opponentChoice.wish { settings.state(strength: elo) }
+        model.isShowingIntro = false
+    }
 
     private var footer: some View {
         VStack(spacing: 0) {
@@ -344,7 +349,7 @@ private struct SetupPage: View {
     private func choose(_ index: Int) {
         guard Self.levels.indices.contains(index), index != levelIndex else { return }
         let settings = model.settings
-        settings.opponentChoice.wish = Self.levels[index].elo
+        settings.state(strength: Self.levels[index].elo)
         let isLearning = index == 0
         if isLearning, !settings.showsLegalTargets {
             turnedOnTargets = true

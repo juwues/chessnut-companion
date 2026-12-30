@@ -12,7 +12,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -38,6 +38,7 @@ struct Demo {
     var partnerAbsence: Duration?
     var invitation: (NearbyInvitation, isHost: Bool)?
     var ownMoves: [ChessMove] = []
+    var ownName: String?
     var package: ExtraPackage.Offer?
     var hasNoAppStore = false
 
@@ -82,7 +83,7 @@ struct Demo {
                     hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasNoBoard: arguments.contains("-ohne-brett"), isFlaky: arguments.contains("-wackelkontakt"), hasBrokenGame: arguments.contains("-unlesbar"),
                     hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung")) : nil, secondsLeft: secondsLeft, placement: placement,
-                    hasPartner: arguments.contains("-mitspieler"), partnerAbsence: arguments.contains("-verlassen") ? .seconds(3600) : arguments.contains("-abbruch") ? .seconds(12) : nil, invitation: nearby, ownMoves: moves("-zuege"),
+                    hasPartner: arguments.contains("-mitspieler"), partnerAbsence: arguments.contains("-verlassen") ? .seconds(3600) : arguments.contains("-abbruch") ? .seconds(12) : nil, invitation: nearby, ownMoves: moves("-zuege"), ownName: list("-name").first,
                     package: arguments.contains("-tester") ? .tester : arguments.contains("-verkauf") ? .purchase : nil, hasNoAppStore: arguments.contains("-ohne-app-store"))
     }
 
@@ -95,6 +96,7 @@ struct Demo {
         settings.knowsJess = !showsIntro
         settings.explained = explains ? [] : Set(Explainer.allCases)
         if isLight { settings.appearance = .light }
+        if let ownName { settings.ownName = ownName }
         if package != nil { Self.records.prefix(2).forEach { settings.coachAllowance.count($0) } }
         let board = SimulatedBoard(placement: placement ?? .start, recordings: hasStoredGames ? Self.recordings : [], searchTime: hasNoBoard ? .seconds(3600) : isDisconnected ? .seconds(8) : .zero)
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)

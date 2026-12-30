@@ -8,6 +8,8 @@ import SwiftUI
 /// Stärke in Worten, als Zahl und als Regler.
 struct StrengthPicker: View {
     @Binding var choice: OpponentChoice
+    /// Es geht um dich, nicht um den Gegner.
+    var isOwn = false
     @State private var isTyping = false
     @State private var typed = ""
     /// Erklärt, warum eine eingegebene Zahl oder nach einem Wechsel der Engine die Stärke angepasst wurde.
@@ -26,8 +28,8 @@ struct StrengthPicker: View {
                 .accessibilityAddTraits(.isHeader)
             ZStack(alignment: .top) {
                 // Platz für den längsten Satz, damit der Regler beim Ziehen nicht springt, egal wie groß die Schrift ist.
-                ForEach(StrengthLevel.allCases, id: \.self) { Text($0.effect).hidden() }
-                Text(correction ?? level.effect)
+                ForEach(StrengthLevel.allCases, id: \.self) { Text(text($0)).hidden() }
+                Text(correction ?? text(level))
             }
             .font(.subheadline)
             .foregroundStyle(Color.inkMuted)
@@ -51,6 +53,8 @@ struct StrengthPicker: View {
             Text(verbatim: "Möglich sind \(scale.elo.lowerBound) bis \(scale.elo.upperBound).")
         }
     }
+
+    private func text(_ level: StrengthLevel) -> String { isOwn ? level.ownPlay : level.effect }
 
     private var eloText: String { elo.map { "Elo \($0)" } ?? "Elo über \(scale.elo.upperBound)" }
 
@@ -84,7 +88,9 @@ struct StrengthPicker: View {
     private func applyTyped() {
         guard let number = Int(typed.trimmingCharacters(in: .whitespaces)) else { return }
         choice.wish = scale.clamped(number)
-        correction = if number < scale.elo.lowerBound {
+        correction = if isOwn {
+            scale.elo.contains(number) ? nil : "Möglich sind \(scale.elo.lowerBound) bis \(scale.elo.upperBound)."
+        } else if number < scale.elo.lowerBound {
             choice.engine == .maia ? "Schwächer als \(scale.elo.lowerBound) geht es nicht."
                 : "Unter \(scale.elo.lowerBound) geht es nur mit \(OpponentChoice.Engine.maia.title)."
         } else if number > scale.elo.upperBound {

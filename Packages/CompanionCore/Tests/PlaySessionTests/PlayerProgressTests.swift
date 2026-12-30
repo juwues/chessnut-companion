@@ -156,4 +156,81 @@ import Testing
         for day in 3..<5 { try play(day: day, opponent: .stockfish(elo: nil), won: true) }
         #expect(progress.strengthAdvice(after: try play(day: 5, opponent: .stockfish(elo: nil), won: true)) == nil)
     }
+
+    // MARK: - Eigene Spielstärke
+
+    @Test func strengthNeedsThreeGamesThatCount() throws {
+        #expect(progress.strength() == nil)
+        try play(day: 0, isReviewed: false)
+        try play(day: 1, isReviewed: false)
+        // Zu zweit und kurz abgebrochen: sagt nichts über den Spieler.
+        try play(day: 2, opponent: nil)
+        try play(day: 3, moves: 6)
+        #expect(progress.strength() == nil)
+        try play(day: 4, won: true, isReviewed: false)
+        #expect(progress.strength()?.games == 3)
+    }
+
+    /// Gleich viele Siege und Niederlagen gegen dieselbe Stärke heißt: genau diese Stärke.
+    @Test func strengthFollowsTheResults() throws {
+        for day in 0..<4 { try play(day: day, won: day % 2 == 0) }
+        let even = try #require(progress.strength())
+        #expect(even == PlayerStrength(elo: 1200, games: 4, isStated: false))
+        try play(day: 4, won: true)
+        let better = try #require(progress.strength())
+        #expect(better.elo > even.elo)
+        // Gegen einen stärkeren Gegner zählt derselbe Sieg mehr, eine Niederlage kostet wenig.
+        try play(day: 5, opponent: .maia(.small, elo: 1800), won: true)
+        #expect(try #require(progress.strength()).elo > better.elo)
+    }
+
+    /// Lauter Siege belegen nur, dass man stärker ist, nicht wie viel.
+    @Test func strengthStaysPlausibleAfterOnlyWinsOrLosses() throws {
+        for day in 0..<3 { try play(day: day, won: true) }
+        let winner = try #require(progress.strength())
+        #expect((1300...1500).contains(winner.elo))
+        for day in 3..<40 { try play(day: day, opponent: .maia(.small, elo: 600)) }
+        #expect(try #require(progress.strength()).elo == 600)
+    }
+
+    @Test func onlyRecentGamesCountForStrength() throws {
+        for day in 0..<20 { try play(day: day) }
+        for day in 20..<40 { try play(day: day, won: day % 2 == 0) }
+        #expect(progress.strength() == PlayerStrength(elo: 1200, games: 20, isStated: false))
+    }
+
+    /// Was der Nutzer angibt, gilt sofort. Danach verschieben es nur spätere Partien.
+    @Test func statedStrengthIsTheStartingPoint() throws {
+        for day in 0..<5 { try play(day: day) }
+        let stated = StatedStrength(elo: 1500, since: Date(timeIntervalSince1970: 5 * 86400))
+        #expect(progress.strength(stated: stated) == PlayerStrength(elo: 1500, games: 0, isStated: true))
+        try play(day: 6)
+        let after = try #require(progress.strength(stated: stated))
+        #expect(after.games == 1 && after.isStated)
+        #expect((1400..<1500).contains(after.elo))
+        for day in 7..<27 { try play(day: day) }
+        #expect(try #require(progress.strength(stated: stated)).elo < 1000)
+    }
+
+    @Test func strengthOnlyCountsOpponentsOfKnownStrength() throws {
+        for day in 0..<3 { try play(day: day) }
+        var online = GameRecord(online: OnlineGame(id: "gast", opponentName: "gast"), playerSide: .white)
+        online.moves = library.records[0].moves
+        online.outcome = .win(.white, .resignation)
+        library.add(online)
+        #expect(progress.strength()?.games == 3)
+        #expect(progress.strength()?.elo == 950)
+    }
+
+    // MARK: - Woher der Vorsatz kommt
+
+    @Test func resolutionWaitsForReviewedGames() async throws {
+        for day in 0..<2 { try play(day: day) }
+        try play(day: 2, isReviewed: false)
+        #expect(progress.awaitsResolutionGames)
+        try play(day: 3)
+        #expect(!progress.awaitsResolutionGames)
+        await progress.update()
+        #expect(progress.resolution() == nil)
+    }
 }

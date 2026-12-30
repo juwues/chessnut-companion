@@ -10,7 +10,7 @@ struct ExtraPackageCard: View {
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize
         VStack(spacing: 0) {
-            PicturePage(title: "Mehr Jess, neue Bretter", text: package.offer == .tester ? "Das Zusatzpaket für deine Partien." : "Einmal zahlen, kein Abo.",
+            PicturePage(title: "Mehr Tipps, neue Brettdesigns", text: package.offer == .tester ? "Das Zusatzpaket für deine Partien." : "Einmal zahlen, kein Abo.",
                         pictureHeight: isLarge ? 140 : 208) {
                 UnlockedPicture(isSmall: isLarge)
             } content: {

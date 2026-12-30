@@ -419,6 +419,17 @@ extension StrengthLevel {
         }
     }
 
+    /// Woran du dich selbst erkennst.
+    var ownPlay: String {
+        switch self {
+        case .beginner: "Du kennst die Regeln, übersiehst aber noch oft, dass eine Figur angegriffen ist."
+        case .casual: "Du kennst die Grundideen, übersiehst aber noch einiges."
+        case .hobby: "Du spielst solide und nutzt grobe Fehler aus."
+        case .club: "Du planst voraus und nutzt auch kleine Fehler aus."
+        case .tournament, .grandmaster, .unlimited: "Du machst selten Fehler und hältst auch in Turnieren mit."
+        }
+    }
+
     /// Was dich in der Partie erwartet.
     var effect: String {
         switch self {

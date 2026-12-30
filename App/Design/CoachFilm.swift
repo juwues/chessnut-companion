@@ -67,19 +67,19 @@ struct CoachPortrait: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isOnMain) private var isOnMain
 
-    /// Helles Beige auf Dunkel.
-    private static let beige = LinearGradient(colors: [Color(red: 0xF1 / 255, green: 0xEC / 255, blue: 0xE1 / 255),
-                                                       Color(red: 0xE4 / 255, green: 0xDD / 255, blue: 0xCF / 255)],
+    /// Zart abgesetzt auf hellem Grund.
+    private static let light = LinearGradient(colors: [Color(red: 0xE6 / 255, green: 0xE4 / 255, blue: 0xDE / 255),
+                                                       Color(red: 0xD2 / 255, green: 0xCF / 255, blue: 0xC7 / 255)],
                                               startPoint: .top, endPoint: .bottom)
-    /// Warmgrau auf Hell, dort verschwände das Beige.
-    private static let gray = LinearGradient(colors: [Color(red: 0xE6 / 255, green: 0xE4 / 255, blue: 0xDE / 255),
-                                                      Color(red: 0xD2 / 255, green: 0xCF / 255, blue: 0xC7 / 255)],
-                                             startPoint: .top, endPoint: .bottom)
+    /// Gedämpft auf dunklem Grund. Klar dunkler als das Gesicht, dazwischen verschwimmen beide.
+    private static let dimmed = LinearGradient(colors: [Color(red: 0xA0 / 255, green: 0x9B / 255, blue: 0x90 / 255),
+                                                        Color(red: 0x88 / 255, green: 0x83 / 255, blue: 0x7A / 255)],
+                                               startPoint: .top, endPoint: .bottom)
 
     var body: some View {
         Circle()
-            // Die Hauptaktion ist im Dunkeln hell.
-            .fill(colorScheme == .dark && !isOnMain ? Self.beige : Self.gray)
+            // Die Hauptaktion ist im Dunkeln hell und im Hellen dunkel.
+            .fill((colorScheme == .dark) != isOnMain ? Self.dimmed : Self.light)
             .frame(width: size, height: size)
             .overlay(alignment: .bottom) {
                 let frames = shot.film.frames

@@ -13,12 +13,12 @@ final class ExtraPackageTests: UITestCase {
         let pill = app.buttons["\(next), gesperrt"]
         shoot("95-dunkel-gesperrte-frage")
         pill.tap()
-        XCTAssertTrue(app.staticTexts["Mehr Jess, neue Bretter"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Mehr Tipps, neue Brettdesigns"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Kauf wiederherstellen"].exists)
         sleep(1)
         shoot("95-dunkel-paket-tester")
         app.buttons["Schließen"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Mehr Jess, neue Bretter"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Mehr Tipps, neue Brettdesigns"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(pill.isHittable, "Ohne Freischalten bleibt alles, wie es war")
         XCTAssertTrue(button(app, "Weiter").isEnabled)
         pill.tap()
@@ -85,7 +85,7 @@ final class ExtraPackageTests: UITestCase {
         app.buttons["Schiefer, gesperrt"].tap()
         button(app, "Zusatzpaket ansehen").tap()
         app.buttons["Als Tester kostenlos freischalten"].tap()
-        XCTAssertTrue(app.staticTexts["Mehr Jess, neue Bretter"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mehr Tipps, neue Brettdesigns"].waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Schiefer"].isSelected)
         XCTAssertFalse(button(app, "Zusatzpaket ansehen").exists)
         for (name, shot) in [("Schiefer", "schiefer"), ("Nussbaum", "nussbaum"), ("Mooreiche", "mooreiche")] {
