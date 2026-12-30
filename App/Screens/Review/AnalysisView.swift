@@ -337,8 +337,7 @@ private struct UnderBoard<Content: View>: View {
 
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
-        // Wie unter der Kopfleiste läuft der Inhalt weich aus.
-        content.safeAreaBar(edge: .top, spacing: 0) {
+        VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Button(action: close) {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).frame(width: 44, height: 44).background(Color.ink.opacity(0.09), in: .circle)
@@ -360,6 +359,11 @@ private struct UnderBoard<Content: View>: View {
             .contentShape(Rectangle())
             .gesture(DragGesture().updating($pull) { value, pull, _ in pull = max(0, value.translation.height) }
                 .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } })
+            content
+                // Weich nur ein kurzes Stück unter dem Kopf. Liefe die Liste hinter dem Titel durch, wäre er nicht zu lesen.
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false)
+                }
         }
         .background { shape.fill(Color.ground).overlay { shape.stroke(Color.hairline, lineWidth: 1) }.padding(.horizontal, -1).ignoresSafeArea(edges: .bottom) }
         .offset(y: pull)

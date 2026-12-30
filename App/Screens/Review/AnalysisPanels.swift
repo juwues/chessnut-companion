@@ -235,12 +235,15 @@ struct MoveTalk: View {
                 }
             }
             .padding(16)
+            // Der letzte Knopf soll nicht im Bereich des Home-Balkens enden.
+            .padding(.bottom, 16)
             .coordinateSpace(.drawerText)
         }
         .scrollPosition($position)
         .onChange(of: answerFrame) { _, frame in
             // Die neue Frage rückt nach oben, damit ihre Antwort ganz zu lesen ist.
-            if let frame { withAnimation(.page) { position.scrollTo(y: max(0, frame.minY - 16)) } }
+            // Erst wenn der Inhalt so hoch ist, wie er mit der Antwort wird, sonst endet die Fahrt zu früh.
+            if let frame { afterLayout { withAnimation(.page) { position.scrollTo(y: max(0, frame.minY - 16)) } } }
         }
         .onAppear {
             moment = session.shownMoment
