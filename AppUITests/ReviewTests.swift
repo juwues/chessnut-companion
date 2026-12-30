@@ -295,6 +295,8 @@ final class ReviewTests: UITestCase {
         shoot("18b-analyse-mehr")
         app.buttons["Was die Zahlen bedeuten"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'gezählt in Bauern'")).firstMatch.waitForExistence(timeout: 5))
+        let shares = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Die Prozente sagen'")).firstMatch
+        XCTAssertLessThan(shares.frame.maxY, played.frame.minY, "Die Zahlen bleiben zu sehen, während man ihre Erklärung liest")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Stockfish' OR label CONTAINS 'Maia'")).firstMatch.exists)
         sleep(1)
         shoot("18c-analyse-zahlen")

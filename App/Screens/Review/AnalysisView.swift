@@ -121,7 +121,10 @@ struct AnalysisView: View {
                 .padding(.top, 4)
             }
             layers.padding(.top, 10)
-            choices.padding(.top, 6)
+            choices
+                // Über den Kacheln, sonst verdeckte die Erklärung genau die Zahlen, um die es geht.
+                .popover(isPresented: showsNumbers(!typeSize.isAccessibilitySize), attachmentAnchor: .point(.top)) { numbers }
+                .padding(.top, 6)
             actions.padding(.top, 12)
         }
         .padding(.horizontal, 16)
@@ -302,6 +305,11 @@ struct AnalysisView: View {
         withAnimation(reduceMotion ? nil : .page) { position.scrollTo(edge: .top) }
     }
 
+    /// Bei sehr großer Schrift stehen die Kacheln untereinander und sind vielleicht weggerollt. Dann hängt die Erklärung am Knopf.
+    private func showsNumbers(_ isHere: Bool) -> Binding<Bool> {
+        Binding { explainsNumbers && isHere } set: { explainsNumbers = $0 }
+    }
+
     private var numbers: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Die Zahl links bewertet die Stellung nach dem Zug, gezählt in Bauern. Plus ist gut für \(viewpoint ?? "dich"), Minus für \(opponent ?? "deinen Gegner"). Ein M steht für Matt in so vielen Zügen.")
@@ -339,8 +347,9 @@ struct AnalysisView: View {
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.ink).frame(width: 48, height: 48).outlined(24)
             }
+            .tint(Color.ink)
             .accessibilityLabel("Mehr")
-            .popover(isPresented: $explainsNumbers) { numbers }
+            .popover(isPresented: showsNumbers(typeSize.isAccessibilitySize)) { numbers }
         }
         .continueSheet(isPresented: $isContinuing, session: session, stand: stand)
     }

@@ -22,6 +22,7 @@ struct TrialCard: View {
     var follow: (Int) -> Void
     var goBack: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var colorScheme
 
     /// So weit reicht der Zug der Partie unter die Karte. Mehr als ihre Rundung, sonst schaute der Grund durch.
     private static let tuck: CGFloat = 24
@@ -79,6 +80,8 @@ struct TrialCard: View {
         .padding(.bottom, 4)
         // Die Zugfolge rollt bis an den Rand der Karte und nicht darüber hinaus.
         .clipShape(shape)
+        // Im Dunkeln ist ein Schatten nicht zu sehen, dort hebt sich die Karte durch eine hellere Fläche ab.
+        .background { shape.fill(.white.opacity(colorScheme == .dark ? 0.07 : 0)) }
         .background { shape.softSurface(shadow: 0.16) }
     }
 
