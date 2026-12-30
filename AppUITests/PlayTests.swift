@@ -314,7 +314,12 @@ final class PlayTests: UITestCase {
         let old = field.value as? String ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + number)
         if let screenshot { shoot(screenshot) }
-        app.alerts.buttons["Übernehmen"].tap()
+        // Der Simulator blendet die Tastatur nach dem Tippen manchmal kurz aus. Das Fenster rutscht dann unter dem Finger weg.
+        let confirm = app.alerts.buttons["Übernehmen"]
+        for _ in 0..<3 where confirm.exists {
+            confirm.tap()
+            _ = confirm.waitForNonExistence(timeout: 2)
+        }
     }
 
     /// Ein Wechsel beim Start gilt nur für diese Partie, die Vorliebe bleibt.

@@ -328,16 +328,74 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
     }
 
+    /// Am echten Brett zeigt auch die App es in 3D. Dort lässt sich genauso ziehen, und die Wahl der Ansicht bleibt.
+    func testBoardViewDuringTheGame() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Brett aufstellen", timeout: 5)
+        waitForStatus(app, "Dein Zug")
+        let corner = app.descendants(matching: .any)["feld-a1"], far = app.descendants(matching: .any)["feld-a8"]
+        /// Flach liegen die Felder einer Linie genau übereinander.
+        func isFlat() -> Bool { abs(corner.frame.midX - far.frame.midX) < 1 }
+        func waitForView(flat: Bool) {
+            wait(for: [expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { isFlat() == flat } }, evaluatedWith: nil)], timeout: 5)
+            sleep(1)
+        }
+        func choose(_ item: String) {
+            button(app, "Mehr").tap()
+            XCTAssertTrue(button(app, item).waitForExistence(timeout: 5), item)
+            button(app, item).tap()
+        }
+        XCTAssertFalse(isFlat())
+        sleep(1)
+        shoot("152-am-brett-3d")
+        tapSquare(app, "f1")
+        sleep(1)
+        shoot("153-am-brett-3d-figur-gewaehlt")
+        tapSquare(app, "f1")
+        choose("Brett drehen")
+        sleep(1)
+        XCTAssertGreaterThan(far.frame.midY, corner.frame.midY, "Schwarz sitzt jetzt vorn")
+        shoot("154-am-brett-3d-gedreht")
+        choose("Brett drehen")
+        sleep(1)
+        choose("Brett flach zeigen")
+        waitForView(flat: true)
+        shoot("155-am-brett-flach")
+
+        // Beim nächsten Mal ist die Ansicht noch dieselbe.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
+        button(app, "Weiterspielen").tap()
+        XCTAssertTrue(corner.waitForExistence(timeout: 5))
+        waitForView(flat: true)
+        choose("Brett in 3D zeigen")
+        waitForView(flat: false)
+        play(app, "b1", "c3", "weißer Springer")
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("156-am-brett-3d-gezogen")
+
+        // Ohne Brett zieht man auf dem Bildschirm, dafür liegt es flach.
+        choose("Zum Bildschirm wechseln")
+        waitForView(flat: true)
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Brett drehen").waitForExistence(timeout: 5))
+        XCTAssertFalse(button(app, "Brett in 3D zeigen").exists)
+        XCTAssertFalse(button(app, "Brett flach zeigen").exists)
+    }
+
     /// Das Brett geht auf der Startseite aus und wieder an. Wird für ci.yml auch gefilmt.
     func testBoardComesAndGoes() throws {
         let app = launch("-wackelkontakt", "-partie", "e2e4,d7d5")
-        let live = app.descendants(matching: .any)["Stellung auf deinem Brett"], flat = app.descendants(matching: .any)["Letzte Stellung"]
+        let live = app.descendants(matching: .any)["Stellung auf deinem Brett"], last = app.descendants(matching: .any)["Letzte Stellung"]
         let main = button(app, "Weiterspielen")
         XCTAssertTrue(live.waitForExistence(timeout: 20))
         let place = main.frame
         // Beides wechselt alle vier Sekunden. Auf langsamen Rechnern dauert schon ein Blick so lange, dann gilt der nächste Wechsel.
         for _ in 0..<2 {
-            XCTAssertTrue(flat.waitForExistence(timeout: 30))
+            XCTAssertTrue(last.waitForExistence(timeout: 30))
             sleep(1)
             XCTAssertEqual(main.frame.minY, place.minY, accuracy: 1, "Die Hauptaktion bleibt, wo sie ist")
             XCTAssertTrue(live.waitForExistence(timeout: 30))
