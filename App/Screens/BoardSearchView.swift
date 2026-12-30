@@ -145,7 +145,7 @@ struct BoardSearchView: View {
                         WindowMessage(title, text)
                         if !tips.isEmpty { tipList }
                         if search.phase == .unauthorized {
-                            Text("Das Brett ist optional. Du kannst jederzeit auch einfach in der App spielen.").foregroundStyle(Color.inkMuted)
+                            Text("Das Brett ist optional. Spielen kannst du jederzeit auch ohne.").foregroundStyle(Color.inkMuted)
                         }
                     }
                     .id(search.phase)
@@ -204,7 +204,7 @@ struct BoardSearchView: View {
             isClockRunningOnline ? "Die App sucht es über Bluetooth. Danach stellst du die Figuren auf, deine Uhr läuft dabei weiter."
                 : "Die App sucht es über Bluetooth. Leg dein Gerät neben das Brett, meist dauert es nur ein paar Sekunden."
         case .bluetoothOff: "Schalte es im Kontrollzentrum ein, dann geht die Suche von selbst weiter."
-        case .unauthorized: "Darüber sieht die App deine Züge und zeigt dir die des Gegners direkt auf dem Brett. Für etwas anderes nutzt sie es nicht."
+        case .unauthorized: "Darüber sieht die App deine Züge und zeigt dir die des Gegners."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
         // Den Akku meldet das Brett erst etwas später, der Text soll in der kurzen Zeit nicht mehr wechseln.
         case .connected: "Du kannst jetzt darauf spielen."
@@ -229,8 +229,8 @@ struct BoardSearchView: View {
         ]
         // iOS fragt nur ein einziges Mal. Danach führt der Weg allein über die Einstellungen.
         case .unauthorized: [
-            ("gearshape", "Tipp unten auf „Einstellungen öffnen“ und schalte dort Bluetooth ein."),
-            ("arrow.uturn.backward", "Komm danach zurück, dann sucht die App dein Brett."),
+            ("gearshape", "Öffne die Einstellungen und schalte Bluetooth ein."),
+            ("arrow.uturn.backward", "Komm zurück, dann geht die Suche weiter."),
         ]
         case .bluetoothOff, .connected: []
         }
@@ -293,6 +293,9 @@ private struct SearchPicture: View {
         }
     }
 
+    /// Mit Erklärung, Schritten und zwei Knöpfen wäre es auf kleinen Geräten sonst zu voll.
+    private var isSmall: Bool { phase == .unauthorized }
+
     var body: some View {
         let isConnected = shown != nil
         ZStack {
@@ -325,7 +328,9 @@ private struct SearchPicture: View {
             .offset(x: 100, y: 46)
         }
         .background { if phase == .searching { SearchCircles().transition(.opacity) } }
-        .frame(maxWidth: .infinity, minHeight: 240)
+        .scaleEffect(isSmall ? 0.78 : 1)
+        .frame(height: isSmall ? 176 : nil)
+        .frame(maxWidth: .infinity, minHeight: isSmall ? nil : 240)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

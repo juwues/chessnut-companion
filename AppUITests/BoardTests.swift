@@ -472,7 +472,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.buttons["Einstellungen öffnen"].isHittable)
         sleep(1)
         shoot("123-bluetooth-abgelehnt")
-        let optional = app.staticTexts["Das Brett ist optional. Du kannst jederzeit auch einfach in der App spielen."]
+        let optional = app.staticTexts["Das Brett ist optional. Spielen kannst du jederzeit auch ohne."]
         XCTAssertLessThanOrEqual(optional.frame.maxY, app.buttons["Einstellungen öffnen"].frame.minY, "Alles soll ohne Rollen zu sehen sein")
         app.buttons["Ohne Brett weiter"].tap()
         XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
