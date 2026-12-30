@@ -36,6 +36,8 @@ public enum CoachText {
         return text
     }
 
+    static func allSentences(_ text: String) -> [String] { paragraphs(text).flatMap(sentences) }
+
     static func join(_ paragraphs: [String?]) -> String {
         paragraphs.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }

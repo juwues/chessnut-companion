@@ -98,22 +98,27 @@ struct CoachPanel: View {
         }
     }
 
-    @ViewBuilder private func conversation(_ talk: CoachTalk) -> some View {
-        paragraphs(talk.messages, name: "nachricht")
-        if let outage = talk.outage {
-            Text(outage.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+    private func conversation(_ talk: CoachTalk) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            paragraphs(talk.messages, name: "nachricht")
+            if let outage = talk.outage {
+                Text(outage.fallbackText).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+            }
+            if talk.isWaiting { TypingIndicator().transition(.rearranged) }
         }
-        if talk.isWaiting { TypingIndicator().transition(.rearranged) }
     }
 
     /// Was schon gesagt ist, wird leiser.
     private func paragraphs(_ messages: [CoachMessage], name: String) -> some View {
-        ForEach(Array(messages.enumerated()), id: \.offset) { index, message in
-            CoachParagraphs(message.text)
-                .foregroundStyle(index == messages.count - 1 ? Color.ink : Color.inkMuted)
-                .accessibilityIdentifier("coach-\(name)-\(index + 1)")
-                .id(Self.place(ofMessage: index))
-                .transition(.rearranged)
+        // Mehr Platz als zwischen zwei Absätzen, damit man sieht, wo die neue Antwort beginnt.
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(messages.enumerated()), id: \.offset) { index, message in
+                CoachParagraphs(message.text)
+                    .foregroundStyle(index == messages.count - 1 ? Color.ink : Color.inkMuted)
+                    .accessibilityIdentifier("coach-\(name)-\(index + 1)")
+                    .id(Self.place(ofMessage: index))
+                    .transition(.rearranged)
+            }
         }
     }
 
