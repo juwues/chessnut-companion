@@ -31,8 +31,8 @@ final class ProfileTests: UITestCase {
         app.buttons["Übernehmen"].tap()
         XCTAssertTrue(app.buttons["Spielstärke ändern"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'von dir angegeben'")).firstMatch.exists)
-        reveal(app.staticTexts["Noch kein Vorsatz"], in: app)
-        XCTAssertTrue(app.staticTexts["Noch kein Vorsatz"].exists)
+        reveal(app.staticTexts["Noch keiner"], in: app)
+        XCTAssertTrue(app.staticTexts["Noch keiner"].exists)
         sleep(1)
         shoot("163-profil-ohne-vorsatz")
         // Von hier geht es gleich zur Partie, und der Computer-Gegner ist so stark wie angegeben.
@@ -65,7 +65,9 @@ final class ProfileTests: UITestCase {
         row.tap()
         XCTAssertTrue(app.staticTexts["Hobbyspieler"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'geschätzt aus deinen letzten 5\u{00A0}Partien'")).firstMatch.exists)
-        XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
+        let heading = app.staticTexts["Dein Vorsatz"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 5))
+        XCTAssertLessThan(heading.frame.maxY, app.otherElements["Jess"].firstMatch.frame.minY, "Überschrift des Abschnitts, nicht Teil der Sprechblase")
         sleep(1)
         shoot("166-profil-mit-vorsatz")
         let platforms = button(app, "Online-Plattformen")

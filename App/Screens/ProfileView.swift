@@ -21,11 +21,11 @@ struct ProfileView: View {
                 SettingsNote(strengthNote)
             }
 
-            if let resolution = model.progress.resolution() {
-                Section {
-                    CoachBubble(title: "Dein Vorsatz", castsShadow: false) {
+            Section {
+                if let resolution = model.progress.resolution() {
+                    CoachBubble(castsShadow: false) {
                         Text(resolution.advice).fixedSize(horizontal: false, vertical: true)
-                        Text("Er folgt aus den Fehlern in deinen letzten Partien und ändert sich mit ihnen. Vor deinem ersten Zug erinnere ich dich daran.")
+                        Text("Das folgt aus den Fehlern in deinen letzten Partien und ändert sich mit ihnen. Vor deinem ersten Zug erinnere ich dich daran.")
                             .font(.subheadline)
                             .foregroundStyle(Color.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -35,10 +35,10 @@ struct ProfileView: View {
                     .padding(.top, 8)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
+                } else {
+                    NoResolution(awaitsGames: model.progress.awaitsResolutionGames)
                 }
-            } else {
-                Section { NoResolution(awaitsGames: model.progress.awaitsResolutionGames) }
-            }
+            } header: { SettingsHeader("Dein Vorsatz") }
 
             Section { PlatformsLink() }
         }
@@ -85,7 +85,7 @@ private struct NoResolution: View {
         VStack(spacing: 12) {
             CoachFigure(size: 72)
             VStack(spacing: 8) {
-                Text(awaitsGames ? "Noch kein Vorsatz" : "Gerade kein Vorsatz").font(.headline).accessibilityAddTraits(.isHeader)
+                Text(awaitsGames ? "Noch keiner" : "Gerade keiner").font(.headline).accessibilityAddTraits(.isHeader)
                 Text(awaitsGames ? "Wiederholt sich ein Fehler, mache ich daraus einen Vorsatz und erinnere dich vor deinem ersten Zug daran. Dafür sehe ich mir mindestens drei Partien an, gegen den Computer oder online."
                         : "In deinen letzten Partien hat sich kein Fehler oft genug wiederholt. Fällt mir wieder einer auf, steht hier dein nächster Vorsatz.")
                     .font(.subheadline)
