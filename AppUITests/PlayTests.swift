@@ -166,6 +166,41 @@ final class PlayTests: UITestCase {
         XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
     }
 
+    /// Mit größerer Schrift passt die Bemerkung nicht mehr neben das große Brett. Gelesen und geschlossen bekommt es den Platz zurück, die Partie bleibt, wo sie ist.
+    func testCloseRemark() throws {
+        let app = launch("-hell", "-partie", "e2e4,d7d5", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL")
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        let corner = app.descendants(matching: .any)["feld-a8"]
+        let wide = corner.frame.width
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        nudge.tap()
+        // Mit dem Text rücken die Knöpfe an ihren Platz.
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
+        button(app, "Zug zurücknehmen").tap()
+        waitForPiece(app, "d1", "weiße Dame")
+        tapSquare(app, "e4")
+        tapSquare(app, "d5")
+        let remark = app.descendants(matching: .any)["coach-bemerkung-1"]
+        XCTAssertTrue(remark.waitForExistence(timeout: 30))
+        waitForStatus(app, "Dein Zug")
+        // Zum Gegenzug kommt womöglich ein zweiter Satz.
+        _ = app.descendants(matching: .any)["coach-bemerkung-2"].waitForExistence(timeout: 10)
+        sleep(1)
+        shoot("24d-hell-bemerkung-grosse-schrift")
+        XCTAssertLessThan(corner.frame.width, wide)
+        button(app, "Hinweis schließen").tap()
+        XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
+        sleep(1)
+        shoot("24e-hell-bemerkung-geschlossen")
+        XCTAssertEqual(corner.frame.width, wide, accuracy: 0.5)
+        waitForStatus(app, "Dein Zug", timeout: 2)
+    }
+
     /// Der beste Zug sieht nach Figurenverlust aus: Der Springer schlägt auf e5, wo ihn der Bauer nehmen kann. Nach dem Tipp darf man daran zweifeln.
     /// Die Stellung ist eindeutig, auch wenn der Rechner nur wenige Züge tief kommt.
     func testHintAnswersTheDoubt() throws {

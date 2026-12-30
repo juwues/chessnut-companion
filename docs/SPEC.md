@@ -101,7 +101,7 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 - nach dem Einwand „Und wenn er nicht zurückschlägt?“, sofern das die stärkste Antwort ist.
 
 Eine Frage steht nur da, wenn ihre Antwort etwas Neues sagt; Sätze, die schon dastehen, fallen aus der Antwort heraus. Jede Antwort bringt die Stellung mit, von der sie handelt.
-**C17 Danach** (`CoachRemark`): Nur wer die Meldung geöffnet hat, hört noch einmal vom Coach, höchstens zweimal und ohne dass die Partie wartet. Beides verschwindet mit dem nächsten eigenen Zug.
+**C17 Danach** (`CoachRemark`): Nur wer die Meldung geöffnet hat, hört noch einmal vom Coach, höchstens zweimal und ohne dass die Partie wartet. Beides verschwindet mit dem nächsten eigenen Zug oder mit dem Kreuz; geschlossen kommt auch der zweite Satz nicht mehr. Der Live-Coach bleibt an.
 - Reaktion: Nimmt der Spieler zurück und spielt gut, bestätigt der Coach den Zug mit Grund. Ein anderer guter Zug gilt als gut, nicht als zweite Wahl. Ein neuer Fehler ist eine neue Meldung (C7).
 - Abrundung nach dem Gegenzug: warum der Gegner nicht zurückgeschlagen hat, ob die Gefahr noch besteht, wenn der Spieler dabei geblieben ist, oder was jetzt zählt, ohne den Zug zu verraten. Hat der Coach nichts Belegbares, schweigt er.
 - Ein Tipp dazwischen beendet das Gespräch.
