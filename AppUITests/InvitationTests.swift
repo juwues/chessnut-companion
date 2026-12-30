@@ -56,7 +56,8 @@ final class InvitationTests: UITestCase {
         sleep(1)
         shoot("185-hell-einladung-partie")
         XCTAssertLessThan(banner.frame.maxY, app.descendants(matching: .any)["feld-a8"].frame.minY)
-        banner.tap()
+        // Länger, als die Einladung sonst steht: Unter dem Finger bleibt sie.
+        banner.press(forDuration: 7)
         XCTAssertTrue(app.navigationBars["Online"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("186-hell-einladung-angetippt")

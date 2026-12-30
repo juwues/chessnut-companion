@@ -134,7 +134,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Eine Überschrift sagt etwas Neues | Erst geht der alte Text, dann kommt der neue (`.swaps(with:)`), auch wenn sich ringsum gerade alles verschiebt |
 | Anderer Zug in der Analyse | Der gespielte Zug blendet aus, dann schiebt sich die Karte von unten auf seinen Platz und geht denselben Weg zurück. Mit „Bewegung reduzieren“ blendet sie nur |
 | Hinweis am unteren Rand | Kommt von unten und geht dorthin zurück, der Inhalt darunter bewegt sich nicht. Folgt gleich der nächste, wechselt nur der Text |
-| Einladung am oberen Rand | Kommt von oben, folgt dem Finger und geht dorthin zurück, der Inhalt darunter bewegt sich nicht. Folgt gleich die nächste, geht erst die alte |
+| Einladung am oberen Rand | Kommt von oben, folgt dem Finger und geht dorthin zurück, der Inhalt darunter bewegt sich nicht. Solange der Finger darauf liegt, bleibt sie. Beim Antippen ist sie weg, bevor die Seite wechselt. Folgt gleich die nächste, geht erst die alte |
 | Neue Nachricht | blendet ein, die Karte oder Blase macht ihr Platz. Rutschte sonst in der Partie das Brett aus dem Bild, gehen im selben Zug die älteren |
 
 ## Bildschirme

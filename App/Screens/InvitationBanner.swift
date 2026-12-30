@@ -18,6 +18,7 @@ private struct InvitationBanner: ViewModifier {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var shown: LichessChallenge?
     @State private var pull: CGFloat = 0
+    @GestureState private var isTouched = false
 
     /// Im Querformat steht die große Uhr, die man nicht verdeckt.
     private var due: LichessChallenge? { isCovered || verticalSizeClass == .compact ? nil : model.invitation }
@@ -33,13 +34,18 @@ private struct InvitationBanner: ViewModifier {
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isButton)
                             .accessibilityHint("Öffnet die Einladung")
-                            .accessibilityAction { model.showInvitations() }
+                            .accessibilityAction { open() }
                             .accessibilityAction(named: "Ausblenden") { close(shown) }
                             .accessibilityAction(.escape) { close(shown) }
-                            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                            // Ganz aus dem Bild, `move` hielte schon unter der Uhrzeit an. Ohne Überblenden, sonst scheint die Kopfleiste durch.
+                            .transition(reduceMotion ? .opacity : .offset(y: -200))
                     }
                 }
                 .animation(.page, value: shown?.id)
+            }
+            .onChange(of: isTouched) {
+                // Losgelassen, ohne zu schließen, auch wenn iOS die Berührung abbricht: zurück an den Platz.
+                if !isTouched, shown?.id == due?.id { withAnimation(.page) { pull = 0 } }
             }
             .task(id: due?.id) {
                 if shown != nil, shown?.id != due?.id {
@@ -59,6 +65,10 @@ private struct InvitationBanner: ViewModifier {
                 AccessibilityNotification.Announcement(message).post()
                 // Mit VoiceOver dauert der Weg dorthin länger.
                 guard (try? await Task.sleep(for: model.invitationLimit * (UIAccessibility.isVoiceOverRunning ? 3 : 1))) != nil else { return }
+                // Unter dem Finger geht sie nicht weg.
+                while isTouched {
+                    guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+                }
                 close(due)
             }
     }
@@ -67,12 +77,24 @@ private struct InvitationBanner: ViewModifier {
     /// Tippen und Wischen in einer Geste: Neben `onTapGesture` zählte ein kurzer Wisch als Tippen und öffnete, was man loswerden wollte.
     private func touch(_ challenge: LichessChallenge) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($isTouched) { _, touched, _ in touched = true }
             .onChanged { pull = min(0, $0.translation.height) }
             .onEnded { drag in
                 let way = drag.translation
-                if hypot(way.width, way.height) < 10 { return model.showInvitations() }
-                if way.height < 0, drag.predictedEndTranslation.height < -24 { close(challenge) } else { withAnimation(.page) { pull = 0 } }
+                if hypot(way.width, way.height) < 10 { return open() }
+                if way.height < 0, drag.predictedEndTranslation.height < -24 { close(challenge) }
             }
+    }
+
+    /// Erst weg, dann die neue Seite: Der Seitenwechsel nähme den Banner sonst mit, auf beiden Seiten zugleich.
+    private func open() {
+        var cut = Transaction()
+        cut.disablesAnimations = true
+        withTransaction(cut) { shown = nil }
+        Task {
+            try? await Task.sleep(for: .milliseconds(40))
+            model.showInvitations()
+        }
     }
 
     private func close(_ challenge: LichessChallenge) { model.lobby?.markAnnounced(challenge) }
