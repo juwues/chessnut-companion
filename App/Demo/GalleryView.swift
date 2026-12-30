@@ -1,5 +1,6 @@
 #if DEBUG
 import ChessDomain
+import PlaySession
 import SwiftUI
 
 /// Alle gemeinsamen Komponenten auf einen Blick, für Screenshots und Kontrastprüfung.
@@ -91,6 +92,9 @@ struct GalleryView: View {
                 }
                 EmptyNotice("Spiel eine Partie, danach sehen wir sie uns gemeinsam an.") { Button("Hauptaktion") {}.buttonStyle(.primary) }
                 NoticeLabel(notice: .liveCoach(true)).frame(maxWidth: .infinity)
+                if let game = ChessGame(fen: "4r1k1/8/8/8/8/8/4N3/4K3 w - - 0 1"), let from = Square("e2"), let refusal = MoveRefusal(from: from, to: nil, in: game) {
+                    NoticeLabel(notice: .refusal(refusal)).frame(maxWidth: .infinity)
+                }
                 ResolutionBubble(advice: "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann.")
                 VStack(alignment: .leading, spacing: 14) {
                     FeatureRow("Fähigkeit mit LED", "Ein Satz dazu, der auch über zwei Zeilen gehen darf.") { FieldMark() }

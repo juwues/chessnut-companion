@@ -83,6 +83,8 @@ public enum BoardSyncStatus: Hashable, Sendable {
     case executeOpponentMove(ChessMove)
     /// Felder, die nicht zur Partie passen.
     case mismatch([Square])
+    /// Jemand hat auf dem Brett einen Zug versucht, der nicht erlaubt ist. `squares` sind die Felder, die deshalb nicht passen.
+    case forbiddenMove(ChessMove, squares: [Square])
     /// Beim Berichtigen ist eine Figur in der Hand. `on` ist ihr Feld, `nil`, wenn sie nicht gebraucht wird.
     case placing(Piece, from: Square, on: Square?)
 }

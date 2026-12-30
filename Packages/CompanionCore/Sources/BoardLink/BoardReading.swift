@@ -92,6 +92,29 @@ struct BoardReading {
         return wrongSquares.filter { standIns.accepts(piece, on: $0, of: game.placement) }.min { effort($0) < effort($1) }
     }
 
+    /// Ein Zugversuch, den die Regeln nicht erlauben: Genau eine Figur steht woanders, bei der Rochade König und Turm.
+    /// `player` ist die Seite, die hier zieht, `nil`, wenn es beide tun. Figuren der anderen Seite sind nur verrutscht.
+    func forbiddenMove(by player: Side?) -> ChessMove? {
+        let wrong = wrongSquares, current = game.placement
+        guard wrong.count == 2 || wrong.count == 4, let from = wrong.first(where: { square in
+            board[square] == nil && current[square].map { wrong.count == 2 || $0.kind == .king } ?? false
+        }), let piece = current[from], player == nil || player == piece.side else { return nil }
+        let isAttempt = { (to: Square) -> Bool in
+            guard let placed = board[to], to != from else { return false }
+            if wrong.count == 4 {
+                guard let path = CastlingPath(ChessMove(from: from, to: to)), path.squares == Set(wrong), current[path.rook] == Piece(piece.side, .rook) else { return false }
+                return placed == piece && board[path.rook] == nil && board[path.rookTarget] == Piece(piece.side, .rook)
+            }
+            // Auch ein Umwandlungsbauer kann gefesselt sein.
+            let isPromoted = piece.kind == .pawn && [0, 7].contains(to.rank) && placed.side == piece.side && PieceKind.promotions.contains(placed.kind)
+            return isPromoted || standIns.accepts(placed, on: from, of: current)
+        }
+        return wrong.first(where: isAttempt).map { ChessMove(from: from, to: $0) }.flatMap { game.objection(to: $0) == nil ? nil : $0 }
+    }
+
+    /// Stehen Figuren falsch? Fehlen nur welche, sind sie wohl gerade in der Hand.
+    var isDisordered: Bool { wrongSquares.contains { board[$0] != nil } }
+
     /// `hasMatched`: Das Brett hat die Partie schon gezeigt, fehlende Figuren sind also in der Hand.
     /// `isShared`: Beide Seiten ziehen an diesem Brett, die Antwort kann schon mit dem Zug zusammen kommen.
     func finding(hasMatched: Bool, isShared: Bool) -> Finding? {
