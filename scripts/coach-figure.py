@@ -2,7 +2,7 @@
 """Rendert Jess, den Coach, als bewegte 3D-Figur für `CoachFigure`.
 
 Aufruf: pip install bpy numpy pillow pillow-heif scikit-image && scripts/coach-figure.py
-Rund 10 Minuten auf vier Kernen. Mit `--preview bild.png` entstehen nur die Mienen und das Blinzeln nebeneinander, zum Ansehen,
+Rund 15 Minuten auf vier Kernen. Mit `--preview bild.png` entstehen nur die Mienen und das Blinzeln nebeneinander, zum Ansehen,
 mit `--film concerned` nur dieser eine Film.
 
 Jede Miene ist eine Haltung (`Pose`) desselben Modells. Alle Filme beginnen beim selben Bild mit geschlossenen Augen: So führt der
@@ -357,8 +357,8 @@ class Studio:
         self.plate(lambda u, v: eye(u, v, pose), 0.15, 0.03 - 0.008 * shut, 1.5 * (1 - shut), 0.02 - 0.008 * shut, self.black,
                    [side @ self.eyes for side in both])
         x, y = 0.022 + pose.gaze_x, 0.018 + pose.gaze_y
-        # Unter dem Lid ist kein Lichtpunkt.
-        size = min(lids(x, pose)[0] - y - 0.006, 0.021)
+        # Unter dem Lid ist kein Lichtpunkt, auf dem Bogen des geschlossenen Auges auch nicht.
+        size = min(lids(x, pose)[0] - y - 0.006, 0.06 * (1 - shut), 0.021)
         if size > 0.002:
             for side in both:
                 self.ball(side @ self.eyes @ Matrix.Translation((x, y, 0.026)) @ Matrix.Diagonal((size, size, 0.008, 1)), self.white)
