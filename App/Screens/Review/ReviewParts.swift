@@ -78,6 +78,8 @@ struct ReviewBoard: View {
     var legalMoves: (Square) -> [ChessMove] = { _ in [] }
     /// Gesetzt, wenn auf dem Brett gezogen werden darf.
     var onMove: ((ChessMove) -> Void)?
+    /// Hier steht dann, warum ein Zug nicht geht.
+    var notice: Binding<Notice?> = .constant(nil)
 
     @State private var shown: BoardScene.Stand?
     /// Pfeile erscheinen erst, wenn der Zug steht. Auch gezogen wird erst dann.
@@ -95,6 +97,7 @@ struct ReviewBoard: View {
         BoardView(placement: session.position(at: now.ply, now.showing).placement, bottom: session.side, lastMove: session.move(to: now),
                   lit: lit, annotation: isReady ? scene.annotation : .none,
                   legalMoves: { isReady ? legalMoves($0) : [] }, onMove: input,
+                  onRefused: { if isReady { explain($0, $1, in: session.position(at: now.ply, now.showing)) } },
                   onSettled: { if shown == target { isSettled = true } })
             .task(id: target) { await play(to: target) }
             .promotionSheet($promotions, choose: make)
@@ -110,7 +113,12 @@ struct ReviewBoard: View {
         if options.count > 1 { promotions = options } else if let move = options.first { make(move) }
     }
 
+    private func explain(_ from: Square, _ to: Square?, in game: ChessGame) {
+        if onMove != nil, let refusal = MoveRefusal(from: from, to: to, in: game) { notice.wrappedValue = .refusal(refusal) }
+    }
+
     private func make(_ move: ChessMove) {
+        notice.wrappedValue = nil
         var position = session.position(at: target.ply, target.showing)
         if let played = try? position.play(move) { model.sounds.play(SoundCue(played)) }
         // Sofort, sonst spränge eine gezogene Figur erst zurück.
