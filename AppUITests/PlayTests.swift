@@ -162,15 +162,40 @@ final class PlayTests: UITestCase {
         XCTAssertTrue(remark.exists, "Sie bleibt bis zum nächsten eigenen Zug")
         XCTAssertLessThanOrEqual(remark.frame.maxY, button(app, "Tipp").frame.minY)
         shoot("24c-live-coach-bemerkung-danach")
-        // Gelesen und geschlossen: Das Brett bekommt den Platz zurück, die Partie bleibt, wo sie ist.
-        let narrow = corner.frame.width
+        play(app, "b1", "c3", "weißer Springer")
+        XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
+    }
+
+    /// Mit größerer Schrift passt die Bemerkung nicht mehr neben das große Brett. Gelesen und geschlossen bekommt es den Platz zurück, die Partie bleibt, wo sie ist.
+    func testCloseRemark() throws {
+        let app = launch("-hell", "-partie", "e2e4,d7d5", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL")
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        let corner = app.descendants(matching: .any)["feld-a8"]
+        let wide = corner.frame.width
+        tapSquare(app, "d1")
+        tapSquare(app, "g4")
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        nudge.tap()
+        button(app, "Zug zurücknehmen").tap()
+        waitForPiece(app, "d1", "weiße Dame")
+        tapSquare(app, "e4")
+        tapSquare(app, "d5")
+        let remark = app.descendants(matching: .any)["coach-bemerkung-1"]
+        XCTAssertTrue(remark.waitForExistence(timeout: 30))
+        waitForStatus(app, "Dein Zug")
+        // Der zweite Satz zum Gegenzug.
+        XCTAssertTrue(app.descendants(matching: .any)["coach-bemerkung-2"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("24d-hell-bemerkung-grosse-schrift")
+        XCTAssertLessThan(corner.frame.width, wide)
         button(app, "Hinweis schließen").tap()
         XCTAssertTrue(remark.waitForNonExistence(timeout: 5))
         sleep(1)
-        XCTAssertGreaterThan(corner.frame.width, narrow)
+        shoot("24e-hell-bemerkung-geschlossen")
+        XCTAssertEqual(corner.frame.width, wide, accuracy: 0.5)
         waitForStatus(app, "Dein Zug", timeout: 2)
-        shoot("24d-live-coach-bemerkung-geschlossen")
-        play(app, "b1", "c3", "weißer Springer")
     }
 
     /// Der beste Zug sieht nach Figurenverlust aus: Der Springer schlägt auf e5, wo ihn der Bauer nehmen kann. Nach dem Tipp darf man daran zweifeln.
