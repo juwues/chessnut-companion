@@ -84,7 +84,7 @@ struct ImportSources: View {
     var body: some View {
         Button("Vom Bluetooth-Schachbrett", image: .physicalBoard) { model.showImport() }
         ForEach(ChessPlatform.allCases) { platform in
-            Button("Von \(platform.title)", systemImage: platform.symbol) { model.showGames(from: platform) }
+            Button("Von \(platform.title)", image: platform.icon) { model.showGames(from: platform) }
         }
     }
 }

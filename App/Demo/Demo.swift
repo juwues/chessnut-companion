@@ -121,6 +121,7 @@ struct Demo {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
         }
         model.seed(running + (showsIntro ? [] : hasHistory ? Self.history : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
+        model.library.source = Self.download
         model.undoLimit = .seconds(20)
         model.noticeLimit = .seconds(12)
         if hasNoBoard { model.boardSearchLimit = .seconds(6) }
@@ -163,6 +164,26 @@ struct Demo {
         }
         if Self.showsClock, let game = model.currentGame { model.resume(game) }
         return model
+    }
+
+    /// Lädt nichts. Das mittlere Modell ist nach acht Sekunden da, das große bleibt unterwegs stehen, damit man es in Ruhe abbrechen kann.
+    private static func download(_ model: MaiaModel) -> AsyncThrowingStream<Double, any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    try await Task.sleep(for: .seconds(2))
+                    for step in 1...(model == .medium ? 60 : 38) {
+                        continuation.yield(Double(step) / 60)
+                        try await Task.sleep(for: .seconds(0.1))
+                    }
+                    if model != .medium { try await Task.sleep(for: .seconds(3600)) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 
     /// Morphy gegen Herzog Karl und Graf Isouard, Paris 1858. Der Nutzer spielt hier Schwarz.

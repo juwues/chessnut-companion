@@ -36,9 +36,12 @@ final class ModelLibrary {
     let store: EngineAssetStore
     private(set) var states: [MaiaModel: State] = [:]
     @ObservationIgnored private var downloads: [MaiaModel: Task<Void, Never>] = [:]
+    /// In Tests kommt der Fortschritt von einer Attrappe.
+    @ObservationIgnored var source: @MainActor (MaiaModel) -> AsyncThrowingStream<Double, any Error>
 
     init(store: EngineAssetStore) {
         self.store = store
+        source = { store.download(EngineAssets.maia($0)) }
         for model in MaiaModel.allCases {
             states[model] = store.url(for: EngineAssets.maia(model)) == nil ? .missing : .ready
         }
@@ -55,7 +58,7 @@ final class ModelLibrary {
         states[model] = .loading(0)
         downloads[model] = Task {
             do {
-                for try await progress in store.download(EngineAssets.maia(model)) { states[model] = .loading(progress) }
+                for try await progress in source(model) { states[model] = .loading(progress) }
                 states[model] = Task.isCancelled ? .missing : .ready
             } catch {
                 states[model] = Task.isCancelled ? .missing : .failed
