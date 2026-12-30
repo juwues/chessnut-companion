@@ -480,7 +480,6 @@ struct ModelRow: View {
     var item: MaiaModel
 
     @Environment(AppModel.self) private var model
-
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var state: ModelLibrary.State { model.library.state(item) }
