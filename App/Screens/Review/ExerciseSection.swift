@@ -19,8 +19,8 @@ struct ExerciseSection: View {
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("brettanweisung")
-                    // Die Überschrift darüber rückt gerade erst weg, sonst stünden beide kurz durchscheinend übereinander.
-                    .transition(.rearranged)
+                    // Kommt, wenn die Überschrift darüber Platz gemacht hat, und weicht sofort, wenn sie zurückkehrt. Sonst stünden beide kurz übereinander.
+                    .transition(.asymmetric(insertion: .rearranged, removal: .identity))
             }
             CoachBubble(mood: mood, former: former) {
                 // Übereinander, sonst schöbe der alte Satz den neuen beim Überblenden nach unten.
