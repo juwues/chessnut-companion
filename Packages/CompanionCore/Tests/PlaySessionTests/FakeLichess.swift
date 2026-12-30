@@ -89,8 +89,8 @@ final class FakeLichess: HTTPClient, HTTPLineClient {
         #"{"type":"gameStart","game":\#(start(id, color: color, source: source, speed: speed, board: board))}"#
     }
 
-    static func challenge(_ id: String, from name: String = "Anna", speed: String = "rapid", variant: String = "standard") -> String {
-        #"{"type":"challenge","challenge":{"id":"\#(id)","url":"https://lichess.org/\#(id)","status":"created","challenger":{"id":"\#(name.lowercased())","name":"\#(name)","title":null,"rating":1520,"online":true},"destUser":{"id":"ich","name":"Ich","rating":1400},"variant":{"key":"\#(variant)","name":"Standard","short":"Std"},"rated":false,"speed":"\#(speed)","timeControl":{"type":"clock","limit":600,"increment":5,"show":"10+5"},"color":"random","finalColor":"white","perf":{"icon":"","name":"Rapid"}},"compat":{"bot":false,"board":true}}"#
+    static func challenge(_ id: String, from name: String = "Anna", speed: String = "rapid", variant: String = "standard", rematchOf: String? = nil) -> String {
+        #"{"type":"challenge","challenge":{"id":"\#(id)","url":"https://lichess.org/\#(id)","status":"created","challenger":{"id":"\#(name.lowercased())","name":"\#(name)","title":null,"rating":1520,"online":true},"destUser":{"id":"ich","name":"Ich","rating":1400},"variant":{"key":"\#(variant)","name":"Standard","short":"Std"},"rated":false,"speed":"\#(speed)","timeControl":{"type":"clock","limit":600,"increment":5,"show":"10+5"},"color":"random","finalColor":"white","perf":{"icon":"","name":"Rapid"}\#(rematchOf.map { #","rematchOf":"\#($0)""# } ?? "")},"compat":{"bot":false,"board":true}}"#
     }
 
     /// Beendete Partie aus der Liste eines Kontos. `day`: Tage seit 1970.

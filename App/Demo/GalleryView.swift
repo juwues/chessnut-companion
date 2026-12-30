@@ -75,6 +75,7 @@ struct GalleryView: View {
                 }
                 EmptyNotice("Spiel eine Partie, danach sehen wir sie uns gemeinsam an.") { Button("Hauptaktion") {}.buttonStyle(.primary) }
                 NoticeLabel(notice: .liveCoach(true)).frame(maxWidth: .infinity)
+                InvitationLabel(name: "anna_b", title: "anna_b fordert dich heraus", detail: "15 Min. + 10 Sek., ungewertet")
                 ResolutionBubble(advice: "Schau vor jedem Zug kurz nach, welche Schachs dein Gegner geben kann.")
                 VStack(alignment: .leading, spacing: 14) {
                     FeatureRow("Fähigkeit mit LED", "Ein Satz dazu, der auch über zwei Zeilen gehen darf.") { FieldMark() }

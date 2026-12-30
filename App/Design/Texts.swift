@@ -3,6 +3,7 @@ import ChessDomain
 import Coach
 import EngineKit
 import Foundation
+import LichessKit
 import PlaySession
 
 extension Side {
@@ -334,6 +335,16 @@ extension OnlineLobby.Notice {
         case "casual": "Eine ungewertete Partie wäre lieber."
         default: nil
         }
+    }
+}
+
+extension LichessChallenge {
+    var name: String { challenger?.name ?? "Gast" }
+    var title: String { rematchOf == nil ? "\(name) fordert dich heraus" : "\(name) möchte eine Revanche" }
+
+    var detail: String {
+        let control = TimeControl(minutes: (clockLimit ?? 0) / 60, increment: clockIncrement)
+        return "\(Optional(control).title), \(isRated ? "gewertet" : "ungewertet")"
     }
 }
 
