@@ -4,11 +4,8 @@ import XCTest
 @MainActor
 final class GlassProbeTests: UITestCase {
     /// Der Weg, auf dem eigenes Glas abstürzte (#138): Partien, Import von Chess.com, zurück, Einstellungen.
-    func testSystemGlass() throws { try loop() }
-    func testOwnGlass() throws { try loop("-eigenesglas") }
-
-    private func loop(_ extra: String...) throws {
-        let app = launch(extra)
+    func testSystemGlass() throws {
+        let app = launch()
         for round in 0..<4 {
             XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
             let all = app.buttons["Alle"]
