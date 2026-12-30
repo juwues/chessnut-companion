@@ -79,8 +79,8 @@ struct FilterMenu: View {
 struct MoveList: View {
     var session: ReviewSession
     var filter: MoveFilter
-    /// Gezeigte Stellung, `nil` neben der Partie.
-    var ply: Int?
+    /// Gezeigte Stellung.
+    var ply: Int
     var select: (Int) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -100,7 +100,7 @@ struct MoveList: View {
                 .padding(16)
             }
             // Wer die Liste öffnet, will sehen, wo er steht.
-            .onAppear { if let ply, ply > 0 { reader.scrollTo(session.game.moves[ply - 1].number, anchor: .center) } }
+            .onAppear { if ply > 0 { reader.scrollTo(session.game.moves[ply - 1].number, anchor: .center) } }
         }
     }
 
