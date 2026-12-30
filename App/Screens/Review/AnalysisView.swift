@@ -18,6 +18,7 @@ struct AnalysisView: View {
     @State private var panel: Panel?
     /// Die Fläche ist ganz aufgegangen.
     @State private var hasOpened = false
+    @State private var pull = Pull()
     /// Wie weit die Seite gerollt ist, und wie weit sie es war, bevor sich eine Fläche öffnete. Nur bei großer Schrift nicht 0.
     @State private var scrolled: CGFloat = 0
     @State private var scrolledBefore: CGFloat = 0
@@ -62,13 +63,17 @@ struct AnalysisView: View {
             // Das Brett darüber bleibt frei und bedienbar: Dort sieht man, was man in der Liste antippt.
             .scrollDisabled(panel != nil)
             .overlay(alignment: .top) {
-                if let panel {
-                    covering(panel)
-                        .frame(height: max(0, proxy.size.height - side - 8))
-                        .padding(.top, side + 8)
-                        .id(panel)
-                        .transition(entrance(of: panel, page: CGRect(x: 0, y: side + 8, width: proxy.size.width, height: proxy.size.height - side - 8), bottom: proxy.safeAreaInsets.bottom))
+                ZStack(alignment: .top) {
+                    if let panel {
+                        covering(panel)
+                            .frame(height: max(0, proxy.size.height - side - 8))
+                            .padding(.top, side + 8)
+                            .id(panel)
+                            .transition(entrance(of: panel, page: CGRect(x: 0, y: side + 8, width: proxy.size.width, height: proxy.size.height - side - 8), bottom: proxy.safeAreaInsets.bottom))
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .modifier(Pulled(pull: pull))
             }
         }
         .coordinateSpace(.analysisPage)
@@ -361,7 +366,10 @@ struct AnalysisView: View {
             }
         }
         hasOpened = false
-        withAnimation(reduceMotion ? .fade : .page) { self.panel = panel } completion: { hasOpened = self.panel != nil }
+        withAnimation(reduceMotion ? .fade : .page) {
+            self.panel = panel
+            pull.distance = 0
+        } completion: { hasOpened = self.panel != nil }
         // Alles außer dem Ausprobieren handelt von der Partie, also steht die auch auf dem Brett.
         if panel != .trial { explorer.returnToGame() }
     }
@@ -379,11 +387,11 @@ struct AnalysisView: View {
     @ViewBuilder private func covering(_ panel: Panel) -> some View {
         switch panel {
         case .moves:
-            UnderBoard(title: filter.kind.title, close: { open(nil) }) {
+            UnderBoard(title: filter.kind.title, pull: pull, close: { open(nil) }) {
                 MoveList(session: session, filter: filter, ply: session.ply, select: { session.tour.show(ply: $0) }).fades(at: .top)
             }
         case .coach:
-            UnderBoard(title: session.ply == 0 ? "Die ganze Partie" : MoveWording(session.game.moves[session.ply - 1]).text, close: { open(nil) }) {
+            UnderBoard(title: session.ply == 0 ? "Die ganze Partie" : MoveWording(session.game.moves[session.ply - 1]).text, pull: pull, close: { open(nil) }) {
                 MoveTalk(session: session, explorer: explorer, ply: session.ply).id(session.ply).fades(at: .top)
             }
         case .trial:
@@ -391,7 +399,7 @@ struct AnalysisView: View {
                 if let first = trial.moves.first {
                     let instead = trial.instead.map { "Gespielt: \(MoveWording($0).text)" } ?? "Nach dem Ende der Partie"
                     // Bei sehr großer Schrift rollt die zweite Zeile mit, sonst füllte der Kopf die halbe Karte.
-                    UnderBoard(title: MoveWording(first).text, subtitle: typeSize.isAccessibilitySize ? nil : instead, close: { open(nil) }) {
+                    UnderBoard(title: MoveWording(first).text, subtitle: typeSize.isAccessibilitySize ? nil : instead, pull: pull, close: { open(nil) }) {
                         TrialPanel(trial: trial, instead: instead, record: session.record, viewpoint: viewpoint, follow: { explorer.follow(to: $0) },
                                    resume: session.positionToContinue(from: shownStand) == nil ? nil : { isContinuing = true })
                     }
@@ -425,15 +433,33 @@ private struct Lasting<Value: Equatable, Content: View>: View {
     }
 }
 
+/// Wie weit der Finger die Fläche gerade heruntergezogen hat. Liegt außerhalb von ihr: Mit `@GestureState` in der Fläche selbst
+/// verschwand sie beim Loslassen auf einen Schlag, statt von dort aus hinauszugleiten.
+@MainActor @Observable private final class Pull {
+    var distance: CGFloat = 0
+}
+
+private struct Pulled: ViewModifier {
+    var pull: Pull
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: pull.distance)
+            // Nimmt iOS den Finger weg, etwa für einen Anruf, meldet die Geste kein Ende.
+            .onChange(of: phase) { pull.distance = 0 }
+    }
+}
+
 /// Fläche, die sich genau unter das Brett legt. Schließen mit dem X oder nach unten ziehen.
 private struct UnderBoard<Content: View>: View {
     var title: String
     var subtitle: String?
+    var pull: Pull
     var close: () -> Void
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @GestureState(resetTransaction: Transaction(animation: .page)) private var pull: CGFloat = 0
 
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
@@ -458,13 +484,16 @@ private struct UnderBoard<Content: View>: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
-            .gesture(DragGesture().updating($pull) { value, pull, _ in pull = max(0, value.translation.height) }
-                .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } })
+            // Global, denn in ihren eigenen Koordinaten wandert die Fläche mit und bliebe hinter dem Finger zurück.
+            .gesture(DragGesture(coordinateSpace: .global)
+                .onChanged { if !reduceMotion { pull.distance = max(0, $0.translation.height) } }
+                .onEnded {
+                    if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } else { withAnimation(.page) { pull.distance = 0 } }
+                })
             content
         }
         // Mit festem Maß bis unter den Bildschirmrand. Beim Aufgehen ist die Fläche kleiner, dort wüsste iOS von keinem Rand.
         .background { shape.fill(Color.ground).overlay { shape.stroke(Color.hairline, lineWidth: 1) }.padding(.horizontal, -1).padding(.bottom, -80) }
-        .offset(y: reduceMotion ? 0 : pull)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, close)
     }

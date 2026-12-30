@@ -612,8 +612,11 @@ final class ReviewTests: UITestCase {
         burst("45d-uebergang")
         sleep(2)
         shoot("45e-hell-analyse-anderer-zug")
-        app.buttons["Schließen"].tap()
-        burst("45f-uebergang")
+        // Auch heruntergezogen kehrt die Karte in ihre Kachel zurück.
+        let close = app.buttons["Schließen"]
+        let head = close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 120, dy: 0))
+        head.press(forDuration: 0.05, thenDragTo: head.withOffset(CGVector(dx: 0, dy: 160)))
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         sleep(1)
         app.buttons["Züge"].tap()
         sleep(1)
