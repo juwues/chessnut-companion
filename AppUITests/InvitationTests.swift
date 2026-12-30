@@ -37,6 +37,7 @@ final class InvitationTests: UITestCase {
         XCTAssertTrue(app.navigationBars["Online"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["paul_c4 möchte eine Revanche"].waitForExistence(timeout: 5))
         XCTAssertTrue(rematch.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(button(app, "Weiterspielen").exists, "Die Partie davor ist vorbei")
         sleep(1)
         shoot("184-revanche-annehmen")
     }

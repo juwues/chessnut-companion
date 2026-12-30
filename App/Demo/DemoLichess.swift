@@ -178,6 +178,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
             let more = winner.map { #","winner":"\#($0(state).rawValue)""# } ?? ""
             state.stream?.yield(Self.line(state, status: status, more: more))
             state.stream?.finish()
+            state.events?.yield(#"{"type":"gameFinish","game":{"gameId":"\#(Self.gameID)"}}"#)
         }
         guard invitesAfter != nil else { return }
         Task {

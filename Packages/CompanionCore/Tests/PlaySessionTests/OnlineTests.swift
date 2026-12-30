@@ -469,6 +469,11 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         #expect(hall.started.isEmpty)
         hall.lobby.joinRunning()
         #expect(hall.started.map(\.game.id) == ["g1"])
+        // Meldet Lichess den Beginn noch einmal, gilt er nur bis zum Ende der Partie.
+        hall.event(FakeLichess.event(start: "g1"))
+        await eventually("läuft noch") { hall.lobby.running?.id == "g1" }
+        hall.event(#"{"type":"gameFinish","game":{"gameId":"g1"}}"#)
+        await eventually("vorbei") { hall.lobby.running == nil }
         hall.lobby.close()
     }
 
