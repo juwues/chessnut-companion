@@ -35,6 +35,11 @@ struct GalleryView: View {
                         CoachParagraphs("Besser wäre es gewesen, mit dem Läufer den Bauern auf b7 zu schlagen.\n\nDamit hättest du den Turm auf a8 angegriffen. Kurz darauf hättest du ihn gewonnen.")
                     }
                     MoveSwitch {}
+                    VStack(alignment: .trailing, spacing: 8) {
+                        SuggestionPill(text: "Und was wäre besser?") {}
+                        SuggestionPill(text: "Wie ginge es dann weiter?", isLocked: true) {}
+                    }
+                    .onUserSide()
                     CoachBubble(mood: .thinking, isTyping: true) { TypingIndicator() }
                 }
                 ForEach(Self.moves, id: \.self) { MoveLabel($0, detail: "Zug 14") }

@@ -29,6 +29,7 @@ Trenne das Brett vorher von der Chessnut-App, es nimmt nur eine Verbindung an.
 - Kern testen (macOS oder Linux): `swift test --package-path Packages/CompanionCore`
 - Engines testen (macOS): `scripts/fetch-engines.sh`, dann `ENGINE_ASSETS=$PWD/Engines swift test --package-path Packages/EngineAdapters`
 - Kennung, Name, Version und Quellcode-Stand: `Config/App.xcconfig`, eigene Werte in `Config/Local.xcconfig`. Wer die App weitergibt, setzt `SOURCE_REVISION` auf den genauen Commit
+- Zusatzpaket: Ohne Eintrag in `Config/App.xcconfig` (`PACKAGE_ID`, `PACKAGE_FOR_TESTERS`) ist nichts gesperrt
 - Einladungscodes: Die Adresse der Funktion dahinter gehört in `Config/Local.xcconfig` (`COACH_HOST = …`, ohne `https://`). Ohne sie bietet die App nur den eigenen Claude-Schlüssel an
 - Simulator ohne Brett: Startargument `-demo` im Scheme einschalten und als Debug bauen
 
