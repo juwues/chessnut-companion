@@ -16,6 +16,8 @@ struct AnalysisView: View {
     @State private var explorer: MoveExplorer
     @State private var filter = MoveFilter()
     @State private var panel: Panel?
+    /// Die Fläche ist ganz aufgegangen.
+    @State private var hasOpened = false
     /// Kachel, aus der ein ausprobierter Zug aufgegangen ist. `nil`: Er wurde auf dem Brett gezogen.
     @State private var origin: ChessMove?
     /// Lage der Kacheln auf der Seite.
@@ -72,7 +74,8 @@ struct AnalysisView: View {
         .screen()
         // Auf der Karte zu einem anderen Zug sitzt die Hauptaktion an derselben Stelle. Sonst liegt eine Fläche über den Knöpfen, und es gibt nichts freizuhalten.
         .notice($notice, lift: panel == nil || isTrying && !typeSize.isAccessibilitySize ? max(0, page - actionsTop) : 0)
-        .navigationTitle(isTrying ? "Was wäre, wenn?" : "Analyse")
+        // Solange die Knöpfe der Kopfleiste noch gehen, wäre für den längeren Titel kein Platz, und er stünde abgeschnitten da.
+        .navigationTitle(!isTrying ? "Analyse" : hasOpened ? "Was wäre, wenn?" : "")
         .navigationBarTitleDisplayMode(.inline)
         // Der Pfeil verließe die ganze Analyse, gemeint wäre aber der Weg zurück zur Partie.
         .navigationBarBackButtonHidden(isTrying)
@@ -345,11 +348,13 @@ struct AnalysisView: View {
     // MARK: - Unter dem Brett
 
     private func open(_ panel: Panel?) {
-        // Alles außer dem Ausprobieren handelt von der Partie, also steht die auch auf dem Brett.
-        if panel != .trial { explorer.returnToGame() }
         // Bei großer Schrift ist die Seite vielleicht gerollt. Die Fläche beginnt aber genau unter dem Brett.
         if panel != nil { withAnimation(reduceMotion ? nil : .page) { position.scrollTo(edge: .top) } }
-        withAnimation(reduceMotion ? .fade : .page) { self.panel = panel }
+        hasOpened = false
+        withAnimation(reduceMotion ? .fade : .page) { self.panel = panel } completion: { hasOpened = self.panel != nil }
+        // Alles außer dem Ausprobieren handelt von der Partie, also steht die auch auf dem Brett.
+        // Erst danach: Sonst wäre die Karte schon leer, bevor sie sich schließt, und verschwände einfach.
+        if panel != .trial { explorer.returnToGame() }
     }
 
     /// Ein angetippter Zug geht zur Karte auf und kehrt an seinen Platz zurück, wie eine App vom Home-Bildschirm. Alles andere kommt von unten.
@@ -366,17 +371,19 @@ struct AnalysisView: View {
         switch panel {
         case .moves:
             UnderBoard(title: filter.kind.title, close: { open(nil) }) {
-                MoveList(session: session, filter: filter, ply: session.ply, select: { session.tour.show(ply: $0) }).fadesAtTop()
+                MoveList(session: session, filter: filter, ply: session.ply, select: { session.tour.show(ply: $0) }).fades(at: .top)
             }
         case .coach:
             UnderBoard(title: session.ply == 0 ? "Die ganze Partie" : MoveWording(session.game.moves[session.ply - 1]).text, close: { open(nil) }) {
-                MoveTalk(session: session, explorer: explorer, ply: session.ply).id(session.ply).fadesAtTop()
+                MoveTalk(session: session, explorer: explorer, ply: session.ply).id(session.ply).fades(at: .top)
             }
         case .trial:
             // Werte statt `MoveExplorer`: Geht die Karte, ist der schon wieder bei der Partie, und sie zeigte dabei kurz etwas anderes.
             if let trial = explorer.trial, let first = trial.moves.first {
-                UnderBoard(title: MoveWording(first).text, subtitle: trial.instead.map { "Gespielt: \(MoveWording($0).text)" } ?? "Nach dem Ende der Partie", close: { open(nil) }) {
-                    TrialPanel(trial: trial, record: session.record, viewpoint: viewpoint, follow: { explorer.follow(to: $0) },
+                let instead = trial.instead.map { "Gespielt: \(MoveWording($0).text)" } ?? "Nach dem Ende der Partie"
+                // Bei sehr großer Schrift rollt die zweite Zeile mit, sonst füllte der Kopf die halbe Karte.
+                UnderBoard(title: MoveWording(first).text, subtitle: typeSize.isAccessibilitySize ? nil : instead, close: { open(nil) }) {
+                    TrialPanel(trial: trial, instead: instead, record: session.record, viewpoint: viewpoint, follow: { explorer.follow(to: $0) },
                                resume: session.positionToContinue(from: shownStand) == nil ? nil : { isContinuing = true })
                 }
             }
@@ -385,10 +392,12 @@ struct AnalysisView: View {
 }
 
 extension View {
-    /// Was rollt, läuft oben ein kurzes Stück weich aus. Liefe es hinter dem durch, was darüber steht, wäre das nicht zu lesen.
-    func fadesAtTop() -> some View {
-        overlay(alignment: .top) {
-            LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false)
+    /// Was rollt, läuft am Rand ein kurzes Stück weich aus. Liefe es hinter dem durch, was daneben steht, wäre das nicht zu lesen.
+    func fades(at edge: VerticalEdge) -> some View {
+        overlay(alignment: edge == .top ? .top : .bottom) {
+            LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
+                .frame(height: 16)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -430,7 +439,8 @@ private struct UnderBoard<Content: View>: View {
                 .onEnded { if $0.translation.height > 60 || $0.predictedEndTranslation.height > 200 { close() } })
             content
         }
-        .background { shape.fill(Color.ground).overlay { shape.stroke(Color.hairline, lineWidth: 1) }.padding(.horizontal, -1).ignoresSafeArea(edges: .bottom) }
+        // Mit festem Maß bis unter den Bildschirmrand. Beim Aufgehen ist die Fläche kleiner, dort wüsste iOS von keinem Rand.
+        .background { shape.fill(Color.ground).overlay { shape.stroke(Color.hairline, lineWidth: 1) }.padding(.horizontal, -1).padding(.bottom, -80) }
         .offset(y: reduceMotion ? 0 : pull)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, close)

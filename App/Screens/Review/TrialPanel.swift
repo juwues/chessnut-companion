@@ -5,6 +5,8 @@ import SwiftUI
 /// Ein ausprobierter Zug: ob er besser gewesen wäre und wie es weitergehen könnte. Welcher Zug es ist, steht im Kopf darüber.
 struct TrialPanel: View {
     var trial: MoveExplorer.Trial
+    /// Was in der Partie geschah. Steht sonst schon im Kopf.
+    var instead: String
     var record: GameRecord
     /// Zu zweit steht dabei, für wen etwas besser ist.
     var viewpoint: String?
@@ -20,6 +22,7 @@ struct TrialPanel: View {
                 if typeSize.isAccessibilitySize {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
+                            Text(instead).foregroundStyle(Color.inkMuted).padding(.horizontal, 16)
                             verdict
                             heading
                             moves
@@ -27,12 +30,12 @@ struct TrialPanel: View {
                         }
                         .padding(.vertical, 16)
                     }
-                    .fadesAtTop()
+                    .fades(at: .top)
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         verdict.padding(.top, 4)
                         heading.padding(.top, 12)
-                        ScrollView { moves.padding(.top, 8).padding(.bottom, 4) }.scrollBounceBehavior(.basedOnSize).fadesAtTop()
+                        ScrollView { moves.padding(.vertical, 8) }.scrollBounceBehavior(.basedOnSize).fades(at: .top).fades(at: .bottom)
                         button.padding(.top, 8)
                     }
                     .padding(.bottom, 4)
@@ -134,6 +137,8 @@ struct TrialPanel: View {
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
+            // Untereinander gehört der Name sichtbar zum Zug darüber, nicht zum nächsten.
+            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .marked(isShown)
         }
@@ -209,7 +214,12 @@ private struct Unfold<Tile: View>: ViewModifier, Animatable {
             .opacity(ramp(from: 0.3, to: 0.65))
             .background {
                 // Deckt, bis die Seite es selbst tut. Danach nicht mehr: Beim Herunterziehen bliebe sonst eine leere Fläche stehen.
-                window.fill(Color.surface).stroke(Color.hairline, lineWidth: 1).opacity(1 - ramp(from: 0.75, to: 1))
+                ZStack {
+                    window.fill(Color.surface)
+                    window.fill(Color.ground).opacity(ramp(from: 0, to: 0.3))
+                    window.stroke(Color.hairline, lineWidth: 1)
+                }
+                .opacity(1 - ramp(from: 0.75, to: 1))
             }
             .overlay(alignment: .topLeading) {
                 if progress < 0.3 {
