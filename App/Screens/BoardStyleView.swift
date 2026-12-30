@@ -24,7 +24,8 @@ struct BoardStyleView: View {
                 .animation(.fade, value: shown)
                 .frame(maxWidth: 420)
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, 8)
+                // Platz für den Schatten, sonst schneidet ihn die Zeile ab.
+                .padding(.bottom, 24)
                 .allowsHitTesting(false)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Vorschau, \(shown.title)")
@@ -47,7 +48,10 @@ struct BoardStyleView: View {
         // Bei sehr großer Schrift zwei je Reihe, sonst bräche „Mooreiche“ um.
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 12) {
             ForEach(BoardStyle.allCases, id: \.self) { style in
-                Button { choose(style) } label: { BoardStyleTile(style: style, isSelected: style == shown, isLocked: style.isInPackage && !model.package.isUnlocked) }
+                Button { choose(style) } label: { 
+                    let isLocked = style.isInPackage && !model.package.isUnlocked
+                    BoardStyleTile(style: style, isSelected: style == model.boardStyle, isPreview: isLocked && style == preview, isLocked: isLocked)
+                }
                     // Ohne eigenen Stil gälte ein Tipp der ganzen Zeile.
                     .buttonStyle(PressStyle())
             }
@@ -65,6 +69,8 @@ struct BoardStyleView: View {
 private struct BoardStyleTile: View {
     var style: BoardStyle
     var isSelected: Bool
+    /// Gerade groß zu sehen, ohne dass es gilt.
+    var isPreview: Bool
     var isLocked: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -83,7 +89,11 @@ private struct BoardStyleTile: View {
                 }
                 .environment(\.boardStyle, style)
                 .padding(5)
-                .overlay { if isSelected { RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Color.active, lineWidth: 3) } }
+                .overlay {
+                    if isSelected || isPreview {
+                        RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(isPreview ? Color.extra : .active, lineWidth: isPreview ? 2 : 3)
+                    }
+                }
                 .overlay(alignment: .bottomTrailing) { if isLocked { lock } }
                 .frame(maxWidth: 96)
             Text(style.title).font(.footnote).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
@@ -92,6 +102,7 @@ private struct BoardStyleTile: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isLocked ? "\(style.title), gesperrt" : style.title)
+        .accessibilityValue(isPreview ? "Vorschau" : "")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 

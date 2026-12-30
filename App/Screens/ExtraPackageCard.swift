@@ -90,15 +90,15 @@ private struct UnlockedPicture: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
             CoachFigure(size: isSmall ? 72 : 104, mood: .pleased)
-            VStack(alignment: .trailing, spacing: 8) {
+            VStack(alignment: .trailing, spacing: 6) {
                 ForEach(isSmall ? ["Was wäre besser?"] : ["Was wäre besser?", "Wenn er zurückschlägt?", "Und wie geht es weiter?"], id: \.self) { question in
                     Text(question)
                         .font(.subheadline)
                         .foregroundStyle(Color.action)
                         .padding(.horizontal, 14)
-                        .frame(height: 38)
-                        .background(Color.action.opacity(0.14), in: .rect(cornerRadius: 19, style: .continuous))
-                        .background(Color.ground, in: .rect(cornerRadius: 19, style: .continuous))
+                        .frame(height: 36)
+                        .background(Color.action.opacity(0.14), in: .rect(cornerRadius: 18, style: .continuous))
+                        .background(Color.ground, in: .rect(cornerRadius: 18, style: .continuous))
                 }
             }
             .fixedSize()

@@ -63,6 +63,7 @@ struct BoardView: View {
     /// Das Brett sieht hell und dunkel gleich aus, daher keine der anpassbaren Farben.
     private static let checkRed = Color(red: 0xD9 / 255, green: 0x63 / 255, blue: 0x4F / 255)
 
+    @Environment(\.boardStyle) private var style
     @State private var tracker = PieceTracker(.empty)
     @State private var selected: Square?
     @State private var drag: (id: Int, from: Square, location: CGPoint)?
@@ -131,7 +132,7 @@ struct BoardView: View {
             let cell = size.width / 8
             for square in Square.allCases {
                 let rect = self.rect(square, cell)
-                if square == selected { context.fill(Path(rect), with: .color(.white.opacity(0.45))) }
+                if square == selected { context.fill(Path(rect), with: .color(style.selection)) }
                 if square == checkedKing {
                     context.fill(Path(rect), with: .radialGradient(Gradient(colors: [Self.checkRed, Self.checkRed.opacity(0)]),
                                                                   center: rect.center, startRadius: cell * 0.1, endRadius: cell * 0.68))

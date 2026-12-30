@@ -163,8 +163,8 @@ def board(light, dark, seed, strength=1.0):
 def frame(bar, seed):
     """Vier Leisten auf Gehrung, die Maserung läuft mit der Leiste."""
     size = round(BOARD * (1 + 2 * RIM))
-    # Breiter als nötig: Kleine Bretter haben im Verhältnis mehr Rand.
-    width = round(BOARD * RIM * 2.6)
+    # Breiter als nötig: Kleine Bretter haben im Verhältnis mehr Rand, am meisten die Kacheln zur Wahl.
+    width = round(BOARD * RIM * 4)
     y, x = np.mgrid[0:size, 0:size]
     sides = np.stack([y, size - 1 - x, size - 1 - y, x])
     nearest = np.argmin(sides, 0)

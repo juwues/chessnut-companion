@@ -35,6 +35,9 @@ extension BoardStyle {
         }
     }
 
+    /// Aufgehellt sähe ein dunkles Feld aus Schiefer aus wie ein helles, auf dem grünen Brett fiele Grün nicht auf.
+    var selection: Color { self == .green ? .white.opacity(0.45) : .active.opacity(0.55) }
+
     /// Koordinaten im Rahmen.
     var label: Color {
         switch self {
