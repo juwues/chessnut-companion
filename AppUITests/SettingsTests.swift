@@ -60,16 +60,32 @@ final class SettingsTests: UITestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [loading], timeout: 30), .completed)
         app.buttons["Modell Mittel laden"].tap()
         shoot("12-modelle-fortschritt")
+        let place = cancel.frame
         let delete = app.buttons["Modell Mittel löschen"]
         XCTAssertTrue(delete.waitForExistence(timeout: 30))
         shoot("12-modelle-fertig")
-        // Darüber ist die Wahl des Modells dazugekommen.
-        reveal(cancel, in: app)
+        XCTAssertLessThan(abs(cancel.frame.midY - place.midY), 30, "Der Ring rückt nicht unter dem Finger weg")
         cancel.tap()
         XCTAssertTrue(large.waitForExistence(timeout: 5), "Nach dem Abbrechen lässt es sich neu laden")
         XCTAssertFalse(cancel.exists)
         delete.tap()
         XCTAssertTrue(app.buttons["Modell Mittel laden"].waitForExistence(timeout: 5))
+    }
+
+    /// Scheitert der Download, steht das da. Hell und mit sehr großer Schrift passt der Knopf unter den Text.
+    func testModelDownloadFails() throws {
+        let app = launch("-ohne-netz", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
+        app.buttons["Einstellungen"].tap()
+        openSettingsPage(app, "Computer-Gegner")
+        let load = app.buttons["Modell Mittel laden"]
+        reveal(load, in: app, swipes: 8, velocity: .slow)
+        load.tap()
+        XCTAssertTrue(app.buttons["Laden von Modell Mittel abbrechen"].waitForExistence(timeout: 5))
+        shoot("12-hell-modelle-laden")
+        XCTAssertTrue(app.buttons["Modell Mittel erneut laden"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["Laden hat nicht geklappt. Versuch es noch einmal."].exists)
+        shoot("12-hell-modelle-gescheitert")
     }
 
     /// Die Logos stehen wie jedes andere Symbol davor, und die App gibt sich nicht als Teil der Plattformen aus.
@@ -102,6 +118,10 @@ final class SettingsTests: UITestCase {
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(app.navigationBars["Lizenzen"].waitForExistence(timeout: 5))
         }
+        let marks = app.staticTexts["Marken"]
+        reveal(marks, in: app, swipes: 6)
+        XCTAssertTrue(marks.exists)
+        shoot("92-lizenzen-marken")
     }
 
     /// Mit Schlüssel zeigt die Coach-Seite nur die Verbindung und das Trennen, kein Modell zur Wahl.
