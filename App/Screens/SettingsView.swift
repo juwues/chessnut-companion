@@ -56,7 +56,7 @@ struct PlatformSettingsView: View {
 
     var body: some View {
         @Bindable var settings = model.settings
-        SettingsPage(title: "Schachplattformen") {
+        SettingsPage(title: "Online-Plattformen") {
             Section {
                 VStack(alignment: .leading, spacing: 16) {
                     if let name = model.lichess.name {

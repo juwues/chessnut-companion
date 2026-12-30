@@ -1,6 +1,6 @@
 import XCTest
 
-/// Profil: Name, Spielstärke, Vorsatz und der Weg zu den Schachplattformen.
+/// Profil: Name, Spielstärke, Vorsatz und der Weg zu den Online-Plattformen.
 @MainActor
 final class ProfileTests: UITestCase {
     /// Anfangs weiß die App nichts über den Spieler. Was er im Profil einträgt, gilt in der ganzen App.
@@ -68,13 +68,13 @@ final class ProfileTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("166-profil-mit-vorsatz")
-        let platforms = button(app, "Schachplattformen")
+        let platforms = button(app, "Online-Plattformen")
         reveal(platforms, in: app)
-        XCTAssertEqual(platforms.label, "Schachplattformen, Verbunden mit Lichess")
+        XCTAssertEqual(platforms.label, "Online-Plattformen, Verbunden mit Lichess")
         platforms.tap()
         XCTAssertTrue(app.buttons["Bei Lichess abmelden"].waitForExistence(timeout: 5))
         sleep(1)
-        shoot("167-schachplattformen")
+        shoot("167-online-plattformen")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Profil"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
