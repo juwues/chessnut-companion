@@ -92,6 +92,7 @@ struct GalleryView: View {
                 }
                 EmptyNotice("Spiel eine Partie, danach sehen wir sie uns gemeinsam an.") { Button("Hauptaktion") {}.buttonStyle(.primary) }
                 NoticeLabel(notice: .liveCoach(true)).frame(maxWidth: .infinity)
+                InvitationLabel(name: "anna_b", title: "anna_b fordert dich heraus", detail: "15 Min. + 10 Sek., ungewertet")
                 if let game = ChessGame(fen: "4r1k1/8/8/8/8/8/4N3/4K3 w - - 0 1"), let from = Square("e2"), let refusal = MoveRefusal(from: from, to: nil, in: game) {
                     NoticeLabel(notice: .refusal(refusal)).frame(maxWidth: .infinity)
                 }

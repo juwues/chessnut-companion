@@ -100,6 +100,7 @@ struct RootView: View {
                     .accessibilityHidden(isBehindWindow)
                 }
         }
+        .invitationBanner(isCovered: isBehindWindow)
         .pictureWindow(isPresented: $model.isShowingIntro, fillsScreen: true) { IntroView() }
         .pictureWindow(isPresented: Binding { model.explainer != nil } set: { if !$0 { model.explainer = nil } }) {
             if let explainer = model.explainer { ExplainerCard(explainer: explainer) }

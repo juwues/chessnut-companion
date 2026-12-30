@@ -1,5 +1,6 @@
 import BoardLink
 import ChessDomain
+import LichessKit
 import PlaySession
 import SwiftUI
 
@@ -26,6 +27,10 @@ struct HomeView: View {
                                 subtitle: "Computer-Gegner") { model.path.append(.newGame(.computer)) }
                         NewGameButtons(kinds: [.twoPlayer, .online])
                     }
+                    // Erst wenn das Banner fort ist, sonst stünde es zweimal da.
+                    if let waiting = model.lobby?.waiting {
+                        Button("Einladung von \(waiting.name) ansehen") { model.showInvitations() }.buttonStyle(.quiet)
+                    }
                 }
                 if !model.games.isEmpty {
                     recentGames
@@ -41,6 +46,7 @@ struct HomeView: View {
             // Kommt oder geht mit dem Brett eine Zeile, rückt der Rest ruhig nach.
             .animation(.page, value: model.hub.state.isConnected)
             .animation(.page, value: model.hub.newGames > 0)
+            .animation(.page, value: model.lobby?.waiting?.id)
         }
         .deletionNotice()
         .screen()

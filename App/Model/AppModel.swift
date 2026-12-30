@@ -26,7 +26,7 @@ final class AppModel {
         willSet { if !path.isEmpty, newValue.count == path.count, newValue != path { PageSlide.run() } }
     }
     private(set) var session: GameSession?
-    /// Gesetzt, solange „Online“ offen ist.
+    /// Gesetzt, solange jemand angemeldet ist, der bei Lichess spielen darf.
     private(set) var lobby: OnlineLobby?
     var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
 
@@ -58,6 +58,7 @@ final class AppModel {
         didSet {
             guard isInForeground != oldValue else { return }
             companion.isInForeground = isInForeground
+            lobby?.setInBackground(!isInForeground)
             if isInForeground, isReviewDue { reviewInBackground() }
             // Beendet iOS die App im Hintergrund, wäre die Partie sonst wieder da.
             if !isInForeground { gameLibrary.emptyTrash() }
@@ -98,6 +99,8 @@ final class AppModel {
     var undoLimit = Duration.seconds(6)
     /// So lange steht ein `Notice`. Auch hier wartet die Demo länger.
     var noticeLimit = Duration.seconds(3)
+    /// So lange steht eine Einladung am oberen Rand, wie eine Mitteilung von iOS.
+    var invitationLimit = Duration.seconds(5)
     /// Nur die Demo wartet kürzer.
     var boardSearchLimit = Duration.seconds(30)
 
@@ -171,6 +174,7 @@ final class AppModel {
         // Still und ohne Ende: Schaltet jemand sein Brett später ein, ist es einfach da.
         if settings.remembersBoard { hub.connect() }
         lichess.retryUploads()
+        openLobby()
     }
 
     // MARK: - Brett
@@ -457,7 +461,12 @@ final class AppModel {
 
     // MARK: - Lichess
 
-    func signInToLichess() { Task { await lichess.signIn(show: loginWindow.show) } }
+    func signInToLichess() {
+        Task {
+            await lichess.signIn(show: loginWindow.show)
+            openLobby()
+        }
+    }
 
     // MARK: - Zwei iPhones
 
@@ -524,14 +533,16 @@ final class AppModel {
 
     // MARK: - Online
 
-    func openLobby() {
+    /// Hört ab jetzt auf Einladungen.
+    private func openLobby() {
         guard lobby == nil, lichess.canPlay, let client = lichess.client, let name = lichess.name else { return }
         let new = OnlineLobby(client: client, userName: name) { [weak self] in self?.startOnline($0, side: $1) }
+        new.onSignedOut = { [weak self] in self?.lichess.reject() }
         lobby = new
         new.open()
     }
 
-    func closeLobby() {
+    private func closeLobby() {
         lobby?.close()
         lobby = nil
     }
@@ -546,12 +557,23 @@ final class AppModel {
         settings.friendName = online.opponentName
         let control = record.clock?.control ?? settings.onlineTimeControl
         showOnline()
-        openLobby()
-        lobby?.challenge(online.opponentName, control, isRated: online.isRated, side: record.playerSide.opposite)
+        lobby?.rematch(of: online, control, side: record.playerSide.opposite)
     }
 
     private func showOnline() {
         path = [.newGame(.online)]
+    }
+
+    /// Einladung, die sich gerade zeigen lässt. Sonst wartet sie.
+    var invitation: LichessChallenge? {
+        // Am anderen Gerät wartet jemand auf deinen Zug. Annehmen ließe sich jetzt ohnehin nichts.
+        if path.last == .game, let session, session.remote != nil, !session.isEnded { return nil }
+        return lobby?.news
+    }
+
+    /// Dorthin, wo man sie annimmt. Eine laufende Partie bleibt auf der Startseite unter „Weiterspielen“.
+    func showInvitations() {
+        path = path.filter { $0 != .game } + [.newGame(.online)]
     }
 
     #if DEBUG
