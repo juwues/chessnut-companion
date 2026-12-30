@@ -194,7 +194,8 @@ private struct MainSurface<S: InsettableShape>: ViewModifier {
         let gradient = LinearGradient(colors: material.colors, startPoint: .top, endPoint: .bottom)
         let progress = isEnabled ? nil : waiting?.progress
         let filled = LeadingPart(share: progress ?? 1)
-        let filling = reduceMotion ? nil : Animation.linear(duration: 0.2)
+        // Beginnt es von vorn, springt die Füllung zurück. Liefe sie, stünde die dunkle Schrift noch kurz auf ihr.
+        let filling = reduceMotion || progress == 0 ? nil : Animation.linear(duration: 0.2)
         content
             .foregroundStyle(isEnabled ? Color.ground : material.lockedText)
             .environment(\.isOnMain, isEnabled)
