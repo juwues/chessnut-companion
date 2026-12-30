@@ -27,7 +27,8 @@ private struct PictureWindow<Content: View>: View {
     var body: some View {
         // Passt zu den Knöpfen im Fenster: deren Ecken plus der Abstand zum Rand.
         let shape = RoundedRectangle(cornerRadius: 36, style: .continuous)
-        Color.black.opacity(0.4).ignoresSafeArea().accessibilityHidden(true).zIndex(0).transition(.opacity)
+        // Um eine einzelne Karte bleibt mehr vom Bildschirm zu sehen. Dessen Hauptaktion darf ihr keine Konkurrenz machen.
+        Color.black.opacity(fillsScreen ? 0.4 : 0.6).ignoresSafeArea().accessibilityHidden(true).zIndex(0).transition(.opacity)
         content
             .background(Color.ground)
             .foregroundStyle(Color.ink)
@@ -41,6 +42,8 @@ private struct PictureWindow<Content: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape, close)
+            // Sonst bliebe VoiceOver auf dem Bildschirm dahinter stehen.
+            .onAppear { AccessibilityNotification.ScreenChanged().post() }
             .compositingGroup()
             // Sonst rutscht die Abdunklung beim Ausblenden über das Fenster.
             .zIndex(1)
@@ -48,7 +51,7 @@ private struct PictureWindow<Content: View>: View {
             .transition(.asymmetric(insertion: appearance, removal: appearance.animation(.easeIn(duration: 0.18))))
     }
 
-    private var appearance: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)) }
+    private var appearance: AnyTransition { reduceMotion ? .opacity : .opacity.animation(.easeOut(duration: 0.12)).combined(with: .scale(scale: 0.96)) }
 }
 
 /// Zweigeteilte Seite: oben das Bild auf Filz, darunter Titel und Inhalt. Rollt erst, wenn der Inhalt nicht passt.
@@ -149,5 +152,20 @@ struct FieldMark: View {
         .frame(width: 44, height: 44)
         .boardSquare(12)
         .accessibilityHidden(true)
+    }
+}
+
+/// Deckender Grund für die Knöpfe unten im Fenster. Darüber läuft rollender Text weich aus, bei sehr großer Schrift über eine ganze Zeile.
+struct FooterGround: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let fade: CGFloat = typeSize.isAccessibilitySize ? 40 : 16
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.ground.opacity(0), .ground], startPoint: .top, endPoint: .bottom).frame(height: fade)
+            Color.ground
+        }
+        .padding(.top, -fade)
+        .allowsHitTesting(false)
     }
 }
