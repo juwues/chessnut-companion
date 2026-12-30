@@ -7,6 +7,8 @@ public enum SoundCue: String, CaseIterable, Sendable {
     case move, capture, castle
     /// Eine Aufgabe in der Besprechung ist gelöst.
     case solved
+    /// Der Live-Coach meldet sich, und auf dem Tisch soll man es mitbekommen.
+    case nudge
     case win
 
     public init(_ move: PlayedMove) {
@@ -14,7 +16,7 @@ public enum SoundCue: String, CaseIterable, Sendable {
     }
 
     /// Kündigt etwas an, statt eine Figur hörbar zu machen.
-    var isMelody: Bool { self == .solved || self == .win }
+    var isMelody: Bool { self == .solved || self == .nudge || self == .win }
 
     /// So lange hat die Figur für sich, bevor eine Melodie beginnt. Die geschlagene muss erst liegen.
     public var pause: Duration { self == .capture ? .milliseconds(600) : .milliseconds(350) }
@@ -27,25 +29,30 @@ public struct SoundMoment: Equatable, Sendable {
     /// Der letzte Zug, wenn man ihn auf dem Bildschirm hört.
     let move: SoundCue?
     let isWon: Bool
+    /// Halbzug, zu dem der Live-Coach sich gerade meldet.
+    var nudge: Int?
+    /// Neben dem Brett schaut niemand auf den Bildschirm.
+    var isNudgeAudible = false
 
     /// Wer eine Partie öffnet, fortsetzt oder zurücknimmt, hört nichts, denn da ist nichts geschehen.
     func cues(since old: SoundMoment?) -> [SoundCue] {
         guard let old, old.game == game else { return [] }
-        return [ply > old.ply ? move : nil, isWon && !old.isWon ? .win : nil].compactMap(\.self)
+        return [ply > old.ply ? move : nil, nudge != nil && nudge != old.nudge && isNudgeAudible ? .nudge : nil, isWon && !old.isWon ? .win : nil].compactMap(\.self)
     }
 }
 
 extension GameSession {
     /// `isAtBoard`: Am physischen Brett klingt die echte Figur.
-    /// `readsMoves`: Ein angesagter Zug braucht keinen Klang dazu.
-    public func soundMoment(isAtBoard: Bool, readsMoves: Bool) -> SoundMoment {
+    /// `reads`: Was angesagt wird, braucht keinen Klang dazu.
+    public func soundMoment(isAtBoard: Bool, reads: ReadAloud) -> SoundMoment {
         let move = game.lastMove.flatMap { last in
             let isOwn = isTwoPlayer || last.side == playerSide
             // An zwei Geräten im selben Raum ist der Zug des anderen schon von dort zu hören.
-            let isHeardElsewhere = isAtBoard || !isOwn && (nearby != nil || readsMoves && readable.contains(.moves))
+            let isHeardElsewhere = isAtBoard || !isOwn && (nearby != nil || reads.contains(.moves) && readable.contains(.moves))
             return isHeardElsewhere ? nil : SoundCue(last)
         }
-        return SoundMoment(game: id, ply: game.moves.count, move: move, isWon: isWonHere)
+        return SoundMoment(game: id, ply: game.moves.count, move: move, isWon: isWonHere,
+                           nudge: talk.flatMap { $0.kind == .mistake ? $0.ply : nil }, isNudgeAudible: isAtBoard && !reads.contains(.coach))
     }
 }
 

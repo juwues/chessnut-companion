@@ -108,6 +108,22 @@ def pieces():
     save("castle-1", soften(mix(0.46, (0, 1, landing(random)), (0.17, 0.85, landing(random))), 2000), 0.42)
 
 
+# --- Meldung des Live-Coachs ---
+
+
+def bubble(low, high, rise, decay, length):
+    """Ein Tropfen: Der Ton gleitet schnell nach oben und ist gleich vorbei. Ohne Obertöne klingt er rund statt nach Glocke."""
+    t = np.arange(int(length * RATE)) / RATE
+    frequency = low + (high - low) * (1 - np.exp(-t / rise))
+    phase = 2 * np.pi * np.cumsum(frequency) / RATE
+    return (np.sin(phase) + 0.12 * np.sin(2 * phase)) * np.exp(-t / decay) * np.minimum(1, t / 0.004)
+
+
+def message():
+    """Zwei Tropfen wie bei einer Nachricht im Chat, leise genug für den Platz neben dem Brett."""
+    save("nudge-1", soften(mix(0.42, (0.002, 0.8, bubble(430, 700, 0.022, 0.050, 0.3)), (0.105, 1, bubble(620, 1050, 0.024, 0.060, 0.3))), 5000), 0.4)
+
+
 # --- Melodien ---
 
 GLOCKENSPIEL, MARIMBA, TIMPANI, TROMBONE, HORN = 9, 12, 47, 57, 60
@@ -178,4 +194,5 @@ def melodies():
 if __name__ == "__main__":
     TARGET.mkdir(exist_ok=True)
     pieces()
+    message()
     melodies()

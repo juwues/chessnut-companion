@@ -245,8 +245,8 @@ struct GameView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                BoardView(placement: shownPlacement, bottom: bottom, lastMove: isEarlier ? nil : session.game.lastMove?.move,
-                          checkedKing: isEarlier ? nil : session.game.checkedKing, lit: model.hub.litSquares, annotation: annotation, keepsPieces: true,
+                BoardView(placement: shownPlacement, bottom: bottom, lastMove: lastMove,
+                          checkedKing: isEarlier ? nil : session.game.checkedKing, lit: looksBack ? [] : model.hub.litSquares, annotation: annotation, keepsPieces: true,
                           legalMoves: legalMoves,
                           // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
                           onMove: session.isEnded ? nil : { move($0, $1) })
@@ -365,15 +365,23 @@ struct GameView: View {
     private var opponentSide: Side { session.playerSide.opposite }
 
     private var shownPlacement: Placement { session.coachBoard?.placement ?? session.game.placement }
+    /// Der Zug, der zur gezeigten Stellung geführt hat.
+    private var lastMove: ChessMove? {
+        guard isEarlier else { return session.game.lastMove?.move }
+        return session.lookedBackMove.flatMap { Placement(fen: $0.fenAfter) == shownPlacement ? $0.move : nil }
+    }
     /// Der Coach zeigt gerade die Stellung vor dem letzten Zug.
     private var isEarlier: Bool { shownPlacement != session.game.placement }
+
+    /// Zu sehen ist die Stellung vor dem Gegnerzug, gezogen wird erst danach wieder.
+    private var looksBack: Bool { session.talk?.looksBack == true }
 
     private var annotation: BoardAnnotation {
         session.coachBoard?.annotation ?? .none
     }
 
     private func legalMoves(_ square: Square) -> [ChessMove] {
-        guard session.phase == .playerToMove else { return [] }
+        guard session.phase == .playerToMove, !looksBack else { return [] }
         return session.game.legalMoves(from: square)
     }
 
