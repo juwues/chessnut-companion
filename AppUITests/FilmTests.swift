@@ -58,6 +58,11 @@ final class FilmTests: UITestCase {
         let app = launch(["-wenige-bilder", "-film", "-film-scheitert", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
         XCTAssertTrue(button(app, "Video entsteht").waitForExistence(timeout: 20))
         let height = button(app, "Video entsteht").frame.height
+        // Das Bild wartet nicht auf das Video. Bis die Szene geladen ist, dauert es bei GitHub fast eine Minute.
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: app.buttons["Bild teilen"])
+        waitForExpectations(timeout: 180)
+        XCTAssertTrue(button(app, "Video entsteht").exists)
+        XCTAssertGreaterThan(brightShare(of: button(app, "Film der Partie")), 0.04, "Beim Warten ist das Schlussbild nicht zu sehen")
         shoot("teilen-entsteht-xxxl")
         let again = app.buttons["Video noch einmal erstellen"]
         XCTAssertTrue(again.waitForExistence(timeout: 180))
@@ -105,7 +110,7 @@ final class FilmTests: UITestCase {
         XCTAssertGreaterThan(brightShare(of: film), 0.04, "Im Film ist kein Brett zu sehen")
     }
 
-    /// Ein leerer Filztisch ist fast überall dunkel, die hellen Felder und weißen Figuren sind es nicht.
+    /// Der Grund allein ist fast überall dunkel, nur in der Ecke mit dem Licht nicht. Die hellen Felder und weißen Figuren sind es nie.
     @MainActor private func brightShare(of element: XCUIElement) -> Double {
         guard let image = element.screenshot().image.cgImage else { return 0 }
         let width = 72, height = 90
