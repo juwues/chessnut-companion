@@ -69,7 +69,7 @@ final class ReviewTests: UITestCase {
         sleep(1)
         XCTAssertEqual(card.frame.minY, resting, accuracy: 2)
         better.tap()
-        let toggle = app.buttons["Gespielten Zug zeigen"]
+        let toggle = app.buttons["Zurück zum gespielten Zug"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         sleep(2)
         shoot("10b-coach-besserer-zug")
@@ -203,7 +203,7 @@ final class ReviewTests: UITestCase {
         XCTAssertEqual(app.buttons["karte"].label, "Mehr Platz zum Lesen")
         shoot("115b-fehler-naechster")
         solution.tap()
-        XCTAssertTrue(app.buttons["Gespielten Zug zeigen"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Zurück zum gespielten Zug"].waitForExistence(timeout: 5))
         sleep(2)
         shoot("116-fehler-aufgeloest")
 
@@ -401,7 +401,7 @@ final class ReviewTests: UITestCase {
         let better = app.buttons["Was wäre besser gewesen?"]
         if better.waitForExistence(timeout: 3) {
             better.tap()
-            let played = app.buttons["Gespielten Zug zeigen"]
+            let played = app.buttons["Zurück zum gespielten Zug"]
             XCTAssertTrue(played.waitForExistence(timeout: 5))
             sleep(2)
             shoot("21b-analyse-jess-besser")
@@ -461,7 +461,7 @@ final class ReviewTests: UITestCase {
         burst("43-uebergang")
         sleep(2)
         shoot("44-hell-coach-besser")
-        XCTAssertLessThan(app.buttons["Gespielten Zug zeigen"].frame.maxY, app.buttons["Vorheriges Highlight"].frame.minY - 16)
+        XCTAssertLessThan(app.buttons["Zurück zum gespielten Zug"].frame.maxY, app.buttons["Vorheriges Highlight"].frame.minY - 16)
         app.navigationBars.buttons.firstMatch.tap()
         openFullAnalysis(app)
         XCTAssertTrue(app.buttons["Nächster Zug"].waitForExistence(timeout: 5))
