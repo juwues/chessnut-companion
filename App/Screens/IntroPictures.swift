@@ -85,7 +85,7 @@ private struct BoardPicture: View {
 /// Je stärker der Gegner, desto höher die Stufe. Steht auf dem unteren Rand.
 private struct OpponentsPicture: View {
     /// `share`: Höhe der Stufe, die oberste ist 1.
-    private static let steps: [(level: StrengthLevel, piece: PieceKind, share: CGFloat)] = [(.beginner, .pawn, 0.33), (.hobby, .knight, 0.66), (.grandmaster, .king, 1)]
+    private static let steps: [(level: StrengthLevel, piece: PieceKind, share: CGFloat)] = [(.beginner, .pawn, 0.33), (.hobby, .knight, 0.66), (.tournament, .king, 1)]
     private static let piece: CGFloat = 84
     /// So viel Luft hat eine Figur in ihrem Bild unter sich.
     private static let gap: CGFloat = 9

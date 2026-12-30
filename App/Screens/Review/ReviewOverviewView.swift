@@ -33,7 +33,7 @@ struct ReviewOverviewView: View {
                                     usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
                     // Jeder Weg steht bei dem, was er vertieft: das Gespräch beim Coach, die Analyse bei den Zahlen.
                     if session.state == .done {
-                        NavigationLink("Vollständige Analyse", value: Route.analysis(record.id)).buttonStyle(.secondary).transition(.page)
+                        analysisLink.transition(.page)
                     }
                     GameDetails(record: record)
                 }
@@ -55,6 +55,15 @@ struct ReviewOverviewView: View {
         .gameMenu(for: record)
         .onAppear { session.startReview() }
         .onDisappear { if session.verdict != nil { model.settings.knowsJess = true } }
+    }
+
+    /// Was der Coach besprechen würde. `nil`, wenn ihm kein Zug aufgefallen ist: Dann bietet er auch kein Gespräch an.
+    private var agenda: String? { LocalCoach.agenda(session.highlights, errors: record.review?.stats(for: side).errors ?? 0) }
+
+    /// Ohne Gespräch ist sie die Hauptaktion.
+    @ViewBuilder private var analysisLink: some View {
+        let link = NavigationLink("Vollständige Analyse", value: Route.analysis(record.id))
+        if agenda == nil { link.buttonStyle(.primary) } else { link.buttonStyle(.secondary) }
     }
 
     /// Steht vom ersten Moment an da, auch solange der Coach noch rechnet.
@@ -106,17 +115,16 @@ struct ReviewOverviewView: View {
             }
         case .done:
             if let verdict = session.verdict {
-                let agenda = LocalCoach.agenda(session.highlights, errors: record.review?.stats(for: side).errors ?? 0)
                 VStack(spacing: 16) {
                     CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
                         CoachParagraphs((introducesJess ? "Ich bin Jess, dein Coach.\n\n" : "") + verdict.text
                             + (agenda == nil ? "\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : ""))
                     }
-                    VStack(spacing: 8) {
-                        NavigationLink("Mit Jess besprechen", value: Route.guidedReview(record.id))
-                            .buttonStyle(.primary)
-                            .accessibilityValue(agenda ?? "")
-                        if let agenda {
+                    if let agenda {
+                        VStack(spacing: 8) {
+                            NavigationLink("Mit Jess besprechen", value: Route.guidedReview(record.id))
+                                .buttonStyle(.primary)
+                                .accessibilityValue(agenda)
                             Text(agenda)
                                 .font(.footnote)
                                 .foregroundStyle(Color.inkMuted)
