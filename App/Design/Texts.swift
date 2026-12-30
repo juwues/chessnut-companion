@@ -114,6 +114,34 @@ extension CoachAudience {
         case .partner: "Nur für \(name(ownSide.opposite))"
         }
     }
+
+    /// Für die Einladung, solange der andere noch keinen Namen hat.
+    var invitationTitle: String { title(ownSide: .white) { $0 == .white ? "dich" : "dein Gegenüber" } }
+
+    /// Beide sollen wissen, wer Hilfe hat, denn am anderen Gerät sieht man sie nicht. `nil`, wenn es keine gibt.
+    func note(partner: String?, limit: Int?) -> String? {
+        // Die Zahl bleibt bei ihrem Wort, wenn der Satz umbricht.
+        let counts = limit.map { [HelpText.hints($0), HelpText.messages($0)].map { $0.replacing(" ", with: "\u{00A0}") } }
+        let help = counts.map { "höchstens \($0[0]) und \($0[1]) vom Coach" } ?? "Coach und Tipps"
+        return switch self {
+        case .nobody: nil
+        case .both: "Ihr habt beide \(help)."
+        case .own: "Nur du hast \(help)."
+        case .partner: "Nur \(partner ?? "dein Gegenüber") hat \(help)."
+        }
+    }
+}
+
+/// Tipps und Meldungen des Live-Coachs, wenn es davon nur eine bestimmte Zahl gibt.
+enum HelpText {
+    static let limits: [Int?] = [nil, 1, 2, 3, 5, 10]
+
+    static func limit(_ count: Int?) -> String { count.map { "Je \($0)-mal" } ?? "Unbegrenzt" }
+    static func hints(_ count: Int) -> String { count == 1 ? "1 Tipp" : "\(count) Tipps" }
+    static func messages(_ count: Int) -> String { count == 1 ? "1 Meldung" : "\(count) Meldungen" }
+    static func messagesLeft(_ count: Int) -> String { count == 0 ? "Keine Meldungen mehr" : "Noch \(messages(count))" }
+    /// Über einer Meldung, die schon mitgezählt ist.
+    static func messagesAfterThis(_ count: Int) -> String { count == 0 ? "letzte Meldung" : "danach noch \(count)" }
 }
 
 extension ReadAloud {
@@ -125,6 +153,32 @@ extension ReadAloud {
         case .moves: offered == .moves ? "Züge" : "Nur Züge"
         default: "Züge und Coach"
         }
+    }
+}
+
+extension Notice {
+    static func liveCoach(_ isOn: Bool) -> Notice {
+        Notice(text: isOn ? "Live-Coach an" : "Live-Coach aus", symbol: "text.bubble")
+    }
+
+    static func liveCoach(_ audience: CoachAudience, ownSide: Side, name: (Side) -> String) -> Notice {
+        switch audience {
+        case .nobody: .liveCoach(false)
+        case .both: Notice(text: "Live-Coach für beide", symbol: "text.bubble")
+        case .own: Notice(text: "Live-Coach nur für \(name(ownSide))", symbol: "text.bubble")
+        case .partner: Notice(text: "Live-Coach nur für \(name(ownSide.opposite))", symbol: "text.bubble")
+        }
+    }
+
+    static func readAloud(_ choice: ReadAloud, of offered: ReadAloud) -> Notice {
+        guard !choice.isEmpty else { return Notice(text: "Ansagen aus", symbol: "speaker.slash") }
+        return Notice(text: "Ansagen: \(choice.title(of: offered).replacing("Nur ", with: "nur "))", symbol: "speaker.wave.2")
+    }
+
+    /// `toComputer`: die Seite, die er übernimmt. `nil`, wenn ab jetzt zwei Menschen spielen.
+    static func handover(toComputer side: Side?) -> Notice {
+        guard let side else { return Notice(text: "Ihr spielt jetzt zu zweit", symbol: "person.2") }
+        return Notice(text: "Computer spielt jetzt \(side.title)", symbol: GameKind.computer.symbol)
     }
 }
 

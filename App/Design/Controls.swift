@@ -355,7 +355,7 @@ struct ChoiceRow<Value: Hashable>: View {
         let isLarge = typeSize.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
         Menu {
-            if let menuNote { Section(menuNote) { picker } } else { picker }
+            picker
         } label: {
             layout {
                 RowLabel(title: title, detail: detail).foregroundStyle(Color.ink)
@@ -373,15 +373,16 @@ struct ChoiceRow<Value: Hashable>: View {
         .menuStyle(.button)
         .buttonStyle(PressStyle())
         .accessibilityLabel("\(title), \(valueTitle(selection))")
-        .accessibilityHint(detail ?? "")
+        .accessibilityHint(detail ?? menuNote ?? "")
     }
 
     private var picker: some View {
-        Picker(title, selection: $selection) {
+        // Die Auswahl bildet im Menü schon einen eigenen Abschnitt. Eine Überschrift darum herum ließe iOS weg.
+        Picker(menuNote ?? title, selection: $selection) {
             ForEach(options, id: \.self) { Text((menuTitle ?? valueTitle)($0)).tag($0) }
         }
         .pickerStyle(.inline)
-        .labelsHidden()
+        .labelsVisibility(menuNote == nil ? .hidden : .visible)
     }
 }
 

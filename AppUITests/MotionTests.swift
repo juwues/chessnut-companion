@@ -21,6 +21,7 @@ final class MotionTests: UITestCase {
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
         // Vielleicht lag die einzige kleine Verbesserung schon davor, das kann von Auswertung zu Auswertung wechseln.
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && back.isEnabled { back.tap() }
+        if !better.exists { goToRefinement(app) }
         better.tap()
         sleep(2)
         // Eine Frage, deren Antwort erst geladen wird: denkende Blase, dann Text.
@@ -48,6 +49,21 @@ final class MotionTests: UITestCase {
         XCTAssertTrue(button(app, "Partie auswerten").waitForExistence(timeout: 5))
         sleep(1)
         button(app, "Partie auswerten").tap()
+        sleep(2)
+    }
+
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Jess groß und klein, jede Miene, beim Überlegen auch die Blicke, zuletzt ein Wechsel mitten im anderen.
+    func testCoachMotion() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-galerie", "-hell", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        let next = app.buttons["Nächste Miene"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20))
+        for pause: UInt32 in [2, 5, 2, 2, 2] {
+            next.tap()
+            sleep(pause)
+        }
+        next.doubleTap()
         sleep(2)
     }
 
@@ -90,6 +106,34 @@ final class MotionTests: UITestCase {
         button(app, "Computer").tap()
         sleep(2)
         button(app, "Partie starten").tap()
+        sleep(3)
+    }
+
+    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt.
+    func testBoardMotion() throws {
+        var app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        let nudge = app.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 40))
+        sleep(2)
+        nudge.tap()
+        XCTAssertTrue(button(app, "Weiter").waitForExistence(timeout: 5))
+        sleep(3)
+        button(app, "Weiter").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
+        sleep(3)
+
+        // Eröffnet der Gegner, kommt der Satz unter der Überschrift erst mit seinem Zug dazu.
+        app = launch("-boardMoves", "e7e5")
+        XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
+        button(app, "Neue Partie").tap()
+        XCTAssertTrue(button(app, "Deine Farbe").waitForExistence(timeout: 5))
+        button(app, "Deine Farbe").tap()
+        XCTAssertTrue(app.buttons["Schwarz"].waitForExistence(timeout: 5))
+        app.buttons["Schwarz"].tap()
+        button(app, "Partie starten").tap()
+        XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 60))
         sleep(3)
     }
 
