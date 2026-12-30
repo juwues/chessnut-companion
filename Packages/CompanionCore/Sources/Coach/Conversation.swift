@@ -103,17 +103,30 @@ extension TalkQuestion {
 public struct ConversationScript: Sendable {
     /// Was am Zug schwach war.
     public var problem: CoachAnswer
+    /// Die Ursache genauer, wo `problem` allgemein bleibt. Das kann nur das Modell.
+    public var explanation: CoachMessage?
     public var answers: [TalkQuestion: CoachAnswer]
 
-    public init(problem: CoachAnswer, answers: [TalkQuestion: CoachAnswer]) {
-        self.problem = problem; self.answers = answers
+    public init(problem: CoachAnswer, explanation: CoachMessage? = nil, answers: [TalkQuestion: CoachAnswer]) {
+        self.problem = problem; self.explanation = explanation; self.answers = answers
     }
 }
 
-/// Schreibt das Gespräch anstelle von `LocalCoach`. Welche Fragen es gibt und wann, entscheidet `TalkSituation`.
+/// Alles, was ein Tipp sagen kann.
+public struct HintScript: Sendable {
+    public var set: HintSet
+    /// Antwort auf „Und wenn er zurückschlägt?“. `nil`, wenn sich die Frage nicht stellt.
+    public var objection: CoachMessage?
+
+    public init(set: HintSet, objection: CoachMessage? = nil) { self.set = set; self.objection = objection }
+}
+
+/// Formuliert Texte von `LocalCoach` natürlicher, alle in einer Anfrage, damit später niemand wartet.
+/// Welche Fragen es gibt und wann, steht vorher fest. Was sich nicht belegen lässt, bleibt, wie es war.
 public protocol ConversationWriter: Sendable {
-    /// Alle Antworten auf einmal, damit später niemand wartet. Fehlende ergänzt `LocalCoach`.
-    func script(for situation: TalkSituation) async throws -> ConversationScript
+    func script(for situation: TalkSituation, from local: ConversationScript, playerElo: Int) async throws -> ConversationScript
+    /// `evaluation`: mit dem Zug vorn, zu dem `local` rät.
+    func hints(for game: ChessGame, evaluation: PositionEvaluation, study: Study?, from local: HintScript, playerElo: Int) async throws -> HintScript
 }
 
 /// Worauf sich der Coach bezieht, wenn er nach dem Gespräch noch einmal etwas sagt.

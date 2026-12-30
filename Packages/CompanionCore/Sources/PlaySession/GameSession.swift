@@ -98,13 +98,11 @@ public final class GameSession: Identifiable {
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
     /// `nudgePatience`: So lange wartet der Gegner auf eine Reaktion zum Live-Coach.
-    /// `remote`: Verbindung zum Gegner am anderen Gerät. Wo Computerhilfe nicht erlaubt ist, bleiben `analyzer` und `coach` ungenutzt.
-    /// `coachPatience`: So lange darf die Formulierung durch das LLM höchstens aufhalten.
-    /// `writer`: schreibt das Gespräch zu einem schwachen Zug anstelle von `LocalCoach`.
+    /// `remote`: Verbindung zum Gegner am anderen Gerät. Wo Computerhilfe nicht erlaubt ist, bleiben `analyzer` und `writer` ungenutzt.
+    /// `writer`: formuliert die Texte des Coachs mit einem Sprachmodell. `coachPatience`: So lange darf er nach einer Frage höchstens auf sich warten lassen.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
-                coach: (any ChessCoach)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false }, board: BoardHub? = nil,
-                remote: (any RemotePlay)? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(5),
-                writer: (any ConversationWriter)? = nil,
+                writer: (any ConversationWriter)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false }, board: BoardHub? = nil,
+                remote: (any RemotePlay)? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), coachPatience: Duration = .seconds(3),
                 onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         self.record = record
         id = record.id
@@ -112,7 +110,7 @@ public final class GameSession: Identifiable {
         clock = record.clock ?? GameClock()
         self.opponent = opponent
         self.remote = remote
-        self.coach = record.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, model: coach, patience: coachPatience, writer: writer) } : nil
+        self.coach = record.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, writer: writer, patience: coachPatience) } : nil
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
         self.board = board

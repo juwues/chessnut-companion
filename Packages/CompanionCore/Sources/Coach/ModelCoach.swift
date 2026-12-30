@@ -4,54 +4,84 @@ import EngineKit
 import Foundation
 
 /// Der Coach mit Sprachmodell, gleich über welchen Zugang: Er stellt die Fakten zusammen und rechnet die Antworten nach.
-struct ModelCoach: ChessCoach {
+struct ModelCoach: ChessCoach, ConversationWriter {
     let model: any LanguageModel
     let analyzer: any PositionAnalyzer
     private let limit = SearchLimit(moveTimeMilliseconds: 500)
 
     // MARK: - Während der Partie
 
-    /// Eine Anfrage für beide Stufen, ohne Werkzeug und ohne Wiederholung. Was nicht brauchbar ist, ersetzt `LocalCoach`.
-    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation,
-               player: Side, playerElo: Int) async throws -> HintSet {
-        struct Draft: Decodable { var idee, loesung: String }
+    /// Eine Anfrage für alle Fragen, die der Spieler stellen kann, ohne Werkzeug und ohne Wiederholung.
+    func script(for situation: TalkSituation, from local: ConversationScript, playerElo: Int) async throws -> ConversationScript {
+        let mistake = situation.facts, isVague = !situation.talk.isConcrete
+        let questions = TalkQuestion.allCases.filter { situation.allows($0) && local.answers[$0] != nil }
+        guard isVague || !questions.isEmpty else { return local }
         try requireAccess()
-        guard let secret = evaluation.best?.pv.first.flatMap(ChessMove.init(uci:)) else { throw CoachError.unusableAnswer }
-        var facts = FactPack(player: player, playerElo: playerElo)
+        var facts = FactPack(player: mistake.side, playerElo: playerElo)
+        facts.addPosition(mistake.after)
+        facts.addMistake(mistake, keepsSecret: false)
+        facts.addAnswers(situation.study, hasObjection: questions.contains(.objection), in: mistake.before)
+        facts.add("\nSchon gelesen: \(Self.flat(local.problem.message.text))\n\nGefragt:")
+        if isVague { facts.addRequest("ursache", "„Was genau war an meinem Zug schwach?“", proven: nil) }
+        for question in questions {
+            let last: TalkQuestion? = switch question {
+            case .refutation, .better: nil
+            case .objection: .better
+            case .continuation: questions.contains(.objection) ? .objection : .better
+            }
+            facts.addRequest(question.field, "„\(situation.text(of: question, after: last))“", proven: local.answers[question]?.message.text)
+        }
+        let draft: [String: String] = try await ask(.mistake, facts.text), checker = Checker(facts, line: facts.line)
+        func isUsable(_ text: String, for question: TalkQuestion?) -> Bool {
+            guard checker.accepts(text), let best = mistake.best.first else { return false }
+            return switch question {
+            case .better: MoveText.names(best, in: text, of: mistake.before)
+            // Danach kann der Spieler noch fragen, was besser wäre.
+            case nil, .refutation: !CoachText.allSentences(text).contains { CoachText.givesAway($0, best, in: mistake.before) }
+            case .objection, .continuation: true
+            }
+        }
+
+        var result = local
+        if isVague, let text = draft["ursache"], isUsable(text, for: nil) { result.explanation = CoachMessage(text: text) }
+        // Nur der Text: Zeichnung und Stellung kommen aus der Variante.
+        for question in questions { if let text = draft[question.field], isUsable(text, for: question) { result.answers[question]?.message.text = text } }
+        return result
+    }
+
+    func hints(for game: ChessGame, evaluation: PositionEvaluation, study: Study?, from local: HintScript, playerElo: Int) async throws -> HintScript {
+        try requireAccess()
+        guard let position = ChessGame(fen: game.fen), let best = evaluation.best?.pv.first.flatMap(ChessMove.init(uci:)) else { return local }
+        var facts = FactPack(player: game.sideToMove, playerElo: playerElo)
         facts.addPosition(game)
         if let last = game.lastMove { facts.addLastMove(last) }
         await addThreat(to: &facts, in: game)
         facts.addCandidates(evaluation, in: game)
-        let draft: Draft = try await ask(.hints, "\(facts.text)\n\nFrage an den Spieler: \(question.text)")
+        if let study { facts.addAnswers(study, hasObjection: local.objection != nil, in: position) }
+        facts.add("\nSchon gelesen: \(Self.flat(local.set.question.text))\n\nGefragt:")
+        facts.addRequest("idee", "„Gib mir einen Tipp.“", proven: local.set.idea.text)
+        facts.addRequest("loesung", "„Zeig mir den Zug.“", proven: local.set.solution.text)
+        if let objection = local.objection { facts.addRequest("einwand", "„\(TalkQuestion.objection(to: best, in: position))“", proven: objection.text) }
+        let draft: [String: String] = try await ask(.hints, facts.text), checker = Checker(facts, line: facts.line)
 
-        var result = LocalCoach.hints(for: game, evaluation: evaluation).set
-        result.question = question
-        let position = ChessGame(fen: game.fen) ?? game
-        let checker = Checker(facts)
-        // C4: Die Idee darf den Zug nicht verraten, die Lösung muss ihn nennen.
-        if checker.accepts(draft.idee), !MoveText.reveals(draft.idee, move: secret, in: position) { result.idea = CoachMessage(text: draft.idee) }
-        if checker.accepts(draft.loesung), MoveText.names(secret, in: draft.loesung, of: position) { result.solution.text = draft.loesung }
+        var result = local
+        // C4: Die Idee darf den Zug nicht verraten, die Lösung muss ihn nennen. Die Zeichnung zur lokalen Idee passt nicht zu einer anderen.
+        if let text = draft["idee"], checker.accepts(text), !MoveText.reveals(text, move: best, in: position) { result.set.idea = CoachMessage(text: text) }
+        if let text = draft["loesung"], checker.accepts(text), MoveText.names(best, in: text, of: position) { result.set.solution.text = text }
+        if let text = draft["einwand"], checker.accepts(text) { result.objection?.text = text }
         return result
     }
 
-    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage {
-        struct Draft: Decodable { var text: String }
-        var facts = FactPack(player: mistake.side, playerElo: playerElo)
-        facts.addPosition(mistake.after)
-        facts.addMistake(mistake)
-        let draft: Draft = try await ask(.mistake, facts.text)
-        guard Checker(facts).accepts(draft.text) else { throw CoachError.unusableAnswer }
-        return CoachMessage(text: draft.text)
-    }
+    private static func flat(_ text: String) -> String { CoachText.paragraphs(text).joined(separator: " ") }
 
     /// Hält das Modell an den Fakten: keine Kürzel, nur Felder aus den Fakten und keine Figur, wo keine steht.
     private struct Checker {
         private let known: Set<Square>
         private let claims: Claims
 
-        init(_ facts: FactPack) {
+        init(_ facts: FactPack, line: Claims.Line? = nil) {
             known = MoveText.squares(in: facts.text)
-            claims = Claims(facts.positions, player: facts.player)
+            claims = Claims(facts.positions, player: facts.player, line: line)
         }
 
         func accepts(_ text: String) -> Bool {
@@ -201,5 +231,17 @@ struct ModelCoach: ChessCoach {
         var arrows: [Arrow]
         var marks: [Mark]
         var annotation: BoardAnnotation { ModelCoach.annotation(arrows, marks) }
+    }
+}
+
+private extension TalkQuestion {
+    /// Feld in der Antwort des Modells.
+    var field: String {
+        switch self {
+        case .refutation: "weg"
+        case .better: "besser"
+        case .objection: "einwand"
+        case .continuation: "weiter"
+        }
     }
 }

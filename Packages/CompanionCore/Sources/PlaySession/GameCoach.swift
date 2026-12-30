@@ -42,23 +42,20 @@ final class GameCoach {
     @ObservationIgnored var onHelp: ((CoachTalk, ChessGame) -> Void)?
 
     private let analyzer: any PositionAnalyzer
-    /// Hilft nur dort nach, wo `LocalCoach` nichts Konkretes weiß.
-    private let model: (any ChessCoach)?
-    /// So lange darf die Formulierung durch das LLM höchstens aufhalten.
-    private let patience: Duration
-    /// Schreibt das Gespräch anstelle von `LocalCoach`.
+    /// Formuliert, was `LocalCoach` weiß, mit einem Sprachmodell.
     private let writer: (any ConversationWriter)?
-    /// So lange wartet der Spieler nach dem Tippen höchstens auf die Nachrechnung und den `writer`.
-    private let writerPatience: Duration
+    /// So lange wartet der Spieler nach dem Tippen höchstens auf Nachrechnung und Modell.
+    private let patience: Duration
     @ObservationIgnored private var talking: Task<Void, Never>?
     @ObservationIgnored private var conversation: Conversation?
+    /// Rechnet nach, was der Coach gleich behauptet.
+    @ObservationIgnored private var studying: Task<Void, Never>?
     @ObservationIgnored private var writing: Task<Void, Never>?
     /// Antwort auf „Und wenn er zurückschlägt?“ nach einem Tipp.
     @ObservationIgnored private var doubt: (question: CoachTalk.Question, answer: CoachAnswer)?
-    /// Geht weiter, sobald die Texte da sind oder niemand mehr darauf warten will.
-    @ObservationIgnored private var onWritten: (() -> Void)?
+    /// Geht weiter, sobald da ist, was der Spieler braucht, oder er lange genug gewartet hat.
+    @ObservationIgnored private var waiting: (need: Need, next: () -> Void, timer: Task<Void, Never>)?
     @ObservationIgnored private var concluding: Task<Void, Never>?
-    @ObservationIgnored private var isRefining = false
     @ObservationIgnored private var knownOutage: CoachError?
     @ObservationIgnored private var evaluations: [(position: EnginePosition, task: Task<PositionEvaluation?, Never>)] = []
     /// Züge, zu denen der Coach schon etwas gesagt hat. Wer sie trotzdem spielt, hat sich entschieden.
@@ -69,13 +66,10 @@ final class GameCoach {
     private static let reliableDepth = 6
     private static let patientLimit = SearchLimit(moveTimeMilliseconds: 5000, nodes: GameReviewer.defaultLimit.nodes)
 
-    init(analyzer: any PositionAnalyzer, model: (any ChessCoach)?, patience: Duration,
-         writer: (any ConversationWriter)? = nil, writerPatience: Duration = .seconds(3)) {
+    init(analyzer: any PositionAnalyzer, writer: (any ConversationWriter)?, patience: Duration) {
         self.analyzer = analyzer
-        self.model = model
-        self.patience = patience
         self.writer = writer
-        self.writerPatience = writerPatience
+        self.patience = patience
     }
 
     // MARK: - Gespräch
@@ -87,45 +81,44 @@ final class GameCoach {
         conversation = nil
         let side = game.sideToMove
         talk = CoachTalk(kind: .hint, side: side, ply: game.moves.count, teaser: nil, isOpen: true, isWaiting: true)
-        talking = Task { [weak self] in
+        studying = Task { [weak self, analyzer] in
             guard let found = await self?.evaluation(of: game), !Task.isCancelled else {
                 if !Task.isCancelled { self?.failHint() }
                 return
             }
             let evaluation = LocalCoach.advisable(found, in: game)
-            let local = LocalCoach.hints(for: game, evaluation: evaluation)
             // Die Frage ist sofort da. Während der Spieler darüber nachdenkt, entsteht der Rest.
-            self?.talk?.upcoming = [local.set.question, local.set.idea, local.set.solution]
-            self?.talk?.reveal()
+            self?.prepare(HintScript(set: LocalCoach.hints(for: game, evaluation: evaluation).set), nil, in: game)
+            self?.reveal()
             if let self, let talk = self.talk { self.onHelp?(talk, game) }
-            self?.isRefining = true
-            let checked = await self?.refineHint(for: game, evaluation, isShared: isShared)
-            guard !Task.isCancelled else { return }
-            guard !(checked?.isConcrete ?? local.isConcrete), let model = self?.model else {
-                self?.finishRefining()
-                return
+            // Rechnet nach, ob der Zug hält, und was wäre, wenn der Gegner die Figur schlägt.
+            let study = await Study.of(evaluation, in: game, engine: analyzer)
+            guard !Task.isCancelled, let self else { return }
+            var script: HintScript?
+            if let study {
+                let found = LocalCoach.hints(for: game, evaluation: evaluation, study: study)
+                script = HintScript(set: found.set, objection: isShared ? nil : found.objection)
+                script.map { self.prepare($0, study, in: game) }
             }
-            do {
-                let refined = try await model.hints(following: local.set.question, for: game, evaluation: checked?.evaluation ?? evaluation, player: side, playerElo: elo)
-                guard !Task.isCancelled else { return }
-                self?.talk?.upcoming = [refined.idea, refined.solution]
-            } catch {
-                guard !Task.isCancelled else { return }
-                self?.explainOutage(error)
+            studying = nil
+            if let script, let study {
+                write { [weak self, writer] in
+                    guard let written = try await writer?.hints(for: game, evaluation: study.checked(evaluation), study: study, from: script, playerElo: elo) else { return }
+                    if !Task.isCancelled { self?.prepare(written, study, in: game) }
+                }
             }
-            self?.finishRefining()
+            goOn()
         }
     }
 
-    /// Rechnet nach, ob der Zug hält, und was wäre, wenn der Gegner die Figur schlägt.
-    private func refineHint(for game: ChessGame, _ evaluation: PositionEvaluation, isShared: Bool) async -> (evaluation: PositionEvaluation, isConcrete: Bool)? {
-        guard let study = await Study.of(evaluation, in: game, engine: analyzer), !Task.isCancelled else { return nil }
-        let found = LocalCoach.hints(for: game, evaluation: evaluation, study: study)
-        talk?.upcoming = [found.set.idea, found.set.solution]
-        if !isShared, let objection = found.objection, let move = study.move, let board = study.retaliated(in: game) {
+    /// Legt die Stufen bereit, die noch nicht aufgedeckt sind.
+    private func prepare(_ script: HintScript, _ study: Study?, in game: ChessGame) {
+        guard let talk else { return }
+        let shown = talk.turns.count { $0.question == nil }
+        self.talk?.upcoming = Array([script.set.question, script.set.idea, script.set.solution].dropFirst(shown))
+        if let objection = script.objection, let move = study?.move, let board = study?.retaliated(in: game) {
             doubt = (.init(kind: .objection, text: TalkQuestion.objection(to: move, in: game)), CoachAnswer(objection, on: board))
         }
-        return (study.checked(evaluation), found.isConcrete)
     }
 
     /// Deckt die nächste Stufe des Tipps auf. Steht der Zug da, darf man an ihm zweifeln.
@@ -136,19 +129,8 @@ final class GameCoach {
 
     /// Klappt die nächste, meist schon vorgeladene Stufe des Tipps auf.
     func showNext() {
-        guard let talk, talk.next != nil else { return }
-        guard isRefining else { return reveal() }
-        guard !talk.isWaiting else { return }
-        self.talk?.isWaiting = true
-        let request = talking
-        talking = Task { [weak self, patience] in
-            await withTaskCancellationHandler {
-                try? await Task.sleep(for: patience)
-            } onCancel: { request?.cancel() }
-            guard !Task.isCancelled, let self, self.isRefining else { return }
-            request?.cancel()
-            self.finishRefining()
-        }
+        guard let talk, talk.next != nil, !talk.isWaiting else { return }
+        when(.texts) { [weak self] in self?.reveal() }
     }
 
     /// Klappt die Bemerkung zum letzten Zug auf.
@@ -156,49 +138,42 @@ final class GameCoach {
         guard let talk, !talk.isOpen, conversation != nil else { return }
         self.talk?.isOpen = true
         conversation?.stage = .talking
-        whenWritten { [weak self] in
+        when(.study) { [weak self] in
             guard let self, let conversation else { return }
             // Dauert das Nachrechnen zu lange, gilt, was die Prüfung des Zugs ergeben hat.
             let script = conversation.script ?? LocalCoach.script(for: conversation.memory.situation)
             self.conversation?.script = script
             say(script.problem, answering: nil)
-            let situation = conversation.memory.situation
-            if writer == nil, !situation.talk.isConcrete, let model { explain(situation.facts, by: model, elo: elo) }
+            rewrite(script, for: conversation.memory.situation, elo: elo)
         }
     }
 
-    /// Ohne klares Motiv erklärt das Modell den Zug, zusätzlich zum lokalen Satz.
-    private func explain(_ facts: MoveFacts, by model: any ChessCoach, elo: Int) {
-        talk?.isWaiting = true
-        talking = Task { [weak self] in
-            do {
-                let message = try await model.explain(facts, playerElo: elo)
-                guard !Task.isCancelled else { return }
-                self?.talk?.turns.append(.init(message: message))
-                self?.conversation?.memory.said.append(message.text)
-                self?.conversation?.knowsReply = true
-            } catch {
-                guard !Task.isCancelled else { return }
-                self?.explainOutage(error)
-            }
-            self?.talk?.isWaiting = false
-            self?.offerQuestions()
+    /// Erst jetzt, weil viele Meldungen ungelesen bleiben. Was dasteht, ändert sich nicht mehr, nur die Antworten auf die nächsten Fragen.
+    private func rewrite(_ script: ConversationScript, for situation: TalkSituation, elo: Int) {
+        let isVague = !situation.talk.isConcrete
+        write { [weak self, writer] in
+            guard let written = try await writer?.script(for: situation, from: script, playerElo: elo), !Task.isCancelled, let self else { return }
+            conversation?.script = written
+            // Wer schon weitergefragt hat, will die Ursache nicht mehr genauer wissen.
+            guard let explanation = written.explanation, conversation?.memory.asked.isEmpty == true, talk?.asking == nil else { return }
+            talk?.turns.append(.init(message: explanation))
+            conversation?.memory.said.append(explanation.text)
+            conversation?.knowsReply = true
         }
+        // Zur allgemeinen Ursache kommt gleich noch eine genauere.
+        if isVague, writing != nil { talk?.isWaiting = true }
     }
 
     /// Stellt eine der angebotenen Fragen.
     func ask(_ kind: TalkQuestion) {
         guard let talk, talk.asking == nil, let question = talk.questions.first(where: { $0.kind == kind }) else { return }
+        self.talk?.questions = []
         if let doubt, talk.kind == .hint {
-            self.talk?.questions = []
             self.talk?.turns.append(.init(question: question, message: doubt.answer.message, placement: doubt.answer.placement))
             return
         }
-        // Eine noch ausstehende Erklärung des Zugs käme jetzt zu spät.
-        talking?.cancel()
         self.talk?.asking = question
-        self.talk?.questions = []
-        whenWritten { [weak self] in
+        when(.texts) { [weak self] in
             guard let self else { return }
             conversation?.memory.asked.append(kind)
             if let answer = answer(to: kind) { say(answer, answering: question) }
@@ -230,21 +205,65 @@ final class GameCoach {
 
     // MARK: - Texte vorbereiten
 
-    /// Rechnet nach und lässt das Gespräch schreiben, während der Spieler die Meldung liest.
-    private func write() {
-        guard let first = conversation?.memory.situation else { return }
-        writing = Task { [weak self, writer, analyzer] in
-            let (situation, local) = await Self.study(first, engine: analyzer)
-            guard !Task.isCancelled else { return }
-            self?.conversation?.memory.situation = situation
-            self?.conversation?.script = local
-            var script: ConversationScript?
+    /// Was fertig sein muss, damit es weitergeht.
+    private enum Need { case study, texts }
+
+    private func isMissing(_ need: Need) -> Bool { studying != nil || need == .texts && writing != nil }
+
+    private func when(_ need: Need, _ next: @escaping () -> Void) {
+        guard isMissing(need) else { return next() }
+        talk?.isWaiting = true
+        waiting = (need, next, Task { [weak self, patience] in
+            try? await Task.sleep(for: patience)
+            guard !Task.isCancelled, let self else { return }
+            // Ein Zug, der erst danach errechnet wird, könnte dem widersprechen, was gleich dasteht.
+            // Was das Modell schreibt, handelt immer vom selben Zug und gilt dann für die nächste Frage.
+            studying?.cancel()
+            studying = nil
+            resume()
+        })
+    }
+
+    /// Nach jedem Schritt der Vorbereitung.
+    private func goOn() {
+        if let waiting, !isMissing(waiting.need) { resume() }
+    }
+
+    private func resume() {
+        guard let waiting else { return }
+        self.waiting = nil
+        waiting.timer.cancel()
+        talk?.isWaiting = false
+        waiting.next()
+    }
+
+    /// Fragt das Modell. Fällt es aus, bleibt es bei den Texten von `LocalCoach`.
+    private func write(_ request: @escaping @MainActor () async throws -> Void) {
+        guard writer != nil else { return }
+        writing = Task { [weak self] in
             do {
-                script = try await writer?.script(for: situation)
+                try await request()
             } catch {
                 if !Task.isCancelled { self?.explainOutage(error) }
             }
-            if !Task.isCancelled { self?.finishWriting(script) }
+            guard !Task.isCancelled, let self else { return }
+            writing = nil
+            if waiting == nil { talk?.isWaiting = false }
+            goOn()
+            offerQuestions()
+        }
+    }
+
+    /// Rechnet nach, während der Spieler die Meldung liest.
+    private func study() {
+        guard let first = conversation?.memory.situation else { return }
+        studying = Task { [weak self, analyzer] in
+            let (situation, script) = await Self.study(first, engine: analyzer)
+            guard !Task.isCancelled, let self else { return }
+            conversation?.memory.situation = situation
+            conversation?.script = script
+            studying = nil
+            goOn()
         }
     }
 
@@ -257,39 +276,12 @@ final class GameCoach {
         return (situation, LocalCoach.script(for: situation))
     }
 
-    private func whenWritten(_ next: @escaping () -> Void) {
-        guard writing != nil else { return next() }
-        talk?.isWaiting = true
-        onWritten = next
-        talking = Task { [weak self, writerPatience] in
-            try? await Task.sleep(for: writerPatience)
-            if !Task.isCancelled { self?.finishWriting(nil) }
-        }
-    }
-
-    private func finishWriting(_ script: ConversationScript?) {
-        guard writing != nil else { return }
-        writing?.cancel()
-        writing = nil
-        if let script {
-            conversation?.script?.problem = script.problem
-            conversation?.script?.answers.merge(script.answers) { _, new in new }
-        }
-        guard let next = onWritten else { return offerQuestions() }
-        onWritten = nil
-        talking?.cancel()
-        talk?.isWaiting = false
-        next()
-    }
-
     func end() {
-        talking?.cancel()
-        writing?.cancel()
-        concluding?.cancel()
+        [talking, studying, writing, waiting?.timer, concluding].forEach { $0?.cancel() }
+        studying = nil
         writing = nil
-        onWritten = nil
+        waiting = nil
         doubt = nil
-        isRefining = false
         talk = nil
         remark = nil
         hintFailed = false
@@ -373,11 +365,6 @@ final class GameCoach {
         return (turn?.placement ?? game.placement, turn?.message.annotation ?? .none)
     }
 
-    private func finishRefining() {
-        isRefining = false
-        if talk?.isWaiting == true { reveal() }
-    }
-
     /// Einmal je Partie und Grund genügt, sonst stünde der Satz unter jedem Tipp.
     private func explainOutage(_ error: any Error) {
         guard let error = error as? CoachError, error.isOutage, error != knownOutage else { return }
@@ -429,7 +416,7 @@ final class GameCoach {
         conversation = Conversation(mistake: found, ply: game.moves.count, memory: TalkMemory(found.situation))
         talk = CoachTalk(kind: .mistake, side: found.situation.facts.side, ply: game.moves.count, teaser: found.situation.talk.teaser, isOpen: false, isWaiting: false)
         if let talk { onHelp?(talk, game) }
-        write()
+        study()
     }
 
     /// Prüft und meldet sich von selbst, ohne jemanden aufzuhalten. Geht die Partie vorher weiter, fällt die Meldung weg,

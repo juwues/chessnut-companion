@@ -110,7 +110,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
         hub.connect()
         await eventually("verbunden") { hub.placement != nil }
         let session = try session(board: hub)
-        try await Task.sleep(for: .milliseconds(400))
+        await eventually("Stellung erkannt") { hub.synchronizer.hasMatched }
         board.move(from: Square("e2")!, to: Square("e4")!)
         board.move(from: Square("e7")!, to: Square("e5")!)
         await eventually("beide Züge") { session.game.uciMoves == ["e2e4", "e7e5"] }

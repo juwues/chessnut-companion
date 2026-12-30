@@ -40,7 +40,7 @@ final class AppModel {
 
     private let stockfish: LazyStockfish
     private let maia: MaiaService
-    private let coachOverride: (any ChessCoach)?
+    private let coachOverride: (any ChessCoach & ConversationWriter)?
     private let makeNearbyLink: @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink
     /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
     @ObservationIgnored private var openReview: ReviewSession?
@@ -91,7 +91,7 @@ final class AppModel {
                         lichessStore: LichessKeychain())
     }
 
-    init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach)? = nil,
+    init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach & ConversationWriter)? = nil,
          lichessStore: any LichessCredentialStore, lichessHTTP: any HTTPClient & HTTPLineClient = URLSessionHTTPClient(),
          chessComHTTP: any HTTPClient = URLSessionHTTPClient(),
          speech: (any SpeechOutput)? = nil, sound: (any SoundOutput)? = nil,
@@ -229,7 +229,7 @@ final class AppModel {
         session?.pause()
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = Log.attempt("Partie öffnen", {
-            try GameSession(record: record, opponent: router, analyzer: stockfish, coach: coach,
+            try GameSession(record: record, opponent: router, analyzer: stockfish, writer: coach,
                             isLiveCoachOn: { [settings] record, side in
                                 record.isTwoPlayer ? settings.coachForTwo.includes(side, ownSide: record.playerSide) : settings.liveCoach
                             }, board: hub,
@@ -418,7 +418,7 @@ final class AppModel {
 
     // MARK: - Coach
 
-    private var coach: (any ChessCoach)? { coachOverride ?? coachAccount.coach(analyzer: stockfish) }
+    private var coach: (any ChessCoach & ConversationWriter)? { coachOverride ?? coachAccount.coach(analyzer: stockfish) }
 
     // MARK: - Lichess
 

@@ -19,7 +19,7 @@ public protocol CoachSecretStore: Sendable {
 }
 
 /// Der eine verbundene Zugang. Wer verbindet, hat vorher zugestimmt, dass Stellungen an die KI gehen;
-/// ohne Zugang gibt es keinen `ChessCoach` und damit keine Anfrage.
+/// ohne Zugang gibt es keinen Coach mit Modell und damit keine Anfrage.
 @MainActor @Observable
 public final class CoachAccount {
     public private(set) var access: CoachAccess?
@@ -57,7 +57,7 @@ public final class CoachAccount {
     }
 
     /// `nil` ohne Zugang. Tipps, Live-Coach und Auswertung gibt es dann trotzdem, mit Texten aus `LocalCoach`.
-    public func coach(analyzer: any PositionAnalyzer) -> (any ChessCoach)? {
+    public func coach(analyzer: any PositionAnalyzer) -> (any ChessCoach & ConversationWriter)? {
         guard let access, let model = model(for: access, secret: { [store] in store.secret(for: $0) }) else { return nil }
         return ModelCoach(model: model, analyzer: analyzer)
     }

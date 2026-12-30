@@ -76,7 +76,7 @@ final class IntroTests: UITestCase {
     func testJessIsIntroducedOnce() throws {
         let app = launch("-einfuehrung")
         startWithoutIntroduction(app)
-        let introduction = app.staticTexts["Ich bin Jess, dein Coach"]
+        let introduction = app.staticTexts["Hi, ich bin Jess, dein Coach"]
         button(app, "Tipp").tap()
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         XCTAssertTrue(introduction.exists)
@@ -99,7 +99,7 @@ final class IntroTests: UITestCase {
         waitForStatus(app, "Verloren", timeout: 5)
         button(app, "Partie auswerten").tap()
         waitForReview(app)
-        let greeting = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Ich bin Jess, dein Coach.'")).firstMatch
+        let greeting = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Hi, ich bin Jess, dein Coach.'")).firstMatch
         XCTAssertTrue(greeting.exists)
         sleep(1)
         shoot("36-jess-in-der-auswertung")
