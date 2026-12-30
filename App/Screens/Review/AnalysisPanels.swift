@@ -65,9 +65,10 @@ struct FilterMenu: View {
             .toggleStyle(.automatic)
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
-                .foregroundStyle(filter.isActive ? Color.white : Color.ink)
+                .foregroundStyle(filter.isActive ? Color.ground : Color.ink)
                 .frame(width: 32, height: 32)
-                .background(filter.isActive ? Color.active : .clear, in: .circle)
+                // Die Kopfleiste hellt Farben auf, Weiß auf `active` wäre im Dunkeln zu blass.
+                .background(filter.isActive ? Color.action : .clear, in: .circle)
         }
         .accessibilityLabel("Filter")
         .accessibilityValue(filter.isActive ? (filter.ownOnly ? "\(filter.kind.title), nur eigene" : filter.kind.title) : "Aus")
@@ -246,12 +247,12 @@ struct MoveTalk: View {
         }
         .scrollPosition($position)
         .onScrollPhaseChange { _, phase in if phase == .interacting { pending = nil } }
-        .onChange(of: answerFrame) { _, frame in
+        .onChange(of: answerFrame) { old, frame in
             // Die neue Frage rückt nach oben, damit ihre Antwort ganz zu lesen ist.
-            if let frame {
-                pending = max(0, frame.minY - 16)
-                scrollToAnswer()
-            }
+            // Beim Rollen schwankt die Lage um Bruchteile. Ohne Spielraum begänne die Fahrt dabei immer wieder von vorn.
+            guard let frame, old.map({ abs($0.minY - frame.minY) > 1 || abs($0.height - frame.height) > 1 }) ?? true else { return }
+            pending = max(0, frame.minY - 16)
+            scrollToAnswer()
         }
         .onAppear {
             moment = session.shownMoment

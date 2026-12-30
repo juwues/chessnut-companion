@@ -208,6 +208,10 @@ public final class MoveExplorer {
             // Zum gespielten Zug steht überall dieselbe Zahl.
             scores[reviewed.move] = Self.own(isWhite ? reviewed.scoreAfter : reviewed.scoreAfter.negated, mates: reviewed.san.hasSuffix("#"))
         }
+        // Auch seine Zahl soll keine andere übertreffen, sonst stünde neben dem besten Zug scheinbar ein besserer.
+        if let leader, let best = scores[leader] {
+            for (move, score) in scores where move != reviewed?.move && score.rank > best.rank { scores[move] = best }
+        }
         let moves = Set(scores.keys).union([shown, known.favourite, reviewed?.move].compactMap(\.self))
         func rank(_ move: ChessMove) -> Int { move == leader ? .max : scores[move]?.rank ?? .min }
         return moves.sorted { (rank($0), $1.uci) > (rank($1), $0.uci) }.compactMap { move in

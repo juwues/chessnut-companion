@@ -160,11 +160,13 @@ private struct Crowd: HumanMovePredictor {
         await explorer.look()
         #expect(explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } == ["Sc3 best", "a3 popular", "g4 played"])
         #expect(explorer.choices.first?.candidate.score?.text == "−0,6")
+        // Auch die Zahlen widersprechen dem nicht.
+        #expect(explorer.candidates.map { $0.score?.text } == ["−0,6", "−0,6", "−0,6", "−0,7", "−1,2", "−M1"])
         await analyzer.change("f2f3 e7e5", to: [(-50, "e2e4 g8f6"), (-70, "b1c3 g8f6"), (-75, "d2d3")])
         let again = MoveExplorer(session: session)
         await again.look()
         #expect(again.candidates.map(\.wording.notation) == ["Sc3", "e4", "d3", "a3", "g4"])
-        #expect(again.candidates.first?.score?.text == "−0,7")
+        #expect(again.candidates.map { $0.score?.text } == ["−0,7", "−0,7", "−0,8", "−1,2", "−M1"])
     }
 
     /// Dieselben zwei Pfeile führen durch die Partie und durch eine Variante.

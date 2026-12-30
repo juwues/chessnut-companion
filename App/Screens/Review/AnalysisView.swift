@@ -124,6 +124,7 @@ struct AnalysisView: View {
 
     /// Zu zweit spricht niemand mit „du“.
     private var viewpoint: String? { session.record.isTwoPlayer ? session.record.name(of: session.side) : nil }
+    private var opponent: String? { session.record.isTwoPlayer ? session.record.name(of: session.side.opposite) : nil }
     private var chanceTitle: String { viewpoint.map { "Gewinnchance für \($0)" } ?? "Deine Gewinnchance" }
     /// Nebeneinander, bei sehr großer Schrift untereinander.
     private func sideBySide(_ spacing: CGFloat, @ViewBuilder content: () -> some View) -> some View {
@@ -249,7 +250,7 @@ struct AnalysisView: View {
             .frame(height: typeSize.isAccessibilitySize ? nil : 36)
             sideBySide(8) {
                 ForEach(choices) { choice in
-                    ChoiceCard(choice: choice, isKnown: !explorer.isLooking, name: viewpoint) { choose(choice) }
+                    ChoiceCard(choice: choice, isOnBoard: choice.candidate.isShown && (explorer.line.current ?? 0) == 0, isKnown: !explorer.isLooking, name: viewpoint) { choose(choice) }
                 }
                 // Der Platz steht von Anfang an fest, sonst rückten die Kacheln, sobald der dritte Zug gefunden ist.
                 if !typeSize.isAccessibilitySize {
@@ -265,11 +266,14 @@ struct AnalysisView: View {
         // Schon zu sehen, dann bliebe nur, was schon da ist.
         if choice.candidate.isPlayed, choice.candidate.isShown, !explorer.isOffGame { return }
         explorer.show(choice)
+        // Bei großer Schrift ist das Brett vielleicht weggerollt, und um das geht es.
+        withAnimation(reduceMotion ? nil : .page) { position.scrollTo(edge: .top) }
     }
 
     private var numbers: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Die Zahl links bewertet die Stellung nach dem Zug, gezählt in Bauern. Plus ist gut für \(viewpoint ?? "dich"). Ein M steht für Matt in so vielen Zügen.")
+            Text("Die Zahl links bewertet die Stellung nach dem Zug, gezählt in Bauern. Plus ist gut für \(viewpoint ?? "dich"), Minus für \(opponent ?? "deinen Gegner"). Ein M steht für Matt in so vielen Zügen.")
+            Text("Bei Zügen \(opponent.map { "von \($0)" } ?? "deines Gegners") ist deshalb die kleinste Zahl die beste.")
             Text("Die Prozente sagen, wie oft Spieler mit Elo \(String(session.record.referenceElo)) hier so ziehen.")
         }
         .font(.subheadline)
@@ -305,11 +309,9 @@ struct AnalysisView: View {
     // MARK: - Unter dem Brett
 
     private func open(_ panel: Panel?) {
-        withAnimation(reduceMotion ? .fade : .page) {
-            // Bei großer Schrift ist die Seite vielleicht gerollt. Die Fläche beginnt aber genau unter dem Brett.
-            if panel != nil { position.scrollTo(edge: .top) }
-            self.panel = panel
-        }
+        // Bei großer Schrift ist die Seite vielleicht gerollt. Die Fläche beginnt aber genau unter dem Brett.
+        if panel != nil { withAnimation(reduceMotion ? nil : .page) { position.scrollTo(edge: .top) } }
+        withAnimation(reduceMotion ? .fade : .page) { self.panel = panel }
     }
 
     /// Kein Sheet: Das zeichnet iOS etwas kleiner, und unter dem Brett schaute ein Streifen der Seite hervor.
@@ -333,6 +335,7 @@ private struct UnderBoard<Content: View>: View {
     var close: () -> Void
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState(resetTransaction: Transaction(animation: .page)) private var pull: CGFloat = 0
 
     var body: some View {
@@ -366,7 +369,7 @@ private struct UnderBoard<Content: View>: View {
                 }
         }
         .background { shape.fill(Color.ground).overlay { shape.stroke(Color.hairline, lineWidth: 1) }.padding(.horizontal, -1).ignoresSafeArea(edges: .bottom) }
-        .offset(y: pull)
+        .offset(y: reduceMotion ? 0 : pull)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, close)
     }
@@ -375,6 +378,8 @@ private struct UnderBoard<Content: View>: View {
 /// Einer der Züge zur Wahl. Antippen zeigt ihn auf dem Brett.
 private struct ChoiceCard: View {
     var choice: MoveExplorer.Choice
+    /// Weiter in der Variante steht schon ein anderer Zug auf dem Brett.
+    var isOnBoard: Bool
     /// Nichts wird mehr gerechnet. Was dann fehlt, kommt nicht mehr.
     var isKnown: Bool
     /// Zu zweit wird vorgelesen, aus wessen Sicht bewertet wird.
@@ -422,11 +427,11 @@ private struct ChoiceCard: View {
             .padding(10)
             .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
             .outlined(14)
-            .marked(candidate.isShown, radius: 14)
+            .marked(isOnBoard, radius: 14)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(spoken)
-        .accessibilityAddTraits(candidate.isShown ? .isSelected : [])
+        .accessibilityAddTraits(isOnBoard ? .isSelected : [])
     }
 
     private var role: String {
@@ -450,6 +455,7 @@ private struct ChoiceCard: View {
 private struct LineStrip: View {
     var line: MoveExplorer.Line
     var select: (Int) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { reader in
@@ -480,7 +486,7 @@ private struct LineStrip: View {
             .scrollIndicators(.hidden)
             // Läuft bis zum Bildschirmrand, damit man sieht, dass es weitergeht.
             .padding(.horizontal, -16)
-            .onChange(of: line.current) { _, current in if let current { withAnimation(.page) { reader.scrollTo(current, anchor: .center) } } }
+            .onChange(of: line.current) { _, current in if let current { withAnimation(reduceMotion ? nil : .page) { reader.scrollTo(current, anchor: .center) } } }
         }
     }
 }
