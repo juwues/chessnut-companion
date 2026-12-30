@@ -178,6 +178,9 @@ final class PlayTests: UITestCase {
         let nudge = app.buttons["coach-meldung"]
         XCTAssertTrue(nudge.waitForExistence(timeout: 30))
         nudge.tap()
+        // Mit dem Text rücken die Knöpfe an ihren Platz.
+        XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
+        sleep(1)
         button(app, "Zug zurücknehmen").tap()
         waitForPiece(app, "d1", "weiße Dame")
         tapSquare(app, "e4")
