@@ -51,19 +51,22 @@ struct HomeView: View {
     /// Gehört zur Seite statt zur Kopfleiste: Die Leiste formt ihre Knöpfe beim Seitenwechsel ineinander um,
     /// und aus den Einstellungen der App würde „Lichess“ für eine einzelne Partie.
     private var header: some View {
-        NavigationLink(value: Route.settings) {
-            Image(systemName: "gearshape")
-                .font(.system(size: 19, weight: .medium))
-                .frame(width: 44, height: 44)
-                .floating(in: .circle)
+        HStack(spacing: 16) {
+            ProfileButton()
+            Spacer(minLength: 0)
+            NavigationLink(value: Route.settings) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 19, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .floating(in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Einstellungen")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Einstellungen")
-        .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .accessibilityHidden(model.isShowingIntro)
-        // Sonst schaut der Knopf über die obere Kante der Einführung.
+        // Sonst schauen die Knöpfe über die obere Kante der Einführung.
         .opacity(model.isShowingIntro ? 0 : 1)
         .animation(.page, value: model.isShowingIntro)
     }

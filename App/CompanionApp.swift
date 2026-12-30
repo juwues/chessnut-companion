@@ -41,7 +41,7 @@ enum GameKind: Hashable { case computer, twoPlayer, online }
 
 enum Route: Hashable {
     case newGame(GameKind)
-    case game, games, settings, boardSettings, opponentSettings, coachSettings
+    case game, games, settings, profile, boardSettings, opponentSettings, coachSettings, platformSettings
     /// `closes`: direkt vom Ende der Partie aus geöffnet. Darunter liegt die Startseite, nicht die Partie.
     case review(UUID, closes: Bool = false)
     case analysis(UUID), guidedReview(UUID)
@@ -50,7 +50,7 @@ enum Route: Hashable {
     var reviewedGame: UUID? {
         switch self {
         case .review(let id, _), .analysis(let id), .guidedReview(let id): id
-        case .newGame, .game, .games, .settings, .boardSettings, .opponentSettings, .coachSettings: nil
+        case .newGame, .game, .games, .settings, .profile, .boardSettings, .opponentSettings, .coachSettings, .platformSettings: nil
         }
     }
 }
@@ -76,9 +76,11 @@ struct RootView: View {
                             if let session = model.session { GameView(session: session) }
                         case .games: GamesView()
                         case .settings: SettingsView()
+                        case .profile: ProfileView()
                         case .boardSettings: BoardSettingsView()
                         case .opponentSettings: OpponentSettingsView()
                         case .coachSettings: CoachSettingsView()
+                        case .platformSettings: PlatformSettingsView()
                         case .review(let id, let closes):
                             // Aus der Partiensammlung gelesen: Wer von hier weiterspielt, findet beim Zurückgehen den neuen Stand.
                             if let record = model.gameLibrary[id], !record.isFinished {

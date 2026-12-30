@@ -321,6 +321,13 @@ final class AppModel {
         }
     }
 
+    // MARK: - Profil
+
+    /// Dein Name, sonst der eines verbundenen Kontos.
+    var playerName: String? { PlayerNames.tidy(settings.ownName) ?? ChessPlatform.allCases.lazy.compactMap(accountName).first }
+
+    var strength: PlayerStrength? { progress.strength(stated: settings.statedStrength) }
+
     // MARK: - Verlauf
 
     private func updateProgress(after record: GameRecord) {

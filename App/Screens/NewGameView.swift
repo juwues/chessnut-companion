@@ -334,7 +334,7 @@ private struct DeviceChoice: View {
     }
 }
 
-private struct NameField: View {
+struct NameField: View {
     var prompt: String
     @Binding var text: String
     var contentType: UITextContentType?

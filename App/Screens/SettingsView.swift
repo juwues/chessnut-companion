@@ -9,6 +9,8 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var settings = model.settings
         SettingsPage(title: "Einstellungen", titleSize: .large) {
+            Section { ProfileLink() }
+
             Section {
                 NavigationLink(value: Route.boardSettings) {
                     LabeledContent {
@@ -20,6 +22,7 @@ struct SettingsView: View {
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
                 NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", isJess: true) }
+                PlatformsLink()
             }
 
             Section {
@@ -31,6 +34,26 @@ struct SettingsView: View {
                 SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise von Jess, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
             }
 
+            Section {
+                Picker(selection: $settings.appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: { SettingsLabel("Darstellung", symbol: "circle.lefthalf.filled") }
+                SettingsEntry(title: "Einführung", symbol: "book") {
+                    Button("Ansehen") { model.isShowingIntro = true }.accessibilityLabel("Einführung ansehen")
+                }
+                NavigationLink { LicensesView() } label: { SettingsLabel("Lizenzen", symbol: "doc.text") }
+            }
+        }
+    }
+}
+
+/// Konten bei Lichess und Chess.com.
+struct PlatformSettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        SettingsPage(title: "Schachplattformen") {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     if let name = model.lichess.name {
@@ -56,16 +79,6 @@ struct SettingsView: View {
                         Button("Verbinden") { model.showGames(from: .chessCom) }.accessibilityLabel("Chess.com verbinden")
                     }
                 }
-            } header: { SettingsHeader("Schachplattformen") }
-
-            Section {
-                Picker(selection: $settings.appearance) {
-                    ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
-                } label: { SettingsLabel("Darstellung", symbol: "circle.lefthalf.filled") }
-                SettingsEntry(title: "Einführung", symbol: "book") {
-                    Button("Ansehen") { model.isShowingIntro = true }.accessibilityLabel("Einführung ansehen")
-                }
-                NavigationLink { LicensesView() } label: { SettingsLabel("Lizenzen", symbol: "doc.text") }
             }
         }
     }
@@ -286,7 +299,7 @@ struct CoachSettingsView: View {
 }
 
 /// Gerüst jeder Einstellungsseite.
-private struct SettingsPage<Picture: View, Content: View>: View {
+struct SettingsPage<Picture: View, Content: View>: View {
     var title: String
     var titleSize = NavigationBarItem.TitleDisplayMode.inline
     var showsPicture = true
@@ -316,7 +329,7 @@ extension SettingsPage where Picture == EmptyView {
 }
 
 /// Worum es in einer Zeile geht, davor ein leises Zeichen im Stil von `GameMark`. Die Texte aller Zeilen beginnen untereinander.
-private struct SettingsLabel: View {
+struct SettingsLabel: View {
     var title: String
     var detail: String?
     var icon: Image?
@@ -388,7 +401,7 @@ private struct SettingsChoice<Value: Hashable>: View {
 }
 
 /// Links, worum es geht, rechts die Aktion mit einem Wort.
-private struct SettingsEntry<Action: View>: View {
+struct SettingsEntry<Action: View>: View {
     var title: String
     var detail: String?
     var symbol: String?

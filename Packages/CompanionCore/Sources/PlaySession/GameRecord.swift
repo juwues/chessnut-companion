@@ -55,7 +55,8 @@ public struct PlayerNames: Codable, Hashable, Sendable {
         if self.white == nil, self.black == nil { return nil }
     }
 
-    static func tidy(_ name: String) -> String? {
+    /// `nil` für einen leeren Namen.
+    public static func tidy(_ name: String) -> String? {
         let short = name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20).trimmingCharacters(in: .whitespaces)
         return short.isEmpty ? nil : short
     }

@@ -77,8 +77,11 @@ final class AppSettings: Observable {
     @Setting("online.rated") var playsRated = false
     /// Farbe gegen den Computer.
     @Setting("game.side") var side = SideChoice.alternating
-    /// Zu zweit am selben Brett: dein Name, der deines Mitspielers und deine Farbe.
+    /// Wie du heißt, einzugeben im Profil oder wo ihr zu zweit spielt.
     @Setting("two.ownName") var ownName = ""
+    /// Fehlt, solange du nichts angegeben hast. Was die App daraus und aus deinen Partien schätzt, steht in `AppModel.strength`.
+    @Setting("player.strength") var statedStrength: StatedStrength? = nil
+    /// Zu zweit am selben Brett: der Name deines Mitspielers und deine Farbe.
     @Setting("two.partnerName") var partnerName = ""
     @Setting("two.side") var sideForTwo = Side.white
     /// Zu zweit an zwei iPhones, und die Farbe dessen, der dazu einlädt.
@@ -115,6 +118,12 @@ final class AppSettings: Observable {
     @Setting("app.explained") var explained: Set<Explainer> = []
     /// Was Löschen bedeutet, steht nur beim ersten Mal dabei.
     @Setting("app.deletionSeen") var hasSeenDeletion = false
+
+    /// Du sagst selbst, wie stark du spielst. Der passende Computer-Gegner ist dann so stark wie du.
+    func state(strength elo: Int) {
+        statedStrength = StatedStrength(elo: elo)
+        opponentChoice.wish = elo
+    }
 
     /// Was das Brett während der Partie zeigt und wann es tönt.
     var boardOptions: BoardOptions {
