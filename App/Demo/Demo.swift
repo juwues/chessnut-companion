@@ -279,7 +279,7 @@ private struct DemoInvitations: HTTPClient {
     }
 }
 
-private struct DemoCoach: ChessCoach {
+private struct DemoCoach: ChessCoach, ConversationWriter {
     var outage: CoachError?
 
     private func work() async throws {
@@ -287,14 +287,16 @@ private struct DemoCoach: ChessCoach {
         if let outage { throw outage }
     }
 
-    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation, player: Side, playerElo: Int) async throws -> HintSet {
+    func script(for situation: TalkSituation, from local: ConversationScript, playerElo: Int) async throws -> ConversationScript {
         try await work()
-        return LocalCoach.hints(for: game, evaluation: evaluation).set
+        var script = local
+        if !situation.talk.isConcrete { script.explanation = CoachMessage(text: "Deine Figuren stehen sich jetzt gegenseitig im Weg.") }
+        return script
     }
 
-    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage {
+    func hints(for game: ChessGame, evaluation: PositionEvaluation, study: Study?, from local: HintScript, playerElo: Int) async throws -> HintScript {
         try await work()
-        return CoachMessage(text: "Deine Figuren stehen sich jetzt gegenseitig im Weg.")
+        return local
     }
 
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport {

@@ -138,13 +138,8 @@ public enum CoachError: Error, Equatable, Sendable {
     }
 }
 
-/// Der sprachliche Teil über ein LLM. Was `LocalCoach` selbst weiß, wird hier gar nicht erst angefragt.
+/// Die Auswertung über ein LLM. Während der Partie schreibt `ConversationWriter`.
 public protocol ChessCoach: Sendable {
-    /// Idee und Lösung zu einer Frage, die der Spieler schon liest.
-    func hints(following question: CoachMessage, for game: ChessGame, evaluation: PositionEvaluation,
-               player: Side, playerElo: Int) async throws -> HintSet
-    /// Warum ein Zug schwach war, wenn kein klares Motiv erkennbar ist.
-    func explain(_ mistake: MoveFacts, playerElo: Int) async throws -> CoachMessage
     func report(for game: ChessGame, review: GameReview, player: Side, playerElo: Int) async throws -> CoachReport
     /// Antwort auf eine Frage zum Zug `ply` der ausgewerteten Partie.
     func answer(_ question: CoachQuestion, on ply: Int, of review: GameReview, in game: ChessGame, player: Side, playerElo: Int) async throws -> CoachMessage

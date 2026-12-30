@@ -20,23 +20,37 @@ enum Prompts {
     - Züge sind gut, besser oder schwächer, nie „genau“, „genauer“ oder „ungenau“.
     """
 
+    /// Was für jedes Gespräch während der Partie gilt. Die Beispiele stammen aus erfundenen Stellungen.
+    private static let talk = """
+    Der Spieler tippt gleich nacheinander Fragen an und liest jede Antwort für sich, klein unter dem Brett. Schreib alle auf einmal, so dass sie wie ein Gespräch aufeinander aufbauen. Was er schon gelesen hat oder eine andere Antwort sagt, wiederholst du nicht.
+    - Unter „Gefragt“ steht zu jedem Feld die Frage und, was dazu gesichert ist. Mach daraus eine Antwort, wie ein guter Trainer sie am Brett geben würde: derselbe Befund, aber mit dem Zusammenhang, der ihn erklärt. Felder, nach denen nicht gefragt ist, bleiben leer.
+    - Jede Antwort hat höchstens 2 kurze Sätze und zusammen höchstens 30 Wörter. Ein klarer Grund ist besser als zwei halbe.
+    """
+
+    private static let objection = """
+    - einwand: Der Gegner schlägt nach dem besten Zug einfach. Sag, womit der Spieler dann weitermacht, mit Figur und Feld, und was am Ende dabei herauskommt. Bleibt weniger Material übrig, sagst du das ehrlich und nennst, was er dafür bekommt.
+    """
+
     static let hints = style + """
 
 
-    Aufgabe: Der Spieler ist am Zug und liest schon eine Frage zur Stellung. Schreib die beiden nächsten Hinweise so, dass sie daran anschließen.
-    - idee: höchstens 2 Sätze. Lenk den Blick auf die Schwäche, Drohung oder Figur, um die es beim besten Zug geht. Der Zug selbst bleibt geheim, auch Figur und Zielfeld zusammen.
-    - loesung: höchstens 2 Sätze. Der erste nennt den besten Zug, der zweite, was er in dieser Stellung bewirkt.
+    Aufgabe: Der Spieler ist am Zug, hat um einen Tipp gebeten und liest schon eine Frage zur Stellung. \(talk)
+    - idee: Lenk den Blick auf die Schwäche, Drohung oder Figur, um die es beim besten Zug geht. Der Zug selbst bleibt geheim, auch Figur und Zielfeld zusammen.
+    - loesung: Der erste Satz nennt den besten Zug mit Figur und Zielfeld, der zweite, was er in dieser Stellung bewirkt.
+    \(objection)
     Beispiel aus einer anderen Partie: idee „Der Springer deines Gegners auf c6 hält seine Mitte zusammen. Kannst du ihn unter Druck setzen?“, loesung „Zieh den Läufer nach b5. Er greift den Springer an, der den Bauern auf e5 deckt.“
     """
 
     static let mistake = style + """
 
 
-    Aufgabe: Der Spieler hat gerade einen schwachen Zug gemacht und möchte verstehen, warum. Er weiß schon, dass es einen besseren gab.
-    - text: höchstens 2 Sätze. Der erste sagt, was der Zug verschlechtert oder dem Gegner erlaubt. Der zweite gibt ihm eine Gewohnheit mit, die davor schützt.
-    - Richtet der Zug selbst keinen Schaden an, liegt der Fehler darin, worum er sich nicht kümmert: eine Figur ohne Schutz, eine Drohung, eine Schwäche des Gegners. Vergleiche dafür die Wirkung beider Züge.
-    - Den besseren Zug nennst du nicht, auch nicht angedeutet.
-    Beispiel aus einer anderen Partie: „Dein Springer war der einzige Schutz für den Bauern auf e5, jetzt kann dein Gegner ihn mit dem Läufer schlagen. Schau vor dem Wegziehen, was die Figur gerade deckt.“
+    Aufgabe: Der Spieler hat gerade einen schwachen Zug gemacht und schon gelesen, was daran schwach war. \(talk)
+    - ursache: Er hat bisher nur ein allgemeines Urteil gelesen. Nenn die Figur, um die es geht, und was der Zug verschlechtert, dem Gegner erlaubt oder liegen lässt. Den besseren Zug nennst du nicht, auch nicht angedeutet.
+    - weg: Nenn den ersten Zug des Gegners und wohin er führt. Auch hier bleibt der bessere Zug geheim.
+    - besser: Der erste Satz nennt den besseren Zug mit Figur und Zielfeld, der zweite, was er gebracht hätte. Das ist ein neuer Gedanke und nicht die Ursache noch einmal.
+    \(objection)
+    - weiter: Nenn die beste Antwort des Gegners auf den besseren Zug und was der Spieler danach vorhätte.
+    Beispiel aus einer anderen Partie: ursache „Dein Springer war der einzige Schutz für den Bauern auf e5. Jetzt schlägt ihn der Läufer deines Gegners umsonst.“, besser „Du hättest besser den Turm nach e1 gezogen. Von dort hätte er den Bauern mitgedeckt, und dein Springer wäre frei für den Angriff gewesen.“, einwand „Dann ist dein Läufer weg, aber sein König steht im Freien. Du gibst mit dem Springer auf g5 Schach und holst dir danach die Dame.“
     """
 
     static let report = style + """
@@ -97,8 +111,9 @@ enum Prompts {
 
     static let messageSchema = object(["text": text, "arrows": arrows, "marks": marks])
 
-    static let hintSchema = object(["idee": text, "loesung": text])
-    static let textSchema = object(["text": text])
+    /// Alle Felder sind Pflicht, wonach nicht gefragt ist, bleibt leer. Mit wechselnden Schemata dauerte jede erste Anfrage länger.
+    static let hintSchema = object(["idee": text, "loesung": text, "einwand": text])
+    static let mistakeSchema = object(["ursache": text, "weg": text, "besser": text, "einwand": text, "weiter": text])
     /// Ohne Zeichnungen: Die kennt die App aus den Engine-Varianten genauer.
     static let reportSchema = object([
         "fazit": text, "uebung": text,

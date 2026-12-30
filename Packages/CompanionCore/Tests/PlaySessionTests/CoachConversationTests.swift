@@ -30,16 +30,26 @@ private actor Opponent: MoveProvider {
     }
 }
 
+/// Hält die Antwort des Modells zurück, bis der Test es will.
+actor Gate {
+    private var isOpen = false
+    func open() { isOpen = true }
+    func pass() async throws { while !isOpen { try await Task.sleep(for: .milliseconds(5)) } }
+}
+
 private struct Writer: ConversationWriter {
-    var delay: Duration = .zero
+    var gate: Gate?
     var error: CoachError?
-    func script(for situation: TalkSituation) async throws -> ConversationScript {
-        try await Task.sleep(for: delay)
+
+    func script(for situation: TalkSituation, from local: ConversationScript, playerElo: Int) async throws -> ConversationScript {
+        try await gate?.pass()
         if let error { throw error }
-        let board = situation.facts.after.placement
-        return ConversationScript(problem: CoachAnswer(CoachMessage(text: "Ursache vom Modell."), on: board),
-                                  answers: [.better: CoachAnswer(CoachMessage(text: "Besser vom Modell."), on: board)])
+        var script = local
+        for question in script.answers.keys { script.answers[question]?.message.text = "\(question) vom Modell." }
+        return script
     }
+
+    func hints(for game: ChessGame, evaluation: PositionEvaluation, study: Study?, from local: HintScript, playerElo: Int) async throws -> HintScript { local }
 }
 
 private func line(_ score: Score, _ pv: String) -> EngineLine { EngineLine(score: score, pv: pv.split(separator: " ").map(String.init), depth: 10) }
@@ -98,11 +108,11 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
     private let opponent = Opponent()
     private let pause: Duration = .milliseconds(60)
 
-    init(_ setup: Setup, isTwoPlayer: Bool = false, nudgePatience: Duration = .seconds(60), writer: Writer? = nil) throws {
+    init(_ setup: Setup, isTwoPlayer: Bool = false, nudgePatience: Duration = .seconds(60), coachPatience: Duration = .seconds(3), writer: Writer? = nil) throws {
         let record = GameRecord(opponent: isTwoPlayer ? nil : .maia(.small, elo: 1500), playerSide: .white, startFEN: setup.start,
                                 moves: setup.moves.split(separator: " ").compactMap { ChessMove(uci: String($0)) })
-        session = try GameSession(record: record, opponent: opponent, analyzer: setup.book(), isLiveCoachOn: { _, _ in true },
-                                  nudgePatience: nudgePatience, writer: writer)
+        session = try GameSession(record: record, opponent: opponent, analyzer: setup.book(), writer: writer, isLiveCoachOn: { _, _ in true },
+                                  nudgePatience: nudgePatience, coachPatience: coachPatience)
         session.start()
     }
 
@@ -380,45 +390,62 @@ private let backRank = Setup(start: "4rrk1/5ppp/1n6/1p6/8/1P5P/4QPP1/4R1K1 w - -
 
     // MARK: - Texte vom Modell
 
-    @Test func aWriterReplacesTheTexts() async throws {
-        let play = try Play(queen, writer: Writer())
-        await play.blunder("d1g4")
-        play.session.openTalk()
-        await eventually("Text") { !play.said.isEmpty }
-        #expect(play.said == ["Ursache vom Modell."])
-        play.session.ask(.better)
-        #expect(play.said.last == "Besser vom Modell.")
-    }
+    private let cause = ["Deine Dame steht dort ungedeckt. Dein Gegner kann sie mit dem Läufer schlagen."]
 
-    @Test func anOpenedMessageWaitsForTheWriter() async throws {
-        let play = try Play(queen, writer: Writer(delay: .milliseconds(80)))
-        await play.blunder("d1g4")
-        play.session.openTalk()
-        #expect(play.said.isEmpty && play.session.talk?.isWaiting == true)
-        await eventually("Text") { play.said == ["Ursache vom Modell."] }
+    /// Die Ursache wartet auf niemanden, ab der ersten Frage spricht das Modell.
+    @Test func theWriterAnswersTheQuestions() async throws {
+        let gate = Gate(), play = try Play(backRank, coachPatience: .seconds(60), writer: Writer(gate: gate))
+        await play.blunder("e2b5")
+        await play.open()
+        #expect(play.said.first?.contains("Modell") == false && play.session.talk?.isWaiting == false)
+        play.session.ask(.better)
+        #expect(play.said.count == 1 && play.session.talk?.isWaiting == true)
+        #expect(play.session.talk?.asking?.text == "Was wäre besser?")
+        await gate.open()
+        await eventually("Antwort") { play.said.count == 2 }
+        #expect(play.said.last == "better vom Modell.")
         #expect(play.session.talk?.isWaiting == false)
-        #expect(play.questions == ["Was wäre besser?"])
+        play.session.ask(.objection)
+        #expect(play.said.last == "objection vom Modell.")
+        #expect(play.session.coachBoard?.placement[Square("e8")!] == Piece(.black, .rook), "Die Stellung bleibt die der Variante")
     }
 
     @Test func aFailingWriterFallsBack() async throws {
         let play = try Play(queen, writer: Writer(error: .offline))
         await play.blunder("d1g4")
-        play.session.openTalk()
-        await eventually("Text") { !play.said.isEmpty }
-        #expect(play.said == ["Deine Dame steht dort ungedeckt. Dein Gegner kann sie mit dem Läufer schlagen."])
-        #expect(play.session.talk?.outage == .offline)
+        await play.open()
+        #expect(play.said == cause)
+        await eventually("Hinweis") { play.session.talk?.outage == .offline }
+        play.session.ask(.better)
+        #expect(play.said.count == 2 && play.said.last?.contains("Modell") == false)
+    }
+
+    /// Zu spät für die erste Frage, rechtzeitig für die zweite. Was dasteht, ändert sich nicht mehr.
+    @Test func aLateWriterAnswersTheNextQuestion() async throws {
+        let gate = Gate(), play = try Play(backRank, coachPatience: .milliseconds(300), writer: Writer(gate: gate))
+        await play.blunder("e2b5")
+        await play.open()
+        play.session.ask(.better)
+        await eventually("Antwort") { play.said.count == 2 }
+        let said = play.said
+        #expect(said.last?.contains("Modell") == false)
+        await gate.open()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(play.said == said)
+        play.session.ask(.objection)
+        #expect(play.said == said + ["objection vom Modell."])
     }
 
     /// Höchstens 3 Sekunden, auch wenn das Modell nie antwortet.
     @Test func aSlowWriterIsNotAwaited() async throws {
-        let play = try Play(queen, writer: Writer(delay: .seconds(60)))
+        let play = try Play(queen, writer: Writer(gate: Gate()))
         await play.blunder("d1g4")
+        await play.open()
         let start = ContinuousClock.now
-        play.session.openTalk()
+        play.session.ask(.better)
         try await Task.sleep(for: .milliseconds(2900))
-        await eventually("Text") { !play.said.isEmpty }
-        // Das Modell bräuchte 60 s. Knapper gemessen fiele der Test auf vollen Rechnern durch.
+        await eventually("Text") { play.said.count == 2 }
+        // Knapper gemessen fiele der Test auf vollen Rechnern durch.
         #expect(ContinuousClock.now - start < .seconds(30))
-        #expect(play.questions == ["Was wäre besser?"])
     }
 }
