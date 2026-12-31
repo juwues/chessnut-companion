@@ -8,6 +8,7 @@ set -euo pipefail
 screens='
 start |
 start-erster-besuch | -einfuehrung
+start-neuerungen | -neuerungen
 start-brett | -boardMoves e2e4
 neue-partie | -zeige neue-partie
 zu-zweit | -zeige zu-zweit
@@ -21,6 +22,7 @@ partiedetails | -verlauf -zeige partiedetails
 analyse | -verlauf -zeige analyse
 besprechung | -verlauf -zeige besprechung
 einstellungen | -zeige einstellungen
+neuerungen | -neuerungen -zeige neuerungen
 profil | -name Mika -online -zeige profil
 brett | -zeige brett
 brettdesign | -tester -zeige brettdesign

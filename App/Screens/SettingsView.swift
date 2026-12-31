@@ -40,6 +40,11 @@ struct SettingsView: View {
                 NavigationLink(value: Route.boardStyle) {
                     LabeledContent { Text(model.boardStyle.title) } label: { SettingsLabel("Brettdesign", icon: Image(.screenBoard)) }
                 }
+                NavigationLink(value: Route.news) {
+                    LabeledContent {
+                        if let version = Bundle.main.version { Text("Version \(version)") }
+                    } label: { SettingsLabel("Neuerungen", symbol: "newspaper") }
+                }
                 SettingsEntry(title: "Einführung", symbol: "book") {
                     Button("Ansehen") { model.isShowingIntro = true }.accessibilityLabel("Einführung ansehen")
                 }
