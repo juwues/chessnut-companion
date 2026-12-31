@@ -67,7 +67,7 @@ while IFS='|' read -r name arguments delay; do
   xcrun simctl ui "$device" appearance dark < /dev/null
   # shellcheck disable=SC2086
   pid=$(xcrun simctl launch --terminate-running-process "$device" "$bundle" -demo -wie-system -AppleLanguages "(de)" -AppleLocale de_DE $arguments < /dev/null | awk '{print $NF}')
-  sleep "${delay:-0}"
+  sleep $((delay))
   shoot "$target/$name-dunkel.png"
   xcrun simctl ui "$device" appearance light < /dev/null
   sleep 0.5
