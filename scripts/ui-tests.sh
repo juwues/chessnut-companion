@@ -15,6 +15,13 @@ attempt() {
     -resultBundlePath Result.xcresult "$@" \
     | grep --line-buffered -E "error:|Test Case|EXECUTE" | tee attempt.log
 }
+# Vor jedem weiteren Start von xcodebuild: Beim Neuinstallieren beendet iOS eine übrige Live-Aktivität und startet dafür die App,
+# ohne die Argumente des Tests. Der Start hier räumt sie vorher ab.
+tidy() {
+  local bundle; bundle=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
+  xcrun simctl launch --terminate-running-process "$DEVICE" "$bundle" -demo < /dev/null && sleep 3
+  xcrun simctl terminate "$DEVICE" "$bundle" || true
+}
 # Aufruf: run <Ordner für die Bilder oder leer> <Auswahl …>
 run() {
   local pictures=$1 name again=(); shift
@@ -25,6 +32,7 @@ run() {
   # Ohne durchgefallenen Test lag es nicht an einem Test, etwa am Bau oder am Simulator.
   [ ${#again[@]} -gt 0 ] || { status=1; return; }
   echo "Zweiter Anlauf: ${again[*]#*/}"
+  tidy
   if attempt "${again[@]}"; then
     for name in "${again[@]#*/}"; do echo "::warning::$name bestand erst im zweiten Anlauf"; done
   else
@@ -62,10 +70,7 @@ if [ ${#tests[@]} -gt 0 ]; then
   run Screenshots "${tests[@]}"
 fi
 for film in ${filmed[@]+"${filmed[@]}"}; do
-  # Beim Neuinstallieren beendet iOS eine übrige Live-Aktivität und startet dafür die App, ohne die Argumente des Tests. Der Start hier räumt sie vorher ab.
-  bundle=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
-  xcrun simctl launch --terminate-running-process "$DEVICE" "$bundle" -demo < /dev/null && sleep 3
-  xcrun simctl terminate "$DEVICE" "$bundle" || true
+  tidy
   xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/${film#* }.mp4" & recorder=$!
   run "" -only-testing:"CompanionUITests/${film% *}"
   kill -INT $recorder; wait $recorder || true
