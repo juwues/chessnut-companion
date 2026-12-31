@@ -166,6 +166,10 @@ public final class GameSession: Identifiable {
     private func follow(_ link: any RemotePlay) {
         link.onSnapshot = { [weak self] in self?.adopt($0) }
         nearby?.onRelocate = { [weak self] in self?.relocated() }
+        nearby?.onShared = { [weak self] in
+            guard let self, let shared = self.nearby?.shared else { return }
+            self.change { $0.nearby?.shared = shared }
+        }
     }
 
     private func attachBoard() {

@@ -767,9 +767,88 @@ private struct QueenAnalyzer: PositionAnalyzer {
         #expect(kept.moves.map(\.uci) == ["e2e4", "e7e5", "d2d4"] && kept.name(of: .white) == "Julius" && kept.name(of: .black) == "Anna")
     }
 
-    /// Setzt ein Stand den anderen fort, gibt es nichts zu fragen: Es geht dort weiter, wo gespielt wurde.
-    @Test func oneVersionContinuesTheOther() async throws {
-        for (host, guest, places) in [(["g1f3"], [], [.here, .there]), ([], ["g1f3"], [.there, .here]), (["g1f3"], ["g1f3", "b8c6"], [.there, .here]), ([], [], [.here, .there])]
+    /// Auch wenn ein Stand den anderen nur fortsetzt, entscheiden die beiden.
+    @Test(arguments: [true, false]) func continuationIsAskedToo(restarts: Bool) async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.hostLink.isReachable = false
+        await eventually("getrennt") { !room.host.play.isConnected && !room.guest.play.isConnected }
+        room.host.session.playHere()
+        room.guest.session.playHere()
+        #expect(room.host.move("g1f3") && room.guest.move("g1f3") && room.guest.move("b8c6"))
+        if restarts { try room.restart() } else { room.hostLink.isReachable = true }
+        await room.connected()
+        await eventually("Frage") { room.host.play.conflict != nil && room.guest.play.conflict != nil }
+        room.host.play.choose(own: true)
+        await room.bothHave("e2e4 e7e5 g1f3")
+        await eventually("einig") { places(room) == [.apart, .apart] }
+    }
+
+    /// Auch ein Zug, der noch unterwegs war, zählt als weitergespielt, wenn am anderen Gerät ebenfalls gezogen wurde.
+    @Test func moveOnItsWayAgainstMovesElsewhereIsAsked() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.hostLink.isReachable = false
+        await eventually("getrennt") { !room.host.play.isConnected && !room.guest.play.isConnected }
+        #expect(room.host.move("g1f3"))
+        room.guest.session.playHere()
+        #expect(room.guest.move("g1f3") && room.guest.move("b8c6"))
+        room.hostLink.isReachable = true
+        await room.connected()
+        await eventually("Frage") { room.host.play.conflict != nil && room.guest.play.conflict != nil }
+    }
+
+    /// Nur an einem Gerät ging es weiter, auch mit Zurücknehmen: Dessen Stand gilt ohne Frage.
+    @Test(arguments: [true, false]) func takingBackOnOnePhoneIsNotAsked(restarts: Bool) async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.hostLink.isReachable = false
+        await eventually("getrennt") { !room.host.play.isConnected && !room.guest.play.isConnected }
+        room.guest.session.playHere()
+        room.guest.session.takeBack()
+        #expect(room.guest.moves == ["e2e4"] && room.guest.move("c7c5"))
+        if restarts { try room.restart() } else { room.hostLink.isReachable = true }
+        await room.connected()
+        await room.bothHave("e2e4 c7c5")
+        #expect(places(room) == [.there, .here] && room.host.play.conflict == nil && room.guest.play.conflict == nil)
+    }
+
+    /// Ging nur die Bestätigung verloren, hat das andere Gerät trotzdem nicht weitergespielt.
+    @Test func lostConfirmationIsNotPlayingOn() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.guestLink.losesMessages = true
+        #expect(room.host.move("g1f3"))
+        await eventually("angekommen") { room.guest.moves.count == 3 }
+        room.host.session.pause()
+        await eventually("weg") { !room.guest.play.isConnected }
+        room.guestLink.losesMessages = false
+        room.guest.session.playHere()
+        #expect(room.guest.move("b8c6") && room.guest.move("f1c4"))
+        room.host.session.start()
+        await room.bothHave("e2e4 e7e5 g1f3 b8c6 f1c4")
+        #expect(room.host.play.conflict == nil && room.guest.play.conflict == nil)
+    }
+
+    /// Ebenso, wenn der eigene Zug ankam und nur niemand mehr Bescheid gab.
+    @Test func arrivedMoveIsNotPlayingOn() async throws {
+        let room = try await Room()
+        await room.play("e2e4")
+        room.hostLink.losesMessages = true
+        #expect(room.guest.move("e7e5"))
+        await eventually("angekommen") { room.host.moves.count == 2 }
+        room.guest.session.pause()
+        await eventually("weg") { !room.host.play.isConnected }
+        room.host.session.playHere()
+        #expect(room.host.move("g1f3") && room.host.move("b8c6"))
+        room.guest.session.start()
+        await room.bothHave("e2e4 e7e5 g1f3 b8c6")
+        #expect(places(room) == [.here, .there] && room.host.play.conflict == nil && room.guest.play.conflict == nil)
+    }
+
+    /// Hat nur einer oder keiner weitergespielt, gibt es nichts zu fragen: Es geht dort weiter, wo gespielt wurde.
+    @Test func onlyOnePlayedOn() async throws {
+        for (host, guest, places) in [(["g1f3"], [], [.here, .there]), ([], ["g1f3"], [.there, .here]), (["g1f3"], ["g1f3"], [.here, .there]), ([], [], [.here, .there])]
             as [([String], [String], [NearbyGame.Place])] {
             let room = try await Room()
             await room.play("e2e4 e7e5")

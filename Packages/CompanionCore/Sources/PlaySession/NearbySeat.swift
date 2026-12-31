@@ -13,27 +13,32 @@ struct NearbySeat: Codable, Hashable, Sendable {
     func moved(to place: Place?) -> NearbySeat { NearbySeat(place: place, moves: moves + 1) }
 }
 
-/// Beide iPhones haben ohne einander etwas geändert. Beide rechnen das aus und kommen auf dasselbe.
+/// Eine Stelle im Verlauf der Partie. Nach dem Zurücknehmen ist derselbe Zug eine andere.
+struct NearbyMark: Codable, Hashable, Sendable {
+    var moves: Int
+    var takebacks: Int
+}
+
+/// Die iPhones treffen sich wieder, und mindestens eines hat die Partie inzwischen umgezogen. Beide rechnen das aus und kommen auf dasselbe.
 enum NearbyMerge: Equatable {
     /// `keepsHost`: welcher Stand gilt.
     case settled(NearbySeat, keepsHost: Bool)
-    /// Keiner der beiden Stände setzt den anderen fort.
+    /// Beide haben ohne einander weitergespielt. Auch wenn ein Stand den anderen nur fortsetzt, wissen allein die beiden, was gelten soll.
     case ask
 
     init(host: NearbyState, guest: NearbyState) {
         let hostSeat = host.seat ?? NearbySeat(), guestSeat = guest.seat ?? NearbySeat()
-        let lead = host.moves.count - guest.moves.count
-        let (longer, shorter) = lead >= 0 ? (host, guest) : (guest, host)
-        guard longer.moves.starts(with: shorter.moves), shorter.outcome == nil || lead == 0 && [nil, shorter.outcome].contains(longer.outcome) else {
+        // Ging nur die Bestätigung verloren, kennt eines der Geräte den gemeinsamen Stand nicht. Deshalb zählen beide Angaben.
+        let shared = [host.shared, guest.shared]
+        let hostWentOn = host.outcome != nil || !shared.contains(host.mark), guestWentOn = guest.outcome != nil || !shared.contains(guest.mark)
+        let isLaterAtHost = hostSeat.moves >= guestSeat.moves, isSame = host.moves == guest.moves && host.outcome == guest.outcome
+        guard isSame || hostWentOn != guestWentOn else {
             self = .ask
             return
         }
-        let isLaterAtHost = hostSeat.moves >= guestSeat.moves
-        // Gleich weit gespielt: Dann zählt, ob einer sie beendet hat.
-        let keepsHost = lead != 0 ? lead > 0 : (host.outcome == nil) != (guest.outcome == nil) ? host.outcome != nil : isLaterAtHost
         // Haben beide sie zu sich geholt, bleibt sie dort, wo weitergespielt wurde.
-        let staysAtHost = hostSeat.place != nil && guestSeat.place != nil && lead != 0 ? keepsHost : isLaterAtHost
-        self = .settled(NearbySeat(place: (staysAtHost ? hostSeat : guestSeat).place, moves: max(hostSeat.moves, guestSeat.moves) + 1), keepsHost: keepsHost)
+        let staysAtHost = hostSeat.place != nil && guestSeat.place != nil && !isSame ? hostWentOn : isLaterAtHost
+        self = .settled(NearbySeat(place: (staysAtHost ? hostSeat : guestSeat).place, moves: max(hostSeat.moves, guestSeat.moves) + 1), keepsHost: isSame ? isLaterAtHost : hostWentOn)
     }
 }
 
