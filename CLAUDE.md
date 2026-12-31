@@ -2,7 +2,7 @@
 
 - Lies zuerst dein Issue, dann nur die dort genannten Abschnitte aus `docs/SPEC.md`. Kein breites Durchsuchen des Repos nötig.
 - Test zuerst. Kern-Tests: `swift test --package-path Packages/CompanionCore --filter <Modul>Tests`. Der Kern muss unter Linux bauen: keine Apple-Frameworks, `FoundationNetworking` bedingt importieren.
-- Bis Version 1.0: schnell zeigen, knapp prüfen, regelmäßig absichern.
+- Schnell zeigen, knapp prüfen, regelmäßig absichern.
   - Zeigen: Der Pull-Request macht gleich nach dem Bauen Bilder aller Bildschirme. Mit `scripts/show-pictures.py <PR> <Ordner>` abholen und zeigen, nicht auf die Tests warten. Neuer Bildschirm oder Zustand: eine Zeile in `scripts/pictures.sh`.
   - Prüfen: Im Pull-Request laufen Kern-Tests, ein Rauchtest und die UI-Tests, die du änderst (`scripts/select-tests.py`). Logik im Kern testen, einen UI-Test nur für Abläufe schreiben, die der Kern nicht abdeckt. Solange noch ausprobiert wird, keine neuen UI-Tests. Trifft deine Änderung einen weiteren Ablauf, dessen Test mit „Run workflow“ und dem Feld `tests` laufen lassen.
   - Absichern: Alles läuft nachts und mit „Run workflow“ ohne Angabe. Vor jedem Build fürs iPhone muss ein solcher Lauf zu genau diesem Stand grün sein. Fehler von dort gehen vor.
