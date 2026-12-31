@@ -16,14 +16,15 @@ SMOKE = ["BoardTests/testPlayOnBoard", "PlayTests/testPlayMaiaOnScreen"]
 ENGINES = ("Packages/EngineAdapters/", "Packages/CompanionCore/Package.", "Packages/CompanionCore/Sources/EngineKit/",
            "Packages/CompanionCore/Sources/ChessDomain/", "scripts/fetch-engines.sh")
 # Kommt nicht in die App.
-OUTSIDE = re.compile(r"\.md$|^LICENSE$|^\.gitignore$|^\.claude/|^Packages/[^/]+/Tests/|^scripts/.*\.(py|tsv)$")
+OUTSIDE = re.compile(r"\.md$|^LICENSE$|^\.gitignore$|^\.claude/|^Packages/[^/]+/Tests/|^scripts/.*\.(py|tsv)$"
+                     r"|^scripts/testflight\.sh$|^\.github/workflows/(?!ci\.yml$)")
 
 
 def functions(source):
     """(Name, erste Zeile, letzte Zeile, Text) jeder Funktion der Klasse, Zeilen ab 1 gezählt."""
     lines, found, start = source.split("\n"), [], None
     for number, line in enumerate(lines, 1):
-        if match := re.match(r"    (?:\w+ )*func (\w+)", line):
+        if match := re.match(r"    (?:@?\w+ )*func (\w+)", line):
             start = (match[1], number)
         if start and (line == "    }" or number == start[1] and line.endswith("}")):
             found.append((*start, number, "\n".join(lines[start[1] - 1:number])))

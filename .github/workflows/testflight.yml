@@ -1,0 +1,88 @@
+name: TestFlight
+# Baut einen Stand aus main, auf dem die ganze Suite grün war, und lädt ihn zu TestFlight hoch. Nur von Hand.
+#
+# Der Schlüssel für App Store Connect hat die Rolle Admin, eine kleinere lässt Apple beim Signieren ohne eigenes Zertifikat nicht zu.
+# Deshalb liegt er in der Umgebung „testflight“: nur für main, und erst nach einer Freigabe. Andere Zweige und fremde
+# Pull-Requests kommen nicht heran. Damit das so bleibt: hier nie pull_request_target und keine Actions von Dritten.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit aus main. Leer: der neueste, auf dem die ganze Suite grün war."
+        default: ""
+      upload:
+        description: "Hochladen. Ohne Haken wird nur gebaut und signiert."
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  select:
+    name: Stand auswählen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.select.outputs.commit }}
+    steps:
+      - if: github.ref != 'refs/heads/main'
+        run: echo "::error::Nur von main aus."; exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -o pipefail
+          scripts/green-commit.py "$COMMIT" 2> note.txt | tee -a "$GITHUB_OUTPUT" || { cat note.txt; exit 1; }
+          tee -a "$GITHUB_STEP_SUMMARY" < note.txt
+
+  upload:
+    name: Bauen und hochladen
+    needs: select
+    environment: testflight
+    # Mit Xcode 27 wie die bisherigen Builds. Die Tests in ci.yml laufen noch mit Xcode 26 und iOS 26.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.select.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: Engines
+          key: engines-small-${{ hashFiles('scripts/fetch-engines.sh') }}
+      - uses: actions/cache/restore@v4
+        with:
+          path: SourcePackages
+          key: packages-${{ hashFiles('Packages/*/Package.swift') }}
+      - name: Bauen
+        env:
+          APP_SETTINGS: ${{ secrets.APP_SETTINGS }}
+          SOURCE_REVISION: ${{ needs.select.outputs.commit }}
+          # Apple nimmt jede Nummer nur einmal an. Bis 8 wurde von Hand gezählt.
+          RUN: ${{ github.run_number }}
+        run: BUILD_NUMBER=$((RUN + 8)) scripts/testflight.sh archive
+      # Erst hier kommt der Schlüssel dazu, das Bauen führt auch Code aus Paketen aus.
+      - name: Signieren und hochladen
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          STEP: ${{ inputs.upload && 'upload' || 'export' }}
+        run: scripts/testflight.sh "$STEP"
