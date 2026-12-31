@@ -89,7 +89,8 @@ jobs:
     name: App (iOS-Simulator)
     needs: selection
     if: needs.selection.outputs.app == 'true'
-    runs-on: macos-26-intel
+    # Auf macos-26-intel wäre meist sofort ein Rechner frei, aber Stockfish baut hier nur für ARM.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -134,7 +135,7 @@ jobs:
           - { name: "1", tests: "ReviewTests PlayTests" }
           - { name: "2", tests: "BoardTests OnlineTests SettingsTests MotionTests" }
           - { name: "Rest", tests: "" }
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -162,7 +163,7 @@ jobs:
     name: Release für echte Geräte
     needs: selection
     if: needs.selection.outputs.full == 'true'
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
