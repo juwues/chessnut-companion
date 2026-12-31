@@ -737,6 +737,17 @@ private struct QueenAnalyzer: PositionAnalyzer {
         await eventually("weiter") { room.host.moves == room.guest.moves && room.host.moves.count == kept.split(separator: " ").count + 1 }
     }
 
+    @Test func otherVersionStaysAsItsOwnGame() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        await separate(room, host: ["g1f3"], guest: ["d2d4"])
+        await eventually("Frage") { room.guest.play.conflict != nil }
+        let conflict = try #require(room.guest.play.conflict), record = try #require(room.guest.saved)
+        let kept = GameRecord(discarded: conflict.own, of: record, ownName: "Anna")
+        #expect(kept.id != record.id && kept.nearby == nil && kept.isTwoPlayer && kept.isInterrupted && kept.lastPlayedAt < record.lastPlayedAt)
+        #expect(kept.moves.map(\.uci) == ["e2e4", "e7e5", "d2d4"] && kept.name(of: .white) == "Julius" && kept.name(of: .black) == "Anna")
+    }
+
     /// Setzt ein Stand den anderen fort, gibt es nichts zu fragen: Es geht dort weiter, wo gespielt wurde.
     @Test func oneVersionContinuesTheOther() async throws {
         for (host, guest, places) in [(["g1f3"], [], [.here, .there]), ([], ["g1f3"], [.there, .here]), (["g1f3"], ["g1f3", "b8c6"], [.there, .here]), ([], [], [.here, .there])]

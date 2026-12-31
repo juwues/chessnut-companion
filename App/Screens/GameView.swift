@@ -81,9 +81,7 @@ struct GameView: View {
                 }
                 Button("Weiterspielen", role: .cancel) {}
             } message: { Text(session.isTwoPlayer ? "Die Partie ist damit zu Ende." : "Nimmt dein Gegner an, ist die Partie zu Ende.") }
-            .onChange(of: session.nearby?.isMissing) { old, _ in
-                if old == true, let nearby = session.nearby, nearby.isConnected, !session.isEnded { notice = .partnerReturned(nearby.returnNote) }
-            }
+            .followsNearby(session, notice: $notice)
             .shareSheet(for: session.record, isPresented: $isSharing)
             .sheet(isPresented: $isHandingOver) { HandoverView(session: session, settings: model.settings) }
             .promotionSheet($promotions) { session.play($0) }
@@ -133,7 +131,7 @@ struct GameView: View {
                 remoteHeight = 0
                 notice = nil
             }
-            .onChange(of: session.isTwoPlayer) { _, isTwoPlayer in notice = .handover(toComputer: isTwoPlayer ? nil : opponentSide) }
+            .onChange(of: session.record.opponent == nil) { _, isTwoPlayer in notice = .handover(toComputer: isTwoPlayer ? nil : opponentSide) }
             .onChange(of: model.hub.isSettingUp) { _, isSettingUp in
                 if isSettingUp, let boardInstruction { AccessibilityNotification.Announcement(boardInstruction).post() }
             }
@@ -357,7 +355,8 @@ struct GameView: View {
             .toggleStyle(.automatic)
             Section { viewOptions }
             Section {
-                if let remote = session.remote, canAskForTakeBack {
+                if !session.isEnded { deviceSwitch }
+                if let remote = session.remote, session.nearby?.place != .there, canAskForTakeBack {
                     Button { session.takeBack() } label: {
                         Text("Zug zurücknehmen")
                         Text(session.nearby?.waitReason ?? "Dein Gegner muss zustimmen")
@@ -365,7 +364,8 @@ struct GameView: View {
                     }
                     .disabled(remote.asked != nil || !remote.isConnected)
                 }
-                if !session.isEnded { boardSwitch }
+                // Wer nur zusieht, führt am Brett nichts aus.
+                if !session.isEnded, session.nearby?.place != .there { boardSwitch }
                 if session.canHandOver { handover }
             }
         } label: { Image(systemName: "ellipsis") }
@@ -480,6 +480,7 @@ struct GameView: View {
     }
 
     private func explain(_ from: Square, _ to: Square?) {
+        if let nearby = session.nearby, nearby.place == .there, !session.isEnded { return notice = .movesElsewhere(nearby.deviceDative) }
         guard session.phase == .playerToMove, !isEarlier, !looksBack, let refusal = MoveRefusal(from: from, to: to, in: session.game) else { return }
         notice = .refusal(refusal)
     }
@@ -525,6 +526,28 @@ struct GameView: View {
         }
     }
 
+    /// Eine Partie zu zweit liegt mal an einem, mal an zwei Geräten.
+    @ViewBuilder private var deviceSwitch: some View {
+        if let nearby = session.nearby {
+            // Schaut man nur zu und das andere Gerät fehlt, holt man sie besser her, als auf es zu warten.
+            let offer: ContactNote.Offer = nearby.place == .apart || nearby.place == .there && !nearby.isConnected ? .together : .apart
+            Button { if offer == .together { session.playHere() } else { session.playApart() } } label: {
+                Text(offer.title)
+                Text(offer == .together ? nearby.togetherNote : nearby.apartNote)
+                Image(systemName: offer.symbol)
+            }
+        } else if session.record.canBeShared {
+            Button { model.share(session, as: stayingSide) } label: {
+                Text(ContactNote.Offer.apart.title)
+                Text("Ein zweites Gerät kommt dazu")
+                Image(systemName: ContactNote.Offer.apart.symbol)
+            }
+        }
+    }
+
+    /// Wer vermutlich an diesem Gerät bleibt: der, dem es gehört.
+    private var stayingSide: Side { Side.allCases.first { session.record.names?[$0] != nil && session.record.names?[$0] == PlayerNames.tidy(model.settings.ownName) } ?? session.playerSide }
+
     /// Auf dem Bildschirm geht es auch mit Brett immer, deshalb wechselt man nur das Brett dazu oder weg.
     @ViewBuilder private var boardSwitch: some View {
         switch model.hub.state {
@@ -550,7 +573,7 @@ struct GameView: View {
                 Text(session.name(of: side)).font(.body.weight(.medium)).lineLimit(1)
                 if side == opponentSide, let nearby = session.nearby {
                     // Immer da, denn dass alles gut ist, sähe man sonst nirgends.
-                    ConnectedLabel(nearby.contact).font(.footnote).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+                    ConnectedLabel(nearby).font(.footnote).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if side == opponentSide, let rating = session.record.online?.opponentRating {
@@ -585,7 +608,7 @@ struct GameView: View {
                     note("Deine Uhr läuft beim Aufstellen weiter.")
                 }
                 // Eine leere Gruppe bekäme im Stapel trotzdem ihren Abstand.
-                if session.remote != nil {
+                if session.online != nil || session.nearby != nil {
                     Group {
                         if let online = session.online { OnlinePanel(online: online, name: session.name(of: opponentSide)) }
                         if let nearby = session.nearby { NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide)) }
@@ -687,9 +710,9 @@ struct GameView: View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(spacing: 8) {
                 evaluate
-                if let nearby = session.nearby {
+                if session.remote != nil, let nearby = session.nearby {
                     // Einen Vorschlag des Gegners zeigt die Karte darunter.
-                    if nearby.isConnected, nearby.offer == nil, nearby.asked == nil {
+                    if nearby.place == .apart, nearby.isConnected, nearby.offer == nil, nearby.asked == nil {
                         Button(rematchTitle) { nearby.ask(for: .rematch) }.buttonStyle(.secondary)
                     }
                     NearbyPanel(session: session, nearby: nearby, name: session.name(of: opponentSide))

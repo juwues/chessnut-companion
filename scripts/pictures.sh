@@ -24,6 +24,11 @@ zwei-geraete-weg | -geraete weg | 4
 zwei-geraete-verloren | -geraete verloren | 14
 zwei-geraete-gesucht | -geraete gesucht | 5
 zwei-geraete-grosse-schrift | -geraete verloren -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL | 14
+zwei-geraete-hier | -geraete hier | 5
+zwei-geraete-zusehen | -geraete zusehen | 4
+zwei-geraete-dazuholen | -geraete dazuholen | 4
+zwei-geraete-zwei-staende | -geraete zwei-staende | 4
+zwei-geraete-teilen | -geraete teilen | 3
 partien | -verlauf -zeige partien
 partien-vom-brett | -speicher -zeige partien
 partien-vom-brett-gross | -speicher -zeige partien -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL

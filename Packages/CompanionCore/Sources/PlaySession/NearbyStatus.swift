@@ -43,6 +43,8 @@ extension NearbyPlay {
         let device = partnerName + (isSibilant ? "’" : "s") + " Gerät"
         return (device, device)
     }
+    /// „auf Annas Gerät“, „auf dem anderen Gerät“
+    public var deviceDative: String { device.dative }
     private var capitalizedDevice: String { partnerName == nil ? "Das andere Gerät" : device.nominative }
 
     /// Steht unter dem Namen des anderen.

@@ -282,9 +282,8 @@ final class AppModel {
             }
             remote = OnlinePlay(game: game, side: record.playerSide, client: client)
         } else if let game = record.nearby {
-            guard let play = nearby ?? makeNearbyPlay(game, moves: record.moves) else { return }
-            play.onPartner = nil
-            play.onRematch = { [weak self] in self?.startNearbyRematch(game, $0) }
+            guard let play = nearby ?? makeNearbyPlay(game, record) else { return }
+            follow(play, in: record.id)
             remote = play
         }
         // Gegner und Live-Coach brauchen die Rechenzeit. Nachgeholt wird sie nach dieser Partie.
@@ -523,8 +522,11 @@ final class AppModel {
         }
         // Der Scanner meldet denselben Code vielleicht mehrmals, und die Kamera-App kann ihn auch später noch einmal öffnen.
         guard pairing?.play == nil, session?.nearby?.invitation != invitation else { return }
-        if let known = gameLibrary.records.first(where: { $0.nearby?.invitation == invitation && !$0.isFinished }) { return open(known) }
-        guard let play = seekPartner(invitation, isHost: false) else { return }
+        if let known = gameLibrary.records.first(where: { $0.nearby?.invitation == invitation && !$0.isFinished }) {
+            pairing = nil
+            return open(known)
+        }
+        guard let play = seekPartner(invitation, isHost: NearbyInvitation.seeksHost(url), isJoining: true) else { return }
         if pairing == nil { pairing = NearbyPairing(play) } else { pairing?.join(play) }
     }
 
@@ -535,18 +537,33 @@ final class AppModel {
         UIApplication.shared.isIdleTimerDisabled = path.last == .game
     }
 
-    /// Der andere kommt nicht zurück: Ab jetzt spielen beide an diesem iPhone.
-    func playOnOneDevice(_ record: GameRecord) {
-        session?.pause()
-        gameLibrary.update(record.id) { [settings] in $0.playOnOneDevice(ownName: settings.ownName) }
-        if let record = gameLibrary[record.id] { open(record) }
+    /// Lädt mitten in einer Partie, die nur an diesem iPhone liegt, ein zweites dazu ein. `side`: wer hier bleibt.
+    func share(_ session: GameSession, as side: Side) {
+        session.share(as: side) { record in
+            guard let game = record.nearby, let play = makeNearbyPlay(game, record) else { return nil }
+            follow(play, in: record.id)
+            return play
+        }
     }
 
-    private func seekPartner(_ invitation: NearbyInvitation, isHost: Bool) -> NearbyPlay? {
-        guard let play = makeNearbyPlay(NearbyGame(invitation: invitation, isHost: isHost, partnerName: nil)) else { return nil }
+    private func follow(_ play: NearbyPlay, in id: UUID) {
+        play.onPartner = nil
+        play.onRematch = { [weak self, weak play] in
+            guard let self, let play else { return }
+            self.startNearbyRematch(play.nearbyGame, $0)
+        }
+        play.onDiscard = { [gameLibrary, settings] in
+            guard let record = gameLibrary[id] else { return }
+            gameLibrary.add(GameRecord(discarded: $0, of: record, ownName: settings.ownName))
+        }
+    }
+
+    /// `isJoining`: Die Partie kommt vom anderen iPhone, vielleicht läuft sie schon.
+    private func seekPartner(_ invitation: NearbyInvitation, isHost: Bool, isJoining: Bool = false) -> NearbyPlay? {
+        guard let play = makeNearbyPlay(NearbyGame(invitation: invitation, isHost: isHost, partnerName: nil), isJoining: isJoining) else { return nil }
         play.onPartner = { [weak self, weak play] in
             guard let self, let play else { return }
-            self.start(GameRecord(nearby: play.nearbyGame), over: play)
+            self.start(GameRecord(nearby: play.nearbyGame, startFEN: play.startFEN), over: play)
             self.pairing = nil
         }
         seeking = play
@@ -554,9 +571,12 @@ final class AppModel {
         return play
     }
 
-    private func makeNearbyPlay(_ game: NearbyGame, moves: [ChessMove] = []) -> NearbyPlay? {
+    /// `record`: Partie, die fortgesetzt oder geteilt wird.
+    private func makeNearbyPlay(_ game: NearbyGame, _ record: GameRecord? = nil, isJoining: Bool = false) -> NearbyPlay? {
         Log.attempt("Partie an zwei iPhones") {
-            try NearbyPlay(game, moves: moves, ownName: settings.ownName, link: makeNearbyLink(game.invitation, game.isHost))
+            // Spielten beide an diesem iPhone, hat jeder dort schon seinen Namen.
+            try NearbyPlay(game, startFEN: record?.startFEN ?? ChessGame.standardFEN, moves: record?.moves ?? [], outcome: record?.outcome, isJoining: isJoining,
+                           ownName: record?.names?[game.side] ?? settings.ownName, link: makeNearbyLink(game.invitation, game.isHost))
         }
     }
 

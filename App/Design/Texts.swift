@@ -184,6 +184,8 @@ extension Notice {
         return Notice(text: "Computer spielt jetzt \(side.title)", symbol: GameKind.computer.symbol)
     }
 
+    static var playsApart: Notice { Notice(text: "Jeder spielt am eigenen Gerät", symbol: ContactNote.Offer.apart.symbol) }
+    static func movesElsewhere(_ device: String) -> Notice { Notice(text: "Gezogen wird gerade auf \(device)", symbol: ContactNote.Offer.apart.symbol) }
     static func partnerReturned(_ text: String) -> Notice { Notice(text: text, symbol: "person.2") }
 
     // Nimmt er an, sagt das Ergebnis alles.

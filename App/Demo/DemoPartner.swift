@@ -3,9 +3,45 @@ import ChessDomain
 import Foundation
 import PlaySession
 
-/// Wie es um die Verbindung zum zweiten iPhone steht, für Bilder davon.
+/// Wie es um die Verbindung zum zweiten iPhone steht und wo die Partie liegt, für Bilder davon.
 enum DemoContact: String {
     case good = "verbunden", weak = "schwach", away = "weg", lost = "verloren", searching = "gesucht"
+    /// Beide spielen hier oder am anderen, das andere wird dazugeholt, und beide haben für sich weitergespielt.
+    case here = "hier", there = "zusehen", gathering = "dazuholen", conflict = "zwei-staende"
+    /// Sie begann an diesem iPhone, ein zweites soll dazukommen.
+    case sharing = "teilen"
+
+    @MainActor var record: GameRecord {
+        if self == .sharing { return GameRecord(opponent: nil, playerSide: .white, names: PlayerNames(white: "Ben", black: "Anna"), moves: Array(Demo.operaGame.prefix(13))) }
+        var record = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: true, partnerName: "Anna"))
+        record.moves = Array(Demo.operaGame.prefix(self == .away || self == .there ? 12 : 13))
+        return record
+    }
+
+    /// Was der Nutzer sonst selbst antippt.
+    @MainActor func prepare(_ model: AppModel) {
+        guard let session = model.session else { return }
+        switch self {
+        case .here, .gathering:
+            Task {
+                // Erst sollen sich die beiden kennen.
+                try? await Task.sleep(for: .seconds(1))
+                session.playHere()
+                if self == .gathering { session.playApart() }
+            }
+        case .sharing: model.share(session, as: .white)
+        case .good, .weak, .away, .lost, .searching, .there, .conflict: break
+        }
+    }
+
+    /// Womit sich das andere iPhone meldet, wenn die Partie dort liegt.
+    @MainActor fileprivate var claim: [String]? {
+        switch self {
+        case .there: Demo.operaGame.prefix(14).map(\.uci)
+        case .conflict: Demo.operaGame.prefix(12).map(\.uci) + ["e1g1", "b8c6", "b1c3"]
+        default: nil
+        }
+    }
 }
 
 /// Sitzt für UI-Tests am zweiten iPhone. Antwortet mit einfachen Zügen, bietet nach dem dritten Remis an und nimmt jeden Vorschlag an.
@@ -38,9 +74,9 @@ final class DemoPartner {
     private static func show(_ contact: DemoContact, _ seat: NearbyGame, own: SimulatedNearbyLink, other: SimulatedNearbyLink) {
         current = nil
         switch contact {
-        case .searching: return
-        case .weak: return murmur(on: other)
-        case .good, .away, .lost: break
+        case .searching, .gathering, .sharing: return
+        case .weak, .there, .conflict: return murmur(contact.claim, on: other)
+        case .good, .away, .lost, .here: break
         }
         current = try? DemoPartner(seat, link: other, delay: .zero, absence: nil)
         current?.isStill = true
@@ -54,12 +90,15 @@ final class DemoPartner {
     }
 
     /// Lebenszeichen, aber nie eine Bestätigung: So bleibt die Verbindung schwach, statt abzureißen.
-    private static func murmur(on link: SimulatedNearbyLink) {
+    private static func murmur(_ claim: [String]?, on link: SimulatedNearbyLink) {
         link.open()
+        let moves = claim.flatMap { try? JSONEncoder().encode($0.compactMap { ChessMove(uci: $0) }) }.map { String(decoding: $0, as: UTF8.self) }
+        let seat = moves == nil ? #"{"moves":0}"# : #"{"place":"guest","moves":1}"#
+        let state = moves.map { #","claim":{"number":1,"moves":\#($0),"takebacks":0,"seat":\#(seat)}"# } ?? ""
         Task {
             // Bis die Verbindung steht, verschwindet, was man sendet.
             try? await Task.sleep(for: .seconds(0.5))
-            link.send(Data(#"{"hello":{"version":1,"name":"Anna"}}"#.utf8))
+            link.send(Data(#"{"hello":{"version":1,"name":"Anna","seat":\#(seat)\#(state)}}"#.utf8))
             while (try? await Task.sleep(for: .seconds(1))) != nil { link.send(Data(#"{"ping":{}}"#.utf8)) }
         }
     }
