@@ -45,12 +45,18 @@ public final class NearbyPlay: RemotePlay {
     public private(set) var hasJustMoved = false
     public private(set) var conflict: NearbyConflict?
     private var seat: NearbySeat
+    /// Bis wohin beide die Partie kennen. Danach richtet sich, wer ohne den anderen weitergespielt hat.
+    @ObservationIgnored private(set) var shared: NearbyMark {
+        didSet { if shared != oldValue { onShared?() } }
+    }
 
     @ObservationIgnored public var onSnapshot: ((RemoteSnapshot) -> Void)?
     /// Das andere iPhone ist zum ersten Mal da.
     @ObservationIgnored public var onPartner: (() -> Void)?
     /// Die Partie ist umgezogen, siehe `nearbyGame`.
     @ObservationIgnored var onRelocate: (() -> Void)?
+    /// `shared` gilt neu und soll einen Neustart überstehen.
+    @ObservationIgnored var onShared: (() -> Void)?
     /// Der Stand, gegen den sich die beiden entschieden haben.
     @ObservationIgnored public var onDiscard: ((ChessGame) -> Void)?
     /// Beide wollen eine Revanche.
@@ -100,6 +106,9 @@ public final class NearbyPlay: RemotePlay {
         seat = nearby.currentSeat
         game = try ChessGame(startFEN: startFEN, moves: moves)
         game.restore(outcome: outcome)
+        // Ohne Angabe fehlt dem anderen höchstens der eigene letzte Zug.
+        let isLastOwn = nearby.place != .there && game.lastMove?.side == nearby.side
+        shared = nearby.shared ?? NearbyMark(moves: moves.count - (isLastOwn ? 1 : 0), takebacks: nearby.takebacks)
         // Ob der eigene letzte Zug vor der Unterbrechung noch ankam, weiß nur das andere iPhone.
         if nearby.place != .there, let last = game.lastMove, last.side == nearby.side {
             isDelivered = false
@@ -125,7 +134,11 @@ public final class NearbyPlay: RemotePlay {
     public var isTimeRunning: Bool { isConnected }
 
     /// So steht die Partie in der Bibliothek.
-    public var nearbyGame: NearbyGame { NearbyGame(invitation: invitation, isHost: isHost, partnerName: partnerName, takebacks: takebacks, seat: seat) }
+    public var nearbyGame: NearbyGame {
+        var game = NearbyGame(invitation: invitation, isHost: isHost, partnerName: partnerName, takebacks: takebacks, seat: seat)
+        game.shared = shared
+        return game
+    }
     public var startFEN: String { game.startFEN }
     /// Was das andere iPhone scannt, wenn es die Partie nicht hat.
     public var code: URL { invitation.url(seeksHost: !isHost) }
@@ -221,6 +234,7 @@ public final class NearbyPlay: RemotePlay {
             lastHeard = clock()
             if problem == .notAllowed { problem = nil }
             claim = !isJoining && (leads || pending != nil) ? currentState() : nil
+            claim?.shared = shared
             send(.hello(version: NearbyInvitation.version, name: ownName, seat: seat, claim: claim))
             if isGathering { send(.split) }
         case .disconnected: drop(to: .lost)
@@ -249,7 +263,10 @@ public final class NearbyPlay: RemotePlay {
         case .away: lose(.away)
         case .state(let state): adopt(state)
         case .next(let invitation): if !isHost, game.isOver { onRematch?(invitation) }
-        case .seen(let number): if number == self.number { isDelivered = true }
+        case .seen(let number):
+            guard number == self.number else { return }
+            isDelivered = true
+            shareAll()
         case .move(let move, let ply, let takebacks): if leads { play(move, ply, takebacks) }
         case .ask(let offer): if leads { propose(offer, by: side.opposite) }
         case .answer(let offer, let isAccepted): if leads { settle(offer, isAccepted, by: side.opposite) }
@@ -334,6 +351,8 @@ public final class NearbyPlay: RemotePlay {
         // Doppelt, überholt oder regelwidrig: Der Stand stellt klar, was gilt.
         guard takebacks == self.takebacks, ply == game.moves.count, game.sideToMove == side.opposite, (try? game.play(move)) != nil else { return sendState() }
         proposal = nil
+        // Er hat ihn selbst gemacht, kennt also auch diesen Stand.
+        shareAll()
         changed()
     }
 
@@ -385,6 +404,8 @@ public final class NearbyPlay: RemotePlay {
                            startFEN: known.startFEN == ChessGame.standardFEN ? nil : known.startFEN)
     }
 
+    private func shareAll() { shared = NearbyMark(moves: game.moves.count, takebacks: takebacks) }
+
     private func show(_ proposal: NearbyState.Proposal?) {
         offer = proposal.flatMap { $0.side == side ? nil : $0.offer }
         asked = proposal.flatMap { $0.side == side ? $0.offer : nil }
@@ -408,6 +429,7 @@ public final class NearbyPlay: RemotePlay {
         }
         game = new
         takebacks = state.takebacks
+        shareAll()
         show(state.proposal)
         // Bestätigt, zurückgenommen oder vom Ende überholt: Nur solange genau dieser Zug fehlt, steht er noch aus.
         if let pending, game.isOver || takebacks != pending.takebacks || game.moves.count != pending.ply { self.pending = nil }
@@ -495,6 +517,7 @@ public final class NearbyPlay: RemotePlay {
         pending = nil
         game = new
         self.takebacks = takebacks
+        shareAll()
         relocate(to: seat)
         isDelivered = true
         if leads { sendState() }

@@ -92,6 +92,8 @@ public struct NearbyGame: Codable, Hashable, Sendable {
     var takebacks = 0
     /// Fehlt, solange sie nie umgezogen ist, und bei Partien aus Fassungen, die das noch nicht kannten.
     private var seat: NearbySeat?
+    /// Bis wohin beide sie kennen. Fehlt bei Partien aus Fassungen, die das noch nicht festhielten.
+    var shared: NearbyMark?
 
     /// Wo gezogen wird, von diesem iPhone aus gesehen.
     public enum Place: Sendable {
@@ -167,6 +169,10 @@ struct NearbyState: Codable, Equatable {
     var seat: NearbySeat?
     /// Nur, wenn sie nicht in der Grundstellung begann.
     var startFEN: String?
+    /// Nur in der Begrüßung: bis wohin aus Sicht des Absenders beide die Partie kennen.
+    var shared: NearbyMark?
+
+    var mark: NearbyMark { NearbyMark(moves: moves.count, takebacks: takebacks) }
 
     /// `nil`, wenn sich die Züge nicht spielen lassen.
     var game: ChessGame? {
