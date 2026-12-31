@@ -102,6 +102,7 @@ struct RootView: View {
                 }
         }
         .invitationBanner(isCovered: isBehindWindow)
+        .onChange(of: model.awaitedGame, initial: true) { model.lookOut() }
         .pictureWindow(isPresented: $model.isShowingIntro, fillsScreen: true) { IntroView() }
         .pictureWindow(isPresented: Binding { model.explainer != nil } set: { if !$0 { model.explainer = nil } }) {
             if let explainer = model.explainer { ExplainerCard(explainer: explainer) }

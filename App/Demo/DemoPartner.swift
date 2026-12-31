@@ -10,11 +10,13 @@ enum DemoContact: String {
     case here = "hier", there = "zusehen", gathering = "dazuholen", conflict = "zwei-staende"
     /// Sie begann an diesem iPhone, ein zweites soll dazukommen.
     case sharing = "teilen"
+    /// Nur er hat sie geöffnet, hier ist die Startseite zu sehen.
+    case waiting = "wartet"
 
     @MainActor var record: GameRecord {
         if self == .sharing { return GameRecord(opponent: nil, playerSide: .white, names: PlayerNames(white: "Ben", black: "Anna"), moves: Array(Demo.operaGame.prefix(13))) }
         var record = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: true, partnerName: "Anna"))
-        record.moves = Array(Demo.operaGame.prefix(self == .away || self == .there ? 12 : 13))
+        record.moves = Array(Demo.operaGame.prefix(self == .away || self == .there || self == .waiting ? 12 : 13))
         return record
     }
 
@@ -30,7 +32,7 @@ enum DemoContact: String {
                 if self == .gathering { session.playApart() }
             }
         case .sharing: model.share(session, as: .white)
-        case .good, .weak, .away, .lost, .searching, .there, .conflict: break
+        case .good, .weak, .away, .lost, .searching, .there, .conflict, .waiting: break
         }
     }
 
@@ -76,7 +78,7 @@ final class DemoPartner {
         switch contact {
         case .searching, .gathering, .sharing: return
         case .weak, .there, .conflict: return murmur(contact.claim, on: other)
-        case .good, .away, .lost, .here: break
+        case .good, .away, .lost, .here, .waiting: break
         }
         current = try? DemoPartner(seat, link: other, delay: .zero, absence: nil)
         current?.isStill = true

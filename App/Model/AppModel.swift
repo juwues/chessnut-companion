@@ -65,6 +65,8 @@ final class AppModel {
             if !isInForeground { gameLibrary.emptyTrash() }
         }
     }
+    /// Achtet darauf, ob der andere eine Partie an zwei Geräten wieder geöffnet hat.
+    private var lookout: NearbyLookout?
     /// Die letzte Partie endete, während die App im Hintergrund war.
     @ObservationIgnored private var isReviewDue = false
 
@@ -521,7 +523,7 @@ final class AppModel {
             return
         }
         // Der Scanner meldet denselben Code vielleicht mehrmals, und die Kamera-App kann ihn auch später noch einmal öffnen.
-        guard pairing?.play == nil, session?.nearby?.invitation != invitation else { return }
+        guard pairing?.play == nil, !(isInGame && session?.nearby?.invitation == invitation) else { return }
         if let known = gameLibrary.records.first(where: { $0.nearby?.invitation == invitation && !$0.isFinished }) {
             pairing = nil
             return open(known)
@@ -618,13 +620,42 @@ final class AppModel {
     }
 
     /// Einladung, die sich gerade zeigen lässt. Sonst wartet sie.
-    var invitation: LichessChallenge? {
+    var invitation: BannerInvitation? {
         // Am anderen Gerät wartet jemand auf deinen Zug. Annehmen ließe sich jetzt ohnehin nichts.
-        if path.last == .game, let session, session.remote != nil, !session.isEnded { return nil }
-        return lobby?.news
+        if isInRemoteGame { return nil }
+        // Wer im selben Raum sitzt, geht vor.
+        if let lookout, let call = lookout.call {
+            return BannerInvitation(id: "\(lookout.record.id) \(call.title)", name: call.name, title: call.title, detail: call.detail, hint: "Öffnet die Partie") { [weak self] in
+                guard let self, let record = self.gameLibrary[lookout.record.id] else { return }
+                self.resume(record)
+            } close: { lookout.markAnnounced() }
+        }
+        return lobby?.news.map { news in
+            BannerInvitation(id: news.id, name: news.name, title: news.title, detail: news.detail, hint: "Öffnet die Einladung") { [weak self] in self?.showInvitations() }
+                close: { [lobby] in lobby?.markAnnounced(news) }
+        }
     }
 
-    /// Dorthin, wo man sie annimmt. Eine laufende Partie bleibt auf der Startseite unter „Weiterspielen“.
+    private var isInGame: Bool { path.last == .game }
+    private var isInRemoteGame: Bool { isInGame && session.map { $0.remote != nil && !$0.isEnded } == true }
+
+    /// Partie an zwei Geräten, bei der es sich lohnt, auf den anderen zu achten. Nur solange die App zu sehen ist und niemand hier in dieser
+    /// oder einer anderen Partie gegen ein zweites Gerät sitzt.
+    var awaitedGame: UUID? {
+        guard isInForeground, pairing == nil, !isInRemoteGame, let record = gameLibrary.records.awaited(), !(isInGame && session?.id == record.id) else { return nil }
+        return record.id
+    }
+
+    /// Nach jeder Änderung von `awaitedGame`.
+    func lookOut() {
+        lookout?.close()
+        lookout = awaitedGame.flatMap { gameLibrary[$0] }.flatMap { record in
+            record.nearby.map { NearbyLookout(record, link: makeNearbyLink($0.invitation, $0.isHost)) }
+        }
+        lookout?.open()
+    }
+
+    /// Dorthin, wo man die von Lichess annimmt. Eine laufende Partie bleibt auf der Startseite unter „Weiterspielen“.
     func showInvitations() {
         path = path.filter { $0 != .game } + [.newGame(.online)]
     }

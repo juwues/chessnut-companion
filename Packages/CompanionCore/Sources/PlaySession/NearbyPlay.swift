@@ -222,6 +222,7 @@ public final class NearbyPlay: RemotePlay {
             if problem == .notAllowed { problem = nil }
             claim = !isJoining && (leads || pending != nil) ? currentState() : nil
             send(.hello(version: NearbyInvitation.version, name: ownName, seat: seat, claim: claim))
+            if isGathering { send(.split) }
         case .disconnected: drop(to: .lost)
         case .denied: problem = .notAllowed
         case .received(let data):
@@ -238,7 +239,11 @@ public final class NearbyPlay: RemotePlay {
 
     private func receive(_ message: NearbyMessage) {
         if case .hello(let version, let name, let seat, let claim) = message { return greet(version, name, seat, claim) }
-        guard isConnected else { return }
+        guard isConnected else {
+            // Die App ist dort offen, die Partie nicht, siehe `NearbyLookout`. Dann weiß man mehr, als dass er gesucht wird.
+            if case .ping = message, contact != .away { contact = .away }
+            return
+        }
         switch message {
         case .hello, .ping: break
         case .away: lose(.away)
@@ -447,7 +452,11 @@ public final class NearbyPlay: RemotePlay {
     /// Ab jetzt zieht wieder jeder am eigenen Gerät. Ist der andere nicht da, wartet dieses iPhone auf ihn, bis `stopGathering` kommt.
     func split() {
         guard place != .apart, conflict == nil else { return }
-        guard isConnected else { return isGathering = true }
+        guard isConnected else {
+            isGathering = true
+            // Hat der andere nur die App offen, erfährt er davon.
+            return send(.split)
+        }
         guard leads else { return send(.split) }
         relocate(to: seat.moved(to: nil))
         sendState()
