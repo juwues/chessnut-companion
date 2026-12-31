@@ -232,6 +232,14 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 - Am echten Brett (B3) steht das in der Überschrift, auf der großen Uhr, in der Live-Aktivität und in der Übung (C15). Hebt man die Figur wieder an, zeigt die Aufstellhilfe ihr Feld. Gegen Computer und online wird es angesagt, wenn Züge angesagt werden, und zu Ende gesprochen.
 - Auf dem Bildschirm steht es als kurzer Hinweis, auch in Übung und Analyse, aber nur, wenn es um den König geht. Wie eine Figur zieht, zeigen dort die Zielpunkte. Es genügt, eine Figur anzutippen, die deshalb festhängt.
 
+**P24 Neuerungen nach einem Update** (`Release`, `ReleaseNews`): Man soll bemerken, was neu ist, ohne dass etwas zwischen einem und der Partie steht. Von selbst öffnet sich nie etwas.
+
+- Jede Version hat einen Eintrag in `Release.all`: höchstens drei Neuerungen, Kleineres und behobene Fehler als „Außerdem“. Alle bis zur installierten Version stehen auf der Seite „Neuerungen“.
+- Eine Version mit Neuerungen (die zweite Stelle steigt) meldet dazu eine Zeile auf der Startseite. Behebt sie nur Fehler, bleibt es dort still.
+- Hat man mehrere Versionen übersprungen, steht dort nur die neueste. Wer die App gerade erst bekommen hat, sieht keine Zeile.
+- Die Zeile geht, sobald man sie antippt, ausblendet oder die Seite anderswo öffnet, sonst nach drei Tagen, an denen sie zu sehen war. Beim ersten Ausblenden steht dabei, wo man alles wiederfindet.
+- Das Zusatzpaket kommt darin nicht vor.
+
 ## 8. Oberfläche
 
 Regeln für alle Bildschirme: [DESIGN.md](DESIGN.md). Bausteine, Bewegungen und jeder Bildschirm im Einzelnen: [UI.md](UI.md).

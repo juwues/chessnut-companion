@@ -4,7 +4,8 @@
 APP_ID = io.github.juwues.chessnutcompanion
 // Steht unter dem Icon und als CFBundleName im Paket. Apple verlangt, dass beide noch keiner anderen App gehören.
 APP_NAME = Companion
-MARKETING_VERSION = 0.1
+// Zu jeder neuen Version gehört ein Eintrag in `Release.all`, daraus wird die Seite „Neuerungen“.
+MARKETING_VERSION = 0.2
 CURRENT_PROJECT_VERSION = 1
 
 // Commit oder Tag, aus dem gebaut wird. Dorthin führt der Link „Quelltext“ in der App.

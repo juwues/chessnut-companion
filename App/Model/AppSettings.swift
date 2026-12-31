@@ -126,6 +126,8 @@ final class AppSettings: Observable {
     @Setting("app.introSeen") var hasSeenIntro = false
     /// Karten, die beim ersten Mal etwas erklären, kommen kein zweites Mal.
     @Setting("app.explained") var explained: Set<Explainer> = []
+    /// Was nach einem Update schon gemeldet ist. Fehlt, bis die App das erste Mal mit dieser Fassung startet.
+    @Setting("app.news") var news: ReleaseNews? = nil
     /// Was Löschen bedeutet, steht nur beim ersten Mal dabei.
     @Setting("app.deletionSeen") var hasSeenDeletion = false
 

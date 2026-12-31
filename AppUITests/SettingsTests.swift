@@ -108,7 +108,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
         openSettingsPage(app, "Lizenzen")
-        XCTAssertTrue(app.staticTexts["Version, 0.1 (1)"].exists)
+        XCTAssertTrue(app.staticTexts["Version, 0.2 (1)"].exists)
         shoot("92-lizenzen")
         for (part, text) in [("Diese App", "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007"), ("Maia-3", "GNU AFFERO GENERAL PUBLIC LICENSE Version 3, 19 November 2007"),
                              ("Bestandteile von ONNX Runtime", "THIRD PARTY SOFTWARE NOTICES AND INFORMATION"), ("ChessKit", "MIT License")] {
