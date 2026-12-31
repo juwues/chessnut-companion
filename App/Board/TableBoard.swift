@@ -13,6 +13,8 @@ struct TableBoard: View {
 
     /// Größe in Feldern. Höher als das Brett, damit auch ein König auf der letzten Reihe ganz zu sehen ist.
     nonisolated static let extent = CGSize(width: 12.1, height: 9.6)
+    /// Davon leer unter der vorderen Ecke des Bretts.
+    nonisolated static let spareBelow = 0.79
     /// So breit im Verhältnis zum Bildschirm schließt es mit den Knöpfen ab.
     static let share = 0.915
 
