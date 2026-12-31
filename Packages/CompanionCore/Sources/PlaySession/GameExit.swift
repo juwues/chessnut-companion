@@ -66,5 +66,5 @@ extension GameSession {
         return GameExit(kind: .abort, title: "Partie abbrechen", detail: isPossible ? "Sie zählt dann nicht" : waitForConnection, isEnabled: isPossible)
     }
 
-    private var waitForConnection: String { online == nil ? "Sobald ihr wieder verbunden seid" : "Sobald Lichess wieder erreichbar ist" }
+    private var waitForConnection: String { nearby?.waitReason ?? "Sobald Lichess wieder erreichbar ist" }
 }

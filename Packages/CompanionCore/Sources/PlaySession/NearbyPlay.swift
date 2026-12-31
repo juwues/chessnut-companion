@@ -34,7 +34,7 @@ public final class NearbyPlay: RemotePlay {
     /// Alles, was hier geschehen ist, kennt auch das andere iPhone.
     public private(set) var isDelivered = true {
         didSet {
-            if isDelivered { (undeliveredSince, isMoveStuck) = (nil, false) } else if undeliveredSince == nil { undeliveredSince = .now }
+            if isDelivered { (undeliveredSince, isMoveStuck) = (nil, false) } else if undeliveredSince == nil { undeliveredSince = clock() }
         }
     }
     public private(set) var takebacks: Int
@@ -48,6 +48,7 @@ public final class NearbyPlay: RemotePlay {
     private let ownName: String?
     private let link: any NearbyLink
     private let heartbeat: Duration
+    private let patience: Duration
     /// Beim einladenden iPhone der gültige Stand, beim anderen der zuletzt bestätigte.
     @ObservationIgnored private var game: ChessGame
     /// Nur beim eingeladenen iPhone: eigener Zug, den das andere noch nicht bestätigt hat.
@@ -57,6 +58,8 @@ public final class NearbyPlay: RemotePlay {
     @ObservationIgnored private var number = 0
     /// Seit dem Verbinden kam noch kein Stand. Ein ausstehender Zug ging davor vielleicht verloren.
     @ObservationIgnored private var isCatchingUp = false
+    /// Für Tests, die nicht warten sollen.
+    @ObservationIgnored var clock: @MainActor () -> ContinuousClock.Instant = { .now }
     @ObservationIgnored private var lastHeard = ContinuousClock.now
     @ObservationIgnored private var undeliveredSince: ContinuousClock.Instant?
     @ObservationIgnored private var lastTrouble = ContinuousClock.now
@@ -66,7 +69,8 @@ public final class NearbyPlay: RemotePlay {
 
     /// `moves`: bisherige Züge einer Partie, die fortgesetzt wird.
     /// `heartbeat`: Abstand der Lebenszeichen. Nach vieren ohne Antwort ist die Verbindung schwach, nach neun verloren.
-    public init(_ nearby: NearbyGame, moves: [ChessMove] = [], ownName: String?, link: any NearbyLink, heartbeat: Duration = .seconds(1)) throws {
+    /// `patience`: So lange darf der andere fehlen, bevor es heißt, dass er fehlt.
+    public init(_ nearby: NearbyGame, moves: [ChessMove] = [], ownName: String?, link: any NearbyLink, heartbeat: Duration = .seconds(1), patience: Duration = .seconds(2)) throws {
         invitation = nearby.invitation
         isHost = nearby.isHost
         partnerName = nearby.partnerName
@@ -74,6 +78,7 @@ public final class NearbyPlay: RemotePlay {
         self.ownName = PlayerNames.tidy(ownName ?? "")
         self.link = link
         self.heartbeat = heartbeat
+        self.patience = patience
         game = try ChessGame(moves: moves)
         // Ob der eigene letzte Zug vor der Unterbrechung noch ankam, weiß nur das andere iPhone.
         if let last = game.lastMove, last.side == nearby.side {
@@ -137,9 +142,9 @@ public final class NearbyPlay: RemotePlay {
         if isInBackground { disconnect() } else { connect() }
     }
 
-    private func beat() {
+    func beat() {
         guard isLinked else { return }
-        let now = ContinuousClock.now
+        let now = clock()
         guard now - lastHeard < heartbeat * 9 else {
             link.close()
             drop(to: .lost)
@@ -175,8 +180,8 @@ public final class NearbyPlay: RemotePlay {
 
     private func noticeAbsence() {
         missing?.cancel()
-        missing = Task { [weak self, heartbeat] in
-            try? await Task.sleep(for: heartbeat * 2)
+        missing = Task { [weak self, patience] in
+            try? await Task.sleep(for: patience)
             if !Task.isCancelled { self?.isMissing = true }
         }
     }
@@ -186,13 +191,13 @@ public final class NearbyPlay: RemotePlay {
         case .connected:
             isLinked = true
             isCatchingUp = true
-            lastHeard = .now
+            lastHeard = clock()
             if problem == .notAllowed { problem = nil }
             send(.hello(version: NearbyInvitation.version, name: ownName))
         case .disconnected: drop(to: .lost)
         case .denied: problem = .notAllowed
         case .received(let data):
-            lastHeard = .now
+            lastHeard = clock()
             // Was eine andere Fassung sonst noch schickt, stört nicht. Ob sie passt, klärt die Begrüßung.
             if let message = try? JSONDecoder().decode(NearbyMessage.self, from: data) { receive(message) }
         }
@@ -233,7 +238,7 @@ public final class NearbyPlay: RemotePlay {
         missing?.cancel()
         isMissing = false
         // Was bis jetzt wartete, geht erst jetzt los.
-        undeliveredSince = isDelivered ? nil : .now
+        undeliveredSince = isDelivered ? nil : clock()
         if isHost { sendState() }
         publish()
         if isFirst { onPartner?() }

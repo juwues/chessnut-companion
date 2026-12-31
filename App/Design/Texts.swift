@@ -184,6 +184,8 @@ extension Notice {
         return Notice(text: "Computer spielt jetzt \(side.title)", symbol: GameKind.computer.symbol)
     }
 
+    static func partnerReturned(_ text: String) -> Notice { Notice(text: text, symbol: "person.2") }
+
     // Nimmt er an, sagt das Ergebnis alles.
     static var drawOffered: Notice { Notice(text: "Du bietest Remis an", symbol: GameExit.Kind.draw.symbol) }
     static var drawDeclined: Notice { Notice(text: "Dein Gegner lehnt ab", detail: "Er steht besser und spielt weiter.", symbol: GameExit.Kind.draw.symbol) }

@@ -42,6 +42,8 @@ struct ClockView: View {
             line("\(status): \(text)")
         } else if let instruction {
             line(instruction)
+        } else if let note = session.nearby?.contactNote {
+            line(note.title)
         } else if session.remote?.offer != nil {
             HStack(spacing: 16) {
                 line("Dein Gegner schlägt etwas vor")

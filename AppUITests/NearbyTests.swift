@@ -163,13 +163,40 @@ final class NearbyTests: UITestCase {
         shoot("116-beitreten")
         waitForPiece(app, "e4", "weißer Bauer", timeout: 25)
         waitForStatus(app, "Dein Zug", timeout: 5)
-        XCTAssertTrue(app.staticTexts["Nicht mit Anna verbunden"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Anna hat die Partie gerade nicht offen"].waitForExistence(timeout: 10))
         sleep(1)
         XCTAssertFalse(lastMove(app, "Bauer nach e4").exists)
         shoot("117-getrennt")
         play(app, "e7", "e5", "schwarzer Bauer")
         waitForPiece(app, "f3", "weißer Springer", timeout: 25)
-        XCTAssertFalse(app.staticTexts["Nicht mit Anna verbunden"].exists)
+        XCTAssertFalse(app.staticTexts["Anna hat die Partie gerade nicht offen"].exists)
+    }
+
+    /// Beide sehen jederzeit, ob und warum die Verbindung hakt. Wann welcher Zustand gilt, prüfen die Kern-Tests.
+    func testContact() throws {
+        for (state, label, card) in [
+            ("verbunden", "Verbunden", nil),
+            ("schwach", "Verbindung ist schwach", "Dein Zug ist unterwegs"),
+            ("weg", "Gerade nicht da", "Anna hat die Partie gerade nicht offen"),
+            ("verloren", "Nicht verbunden", "Verbindung zu Anna verloren"),
+            ("gesucht", "Wird gesucht", "Anna wird gesucht"),
+        ] as [(String, String, String?)] {
+            for look in [[], ["-hell"]] {
+                let app = launch(["-geraete", state] + look)
+                XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 20), state)
+                if let card { XCTAssertTrue(app.staticTexts[card].waitForExistence(timeout: 15), card) }
+                sleep(1)
+                shoot("128-verbindung-\(state)\(look.isEmpty ? "" : "-hell")")
+                app.terminate()
+            }
+        }
+        let app = launch("-geraete", "verloren", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(app.staticTexts["Verbindung zu Anna verloren"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("128-verbindung-grosse-schrift")
+        button(app, "Beenden").tap()
+        sleep(1)
+        shoot("128-verbindung-beenden")
     }
 
     /// Der andere kommt nicht wieder. Hell und mit großer Schrift, dazu das Scannen ohne Kamera.

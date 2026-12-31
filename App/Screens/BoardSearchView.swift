@@ -106,22 +106,38 @@ struct BoardRow: View {
     }
 }
 
-/// Grüner Punkt vor dem Text: Das Brett ist gerade verbunden. Das Häkchen bleibt dem Moment vorbehalten,
-/// in dem das Verbinden geklappt hat.
+/// Punkt vor dem Text: Das Brett oder das andere Gerät ist gerade verbunden, voll, halb oder als leerer Ring. Das Häkchen bleibt dem
+/// Moment vorbehalten, in dem das Verbinden geklappt hat.
 struct ConnectedLabel: View {
+    enum Strength { case full, half, none }
+
     var text: String
+    var strength: Strength
     @ScaledMetric private var size: CGFloat = 9
 
-    init(_ text: String) { self.text = text }
+    init(_ text: String, strength: Strength = .full) {
+        self.text = text
+        self.strength = strength
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Circle().fill(Color.good)
+            dot
                 .frame(width: size, height: size)
                 // Mittig zur ersten Zeile, auch wenn der Text bei großer Schrift umbricht.
                 .alignmentGuide(.firstTextBaseline) { $0.height * 1.15 }
                 .accessibilityHidden(true)
             Text(text)
+        }
+    }
+
+    @ViewBuilder private var dot: some View {
+        switch strength {
+        case .full: Circle().fill(Color.good)
+        case .half:
+            Circle().strokeBorder(Color.good, lineWidth: 1.5)
+                .overlay { Circle().fill(Color.good).mask(alignment: .leading) { Rectangle().frame(width: size / 2) } }
+        case .none: Circle().strokeBorder(Color.inkMuted, lineWidth: 1.5)
         }
     }
 }

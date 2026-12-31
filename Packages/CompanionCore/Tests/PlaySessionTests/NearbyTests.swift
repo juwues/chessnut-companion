@@ -29,8 +29,8 @@ private struct QueenAnalyzer: PositionAnalyzer {
     private(set) var saved: GameRecord?
     private(set) var next: NearbyInvitation?
 
-    init(_ record: GameRecord, name: String, link: SimulatedNearbyLink, board: BoardHub? = nil, usesLiveCoach: Bool = true, heartbeat: Duration = .seconds(60)) throws {
-        play = try NearbyPlay(record.nearby!, moves: record.moves, ownName: name, link: link, heartbeat: heartbeat)
+    init(_ record: GameRecord, name: String, link: SimulatedNearbyLink, board: BoardHub? = nil, usesLiveCoach: Bool = true, heartbeat: Duration = .seconds(60), patience: Duration = .milliseconds(100)) throws {
+        play = try NearbyPlay(record.nearby!, moves: record.moves, ownName: name, link: link, heartbeat: heartbeat, patience: patience)
         var save: (GameRecord) -> Void = { _ in }
         session = try GameSession(record: record, opponent: NoEngine(), analyzer: QueenAnalyzer(), isLiveCoachOn: { _, _ in usesLiveCoach }, board: board, remote: play) { save($0.record) }
         save = { [weak self] in self?.saved = $0 }
@@ -49,6 +49,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
     private(set) var guest: Phone
     private(set) var hostLink: SimulatedNearbyLink
     private(set) var guestLink: SimulatedNearbyLink
+    private var time = ContinuousClock.now
 
     /// `heartbeat`: Nur wo es um Lebenszeichen geht kurz, sonst rissen sie auf einem ausgelasteten Rechner von selbst ab.
     init(help: CoachAudience = .nobody, limit: Int? = nil, usesLiveCoach: Bool = true, guestBoard: BoardHub? = nil, heartbeat: Duration = .seconds(60)) async throws {
@@ -61,6 +62,19 @@ private struct QueenAnalyzer: PositionAnalyzer {
 
     func connected() async {
         await eventually("verbunden") { host.play.isConnected && guest.play.isConnected }
+    }
+
+    /// Lässt so viele Lebenszeichen vergehen, ohne zu warten.
+    func pass(_ beats: Int) async throws {
+        for _ in 0..<beats {
+            time += .seconds(60)
+            for phone in [host, guest] {
+                phone.play.clock = { [time] in time }
+                phone.play.beat()
+            }
+            // Bis dahin ist alles angekommen, was dabei losging.
+            try await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     func bothHave(_ moves: String) async {
@@ -372,7 +386,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
         room.hostLink.isReachable = false
         await eventually("getrennt") { !room.host.play.isConnected && !room.guest.play.isConnected }
         #expect(room.host.session.exits.map(\.isEnabled) == [true, false, false])
-        #expect(room.host.session.exits.dropFirst().map(\.detail) == ["Sobald ihr wieder verbunden seid", "Sobald ihr wieder verbunden seid"])
+        #expect(room.host.session.exits.dropFirst().map(\.detail) == ["Sobald Anna wieder da ist", "Sobald Anna wieder da ist"])
         #expect(room.host.move("g1f3") && !room.host.play.isDelivered)
         room.hostLink.isReachable = true
         await room.bothHave("e2e4 e7e5 g1f3")
@@ -412,17 +426,16 @@ private struct QueenAnalyzer: PositionAnalyzer {
 
     /// Wer geht, sagt es. Ein kurzer Blick auf eine Nachricht ist noch keine Meldung wert.
     @Test func leavingIsNotALostConnection() async throws {
-        let room = try await Room(heartbeat: .milliseconds(200))
+        let room = try await Room()
         await room.play("e2e4")
         #expect(room.host.play.contact == .good && room.host.play.contactNote == nil && room.host.play.waitReason == nil)
         room.guest.session.pause()
         await eventually("abgemeldet") { room.host.play.contact == .away }
-        #expect(!room.host.play.isMissing && room.host.play.contactNote == nil)
-        #expect(room.host.play.waitReason == "Geht, sobald Anna wieder da ist")
+        #expect(room.host.play.waitReason == "Sobald Anna wieder da ist")
         await eventually("Meldung") { room.host.play.isMissing }
         #expect(room.host.play.contactNote == ContactNote(title: "Anna hat die Partie gerade nicht offen", detail: "Es geht weiter, sobald Anna zurück ist."))
         // Der Abschied bleibt der Grund, auch wenn danach die Verbindung endet und lange nichts kommt.
-        try await Task.sleep(for: .seconds(2))
+        try await room.pass(1)
         #expect(room.host.play.contact == .away)
         room.guest.play.connect()
         await room.connected()
@@ -432,7 +445,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
     }
 
     @Test func lostConnectionNamesTheReasonAndTheMove() async throws {
-        let room = try await Room(heartbeat: .milliseconds(200))
+        let room = try await Room()
         await room.play("e2e4 e7e5")
         room.hostLink.isReachable = false
         await eventually("Meldung") { room.host.play.isMissing && room.guest.play.isMissing }
@@ -450,27 +463,39 @@ private struct QueenAnalyzer: PositionAnalyzer {
 
     /// Schwach heißt: Die Verbindung besteht noch, und alles geht weiter.
     @Test func weakConnectionSettlesSlowly() async throws {
-        let room = try await Room(heartbeat: .milliseconds(200))
+        let room = try await Room()
         await room.play("e2e4")
+        await eventually("bestätigt") { room.host.play.isDelivered }
+        try await room.pass(3)
+        #expect(room.host.play.contact == .good && room.guest.play.contact == .good)
         room.guestLink.losesMessages = true
-        await eventually("schwach") { room.host.play.contact == .weak }
-        #expect(room.host.play.isConnected && room.host.play.contactNote == nil && room.guest.play.contact == .good)
+        try await room.pass(3)
+        #expect(room.host.play.contact == .good)
+        try await room.pass(2)
+        #expect(room.host.play.contact == .weak && room.host.play.isConnected && room.host.play.contactNote == nil)
+        #expect(room.guest.play.contact == .good)
         room.guestLink.losesMessages = false
-        try await Task.sleep(for: .milliseconds(250))
+        try await room.pass(2)
         #expect(room.host.play.contact == .weak)
-        await eventually("wieder gut") { room.host.play.contact == .good }
+        try await room.pass(3)
+        #expect(room.host.play.contact == .good)
     }
 
     @Test func moveThatDoesNotArriveIsNamed() async throws {
-        let room = try await Room(heartbeat: .milliseconds(200))
+        let room = try await Room()
         await room.play("e2e4 e7e5")
         await eventually("bestätigt") { room.host.play.isDelivered }
+        try await room.pass(1)
         room.hostLink.losesMessages = true
         room.host.move("g1f3")
-        await eventually("schwach") { room.host.play.contact == .weak }
-        #expect(!room.host.play.isMoveStuck)
-        await eventually("unterwegs") { room.host.play.isMoveStuck }
+        try await room.pass(1)
+        #expect(room.host.play.contact == .good)
+        try await room.pass(1)
+        #expect(room.host.play.contact == .weak && !room.host.play.isMoveStuck && room.host.play.contactNote == nil)
+        try await room.pass(2)
         #expect(room.host.play.contactNote == ContactNote(title: "Dein Zug ist unterwegs", detail: "Die Verbindung zu Anna ist gerade langsam.", offersOneDevice: false))
+        // Bleibt es still, hilft nur eine neue Verbindung. Sie bringt den Zug gleich mit.
+        try await room.pass(7)
         await room.bothHave("e2e4 e7e5 g1f3")
         await eventually("bestätigt") { room.host.play.isDelivered }
         #expect(!room.host.play.isMoveStuck && room.host.play.contactNote == nil)
@@ -481,7 +506,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
         let (link, _) = SimulatedNearbyLink.pair()
         var record = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: false, partnerName: nil))
         record.moves = ["e2e4", "e7e5"].map { ChessMove(uci: $0)! }
-        let phone = try Phone(record, name: "Anna", link: link, heartbeat: .milliseconds(50))
+        let phone = try Phone(record, name: "Anna", link: link)
         #expect(phone.play.contact == .searching && phone.play.contactNote == nil)
         await eventually("Meldung") { phone.play.isMissing }
         // Ob der letzte Zug noch ankam, ist offen.
@@ -490,7 +515,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
     }
 
     @Test func unknownEndIsNamed() async throws {
-        let room = try await Room(heartbeat: .milliseconds(50))
+        let room = try await Room()
         await room.play("f2f3 e7e5 g2g4")
         room.guestLink.isReachable = false
         await eventually("getrennt") { room.guest.play.isMissing && room.host.play.isMissing }

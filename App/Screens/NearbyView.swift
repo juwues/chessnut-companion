@@ -244,7 +244,8 @@ struct RemoteQuestion<Buttons: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             if let note { Text(note).font(.subheadline).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true) }
-            AnswerButtons { buttons }
+            // Auch ohne Knöpfe nähme sich ihre Reihe sonst einen Abstand.
+            if Buttons.self != EmptyView.self { AnswerButtons { buttons } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -254,22 +255,28 @@ struct RemoteQuestion<Buttons: View>: View {
     }
 }
 
+extension ConnectedLabel {
+    init(_ contact: NearbyPlay.Contact) {
+        self.init(contact.title, strength: contact == .good ? .full : contact == .weak ? .half : .none)
+    }
+}
+
+extension RemoteQuestion<EmptyView> {
+    init(text: String, note: String) { self.init(text: text, note: note) {} }
+}
+
 /// Unter dem Brett, wo sonst der Coach spricht. Ohne Verbindung geht die Partie weiter, sobald beide wieder da sind.
 struct NearbyPanel: View {
     let session: GameSession
     let nearby: NearbyPlay
     var name: String
-    /// Kurze Aussetzer, etwa beim Blick auf eine Nachricht, sind keine Meldung wert.
-    @Binding var isAway: Bool
 
     @Environment(AppModel.self) private var model
     @State private var isGoingOn = false
 
     /// Ob hier etwas steht.
-    static func hasNews(of nearby: NearbyPlay, in session: GameSession, isAway: Bool) -> Bool {
-        if nearby.problem != nil { return true }
-        if nearby.isConnected { return nearby.offer != nil || nearby.asked != nil || helpNote(for: nearby, in: session) != nil }
-        return isAway && (!session.isEnded || !nearby.isDelivered)
+    static func hasNews(of nearby: NearbyPlay, in session: GameSession) -> Bool {
+        nearby.problem != nil || nearby.contactNote != nil || nearby.isConnected && (nearby.offer != nil || nearby.asked != nil) || helpNote(for: nearby, in: session) != nil
     }
 
     /// Wer Hilfe hat, steht bis zum ersten eigenen Zug da.
@@ -284,29 +291,30 @@ struct NearbyPanel: View {
             if let problem = nearby.problem {
                 RemoteNote(text: "\(problem.title). \(problem.text)")
                 if problem == .notAllowed { SettingsButton() }
-            } else if nearby.isConnected {
-                RemoteOffers(remote: nearby, name: name)
+            } else {
+                if let note = nearby.contactNote { contact(note) }
+                if nearby.isConnected { RemoteOffers(remote: nearby, name: name) }
                 if let note = Self.helpNote(for: nearby, in: session) { RemoteNote(text: note) }
-            } else if isAway, !session.isEnded {
-                RemoteQuestion(text: "Nicht mit \(name) verbunden", note: "Es geht weiter, sobald ihr beide die App offen habt. Deinen nächsten Zug kannst du schon machen.") {
-                    if !session.game.moves.isEmpty { Button("Hier zu zweit weiterspielen") { isGoingOn = true } }
-                }
-            } else if isAway, !nearby.isDelivered {
-                RemoteNote(text: "\(name) hat das Ende noch nicht bekommen. Lass die Partie offen, bis ihr wieder verbunden seid.")
             }
         }
-        .animation(.page, value: isAway)
+        .animation(.page, value: nearby.contactNote)
         .announcesOffers(of: nearby, from: name)
-        .task(id: nearby.isConnected) {
-            guard !nearby.isConnected else { return isAway = false }
-            try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { isAway = true }
+        .onChange(of: nearby.contactNote?.title) { _, title in
+            if let title { AccessibilityNotification.Announcement(title).post() }
         }
         .alert("An diesem Gerät weiterspielen?", isPresented: $isGoingOn) {
             Button("Weiterspielen") { model.playOnOneDevice(session.record) }
             Button("Abbrechen", role: .cancel) {}
         } message: {
             Text("Ihr spielt dann beide hier. Das andere Gerät kann nicht wieder einsteigen.")
+        }
+    }
+
+    @ViewBuilder private func contact(_ note: ContactNote) -> some View {
+        if note.offersOneDevice, !session.game.moves.isEmpty {
+            RemoteQuestion(text: note.title, note: note.detail) { Button("Hier zu zweit weiterspielen") { isGoingOn = true } }
+        } else {
+            RemoteQuestion(text: note.title, note: note.detail)
         }
     }
 }

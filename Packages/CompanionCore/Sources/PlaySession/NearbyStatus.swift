@@ -51,6 +51,6 @@ extension NearbyPlay {
     }
 
     /// Warum etwas nicht geht, wozu der andere da sein muss. Steht unter dem, was gesperrt ist.
-    public var waitReason: String? { isConnected ? nil : "Geht, sobald \(partner) wieder da ist" }
+    public var waitReason: String? { isConnected ? nil : "Sobald \(partner) wieder da ist" }
     public var returnNote: String { "\(capitalizedPartner) ist wieder da" }
 }
