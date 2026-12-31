@@ -26,7 +26,7 @@ brett | -zeige brett
 brettdesign | -tester -zeige brettdesign
 gegner | -zeige gegner
 coach | -schluessel -zeige coach
-teilen | -film
+teilen | -film -wenige-bilder
 komponenten | -galerie
 '
 device="$1" app="$2" target="$3"
@@ -37,14 +37,16 @@ xcrun simctl install "$device" "$app"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 
 # Fotografiert, sobald sich nichts mehr bewegt. Vor dem ersten Bild der App ist der Bildschirm leer, solche Bilder sind sehr klein.
+# Manches bewegt sich immer (Uhr, Fortschritt des Videos), deshalb nach sechs Versuchen genug.
 shoot() {
-  local last="" now
-  for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  local last="" now tries=0 empty=0
+  while [ $tries -lt 6 ] && [ $empty -lt 20 ]; do
     xcrun simctl io "$device" screenshot --type=png "$1" < /dev/null > /dev/null 2>&1
+    if [ "$(wc -c < "$1")" -le 100000 ]; then empty=$((empty + 1)); sleep 0.5; continue; fi
     now=$(cksum < "$1")
-    if [ "$now" = "$last" ] && [ "$(wc -c < "$1")" -gt 100000 ]; then return; fi
+    if [ "$now" = "$last" ]; then return; fi
     last="$now"
-    sleep 0.5
+    tries=$((tries + 1))
   done
   if [ "$(wc -c < "$1")" -le 100000 ]; then echo "error: $(basename "$1") ist leer geblieben"; status=1; fi
 }
