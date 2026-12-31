@@ -1,0 +1,22 @@
+name: Versuch
+on:
+  push:
+    branches: [claude/project-thread-ur4xtq]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: CompilationCache
+          key: compile-macos-26-x
+          restore-keys: compile-macos-26-
+      - uses: ./.github/actions/build-app
+      - run: tail -3 boot.log; du -sh CompilationCache; time scripts/pictures.sh "$DEVICE" "$APP" Bilder
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: versuch, path: Bilder }
