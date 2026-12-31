@@ -856,6 +856,85 @@ private struct QueenAnalyzer: PositionAnalyzer {
         #expect(room.guest.moves == ["e2e4", "e7e5", "g1f3"] && room.guest.play.conflict == nil)
     }
 
+    // MARK: - Leicht wieder hinein
+
+    /// Der eine hat die Partie offen, der andere nur die App.
+    @Test func openAppHearsTheOther() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.guest.session.pause()
+        await eventually("weg") { room.host.play.contact == .away }
+        // In der App hat jeder von beiden seine eigene Verbindung.
+        let game = room.guestLink.onEvent
+        let lookout = NearbyLookout(try #require(room.guest.saved), link: room.guestLink, heartbeat: .seconds(60))
+        lookout.open()
+        await eventually("Ruf") { lookout.call != nil }
+        #expect(lookout.call == .init(name: "Julius", title: "Julius möchte weiterspielen", detail: "Zug 2, dein Gegner ist dran"))
+        #expect(room.host.play.contact == .away && !room.host.play.isConnected)
+        room.host.move("g1f3")
+        await eventually("neuer Stand") { lookout.call?.detail == "Zug 2, du bist dran" }
+
+        // Weggewischt bleibt weggewischt, bis er ging und wiederkam.
+        lookout.markAnnounced()
+        #expect(lookout.call == nil)
+        room.host.session.playHere()
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(lookout.call == nil)
+        room.host.session.pause()
+        try? await Task.sleep(for: .milliseconds(50))
+        room.host.session.start()
+        await eventually("wieder da") { lookout.call?.detail == "Zug 2, du bist dran" }
+        room.host.session.playApart()
+        await eventually("möchte zurück") { lookout.call?.detail == "Wieder jeder am eigenen Gerät" }
+
+        lookout.close()
+        #expect(lookout.call == nil)
+        room.guestLink.onEvent = game
+        room.guest.session.start()
+        await eventually("getrennt") { room.guest.play.place == .apart && room.host.play.place == .apart && room.host.play.isConnected }
+        #expect(room.guest.moves == ["e2e4", "e7e5", "g1f3"])
+    }
+
+    /// Wer zusieht oder am Ende ist, möchte nicht weiterspielen. Wer die App öffnet, ist da, aber nicht in der Partie.
+    @Test func lookoutStaysQuiet() async throws {
+        let room = try await Room()
+        await room.play("e2e4 e7e5")
+        room.guest.session.playHere()
+        await eventually("umgezogen") { room.host.play.place == .there }
+        room.guest.session.pause()
+        await eventually("weg") { room.host.play.contact == .away }
+        room.host.session.pause()
+        room.host.session.start()
+        #expect(room.host.play.contact == .searching)
+        let lookout = NearbyLookout(try #require(room.guest.saved), link: room.guestLink, heartbeat: .seconds(60))
+        lookout.open()
+        await eventually("nur die App offen") {
+            lookout.beat()
+            return room.host.play.contact == .away
+        }
+        #expect(lookout.call == nil)
+        room.host.session.playApart()
+        await eventually("möchte zurück") { lookout.call != nil }
+        room.host.play.stopGathering()
+        room.host.session.playHere()
+        room.host.session.agreeDraw()
+        await eventually("zu Ende") { lookout.call == nil }
+        lookout.close()
+    }
+
+    @Test func onlyTheLatestOpenGameIsAwaited() {
+        func game(_ hoursAgo: Double, isOver: Bool = false, isNearby: Bool = true) -> GameRecord {
+            var record = isNearby ? GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: true, partnerName: "Anna")) : GameRecord(opponent: nil, playerSide: .white)
+            record.moves = [ChessMove(uci: "e2e4")!]
+            record.lastMoveAt = Date.now.addingTimeInterval(-hoursAgo * 3600)
+            if isOver { record.outcome = .draw(.agreement) }
+            return record
+        }
+        let latest = game(3)
+        #expect([game(1, isNearby: false), game(2, isOver: true), latest, game(4)].awaited()?.id == latest.id)
+        #expect([game(30)].awaited() == nil)
+    }
+
     /// Übergibt man sie dort an den Computer, ist es nicht mehr die gemeinsame Partie.
     @Test func handoverEndsTheConnection() async throws {
         let room = try await Room()

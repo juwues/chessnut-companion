@@ -176,7 +176,7 @@ struct Demo {
                 }
             }
         }
-        if Self.showsClock || contact != nil, let game = model.currentGame { model.resume(game) }
+        if Self.showsClock || contact != nil && contact != .waiting, let game = model.currentGame { model.resume(game) }
         if let screen { show(screen, in: model) }
         contact?.prepare(model)
         return model

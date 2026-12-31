@@ -1,27 +1,39 @@
-import LichessKit
 import PlaySession
 import SwiftUI
 
+/// Jemand möchte mit dir spielen: eine Einladung von Lichess, oder der andere hat eure Partie an zwei Geräten wieder geöffnet.
+struct BannerInvitation: Identifiable {
+    var id: String
+    var name: String
+    var title: String
+    var detail: String
+    /// Was Antippen bewirkt.
+    var hint: String
+    var open: () -> Void
+    /// Gesehen oder weggewischt.
+    var close: () -> Void
+}
+
 extension View {
-    /// Zeigt Einladungen von Lichess am oberen Rand, auf jedem Bildschirm und ohne Erlaubnis für Mitteilungen.
+    /// Zeigt Einladungen am oberen Rand, auf jedem Bildschirm und ohne Erlaubnis für Mitteilungen.
     /// `isCovered`: Etwas liegt davor, dann warten sie.
     func invitationBanner(isCovered: Bool) -> some View { modifier(InvitationBanner(isCovered: isCovered)) }
 }
 
 /// Bedient sich wie eine Mitteilung von iOS: Antippen führt hin, Hochwischen schließt, nach kurzer Zeit geht sie von selbst.
-/// Verpasst ist damit nichts, die Startseite nennt die Einladung weiter.
+/// Verpasst ist damit nichts, die Startseite nennt die Einladung weiter und bietet die Partie zum Weiterspielen an.
 private struct InvitationBanner: ViewModifier {
     var isCovered: Bool
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @State private var shown: LichessChallenge?
+    @State private var shown: BannerInvitation?
     @State private var pull: CGFloat = 0
     @GestureState private var isTouched = false
 
     /// Im Querformat steht die große Uhr, die man nicht verdeckt.
-    private var due: LichessChallenge? { isCovered || verticalSizeClass == .compact ? nil : model.invitation }
+    private var due: BannerInvitation? { isCovered || verticalSizeClass == .compact ? nil : model.invitation }
 
     func body(content: Content) -> some View {
         content
@@ -33,10 +45,10 @@ private struct InvitationBanner: ViewModifier {
                             .gesture(touch(shown))
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isButton)
-                            .accessibilityHint("Öffnet die Einladung")
-                            .accessibilityAction { open() }
-                            .accessibilityAction(named: "Ausblenden") { close(shown) }
-                            .accessibilityAction(.escape) { close(shown) }
+                            .accessibilityHint(shown.hint)
+                            .accessibilityAction { open(shown) }
+                            .accessibilityAction(named: "Ausblenden") { shown.close() }
+                            .accessibilityAction(.escape) { shown.close() }
                             // Ganz aus dem Bild, `move` hielte schon unter der Uhrzeit an. Ohne Überblenden, sonst scheint die Kopfleiste durch.
                             .transition(reduceMotion ? .opacity : .offset(y: -200))
                     }
@@ -69,35 +81,33 @@ private struct InvitationBanner: ViewModifier {
                 while isTouched {
                     guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
                 }
-                close(due)
+                due.close()
             }
     }
 
     /// Folgt dem Finger nach oben. Nach unten gibt es nichts aufzuziehen.
     /// Tippen und Wischen in einer Geste: Neben `onTapGesture` zählte ein kurzer Wisch als Tippen und öffnete, was man loswerden wollte.
-    private func touch(_ challenge: LichessChallenge) -> some Gesture {
+    private func touch(_ invitation: BannerInvitation) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .updating($isTouched) { _, touched, _ in touched = true }
             .onChanged { pull = min(0, $0.translation.height) }
             .onEnded { drag in
                 let way = drag.translation
-                if hypot(way.width, way.height) < 10 { return open() }
-                if way.height < 0, drag.predictedEndTranslation.height < -24 { close(challenge) }
+                if hypot(way.width, way.height) < 10 { return open(invitation) }
+                if way.height < 0, drag.predictedEndTranslation.height < -24 { invitation.close() }
             }
     }
 
     /// Erst weg, dann die neue Seite: Der Seitenwechsel nähme den Banner sonst mit, auf beiden Seiten zugleich.
-    private func open() {
+    private func open(_ invitation: BannerInvitation) {
         var cut = Transaction()
         cut.disablesAnimations = true
         withTransaction(cut) { shown = nil }
         Task {
             try? await Task.sleep(for: .milliseconds(40))
-            model.showInvitations()
+            invitation.open()
         }
     }
-
-    private func close(_ challenge: LichessChallenge) { model.lobby?.markAnnounced(challenge) }
 }
 
 /// Fläche der Einladung. So niedrig, dass sie in der Partie nur die Kopfleiste verdeckt.
