@@ -6,6 +6,7 @@
   - Zeigen: Der Pull-Request macht gleich nach dem Bauen Bilder aller Bildschirme. Mit `scripts/show-pictures.py <PR> <Ordner>` abholen und zeigen, nicht auf die Tests warten. Neuer Bildschirm oder Zustand: eine Zeile in `scripts/pictures.sh`.
   - Prüfen: Im Pull-Request laufen Kern-Tests, ein Rauchtest und die UI-Tests, die du änderst (`scripts/select-tests.py`). Logik im Kern testen, einen UI-Test nur für Abläufe schreiben, die der Kern nicht abdeckt. Solange noch ausprobiert wird, keine neuen UI-Tests. Trifft deine Änderung einen weiteren Ablauf, dessen Test mit „Run workflow“ und dem Feld `tests` laufen lassen.
   - Absichern: Alles läuft nachts und mit „Run workflow“ ohne Angabe. Vor jedem Build fürs iPhone muss ein solcher Lauf zu genau diesem Stand grün sein. Fehler von dort gehen vor.
+  - Hochladen ohne Mac: Workflow „TestFlight“, nur von Hand aus main. Er nimmt nur einen Stand, auf dem ein solcher Lauf grün war.
 - `*Types.swift` sind Verträge zwischen Modulen. Nicht ändern, ohne es im Issue zu begründen.
 - Swift 6 mit strikter Nebenläufigkeit. Kein `@unchecked Sendable` ohne Kommentar, warum es sicher ist. Kein `try!` und kein `!` auf Laufzeitdaten.
 - Oberflächentexte und Kommentare auf Deutsch, Bezeichner auf Englisch. Kommentare nur, wo das Warum nicht im Code steht.
