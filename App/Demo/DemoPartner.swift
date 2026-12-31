@@ -45,6 +45,8 @@ final class DemoPartner {
         current = try? DemoPartner(seat, link: other, delay: .zero, absence: nil)
         current?.isStill = true
         Task { [current] in
+            // Erst müssen sich beide kennen. Auf langsamen Rechnern dauert das, und wer vorher trennt, wird noch gesucht.
+            while current?.play.isConnected == false { try? await Task.sleep(for: .seconds(0.1)) }
             try? await Task.sleep(for: .seconds(0.5))
             if contact == .away { current?.play.disconnect() }
             if contact == .lost { own.isReachable = false }

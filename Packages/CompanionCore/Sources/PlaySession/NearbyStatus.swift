@@ -30,7 +30,7 @@ extension NearbyPlay {
 
     public var contactNote: ContactNote? {
         if isConnected {
-            return isMoveStuck ? ContactNote(title: "Dein Zug ist unterwegs", detail: "Die Verbindung zu \(toPartner) ist gerade langsam.", offersOneDevice: false) : nil
+            return isMoveStuck ? ContactNote(title: "Dein Zug ist unterwegs", detail: "Die Verbindung zu \(toPartner) ist gerade langsam. Du musst nichts tun.", offersOneDevice: false) : nil
         }
         guard isMissing else { return nil }
         if isOver {

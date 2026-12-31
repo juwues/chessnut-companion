@@ -493,7 +493,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
         try await room.pass(1)
         #expect(room.host.play.contact == .weak && !room.host.play.isMoveStuck && room.host.play.contactNote == nil)
         try await room.pass(2)
-        #expect(room.host.play.contactNote == ContactNote(title: "Dein Zug ist unterwegs", detail: "Die Verbindung zu Anna ist gerade langsam.", offersOneDevice: false))
+        #expect(room.host.play.contactNote == ContactNote(title: "Dein Zug ist unterwegs", detail: "Die Verbindung zu Anna ist gerade langsam. Du musst nichts tun.", offersOneDevice: false))
         // Bleibt es still, hilft nur eine neue Verbindung. Sie bringt den Zug gleich mit.
         try await room.pass(7)
         await room.bothHave("e2e4 e7e5 g1f3")
