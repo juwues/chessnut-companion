@@ -183,6 +183,22 @@ extension Notice {
         guard let side else { return Notice(text: "Ihr spielt jetzt zu zweit", symbol: "person.2") }
         return Notice(text: "Computer spielt jetzt \(side.title)", symbol: GameKind.computer.symbol)
     }
+
+    // Nimmt er an, sagt das Ergebnis alles.
+    static var drawOffered: Notice { Notice(text: "Du bietest Remis an", symbol: GameExit.Kind.draw.symbol) }
+    static var drawDeclined: Notice { Notice(text: "Dein Gegner lehnt ab", detail: "Er steht besser und spielt weiter.", symbol: GameExit.Kind.draw.symbol) }
+    static var drawUnanswered: Notice { Notice(text: "Dein Gegner antwortet nicht", detail: "Biete später noch einmal Remis an.", symbol: GameExit.Kind.draw.symbol) }
+}
+
+extension GameExit.Kind {
+    var symbol: String {
+        switch self {
+        case .later: "pause"
+        case .draw: "equal"
+        case .resign: "flag"
+        case .abort: "xmark"
+        }
+    }
 }
 
 extension OpponentPace {

@@ -16,8 +16,6 @@ final class PlayTests: UITestCase {
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "e2")
-        // Ansagen geht auch ohne Brett.
-        XCTAssertEqual(app.buttons["Ansagen"].value as? String, "Nichts")
         shoot("03-figur-gewaehlt")
         tapSquare(app, "e4")
         waitForPiece(app, "e4", "weißer Bauer")
@@ -45,11 +43,12 @@ final class PlayTests: UITestCase {
         XCTAssertTrue(isOn.waitForExistence(timeout: 5))
         isOn.tap()
         XCTAssertTrue(isOn.waitForNonExistence(timeout: 5), "Antippen räumt den Hinweis weg")
-        app.buttons["Ansagen"].tap()
+        // Ansagen geht auch ohne Brett.
+        button(app, "Mehr").tap()
+        button(app, "Ansagen").tap()
         button(app, "Züge und Jess").tap()
         let spoken = app.staticTexts["Ansagen: Züge und Jess"]
         XCTAssertTrue(spoken.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["Ansagen"].value as? String, "Züge und Jess")
         sleep(1)
         shoot("03c-ansagen-an")
         XCTAssertTrue(spoken.waitForNonExistence(timeout: 20))
@@ -69,14 +68,88 @@ final class PlayTests: UITestCase {
         tapSquare(app, "d4")
         waitForPiece(app, "d4", "weißer Bauer")
         waitForStatus(app, "Dein Zug")
-        button(app, "Mehr").tap()
-        button(app, "Aufgeben").tap()
-        app.alerts.buttons["Aufgeben"].tap()
+        resign(app)
         waitForStatus(app, "Verloren", timeout: 5)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Du hast nach'")).firstMatch.exists)
         assertNextStepsAreVisible(app, rematch: "Revanche mit Schwarz")
         sleep(1)
         shoot("05-ergebnis")
+    }
+
+    /// Partie nach zehn Zügen: unterbrechen und weiterspielen, Remis abgelehnt und angenommen.
+    func testWaysOutOfTheGame() throws {
+        // Weiß hat früh die Dame verloren, der Computer steht klar besser.
+        var app = launch("-partie", "e2e4,e7e5,d1h5,b8c6,h5f7,e8f7,d2d3,d7d6,b1c3,g8f6,a2a3,a7a6,h2h3,h7h6,f1e2,f8e7,g1f3,h8e8,e1g1,f7g8")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        // Vom Rand gewischt führt nichts mehr versehentlich hinaus.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
+        sleep(1)
+        XCTAssertTrue(app.navigationBars.buttons["Beenden"].exists)
+        shoot("05b-partie-mit-beenden")
+        openExits(app)
+        sleep(1)
+        shoot("05c-beenden-menue")
+        button(app, "Später weiterspielen").tap()
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["Letzte Stellung"].exists)
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+
+        offerDraw(app, shot: "05d-remis-anbieten")
+        XCTAssertTrue(app.staticTexts["Dein Gegner lehnt ab"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("05e-remis-abgelehnt")
+        openExits(app)
+        XCTAssertFalse(button(app, "Remis anbieten").isEnabled, "In derselben Stellung bliebe es dabei")
+        button(app, "Aufgeben").tap()
+        XCTAssertTrue(app.alerts.buttons["Weiterspielen"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("05f-aufgeben")
+        app.alerts.buttons["Weiterspielen"].tap()
+        waitForStatus(app, "Dein Zug", timeout: 5)
+        app.terminate()
+
+        // Gleiche Stellung auf beiden Seiten.
+        app = launch("-hell", "-partie", "e2e4,e7e5,g1f3,b8c6,f1c4,f8c5,d2d3,g8f6,b1c3,d7d6,h2h3,h7h6,a2a3,a7a6,e1g1,e8g8,f1e1,f8e8,c1e3,c8e6")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        waitForStatus(app, "Dein Zug")
+        openExits(app)
+        sleep(1)
+        shoot("05g-hell-beenden-menue")
+        button(app, "Remis anbieten").tap()
+        app.alerts.buttons["Remis anbieten"].tap()
+        waitForStatus(app, "Remis", timeout: 20)
+        XCTAssertTrue(app.staticTexts["Der Computer hat dein Remis nach zehn Zügen angenommen"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars.buttons["Beenden"].exists)
+        sleep(1)
+        shoot("05h-hell-remis")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
+    }
+
+    private func offerDraw(_ app: XCUIApplication, shot: String) {
+        openExits(app)
+        button(app, "Remis anbieten").tap()
+        XCTAssertTrue(app.alerts.buttons["Remis anbieten"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot(shot)
+        app.alerts.buttons["Remis anbieten"].tap()
+    }
+
+    func testWaysOutWithLargeType() throws {
+        let app = launch("-partie", "e2e4,d7d5", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        let onward = button(app, "Weiterspielen")
+        XCTAssertTrue(onward.waitForExistence(timeout: 20))
+        reveal(onward, in: app)
+        onward.tap()
+        waitForStatus(app, "Dein Zug")
+        openExits(app)
+        sleep(1)
+        shoot("05i-beenden-grosse-schrift")
+        XCTAssertFalse(button(app, "Remis anbieten").isEnabled)
     }
 
     /// Der Gegner hat schon gezogen: Der Hinweis lässt sich noch nachholen, auch samt Zurücknehmen. Danach geht er von selbst.
@@ -359,7 +432,8 @@ final class PlayTests: UITestCase {
         for _ in 0..<3 where !rematch.isHittable { app.swipeDown(velocity: .slow) }
         rematch.tap()
         waitForStatus(app, "Dein Zug")
-        app.navigationBars.buttons.firstMatch.tap()
+        // Der Computer hat schon gezogen, also gibt es etwas zu sichern.
+        interruptGame(app)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Mattangriff ab Zug 3'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
         for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }

@@ -198,11 +198,22 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         table.session.onAbort = { isGone = true }
         await table.reach(.playerToMove)
         #expect(table.session.canAbort)
+        #expect(table.session.exits.map(\.title) == ["Später weiterspielen", "Remis anbieten", "Partie abbrechen"])
+        #expect(table.session.exits.map(\.isEnabled) == [true, false, true])
         table.session.online?.abort()
         await eventually("gesendet") { table.server.requests.contains("POST /api/board/game/g1/abort") }
         table.push(FakeLichess.state("", status: "aborted"))
         await table.reach(.aborted)
         #expect(isGone && !table.session.canAbort)
+    }
+
+    /// Wer online weggeht, muss wissen, dass seine Zeit weiterläuft.
+    @Test func leavingKeepsTheClockRunning() async throws {
+        let table = try Table(greeting: FakeLichess.full("e2e4 e7e5"))
+        await table.reach(.playerToMove)
+        #expect(table.session.exits.map(\.title) == ["Später weiterspielen", "Remis anbieten", "Aufgeben"])
+        #expect(table.session.exits.first?.detail == "Deine Uhr läuft bei Lichess weiter")
+        #expect(table.session.exits.map(\.isEnabled) == [true, true, true])
     }
 
     @Test func takebackShortensTheGame() async throws {

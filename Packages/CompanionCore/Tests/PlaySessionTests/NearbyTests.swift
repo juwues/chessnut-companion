@@ -119,6 +119,8 @@ private struct QueenAnalyzer: PositionAnalyzer {
         session.takeBack()
         session.agreeDraw()
         #expect(session.game.moves.count == 2 && !session.isEnded)
+        #expect(session.exits.map(\.title) == ["Später weiterspielen", "Remis anbieten", "Aufgeben"])
+        #expect(session.exits.first?.detail == "Die Partie bleibt auf beiden Geräten gespeichert")
     }
 
     // MARK: - Coach und Tipps

@@ -1,3 +1,4 @@
+import Analysis
 import ChessDomain
 import Coach
 import EngineKit
@@ -47,6 +48,13 @@ public final class GameSession: Identifiable {
         }
     }
     private(set) var hasExplained = false
+    /// Stellung, in der dem Computer gerade Remis angeboten ist.
+    private var drawOffer: EnginePosition?
+    /// Stellung, in der er es abgelehnt hat.
+    private var refusedDraw: EnginePosition?
+    public var isDrawOffered: Bool { drawOffer != nil }
+    /// So viel Prozent Aussicht auf den Sieg gibt der Computer für ein Remis noch her, rund ein halber Bauer.
+    private static let drawishChance = 55.0
     public var talk: CoachTalk? { coach?.talk }
     /// Was der Coach nach dem Gespräch noch sagt, während die Partie weiterläuft.
     public var remark: CoachRemark? { coach?.remark }
@@ -172,6 +180,7 @@ public final class GameSession: Identifiable {
 
     /// Hält Engine und Brett an, die Partie bleibt gespeichert.
     public func pause() {
+        drawOffer = nil
         thinking?.cancel()
         missing?.cancel()
         coach?.stop()
@@ -223,12 +232,49 @@ public final class GameSession: Identifiable {
         changed()
     }
 
-    /// Remis können nur zwei Menschen vereinbaren.
+    /// Zwei Menschen am selben Brett sind sich einig.
     public func agreeDraw() {
         guard !game.isOver, mode.allowsAgreedDraw else { return }
+        settleOnDraw()
+    }
+
+    private func settleOnDraw() {
         game.agreeDraw()
         coach?.end()
         changed()
+    }
+
+    public enum DrawAnswer: Sendable { case accepted, declined, unanswered }
+
+    /// Bietet dem Computer Remis an. Er nimmt an, solange er nicht besser steht. `nil`: Das Angebot gilt nicht mehr, etwa weil
+    /// inzwischen gezogen wurde. `pause`: So lange überlegt er mindestens.
+    public func offerDraw(pause: Duration = .zero) async -> DrawAnswer? {
+        guard drawObstacle == nil, let coach else { return nil }
+        let asked = game, position = EnginePosition(asked)
+        drawOffer = position
+        async let minimum: Void? = try? Task.sleep(for: pause)
+        let score = await coach.score(of: asked)
+        _ = await minimum
+        guard drawOffer == position else { return nil }
+        drawOffer = nil
+        guard let score else { return .unanswered }
+        guard 100 - WinProbability.percent(for: score) <= Self.drawishChance else {
+            refusedDraw = position
+            return .declined
+        }
+        settleOnDraw()
+        return .accepted
+    }
+
+    /// Warum sich dem Computer gerade kein Remis anbieten lässt.
+    enum DrawObstacle { case tooEarly, opponentsTurn, pending, refused }
+
+    var drawObstacle: DrawObstacle? {
+        // Am Anfang steht jede Partie gleich, da wäre das Remis geschenkt.
+        if game.moves.count < 20 { return .tooEarly }
+        if phase != .playerToMove { return .opponentsTurn }
+        if drawOffer != nil { return .pending }
+        return refusedDraw == EnginePosition(game) ? .refused : nil
     }
 
     // MARK: - Übergabe
@@ -482,6 +528,7 @@ public final class GameSession: Identifiable {
 
     /// `before`: Stellung vor dem Zug eines Menschen, den der Live-Coach prüfen soll.
     private func changed(since before: ChessGame? = nil) {
+        drawOffer = nil
         let moves = game.moves.map(\.move), outcome = game.outcome, clock = clock.stopped(now: .now), now = Date(), takebacks = remote?.takebacks ?? 0
         change {
             $0.moves = moves

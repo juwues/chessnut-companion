@@ -35,6 +35,7 @@ extension GameRecord {
         case .draw(.repetition): return "Dieselbe Stellung kam zum dritten Mal, \(after)"
         case .draw(.fiftyMoves): return "50 Züge ohne Schlagen und ohne Bauernzug, \(after)"
         case .draw(.insufficientMaterial): return "Zu wenig Figuren für ein Matt, \(after)"
+        case .draw(.agreement) where opponent != nil: return "Der Computer hat dein Remis \(after) angenommen"
         case .draw(.agreement): return "Ihr habt euch \(after) auf Remis geeinigt"
         case .draw(.timeout): return "Zeit \(after) abgelaufen, aber zu wenig Figuren für ein Matt"
         }

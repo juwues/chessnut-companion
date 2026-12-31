@@ -12,7 +12,8 @@ struct GameView: View {
     /// Partie, in der der Nutzer das Brett umgedreht hat. In der nächsten liegt seine Seite wieder unten.
     @State private var flippedGame: UUID?
     @State private var promotions: [ChessMove] = []
-    @State private var isEnding = false
+    @State private var isResigning = false
+    @State private var isSettlingOnDraw = false
     @State private var isSharing = false
     @State private var isHandingOver = false
     @State private var isCelebrating = false
@@ -41,6 +42,7 @@ struct GameView: View {
     /// Das Brett hat sich nach dem Öffnen der Partie aufgerichtet. Bleibt so, auch für die Revanche und nach der großen Uhr.
     @State private var hasEntered = false
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.isSearchingBoard) private var isSearching
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -62,17 +64,24 @@ struct GameView: View {
         // Der feste Stapel trägt alles, was beim Drehen bestehen bleibt.
         ZStack { if isLandscape { bigClock } else { board } }
             .toolbarVisibility(isLandscape ? .hidden : .visible, for: .navigationBar)
-            .alert(session.isTwoPlayer ? "Wie endet die Partie?" : "Partie aufgeben?", isPresented: $isEnding) {
+            .alert(session.isTwoPlayer ? "Wer gibt auf?" : "Partie aufgeben?", isPresented: $isResigning) {
                 if session.isTwoPlayer {
                     ForEach(Side.allCases, id: \.self) { side in
                         Button("\(session.name(of: side)) gibt auf", role: .destructive) { session.resign(side) }
                     }
-                    Button("Remis vereinbaren") { session.agreeDraw() }
                 } else {
                     Button("Aufgeben", role: .destructive) { session.resign() }
                 }
                 Button("Weiterspielen", role: .cancel) {}
-            }
+            } message: { Text("Die Partie ist damit zu Ende.") }
+            .alert(session.isTwoPlayer ? "Remis vereinbaren?" : "Remis anbieten?", isPresented: $isSettlingOnDraw) {
+                if session.isTwoPlayer {
+                    Button("Remis vereinbaren") { session.agreeDraw() }
+                } else {
+                    Button("Remis anbieten", action: offerDraw)
+                }
+                Button("Weiterspielen", role: .cancel) {}
+            } message: { Text(session.isTwoPlayer ? "Die Partie ist damit zu Ende." : "Nimmt dein Gegner an, ist die Partie zu Ende.") }
             .shareSheet(for: session.record, isPresented: $isSharing)
             .sheet(isPresented: $isHandingOver) { HandoverView(session: session, settings: model.settings) }
             .promotionSheet($promotions) { session.play($0) }
@@ -288,7 +297,11 @@ struct GameView: View {
                 if old != nil { titleSwaps += 1 }
             }
         }
+        // Ein Pfeil zurück sagt mitten in der Partie nicht, was aus ihr wird. Mit ihm entfällt das Wischen vom Rand, das beim Ziehen auf
+        // der äußersten Linie versehentlich hinausführte.
+        .navigationBarBackButtonHidden(!session.exits.isEmpty)
         .toolbar {
+            if !session.exits.isEmpty { ToolbarItem(placement: .topBarLeading) { exitMenu } }
             ToolbarItem(placement: .principal) {
                 // Ganz leer nähme iOS das Feld aus der Leiste und spielte das Ausblenden erst nach, wenn wieder ein Titel kommt.
                 ZStack {
@@ -296,58 +309,115 @@ struct GameView: View {
                     if !session.isEnded { Text(verbatim: "Gegner wartet auf dich").font(.headline).hidden() }
                     Text(title).font(.headline).accessibilityIdentifier("status").id(titleSwaps).transition(.swap)
                 }
+                    // Neben „Beenden“ bleibt auf dem kleinsten iPhone für den längsten Titel gerade nicht genug.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     // Nur die Deckkraft, sonst blendete der alte Text noch aus, während das Feld schon wieder erscheint.
                     .animation(.fade) { $0.opacity(showsTitle ? 1 : 0) }
                     .accessibilityHidden(!showsTitle)
             }
             ShareToolbarItem(record: session.record, isSharing: $isSharing)
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen, in der Auswahl für zwei auch noch gesperrt.
-                    Group {
-                        if !session.isEnded, session.remote == nil || session.hasCoach {
-                            if session.isTwoPlayer {
-                                Picker("Live-Coach", selection: coachForTwo) {
-                                    ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
-                                }
-                                .pickerStyle(.menu)
-                            } else {
-                                Toggle(isOn: liveCoach) {
-                                    Text("Live-Coach")
-                                    if let left = session.messagesLeft(for: session.playerSide) { Text(HelpText.messagesLeft(left)) }
-                                }
-                                .disabled(session.messagesLeft(for: session.playerSide) == 0)
-                            }
-                        }
-                    }
-                    .toggleStyle(.automatic)
-                    if !session.isEnded { boardSwitch }
-                    if session.canHandOver { handover }
-                    if let remote = session.remote, canAskForTakeBack {
-                        Button { session.takeBack() } label: {
-                            Text("Zug zurücknehmen")
-                            Text("Dein Gegner muss zustimmen")
-                            Image(systemName: "arrow.uturn.backward")
-                        }
-                        .disabled(remote.asked != nil || !remote.isConnected)
-                    }
-                    // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
-                    if !session.isEnded { Button("Große Schachuhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
-                    if model.isAtBoard {
-                        let settings = model.settings
-                        Button(settings.showsBoardIn3D ? "Brett flach zeigen" : "Brett in 3D zeigen", systemImage: settings.showsBoardIn3D ? "view.2d" : "view.3d") {
-                            settings.showsBoardIn3D.toggle()
-                        }
-                    }
-                    Button("Brett drehen", systemImage: "arrow.up.arrow.down") { flippedGame = isFlipped ? nil : session.id }
-                    if !session.isEnded, session.remote == nil {
-                        Button(session.isTwoPlayer ? "Partie beenden" : "Aufgeben", systemImage: "flag", role: .destructive) { isEnding = true }
-                            .disabled(session.game.moves.isEmpty)
-                    }
-                } label: { Image(systemName: "ellipsis") }
-                    .accessibilityLabel("Mehr")
-                    .tint(Color.ink)
+            ToolbarItem(placement: .topBarTrailing) { moreMenu }
+        }
+    }
+
+    /// Alle Wege aus der laufenden Partie. Der Pfeil sagt, dass die Wahl erst folgt, und jede Zeile, was aus der Partie wird.
+    private var exitMenu: some View {
+        Menu {
+            ForEach(session.exits) { exit in
+                Button(role: exit.kind == .resign ? .destructive : nil) { leave(by: exit.kind) } label: {
+                    Text(exit.title)
+                    Text(exit.detail)
+                    Image(systemName: exit.kind.symbol)
+                }
+                .disabled(!exit.isEnabled)
+                // Darunter ist die Partie vorbei.
+                if exit.kind == .later { Divider() }
             }
+        } label: {
+            HStack(spacing: 4) {
+                Text("Beenden")
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            }
+        }
+        .tint(Color.ink)
+        .accessibilityLabel("Beenden")
+        .accessibilityHint("Zeigt, wie du die Partie unterbrechen oder beenden kannst")
+    }
+
+    /// Was man für diese Partie einstellt: womit Jess hilft und was zu hören ist, wie sie aussieht, wo und mit wem es weitergeht.
+    private var moreMenu: some View {
+        Menu {
+            Section {
+                if !session.isEnded, session.remote == nil || session.hasCoach { coachSwitch }
+                if !session.isEnded, !session.readable.isEmpty { readAloud }
+            }
+            // Mit dem Schalterstil der App zeigt iOS im Menü leere Zeilen, in der Auswahl für zwei auch noch gesperrt.
+            .toggleStyle(.automatic)
+            Section { viewOptions }
+            Section {
+                if let remote = session.remote, canAskForTakeBack {
+                    Button { session.takeBack() } label: {
+                        Text("Zug zurücknehmen")
+                        Text("Dein Gegner muss zustimmen")
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .disabled(remote.asked != nil || !remote.isConnected)
+                }
+                if !session.isEnded { boardSwitch }
+                if session.canHandOver { handover }
+            }
+        } label: { Image(systemName: "ellipsis") }
+            .accessibilityLabel("Mehr")
+            .tint(Color.ink)
+    }
+
+    @ViewBuilder private var viewOptions: some View {
+        // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
+        if !session.isEnded { Button("Große Schachuhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
+        Button("Brett drehen", systemImage: "arrow.up.arrow.down") { flippedGame = isFlipped ? nil : session.id }
+        if model.isAtBoard {
+            let settings = model.settings
+            Button(settings.showsBoardIn3D ? "Brett flach zeigen" : "Brett in 3D zeigen", systemImage: settings.showsBoardIn3D ? "view.2d" : "view.3d") {
+                settings.showsBoardIn3D.toggle()
+            }
+        }
+    }
+
+    private func leave(by kind: GameExit.Kind) {
+        switch kind {
+        case .later: dismiss()
+        case .draw: if let remote = session.remote { remote.ask(for: .draw) } else { isSettlingOnDraw = true }
+        case .resign: isResigning = true
+        case .abort: session.online?.abort()
+        }
+    }
+
+    private func offerDraw() {
+        let offered = Notice.drawOffered
+        notice = offered
+        Task {
+            // Eine Antwort im selben Augenblick wirkte, als hätte er gar nicht überlegt.
+            switch await session.offerDraw(pause: .seconds(1.5)) {
+            case .declined: notice = .drawDeclined
+            case .unanswered: notice = .drawUnanswered
+            case .accepted, nil: if notice == offered { notice = nil }
+            }
+        }
+    }
+
+    @ViewBuilder private var coachSwitch: some View {
+        if session.isTwoPlayer {
+            Picker("Live-Coach", selection: coachForTwo) {
+                ForEach(CoachAudience.allCases, id: \.self) { Text($0.title(ownSide: session.playerSide, name: session.name)).tag($0) }
+            }
+            .pickerStyle(.menu)
+        } else {
+            Toggle(isOn: liveCoach) {
+                Text("Live-Coach")
+                if let left = session.messagesLeft(for: session.playerSide) { Text(HelpText.messagesLeft(left)) }
+            }
+            .disabled(session.messagesLeft(for: session.playerSide) == 0)
         }
     }
 
@@ -641,25 +711,17 @@ struct GameView: View {
     @ViewBuilder private var actions: some View {
         if session.phase == .settingUp {
             skipSetup
-        } else if !session.isEnded {
+        } else if !session.isEnded, session.remote == nil || session.hasCoach {
             tools
         }
     }
 
+    /// Nur, was beim Überlegen des nächsten Zugs hilft. Was man einmal einstellt, steht unter „Mehr“, was die Partie beendet, oben links.
     private var tools: some View {
         HStack(spacing: 8) {
-            if let remote = session.remote {
-                if let online = session.online, session.canAbort {
-                    tool("Abbrechen", "xmark", isEnabled: online.isConnected) { online.abort() }
-                } else {
-                    // Am zweiten iPhone muss die Aufgabe ankommen, Lichess nimmt sie auch später.
-                    tool("Aufgeben", "flag", isEnabled: session.nearby == nil ? remote.isSynced : remote.isConnected && !session.game.moves.isEmpty) { isEnding = true }
-                }
-                // Ausgeschrieben passt es neben drei anderen nur winzig hinein.
-                tool("Remis", "equal", isEnabled: remote.isConnected && session.game.moves.count >= 2 && remote.asked == nil) { remote.ask(for: .draw) }
-                    .accessibilityLabel("Remis anbieten")
-            } else {
-                // Sein Platz bleibt frei, sonst schieben sich die anderen Werkzeuge darüber.
+            // Am anderen Gerät ist es nur eine Bitte und steht unter „Mehr“.
+            if session.remote == nil {
+                // Sein Platz bleibt frei, sonst schiebt sich der Tipp darüber.
                 ZStack {
                     Color.clear.frame(maxWidth: .infinity).frame(height: 1)
                     if !coachOffersTakeBack {
@@ -670,7 +732,6 @@ struct GameView: View {
             if session.hasCoach {
                 tool(hintTitle, "lightbulb", isEnabled: session.canRequestHint) { session.requestHint() }
             }
-            if !session.readable.isEmpty { readAloud }
         }
         .animation(.fade, value: coachOffersTakeBack)
         // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
@@ -692,8 +753,10 @@ struct GameView: View {
             settings.readAloud = settings.readAloud.choosing($0, of: offered)
             notice = .readAloud($0, of: offered)
         }
-        return ToolMenu(title: "Ansagen", symbol: selection.wrappedValue.isEmpty ? "speaker.slash" : "speaker.wave.2",
-                        options: offered.choices, selection: selection) { $0.title(of: offered) }
+        return Picker("Ansagen", systemImage: selection.wrappedValue.isEmpty ? "speaker.slash" : "speaker.wave.2", selection: selection) {
+            ForEach(offered.choices, id: \.self) { Text($0.title(of: offered)).tag($0) }
+        }
+        .pickerStyle(.menu)
     }
 
     /// Vor dem eigenen ersten Zug gibt es nichts zurückzunehmen.
