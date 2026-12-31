@@ -18,6 +18,8 @@ partie-brett | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -brettstellung rnbqkbnr
 brett-aufstellen | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -boardMoves d2d4
 partie-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -zeige partie
 partien | -verlauf -zeige partien
+partien-vom-brett | -speicher -zeige partien
+partien-vom-brett-gross | -speicher -zeige partien -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 partiedetails | -verlauf -zeige partiedetails
 analyse | -verlauf -zeige analyse
 besprechung | -verlauf -zeige besprechung

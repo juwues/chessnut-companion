@@ -63,10 +63,10 @@ class UITestCase: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
-    /// Je nach Überschrift heißt der Knopf „Bluetooth-Schachbrett verbinden“ oder „Brett verbinden“. Verdeckt hat ihn auch die Startseite.
+    /// Zu sehen ist nur „Verbinden“ mit dem Bluetooth-Zeichen. Verdeckt hat den Knopf auch die Startseite.
     func tapConnectBoard(_ app: XCUIApplication) {
-        let button = app.buttons.matching(NSPredicate(format: "label ENDSWITH[c] 'brett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
-        guard let button else { return XCTFail("„Brett verbinden“ ist nicht zu sehen") }
+        let button = app.buttons.matching(NSPredicate(format: "label == 'Bluetooth-Schachbrett verbinden'")).allElementsBoundByIndex.first { $0.isHittable }
+        guard let button else { return XCTFail("„Verbinden“ ist nicht zu sehen") }
         button.tap()
     }
 
