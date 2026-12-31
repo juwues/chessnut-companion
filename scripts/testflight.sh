@@ -12,9 +12,10 @@ fail() { echo "::error::$1"; exit 1; }
 
 # Der Name des Kontos steht in Zertifikaten und Teams, er gehört nicht ins Protokoll.
 report() {
-  grep -E "error:|warning: .*(App|Packages)/|SUCCEEDED|FAILED|Upload" "$1" \
+  # Den Grund nennt Xcode oft erst in der Zeile nach dem Fehler.
+  grep -E -A1 "error:|warning: .*(App|Packages)/|SUCCEEDED|FAILED|Upload" "$1" \
     | sed -E 's/((Apple|iOS|iPhone) (Distribution|Development)): [^("]*/\1: …/g; s/([Tt]eam) "[^"]*"/\1 "…"/g; s/[^ "<]+@[^ ">]+/…/g' \
-    | sort -u | head -60 || true
+    | awk '!seen[$0]++ && NF && $0 != "--"' | head -60 || true
 }
 
 setting() { sed -nE "s/^$1 *= *//p" Config/Local.xcconfig | tail -1; }
