@@ -7,12 +7,32 @@ status=0
 
 # Fällt ein Test durch, läuft nur er ein zweites Mal: Der Simulator verschluckt gelegentlich eine Berührung (Issue #152).
 # Bestehen muss er trotzdem, und wer erst im zweiten Anlauf besteht, steht als Warnung am Lauf.
-run() {
+# Nicht mit -retry-tests-on-failure: Seit Xcode 26 wiederholt das UI-Tests nicht mehr (developer.apple.com/forums/thread/813680).
+attempt() {
+  rm -rf Result.xcresult
   xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
     -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-    -retry-tests-on-failure -test-iterations 2 "$@" \
-    | grep --line-buffered -E "error:|Test Case|EXECUTE" | tee -a tests.log || status=1
+    -resultBundlePath Result.xcresult "$@" \
+    | grep --line-buffered -E "error:|Test Case|EXECUTE" | tee attempt.log
 }
+# Aufruf: run <Ordner für die Bilder oder leer> <Auswahl …>
+run() {
+  local pictures=$1 name again=(); shift
+  attempt "$@" && { keep "$pictures"; return; }
+  keep "$pictures"
+  while read -r name; do again+=("-only-testing:CompanionUITests/$name"); done \
+    < <(sed -nE "s/.*\[CompanionUITests\.([^ ]+) ([^]]+)\]' failed.*/\1\/\2/p" attempt.log | sort -u)
+  # Ohne durchgefallenen Test lag es nicht an einem Test, etwa am Bau oder am Simulator.
+  [ ${#again[@]} -gt 0 ] || { status=1; return; }
+  echo "Zweiter Anlauf: ${again[*]#*/}"
+  if attempt "${again[@]}"; then
+    for name in "${again[@]#*/}"; do echo "::warning::$name bestand erst im zweiten Anlauf"; done
+  else
+    status=1
+  fi
+  keep "${pictures:+$pictures/zweiter-anlauf}"
+}
+keep() { [ -z "$1" ] || { mkdir -p "$1" && xcrun xcresulttool export attachments --path Result.xcresult --output-path "$1"; } || status=1; }
 
 # Tests, von denen es einen Film gibt: Test und Dateiname.
 films='
@@ -39,8 +59,7 @@ for name in "$@"; do
 done
 
 if [ ${#tests[@]} -gt 0 ]; then
-  run "${tests[@]}" -resultBundlePath Result.xcresult
-  xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots || status=1
+  run Screenshots "${tests[@]}"
 fi
 for film in ${filmed[@]+"${filmed[@]}"}; do
   # Beim Neuinstallieren beendet iOS eine übrige Live-Aktivität und startet dafür die App, ohne die Argumente des Tests. Der Start hier räumt sie vorher ab.
@@ -48,12 +67,8 @@ for film in ${filmed[@]+"${filmed[@]}"}; do
   xcrun simctl launch --terminate-running-process "$DEVICE" "$bundle" -demo < /dev/null && sleep 3
   xcrun simctl terminate "$DEVICE" "$bundle" || true
   xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/${film#* }.mp4" & recorder=$!
-  run -only-testing:"CompanionUITests/${film% *}"
+  run "" -only-testing:"CompanionUITests/${film% *}"
   kill -INT $recorder; wait $recorder || true
-done
-
-sed -nE "s/.*\[CompanionUITests\.([^]]+)\]' failed.*/\1/p" tests.log | sort | uniq -c | while read -r count name; do
-  [ "$count" -gt 1 ] || echo "::warning::$name bestand erst im zweiten Anlauf"
 done
 
 if [ $status != 0 ]; then
