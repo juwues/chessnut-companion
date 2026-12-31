@@ -63,12 +63,14 @@ public final class GameSession: Identifiable {
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public var hintFailed: Bool { coach?.hintFailed ?? false }
 
-    /// Verbindung zum Gegner, wenn er an einem anderen Gerät sitzt.
-    public let remote: (any RemotePlay)?
+    /// Verbindung zum anderen Gerät, auch solange beide an diesem spielen.
+    private var link: (any RemotePlay)?
+    /// Dieselbe, aber nur, wenn dort jemand zieht.
+    public var remote: (any RemotePlay)? { mode.isRemote ? link : nil }
     /// Verbindung zu Lichess, nur bei Online-Partien.
-    public var online: OnlinePlay? { remote as? OnlinePlay }
+    public var online: OnlinePlay? { link as? OnlinePlay }
     /// Verbindung zum zweiten iPhone.
-    public var nearby: NearbyPlay? { remote as? NearbyPlay }
+    public var nearby: NearbyPlay? { link as? NearbyPlay }
     /// Die Partie zählt nicht und muss nicht aufgehoben werden.
     @ObservationIgnored public var onAbort: (() -> Void)?
 
@@ -92,8 +94,9 @@ public final class GameSession: Identifiable {
     public func name(of side: Side) -> String { record.name(of: side) }
 
     private let opponent: any MoveProvider
-    /// `nil`, wo Hilfe verboten ist oder die Engine dafür fehlt.
-    private let coach: GameCoach?
+    /// `nil`, wo Hilfe gerade verboten ist oder die Engine dafür fehlt.
+    private var coach: GameCoach? { record.allowsHelp ? helper : nil }
+    private let helper: GameCoach?
     private let isLiveCoachOn: @MainActor (GameRecord, Side) -> Bool
     private let nudgePatience: Duration
     private let missedPatience: Duration
@@ -124,22 +127,22 @@ public final class GameSession: Identifiable {
         game = try record.game()
         clock = record.clock ?? GameClock()
         self.opponent = opponent
-        self.remote = remote
-        self.coach = record.allowsHelp ? analyzer.map { GameCoach(analyzer: $0, writer: writer, patience: coachPatience) } : nil
+        link = remote
+        helper = record.mode == .online ? nil : analyzer.map { GameCoach(analyzer: $0, writer: writer, patience: coachPatience) }
         self.isLiveCoachOn = isLiveCoachOn
         self.nudgePatience = nudgePatience
         self.missedPatience = missedPatience
         self.board = board
         self.thinkTime = thinkTime
         self.onChange = onChange
-        self.coach?.onAdvice = { [weak board] in board?.advise($0) }
-        self.coach?.onHelp = { [weak self] in
+        helper?.onAdvice = { [weak board] in board?.advise($0) }
+        helper?.onHelp = { [weak self] in
             self?.count($0, $1)
             // Am anderen Gerät hat der Gegner vielleicht schon gezogen, während der Coach noch prüfte.
             self?.offerMissedTalk()
         }
-        self.coach?.asksFreely = { [weak self] in self.map { asksFreely($0.record) } ?? true }
-        self.coach?.onQuestion = { [weak self] in if let self { onQuestion(self.record) } }
+        helper?.asksFreely = { [weak self] in self.map { asksFreely($0.record) } ?? true }
+        helper?.onQuestion = { [weak self] in if let self { onQuestion(self.record) } }
     }
 
     private var mode: GameMode { record.mode }
@@ -148,19 +151,26 @@ public final class GameSession: Identifiable {
 
     /// Beginnt oder setzt fort. Zieht die Engine zuerst, denkt sie sofort los.
     public func start() {
-        if let remote {
-            remote.onSnapshot = { [weak self] in self?.adopt($0) }
+        if let link {
+            link.onSnapshot = { [weak self] in self?.adopt($0) }
+            nearby?.onRelocate = { [weak self] in self?.relocated() }
             // Gleich anlegen, damit sich die Partie nach einem Abbruch der App wiederfindet.
             change { _ in }
         }
+        attachBoard()
+        if phase != .settingUp { advance() }
+        link?.connect()
+    }
+
+    private func attachBoard() {
+        // Wer zuschaut, führt am Brett nichts aus.
+        guard mode != .watching else { board?.detach(); return }
         // Ein Zug, der schon beim Gegner ist, geht nur zurück, wenn er zustimmt.
         let onTakeBack = mode.allowsTakeBack ? { [weak self] () -> Void in self?.takeBack() } : nil
         board?.attach(game, playerSide: boardSide, onSetup: { [weak self] in self?.setUpBoard($0) }, onTakeBack: onTakeBack,
                       onConnection: { [weak self] in self?.updateClock() }) { [weak self] move in
             self?.play(move)
         }
-        if phase != .settingUp { advance() }
-        remote?.connect()
     }
 
     private func setUpBoard(_ isNeeded: Bool) {
@@ -185,7 +195,7 @@ public final class GameSession: Identifiable {
         missing?.cancel()
         coach?.stop()
         board?.detach()
-        remote?.disconnect()
+        link?.disconnect()
         board?.isInBackground = false
         stopClock()
         guard !isEnded, !game.moves.isEmpty else { return }
@@ -197,7 +207,7 @@ public final class GameSession: Identifiable {
         // Die App war vielleicht angehalten, als die Zeit ablief.
         checkTime()
         let before = game
-        guard phase == .playerToMove, record.isHuman(game.sideToMove), (try? game.play(move)) != nil else { return false }
+        guard phase == .playerToMove, record.isPlayedHere(game.sideToMove), (try? game.play(move)) != nil else { return false }
         coach?.played(from: before)
         if let remote { remote.send(move, ply: before.moves.count) } else { finishClockMove() }
         isExplaining = false
@@ -294,6 +304,10 @@ public final class GameSession: Identifiable {
     }
 
     private func handedOver() {
+        if record.nearby == nil, let nearby {
+            nearby.disconnect()
+            link = nil
+        }
         coach?.end()
         advance()
         board?.update(game, playerSide: boardSide)
@@ -301,6 +315,26 @@ public final class GameSession: Identifiable {
 
     /// Wessen Züge das Brett meldet, `nil` für beide Seiten.
     private var boardSide: Side? { isTwoPlayer ? nil : playerSide }
+
+    // MARK: - Umzug zwischen zwei iPhones
+
+    /// Beide ziehen ab jetzt an diesem iPhone. Zurück geht es jederzeit mit `playApart`.
+    public func playHere() { nearby?.moveHere() }
+
+    /// Jeder zieht wieder am eigenen iPhone. Ist das andere nicht da, wartet dieses darauf.
+    public func playApart() { nearby?.split() }
+
+    private func relocated() {
+        guard let nearby else { return }
+        helper?.end()
+        change { [game = nearby.nearbyGame, ownName = nearby.ownName] in $0.move(to: game, ownName: ownName) }
+        isClockHeld = false
+        // Was am Brett gilt, hängt daran, wer hier zieht: beide Seiten, eine oder keine.
+        phase = .playerToMove
+        attachBoard()
+        if phase != .settingUp { advance() }
+        updateClock()
+    }
 
     public func retryOpponent() {
         guard case .opponentFailed = phase else { return }
@@ -350,7 +384,8 @@ public final class GameSession: Identifiable {
         self.isInBackground = isInBackground
         board?.isInBackground = isInBackground
         // Bei Lichess läuft sie trotzdem. Nach der Rückkehr zählt der Stand von dort.
-        if let remote { if hasChanged { remote.setInBackground(isInBackground) } } else { updateClock() }
+        if hasChanged { link?.setInBackground(isInBackground) }
+        if remote == nil { updateClock() }
         // Hat iOS die Suche mittendrin angehalten, gilt sie danach als gescheitert.
         if hasChanged, !isInBackground { retryOpponent() }
         // Wer das iPhone erst jetzt in die Hand nimmt, soll die Meldung noch vorfinden.
@@ -528,8 +563,9 @@ public final class GameSession: Identifiable {
 
     /// `before`: Stellung vor dem Zug eines Menschen, den der Live-Coach prüfen soll.
     private func changed(since before: ChessGame? = nil) {
+        if mode == .shared { nearby?.follow(game) }
         drawOffer = nil
-        let moves = game.moves.map(\.move), outcome = game.outcome, clock = clock.stopped(now: .now), now = Date(), takebacks = remote?.takebacks ?? 0
+        let moves = game.moves.map(\.move), outcome = game.outcome, clock = clock.stopped(now: .now), now = Date(), takebacks = link?.takebacks ?? 0
         change {
             $0.moves = moves
             $0.lastMoveAt = now
@@ -540,7 +576,7 @@ public final class GameSession: Identifiable {
         }
         advance(since: before)
         // Zuletzt, denn zu zweit kann das Brett hier schon den nächsten Zug melden.
-        board?.update(game, playerSide: boardSide)
+        if mode != .watching { board?.update(game, playerSide: boardSide) }
         offerMissedTalk()
     }
 
@@ -554,7 +590,7 @@ public final class GameSession: Identifiable {
             phase = .connecting
             return
         }
-        guard !record.isHuman(game.sideToMove) else {
+        guard !record.isPlayedHere(game.sideToMove) else {
             phase = .playerToMove
             // Während der Spieler überlegt, entsteht die Grundlage für Live-Coach und Tipp.
             if isCoached(game.sideToMove) { coach?.prepare(game) }

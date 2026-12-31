@@ -48,7 +48,7 @@ extension GameSession {
         let move = game.lastMove.flatMap { last in
             let isOwn = isTwoPlayer || last.side == playerSide
             // An zwei Geräten im selben Raum ist der Zug des anderen schon von dort zu hören.
-            let isHeardElsewhere = isAtBoard || !isOwn && (nearby != nil || reads.contains(.moves) && readable.contains(.moves))
+            let isHeardElsewhere = isAtBoard || record.nearby?.place == .there || !isOwn && (remote != nil && online == nil || reads.contains(.moves) && readable.contains(.moves))
             return isHeardElsewhere ? nil : SoundCue(last)
         }
         return SoundMoment(game: id, ply: game.moves.count, move: move, isWon: isWonHere,

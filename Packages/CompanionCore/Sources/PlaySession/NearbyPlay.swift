@@ -2,8 +2,9 @@ import ChessDomain
 import Foundation
 import Observation
 
-/// Partie zwischen zwei iPhones im selben Raum. Das einladende führt sie, wie es online Lichess tut: Es prüft jede Nachricht des anderen
-/// und schickt danach den ganzen Stand zurück. Beide können ihren nächsten Zug auch ohne Verbindung machen.
+/// Partie zwischen zwei iPhones im selben Raum. Eines führt sie, wie es online Lichess tut: Es prüft jede Nachricht des anderen
+/// und schickt danach den ganzen Stand zurück. Spielt jeder am eigenen Gerät, führt das einladende, und beide können ihren nächsten Zug
+/// auch ohne Verbindung machen. Spielen beide an einem, führt dieses, und das andere schaut zu (`NearbySeat`).
 @MainActor @Observable
 public final class NearbyPlay: RemotePlay {
     public enum Problem: Sendable { case differentVersion, notAllowed }
@@ -38,20 +39,36 @@ public final class NearbyPlay: RemotePlay {
         }
     }
     public private(set) var takebacks: Int
+    /// Hier wartet jemand darauf, dass das andere iPhone dazukommt und wieder jeder am eigenen Gerät spielt.
+    public private(set) var isGathering = false
+    /// Seit dem Umzug hierher hat noch niemand gezogen.
+    public private(set) var hasJustMoved = false
+    public private(set) var conflict: NearbyConflict?
+    private var seat: NearbySeat
 
     @ObservationIgnored public var onSnapshot: ((RemoteSnapshot) -> Void)?
     /// Das andere iPhone ist zum ersten Mal da.
     @ObservationIgnored public var onPartner: (() -> Void)?
+    /// Die Partie ist umgezogen, siehe `nearbyGame`.
+    @ObservationIgnored var onRelocate: (() -> Void)?
+    /// Der Stand, gegen den sich die beiden entschieden haben.
+    @ObservationIgnored public var onDiscard: ((ChessGame) -> Void)?
     /// Beide wollen eine Revanche.
     @ObservationIgnored public var onRematch: ((NearbyInvitation) -> Void)?
 
-    private let ownName: String?
+    let ownName: String?
     private let link: any NearbyLink
     private let heartbeat: Duration
     private let patience: Duration
-    /// Beim einladenden iPhone der gültige Stand, beim anderen der zuletzt bestätigte.
+    /// Wer führt, hat hier den gültigen Stand, der andere den zuletzt bestätigten.
     @ObservationIgnored private var game: ChessGame
-    /// Nur beim eingeladenen iPhone: eigener Zug, den das andere noch nicht bestätigt hat.
+    /// Wer beitritt, kennt die Partie noch nicht.
+    @ObservationIgnored private var isJoining: Bool
+    /// `false`: Auf dem anderen iPhone läuft eine Fassung, in der die Partie nicht umziehen kann.
+    @ObservationIgnored private var partnerKnowsSeats = true
+    /// Womit sich dieses iPhone beim Verbinden gemeldet hat.
+    @ObservationIgnored private var claim: NearbyState?
+    /// Nur bei dem iPhone, das nicht führt: eigener Zug, den das andere noch nicht bestätigt hat.
     @ObservationIgnored private var pending: (move: ChessMove, ply: Int, takebacks: Int)?
     @ObservationIgnored private var proposal: NearbyState.Proposal?
     /// Nummer des letzten Stands, damit das andere iPhone ihn bestätigen kann.
@@ -67,10 +84,10 @@ public final class NearbyPlay: RemotePlay {
     @ObservationIgnored private var beating: Task<Void, Never>?
     @ObservationIgnored private var missing: Task<Void, Never>?
 
-    /// `moves`: bisherige Züge einer Partie, die fortgesetzt wird.
+    /// `moves`: bisherige Züge einer Partie, die fortgesetzt wird. `isJoining`: Sie kommt erst vom anderen iPhone.
     /// `heartbeat`: Abstand der Lebenszeichen. Nach vieren ohne Antwort ist die Verbindung schwach, nach neun verloren.
     /// `patience`: So lange darf der andere fehlen, bevor es heißt, dass er fehlt.
-    public init(_ nearby: NearbyGame, moves: [ChessMove] = [], ownName: String?, link: any NearbyLink, heartbeat: Duration = .seconds(1), patience: Duration = .seconds(2)) throws {
+    public init(_ nearby: NearbyGame, startFEN: String = ChessGame.standardFEN, moves: [ChessMove] = [], outcome: GameOutcome? = nil, isJoining: Bool = false, ownName: String?, link: any NearbyLink, heartbeat: Duration = .seconds(1), patience: Duration = .seconds(2)) throws {
         invitation = nearby.invitation
         isHost = nearby.isHost
         partnerName = nearby.partnerName
@@ -79,11 +96,14 @@ public final class NearbyPlay: RemotePlay {
         self.link = link
         self.heartbeat = heartbeat
         self.patience = patience
-        game = try ChessGame(moves: moves)
+        self.isJoining = isJoining
+        seat = nearby.currentSeat
+        game = try ChessGame(startFEN: startFEN, moves: moves)
+        game.restore(outcome: outcome)
         // Ob der eigene letzte Zug vor der Unterbrechung noch ankam, weiß nur das andere iPhone.
-        if let last = game.lastMove, last.side == nearby.side {
+        if nearby.place != .there, let last = game.lastMove, last.side == nearby.side {
             isDelivered = false
-            if !isHost {
+            if nearby.place == .apart, !isHost {
                 game.undo()
                 pending = (last.move, game.moves.count, takebacks)
             }
@@ -105,7 +125,11 @@ public final class NearbyPlay: RemotePlay {
     public var isTimeRunning: Bool { isConnected }
 
     /// So steht die Partie in der Bibliothek.
-    public var nearbyGame: NearbyGame { NearbyGame(invitation: invitation, isHost: isHost, partnerName: partnerName) }
+    public var nearbyGame: NearbyGame { NearbyGame(invitation: invitation, isHost: isHost, partnerName: partnerName, takebacks: takebacks, seat: seat) }
+    public var startFEN: String { game.startFEN }
+    public var place: NearbyGame.Place { nearbyGame.place }
+    /// Dieses iPhone hat den gültigen Stand.
+    private var leads: Bool { seat.place.map { ($0 == .host) == isHost } ?? isHost }
 
     // MARK: - Verbindung
 
@@ -174,6 +198,7 @@ public final class NearbyPlay: RemotePlay {
     private func lose(_ contact: Contact) {
         self.contact = contact
         isMoveStuck = false
+        conflict = nil
         noticeAbsence()
         publish()
     }
@@ -193,7 +218,8 @@ public final class NearbyPlay: RemotePlay {
             isCatchingUp = true
             lastHeard = clock()
             if problem == .notAllowed { problem = nil }
-            send(.hello(version: NearbyInvitation.version, name: ownName))
+            claim = !isJoining && (leads || pending != nil) ? currentState() : nil
+            send(.hello(version: NearbyInvitation.version, name: ownName, seat: seat, claim: claim))
         case .disconnected: drop(to: .lost)
         case .denied: problem = .notAllowed
         case .received(let data):
@@ -209,39 +235,51 @@ public final class NearbyPlay: RemotePlay {
     }
 
     private func receive(_ message: NearbyMessage) {
-        if case .hello(let version, let name) = message { return greet(version, name) }
+        if case .hello(let version, let name, let seat, let claim) = message { return greet(version, name, seat, claim) }
         guard isConnected else { return }
         switch message {
         case .hello, .ping: break
         case .away: lose(.away)
-        case .state(let state): if !isHost { adopt(state) }
+        case .state(let state): adopt(state)
         case .next(let invitation): if !isHost, game.isOver { onRematch?(invitation) }
-        case .seen(let number): if isHost, number == self.number { isDelivered = true }
-        case .move(let move, let ply, let takebacks): if isHost { play(move, ply, takebacks) }
-        case .ask(let offer): if isHost { propose(offer, by: side.opposite) }
-        case .answer(let offer, let isAccepted): if isHost { settle(offer, isAccepted, by: side.opposite) }
+        case .seen(let number): if number == self.number { isDelivered = true }
+        case .move(let move, let ply, let takebacks): if leads { play(move, ply, takebacks) }
+        case .ask(let offer): if leads { propose(offer, by: side.opposite) }
+        case .answer(let offer, let isAccepted): if leads { settle(offer, isAccepted, by: side.opposite) }
         case .resign:
-            guard isHost, !game.isOver else { return }
+            guard leads, !game.isOver else { return }
             game.resign(side.opposite)
             changed()
+        case .split: if place == .here { split() }
+        case .choose(let keepsHost): if isHost { choose(keepsHost: keepsHost) } else { settleConflict(keepsHost: keepsHost) }
         }
     }
 
-    private func greet(_ version: Int, _ name: String?) {
-        guard version == NearbyInvitation.version else {
+    private func greet(_ version: Int, _ name: String?, _ otherSeat: NearbySeat?, _ otherClaim: NearbyState?) {
+        // Wer den Umzug nicht kennt, zöge an seinem Gerät einfach weiter.
+        guard version == NearbyInvitation.version, otherSeat != nil || seat.moves == 0 else {
             problem = .differentVersion
             return disconnect()
         }
-        let isFirst = !isConnected
+        let isFirst = !isConnected, other = otherSeat ?? NearbySeat()
         partnerName = PlayerNames.tidy(name ?? "") ?? partnerName
+        partnerKnowsSeats = otherSeat != nil
         contact = .good
         missing?.cancel()
         isMissing = false
         // Was bis jetzt wartete, geht erst jetzt los.
         undeliveredSince = isDelivered ? nil : clock()
-        if isHost { sendState() }
+        if seat != other, let claim, let otherClaim {
+            merge(claim, otherClaim)
+        } else if !isJoining, seat.moves > other.moves || seat.moves == other.moves && leads {
+            if !isGathering { sendState() }
+        } else {
+            // Der Stand des anderen ist neuer und kommt gleich.
+            isGathering = false
+        }
+        if isGathering, conflict == nil { split() }
         publish()
-        if isFirst { onPartner?() }
+        if isFirst, !isJoining { onPartner?() }
     }
 
     private func publish() {
@@ -251,7 +289,7 @@ public final class NearbyPlay: RemotePlay {
     // MARK: - Züge und Vorschläge
 
     public func send(_ move: ChessMove, ply: Int) {
-        guard isHost else {
+        guard leads else {
             pending = (move, ply, takebacks)
             offer = nil
             isDelivered = false
@@ -264,23 +302,23 @@ public final class NearbyPlay: RemotePlay {
     }
 
     public func resign() {
-        guard isHost else { return send(.resign) }
+        guard leads else { return send(.resign) }
         guard !game.isOver else { return }
         game.resign(side)
         changed()
     }
 
     public func ask(for offer: RemoteOffer) {
-        if isHost { propose(offer, by: side) } else { send(.ask(offer)) }
+        if leads { propose(offer, by: side) } else { send(.ask(offer)) }
     }
 
     public func answer(_ isAccepted: Bool) {
         guard let offer else { return }
         self.offer = nil
-        if isHost { settle(offer, isAccepted, by: side) } else { send(.answer(offer, isAccepted: isAccepted)) }
+        if leads { settle(offer, isAccepted, by: side) } else { send(.answer(offer, isAccepted: isAccepted)) }
     }
 
-    // MARK: - Das einladende iPhone führt
+    // MARK: - Dieses iPhone führt
 
     private func play(_ move: ChessMove, _ ply: Int, _ takebacks: Int) {
         // Doppelt, überholt oder regelwidrig: Der Stand stellt klar, was gilt.
@@ -292,7 +330,7 @@ public final class NearbyPlay: RemotePlay {
     private func propose(_ offer: RemoteOffer, by asker: Side) {
         // Wollen beide dasselbe, muss niemand mehr antworten.
         if proposal == .init(offer: offer, side: asker.opposite) { return settle(offer, true, by: asker) }
-        guard proposal == nil, game.isOver == (offer == .rematch), offer != .takeback || game.moves.contains(where: { $0.side == asker }) else { return sendState() }
+        guard proposal == nil, seat.place == nil, game.isOver == (offer == .rematch), offer != .takeback || game.moves.contains(where: { $0.side == asker }) else { return sendState() }
         proposal = .init(offer: offer, side: asker)
         changed()
     }
@@ -326,7 +364,15 @@ public final class NearbyPlay: RemotePlay {
         number += 1
         isDelivered = false
         show(proposal)
-        send(.state(NearbyState(number: number, moves: game.moves.map(\.move), takebacks: takebacks, outcome: game.outcome, proposal: proposal)))
+        send(.state(currentState()))
+    }
+
+    /// Samt dem eigenen Zug, den der andere noch nicht bestätigt hat.
+    private func currentState() -> NearbyState {
+        var known = game
+        if let pending { _ = try? known.play(pending.move) }
+        return NearbyState(number: number, moves: known.moves.map(\.move), takebacks: takebacks, outcome: known.outcome, proposal: proposal, seat: seat,
+                           startFEN: known.startFEN == ChessGame.standardFEN ? nil : known.startFEN)
     }
 
     private func show(_ proposal: NearbyState.Proposal?) {
@@ -334,11 +380,22 @@ public final class NearbyPlay: RemotePlay {
         asked = proposal.flatMap { $0.side == side ? $0.offer : nil }
     }
 
-    // MARK: - Das eingeladene iPhone folgt
+    // MARK: - Dieses iPhone folgt
 
     private func adopt(_ state: NearbyState) {
-        guard var new = try? ChessGame(moves: state.moves) else { return }
-        new.settle(state.outcome)
+        guard conflict == nil, let new = state.game else { return }
+        let seat = state.seat ?? NearbySeat(), hasMoved = seat != self.seat
+        if seat == self.seat {
+            guard !leads else { return }
+        } else if seat.moves > self.seat.moves || seat.moves == self.seat.moves && !isHost {
+            // Was hier eben noch gezogen wurde, soll dort nicht fehlen.
+            if leads, !isDelivered, let last = game.lastMove, last.side == side { pending = (last.move, game.moves.count - 1, takebacks) }
+            takebacks = state.takebacks
+            relocate(to: seat)
+        } else {
+            // Überholt: Die Partie liegt inzwischen woanders.
+            return sendState()
+        }
         game = new
         takebacks = state.takebacks
         show(state.proposal)
@@ -346,12 +403,104 @@ public final class NearbyPlay: RemotePlay {
         if let pending, game.isOver || takebacks != pending.takebacks || game.moves.count != pending.ply { self.pending = nil }
         isDelivered = pending == nil
         send(.seen(state.number))
-        if isCatchingUp { sendPending() }
+        if leads, let pending {
+            // Zieht wieder jeder am eigenen Gerät, führt dieses vielleicht schon selbst.
+            self.pending = nil
+            _ = try? game.play(pending.move)
+            sendState()
+        } else if isCatchingUp || hasMoved {
+            sendPending()
+        }
         isCatchingUp = false
         publish()
+        guard isJoining else { return }
+        isJoining = false
+        onPartner?()
     }
 
     private func sendPending() {
         if let pending { send(.move(pending.move, ply: pending.ply, takebacks: pending.takebacks)) }
+    }
+
+    // MARK: - Umzug
+
+    /// Ab jetzt ziehen beide an diesem iPhone. Dafür braucht es den anderen nicht: Er erfährt es, sobald er wieder da ist.
+    func moveHere() {
+        guard place != .here, conflict == nil else { return }
+        if let pending { _ = try? game.play(pending.move) }
+        pending = nil
+        relocate(to: seat.moved(to: isHost ? .host : .guest))
+        hasJustMoved = true
+        sendState()
+        publish()
+        guard !partnerKnowsSeats else { return }
+        // Dort zöge sonst jemand weiter, ohne dass es hier ankommt.
+        problem = .differentVersion
+        disconnect()
+    }
+
+    /// Ab jetzt zieht wieder jeder am eigenen Gerät. Ist der andere nicht da, wartet dieses iPhone auf ihn, bis `stopGathering` kommt.
+    func split() {
+        guard place != .apart, conflict == nil else { return }
+        guard isConnected else { return isGathering = true }
+        guard leads else { return send(.split) }
+        relocate(to: seat.moved(to: nil))
+        sendState()
+        publish()
+    }
+
+    public func stopGathering() { isGathering = false }
+
+    /// Beide ziehen an diesem iPhone, und hier hat sich etwas geändert.
+    func follow(_ new: ChessGame) {
+        guard place == .here, new.moves.map(\.move) != game.moves.map(\.move) || new.outcome != game.outcome else { return }
+        if new.moves.count < game.moves.count { takebacks += 1 }
+        if new.moves.count > game.moves.count { hasJustMoved = false }
+        game = new
+        sendState()
+    }
+
+    private func relocate(to seat: NearbySeat) {
+        self.seat = seat
+        (proposal, isGathering, hasJustMoved) = (nil, false, false)
+        show(nil)
+        onRelocate?()
+    }
+
+    private func merge(_ own: NearbyState, _ other: NearbyState) {
+        guard let ownGame = own.game, let otherGame = other.game else { return }
+        let takebacks = max(own.takebacks, other.takebacks)
+        switch NearbyMerge(host: isHost ? own : other, guest: isHost ? other : own) {
+        case .ask:
+            conflict = NearbyConflict(own: ownGame, other: otherGame, takebacks: takebacks, moves: max(own.seat?.moves ?? 0, other.seat?.moves ?? 0))
+        case .settled(let seat, let keepsHost): settle(on: keepsHost == isHost ? ownGame : otherGame, takebacks: takebacks, seat)
+        }
+    }
+
+    private func settle(on new: ChessGame, takebacks: Int, _ seat: NearbySeat) {
+        pending = nil
+        game = new
+        self.takebacks = takebacks
+        relocate(to: seat)
+        isDelivered = true
+        if leads { sendState() }
+    }
+
+    /// Welcher der beiden Stände aus `conflict` gilt. Danach zieht wieder jeder am eigenen Gerät.
+    public func choose(own: Bool) { choose(keepsHost: own == isHost) }
+
+    private func choose(keepsHost: Bool) {
+        guard conflict != nil else { return }
+        send(.choose(keepsHost: keepsHost))
+        if isHost { settleConflict(keepsHost: keepsHost) }
+    }
+
+    private func settleConflict(keepsHost: Bool) {
+        guard let conflict else { return }
+        let keepsOwn = keepsHost == isHost
+        self.conflict = nil
+        onDiscard?(keepsOwn ? conflict.other : conflict.own)
+        settle(on: keepsOwn ? conflict.own : conflict.other, takebacks: conflict.takebacks, NearbySeat(place: nil, moves: conflict.moves + 1))
+        publish()
     }
 }

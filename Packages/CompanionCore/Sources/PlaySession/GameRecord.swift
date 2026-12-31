@@ -178,17 +178,41 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     }
 
     /// Partie an zwei iPhones, aus Sicht dessen, der dieses hier hält.
-    public init(nearby: NearbyGame) {
-        self.init(opponent: nil, playerSide: nearby.side, helpLimit: nearby.invitation.helpLimit)
+    public init(nearby: NearbyGame, startFEN: String = ChessGame.standardFEN) {
+        self.init(opponent: nil, playerSide: nearby.side, startFEN: startFEN, helpLimit: nearby.invitation.helpLimit)
         self.nearby = nearby
     }
 
-    /// Der andere kommt nicht zurück: Ab jetzt ist es eine Partie zu zweit an diesem iPhone.
-    public mutating func playOnOneDevice(ownName: String) {
-        guard let nearby else { return }
-        let partner = nearby.partnerName ?? ""
-        names = playerSide == .white ? PlayerNames(white: ownName, black: partner) : PlayerNames(white: partner, black: ownName)
-        self.nearby = nil
+    /// Die Partie liegt jetzt woanders. An diesem iPhone spielen vielleicht beide, dann braucht jeder seinen Namen.
+    mutating func move(to nearby: NearbyGame, ownName: String?) {
+        self.nearby = nearby
+        guard nearby.place == .here else { return }
+        let own = ownName ?? names?[playerSide] ?? "", partner = nearby.partnerName ?? names?[playerSide.opposite] ?? ""
+        names = playerSide == .white ? PlayerNames(white: own, black: partner) : PlayerNames(white: partner, black: own)
+    }
+
+    /// Eine Partie, die an diesem iPhone begonnen hat, soll sich auf zwei verteilen. Mit Bedenkzeit geht das nicht, dort misst jedes für sich.
+    public var canBeShared: Bool { isTwoPlayer && nearby == nil && !isFinished && clock?.control == nil }
+
+    /// Lädt das zweite iPhone dazu ein. `side`: wer hier bleibt. Wer an einem Gerät helfen lassen durfte, darf es auch danach.
+    public mutating func share(as side: Side) {
+        guard canBeShared else { return }
+        playerSide = side
+        nearby = NearbyGame(inviting: NearbyInvitation(hostSide: side, help: .both, helpLimit: helpLimit), partnerName: names?[side.opposite])
+    }
+
+    /// Der Stand, gegen den sich zwei iPhones entschieden haben, als eigene Partie an diesem.
+    public init(discarded game: ChessGame, of record: GameRecord, ownName: String?) {
+        var kept = record
+        if let nearby = record.nearby {
+            // Nur wegen der Namen, gespielt wird sie ohne das andere iPhone.
+            kept.move(to: NearbyGame(invitation: nearby.invitation, isHost: nearby.isHost, partnerName: nearby.partnerName, takebacks: 0,
+                                     seat: NearbySeat(place: nearby.isHost ? .host : .guest, moves: 1)), ownName: ownName)
+        }
+        self.init(startedAt: record.startedAt, opponent: nil, playerSide: record.playerSide, names: kept.names, startFEN: game.startFEN,
+                  moves: game.moves.map(\.move), outcome: game.outcome, helpLimit: record.helpLimit)
+        // In der Liste steht sie hinter der Partie, in der es weitergeht.
+        lastMoveAt = record.lastPlayedAt.addingTimeInterval(-1)
     }
 
     /// Zwei Menschen haben ohne App gespielt. Steht am Ende kein Matt oder Patt, bleibt das Ergebnis offen.
@@ -208,11 +232,13 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     public var lastPlayedAt: Date { lastMoveAt ?? startedAt }
 
     /// Zwei Menschen am selben Brett.
-    public var isTwoPlayer: Bool { opponent == nil && online == nil && nearby == nil }
+    public var isTwoPlayer: Bool { opponent == nil && online == nil && (nearby == nil || nearby?.place == .here) }
     public func isHuman(_ side: Side) -> Bool { side == playerSide || isTwoPlayer }
+    /// Diese Seite zieht an diesem Gerät.
+    func isPlayedHere(_ side: Side) -> Bool { isHuman(side) && mode != .watching }
 
     /// Name des Menschen am anderen Gerät, soweit bekannt.
-    public var remoteName: String? { online?.opponentName ?? nearby?.partnerName }
+    public var remoteName: String? { online?.opponentName ?? (nearby?.place == .here ? nil : nearby?.partnerName) }
 
     /// Zu zweit schauen beide auf denselben Bildschirm, „Du“ wäre dort nicht eindeutig.
     public func name(of side: Side) -> String {
@@ -267,6 +293,8 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
         guard isTwoPlayer else { return }
         note(side)
         opponent = computer
+        // Damit ist es nicht mehr die gemeinsame Partie.
+        nearby = nil
         playerSide = side.opposite
         tidyHandovers()
     }
