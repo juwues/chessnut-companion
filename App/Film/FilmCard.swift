@@ -46,8 +46,8 @@ struct FilmCard: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             HStack(spacing: 14) {
-                // Steht mitten im Licht, dort wäre helle Schrift nicht zu lesen.
-                Text("\(film.owner) in").font(.system(size: 13, weight: .medium)).foregroundStyle(Self.inkInLight)
+                // Steht mitten im Licht und trotzdem weiß wie alles andere (so entschieden). Kräftiger, damit es lesbar bleibt.
+                Text("\(film.owner) in").font(.system(size: 13, weight: .semibold))
                 sign
             }
             .padding(.top, 14)
@@ -62,7 +62,7 @@ struct FilmCard: View {
             .padding(.bottom, 44)
             result
         }
-        .foregroundStyle(Self.ink)
+        .foregroundStyle(.white)
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .padding(.horizontal, Self.margin)
@@ -74,25 +74,25 @@ struct FilmCard: View {
     /// Aus welcher App die Partie kommt. Greifbar ist daran nur das Icon.
     private var sign: some View {
         HStack(spacing: 11) {
-            Image("FilmIcon").resizable().frame(width: 52, height: 52)
+            Image("FilmIcon").resizable().frame(width: 44, height: 44)
                 // Fällt wie der des Bretts nach rechts unten.
                 .shadow(color: .black.opacity(0.38), radius: 4.5, x: 4, y: 3)
             VStack(alignment: .leading, spacing: 1) {
                 Text(Bundle.main.appName).font(.system(size: 23, weight: .bold))
-                Text("der Schach-App mit Coach").font(.system(size: 11.5, weight: .medium))
+                Text("Schach-App mit Coach").font(.system(size: 11.5, weight: .medium))
             }
         }
     }
 
     private var result: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(film.title).font(.system(size: 24, weight: .bold)).foregroundStyle(Self.ink).rising(share(moment.title))
+        VStack(spacing: 0) {
+            Text(film.title).font(.system(size: 24, weight: .bold)).rising(share(moment.title))
             Text(film.detail).font(.system(size: 13, weight: .medium)).padding(.top, 2).rising(share(moment.detail))
             if !film.facts.isEmpty {
                 HStack(spacing: 34) {
                     ForEach(film.facts, id: \.self) { fact in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(fact.value).font(.system(size: 18, weight: .bold)).monospacedDigit().foregroundStyle(Self.ink)
+                        VStack(spacing: 1) {
+                            Text(fact.value).font(.system(size: 18, weight: .bold)).monospacedDigit()
                             Text(fact.label).font(.system(size: 11, weight: .medium))
                         }
                     }
@@ -101,17 +101,12 @@ struct FilmCard: View {
                 .rising(share(moment.facts))
             }
         }
-        .foregroundStyle(Self.quietInk)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, Self.inset)
         .padding(.bottom, Self.margin + Self.inset - 3)
     }
 
     private func share(_ steps: Int) -> Double { Double(steps) / 20 }
-
-    private static let ink = Color(red: 0xFB / 255, green: 0xF9 / 255, blue: 0xF4 / 255)
-    private static let quietInk = Color(red: 0xDF / 255, green: 0xE7 / 255, blue: 0xDC / 255)
-    private static let inkInLight = Color(red: 0x12 / 255, green: 0x30 / 255, blue: 0x1C / 255)
 }
 
 extension Bundle {

@@ -52,10 +52,11 @@ public struct MoveReel: Sendable {
         public var braking = [0.42, 0.75]
         public var slowMotion = 1.9
         /// Bewusst klein: Die Bewegung gibt Tiefe, soll aber nicht von den Zügen ablenken.
-        public var from = Camera(turn: 28, tilt: 38), to = Camera(turn: 17, tilt: 48)
+        /// Das Brett steht über der Mitte, sonst ist oben viel Luft und unten wird es am Text eng.
+        public var from = Camera(turn: 28, tilt: 38, middle: 0.09), to = Camera(turn: 17, tilt: 48, middle: 0.09)
         /// Zum Schluss etwas steiler, damit sich die Figuren weniger verdecken, und höher, damit darunter Platz für das Ergebnis ist.
         /// So gedreht, dass nur die vordere rechte Ecke in dessen Fläche ragt.
-        public var final = Camera(turn: 16, tilt: 53, width: 0.93, middle: 0.105)
+        public var final = Camera(turn: 16, tilt: 53, width: 0.93, middle: 0.15)
         /// Nach dem letzten Zug: wann der König zu kippen beginnt und wann das Schlussbild.
         public var fall = 0.45, finale = 0.75
         public init() {}

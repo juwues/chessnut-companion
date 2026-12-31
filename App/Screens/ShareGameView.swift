@@ -1,7 +1,7 @@
 import PlaySession
 import SwiftUI
 
-/// Teilt eine beendete Partie als Video oder als Bild. Zuerst steht das Schlussbild da und lässt sich schon teilen. Ist das Video fertig, läuft der Film.
+/// Teilt eine beendete Partie als Video oder als Bild. Das Schlussbild steht da und lässt sich gleich teilen. Ist das Video fertig, kommt nur der Knopf zum Abspielen dazu.
 struct ShareGameView: View {
     var record: GameRecord
     var pgn: String?
@@ -65,7 +65,7 @@ struct ShareGameView: View {
         .onDisappear(perform: tidyUp)
     }
 
-    @ViewBuilder private var player: some View { if let film { FilmPlayer(film: film, isWaiting: video == nil && !hasFailed) } }
+    @ViewBuilder private var player: some View { if let film { FilmPlayer(film: film, isReady: video != nil) } }
 
     @ViewBuilder private var options: some View {
         let hasStats = GameFilm.stats(of: record) != nil, canName = GameFilm.canNameOpponent(record)

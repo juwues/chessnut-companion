@@ -38,7 +38,8 @@ def light(w, h, scale=1, aim=0.80):
     return Image.fromarray(np.round(rgba).astype("uint8"), "RGBA")
 
 def film():
-    """Hochkant und fertig zusammengesetzt für den Film einer Partie (`FilmCard`). Rechts oben dunkler als in der Einführung, dort steht helle Schrift."""
-    whole = ground(360, 450, fall=1.2, shine=(0.36, 0.85, 0.66)).convert("RGBA")
+    """Hochkant und fertig zusammengesetzt für den Film einer Partie (`FilmCard`). Rechts oben dunkler als in der Einführung, dort steht helle Schrift.
+    Hell ist nur die Lampe links oben, ein zweiter Schein lenkte vom Brett ab."""
+    whole = ground(360, 450, fall=1.2, shine=(0, 0.5, 0.5)).convert("RGBA")
     whole.alpha_composite(light(360, 450, aim=1.0).resize(whole.size, Image.BICUBIC))
     return whole.convert("RGB")

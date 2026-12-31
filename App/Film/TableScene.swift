@@ -220,7 +220,7 @@ import UIKit
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             UIColor.black.setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            UIColor(white: 0.47, alpha: 1).setFill()
+            UIColor(white: 0.28, alpha: 1).setFill()
             UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 30 * size.width / 338).fill()
         }.cgImage
     }
