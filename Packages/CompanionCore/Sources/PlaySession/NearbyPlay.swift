@@ -8,16 +8,35 @@ import Observation
 public final class NearbyPlay: RemotePlay {
     public enum Problem: Sendable { case differentVersion, notAllowed }
 
+    /// Wie es um den anderen steht. Schwach heißt: Die Verbindung besteht noch, aber gerade kommt nichts an.
+    public enum Contact: Sendable {
+        /// Seit dem Öffnen der Partie noch nichts gehört. Warum, weiß niemand.
+        case searching
+        case good, weak
+        /// Er hat die App oder die Partie verlassen und das noch gesagt.
+        case away
+        case lost
+    }
+
     public let invitation: NearbyInvitation
     public let isHost: Bool
+    public private(set) var contact = Contact.searching
     /// Beide iPhones haben sich gemeldet und verstehen sich.
-    public private(set) var isConnected = false
+    public var isConnected: Bool { contact == .good || contact == .weak }
+    /// Der andere fehlt schon so lange, dass es eine Meldung wert ist. Ein kurzer Blick auf eine Nachricht ist es nicht.
+    public private(set) var isMissing = false
+    /// Ein Zug von hier ist trotz Verbindung seit Sekunden nicht bestätigt.
+    public private(set) var isMoveStuck = false
     public private(set) var partnerName: String?
     public private(set) var offer: RemoteOffer?
     public private(set) var asked: RemoteOffer?
     public private(set) var problem: Problem?
     /// Alles, was hier geschehen ist, kennt auch das andere iPhone.
-    public private(set) var isDelivered = true
+    public private(set) var isDelivered = true {
+        didSet {
+            if isDelivered { (undeliveredSince, isMoveStuck) = (nil, false) } else if undeliveredSince == nil { undeliveredSince = .now }
+        }
+    }
     public private(set) var takebacks: Int
 
     @ObservationIgnored public var onSnapshot: ((RemoteSnapshot) -> Void)?
@@ -39,12 +58,15 @@ public final class NearbyPlay: RemotePlay {
     /// Seit dem Verbinden kam noch kein Stand. Ein ausstehender Zug ging davor vielleicht verloren.
     @ObservationIgnored private var isCatchingUp = false
     @ObservationIgnored private var lastHeard = ContinuousClock.now
+    @ObservationIgnored private var undeliveredSince: ContinuousClock.Instant?
+    @ObservationIgnored private var lastTrouble = ContinuousClock.now
     @ObservationIgnored private var isLinked = false
     @ObservationIgnored private var beating: Task<Void, Never>?
+    @ObservationIgnored private var missing: Task<Void, Never>?
 
     /// `moves`: bisherige Züge einer Partie, die fortgesetzt wird.
-    /// `heartbeat`: Abstand der Lebenszeichen. Bleiben drei aus, gilt die Verbindung als abgerissen.
-    public init(_ nearby: NearbyGame, moves: [ChessMove] = [], ownName: String?, link: any NearbyLink, heartbeat: Duration = .seconds(3)) throws {
+    /// `heartbeat`: Abstand der Lebenszeichen. Nach vieren ohne Antwort ist die Verbindung schwach, nach neun verloren.
+    public init(_ nearby: NearbyGame, moves: [ChessMove] = [], ownName: String?, link: any NearbyLink, heartbeat: Duration = .seconds(1)) throws {
         invitation = nearby.invitation
         isHost = nearby.isHost
         partnerName = nearby.partnerName
@@ -54,14 +76,25 @@ public final class NearbyPlay: RemotePlay {
         self.heartbeat = heartbeat
         game = try ChessGame(moves: moves)
         // Ob der eigene letzte Zug vor der Unterbrechung noch ankam, weiß nur das andere iPhone.
-        if !isHost, let last = game.lastMove, last.side == nearby.side {
-            game.undo()
-            pending = (last.move, game.moves.count, takebacks)
+        if let last = game.lastMove, last.side == nearby.side {
+            isDelivered = false
+            if !isHost {
+                game.undo()
+                pending = (last.move, game.moves.count, takebacks)
+            }
         }
         link.onEvent = { [weak self] in self?.handle($0) }
     }
 
     private var side: Side { isHost ? invitation.hostSide : invitation.hostSide.opposite }
+    private var isOwnMoveLast: Bool { pending != nil || game.lastMove?.side == side }
+    var isOwnMoveNext: Bool { pending == nil && game.sideToMove == side }
+    /// Auch durch den eigenen Zug, den der andere noch nicht kennt.
+    var isOver: Bool {
+        var known = game
+        if let pending { _ = try? known.play(pending.move) }
+        return known.isOver
+    }
     /// Den eigenen Stand kennt jeder, auch ohne Verbindung.
     public var isSynced: Bool { true }
     public var isTimeRunning: Bool { isConnected }
@@ -76,6 +109,7 @@ public final class NearbyPlay: RemotePlay {
         guard beating == nil else { return publish() }
         guard problem != .differentVersion else { return }
         link.open()
+        noticeAbsence()
         beating = Task { [weak self, heartbeat] in
             while true {
                 try? await Task.sleep(for: heartbeat)
@@ -85,11 +119,17 @@ public final class NearbyPlay: RemotePlay {
         }
     }
 
+    /// Der andere erfährt noch, dass es Absicht war.
     public func disconnect() {
         beating?.cancel()
         beating = nil
+        send(.away)
         link.close()
-        drop()
+        drop(to: .searching)
+        contact = .searching
+        // Wer selbst geht, vermisst niemanden.
+        missing?.cancel()
+        isMissing = false
     }
 
     /// iOS hält die App bald nach dem Verlassen an. Dann soll der andere es gleich erfahren.
@@ -99,19 +139,46 @@ public final class NearbyPlay: RemotePlay {
 
     private func beat() {
         guard isLinked else { return }
-        guard ContinuousClock.now - lastHeard < heartbeat * 3 else {
+        let now = ContinuousClock.now
+        guard now - lastHeard < heartbeat * 9 else {
             link.close()
-            drop()
+            drop(to: .lost)
             return link.open()
         }
         send(.ping)
+        guard isConnected else { return }
+        let unconfirmed = undeliveredSince.map { now - $0 } ?? .zero
+        // Später als die Anzeige, denn dazu gehört eine Karte unter dem Brett. Sie soll nicht bei jedem langsamen Zug aufblitzen.
+        let isStuck = unconfirmed >= heartbeat * 4 && isOwnMoveLast
+        if isStuck != isMoveStuck { isMoveStuck = isStuck }
+        if now - lastHeard >= heartbeat * 4 || unconfirmed >= heartbeat * 2 {
+            lastTrouble = now
+            if contact != .weak { contact = .weak }
+        } else if contact == .weak, now - lastTrouble >= heartbeat * 3 {
+            // Erst nach einer ruhigen Weile, sonst flackerte die Anzeige.
+            contact = .good
+        }
     }
 
-    private func drop() {
+    private func drop(to contact: Contact) {
         isLinked = false
-        guard isConnected else { return }
-        isConnected = false
+        // Wer sich abgemeldet hat, trennt sich danach auch. Das ist kein neuer Grund.
+        if isConnected { lose(contact) }
+    }
+
+    private func lose(_ contact: Contact) {
+        self.contact = contact
+        isMoveStuck = false
+        noticeAbsence()
         publish()
+    }
+
+    private func noticeAbsence() {
+        missing?.cancel()
+        missing = Task { [weak self, heartbeat] in
+            try? await Task.sleep(for: heartbeat * 2)
+            if !Task.isCancelled { self?.isMissing = true }
+        }
     }
 
     private func handle(_ event: NearbyLinkEvent) {
@@ -122,7 +189,7 @@ public final class NearbyPlay: RemotePlay {
             lastHeard = .now
             if problem == .notAllowed { problem = nil }
             send(.hello(version: NearbyInvitation.version, name: ownName))
-        case .disconnected: drop()
+        case .disconnected: drop(to: .lost)
         case .denied: problem = .notAllowed
         case .received(let data):
             lastHeard = .now
@@ -141,6 +208,7 @@ public final class NearbyPlay: RemotePlay {
         guard isConnected else { return }
         switch message {
         case .hello, .ping: break
+        case .away: lose(.away)
         case .state(let state): if !isHost { adopt(state) }
         case .next(let invitation): if !isHost, game.isOver { onRematch?(invitation) }
         case .seen(let number): if isHost, number == self.number { isDelivered = true }
@@ -161,7 +229,11 @@ public final class NearbyPlay: RemotePlay {
         }
         let isFirst = !isConnected
         partnerName = PlayerNames.tidy(name ?? "") ?? partnerName
-        isConnected = true
+        contact = .good
+        missing?.cancel()
+        isMissing = false
+        // Was bis jetzt wartete, geht erst jetzt los.
+        undeliveredSince = isDelivered ? nil : .now
         if isHost { sendState() }
         publish()
         if isFirst { onPartner?() }

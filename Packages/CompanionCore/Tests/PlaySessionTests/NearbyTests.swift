@@ -384,9 +384,9 @@ private struct QueenAnalyzer: PositionAnalyzer {
         await eventually("bestätigt") { room.host.play.isDelivered && room.guest.play.isDelivered }
     }
 
-    /// Die Verbindung ist tot, ohne dass es jemand meldet, etwa weil ein iPhone gesperrt ist.
+    /// Die Verbindung ist tot, ohne dass es jemand meldet, etwa weil das WLAN weg ist.
     @Test func silenceCountsAsDisconnected() async throws {
-        let room = try await Room(heartbeat: .milliseconds(150))
+        let room = try await Room(heartbeat: .milliseconds(50))
         await room.play("e2e4")
         room.guestLink.losesMessages = true
         room.guest.move("e7e5")
@@ -400,11 +400,120 @@ private struct QueenAnalyzer: PositionAnalyzer {
         await room.play("e2e4")
         room.guest.session.setInBackground(true)
         await eventually("getrennt") { !room.host.play.isConnected }
+        #expect(room.host.play.contact == .away && room.guest.play.contact == .searching)
         #expect(room.host.session.clock.running == nil)
         room.guest.session.setInBackground(false)
         await room.connected()
         room.guest.move("e7e5")
         await room.bothHave("e2e4 e7e5")
+    }
+
+    // MARK: - Was die App dazu sagt
+
+    /// Wer geht, sagt es. Ein kurzer Blick auf eine Nachricht ist noch keine Meldung wert.
+    @Test func leavingIsNotALostConnection() async throws {
+        let room = try await Room(heartbeat: .milliseconds(200))
+        await room.play("e2e4")
+        #expect(room.host.play.contact == .good && room.host.play.contactNote == nil && room.host.play.waitReason == nil)
+        room.guest.session.pause()
+        await eventually("abgemeldet") { room.host.play.contact == .away }
+        #expect(!room.host.play.isMissing && room.host.play.contactNote == nil)
+        #expect(room.host.play.waitReason == "Geht, sobald Anna wieder da ist")
+        await eventually("Meldung") { room.host.play.isMissing }
+        #expect(room.host.play.contactNote == ContactNote(title: "Anna hat die Partie gerade nicht offen", detail: "Es geht weiter, sobald Anna zurück ist."))
+        // Der Abschied bleibt der Grund, auch wenn danach die Verbindung endet und lange nichts kommt.
+        try await Task.sleep(for: .seconds(2))
+        #expect(room.host.play.contact == .away)
+        room.guest.play.connect()
+        await room.connected()
+        #expect(room.host.play.contact == .good && !room.host.play.isMissing && room.host.play.contactNote == nil)
+        // Wer selbst weg war, bekommt nicht vorgehalten, dass der andere fehlte.
+        #expect(!room.guest.play.isMissing)
+    }
+
+    @Test func lostConnectionNamesTheReasonAndTheMove() async throws {
+        let room = try await Room(heartbeat: .milliseconds(200))
+        await room.play("e2e4 e7e5")
+        room.hostLink.isReachable = false
+        await eventually("Meldung") { room.host.play.isMissing && room.guest.play.isMissing }
+        #expect(room.host.play.contact == .lost)
+        let reason = "Die App sucht von selbst weiter. Ist WLAN auf beiden Geräten an?"
+        #expect(room.host.play.contactNote == ContactNote(title: "Verbindung zu Anna verloren", detail: "\(reason) Deinen nächsten Zug kannst du schon machen."))
+        // Der letzte Zug kam an, und am Zug ist der andere: Dazu gibt es nichts zu sagen.
+        #expect(room.guest.play.contactNote?.detail == reason)
+        room.host.move("g1f3")
+        #expect(room.host.play.contactNote?.detail == "\(reason) Dein Zug ist gespeichert und kommt dann an.")
+        room.hostLink.isReachable = true
+        await room.bothHave("e2e4 e7e5 g1f3")
+        #expect(room.host.play.contactNote == nil && room.host.play.returnNote == "Anna ist wieder da")
+    }
+
+    /// Schwach heißt: Die Verbindung besteht noch, und alles geht weiter.
+    @Test func weakConnectionSettlesSlowly() async throws {
+        let room = try await Room(heartbeat: .milliseconds(200))
+        await room.play("e2e4")
+        room.guestLink.losesMessages = true
+        await eventually("schwach") { room.host.play.contact == .weak }
+        #expect(room.host.play.isConnected && room.host.play.contactNote == nil && room.guest.play.contact == .good)
+        room.guestLink.losesMessages = false
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(room.host.play.contact == .weak)
+        await eventually("wieder gut") { room.host.play.contact == .good }
+    }
+
+    @Test func moveThatDoesNotArriveIsNamed() async throws {
+        let room = try await Room(heartbeat: .milliseconds(200))
+        await room.play("e2e4 e7e5")
+        await eventually("bestätigt") { room.host.play.isDelivered }
+        room.hostLink.losesMessages = true
+        room.host.move("g1f3")
+        await eventually("schwach") { room.host.play.contact == .weak }
+        #expect(!room.host.play.isMoveStuck)
+        await eventually("unterwegs") { room.host.play.isMoveStuck }
+        #expect(room.host.play.contactNote == ContactNote(title: "Dein Zug ist unterwegs", detail: "Die Verbindung zu Anna ist gerade langsam.", offersOneDevice: false))
+        await room.bothHave("e2e4 e7e5 g1f3")
+        await eventually("bestätigt") { room.host.play.isDelivered }
+        #expect(!room.host.play.isMoveStuck && room.host.play.contactNote == nil)
+    }
+
+    /// Nach dem Öffnen weiß die App noch nicht, warum der andere fehlt, und behauptet nichts.
+    @Test func reopenedGameSearchesFirst() async throws {
+        let (link, _) = SimulatedNearbyLink.pair()
+        var record = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: false, partnerName: nil))
+        record.moves = ["e2e4", "e7e5"].map { ChessMove(uci: $0)! }
+        let phone = try Phone(record, name: "Anna", link: link, heartbeat: .milliseconds(50))
+        #expect(phone.play.contact == .searching && phone.play.contactNote == nil)
+        await eventually("Meldung") { phone.play.isMissing }
+        // Ob der letzte Zug noch ankam, ist offen.
+        #expect(phone.play.contactNote == ContactNote(title: "Dein Gegenüber wird gesucht",
+            detail: "Öffnet die Partie auf beiden Geräten. Ist WLAN überall an? Dein Zug ist gespeichert und kommt dann an."))
+    }
+
+    @Test func unknownEndIsNamed() async throws {
+        let room = try await Room(heartbeat: .milliseconds(50))
+        await room.play("f2f3 e7e5 g2g4")
+        room.guestLink.isReachable = false
+        await eventually("getrennt") { room.guest.play.isMissing && room.host.play.isMissing }
+        room.guest.move("d8h4")
+        #expect(room.guest.play.contactNote?.title == "Julius hat das Ende noch nicht bekommen")
+        room.guestLink.isReachable = true
+        await eventually("angekommen") { room.host.session.isEnded && room.guest.play.isDelivered }
+        room.guestLink.isReachable = false
+        await eventually("getrennt") { room.guest.play.isMissing }
+        #expect(room.guest.play.contactNote == nil)
+    }
+
+    /// Ältere Fassungen überlesen, was sie nicht kennen, und umgekehrt. Sonst bräuchte es eine neue Version.
+    @Test func olderBuildsStillUnderstandEachOther() async throws {
+        #expect(NearbyInvitation.version == 1)
+        let (link, other) = SimulatedNearbyLink.pair()
+        let host = try Phone(GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: true, partnerName: nil)), name: "", link: link)
+        other.open()
+        for text in [#"{"hello":{"version":1,"name":"Anna"}}"#, #"{"kommt später":{"grund":1}}"#, #"{"ping":{}}"#] { other.send(Data(text.utf8)) }
+        await eventually("verbunden") { host.play.isConnected }
+        host.move("e2e4")
+        other.send(Data(#"{"move":{"_0":\#(String(decoding: try JSONEncoder().encode(ChessMove(uci: "e7e5")!), as: UTF8.self)),"ply":1,"takebacks":0}}"#.utf8))
+        await eventually("Zug") { host.moves == ["e2e4", "e7e5"] }
     }
 
     @Test func gameSurvivesARestartOfBothApps() async throws {
