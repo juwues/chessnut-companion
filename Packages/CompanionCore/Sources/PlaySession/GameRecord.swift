@@ -186,6 +186,8 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     /// Die Partie liegt jetzt woanders. An diesem iPhone spielen vielleicht beide, dann braucht jeder seinen Namen.
     mutating func move(to nearby: NearbyGame, ownName: String?) {
         self.nearby = nearby
+        // Nach `share` bleibt vielleicht die andere Seite hier.
+        playerSide = nearby.side
         guard nearby.place == .here else { return }
         let own = ownName ?? names?[playerSide] ?? "", partner = nearby.partnerName ?? names?[playerSide.opposite] ?? ""
         names = playerSide == .white ? PlayerNames(white: own, black: partner) : PlayerNames(white: partner, black: own)
@@ -194,10 +196,9 @@ public struct GameRecord: Codable, Hashable, Sendable, Identifiable {
     /// Eine Partie, die an diesem iPhone begonnen hat, soll sich auf zwei verteilen. Mit Bedenkzeit geht das nicht, dort misst jedes für sich.
     public var canBeShared: Bool { isTwoPlayer && nearby == nil && !isFinished && clock?.control == nil }
 
-    /// Lädt das zweite iPhone dazu ein. `side`: wer hier bleibt. Wer an einem Gerät helfen lassen durfte, darf es auch danach.
+    /// Lädt das zweite iPhone dazu ein. `side`: wer hier bleibt, sobald es da ist. Wer an einem Gerät helfen lassen durfte, darf es auch danach.
     public mutating func share(as side: Side) {
         guard canBeShared else { return }
-        playerSide = side
         nearby = NearbyGame(inviting: NearbyInvitation(hostSide: side, help: .both, helpLimit: helpLimit), partnerName: names?[side.opposite])
     }
 

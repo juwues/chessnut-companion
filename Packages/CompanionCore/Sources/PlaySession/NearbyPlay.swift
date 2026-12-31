@@ -127,6 +127,8 @@ public final class NearbyPlay: RemotePlay {
     /// So steht die Partie in der Bibliothek.
     public var nearbyGame: NearbyGame { NearbyGame(invitation: invitation, isHost: isHost, partnerName: partnerName, takebacks: takebacks, seat: seat) }
     public var startFEN: String { game.startFEN }
+    /// Was das andere iPhone scannt, wenn es die Partie nicht hat.
+    public var code: URL { invitation.url(seeksHost: !isHost) }
     public var place: NearbyGame.Place { nearbyGame.place }
     /// Dieses iPhone hat den gültigen Stand.
     private var leads: Bool { seat.place.map { ($0 == .host) == isHost } ?? isHost }

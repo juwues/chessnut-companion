@@ -763,29 +763,41 @@ private struct QueenAnalyzer: PositionAnalyzer {
     /// Eine Partie, die an einem Gerät begann, auch ab einer Stellung vom Brett.
     @Test func gameBegunOnOnePhoneIsShared() async throws {
         let fen = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"
-        var record = GameRecord(opponent: nil, playerSide: .white, names: PlayerNames(white: "Julius", black: "Anna"), startFEN: fen, moves: [ChessMove(uci: "e2e4")!])
-        #expect(record.canBeShared)
-        record.share(as: .black)
-        #expect(!record.canBeShared && record.playerSide == .black && record.isTwoPlayer && record.nearby?.partnerName == "Julius")
-        let (hostLink, guestLink) = SimulatedNearbyLink.pair()
-        let host = try Phone(record, name: "Anna", link: hostLink)
-        host.session.playApart()
-        #expect(host.play.isGathering)
+        let record = GameRecord(opponent: nil, playerSide: .white, names: PlayerNames(white: "Julius", black: "Anna"), startFEN: fen, moves: [ChessMove(uci: "e2e4")!])
+        var (hostLink, guestLink) = SimulatedNearbyLink.pair()
+        var saved = record
+        let host = try GameSession(record: record, opponent: NoEngine(), onChange: { saved = $0.record })
+        host.start()
+        func share(as side: Side) {
+            (hostLink, guestLink) = SimulatedNearbyLink.pair()
+            host.share(as: side) { try? NearbyPlay($0.nearby!, startFEN: $0.startFEN, moves: $0.moves, ownName: $0.names?[side], link: hostLink) }
+        }
+        // Solange niemand dazukam, lässt es sich ändern und abbrechen.
+        share(as: .white)
+        let first = saved.nearby?.invitation
+        #expect(host.isInviting && host.nearby?.isGathering == true && host.isTwoPlayer && first?.hostSide == .white)
+        share(as: .black)
+        #expect(saved.nearby?.invitation != first && saved.nearby?.invitation.hostSide == .black)
+        host.stopGathering()
+        #expect(host.nearby == nil && !host.isInviting && saved.nearby == nil && saved.canBeShared && saved.playerSide == .white)
+        #expect(host.play(ChessMove(uci: "e8d8")!) && host.play(ChessMove(uci: "e1e2")!))
+        share(as: .black)
 
-        let joining = try NearbyPlay(NearbyGame(invitation: record.nearby!.invitation, isHost: false, partnerName: nil), isJoining: true, ownName: "Julius", link: guestLink)
+        let joining = try NearbyPlay(NearbyGame(invitation: #require(saved.nearby).invitation, isHost: false, partnerName: nil), isJoining: true, ownName: "Julius", link: guestLink)
         var guest: GameRecord?
         joining.onPartner = { guest = GameRecord(nearby: joining.nearbyGame, startFEN: joining.startFEN) }
         joining.connect()
-        await eventually("dabei") { guest != nil && !host.play.isGathering }
+        await eventually("dabei") { guest != nil && !host.isInviting }
+        #expect(host.playerSide == .black && !host.isTwoPlayer && host.name(of: .white) == "Julius" && host.name(of: .black) == "Du")
         #expect(guest?.startFEN == fen)
         #expect(guest?.playerSide == .white)
         #expect(guest?.nearby?.partnerName == "Anna")
         #expect(guest?.mode == .nearby)
         let session = try GameSession(record: try #require(guest), opponent: NoEngine(), remote: joining)
         session.start()
-        #expect(session.game.uciMoves == ["e2e4"] && session.phase == .opponentThinking && host.session.phase == .playerToMove)
-        host.move("e8e7")
-        await eventually("Zug") { session.game.uciMoves == ["e2e4", "e8e7"] }
+        #expect(session.game.uciMoves == ["e2e4", "e8d8", "e1e2"] && session.phase == .opponentThinking && host.phase == .playerToMove)
+        host.play(ChessMove(uci: "d8d7")!)
+        await eventually("Zug") { session.game.uciMoves.last == "d8d7" }
 
         var timed = GameRecord(opponent: nil, playerSide: .white, timeControl: TimeControl(minutes: 5))
         #expect(!timed.canBeShared)
@@ -803,7 +815,10 @@ private struct QueenAnalyzer: PositionAnalyzer {
         room.host.session.pause()
         await eventually("weg") { !room.guest.play.isConnected }
         room.guest.session.playApart()
-        let empty = try NearbyPlay(NearbyGame(invitation: room.invitation, isHost: true, partnerName: nil), isJoining: true, ownName: "Mika", link: room.hostLink)
+        let code = room.guest.play.code
+        #expect(NearbyInvitation.seeksHost(code) && !NearbyInvitation.seeksHost(room.host.play.code))
+        #expect(room.guest.play.gatheringTitle == "Hol Julius wieder dazu" && room.guest.play.gatheringNote.hasPrefix("Julius’ Gerät wird gesucht."))
+        let empty = try NearbyPlay(NearbyGame(invitation: NearbyInvitation(url: code), isHost: true, partnerName: nil), isJoining: true, ownName: "Mika", link: room.hostLink)
         var moves: [String]?
         empty.onSnapshot = { moves = $0.moves.map(\.uci) }
         empty.connect()

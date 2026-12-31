@@ -37,24 +37,36 @@ extension NearbyPlay {
     private var toPartner: String { partnerName ?? "deinem Gegenüber" }
 
     /// Das andere iPhone, etwa „Annas Gerät“, im Nominativ und im Dativ.
-    var device: (nominative: String, dative: String) {
+    private var device: (nominative: String, dative: String) {
         guard let partnerName else { return ("das andere Gerät", "dem anderen Gerät") }
         let isSibilant = ["s", "ß", "x", "z"].contains { partnerName.lowercased().hasSuffix($0) }
         let device = partnerName + (isSibilant ? "’" : "s") + " Gerät"
         return (device, device)
     }
+    private var capitalizedDevice: String { partnerName == nil ? "Das andere Gerät" : device.nominative }
 
     /// Steht unter dem Namen des anderen.
     public var contactTitle: String { place == .here ? "Zieht hier mit" : contact.title }
 
+    /// Beide spielen hier, und das andere iPhone fehlt nur zum Zusehen. Warum, muss dann niemand lesen.
+    public var shownProblem: Problem? { place == .here && !hasJustMoved && !isGathering ? nil : problem }
+
+    /// Zusatz zu „Zusammen an diesem Gerät“.
+    public var togetherNote: String { partnerName.map { "\($0) zieht hier mit" } ?? "Ihr zieht beide hier" }
+    /// Zusatz zu „Jeder am eigenen Gerät“.
+    public var apartNote: String { "\(capitalizedDevice) kommt wieder dazu" }
+    public var gatheringTitle: String { "Hol \(partnerName ?? "das andere Gerät") wieder dazu" }
+    public var gatheringNote: String { "\(capitalizedDevice) wird gesucht. Es geht von selbst los, sobald es da ist." }
+    /// Überschrift über dem Stand des anderen iPhones.
+    public var deviceTitle: String { partnerName == nil ? "Anderes Gerät" : device.nominative }
+
     public var contactNote: ContactNote? {
         switch place {
-        case .apart: return apartNote
+        case .apart: return absenceNote
         case .here:
             guard hasJustMoved, !isOver else { return nil }
-            let device = device
             return ContactNote(title: "Ihr spielt jetzt beide hier", detail: isConnected ? "Auf \(device.dative) kann man zusehen."
-                : "\(device.nominative.prefix(1).uppercased() + device.nominative.dropFirst()) übernimmt den Stand, sobald es wieder da ist.", offer: .apart)
+                : "\(capitalizedDevice) übernimmt den Stand, sobald es wieder da ist.", offer: .apart)
         case .there:
             guard !isOver else { return nil }
             return ContactNote(title: "Ihr spielt auf \(device.dative) weiter", detail: isConnected ? "Hier siehst du jeden Zug." : "Hier steht der letzte bekannte Stand.",
@@ -62,7 +74,7 @@ extension NearbyPlay {
         }
     }
 
-    private var apartNote: ContactNote? {
+    private var absenceNote: ContactNote? {
         if isConnected {
             return isMoveStuck ? ContactNote(title: "Dein Zug ist unterwegs", detail: "Die Verbindung zu \(toPartner) ist gerade langsam. Du musst nichts tun.") : nil
         }

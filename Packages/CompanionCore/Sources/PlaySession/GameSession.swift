@@ -63,6 +63,8 @@ public final class GameSession: Identifiable {
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public var hintFailed: Bool { coach?.hintFailed ?? false }
 
+    /// Das zweite iPhone ist zu dieser Partie eingeladen, aber noch nie dagewesen.
+    public private(set) var isInviting = false
     /// Verbindung zum anderen Gerät, auch solange beide an diesem spielen.
     private var link: (any RemotePlay)?
     /// Dieselbe, aber nur, wenn dort jemand zieht.
@@ -152,14 +154,18 @@ public final class GameSession: Identifiable {
     /// Beginnt oder setzt fort. Zieht die Engine zuerst, denkt sie sofort los.
     public func start() {
         if let link {
-            link.onSnapshot = { [weak self] in self?.adopt($0) }
-            nearby?.onRelocate = { [weak self] in self?.relocated() }
+            follow(link)
             // Gleich anlegen, damit sich die Partie nach einem Abbruch der App wiederfindet.
             change { _ in }
         }
         attachBoard()
         if phase != .settingUp { advance() }
         link?.connect()
+    }
+
+    private func follow(_ link: any RemotePlay) {
+        link.onSnapshot = { [weak self] in self?.adopt($0) }
+        nearby?.onRelocate = { [weak self] in self?.relocated() }
     }
 
     private func attachBoard() {
@@ -324,8 +330,35 @@ public final class GameSession: Identifiable {
     /// Jeder zieht wieder am eigenen iPhone. Ist das andere nicht da, wartet dieses darauf.
     public func playApart() { nearby?.split() }
 
+    /// Eine Partie, die an diesem iPhone begonnen hat, auf zwei verteilen. `side` bleibt hier. Bis das andere da ist, ändert sich nichts,
+    /// und die Wahl lässt sich wiederholen.
+    public func share(as side: Side, over makeLink: (GameRecord) -> NearbyPlay?) {
+        if isInviting { stopGathering() }
+        var shared = record
+        shared.share(as: side)
+        guard shared.nearby != nil, let play = makeLink(shared) else { return }
+        isInviting = true
+        change { $0.nearby = shared.nearby }
+        link = play
+        follow(play)
+        play.split()
+        play.connect()
+    }
+
+    /// Das Fenster zum Dazuholen ist zu. Kam niemand zu einer eben erst geteilten Partie, bleibt sie, was sie war.
+    public func stopGathering() {
+        guard let nearby, nearby.isGathering else { return }
+        nearby.stopGathering()
+        guard isInviting else { return }
+        isInviting = false
+        nearby.disconnect()
+        link = nil
+        change { $0.nearby = nil }
+    }
+
     private func relocated() {
         guard let nearby else { return }
+        isInviting = false
         helper?.end()
         change { [game = nearby.nearbyGame, ownName = nearby.ownName] in $0.move(to: game, ownName: ownName) }
         isClockHeld = false

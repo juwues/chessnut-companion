@@ -35,7 +35,11 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
     public var serviceName: String { id.uuidString.lowercased() }
 
     /// Auch die Kamera-App versteht sie und öffnet damit diese App.
-    public var url: URL {
+    public var url: URL { url(seeksHost: false) }
+
+    /// `seeksHost`: Eine laufende Partie soll sich wieder auf zwei Geräte verteilen, und der Code steht auf dem, das einst beigetreten ist.
+    /// Wer ihn scannt, nimmt den Platz des einladenden ein.
+    public func url(seeksHost: Bool) -> URL {
         var parts = URLComponents()
         parts.scheme = AppLink.scheme
         parts.host = Self.host
@@ -45,7 +49,12 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
             URLQueryItem(name: "k", value: key.base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")),
             URLQueryItem(name: "f", value: hostSide.rawValue),
         ] + (allowedHelp.map { [URLQueryItem(name: "h", value: $0.rawValue)] } ?? []) + (helpLimit.map { [URLQueryItem(name: "m", value: "\($0)")] } ?? [])
+            + (seeksHost ? [URLQueryItem(name: "p", value: "1")] : [])
         return parts.url!
+    }
+
+    public static func seeksHost(_ url: URL) -> Bool {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "p" } == true
     }
 
     public init(url: URL) throws(Problem) {
