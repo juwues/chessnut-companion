@@ -47,19 +47,24 @@ extension GameSession {
             }
             return GameExit(kind: .draw, title: "Remis anbieten", detail: detail, isEnabled: drawObstacle == nil)
         case .nearby, .online:
-            let isPending = remote?.asked != nil
-            return GameExit(kind: .draw, title: "Remis anbieten", detail: isPending ? "Dein Gegner überlegt noch" : "Dein Gegner kann ablehnen",
-                            isEnabled: remote?.isConnected == true && game.moves.count >= 2 && !isPending)
+            let obstacle: String? = if remote?.isConnected != true { waitForConnection }
+                else if game.moves.count < 2 { "Sobald ihr beide gezogen habt" }
+                else if remote?.asked != nil { "Dein Gegner überlegt noch" }
+                else { nil }
+            return GameExit(kind: .draw, title: "Remis anbieten", detail: obstacle ?? "Dein Gegner kann ablehnen", isEnabled: obstacle == nil)
         }
     }
 
     private var resignation: GameExit {
         // Am zweiten Gerät muss die Aufgabe ankommen, Lichess nimmt sie auch später.
         let isPossible = nearby?.isConnected ?? online?.isSynced ?? true
-        return GameExit(kind: .resign, title: "Aufgeben", detail: isTwoPlayer ? "Einer von euch verliert" : "Dein Gegner gewinnt", isEnabled: isPossible)
+        return GameExit(kind: .resign, title: "Aufgeben", detail: !isPossible ? waitForConnection : isTwoPlayer ? "Einer von euch verliert" : "Dein Gegner gewinnt", isEnabled: isPossible)
     }
 
     private var abort: GameExit {
-        GameExit(kind: .abort, title: "Partie abbrechen", detail: "Sie zählt dann nicht", isEnabled: online?.isConnected == true)
+        let isPossible = online?.isConnected == true
+        return GameExit(kind: .abort, title: "Partie abbrechen", detail: isPossible ? "Sie zählt dann nicht" : waitForConnection, isEnabled: isPossible)
     }
+
+    private var waitForConnection: String { online == nil ? "Sobald ihr wieder verbunden seid" : "Sobald Lichess wieder erreichbar ist" }
 }

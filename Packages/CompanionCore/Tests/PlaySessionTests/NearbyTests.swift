@@ -371,6 +371,8 @@ private struct QueenAnalyzer: PositionAnalyzer {
         await room.play("e2e4 e7e5")
         room.hostLink.isReachable = false
         await eventually("getrennt") { !room.host.play.isConnected && !room.guest.play.isConnected }
+        #expect(room.host.session.exits.map(\.isEnabled) == [true, false, false])
+        #expect(room.host.session.exits.dropFirst().map(\.detail) == ["Sobald ihr wieder verbunden seid", "Sobald ihr wieder verbunden seid"])
         #expect(room.host.move("g1f3") && !room.host.play.isDelivered)
         room.hostLink.isReachable = true
         await room.bothHave("e2e4 e7e5 g1f3")
