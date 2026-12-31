@@ -4,6 +4,7 @@
 # Zugleich der schnellste Rauchtest: Stürzt die App auf einem Bildschirm ab, schlägt das Skript fehl.
 #
 # Neuer Bildschirm oder Zustand? Hier eine Zeile ergänzen: Name | Startargumente (siehe App/Demo/Demo.swift).
+# Stellt sich der Zustand erst nach einer Weile ein, dahinter: | Sekunden bis zum Bild.
 set -euo pipefail
 screens='
 start |
@@ -17,6 +18,12 @@ partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -zeige partie
 partie-brett | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -brettstellung rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R
 brett-aufstellen | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -boardMoves d2d4
 partie-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -zeige partie
+zwei-geraete-verbunden | -geraete verbunden | 3
+zwei-geraete-schwach | -geraete schwach | 8
+zwei-geraete-weg | -geraete weg | 4
+zwei-geraete-verloren | -geraete verloren | 14
+zwei-geraete-gesucht | -geraete gesucht | 5
+zwei-geraete-grosse-schrift | -geraete verloren -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL | 14
 partien | -verlauf -zeige partien
 partien-vom-brett | -speicher -zeige partien
 partien-vom-brett-gross | -speicher -zeige partien -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
@@ -56,12 +63,13 @@ shoot() {
 }
 
 status=0
-while IFS='|' read -r name arguments; do
+while IFS='|' read -r name arguments delay; do
   name=$(echo $name)
   [ -n "$name" ] || continue
   xcrun simctl ui "$device" appearance dark < /dev/null
   # shellcheck disable=SC2086
   pid=$(xcrun simctl launch --terminate-running-process "$device" "$bundle" -demo -wie-system -AppleLanguages "(de)" -AppleLocale de_DE $arguments < /dev/null | awk '{print $NF}')
+  sleep $((delay))
   shoot "$target/$name-dunkel.png"
   xcrun simctl ui "$device" appearance light < /dev/null
   sleep 0.5

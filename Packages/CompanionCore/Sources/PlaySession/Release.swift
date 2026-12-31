@@ -65,6 +65,7 @@ extension Release {
             ],
             others: [
                 "Unter „Beenden“ hebst du eine Partie für später auf, gibst auf oder bietest Remis an, jetzt auch dem Computer.",
+                "An zwei iPhones siehst du jederzeit, ob die Verbindung steht und was du tun kannst, wenn nicht.",
                 "Geht ein Zug nicht, sagt die App, warum.",
                 "Einladungen von Lichess erscheinen oben am Rand, solange die App offen ist.",
             ]

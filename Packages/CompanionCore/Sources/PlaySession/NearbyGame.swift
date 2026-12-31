@@ -108,6 +108,8 @@ enum NearbyMessage: Codable, Equatable {
     /// Die Revanche ist angenommen und bekommt ihre eigene Verbindung.
     case next(NearbyInvitation)
     case ping
+    /// Verlässt die App oder die Partie. Ältere Fassungen überlesen das und bemerken nur, dass die Verbindung endet.
+    case away
 }
 
 struct NearbyState: Codable, Equatable {

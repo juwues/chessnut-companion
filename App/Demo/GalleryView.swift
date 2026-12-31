@@ -90,6 +90,11 @@ struct GalleryView: View {
                         }
                     }
                 }
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach([.good, .weak, .away, .lost] as [NearbyPlay.Contact], id: \.self) { ConnectedLabel($0) }
+                }
+                .font(.footnote)
+                .foregroundStyle(Color.inkMuted)
                 EmptyNotice("Spiel eine Partie, danach sehen wir sie uns gemeinsam an.") { Button("Hauptaktion") {}.buttonStyle(.primary) }
                 NoticeLabel(notice: .liveCoach(true)).frame(maxWidth: .infinity)
                 InvitationLabel(name: "anna_b", title: "anna_b fordert dich heraus", detail: "15 Min. + 10 Sek., ungewertet")
