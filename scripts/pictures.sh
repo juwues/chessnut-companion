@@ -22,9 +22,11 @@ zwei-geraete-verbunden | -geraete verbunden | 3
 zwei-geraete-schwach | -geraete schwach | 8
 zwei-geraete-weg | -geraete weg | 4
 zwei-geraete-verloren | -geraete verloren | 14
-zwei-geraete-gesucht | -geraete gesucht | 2
+zwei-geraete-gesucht | -geraete gesucht | 5
 zwei-geraete-grosse-schrift | -geraete verloren -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL | 14
 partien | -verlauf -zeige partien
+partien-vom-brett | -speicher -zeige partien
+partien-vom-brett-gross | -speicher -zeige partien -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 partiedetails | -verlauf -zeige partiedetails
 analyse | -verlauf -zeige analyse
 besprechung | -verlauf -zeige besprechung

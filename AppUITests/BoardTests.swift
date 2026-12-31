@@ -279,7 +279,8 @@ final class BoardTests: UITestCase {
             button(app, "Mehr").tap()
             XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
             button(app, "Zum Bluetooth-Schachbrett wechseln").tap()
-            XCTAssertTrue(search.waitForExistence(timeout: 4))
+            // Die Suche dauert hier 8 Sekunden, ein Blick des Tests bei GitHub bis zu 3.
+            XCTAssertTrue(search.waitForExistence(timeout: 7))
             guard isCancelled else { break }
             app.navigationBars["Bluetooth-Schachbrett"].buttons["Schließen"].tap()
             XCTAssertTrue(search.waitForNonExistence(timeout: 5))
@@ -443,8 +444,16 @@ final class BoardTests: UITestCase {
     func testLoadGamesFromBoard() throws {
         let app = launch("-speicher")
         let offer = app.buttons["2 Partien vom Brett importieren"]
-        XCTAssertTrue(offer.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Chessnut Simulator"].waitForExistence(timeout: 20))
+        let all = app.buttons["Alle"]
+        reveal(all, in: app)
+        // Mit eigenen Partien führt nur die Partienliste zum Import.
+        XCTAssertFalse(offer.exists)
         shoot("80-start-partien-auf-dem-brett")
+        all.tap()
+        XCTAssertTrue(offer.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("80-partien-auf-dem-brett")
         offer.tap()
         // Zuerst nur die neueste, auf dem Brett bleibt alles liegen.
         let newest = app.buttons["Neueste Partie importieren"]
@@ -464,7 +473,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.staticTexts["2 Partien importiert"].waitForExistence(timeout: 20))
         sleep(1)
         shoot("82-partien-geladen")
-        // Dieselbe Zeile steht verdeckt auch auf der Startseite.
+        // Dieselbe Zeile steht verdeckt auch in der Partienliste.
         let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zu zweit, vom Brett importiert' AND label CONTAINS 'Ergebnis offen'"))
         try XCTUnwrap(rows.allElementsBoundByIndex.first { $0.isHittable }).tap()
         waitForReview(app)
@@ -480,13 +489,8 @@ final class BoardTests: UITestCase {
         sleep(1)
         shoot("84-ergebnis-eingetragen")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
-        XCTAssertFalse(offer.exists)
-        sleep(1)
-        shoot("85-start-nach-dem-laden")
-        app.swipeUp()
-        app.buttons["Alle"].tap()
         XCTAssertTrue(app.buttons["Importieren"].waitForExistence(timeout: 5))
+        XCTAssertFalse(offer.exists)
         sleep(1)
         shoot("86-partieliste")
         let load = app.buttons["Importieren"].frame
@@ -495,6 +499,22 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Keine neue Partie auf dem Brett"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("87-keine-neue-partie")
+    }
+
+    /// Ohne eigene Partien gibt es auf der Startseite keinen Weg zur Partienliste, dann steht der Import dort.
+    func testStoredGamesBeforeTheFirstGame() throws {
+        let app = launch("-speicher", "-einfuehrung")
+        let skip = app.buttons["Intro überspringen"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 20))
+        skip.tap()
+        let offer = app.buttons["2 Partien vom Brett importieren"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 20))
+        XCTAssertGreaterThan(offer.frame.minY, app.buttons["Online"].frame.maxY)
+        sleep(1)
+        shoot("88-start-ohne-partien")
+        reveal(offer, in: app)
+        offer.tap()
+        XCTAssertTrue(app.buttons["Neueste Partie importieren"].waitForExistence(timeout: 5))
     }
 
     /// Ohne verbundenes Brett, hell und mit sehr großer Schrift.
