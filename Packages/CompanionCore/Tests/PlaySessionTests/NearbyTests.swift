@@ -674,6 +674,25 @@ private struct QueenAnalyzer: PositionAnalyzer {
         #expect(!room.guest.play.isGathering && room.guest.session.phase == .playerToMove && room.host.session.phase == .opponentThinking)
     }
 
+    /// Weiß das andere Gerät nicht, dass sein letzter Zug ankam, gleichen beide erst ab. Der Wunsch bleibt dabei bestehen.
+    @Test(arguments: [true, false]) func splittingSurvivesTheMerge(hostGathers: Bool) async throws {
+        let room = try await Room()
+        await room.play("e2e4")
+        room.hostLink.losesMessages = true
+        room.guest.move("e7e5")
+        await eventually("angekommen") { room.host.moves.count == 2 }
+        room.guest.session.pause()
+        await eventually("weg") { !room.host.play.isConnected }
+        room.host.session.playHere()
+        if hostGathers { room.host.session.playApart() } else { room.guest.session.playHere(); room.guest.session.playApart() }
+        room.guest.session.start()
+        await eventually("getrennt") { places(room) == [.apart, .apart] && room.host.play.isConnected }
+        #expect(!room.host.play.isGathering && !room.guest.play.isGathering)
+        await room.bothHave("e2e4 e7e5")
+        #expect(room.host.move("g1f3"))
+        await room.bothHave("e2e4 e7e5 g1f3")
+    }
+
     /// Der eigene Zug, der noch unterwegs war, geht beim Umzug nicht verloren.
     @Test func moveOnItsWaySurvivesTheMove() async throws {
         let room = try await Room()

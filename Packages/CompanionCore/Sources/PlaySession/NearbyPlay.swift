@@ -272,7 +272,10 @@ public final class NearbyPlay: RemotePlay {
         // Was bis jetzt wartete, geht erst jetzt los.
         undeliveredSince = isDelivered ? nil : clock()
         if seat != other, let claim, let otherClaim {
+            // Wer auf den anderen wartet, tut das auch nach dem Abgleich.
+            let wasGathering = isGathering
             merge(claim, otherClaim)
+            isGathering = wasGathering && place != .apart
         } else if !isJoining, seat.moves > other.moves || seat.moves == other.moves && leads {
             if !isGathering { sendState() }
         } else {
