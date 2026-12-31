@@ -1,3 +1,4 @@
+import PlaySession
 import SwiftUI
 
 /// Lizenzen mit vollem Wortlaut. GPL, AGPL und MIT verlangen, dass er der App beiliegt, ein Link genügt nicht.
@@ -97,6 +98,7 @@ private struct LicenseTextView: View {
     }
 }
 
-private extension Bundle {
-    func text(_ key: String) -> String? { (object(forInfoDictionaryKey: key) as? String).flatMap { $0.isEmpty ? nil : $0 } }
+extension Bundle {
+    fileprivate func text(_ key: String) -> String? { (object(forInfoDictionaryKey: key) as? String).flatMap { $0.isEmpty ? nil : $0 } }
+    var version: AppVersion? { text("CFBundleShortVersionString").flatMap(AppVersion.init) }
 }

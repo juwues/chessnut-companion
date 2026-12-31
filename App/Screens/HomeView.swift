@@ -6,6 +6,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @State private var notice: Notice?
 
     var body: some View {
         ScrollView {
@@ -32,6 +33,7 @@ struct HomeView: View {
                         Button("Einladung von \(waiting.name) ansehen") { model.showInvitations() }.buttonStyle(.quiet)
                     }
                 }
+                if let news = model.news { NewsRow(release: news, notice: $notice) }
                 if !model.games.isEmpty {
                     recentGames
                 } else {
@@ -48,6 +50,7 @@ struct HomeView: View {
             .animation(.page, value: model.hub.newGames > 0)
             .animation(.page, value: model.lobby?.waiting?.id)
         }
+        .notice($notice)
         .deletionNotice()
         .screen()
         .navigationBarTitleDisplayMode(.inline)

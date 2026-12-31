@@ -42,7 +42,7 @@ enum GameKind: Hashable { case computer, twoPlayer, online }
 
 enum Route: Hashable {
     case newGame(GameKind)
-    case game, games, settings, profile, boardSettings, opponentSettings, coachSettings, boardStyle
+    case game, games, settings, news, profile, boardSettings, opponentSettings, coachSettings, boardStyle
     /// `closes`: direkt vom Ende der Partie aus geöffnet. Darunter liegt die Startseite, nicht die Partie.
     case review(UUID, closes: Bool = false)
     case analysis(UUID), guidedReview(UUID)
@@ -51,7 +51,7 @@ enum Route: Hashable {
     var reviewedGame: UUID? {
         switch self {
         case .review(let id, _), .analysis(let id), .guidedReview(let id): id
-        case .newGame, .game, .games, .settings, .profile, .boardSettings, .opponentSettings, .coachSettings, .boardStyle: nil
+        case .newGame, .game, .games, .settings, .news, .profile, .boardSettings, .opponentSettings, .coachSettings, .boardStyle: nil
         }
     }
 }
@@ -79,6 +79,7 @@ struct RootView: View {
                             if let session = model.session { GameView(session: session) }
                         case .games: GamesView()
                         case .settings: SettingsView()
+                        case .news: NewsView()
                         case .profile: ProfileView()
                         case .boardSettings: BoardSettingsView()
                         case .opponentSettings: OpponentSettingsView()
