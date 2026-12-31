@@ -3,7 +3,7 @@ import XCTest
 /// Nur für Filme. Läuft einzeln und mit laufender Aufnahme.
 @MainActor
 final class MotionTests: UITestCase {
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Seitenwechsel mit Knöpfen in der Kopfleiste, dann der Rundgang mit dem Coach.
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Seitenwechsel mit Knöpfen in der Kopfleiste, dann der Rundgang mit dem Coach.
     func testMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")
         openReview(app)
@@ -52,7 +52,7 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Jess groß und klein, jede Miene, beim Überlegen auch die Blicke, zuletzt ein Wechsel mitten im anderen.
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Jess groß und klein, jede Miene, beim Überlegen auch die Blicke, zuletzt ein Wechsel mitten im anderen.
     func testCoachMotion() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-galerie", "-hell", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
@@ -67,7 +67,7 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Auf der eigenen Seite regt sich Jess erst von selbst, dann kommt jede Überraschung einmal.
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Auf der eigenen Seite regt sich Jess erst von selbst, dann kommt jede Überraschung einmal.
     func testLivelyJess() throws {
         let app = launch("-hell")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
@@ -85,7 +85,7 @@ final class MotionTests: UITestCase {
         sleep(7)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Partie starten, der Coach meldet sich, erklärt und schließt, sagt etwas zum neuen Zug, Brett hin und zurück drehen, aufgeben, Revanche.
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Partie starten, der Coach meldet sich, erklärt und schließt, sagt etwas zum neuen Zug, Brett hin und zurück drehen, aufgeben, Revanche.
     func testGameMotion() throws {
         let app = launch("-partie", "e2e4,d7d5")
         button(app, "Weiterspielen").tap()
@@ -134,7 +134,7 @@ final class MotionTests: UITestCase {
         sleep(3)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt. Danach flach und in 3D, drehen, trennen.
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt. Danach flach und in 3D, drehen, trennen.
     func testBoardMotion() throws {
         var app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
         XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
@@ -167,7 +167,7 @@ final class MotionTests: UITestCase {
         sleep(3)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: Aufgabe öffnen, Fehlversuch, Hinweis, lösen, nächste Aufgabe, Lösung zeigen lassen.
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Aufgabe öffnen, Fehlversuch, Hinweis, lösen, nächste Aufgabe, Lösung zeigen lassen.
     func testExerciseMotion() throws {
         let app = launch("-falle")
         openReview(app)
@@ -198,7 +198,7 @@ final class MotionTests: UITestCase {
         sleep(3)
     }
 
-    /// Nur zum Filmen, siehe „Bewegungen aufnehmen“ in ci.yml: die ganze Einführung im Lesetempo.
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: die ganze Einführung im Lesetempo.
     func testIntroMotion() throws {
         let app = launch("-einfuehrung", "-getrennt")
         XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
