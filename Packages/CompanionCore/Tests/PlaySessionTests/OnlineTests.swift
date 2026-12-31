@@ -98,6 +98,7 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         _ = table.play("e2e4")
         await eventually("zwei Versuche") { table.server.count("POST /api/board/game/g1/move/e2e4") >= 2 }
         #expect(table.session.online?.isConnected == false && table.moves == ["e2e4"])
+        #expect(table.session.exits.dropFirst().map(\.detail) == ["Sobald Lichess wieder erreichbar ist", "Sobald Lichess wieder erreichbar ist"])
         table.server.setOffline(false)
         await eventually("wieder verbunden") { table.session.online?.isConnected == true }
         #expect(table.moves == ["e2e4"])
@@ -198,11 +199,23 @@ private final class Helper: MoveProvider, PositionAnalyzer {
         table.session.onAbort = { isGone = true }
         await table.reach(.playerToMove)
         #expect(table.session.canAbort)
+        #expect(table.session.exits.map(\.title) == ["Später weiterspielen", "Remis anbieten", "Partie abbrechen"])
+        #expect(table.session.exits.map(\.isEnabled) == [true, false, true])
+        #expect(table.session.exits[1].detail == "Sobald ihr beide gezogen habt")
         table.session.online?.abort()
         await eventually("gesendet") { table.server.requests.contains("POST /api/board/game/g1/abort") }
         table.push(FakeLichess.state("", status: "aborted"))
         await table.reach(.aborted)
         #expect(isGone && !table.session.canAbort)
+    }
+
+    /// Wer online weggeht, muss wissen, dass seine Zeit weiterläuft.
+    @Test func leavingKeepsTheClockRunning() async throws {
+        let table = try Table(greeting: FakeLichess.full("e2e4 e7e5"))
+        await table.reach(.playerToMove)
+        #expect(table.session.exits.map(\.title) == ["Später weiterspielen", "Remis anbieten", "Aufgeben"])
+        #expect(table.session.exits.first?.detail == "Deine Uhr läuft bei Lichess weiter")
+        #expect(table.session.exits.map(\.isEnabled) == [true, true, true])
     }
 
     @Test func takebackShortensTheGame() async throws {

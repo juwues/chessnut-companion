@@ -135,16 +135,15 @@ final class BoardTests: UITestCase {
         button(app, "Weiterspielen").tap()
         waitForStatus(app, "Brett aufstellen", timeout: 5)
         waitForStatus(app, "Dein Zug")
-        let readAloud = app.buttons["Ansagen"]
-        XCTAssertEqual(readAloud.value as? String, "Nichts")
-        readAloud.tap()
+        button(app, "Mehr").tap()
+        button(app, "Ansagen").tap()
         XCTAssertTrue(app.buttons["Nur Züge"].waitForExistence(timeout: 5))
         for choice in ["Nichts", "Nur Jess", "Züge und Jess"] { XCTAssertTrue(app.buttons[choice].exists, choice) }
         sleep(1)
         shoot("115-am-brett-ansagen")
         app.buttons["Nur Jess"].tap()
         XCTAssertTrue(app.buttons["Nur Jess"].waitForNonExistence(timeout: 5))
-        XCTAssertEqual(readAloud.value as? String, "Nur Jess")
+        XCTAssertTrue(app.staticTexts["Ansagen: nur Jess"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("111-am-brett-dein-zug")
         button(app, "Tipp").tap()
@@ -366,7 +365,7 @@ final class BoardTests: UITestCase {
         shoot("155-am-brett-flach")
 
         // Beim nächsten Mal ist die Ansicht noch dieselbe.
-        app.navigationBars.buttons.firstMatch.tap()
+        interruptGame(app)
         XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
         button(app, "Weiterspielen").tap()
         XCTAssertTrue(corner.waitForExistence(timeout: 5))

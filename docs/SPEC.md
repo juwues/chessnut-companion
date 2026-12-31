@@ -138,7 +138,7 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 ## 7. Spielablauf (PlaySession)
 
 **P1** Partie läuft auf dem Brett und auf dem Bildschirm gleichberechtigt; ohne Brett ist alles spielbar.
-**P2** Zurücknehmen nimmt den eigenen und den Gegnerzug zurück, zu zweit einen Halbzug. Aufgeben mit Rückfrage, zu zweit für jede Seite, dazu Remis durch Vereinbarung. Nach dem Ende: Ergebnis, Auswertung, Revanche.
+**P2** Zurücknehmen nimmt den eigenen und den Gegnerzug zurück, zu zweit einen Halbzug. Aufgeben mit Rückfrage, zu zweit für jede Seite, dazu Remis durch Vereinbarung. Alle Wege aus der Partie samt dem, was dabei aus ihr wird, nennt `GameSession.exits`. Dem Computer lässt sich nach zehn Zügen Remis anbieten, wenn man am Zug ist. Er nimmt an, solange seine Gewinnwahrscheinlichkeit (A1) höchstens 55 % beträgt; lehnt er ab, gilt das bis zum nächsten Zug (`offerDraw`). Nach dem Ende: Ergebnis, Auswertung, Revanche.
 **P3** Eine unterbrochene Partie übersteht den App-Neustart und eine neue Partie. Wurde seither keine andere gespielt, ist „Weiterspielen“ die Hauptaktion. Ältere unterbrochene Partien stehen gekennzeichnet in der Partieliste und lassen sich über ihre Partiedetails fortsetzen. Ist ein Brett verbunden, geht es erst weiter, wenn die Stellung darauf steht oder das Brett getrennt ist (P12).
 **P12 Partien verwalten** (`GameLibrary`): Nur sie ändert, speichert und löscht Partien. Partie, Auswertung und Upload melden mit `GameChange`, was sich ändert, nie einen ganzen Stand. Was sich nicht speichern lässt, bleibt vorgemerkt, der Nutzer erfährt es einmal.
 **P4** Gegen lokale Engines und zu zweit am selben Brett ist Hilfe erlaubt, an zwei iPhones für den, den der Einladende bestimmt (P18), in Online-Partien nicht (L7).

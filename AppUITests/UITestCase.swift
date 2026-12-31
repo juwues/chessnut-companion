@@ -95,6 +95,27 @@ class UITestCase: XCTestCase {
         }
     }
 
+    /// Alle Wege aus der Partie. Vor dem ersten Zug gibt es das Menü nicht, dort führt der gewöhnliche Knopf zurück.
+    func openExits(_ app: XCUIApplication) {
+        let menu = app.navigationBars.buttons["Beenden"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        XCTAssertTrue(button(app, "Später weiterspielen").waitForExistence(timeout: 5))
+    }
+
+    /// Die Partie bleibt gespeichert.
+    func interruptGame(_ app: XCUIApplication) {
+        openExits(app)
+        button(app, "Später weiterspielen").tap()
+    }
+
+    func resign(_ app: XCUIApplication, _ answer: String = "Aufgeben") {
+        openExits(app)
+        button(app, "Aufgeben").tap()
+        XCTAssertTrue(app.alerts.buttons[answer].waitForExistence(timeout: 5))
+        app.alerts.buttons[answer].tap()
+    }
+
     func openOnline(_ app: XCUIApplication) {
         let online = app.buttons["Online"]
         XCTAssertTrue(online.waitForExistence(timeout: 20))

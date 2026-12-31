@@ -234,28 +234,6 @@ extension ToolButton {
     }
 }
 
-/// Werkzeug, das eine Auswahl öffnet. Das Symbol zeigt, ob etwas gewählt ist.
-struct ToolMenu<Value: Hashable>: View {
-    var title: String
-    var symbol: String
-    var options: [Value]
-    @Binding var selection: Value
-    var optionTitle: (Value) -> String
-
-    var body: some View {
-        Menu {
-            Picker(title, selection: $selection) {
-                ForEach(options, id: \.self) { Text(optionTitle($0)).tag($0) }
-            }
-            .pickerStyle(.inline)
-        } label: { ToolLabel(title: title, icon: Image(systemName: symbol)) }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel(title)
-            .accessibilityValue(optionTitle(selection))
-            .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-    }
-}
-
 private struct ToolLabel: View {
     var title: String
     var icon: Image

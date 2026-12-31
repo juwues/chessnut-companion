@@ -450,6 +450,9 @@ final class GameCoach {
         }
     }
 
+    /// Aus Sicht der Seite am Zug.
+    func score(of game: ChessGame) async -> Score? { await evaluation(of: game)?.best?.score }
+
     /// Jede Stellung wird höchstens einmal geprüft: für den Tipp, für den Live-Coach und nach dem Zurücknehmen.
     private func evaluation(of game: ChessGame) async -> PositionEvaluation? {
         let position = EnginePosition(game)
