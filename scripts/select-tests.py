@@ -16,7 +16,8 @@ SMOKE = ["BoardTests/testPlayOnBoard", "PlayTests/testPlayMaiaOnScreen"]
 ENGINES = ("Packages/EngineAdapters/", "Packages/CompanionCore/Package.", "Packages/CompanionCore/Sources/EngineKit/",
            "Packages/CompanionCore/Sources/ChessDomain/", "scripts/fetch-engines.sh")
 # Kommt nicht in die App.
-OUTSIDE = re.compile(r"\.md$|^LICENSE$|^\.gitignore$|^\.claude/|^Packages/[^/]+/Tests/|^scripts/.*\.(py|tsv)$")
+OUTSIDE = re.compile(r"\.md$|^LICENSE$|^\.gitignore$|^\.claude/|^Packages/[^/]+/Tests/|^scripts/.*\.(py|tsv)$"
+                     r"|^scripts/testflight\.sh$|^\.github/workflows/(?!ci\.yml$)")
 
 
 def functions(source):
