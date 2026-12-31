@@ -59,7 +59,7 @@ extension Release {
                 Highlight(feature: .film, title: "Deine Partie als Film",
                           text: "Jede beendete Partie wird zum kurzen Video im Zeitraffer. Du findest es am Ende der Partie und oben in den Partiedetails."),
                 Highlight(feature: .boardIn3D, title: "Das Brett steht in 3D",
-                          text: "In Partien am Bluetooth-Schachbrett sieht es aus wie auf dem Tisch. Unter „Mehr“ zeigst du es wieder flach."),
+                          text: "Spielst du am echten Brett, siehst du es in der App wie auf dem Tisch. Unter „Mehr“ zeigst du es wieder flach."),
                 Highlight(feature: .announcements, title: "Züge ansagen lassen",
                           text: "Hör die Züge deines Gegners und die Hinweise von Jess, ohne aufs Gerät zu schauen."),
             ],

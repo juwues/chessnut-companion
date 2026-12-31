@@ -20,7 +20,7 @@ struct NewsView: View {
     @ViewBuilder private func rows(_ release: Release, isLatest: Bool) -> some View {
         if isLatest, let main = release.highlights.first { MainNews(highlight: main) }
         ForEach(isLatest ? Array(release.highlights.dropFirst()) : release.highlights, id: \.self) { highlight in
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
                 FeatureRow(highlight.title, highlight.text) { highlight.feature.mark }
                 // Unter dem Text der Zeile.
                 NewsAction(feature: highlight.feature).padding(.leading, typeSize.isAccessibilitySize ? 0 : 56)
@@ -41,15 +41,16 @@ struct NewsView: View {
 /// Die wichtigste Neuerung mit Bild.
 private struct MainNews: View {
     var highlight: Release.Highlight
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            highlight.feature.picture
-                .frame(height: 208)
-                .frame(maxWidth: .infinity)
-                .background { PictureGround() }
-                .clipped()
-                .accessibilityHidden(true)
+            if highlight.feature == .film, let game = model.latestFilm {
+                // Das Dreieck lädt zum Antippen ein, dann muss es auch etwas tun. Für VoiceOver genügt der Knopf darunter.
+                Button { model.path.append(.review(game.id)) } label: { picture.overlay { PlayMark() } }.buttonStyle(PressStyle()).accessibilityHidden(true)
+            } else {
+                picture.accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(highlight.title).font(.headline)
                 Text(highlight.text).font(.subheadline).foregroundStyle(Color.inkMuted)
@@ -60,6 +61,27 @@ private struct MainNews: View {
         }
         .listRowInsets(EdgeInsets())
     }
+
+    private var picture: some View {
+        highlight.feature.picture
+            .frame(height: 208)
+            .frame(maxWidth: .infinity)
+            .background { PictureGround() }
+            .clipped()
+            .contentShape(Rectangle())
+    }
+}
+
+/// Wie auf dem Film selbst, damit man das Brett dahinter nicht für ein gewöhnliches hält.
+private struct PlayMark: View {
+    var body: some View {
+        Image(systemName: "play.fill").font(.title2).foregroundStyle(.white).padding(16).background(.black.opacity(0.45), in: .circle)
+    }
+}
+
+extension AppModel {
+    /// Neueste Partie, aus der es einen Film gibt.
+    fileprivate var latestFilm: GameRecord? { games.first { $0.isFinished && !$0.moves.isEmpty } }
 }
 
 /// Führt direkt zur Neuerung, wo es einen Ort dafür gibt.
@@ -71,7 +93,7 @@ private struct NewsAction: View {
         Group {
             switch feature {
             case .film:
-                if let game = model.games.first(where: { $0.isFinished && !$0.moves.isEmpty }) {
+                if let game = model.latestFilm {
                     Button("Letzte Partie ansehen") { model.path.append(.review(game.id)) }
                 }
             case .announcements:
