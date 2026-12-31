@@ -23,7 +23,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Art und Herkunft einer Partie | `GameMark` |
 | Zug | `MoveLabel` (beim Schlagen liegt die schlagende Figur vorn, die geschlagene versetzt dahinter), im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
 | Figuren außerhalb des Bretts, etwa die geschlagenen | immer auf einem Brettfeld, sonst sind schwarze im Dunkeln nicht zu sehen: `PieceTile`, mehrere zusammen auf `.boardSquare()` |
-| Brett verbinden | `ConnectBoardButton`, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
+| Brett verbinden | `ConnectBoardButton`, überall die kleine Pill „Verbinden“ mit dem Bluetooth-Zeichen, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
 | Bluetooth-Schachbrett ist gerade verbunden | `ConnectedLabel`, im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |
 | Flaches Schachbrett, immer im Rahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()`, nur die Felder `BoardSurface`. Das Aussehen (`boardStyle`) kommt von der Wurzel, nie vom einzelnen Bildschirm |
 | Brett als Gegenstand auf dem Tisch, zum Ansehen | `TableBoard`, je Brettdesign ein Bild aus `scripts/table-board.py` |
@@ -79,7 +79,7 @@ Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern d
 
 - Jess ist der Coach. Vorgestellt wird Jess auf der Seite der Einführung oder, wer sie überspringt, einmal beim ersten Gespräch („Hi, ich bin Jess, dein Coach“, `AppSettings.knowsJess`). Danach heißt es nur „Jess“, ohne „er“ oder „sie“: Satz umstellen oder den Namen wiederholen. „Live-Coach“ heißt allein die Funktion, „Coach Jess“ die Seite in den Einstellungen. Nur dort begrüßt Jess dich jedes Mal. Wo Jess noch nicht vorgestellt ist, heißt es „dein Coach“.
 - Feste Wörter: importieren, ansagen, besprechen, übergeben, Schachuhr, Mitspielende, Gerät (nicht „iPhone“).
-- Das Schachbrett auf dem Tisch heißt beim ersten Mal „Bluetooth-Schachbrett“ (Bluetooth sagt auch Einsteigern, dass die App damit sprechen kann). Steht es schon im Titel oder in der Überschrift darüber, genügt „Brett“, auch auf Knöpfen („Brett verbinden“).
+- Das Schachbrett auf dem Tisch heißt beim ersten Mal „Bluetooth-Schachbrett“ (Bluetooth sagt auch Einsteigern, dass die App damit sprechen kann). Steht es schon im Titel oder in der Überschrift darüber, genügt „Brett“, auch auf Knöpfen („Brett trennen“). Auf dem Knopf zum Verbinden sagt es das Bluetooth-Zeichen, VoiceOver nennt den vollen Namen.
 - In 3D steht das Brett, wo man es ansieht: auf der Startseite und während man am echten spielt. Flach liegt es, wo man auf dem Bildschirm zieht oder Züge nachliest. Als Symbol liegt das Bluetooth-Schachbrett schräg und zeigt seine Dicke, das auf dem Bildschirm sieht man von oben.
 - Eine Erklärung steht als Untertitel bei dem, was sie erklärt: ein Satz, was es ist, mit dem wichtigsten Nutzen. Begriffe, die es nur hier gibt (Live-Coach), haben sie immer dabei. Nur Zustimmung und Kosten dürfen länger sein.
 - Was sich in jeder Zeile einer Liste wiederholt, wie Art oder Herkunft, zeigt ein Zeichen vorn. Worte bleiben für das, was eine Zeile von der nächsten unterscheidet.
@@ -174,7 +174,7 @@ Der Computer ist immer als Computer zu erkennen, am Wort oder in der Partienlist
 
 ### Start
 
-Oben links das Profil, ein Personen-Symbol mit Namen, gegenüber die Einstellungen, beide im selben Stil. Ohne eigenen Namen steht dort der von Lichess oder Chess.com, sonst nur das Symbol. Darunter Brettstatus (ohne Brett nur „Bluetooth-Schachbrett verbinden“, verbunden Name und Akku, antippen zeigt „Brett trennen“), Brettbild passend zur Hauptaktion (bei „Weiterspielen“ die letzte Stellung dieser Partie, sonst die Grundstellung; mit verbundenem Brett die Figuren, die gerade darauf stehen), immer in 3D, Hauptaktion „Neue Partie“ gegen den Computer, darunter als Nebenaktionen „Zu zweit“ und „Online“. Ist eine Partie unterbrochen, heißt die Hauptaktion „Weiterspielen“, und alle drei Wege stehen klein darunter. Dann letzte Partien.
+Oben links das Profil, ein Personen-Symbol mit Namen, gegenüber die Einstellungen, beide im selben Stil. Ohne eigenen Namen steht dort der von Lichess oder Chess.com, sonst nur das Symbol. Darunter das Brettbild passend zur Hauptaktion (bei „Weiterspielen“ die letzte Stellung dieser Partie, sonst die Grundstellung; mit verbundenem Brett die Figuren, die gerade darauf stehen), immer in 3D. Nah darunter, weil es dazugehört, der Brettstatus: ohne Brett nur „Verbinden“ mit dem Bluetooth-Zeichen, verbunden Name und Akku, antippen zeigt „Brett trennen“. Dann die Hauptaktion „Neue Partie“ gegen den Computer, darunter als Nebenaktionen „Zu zweit“ und „Online“. Ist eine Partie unterbrochen, heißt die Hauptaktion „Weiterspielen“, und alle drei Wege stehen klein darunter. Dann letzte Partien.
 
 Ist eine Einladung von Lichess noch offen und ihr Banner schon fort, steht unter den drei Wegen leise „Einladung von anna_b ansehen“.
 
@@ -260,7 +260,7 @@ Ein Fenster für alle Stellen, an denen man das Brett verbindet. Oben das Brett 
 
 ### Partien vom Brett
 
-Fenster mit einem Satz zur Lage und einer Hauptaktion. Importiert wird die neueste Partie, auf dem Brett bleibt sie liegen. Liegen dort mehrere, gibt es den Schalter „Ältere Partien importieren“ (immer erst aus) mit dem Hinweis, dass die jüngeren dafür vom Brett gelöscht werden. Während der Übertragung bleibt es offen. Importierte Partien führen direkt zur Auswertung. Auf der Startseite steht der Weg dorthin nur, wenn etwas Neues auf dem Brett liegt, unter „Partien“ immer.
+Fenster mit einem Satz zur Lage und einer Hauptaktion. Importiert wird die neueste Partie, auf dem Brett bleibt sie liegen. Liegen dort mehrere, gibt es den Schalter „Ältere Partien importieren“ (immer erst aus) mit dem Hinweis, dass die jüngeren dafür vom Brett gelöscht werden. Während der Übertragung bleibt es offen. Importierte Partien führen direkt zur Auswertung. Der Weg dorthin steht unter „Partien“, im Menü „Importieren“ immer und als Zeile über der Liste, wenn etwas Neues auf dem Brett liegt. Auf der Startseite steht er nur, solange es dort noch keine Partien und damit keinen Weg zur Liste gibt, ebenso der Import von Lichess und Chess.com.
 
 ### Partien von Lichess und Chess.com
 

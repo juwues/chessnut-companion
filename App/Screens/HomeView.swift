@@ -10,12 +10,9 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                VStack(spacing: 16) {
+                VStack(spacing: 8) {
                     HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
-                    VStack(spacing: 8) {
-                        BoardStatusRow(alignment: .center, connectTitle: "Bluetooth-Schachbrett verbinden")
-                        StoredGamesButton()
-                    }
+                    BoardStatusRow(alignment: .center)
                 }
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
@@ -36,8 +33,11 @@ struct HomeView: View {
                     recentGames
                 } else {
                     // Sonst führt der Weg dorthin über die Partieliste, die es hier noch nicht gibt.
-                    ForEach(ChessPlatform.allCases.filter { model.accountName($0) != nil }) { platform in
-                        Button("Partien von \(platform.title) importieren") { model.showGames(from: platform) }.buttonStyle(.quiet)
+                    VStack(spacing: 8) {
+                        StoredGamesButton().buttonStyle(.quiet)
+                        ForEach(ChessPlatform.allCases.filter { model.accountName($0) != nil }) { platform in
+                            Button("Partien von \(platform.title) importieren") { model.showGames(from: platform) }.buttonStyle(.quiet)
+                        }
                     }
                 }
             }
@@ -94,7 +94,13 @@ private struct HomeBoard: View {
 
     var body: some View {
         let placement = (try? game?.game().placement) ?? .start
-        TableBoard(placement: live ?? placement, bottom: game?.playerSide ?? .white, lastMove: live == nil ? game?.moves.last : nil)
+        // Ohne den leeren Streifen unter dem Brett, damit nah darunter steht, was zu ihm gehört.
+        Color.clear
+            .aspectRatio(CGSize(width: TableBoard.extent.width, height: TableBoard.extent.height - TableBoard.spareBelow), contentMode: .fit)
+            .overlay(alignment: .top) {
+                TableBoard(placement: live ?? placement, bottom: game?.playerSide ?? .white, lastMove: live == nil ? game?.moves.last : nil)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             .containerRelativeFrame(.horizontal) { width, _ in min(width * TableBoard.share, 500) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
@@ -150,8 +156,6 @@ extension GameKind {
 struct BoardStatusRow: View {
     /// Mittig unter dem Brett, linksbündig in einer Liste.
     var alignment = Alignment.leading
-    /// Der volle Name nur, wo nicht schon eine Überschrift sagt, welches Brett gemeint ist.
-    var connectTitle = "Brett verbinden"
     /// Aus, wo „Trennen“ schon als eigener Knopf danebensteht.
     var hasMenu = true
 
@@ -175,7 +179,7 @@ struct BoardStatusRow: View {
                 .multilineTextAlignment(alignment == .center ? .center : .leading)
                 .transition(.swap)
             } else {
-                ConnectBoardButton(title: connectTitle).buttonStyle(.compact).transition(.swap)
+                ConnectBoardButton().buttonStyle(.compact).transition(.swap)
             }
         }
         // So hoch wie der Knopf, damit beim Trennen nichts verrutscht.

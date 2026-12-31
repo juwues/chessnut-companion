@@ -40,6 +40,14 @@ struct GamesView: View {
                     .foregroundStyle(Color.inkMuted)
                     .listRowBackground(Color.surface)
             }
+            if model.hub.newGames > 0 {
+                Section {
+                    StoredGamesRow()
+                        // Bündig mit den Partien darunter.
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowBackground(Color.surface)
+                }
+            }
             ForEach(months, id: \.title) { month in
                 Section {
                     ForEach(month.records) { record in
@@ -57,6 +65,7 @@ struct GamesView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .animation(.page, value: model.hub.newGames > 0)
     }
 
     private var unreadable: String? {

@@ -32,15 +32,30 @@ private struct BoardSearchWindow: ViewModifier {
     }
 }
 
-/// Nennt bewusst kein Modell: Welches Brett es ist, zeigt sich erst beim Verbinden.
+/// Klein, aber überall gleich zu finden: Das Bluetooth-Zeichen sagt, dass es um ein Gerät geht, alles Weitere das Fenster dahinter.
 struct ConnectBoardButton: View {
-    var title: String
-
     @Environment(\.isSearchingBoard) private var isSearching
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 20
 
     var body: some View {
-        Button(title) { isSearching.wrappedValue = true }
+        Button { isSearching.wrappedValue = true } label: {
+            HStack(spacing: 6) {
+                Image(.bluetoothSign).resizable()
+                    .foregroundStyle(Color.bluetooth)
+                    // Die Rune ist ausgespart. Ohne hellen Grund wäre sie im Dunkeln schwarz.
+                    .background { Ellipse().fill(.white).frame(width: size * 0.66, height: size * 0.9) }
+                    .frame(width: size, height: size)
+                Text("Verbinden")
+            }
+        }
+        .accessibilityLabel("Bluetooth-Schachbrett verbinden")
+        .accessibilityInputLabels(["Verbinden", "Bluetooth-Schachbrett verbinden"])
     }
+}
+
+extension Color {
+    /// Das eigene Blau des Bluetooth-Zeichens, hell und dunkel gleich.
+    fileprivate static let bluetooth = Color(red: 0, green: 0x82 / 255, blue: 0xFC / 255)
 }
 
 /// Der Status des verbundenen Bretts ist zugleich der Weg, es zu trennen. Antippen öffnet erst das Menü,
@@ -279,7 +294,6 @@ private struct SearchPicture: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let sign = Color(red: 0, green: 0x82 / 255, blue: 0xFC / 255)
     private static let signOff = Color(red: 0x7A / 255, green: 0x76 / 255, blue: 0x6E / 255)
     private static let signGround = Color(red: 0xE1 / 255, green: 0xDE / 255, blue: 0xD7 / 255)
 
@@ -317,7 +331,7 @@ private struct SearchPicture: View {
                     // Das Zeichen, das jeder aus den Einstellungen kennt, in seinem eigenen Blau. Der helle Kreis ist deshalb auch im Dunkeln hell.
                     Image(.bluetoothSign).resizable()
                         .frame(width: 27, height: 27)
-                        .foregroundStyle(isDimmed ? Self.signOff : Self.sign)
+                        .foregroundStyle(isDimmed ? Self.signOff : .bluetooth)
                         .frame(width: 42, height: 42)
                         .background(Self.signGround, in: .circle)
                         .background(Color.ground, in: Circle().inset(by: -4))

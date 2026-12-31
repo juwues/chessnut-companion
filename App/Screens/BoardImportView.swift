@@ -182,12 +182,28 @@ private extension BoardImport.Problem {
 
 /// Führt zum Import und erscheint nur, wenn auf dem Brett etwas Neues liegt.
 struct StoredGamesButton: View {
+    /// Kurz, wo daneben schon steht, worum es geht.
+    var title: String?
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let count = model.hub.newGames
         if count > 0 {
-            Button(count == 1 ? "Eine Partie vom Brett importieren" : "\(count) Partien vom Brett importieren") { model.showImport() }.buttonStyle(.compact)
+            let full = count == 1 ? "Eine Partie vom Brett importieren" : "\(count) Partien vom Brett importieren"
+            Button(title ?? full) { model.showImport() }.accessibilityLabel(full)
+        }
+    }
+}
+
+/// Dasselbe als Zeile über der Partienliste.
+struct StoredGamesRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let count = model.hub.newGames
+        SettingsEntry(title: count == 1 ? "Eine neue Partie auf dem Brett" : "\(count) neue Partien auf dem Brett", icon: Image(.physicalBoard)) {
+            StoredGamesButton(title: "Importieren")
         }
     }
 }

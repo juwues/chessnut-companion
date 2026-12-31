@@ -13,7 +13,7 @@ final class SettingsTests: UITestCase {
         XCTAssertEqual(app.switches["Klänge"].value as? String, "1")
         shoot("11-einstellungen")
         openSettingsPage(app, "Bluetooth-Schachbrett")
-        XCTAssertTrue(app.buttons["Brett verbinden"].exists)
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].exists)
         shoot("11-einstellungen-brett")
         app.navigationBars.buttons.firstMatch.tap()
         openSettingsPage(app, "Computer-Gegner")

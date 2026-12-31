@@ -78,7 +78,7 @@ struct BoardSettingsView: View {
                     }
                     .padding(.vertical, 4)
                 } else {
-                    SettingsEntry(title: "Nicht verbunden") { ConnectBoardButton(title: "Verbinden").accessibilityLabel("Brett verbinden") }
+                    SettingsEntry(title: "Nicht verbunden") { ConnectBoardButton() }
                 }
             }
 
