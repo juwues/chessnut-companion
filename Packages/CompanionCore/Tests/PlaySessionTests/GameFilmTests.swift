@@ -141,7 +141,7 @@ private func placement(_ frame: MoveReel.Frame) -> Placement {
         let review = GameReview(moves: [], accuracyWhite: 91.6, accuracyBlack: 40)
         #expect(try #require(film(.win(.white, .checkmate), review: review)).facts.map(\.value) == ["1100", "92 %", "0"])
         #expect(try #require(film(.win(.white, .checkmate), review: review, stats: false)).facts.map(\.value) == ["1100"])
-        // Ohne Eckdaten ist die Fläche niedriger, das Brett rückt nach.
+        // Ohne Eckdaten ist die Fläche niedriger, das Brett rückt etwas nach.
         let full = try #require(film(.win(.white, .checkmate))), bare = try #require(film(.win(.white, .checkmate), opponent: nil))
         #expect(bare.facts.isEmpty && bare.reel.style.final.middle < full.reel.style.final.middle)
     }

@@ -64,7 +64,12 @@ struct FilmCanvas: UIViewRepresentable {
                 pending += 1
                 try renderer.updateAndRender(deltaTime: 1 / 60, cameraOutput: output, onComplete: { @Sendable [weak self] _ in
                     picture.present()
-                    Task { @MainActor in self?.pending -= 1 }
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.pending -= 1
+                        // Fiel ausgerechnet das letzte Bild aus, bevor der Film stehen blieb, wird es nachgeholt.
+                        if let wanted = self.frameWanted { self.show(wanted) }
+                    }
                 })
                 return true
             } catch {

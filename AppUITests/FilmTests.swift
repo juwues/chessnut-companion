@@ -1,6 +1,6 @@
 import XCTest
 
-/// Partie teilen: Der Film spielt, Video und Bild entstehen, und alles steht ohne Rollen da.
+/// Partie teilen: Video und Bild entstehen, der Film spielt auf Antippen, und alles steht ohne Rollen da.
 final class FilmTests: UITestCase {
     /// Die Opernpartie bis kurz vor das Matt mit d1d8.
     private let line = "e2e4,e7e5,g1f3,d7d6,d2d4,c8g4,d4e5,g4f3,d1f3,d6e5,f1c4,g8f6,f3b3,d8e7,b1c3,c7c6,c1g5,b7b5,c3b5,c6b5,c4b5,b8d7,e1c1,a8d8,d1d7,d8d7,h1d1,e7e6,b5d7,f6d7,b3b8,d7b8"
@@ -9,6 +9,12 @@ final class FilmTests: UITestCase {
         let app = launch(["-wenige-bilder", "-partie", line])
         openFilm(app, "film-dunkel")
         checkFitsWithoutScrolling(app)
+        button(app, "Film der Partie").tap()
+        sleep(2)
+        shoot("film-dunkel-laeuft")
+        // Einmal bis zum Ende, dann steht wieder das Schlussbild da.
+        sleep(16)
+        shoot("film-dunkel-zu-ende")
         button(app, "Mehr").tap()
         XCTAssertTrue(button(app, "Als PGN teilen").waitForExistence(timeout: 5))
         sleep(1)
@@ -40,10 +46,10 @@ final class FilmTests: UITestCase {
         XCTAssertTrue(app.buttons["Video teilen"].waitForExistence(timeout: 180))
         checkFitsWithoutScrolling(app)
         shoot("teilen-online")
-        // Umlegen lässt sich nur der Schalter selbst, ein Tipp auf die Mitte der Zeile geht daneben. Angehalten bleibt der Film auf dem Schlussbild stehen, das der Schalter zeigt.
+        // Umlegen lässt sich nur der Schalter selbst, ein Tipp auf die Mitte der Zeile geht daneben. Mitten im Film führt er zurück zum Schlussbild, denn nur dort ändert sich etwas.
         button(app, "Film der Partie").tap()
         app.switches["Name des Gegners"].switches.firstMatch.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Film der Partie' AND label CONTAINS 'gegen anna_b'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Film der Partie' AND label CONTAINS 'gegen anna_b'")).firstMatch.waitForExistence(timeout: 5))
         sleep(3)
         shoot("teilen-online-name")
         // Ohne Zahlen ist die Fläche unter dem Ergebnis niedriger. Das neue Video zeigt, dass alles neu gebaut ist.
@@ -62,7 +68,7 @@ final class FilmTests: UITestCase {
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: app.buttons["Bild teilen"])
         waitForExpectations(timeout: 180)
         XCTAssertTrue(button(app, "Video entsteht").exists)
-        XCTAssertGreaterThan(brightShare(of: button(app, "Film der Partie")), 0.04, "Beim Warten ist das Schlussbild nicht zu sehen")
+        XCTAssertGreaterThan(brightShare(of: app.images.matching(NSPredicate(format: "label BEGINSWITH 'Film der Partie'")).firstMatch), 0.04, "Beim Warten ist das Schlussbild nicht zu sehen")
         shoot("teilen-entsteht-xxxl")
         let again = app.buttons["Video noch einmal erstellen"]
         XCTAssertTrue(again.waitForExistence(timeout: 180))
