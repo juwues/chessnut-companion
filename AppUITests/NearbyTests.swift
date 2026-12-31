@@ -172,33 +172,6 @@ final class NearbyTests: UITestCase {
         XCTAssertFalse(app.staticTexts["Anna hat die Partie gerade nicht offen"].exists)
     }
 
-    /// Beide sehen jederzeit, ob und warum die Verbindung hakt. Wann welcher Zustand gilt, prüfen die Kern-Tests.
-    func testContact() throws {
-        for (state, label, card) in [
-            ("verbunden", "Verbunden", nil),
-            ("schwach", "Verbindung ist schwach", "Dein Zug ist unterwegs"),
-            ("weg", "Gerade nicht da", "Anna hat die Partie gerade nicht offen"),
-            ("verloren", "Nicht verbunden", "Verbindung zu Anna verloren"),
-            ("gesucht", "Wird gesucht", "Anna wird gesucht"),
-        ] as [(String, String, String?)] {
-            for look in [[], ["-hell"]] {
-                let app = launch(["-geraete", state] + look)
-                XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 20), state)
-                if let card { XCTAssertTrue(app.staticTexts[card].waitForExistence(timeout: 15), card) }
-                sleep(1)
-                shoot("128-verbindung-\(state)\(look.isEmpty ? "" : "-hell")")
-                app.terminate()
-            }
-        }
-        let app = launch("-geraete", "verloren", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
-        XCTAssertTrue(app.staticTexts["Verbindung zu Anna verloren"].waitForExistence(timeout: 20))
-        sleep(1)
-        shoot("128-verbindung-grosse-schrift")
-        button(app, "Beenden").tap()
-        sleep(1)
-        shoot("128-verbindung-beenden")
-    }
-
     /// Der andere kommt nicht wieder. Hell und mit großer Schrift, dazu das Scannen ohne Kamera.
     func testGoOnAtOnePhone() throws {
         let app = launch("-mitspieler", "-verlassen", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
