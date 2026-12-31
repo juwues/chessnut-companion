@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Fotografiert die Bildschirme der App in Sekunden je Bild: Die App öffnet sie über Startargumente selbst, ohne UI-Test.
+# Aufruf: scripts/pictures.sh <Simulator> <Companion.app> <Zielordner>
+# Zugleich der schnellste Rauchtest: Stürzt die App auf einem Bildschirm ab, schlägt das Skript fehl.
+#
+# Neuer Bildschirm oder Zustand? Hier eine Zeile ergänzen: Name | Startargumente (siehe App/Demo/Demo.swift).
+set -euo pipefail
+screens='
+start |
+start-erster-besuch | -einfuehrung
+start-neuerungen | -neuerungen
+start-brett | -boardMoves e2e4
+neue-partie | -zeige neue-partie
+zu-zweit | -zeige zu-zweit
+online | -zeige online -online
+partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -zeige partie
+partie-brett | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -brettstellung rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R
+brett-aufstellen | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -boardMoves d2d4
+partie-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -zeige partie
+partien | -verlauf -zeige partien
+partiedetails | -verlauf -zeige partiedetails
+analyse | -verlauf -zeige analyse
+besprechung | -verlauf -zeige besprechung
+einstellungen | -zeige einstellungen
+neuerungen | -neuerungen -zeige neuerungen
+profil | -name Mika -online -zeige profil
+brett | -zeige brett
+brettdesign | -tester -zeige brettdesign
+gegner | -zeige gegner
+coach | -schluessel -zeige coach
+teilen | -film
+komponenten | -galerie
+'
+device="$1" app="$2" target="$3"
+bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+mkdir -p "$target"
+xcrun simctl install "$device" "$app"
+# Feste Uhrzeit und voller Akku, sonst gälte beim Vergleich mit main jedes Bild als geändert.
+xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+
+# Fotografiert, sobald sich nichts mehr bewegt. Vor dem ersten Bild der App ist der Bildschirm leer, solche Bilder sind sehr klein.
+# Manches bewegt sich immer (Uhr, Fortschritt des Videos), deshalb nach sechs Versuchen genug.
+shoot() {
+  local last="" now tries=0 empty=0
+  while [ $tries -lt 6 ] && [ $empty -lt 20 ]; do
+    xcrun simctl io "$device" screenshot --type=png "$1" < /dev/null > /dev/null 2>&1
+    if [ "$(wc -c < "$1")" -le 100000 ]; then empty=$((empty + 1)); sleep 0.5; continue; fi
+    now=$(cksum < "$1")
+    if [ "$now" = "$last" ]; then return; fi
+    last="$now"
+    tries=$((tries + 1))
+  done
+  if [ "$(wc -c < "$1")" -le 100000 ]; then echo "error: $(basename "$1") ist leer geblieben"; status=1; fi
+}
+
+status=0
+while IFS='|' read -r name arguments; do
+  name=$(echo $name)
+  [ -n "$name" ] || continue
+  xcrun simctl ui "$device" appearance dark < /dev/null
+  # shellcheck disable=SC2086
+  pid=$(xcrun simctl launch --terminate-running-process "$device" "$bundle" -demo -wie-system -AppleLanguages "(de)" -AppleLocale de_DE $arguments < /dev/null | awk '{print $NF}')
+  shoot "$target/$name-dunkel.png"
+  xcrun simctl ui "$device" appearance light < /dev/null
+  sleep 0.5
+  shoot "$target/$name-hell.png"
+  # Programme im Simulator sind gewöhnliche Prozesse des Mac.
+  if ! kill -0 "$pid" 2> /dev/null; then echo "error: Die App ist auf „$name“ abgestürzt"; status=1; fi
+done <<< "$screens"
+xcrun simctl terminate "$device" "$bundle" || true
+xcrun simctl status_bar "$device" clear || true
+echo "$(ls "$target" | wc -l | tr -d ' ') Bilder"
+exit $status

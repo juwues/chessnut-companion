@@ -48,7 +48,7 @@ Alles Wesentliche läuft auf dem Gerät: Stockfish, Maia 3 und die Coach-Texte. 
 
 ## Evidence on Hand
 
-Beispielpartien in `App/Demo/Demo.swift`. Screenshots jedes Bildschirms entstehen bei jedem CI-Lauf in main als Artefakt `screenshots`, im Pull-Request nur ein Querschnitt.
+Beispielpartien in `App/Demo/Demo.swift`. Bilder der Bildschirme entstehen bei jedem CI-Lauf als Artefakt `bilder` (`scripts/pictures.sh`), weitere Zustände nachts als `screenshots-…`.
 
 ## Product Principles
 
