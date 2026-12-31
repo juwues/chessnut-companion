@@ -12,7 +12,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
+/// Startargumente: `-demo`, optional `-hell`, `-einfuehrung` (erster Start, noch ohne Partien), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -42,6 +42,7 @@ struct Demo {
     var ownName: String?
     var package: ExtraPackage.Offer?
     var hasNoAppStore = false
+    var screen: String?
 
     /// `-film` zeigt statt der App das Fenster zum Teilen einer Beispielpartie, `-film-online` das einer ausgewerteten gegen einen Menschen.
     static let film: GameRecord? = {
@@ -87,7 +88,8 @@ struct Demo {
                     hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung"), invitesAfter: list("-einladung").first.flatMap(Double.init).map { .seconds($0) }) : nil, secondsLeft: secondsLeft, placement: placement,
                     hasPartner: arguments.contains("-mitspieler"), partnerAbsence: arguments.contains("-verlassen") ? .seconds(3600) : arguments.contains("-abbruch") ? .seconds(12) : nil, invitation: nearby, ownMoves: moves("-zuege"), ownName: list("-name").first,
-                    package: arguments.contains("-tester") ? .tester : arguments.contains("-verkauf") ? .purchase : nil, hasNoAppStore: arguments.contains("-ohne-app-store"))
+                    package: arguments.contains("-tester") ? .tester : arguments.contains("-verkauf") ? .purchase : nil, hasNoAppStore: arguments.contains("-ohne-app-store"),
+                    screen: list("-zeige").first)
     }
 
     func makeModel() -> AppModel {
@@ -166,7 +168,28 @@ struct Demo {
             }
         }
         if Self.showsClock, let game = model.currentGame { model.resume(game) }
+        if let screen { show(screen, in: model) }
         return model
+    }
+
+    private func show(_ screen: String, in model: AppModel) {
+        if screen == "partie", let game = model.currentGame { return model.resume(game) }
+        guard let route = Self.screens(of: model)[screen] else { fatalError("Kein Bildschirm „\(screen)“") }
+        model.path = [route]
+    }
+
+    /// Die Auswertungen gibt es nur mit `-verlauf`: Dort ist schon alles gerechnet, das Bild muss auf keine Engine warten.
+    private static func screens(of model: AppModel) -> [String: Route] {
+        var screens: [String: Route] = [
+            "neue-partie": .newGame(.computer), "zu-zweit": .newGame(.twoPlayer), "online": .newGame(.online), "partien": .games,
+            "einstellungen": .settings, "profil": .profile, "brett": .boardSettings, "brettdesign": .boardStyle, "gegner": .opponentSettings, "coach": .coachSettings,
+        ]
+        if let lost = model.games.first(where: { $0.review?.moves.contains { $0.judgement == .blunder } == true }) {
+            screens["partiedetails"] = .review(lost.id)
+            screens["analyse"] = .analysis(lost.id)
+            screens["besprechung"] = .guidedReview(lost.id)
+        }
+        return screens
     }
 
     /// Lädt nichts. Das mittlere Modell ist nach acht Sekunden da, das große bleibt unterwegs stehen, damit man es in Ruhe abbrechen kann.
