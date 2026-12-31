@@ -60,6 +60,7 @@ final class AppModel {
             companion.isInForeground = isInForeground
             lobby?.setInBackground(!isInForeground)
             if isInForeground, isReviewDue { reviewInBackground() }
+            if isInForeground { refreshNews() }
             // Beendet iOS die App im Hintergrund, wäre die Partie sonst wieder da.
             if !isInForeground { gameLibrary.emptyTrash() }
         }
@@ -89,6 +90,9 @@ final class AppModel {
 
     /// Das Brett, das überall zu sehen ist.
     var boardStyle: BoardStyle { settings.boardStyle.shown(isUnlocked: package.isUnlocked) }
+
+    /// Was die Startseite nach einem Update meldet. Steht fest, bevor sie zu sehen ist, damit dort nichts nachrückt.
+    private(set) var news: Release?
 
     /// Beim ersten Löschen steht dabei, was es bedeutet.
     private(set) var explainsDeletion = false
@@ -165,6 +169,9 @@ final class AppModel {
             self?.closeLobby()
             if self?.importPlatform == .lichess { self?.accountGames = nil }
         }
+        // Ohne Einführung kommt man von einer Fassung, die sich noch nichts gemerkt hat. Sonst ist hier alles gleich neu.
+        if settings.news == nil { settings.news = ReleaseNews(settled: settings.hasSeenIntro ? nil : Bundle.main.version) }
+        refreshNews()
     }
 
     func load() async {
@@ -175,6 +182,32 @@ final class AppModel {
         if settings.remembersBoard { hub.connect() }
         lichess.retryUploads()
         openLobby()
+    }
+
+    // MARK: - Neuerungen nach einem Update
+
+    private func refreshNews() { news = Bundle.main.version.flatMap { settings.news?.release(for: $0) } }
+
+    /// Die Zeile auf der Startseite ist gerade zu sehen. Nach drei solchen Tagen kommt sie nicht wieder.
+    func sawNews() {
+        guard let news, var state = settings.news else { return }
+        state.saw(news)
+        if state != settings.news { settings.news = state }
+    }
+
+    /// Mit dem Kreuz. Die Antwort sagt, ob dazu gehört, wo man die Neuerungen wiederfindet: nur beim ersten Mal.
+    func dismissNews() -> Bool {
+        let isFirst = settings.news?.knowsPlace == false
+        if let version = Bundle.main.version { settings.news?.dismiss(version) }
+        news = nil
+        return isFirst
+    }
+
+    /// Die Seite „Neuerungen“ ist offen. Die Zeile geht erst, wenn die Startseite ganz verdeckt ist, sonst rückte dort noch im Wegfahren alles hoch.
+    func openedNews() async {
+        if let version = Bundle.main.version { settings.news?.settle(version) }
+        try? await Task.sleep(for: .seconds(1))
+        news = nil
     }
 
     // MARK: - Brett

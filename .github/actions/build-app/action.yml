@@ -1,0 +1,42 @@
+name: App für den Simulator bauen
+description: Baut App und UI-Tests, während der Simulator schon startet. Danach steht sein Kennzeichen in $DEVICE, die App in $APP.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: Engines
+        key: engines-small-${{ hashFiles('scripts/fetch-engines.sh') }}
+    - uses: actions/cache@v4
+      with:
+        path: SourcePackages
+        key: packages-${{ hashFiles('Packages/*/Package.swift') }}
+    # Gebaut wird auf dem letzten Stand von main weiter, nicht von vorn. Den Vorrat legt main an, andere Zweige lesen ihn nur.
+    - uses: actions/cache/restore@v4
+      with:
+        path: DerivedData
+        key: build-${{ hashFiles('Packages/*/Package.swift') }}-${{ github.sha }}
+        restore-keys: build-${{ hashFiles('Packages/*/Package.swift') }}-
+    - shell: bash
+      run: |
+        set -o pipefail
+        scripts/stable-times.py
+        defaults write com.apple.dt.XCBuild IgnoreFileSystemDeviceInodeChanges -bool YES
+        # Der Simulator braucht zwei bis vier Minuten bis zum Start, deshalb schon während des Bauens.
+        boot() {
+          # Kleinstes unterstütztes iPhone: Was hier Platz hat, passt überall.
+          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.identifier | test("iOS-26"))] | last | .identifier')
+          xcrun simctl create "iPhone 13 mini" com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini "$runtime" > device.txt
+          xcrun simctl bootstatus "$(cat device.txt)" -b
+        }
+        boot > boot.log 2>&1 & boot=$!
+        xcodebuild build-for-testing -project ChessnutCompanion.xcodeproj -scheme Companion \
+          -destination "generic/platform=iOS Simulator" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
+          ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -showBuildTimingSummary \
+          | tee build.log | grep -E "error:|warning: .*(App|Packages)/|BUILD|[0-9] tasks?\)" || { grep -E "error|fatal" build.log | head -40; exit 1; }
+        wait $boot || { tail -20 boot.log; exit 1; }
+        device=$(cat device.txt)
+        echo "DEVICE=$device" >> "$GITHUB_ENV"
+        echo "APP=$PWD/DerivedData/Build/Products/Debug-iphonesimulator/Companion.app" >> "$GITHUB_ENV"
+        # Sonst legt iOS beim ersten Tippen seine Einführung ins Wischen über die Tastatur und verschluckt den nächsten Tipp.
+        xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true

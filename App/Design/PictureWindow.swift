@@ -143,9 +143,9 @@ struct PicturePage<Picture: View, Content: View>: View {
 
 /// Grund hinter allen Bildern: ein Verlauf in frischem Grün, in den von links oben ein großer Lichtkegel fällt, wie auf den gerenderten Szenen.
 /// Hell und dunkel gleich.
-private struct PictureGround: View {
+struct PictureGround: View {
     /// Das Licht geht einmal auf und steht dann. Sonst ist es von Anfang an da.
-    var lightRises: Bool
+    var lightRises = false
 
     @State private var isLit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
