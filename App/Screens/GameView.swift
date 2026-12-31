@@ -573,7 +573,11 @@ struct GameView: View {
                 Text(session.name(of: side)).font(.body.weight(.medium)).lineLimit(1)
                 if side == opponentSide, let nearby = session.nearby {
                     // Immer da, denn dass alles gut ist, sähe man sonst nirgends.
-                    ConnectedLabel(nearby).font(.footnote).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+                    Group {
+                        // Spielt er am selben Gerät, ist keine Verbindung im Spiel und damit auch kein Punkt.
+                        if nearby.place == .here { Text(nearby.contactTitle) } else { ConnectedLabel(nearby.contact) }
+                    }
+                    .font(.footnote).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if side == opponentSide, let rating = session.record.online?.opponentRating {

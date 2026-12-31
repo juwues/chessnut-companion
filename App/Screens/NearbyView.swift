@@ -270,11 +270,6 @@ extension ConnectedLabel {
     init(_ contact: NearbyPlay.Contact) {
         self.init(contact.title, strength: contact == .good ? .full : contact == .weak ? .half : .none)
     }
-
-    /// Unter dem Namen des anderen. Spielt er am selben Gerät, ist keine Verbindung im Spiel.
-    init(_ nearby: NearbyPlay) {
-        if nearby.place == .here { self.init(nearby.contactTitle, strength: .none) } else { self.init(nearby.contact) }
-    }
 }
 
 extension ContactNote.Offer {

@@ -65,7 +65,7 @@ private struct NearbyGatherView: View {
                             message("Lass diesen Code scannen", "Dafür auf dem anderen Gerät „Zu zweit“ öffnen, „Jeder am eigenen Gerät“ wählen und auf „Code scannen“ tippen. Ihr macht genau hier weiter.")
                             ConnectionNote(text: "Eure Geräte verbinden sich über WLAN. Schaltet es auf beiden ein, Internet braucht ihr nicht.")
                         } else {
-                            message(nearby.gatheringTitle, "Tippt dort auf „Weiterspielen“. Fehlt die Partie, scannt diesen Code mit der Kamera. Ihr macht genau hier weiter.")
+                            message(nearby.gatheringTitle, nearby.gatheringTask)
                             ConnectionNote(text: nearby.gatheringNote, isSearching: true)
                         }
                     }
@@ -89,7 +89,7 @@ private struct NearbyGatherView: View {
     /// Hat die Partie an diesem Gerät begonnen, weiß die App nicht, wer damit weggeht.
     private func stay(_ nearby: NearbyPlay) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Wer bleibt an diesem Gerät?").font(.headline)
+            Text("Wer bleibt an diesem Gerät?").font(.headline).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
                 ForEach(Side.allCases, id: \.self) { side in
                     SideTile(side: side, title: session.name(of: side), isSelected: nearby.nearbyGame.side == side) {
@@ -109,7 +109,7 @@ private struct NearbyConflictView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    WindowMessage("Ihr habt beide weitergespielt", "Welcher Stand gilt? Der andere bleibt als eigene Partie unter „Partien“.")
+                    WindowMessage("Ihr habt beide weitergespielt", "Welcher Stand gilt? Einer wählt für beide, danach spielt jeder am eigenen Gerät weiter. Der andere Stand bleibt unter „Partien“.")
                         .fixedSize(horizontal: false, vertical: true)
                     if let nearby = session.nearby, let conflict = nearby.conflict {
                         VStack(spacing: 12) {
@@ -132,7 +132,7 @@ private struct NearbyConflictView: View {
     private func version(_ title: String, _ game: ChessGame, choose: @escaping () -> Void) -> some View {
         Button(action: choose) { VersionLabel(title: title, game: game, bottom: session.playerSide) }
             .buttonStyle(PressStyle())
-            .accessibilityHint("Hier weitermachen")
+            .accessibilityHint("Diesen Stand nehmen")
     }
 }
 
@@ -154,8 +154,8 @@ private struct VersionLabel: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline).foregroundStyle(Color.ink)
                 Text("Zug \(game.moves.count / 2 + 1)").foregroundStyle(Color.inkMuted)
-                if let last = game.lastMove { Text("Zuletzt: \(MoveWording(last).text)").foregroundStyle(Color.inkMuted) }
-                Text("Hier weitermachen").fontWeight(.semibold).foregroundStyle(Color.action).padding(.top, 4).accessibilityHidden(true)
+                if let last = game.lastMove { Text("Zuletzt: \(MoveWording(last).text.replacing(" nach ", with: " nach\u{A0}"))").foregroundStyle(Color.inkMuted) }
+                Text("Diesen Stand nehmen").fontWeight(.semibold).foregroundStyle(Color.action).padding(.top, 4).accessibilityHidden(true)
             }
             .font(.subheadline)
             .multilineTextAlignment(.leading)

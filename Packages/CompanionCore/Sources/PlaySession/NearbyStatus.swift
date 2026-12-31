@@ -58,7 +58,8 @@ extension NearbyPlay {
     /// Zusatz zu „Jeder am eigenen Gerät“.
     public var apartNote: String { "\(capitalizedDevice) kommt wieder dazu" }
     public var gatheringTitle: String { "Hol \(partnerName ?? "das andere Gerät") wieder dazu" }
-    public var gatheringNote: String { "\(capitalizedDevice) wird gesucht. Es geht von selbst los, sobald es da ist." }
+    public var gatheringTask: String { "Öffnet die Partie auch auf \(device.dative). Fehlt sie dort, scannt diesen Code mit der Kamera. Ihr macht genau hier weiter." }
+    public var gatheringNote: String { "\(capitalizedDevice) wird über WLAN gesucht. Es geht von selbst los, sobald es da ist." }
     /// Überschrift über dem Stand des anderen iPhones.
     public var deviceTitle: String { partnerName == nil ? "Anderes Gerät" : device.nominative }
 
@@ -71,7 +72,7 @@ extension NearbyPlay {
                 : "\(capitalizedDevice) übernimmt den Stand, sobald es wieder da ist.", offer: .apart)
         case .there:
             guard !isOver else { return nil }
-            return ContactNote(title: "Ihr spielt auf \(device.dative) weiter", detail: isConnected ? "Hier siehst du jeden Zug." : "Hier steht der letzte bekannte Stand.",
+            return ContactNote(title: "Ihr spielt auf \(device.dative) weiter", detail: isConnected ? "Zieht beide dort, hier siehst du jeden Zug." : "Hier steht der letzte bekannte Stand.",
                                offer: isConnected ? .apart : .together)
         }
     }

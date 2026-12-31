@@ -593,14 +593,14 @@ private struct QueenAnalyzer: PositionAnalyzer {
         let other = hostTakesIt ? "Annas" : "Julius’"
         #expect(taker.play.contactNote == ContactNote(title: "Ihr spielt jetzt beide hier", detail: "Auf \(other) Gerät kann man zusehen.", offer: .apart))
         let own = hostTakesIt ? "Julius’" : "Annas"
-        #expect(watcher.play.contactNote == ContactNote(title: "Ihr spielt auf \(own) Gerät weiter", detail: "Hier siehst du jeden Zug.", offer: .apart))
+        #expect(watcher.play.contactNote == ContactNote(title: "Ihr spielt auf \(own) Gerät weiter", detail: "Zieht beide dort, hier siehst du jeden Zug.", offer: .apart))
 
         // Beide Seiten ziehen dort, der andere sieht zu.
         #expect(!watcher.move("g1f3"))
         #expect(taker.move("g1f3") && taker.move("b8c6"))
         await room.bothHave("e2e4 e7e5 g1f3 b8c6")
         #expect(taker.play.contactNote == nil && watcher.play.contactNote != nil)
-        #expect(watcher.session.statusText == (hostTakesIt ? "Julius ist am Zug" : "Du bist am Zug") && watcher.session.exits.map(\.kind) == [.later])
+        #expect(watcher.session.statusText == (hostTakesIt ? "Julius ist am Zug" : "Dort bist du am Zug") && watcher.session.exits.map(\.kind) == [.later])
         taker.session.takeBack()
         await room.bothHave("e2e4 e7e5 g1f3")
 
@@ -847,7 +847,7 @@ private struct QueenAnalyzer: PositionAnalyzer {
         room.guest.session.playApart()
         let code = room.guest.play.code
         #expect(NearbyInvitation.seeksHost(code) && !NearbyInvitation.seeksHost(room.host.play.code))
-        #expect(room.guest.play.gatheringTitle == "Hol Julius wieder dazu" && room.guest.play.gatheringNote.hasPrefix("Julius’ Gerät wird gesucht."))
+        #expect(room.guest.play.gatheringTitle == "Hol Julius wieder dazu" && room.guest.play.gatheringNote.hasPrefix("Julius’ Gerät wird über WLAN gesucht."))
         let empty = try NearbyPlay(NearbyGame(invitation: NearbyInvitation(url: code), isHost: true, partnerName: nil), isJoining: true, ownName: "Mika", link: room.hostLink)
         var moves: [String]?
         empty.onSnapshot = { moves = $0.moves.map(\.uci) }
