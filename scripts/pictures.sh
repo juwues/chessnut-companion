@@ -26,7 +26,7 @@ brett | -zeige brett
 brettdesign | -tester -zeige brettdesign
 gegner | -zeige gegner
 coach | -schluessel -zeige coach
-teilen | -film -wenige-bilder
+teilen | -film
 komponenten | -galerie
 '
 device="$1" app="$2" target="$3"
