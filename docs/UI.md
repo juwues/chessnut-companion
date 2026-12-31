@@ -274,7 +274,7 @@ Liste nach Monat, zuletzt gespielte zuerst. Unter dem Gegner steht, woran man di
 
 ### Neuerungen
 
-Alle Versionen untereinander, die neueste oben, erreichbar über die Einstellungen und nach einem Update über die Zeile auf der Startseite (Spezifikation P24). Der Nutzen steht vorn, nicht die Technik. Nur die wichtigste Neuerung der neuesten Version hat ein Bild, auf demselben Grün wie die Einführung, die übrigen sind Zeilen mit Zeichen. Wo es einen Ort dafür gibt, führt ein Knopf direkt dorthin. Kein Datum: Es wäre nur im App Store verlässlich.
+Alle Versionen untereinander, die neueste oben, erreichbar über die Einstellungen und nach einem Update über die Zeile auf der Startseite (Spezifikation P24). Der Nutzen steht vorn, nicht die Technik. Nur die wichtigste Neuerung der neuesten Version hat ein Bild, auf demselben Grün wie die Einführung, die übrigen sind Zeilen mit Zeichen. Wo es einen Ort dafür gibt, führt ein Knopf direkt dorthin. Ein Datum steht nicht dabei, denn wichtig ist nur, was neu ist.
 
 ### Profil
 
