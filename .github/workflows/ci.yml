@@ -1,5 +1,5 @@
 name: Prüfung
-# Bis Version 1.0 gilt: schnell zeigen, knapp prüfen, regelmäßig absichern.
+# Schnell zeigen, knapp prüfen, regelmäßig absichern.
 # - Pull-Request: Kern-Tests, Bau, Bilder aller Bildschirme (sofort abrufbar), Rauchtest und die geänderten UI-Tests.
 # - main: Kern-Tests, Bau und Bilder als Vergleichsstand.
 # - Nachts, wenn sich etwas geändert hat, und mit „Run workflow“ vor jedem Build fürs iPhone: alles.
