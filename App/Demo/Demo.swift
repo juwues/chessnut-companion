@@ -140,7 +140,7 @@ struct Demo {
         model.undoLimit = .seconds(20)
         model.noticeLimit = .seconds(12)
         model.invitationLimit = .seconds(20)
-        if hasNoBoard { model.boardSearchLimit = .seconds(6) }
+        if hasNoBoard { model.boardSearchLimit = .seconds(12) }
         model.onGameStart = { [boardMoves, liftedSquares] in
             Task {
                 for move in boardMoves {
