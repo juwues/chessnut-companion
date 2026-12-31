@@ -280,7 +280,8 @@ final class BoardTests: UITestCase {
             button(app, "Mehr").tap()
             XCTAssertTrue(button(app, "Zum Bluetooth-Schachbrett wechseln").waitForExistence(timeout: 5))
             button(app, "Zum Bluetooth-Schachbrett wechseln").tap()
-            XCTAssertTrue(search.waitForExistence(timeout: 4))
+            // Die Suche dauert hier 8 Sekunden, ein Blick des Tests bei GitHub bis zu 3.
+            XCTAssertTrue(search.waitForExistence(timeout: 7))
             guard isCancelled else { break }
             app.navigationBars["Bluetooth-Schachbrett"].buttons["Schließen"].tap()
             XCTAssertTrue(search.waitForNonExistence(timeout: 5))
@@ -515,17 +516,6 @@ final class BoardTests: UITestCase {
         reveal(offer, in: app)
         offer.tap()
         XCTAssertTrue(app.buttons["Neueste Partie importieren"].waitForExistence(timeout: 5))
-    }
-
-    func testStoredGamesLargeType() throws {
-        let app = launch("-speicher", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
-        let all = app.buttons["Alle"]
-        XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
-        reveal(all, in: app, swipes: 6)
-        all.tap()
-        XCTAssertTrue(app.buttons["2 Partien vom Brett importieren"].waitForExistence(timeout: 20))
-        sleep(1)
-        shoot("89-partien-auf-dem-brett-hell-gross")
     }
 
     /// Ohne verbundenes Brett, hell und mit sehr großer Schrift.

@@ -65,6 +65,8 @@ struct GamesView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        // Die Zeile vom Brett hat keine Überschrift, die sie von der Kopfleiste trennt.
+        .contentMargins(.top, model.hub.newGames > 0 ? 8 : 0, for: .scrollContent)
         .animation(.page, value: model.hub.newGames > 0)
     }
 
