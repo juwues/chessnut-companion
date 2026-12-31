@@ -26,8 +26,7 @@ final class InvitationTests: UITestCase {
         waitForStatus(app, "Dein Zug", timeout: 15)
         play(app, "e2", "e4", "weißer Bauer")
         waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
-        button(app, "Aufgeben").tap()
-        app.alerts.buttons["Aufgeben"].tap()
+        resign(app)
         waitForStatus(app, "Verloren", timeout: 10)
         let rematch = self.banner(app, "paul_c4 möchte eine Revanche")
         XCTAssertTrue(rematch.waitForExistence(timeout: 15))
@@ -81,8 +80,7 @@ final class InvitationTests: UITestCase {
         let banner = self.banner(app, "paul_c4 fordert dich heraus")
         waitForPiece(app, "e5", "schwarzer Bauer", timeout: 10)
         XCTAssertFalse(banner.waitForExistence(timeout: 45))
-        button(app, "Aufgeben").tap()
-        app.alerts.buttons["Aufgeben"].tap()
+        resign(app)
         XCTAssertTrue(banner.waitForExistence(timeout: 15))
     }
 

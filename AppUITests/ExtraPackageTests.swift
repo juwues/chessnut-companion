@@ -100,7 +100,7 @@ final class ExtraPackageTests: UITestCase {
             tapSquare(app, "g1")
             sleep(1)
             shoot("98-partie-\(shot)")
-            app.navigationBars.buttons.firstMatch.tap()
+            interruptGame(app)
             openBoardStyles(app)
         }
     }

@@ -42,7 +42,7 @@ final class ClockTests: UITestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         XCUIDevice.shared.orientation = .portrait
         waitForStatus(app, "Dein Zug", timeout: rotation)
-        app.navigationBars.buttons.firstMatch.tap()
+        interruptGame(app)
         XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 5))
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)

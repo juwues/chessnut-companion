@@ -49,6 +49,10 @@ final class NearbyTests: UITestCase {
         waitForPiece(app, "g8", "schwarzer Springer")
         waitForStatus(app, "Dein Zug", timeout: 5)
 
+        openExits(app)
+        XCTAssertTrue(button(app, "Remis anbieten").isEnabled)
+        sleep(1)
+        shoot("113b-beenden")
         button(app, "Aufgeben").tap()
         app.alerts.buttons["Aufgeben"].tap()
         waitForStatus(app, "Verloren", timeout: 5)
