@@ -5,18 +5,28 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  kalt:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
-        with:
-          path: CompilationCache
-          key: compile-macos-26-x
-          restore-keys: compile-macos-26-
       - uses: ./.github/actions/build-app
-      - run: tail -3 boot.log; du -sh CompilationCache; time scripts/pictures.sh "$DEVICE" "$APP" Bilder
+      - uses: actions/cache/save@v4
+        with:
+          path: DerivedData
+          key: build-${{ hashFiles('Packages/*/Package.swift') }}-${{ github.sha }}
+      - run: tail -3 boot.log; time scripts/pictures.sh "$DEVICE" "$APP" Bilder
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: versuch, path: Bilder }
+  warm:
+    needs: kalt
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sed -i '' 's/Hauptaktion gesperrt/Hauptaktion zu/' App/Demo/GalleryView.swift
+          git -c user.name=x -c user.email=x commit -qam x
+      - uses: ./.github/actions/build-app
+      - run: tail -3 boot.log; date; ls -la DerivedData/Build/Products/Debug-iphonesimulator/Companion.app | head; grep -c SwiftCompile build.log

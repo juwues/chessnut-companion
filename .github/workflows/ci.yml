@@ -95,6 +95,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/build-app
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: DerivedData
+          key: build-${{ hashFiles('Packages/*/Package.swift') }}-${{ github.sha }}
       - name: Bilder
         id: pictures
         run: scripts/pictures.sh "$DEVICE" "$APP" Bilder
@@ -117,11 +122,6 @@ jobs:
           name: screenshots
           path: Screenshots
           retention-days: 14
-      - uses: actions/cache/save@v4
-        if: github.ref == 'refs/heads/main' && steps.pictures.outcome == 'success'
-        with:
-          path: CompilationCache
-          key: compile-${{ runner.arch }}-${{ github.sha }}
 
   full:
     name: Alles (${{ matrix.name }})
