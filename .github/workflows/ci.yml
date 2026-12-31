@@ -1,4 +1,8 @@
 name: Prüfung
+# Bis Version 1.0 gilt: schnell zeigen, knapp prüfen, regelmäßig absichern.
+# - Pull-Request: Kern-Tests, Bau, Bilder aller Bildschirme (sofort abrufbar), Rauchtest und die geänderten UI-Tests.
+# - main: Kern-Tests, Bau und Bilder als Vergleichsstand.
+# - Nachts, wenn sich etwas geändert hat, und mit „Run workflow“ vor jedem Build fürs iPhone: alles.
 
 on:
   # Reine Dokumentänderungen brauchen keinen Mac.
@@ -7,15 +11,21 @@ on:
     paths-ignore: ["**.md"]
   pull_request:
     paths-ignore: ["**.md"]
+  schedule:
+    - cron: "17 1 * * *"
   workflow_dispatch:
+    inputs:
+      tests:
+        description: "Nur diese UI-Tests, etwa „ReviewTests PlayTests/testLiveCoach“. Leer: alles."
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # In main läuft als Einziges alles. Bräche jede Übernahme den Lauf davor ab, käme dort selten einer ans Ende.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # Der nächtliche Lauf und einer von Hand sollen nicht an einer Übernahme in main hängen.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   selection:
@@ -23,22 +33,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      app: ${{ steps.select.outputs.app }}
       ui: ${{ steps.select.outputs.ui }}
       engines: ${{ steps.select.outputs.engines }}
+      full: ${{ steps.select.outputs.full }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
       - id: select
-        # Bei einem Pull-Request ist der ausgecheckte Stand das Zusammenführen mit main, sein erster Vorgänger also main.
-        # In main und bei einem von Hand gestarteten Lauf („Run workflow“, etwa vor einem Release) läuft alles.
+        env:
+          TESTS: ${{ inputs.tests }}
         run: |
           set -o pipefail
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            git diff --name-only --no-renames HEAD^1 HEAD | scripts/select-tests.sh
-          else
-            printf 'ui=alle\nengines=true\n'
-          fi | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          case "$GITHUB_EVENT_NAME" in
+            # Ausgecheckt ist das Zusammenführen mit main, sein erster Vorgänger ist also main.
+            pull_request) scripts/select-tests.py HEAD^1 | awk '{ print } /^ui=./ { print "app=true" }' ;;
+            push) echo app=true ;;
+            schedule) if [ "$(git log -1 --since='25 hours ago' --format=%h)" ]; then printf 'full=true\nengines=true\n'; fi ;;
+            *) if [ "$TESTS" ]; then printf 'app=true\nui=%s\n' "$(tr -dc 'A-Za-z0-9_/ ' <<< "$TESTS")"; else printf 'full=true\nengines=true\n'; fi ;;
+          esac | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   core:
     name: Kern (Linux)
@@ -74,12 +88,83 @@ jobs:
   app:
     name: App (iOS-Simulator)
     needs: selection
-    if: needs.selection.outputs.ui != ''
-    env:
-      AREAS: ${{ needs.selection.outputs.ui }}
+    if: needs.selection.outputs.app == 'true'
+    # Auf macos-26-intel wäre meist sofort ein Rechner frei, aber Stockfish baut hier nur für ARM.
     runs-on: macos-26
-    # Alles zusammen dauert in main rund 85 Minuten.
-    timeout-minutes: 150
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-app
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: DerivedData
+          key: build-${{ hashFiles('Packages/*/Package.swift') }}-${{ github.sha }}
+      - name: Bilder
+        id: pictures
+        run: scripts/pictures.sh "$DEVICE" "$APP" Bilder
+      # Schon jetzt, damit niemand für die Bilder auf die Tests wartet: scripts/show-pictures.py
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.pictures.outcome != 'skipped'
+        with:
+          name: bilder
+          path: Bilder
+          retention-days: 30
+      - name: UI-Tests
+        if: needs.selection.outputs.ui != ''
+        env:
+          TESTS: ${{ needs.selection.outputs.ui }}
+        # shellcheck disable=SC2086
+        run: scripts/ui-tests.sh $TESTS
+      - uses: actions/upload-artifact@v4
+        if: always() && needs.selection.outputs.ui != ''
+        with:
+          name: screenshots
+          path: Screenshots
+          retention-days: 14
+
+  full:
+    name: Alles (${{ matrix.name }})
+    needs: selection
+    if: needs.selection.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Drei Teile zu je rund 45 Minuten. Im letzten läuft, was hier keinem Teil zugeordnet ist, neue Klassen also von selbst.
+        include:
+          - { name: "1", tests: "ReviewTests PlayTests" }
+          - { name: "2", tests: "BoardTests OnlineTests SettingsTests MotionTests" }
+          - { name: "Rest", tests: "" }
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-app
+      - name: UI-Tests
+        env:
+          TESTS: ${{ matrix.tests }}
+          ELSEWHERE: ReviewTests PlayTests BoardTests OnlineTests SettingsTests MotionTests
+        run: |
+          if [ -z "$TESTS" ]; then
+            for file in AppUITests/*Tests.swift; do
+              class=$(basename "$file" .swift)
+              case " $ELSEWHERE " in *" $class "*) ;; *) TESTS="$TESTS $class" ;; esac
+            done
+          fi
+          scripts/ui-tests.sh $TESTS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.name }}
+          path: Screenshots
+          retention-days: 14
+
+  device:
+    name: Release für echte Geräte
+    needs: selection
+    if: needs.selection.outputs.full == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -90,94 +175,7 @@ jobs:
         with:
           path: SourcePackages
           key: packages-${{ hashFiles('Packages/*/Package.swift') }}
-      - name: Bauen
-        id: build
-        run: |
-          set -o pipefail
-          # Kleinstes unterstütztes iPhone: Was hier Platz hat, passt überall.
-          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.identifier | test("iOS-26"))] | last | .identifier')
-          device=$(xcrun simctl create "iPhone 13 mini" com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini "$runtime")
-          echo "DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device" || true
-          # Sonst legt iOS beim ersten Tippen seine Einführung ins Wischen über die Tastatur und verschluckt den nächsten Tipp.
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-          xcodebuild build-for-testing -project ChessnutCompanion.xcodeproj -scheme Companion \
-            -destination "id=$device" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-            CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning: .*(App|Packages)/|BUILD|TEST BUILD" || { grep -E "error|fatal" build.log | head -40; exit 1; }
-      - name: UI-Tests
-        run: |
-          set -o pipefail
-          tests=(-skip-testing:CompanionUITests/MotionTests)
-          for area in $AREAS; do
-            case $area in
-              alle) ;;
-              # Ein kurzer Test je Bereich, zusammen rund acht Minuten.
-              querschnitt)
-                for test in BoardTests/testPlayOnBoard ClockTests/testClockForTwo IntroTests/testSkipIntroduction \
-                  NearbyTests/testJoinAndReconnect OnlineTests/testOnlineAgainstAStranger PlayTests/testPlayMaiaOnScreen ReviewTests/testGuidedReview \
-                  SettingsTests/testSettingsAndStockfish TwoPlayerTests/testTwoPlayersOnBoard; do
-                  tests+=("-only-testing:CompanionUITests/$test")
-                done ;;
-              *) tests+=("-only-testing:CompanionUITests/$area") ;;
-            esac
-          done
-          # Zeilenweise, damit auch nach einem Abbruch im Protokoll steht, welcher Test wie lange lief.
-          xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
-            -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-            "${tests[@]}" \
-            -resultBundlePath Result.xcresult | grep --line-buffered -E "error:|Test Case|EXECUTE"
-      - name: Screenshots
-        if: always() && hashFiles('Result.xcresult/**') != ''
-        run: xcrun xcresulttool export attachments --path Result.xcresult --output-path Screenshots
-      - name: Bewegungen aufnehmen
-        if: always() && steps.build.outcome == 'success'
-        run: |
-          set -o pipefail
-          mkdir -p Screenshots
-          status=0
-          # film <Bereich> <Test> <Dateiname>
-          film() {
-            case " $AREAS " in *" alle "*|*" MotionTests "*|*" $1 "*) shift ;; *) return 0 ;; esac
-            # Beim Neuinstallieren beendet iOS eine übrige Live-Aktivität und startet dafür die App, ohne die Argumente des Tests. Der Start hier räumt sie vorher ab.
-            xcrun simctl launch --terminate-running-process "$DEVICE" io.github.juwues.chessnutcompanion -demo && sleep 3
-            xcrun simctl terminate "$DEVICE" io.github.juwues.chessnutcompanion || true
-            xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "Screenshots/$2.mp4" & recorder=$!
-            xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
-              -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
-              -only-testing:"CompanionUITests/$1" | grep -E "error:|Test Case|EXECUTE" || status=$?
-            kill -INT $recorder; wait $recorder || true
-          }
-          film ReviewTests MotionTests/testMotion bewegungen
-          film ReviewTests MotionTests/testExerciseMotion aufgabe
-          film IntroTests MotionTests/testIntroMotion einfuehrung
-          film PlayTests MotionTests/testGameMotion partie
-          film SettingsTests MotionTests/testCoachMotion jess
-          film SettingsTests MotionTests/testLivelyJess jess-lebendig
-          film PlayTests PlayTests/testLiveCoach live-coach
-          film BoardTests BoardTests/testBoardComesAndGoes brett-kommt-und-geht
-          film BoardTests MotionTests/testBoardMotion am-brett
-          film InvitationTests InvitationTests/testInvitationAndRematch einladung
-          exit $status
-      - name: Protokoll der App
-        # Was im Hintergrund oder auf dem Sperrbildschirm schiefgeht, zeigt kein Bild.
-        if: failure() && steps.build.outcome == 'success'
-        run: |
-          mkdir -p Screenshots
-          # Bleibt ein Tipp ohne Wirkung (Issue #152), zeigt der Weg der Berührung, wo sie verloren ging: XCTest, System oder App.
-          xcrun simctl spawn "$DEVICE" log show --last 130m --style compact \
-            --predicate '(process == "testmanagerd" AND eventMessage BEGINSWITH "touch ") OR (process == "backboardd" AND category == "TouchEvents") OR category == "EventDispatch"' > Screenshots/beruehrungen.txt || true
-          xcrun simctl spawn "$DEVICE" log show --last 60m --style compact \
-            --predicate 'subsystem == "io.github.juwues.chessnutcompanion" OR subsystem == "com.apple.activitykit" OR (process == "SpringBoard" AND category CONTAINS[c] "activit")' > Screenshots/protokoll.txt || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: Screenshots
-      - name: Release für echte Geräte
-        # Ein wackliger UI-Test soll nicht verdecken, ob die App für echte Geräte baut.
-        if: always() && steps.build.outcome == 'success'
-        run: |
+      - run: |
           set -o pipefail
           xcodebuild build -project ChessnutCompanion.xcodeproj -scheme Companion -configuration Release \
             -destination "generic/platform=iOS" -derivedDataPath DerivedDevice -clonedSourcePackagesDirPath SourcePackages \
