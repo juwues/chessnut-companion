@@ -44,26 +44,37 @@ private struct InvitationCode: View {
     let play: NearbyPlay
 
     var body: some View {
-        CodeImage(text: play.invitation.url.absoluteString)
+        CodeImage(text: play.code.absoluteString)
         if let problem = play.problem {
             NearbyProblem(problem: problem)
         } else {
             WindowMessage("Lass deinen Code scannen", "Dafür auf dem anderen Gerät „Zu zweit“ öffnen, „Jeder am eigenen Gerät“ wählen und auf „Code scannen“ tippen. Danach geht es sofort los.")
                 .fixedSize(horizontal: false, vertical: true)
-            Label {
-                Text("Eure Geräte verbinden sich über WLAN. Schaltet es auf beiden ein, Internet braucht ihr nicht.")
-                    .foregroundStyle(Color.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "wifi").fontWeight(.semibold).foregroundStyle(Color.connection)
-            }
-            .font(.footnote)
+            ConnectionNote(text: "Eure Geräte verbinden sich über WLAN. Schaltet es auf beiden ein, Internet braucht ihr nicht.")
         }
     }
 }
 
+/// Womit und wie sich die Geräte finden, leise unter dem, was zu tun ist.
+struct ConnectionNote: View {
+    var text: String
+    var isSearching = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Label {
+            Text(text).foregroundStyle(Color.inkMuted).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "wifi").fontWeight(.semibold).foregroundStyle(Color.connection)
+                .symbolEffect(.variableColor.iterative, options: .repeat(.continuous), isActive: isSearching && !reduceMotion)
+        }
+        .font(.footnote)
+    }
+}
+
 /// Auch im dunklen Erscheinungsbild schwarz auf weiß mit Rand, sonst erkennen ihn manche Kameras nicht.
-private struct CodeImage: View {
+struct CodeImage: View {
     var text: String
 
     var body: some View {
@@ -118,7 +129,7 @@ private struct JoiningMessage: View {
     }
 }
 
-private struct NearbyProblem: View {
+struct NearbyProblem: View {
     var problem: NearbyPlay.Problem
 
     var body: some View {
@@ -261,6 +272,12 @@ extension ConnectedLabel {
     }
 }
 
+extension ContactNote.Offer {
+    /// Dieselben Wörter wie bei „Zu zweit“ vor der Partie.
+    var title: String { self == .together ? "Zusammen an diesem Gerät" : "Jeder am eigenen Gerät" }
+    var symbol: String { self == .together ? "iphone.and.arrow.forward.inward" : "iphone.and.arrow.forward.outward" }
+}
+
 extension RemoteQuestion<EmptyView> {
     init(text: String, note: String) { self.init(text: text, note: note) {} }
 }
@@ -271,24 +288,21 @@ struct NearbyPanel: View {
     let nearby: NearbyPlay
     var name: String
 
-    @Environment(AppModel.self) private var model
-    @State private var isGoingOn = false
-
     /// Ob hier etwas steht.
     static func hasNews(of nearby: NearbyPlay, in session: GameSession) -> Bool {
-        nearby.problem != nil || nearby.contactNote != nil || nearby.isConnected && (nearby.offer != nil || nearby.asked != nil) || helpNote(for: nearby, in: session) != nil
+        nearby.shownProblem != nil || nearby.contactNote != nil || nearby.isConnected && (nearby.offer != nil || nearby.asked != nil) || helpNote(for: nearby, in: session) != nil
     }
 
     /// Wer Hilfe hat, steht bis zum ersten eigenen Zug da.
     static func helpNote(for nearby: NearbyPlay, in session: GameSession) -> String? {
-        guard nearby.isConnected, nearby.offer == nil, nearby.asked == nil, session.talk == nil, !session.isEnded,
+        guard nearby.place == .apart, nearby.isConnected, nearby.offer == nil, nearby.asked == nil, session.talk == nil, !session.isEnded,
               !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
         return nearby.nearbyGame.help.note(partner: nearby.partnerName, limit: nearby.invitation.helpLimit)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let problem = nearby.problem {
+            if let problem = nearby.shownProblem {
                 RemoteNote(text: "\(problem.title). \(problem.text)")
                 if problem == .notAllowed { SettingsButton() }
             } else {
@@ -302,19 +316,14 @@ struct NearbyPanel: View {
         .onChange(of: nearby.contactNote?.title) { _, title in
             if let title { AccessibilityNotification.Announcement(title).post() }
         }
-        .alert("An diesem Gerät weiterspielen?", isPresented: $isGoingOn) {
-            Button("Weiterspielen") { model.playOnOneDevice(session.record) }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Ihr spielt dann beide hier. Das andere Gerät kann nicht wieder einsteigen.")
-        }
     }
 
     @ViewBuilder private func contact(_ note: ContactNote) -> some View {
-        if note.offersOneDevice, !session.game.moves.isEmpty {
-            RemoteQuestion(text: note.title, note: note.detail) { Button("Hier zu zweit weiterspielen") { isGoingOn = true } }
-        } else {
-            RemoteQuestion(text: note.title, note: note.detail)
+        // Ohne Rückfrage: Beide Wege führen jederzeit zurück.
+        switch note.offer {
+        case .together: RemoteQuestion(text: note.title, note: note.detail) { Button(ContactNote.Offer.together.title) { session.playHere() } }
+        case .apart: RemoteQuestion(text: note.title, note: note.detail) { Button(ContactNote.Offer.apart.title) { session.playApart() } }
+        case nil: RemoteQuestion(text: note.title, note: note.detail)
         }
     }
 }

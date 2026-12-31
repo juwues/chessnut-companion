@@ -12,7 +12,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, deren Verbindung so aussieht (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
+/// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, die so verbunden ist oder so liegt (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -39,7 +39,7 @@ struct Demo {
     var hasPartner = false
     /// Wie lange der Mitspieler nach seinem ersten Zug weg ist.
     var partnerAbsence: Duration?
-    /// Öffnet gleich eine laufende Partie an zwei iPhones, deren Verbindung so aussieht.
+    /// Öffnet gleich eine laufende Partie an zwei iPhones in diesem Zustand.
     var contact: DemoContact?
     var invitation: (NearbyInvitation, isHost: Bool)?
     var ownMoves: [ChessMove] = []
@@ -131,9 +131,7 @@ struct Demo {
             running[0].clock = GameClock(control: TimeControl(minutes: 5), white: .seconds(300 - secondsLeft), black: .seconds(83))
         }
         if let contact {
-            var record = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: .white), isHost: true, partnerName: "Anna"))
-            record.moves = Array(Self.operaGame.prefix(contact == .away ? 12 : 13))
-            running.insert(record, at: 0)
+            running.insert(contact.record, at: 0)
         }
         model.seed(running + (showsIntro ? [] : hasHistory ? Self.history : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
         model.library.source = Self.download
@@ -180,6 +178,7 @@ struct Demo {
         }
         if Self.showsClock || contact != nil, let game = model.currentGame { model.resume(game) }
         if let screen { show(screen, in: model) }
+        contact?.prepare(model)
         return model
     }
 

@@ -32,6 +32,10 @@ private let savedGames = [
     #"""
     {"id":"00000000-0000-4000-8000-000000000006","moves":["f2f3","e7e5","g2g4","d8h4"],"origin":{"importedAt":"2026-12-31T06:53:20Z","isCutShort":true},"outcome":{"win":{"_0":"black","_1":"checkmate"}},"playerSide":"white","startFEN":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","startedAt":"2026-12-31T06:53:20Z"}
     """#,
+    /// An zwei iPhones begonnen, jetzt spielen beide an diesem.
+    #"""
+    {"clock":{"black":0,"white":0},"id":"00000000-0000-4000-8000-000000000007","moves":["e2e4"],"names":{"black":"Ben","white":"Anna"},"nearby":{"invitation":{"hostSide":"white","id":"00000000-0000-4000-8000-00000000000A","key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},"isHost":false,"partnerName":"Anna","seat":{"moves":3,"place":"guest"},"takebacks":0},"playerSide":"black","startFEN":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","startedAt":"2026-12-31T16:30:00Z"}
+    """#,
 ]
 
 @Suite struct SavedGamesTests {
@@ -73,6 +77,8 @@ private let savedGames = [
         #expect(games[4].remoteName == "Anna")
         #expect(games[4].nearby?.help == .both)
         #expect(games[5].isImported)
+        #expect(games[6].nearby?.place == .here)
+        #expect(games[6].isTwoPlayer)
     }
 
     /// Alle Werte, die in den Partien oben nicht vorkommen, aber gespeichert sein können.

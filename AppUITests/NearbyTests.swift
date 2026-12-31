@@ -172,6 +172,36 @@ final class NearbyTests: UITestCase {
         XCTAssertFalse(app.staticTexts["Anna hat die Partie gerade nicht offen"].exists)
     }
 
+    /// Beide an dieses Gerät und zurück, über „Mehr“ und über die Karte. Was wann gilt, prüfen die Kern-Tests.
+    func testMoveToOneDeviceAndBack() throws {
+        let app = launch("-geraete", "verbunden")
+        XCTAssertTrue(app.staticTexts["Verbunden"].waitForExistence(timeout: 20))
+        button(app, "Mehr").tap()
+        XCTAssertTrue(button(app, "Zusammen an diesem Gerät").waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("129-umzug-mehr")
+        button(app, "Zusammen an diesem Gerät").tap()
+        XCTAssertTrue(app.staticTexts["Ihr spielt jetzt beide hier"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Zieht hier mit"].exists)
+        sleep(1)
+        shoot("129-umzug-hier")
+        button(app, "Jeder am eigenen Gerät").tap()
+        XCTAssertTrue(app.staticTexts["Verbunden"].waitForExistence(timeout: 5))
+        shoot("129-umzug-getrennt")
+
+        // Nach dem ersten Zug ist die Karte weg, der Rückweg steht unter „Mehr“.
+        button(app, "Mehr").tap()
+        button(app, "Zusammen an diesem Gerät").tap()
+        XCTAssertTrue(app.staticTexts["Ihr spielt jetzt beide hier"].waitForExistence(timeout: 5))
+        play(app, "d8", "e7", "schwarze Dame")
+        XCTAssertTrue(app.staticTexts["Ihr spielt jetzt beide hier"].waitForNonExistence(timeout: 5))
+        play(app, "b1", "c3", "weißer Springer")
+        button(app, "Mehr").tap()
+        button(app, "Jeder am eigenen Gerät").tap()
+        XCTAssertTrue(app.staticTexts["Verbunden"].waitForExistence(timeout: 5))
+        waitForPiece(app, "c3", "weißer Springer")
+    }
+
     /// Der andere kommt nicht wieder. Hell und mit großer Schrift, dazu das Scannen ohne Kamera.
     func testGoOnAtOnePhone() throws {
         let app = launch("-mitspieler", "-verlassen", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
@@ -201,13 +231,15 @@ final class NearbyTests: UITestCase {
            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'feld-e4' AND label CONTAINS 'weißer Bauer'")).firstMatch.exists == false {
             play(app, "e2", "e4", "weißer Bauer")
         }
-        let goOn = button(app, "Hier zu zweit weiterspielen")
+        let goOn = button(app, "Zusammen an diesem Gerät")
         XCTAssertTrue(goOn.waitForExistence(timeout: 15))
         reveal(goOn, in: app)
         shoot("121-hell-getrennt")
         goOn.tap()
-        app.alerts.buttons["Weiterspielen"].tap()
         XCTAssertTrue(button(app, "Tipp").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Ihr spielt jetzt beide hier"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("121b-hell-beide-hier")
     }
 
     private func openTwoPhones(_ app: XCUIApplication) {

@@ -52,7 +52,7 @@ spacing:
 
 # Gestaltung
 
-Die Regeln für jeden Bildschirm, kurz genug, um sie ganz zu lesen. Zielgruppe und Charakter stehen in [PRODUCT.md](../PRODUCT.md), Bausteine, Bewegungen und Bildschirme im Einzelnen in [UI.md](UI.md).
+Die Regeln für jeden Bildschirm. Zielgruppe und Charakter stehen in [PRODUCT.md](../PRODUCT.md), Bausteine, Bewegungen und Bildschirme im Einzelnen in [UI.md](UI.md).
 
 ## Overview
 
@@ -62,7 +62,7 @@ Die Regeln für jeden Bildschirm, kurz genug, um sie ganz zu lesen. Zielgruppe u
 2. **Auf einen Blick klar.** Jeder Bildschirm hat eine Überschrift und eine Hauptaktion und sagt zuerst, worum es geht, dann, was es bedeutet, dann die Zahlen. Was iOS schon kann, sieht aus und bedient sich wie dort. Seltenes steht unter „Mehr“.
 3. **Gleiches sieht überall gleich aus und tut dasselbe.** Für jedes Element gibt es einen Baustein, und seine Bedeutung wechselt nie still. Abweichungen brauchen einen Grund im Bildschirm. Ein Abstecher, etwa zum Ausprobieren, ist eine eigene Ebene mit einem Ausgang.
 4. **Verlässlich bis ins Detail.** Nichts springt, flackert oder liegt übereinander. Jede Aktion hinterlässt eine sichtbare Spur, am Element selbst oder als kurzer Hinweis. Die App sagt ehrlich, was gerade ist, auch wenn sie sucht, rechnet oder etwas fehlt, und dann, wie es weitergeht. Was man versehentlich tut, lässt sich zurücknehmen, wo immer es geht.
-5. **Gute Vorauswahl statt vieler Fragen.** Wer nichts ändert, bekommt eine gute Partie. Vorlieben stehen in den Einstellungen, im Ablauf höchstens als eine Zeile.
+5. **Gute Vorauswahl statt vieler Fragen.** Wer nichts ändert, bekommt eine gute Partie. Vorlieben stehen in den Einstellungen, im Ablauf höchstens als eine Zeile. Was zwei Menschen leicht selbst aushandeln, regelt die App nicht.
 6. **Alltagssprache zuerst, Technik in die Details.** Vorn steht, was man ohne Vorwissen versteht. Engine, Elo und Kürzel stehen leise daneben oder am Ende.
 7. **Bewegung ist wohldosiert, Emotionen haben ihren Moment.** Meist zeigt Bewegung, was zusammengehört. Schmücken darf sie sparsam, nie, nur weil es geht. Gefeiert wird, was gerade gelungen ist, und die Geste wächst mit dem Anlass.
 
@@ -101,7 +101,7 @@ Weiche, durchgehende Rundungen. Haupt- und Nebenaktion sind Rechtecke mit runden
 - Eine Einheit bewegt sich als Ganzes: die Seite, die Karte, das Brett. Texte, Symbole und Zahlen darin bewegen sich nicht für sich.
 - Dasselbe Element darf sich verwandeln. Verschiedenes wechselt mit klarem Schnitt oder nacheinander, nie durchscheinend übereinander.
 - Dauern und Kurven kommen aus `Theme.swift`, neue nur mit Grund.
-- Die Gesten steigern sich: Der Coach freut sich (Vorsatz gehalten), dazu eine Vibration (Aufgabe gelöst), dazu Konfetti (Sieg, auch zu zweit an einem Gerät). Konfetti bleibt dem Sieg vorbehalten. Niederlage und Remis bleiben ruhig.
+- Die Gesten steigern sich: Der Coach freut sich (Vorsatz gehalten), dazu eine Vibration (Aufgabe gelöst), dazu Konfetti (Sieg, auch zu zweit an einem Gerät). Niederlage und Remis bleiben ruhig.
 - Klänge folgen denselben Stufen: eine Figur auf Holz beim Zug, zwei Töne zur gelösten Aufgabe, die Fanfare zum Sieg. Was auf dem Tisch schon klingt, was man nur durchblättert und was misslingt, bleibt still.
 - Jede Bewegung hat eine Fassung für „Bewegung reduzieren“.
 
@@ -111,7 +111,7 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 
 ## Components
 
-Erst in der Galerie nachsehen (`-demo -galerie`), dann bauen. Welcher Baustein wofür da ist, steht in [UI.md](UI.md#bausteine).
+Erst in der Galerie (`-demo -galerie`) und in [UI.md](UI.md#bausteine) nachsehen, dann bauen.
 
 Das App-Icon (`App/AppIcon.icon`) entsteht nach dem Skill `app-icon`.
 

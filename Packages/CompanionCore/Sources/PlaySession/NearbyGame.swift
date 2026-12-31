@@ -35,7 +35,11 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
     public var serviceName: String { id.uuidString.lowercased() }
 
     /// Auch die Kamera-App versteht sie und öffnet damit diese App.
-    public var url: URL {
+    public var url: URL { url(seeksHost: false) }
+
+    /// `seeksHost`: Eine laufende Partie soll sich wieder auf zwei Geräte verteilen, und der Code steht auf dem, das einst beigetreten ist.
+    /// Wer ihn scannt, nimmt den Platz des einladenden ein.
+    public func url(seeksHost: Bool) -> URL {
         var parts = URLComponents()
         parts.scheme = AppLink.scheme
         parts.host = Self.host
@@ -45,7 +49,12 @@ public struct NearbyInvitation: Codable, Hashable, Sendable {
             URLQueryItem(name: "k", value: key.base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")),
             URLQueryItem(name: "f", value: hostSide.rawValue),
         ] + (allowedHelp.map { [URLQueryItem(name: "h", value: $0.rawValue)] } ?? []) + (helpLimit.map { [URLQueryItem(name: "m", value: "\($0)")] } ?? [])
+            + (seeksHost ? [URLQueryItem(name: "p", value: "1")] : [])
         return parts.url!
+    }
+
+    public static func seeksHost(_ url: URL) -> Bool {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "p" } == true
     }
 
     public init(url: URL) throws(Problem) {
@@ -81,12 +90,38 @@ public struct NearbyGame: Codable, Hashable, Sendable {
     public let partnerName: String?
     /// So oft wurde etwas zurückgenommen. Ein Zug, der davor losgeschickt wurde, gilt danach nicht mehr.
     var takebacks = 0
+    /// Fehlt, solange sie nie umgezogen ist, und bei Partien aus Fassungen, die das noch nicht kannten.
+    private var seat: NearbySeat?
+
+    /// Wo gezogen wird, von diesem iPhone aus gesehen.
+    public enum Place: Sendable {
+        /// Jeder am eigenen Gerät.
+        case apart
+        /// Beide an diesem.
+        case here
+        /// Beide am anderen, hier schaut man zu.
+        case there
+    }
 
     public init(invitation: NearbyInvitation, isHost: Bool, partnerName: String?) {
+        self.init(invitation: invitation, isHost: isHost, partnerName: partnerName, takebacks: 0, seat: NearbySeat())
+    }
+
+    init(invitation: NearbyInvitation, isHost: Bool, partnerName: String?, takebacks: Int, seat: NearbySeat) {
         self.invitation = invitation
         self.isHost = isHost
         self.partnerName = partnerName
+        self.takebacks = takebacks
+        self.seat = seat.moves == 0 ? nil : seat
     }
+
+    /// Eine Partie, die bisher nur an diesem iPhone lag. Das andere kommt mit dem Code dazu.
+    public init(inviting invitation: NearbyInvitation, partnerName: String?) {
+        self.init(invitation: invitation, isHost: true, partnerName: partnerName, takebacks: 0, seat: NearbySeat(place: .host, moves: 1))
+    }
+
+    var currentSeat: NearbySeat { seat ?? NearbySeat() }
+    public var place: Place { currentSeat.place.map { ($0 == .host) == isHost ? .here : .there } ?? .apart }
 
     /// Eigene Farbe.
     public var side: Side { isHost ? invitation.hostSide : invitation.hostSide.opposite }
@@ -96,8 +131,10 @@ public struct NearbyGame: Codable, Hashable, Sendable {
 
 /// Was sich die beiden iPhones schicken. `hello` muss jede künftige Fassung lesen können, sonst bleibt der Hinweis auf die Version aus.
 enum NearbyMessage: Codable, Equatable {
-    case hello(version: Int, name: String?)
-    /// Vom einladenden iPhone, immer der ganze Stand. So schadet es nicht, wenn etwas verloren geht oder doppelt ankommt.
+    /// `seat`: wo die Partie zuletzt lag, `nil` aus Fassungen, in denen sie nicht umziehen kann.
+    /// `claim`: der eigene Stand, wenn hier inzwischen gezogen worden sein kann.
+    case hello(version: Int, name: String?, seat: NearbySeat? = nil, claim: NearbyState? = nil)
+    /// Von dem iPhone, das die Partie führt, immer der ganze Stand. So schadet es nicht, wenn etwas verloren geht oder doppelt ankommt.
     case state(NearbyState)
     /// Der Stand mit dieser Nummer ist angekommen.
     case seen(Int)
@@ -108,6 +145,10 @@ enum NearbyMessage: Codable, Equatable {
     /// Die Revanche ist angenommen und bekommt ihre eigene Verbindung.
     case next(NearbyInvitation)
     case ping
+    /// Das zuschauende iPhone möchte, dass wieder jeder am eigenen Gerät spielt.
+    case split
+    /// Welcher von zwei Ständen gilt. Es entscheidet das einladende iPhone, das andere bittet darum.
+    case choose(keepsHost: Bool)
     /// Verlässt die App oder die Partie. Ältere Fassungen überlesen das und bemerken nur, dass die Verbindung endet.
     case away
 }
@@ -123,4 +164,14 @@ struct NearbyState: Codable, Equatable {
     var takebacks: Int
     var outcome: GameOutcome?
     var proposal: Proposal?
+    var seat: NearbySeat?
+    /// Nur, wenn sie nicht in der Grundstellung begann.
+    var startFEN: String?
+
+    /// `nil`, wenn sich die Züge nicht spielen lassen.
+    var game: ChessGame? {
+        var game = try? ChessGame(startFEN: startFEN ?? ChessGame.standardFEN, moves: moves)
+        game?.settle(outcome)
+        return game
+    }
 }

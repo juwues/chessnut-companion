@@ -29,6 +29,7 @@ extension GameSession {
         case .settingUp: "Brett aufstellen"
         case .playerToMove where isTwoPlayer: (game.checkedKing == nil ? "" : "Schach, ") + "\(name(of: game.sideToMove)) ist am Zug"
         case .playerToMove: game.checkedKing == nil ? "Dein Zug" : "Schach, dein Zug"
+        case .opponentThinking where record.mode == .watching: game.sideToMove == playerSide ? "Dort bist du am Zug" : "\(name(of: game.sideToMove)) ist am Zug"
         case .opponentThinking: remote == nil ? "Gegner denkt" : "Gegner ist am Zug"
         case .connecting: "Lichess wird verbunden"
         case .aborted: "Partie abgebrochen"

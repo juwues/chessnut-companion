@@ -21,13 +21,15 @@ extension GameSession {
     /// Online wartet schon vorher jemand.
     public var exits: [GameExit] {
         guard !isEnded, online != nil || !game.moves.isEmpty else { return [] }
+        // Wer nur zuschaut, entscheidet nicht für die beiden am anderen Gerät.
+        if record.mode == .watching { return [later] }
         return [later, draw, canAbort ? abort : resignation].compactMap(\.self)
     }
 
     private var later: GameExit {
         let detail = switch record.mode {
         case .computer, .shared: "Die Partie bleibt gespeichert"
-        case .nearby: "Die Partie bleibt auf beiden Geräten gespeichert"
+        case .nearby, .watching: "Die Partie bleibt auf beiden Geräten gespeichert"
         case .online: "Deine Uhr läuft bei Lichess weiter"
         }
         return GameExit(kind: .later, title: "Später weiterspielen", detail: detail)
@@ -46,7 +48,7 @@ extension GameSession {
             case .refused: "Wieder möglich nach deinem nächsten Zug"
             }
             return GameExit(kind: .draw, title: "Remis anbieten", detail: detail, isEnabled: drawObstacle == nil)
-        case .nearby, .online:
+        case .nearby, .watching, .online:
             let obstacle: String? = if remote?.isConnected != true { waitForConnection }
                 else if game.moves.count < 2 { "Sobald ihr beide gezogen habt" }
                 else if remote?.asked != nil { "Dein Gegner überlegt noch" }
