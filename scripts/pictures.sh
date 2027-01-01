@@ -19,7 +19,6 @@ partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -zeige partie
 partie-brett | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -brettstellung rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R
 brett-aufstellen | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -boardMoves d2d4
 partie-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -zeige partie
-grosse-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -uhr
 zwei-geraete-verbunden | -geraete verbunden | 3
 zwei-geraete-schwach | -geraete schwach | 8
 zwei-geraete-weg | -geraete weg | 4
