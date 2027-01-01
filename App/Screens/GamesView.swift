@@ -22,6 +22,7 @@ struct GamesView: View {
                         Text("Importieren")
                     }
                 }
+                .tint(Color.ink)
             }
         }
     }

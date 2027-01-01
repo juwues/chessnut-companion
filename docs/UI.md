@@ -71,7 +71,7 @@ Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein
 
 Ein gesperrter Knopf bleibt als er selbst erkennbar: gleiche Form, gleiche Farbe, nur leise und ohne Tiefe. Von der Hauptaktion bleiben 14 % ihres Verlaufs, von der Tönung der Nebenaktion die Hälfte, die Schrift ist zu 70 % mit `ink-locked` gedämpft (`Color.locked`). Wartet er nur, bis etwas fertig ist, sieht man das an ihm: Ist bekannt, wie weit es ist, füllt sich die Hauptaktion von links mit ihrer vollen Farbe und wölbt sich, sobald sie bereit ist. Sonst dreht sich vor der Beschriftung ein kleiner Ladekreis, beim Startbalken anstelle seines Zeichens.
 
-Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#64B059` nach `#3B8040`, frischer als die Felder des Bretts und passend zu allem Eingeschalteten.
+Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#719F67` nach `#4D7D48`: derselbe Farbton wie Brettfelder und Eingeschaltetes, in der Kraft dazwischen. Auf weißen Flächen leuchtet ein Grün stärker als auf der dunklen Hauptaktion, deshalb dort prüfen.
 
 Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern der Einführung und im Film einer Partie (`scripts/intro-pictures/grund.py`), Grund von Jess auf Dunkel `#A09B90` nach `#88837A`, auf Hell `#E6E4DE` nach `#D2CFC7` (auf der Hauptaktion also umgekehrt zum übrigen Bildschirm), Brettfelder `#E9E4D4` und `#7A9270`, Bluetooth-Zeichen `#0082FC` (ohne Verbindung `#7A766E`) auf `#E1DED7`. Die Brettdesigns des Zusatzpakets sind Bilder aus `scripts/board-styles.py`, dort stehen ihre Farben. Im Mittel hat jedes Feld genau die angegebene, damit sich beide Figurenfarben überall gleich gut abheben. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
 
@@ -109,7 +109,7 @@ Erst warum, dann was zu tun ist. Ein Gedanke je Satz, höchstens zwei Sätze je 
 
 ## Leisten
 
-Leisten oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Unten sind die Knöpfe deckend, damit nichts durch ihre Beschriftung scheint, oben haben sie das Glas von iOS. Titel von Listen und Übersichten rollen mit dem Inhalt weg. Hat eine Seite eine eigene Überschrift, steht ihr Name nur klein in der Kopfleiste.
+Leisten oben und unten sind durchsichtig, der Inhalt läuft darunter unscharf aus (`scrollEdgeEffectStyle(.soft)`), auch das Brett. Keine deckende Fläche und kein Farbverlauf. Unten sind die Knöpfe deckend, damit nichts durch ihre Beschriftung scheint, oben haben sie das Glas von iOS und sind mit `ink` beschriftet, nicht grün. Titel von Listen und Übersichten rollen mit dem Inhalt weg. Hat eine Seite eine eigene Überschrift, steht ihr Name nur klein in der Kopfleiste.
 
 ## Bewegungen
 
