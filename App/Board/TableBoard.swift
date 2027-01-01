@@ -23,12 +23,7 @@ struct TableBoard: View {
             TableSlab()
             Canvas { context, size in
                 let cell = size.width / Self.extent.width
-                // Flach gezeichnet und in die Lage des Bretts gedreht, damit alles genau auf seinen Feldern liegt.
-                var surface = context
-                surface.translateBy(x: size.width / 2, y: size.height / 2)
-                surface.scaleBy(x: 1, y: TableGeometry.flatness)
-                surface.rotate(by: .radians(TableGeometry.turn))
-                surface.translateBy(x: -4 * cell, y: -4 * cell)
+                let surface = context.onTable(size, cell: cell)
                 BoardView.drawTrace(surface, of: lastMove, except: lit, cell: cell, bottom: bottom)
                 for square in lit { BoardView.drawLED(surface, square.rect(cell: cell, bottom: bottom), cell) }
             }
@@ -57,6 +52,44 @@ private struct TableSlab: View {
     }
 }
 
+extension GraphicsContext {
+    /// Flach gezeichnet und in die Lage des Bretts gedreht, damit alles genau auf seinen Feldern liegt. Der Ursprung ist die hintere linke Ecke der Felder.
+    fileprivate func onTable(_ size: CGSize, cell: CGFloat) -> GraphicsContext {
+        var surface = self
+        surface.translateBy(x: size.width / 2, y: size.height / 2)
+        surface.scaleBy(x: 1, y: TableGeometry.flatness)
+        surface.rotate(by: .radians(TableGeometry.turn))
+        surface.translateBy(x: -4 * cell, y: -4 * cell)
+        return surface
+    }
+}
+
+/// Zeilen und Linien, wie auf den Rahmen gedruckt. Anders als auf dem flachen Brett stehen die Zahlen rechts:
+/// Links verdecken die stehenden Figuren der Randlinie sie, rechts ist vorn.
+private struct TableCoordinates: View {
+    var bottom: Side
+
+    /// In Feldern: Mitte der oberen Fläche des Rahmens, seine Kante ist abgerundet, und die Größe der Schrift.
+    private nonisolated static let rim = 0.23, fontSize = 0.34
+
+    @Environment(\.boardStyle) private var style
+
+    var body: some View {
+        let color = style.label
+        Canvas { context, size in
+            let cell = size.width / TableBoard.extent.width, surface = context.onTable(size, cell: cell)
+            func draw(_ text: String, x: Double, y: Double) {
+                surface.draw(Text(text).font(.system(size: Self.fontSize * cell, weight: .semibold)).foregroundStyle(color.opacity(0.8)), at: CGPoint(x: x * cell, y: y * cell))
+            }
+            for step in 0..<8 {
+                let index = bottom == .white ? step : 7 - step, middle = Double(step) + 0.5
+                draw(String("abcdefgh".dropFirst(index).prefix(1)), x: middle, y: 8 + Self.rim)
+                draw("\(index + 1)", x: 8 + Self.rim, y: 8 - middle)
+            }
+        }
+    }
+}
+
 /// Eine Figur, die gerade am Finger hängt.
 struct LiftedPiece: Equatable {
     var square: Square
@@ -64,7 +97,8 @@ struct LiftedPiece: Equatable {
     var point: CGPoint
 }
 
-/// Die stehenden Figuren. Ein Zug gleitet wie auf dem flachen Brett.
+/// Die stehenden Figuren und unter ihnen die Koordinaten, denn beides wechselt mit der Seite, von der man schaut.
+/// Ein Zug gleitet wie auf dem flachen Brett.
 private struct TablePieces: View {
     var placement: Placement
     var bottom: Side
@@ -78,6 +112,7 @@ private struct TablePieces: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
+                TableCoordinates(bottom: bottom).zIndex(-100)
                 ForEach(tracker.tokens) { token in
                     let finger = lifted?.square == token.square ? lifted?.point : nil
                     Image("table-" + token.piece.imageName).resizable().interpolation(.high)
@@ -235,7 +270,7 @@ struct TurningBoard: View {
         .animation(reduceMotion ? nil : .turn) { $0.modifier(Posing(progress: isOnTable ? 1 : 0)) }
         .onChange(of: board.bottom, initial: true) { old, new in
             guard isOnTable, seat != nil, old != new else { return seat = new }
-            // Auf dem Tisch lassen sich Bilder nicht drehen. Von beiden Seiten sieht das Brett gleich aus, also gehen nur die Figuren und kommen andersherum wieder.
+            // Auf dem Tisch lassen sich Bilder nicht drehen. Von beiden Seiten sieht das Brett gleich aus, also gehen nur Figuren und Koordinaten und kommen andersherum wieder.
             withAnimation(.easeIn(duration: 0.12)) { isClearing = true } completion: {
                 seat = new
                 withAnimation(.easeOut(duration: 0.2)) { isClearing = false }
