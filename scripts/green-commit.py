@@ -3,6 +3,9 @@
 
 Aufruf: scripts/green-commit.py [Commit]. Ohne Angabe der neueste passende. Braucht die volle Historie und gh.
 Ausgabe: commit=<SHA>, alles für Menschen geht nach stderr.
+
+Aufruf: scripts/green-commit.py --untested <Commit>. Gibt full=true und engines=true aus, wenn die ganze Suite auf diesem Stand noch nie lief.
+Rot zählt als gelaufen: Derselbe Stand noch einmal bringt nichts Neues, fehlte nur ein Mac, genügen die fehlgeschlagenen Jobs.
 """
 import json
 import os
@@ -10,6 +13,12 @@ import subprocess
 import sys
 
 REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "juwues/chessnut-companion")
+
+
+def is_full(run, jobs):
+    """Nach der Auswahl heißt „Alles“ je Teil anders, beim Überspringen bleibt ein einziger Job übrig."""
+    return (run["event"] in ("schedule", "workflow_dispatch") and run["head_branch"] == "main"
+            and any(job["name"].startswith("Alles (") and job["conclusion"] != "skipped" for job in jobs))
 
 
 def is_full_and_green(run, jobs):
@@ -30,6 +39,12 @@ def choose(wanted, history, green):
 
 def api(path):
     return json.loads(subprocess.run(["gh", "api", f"repos/{REPOSITORY}/{path}"], check=True, capture_output=True, text=True).stdout)
+
+
+def is_untested(commit):
+    """Ein Lauf, der noch wartet oder gerade auswählt, hat „Alles“ noch nicht: Er zählt nicht, und concurrency hält geplante Läufe auseinander."""
+    runs = api(f"actions/workflows/ci.yml/runs?branch=main&head_sha={commit}&per_page=100")["workflow_runs"]
+    return not any(is_full(run, api(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"]) for run in runs)
 
 
 def main(wanted):
@@ -53,4 +68,8 @@ def main(wanted):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1].strip() if len(sys.argv) > 1 else "")
+    if sys.argv[1:2] == ["--untested"]:
+        if is_untested(sys.argv[2]):
+            print("full=true\nengines=true")
+    else:
+        main(sys.argv[1].strip() if len(sys.argv) > 1 else "")
