@@ -2,7 +2,7 @@
 """Rendert das App-Icon in 3D, legt es als Icon-Composer-Datei ab und zeigt es mit Apples Darstellungen.
 
     pip install bpy numpy scipy shapely scikit-image pillow
-    scripts/app-icon.py entwurf [--schnell]  alle Fassungen aus VARIANTS nach icon-entwurf/ (rund 2 Minuten je Fassung, --schnell 30 Sekunden)
+    scripts/app-icon.py entwurf [--schnell]  alle Fassungen aus VARIANTS nach icon-entwurf/ (rund 4 Minuten je Fassung, --schnell 30 Sekunden)
     scripts/app-icon.py zeigen bild.png      Entwürfe nebeneinander, sofort (oder Pfade zu .icon-Ordnern angeben)
     scripts/app-icon.py holen bild.png       nach dem Push: Bilder aller Darstellungen von GitHub holen, als Übersicht
     scripts/app-icon.py einbauen             Entwurf „aktuell“ nach App/AppIcon.icon
