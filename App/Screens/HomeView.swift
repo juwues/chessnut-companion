@@ -174,7 +174,7 @@ struct BoardStatusRow: View {
                         status(name).accessibilityElement(children: .combine)
                     }
                     if model.hub.isRotated {
-                        Text("Brett steht gedreht. Die LEDs stimmen, die Koordinaten am Rand nicht.")
+                        Text("Brett steht gedreht. Seine LEDs stimmen, die Koordinaten auf seinem Rand nicht.")
                             .font(.subheadline).foregroundStyle(Color.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
