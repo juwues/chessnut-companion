@@ -179,7 +179,7 @@ import UIKit
         }
     }
 
-    /// Zeilen und Linien, wie auf den Rahmen gedruckt: eine durchsichtige Folie über dem ganzen Brett, auf die auch Licht und Schatten fallen.
+    /// Zeilen und Linien, wie auf den Rahmen gedruckt: eine durchsichtige Folie über dem ganzen Brett.
     private static func coordinates(bottom: Side) -> ModelEntity? {
         let pixels = 160.0, width = 9.0
         let format = UIGraphicsImageRendererFormat()
@@ -188,7 +188,7 @@ import UIKit
         let image = UIGraphicsImageRenderer(size: CGSize(width: width * pixels, height: width * pixels), format: format).image { context in
             UIColor.black.setFill()
             context.fill(CGRect(x: 0, y: 0, width: width * pixels, height: width * pixels))
-            let style: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: TableCoordinates.fontSize * pixels, weight: .semibold), .foregroundColor: UIColor(white: 0.8, alpha: 1)]
+            let style: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: TableCoordinates.fontSize * pixels, weight: .semibold), .foregroundColor: UIColor(white: 0.7, alpha: 1)]
             for (text, place) in TableCoordinates.marks(bottom: bottom) {
                 let size = text.size(withAttributes: style)
                 // Der Rahmen beginnt ein halbes Feld vor den Feldern.
@@ -196,10 +196,8 @@ import UIKit
             }
         }.cgImage
         guard let image, let texture = try? TextureResource(image: image, options: .init(semantic: .raw, mipmapsMode: .allocateAndGenerateAll)) else { return nil }
-        var material = PhysicallyBasedMaterial()
-        material.baseColor = .init(tint: UIColor(rgb: 0xF2E0BD))
-        material.roughness = .init(floatLiteral: 0.6)
-        material.metallic = .init(floatLiteral: 0)
+        // Ohne Glanz: Der läge auch auf den durchsichtigen Stellen, und die Folie schaute an den runden Ecken des Rahmens heraus.
+        var material = UnlitMaterial(color: UIColor(rgb: 0xF2E0BD))
         material.blending = .transparent(opacity: .init(scale: 1, texture: .init(texture)))
         let sheet = ModelEntity(mesh: .generatePlane(width: Float(width), depth: Float(width)), materials: [material])
         // Knapp über dem Rahmen, unter den Markierungen der Felder.
