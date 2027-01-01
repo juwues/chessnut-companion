@@ -59,6 +59,19 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
+      # Jeder Anlauf kostet eine Freigabe, deshalb gleich alle fehlenden Werte nennen. Hier kommt nur an, ob es sie gibt.
+      - name: Secrets vollständig?
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY != '' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
+          APP_SETTINGS: ${{ secrets.APP_SETTINGS != '' }}
+        run: |
+          missing=0
+          for name in ASC_KEY ASC_KEY_ID ASC_ISSUER_ID APP_SETTINGS; do
+            if [ "${!name}" != true ]; then echo "::error::In der Umgebung „testflight“ fehlt das Secret $name."; missing=1; fi
+          done
+          exit $missing
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.select.outputs.commit }}
