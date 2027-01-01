@@ -31,6 +31,9 @@ SCREENS = {
     "BoardStyleView": "brettdesign",
     "ShareGameView|Film.*|TableScene": "teilen",
     "GalleryView": "komponenten",
+    "ExtraPackageCard": "zusatzpaket",
+    # Jess auf jedem Grund: hell, dunkel, Hauptaktion und Bilder, dazu das Telefon in der Einführung.
+    "CoachFi(lm|gure)": "partiedetails|besprechung|coach|einstellungen|start-erster-besuch|zusatzpaket|telefon-details",
 }
 LIST = "scripts/pictures.sh"
 

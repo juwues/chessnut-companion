@@ -207,13 +207,13 @@ private struct MainSurface<S: InsettableShape>: ViewModifier {
         let filling = reduceMotion || progress == 0 ? nil : Animation.linear(duration: 0.2)
         content
             .foregroundStyle(isEnabled ? material.text : material.lockedText)
-            .environment(\.isOnMain, isEnabled)
+            .environment(\.isOnGreen, isEnabled)
             // Über der Füllung steht dieselbe Beschriftung in der Farbe der fertigen Hauptaktion, sonst wäre sie dort nicht zu lesen.
             .overlay {
                 if progress != nil {
                     content
                         .foregroundStyle(material.text)
-                        .environment(\.isOnMain, true)
+                        .environment(\.isOnGreen, true)
                         // Nur der Rand der Füllung gleitet. Die Prozentzahl wechselt ohne Übergang, sonst lägen kurz zwei übereinander.
                         .animation(filling) { $0.clipShape(filled) }
                         .accessibilityHidden(true)
@@ -270,8 +270,8 @@ private struct FloatingSurface<S: InsettableShape>: View {
 extension EnvironmentValues {
     /// Unter dem Knopf läuft Inhalt durch.
     @Entry var isInBar = false
-    /// Auf der Hauptaktion, die hell wie dunkel dieselbe kräftige Fläche ist.
-    @Entry var isOnMain = false
+    /// Auf kräftigem Grün, das hell wie dunkel dasselbe ist: der Hauptaktion und `PictureGround`.
+    @Entry var isOnGreen = false
     /// Der Knopf ist nur gesperrt, bis etwas fertig ist. Wird mit `waiting(_:progress:)` gesetzt.
     @Entry var waiting: Waiting?
 }

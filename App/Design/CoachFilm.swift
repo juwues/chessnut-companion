@@ -126,26 +126,24 @@ struct CoachScene: Equatable, Sendable {
 }
 
 /// Jess auf rundem Grund. Unten schneidet der Kreis die Figur ab, oben ragen nur die Ohren heraus.
+///
+/// Der Kreis ist durchscheinend und hebt sich so überall gleich ab: auf Hellem etwas dunkler als sein Untergrund, auf Dunklem und auf Grün etwas heller.
 struct CoachPortrait: View {
     var shot: CoachShot
     var size: CGFloat
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isOnMain) private var isOnMain
+    @Environment(\.isOnGreen) private var isOnGreen
 
-    /// Zart abgesetzt auf hellem Grund.
-    private static let light = LinearGradient(colors: [Color(red: 0xE6 / 255, green: 0xE4 / 255, blue: 0xDE / 255),
-                                                       Color(red: 0xD2 / 255, green: 0xCF / 255, blue: 0xC7 / 255)],
-                                              startPoint: .top, endPoint: .bottom)
-    /// Gedämpft auf dunklem Grund. Klar dunkler als das Gesicht, dazwischen verschwimmen beide.
-    private static let dimmed = LinearGradient(colors: [Color(red: 0xA0 / 255, green: 0x9B / 255, blue: 0x90 / 255),
-                                                        Color(red: 0x88 / 255, green: 0x83 / 255, blue: 0x7A / 255)],
-                                               startPoint: .top, endPoint: .bottom)
+    /// Von oben beleuchtet, also unten immer dunkler. Auf Grün kräftiger, sonst verschwimmt die grüne Mähne mit dem Kreis.
+    private var tint: [Color] {
+        if isOnGreen { return [.white.opacity(0.32), .white.opacity(0.2)] }
+        return colorScheme == .dark ? [.white.opacity(0.24), .white.opacity(0.14)] : [.ink.opacity(0.08), .ink.opacity(0.17)]
+    }
 
     var body: some View {
         Circle()
-            // Die Hauptaktion ist im Dunkeln hell und im Hellen dunkel.
-            .fill(colorScheme == .dark || isOnMain ? Self.dimmed : Self.light)
+            .fill(LinearGradient(colors: tint, startPoint: .top, endPoint: .bottom))
             .frame(width: size, height: size)
             .overlay(alignment: .bottom) {
                 let frames = shot.film.frames
