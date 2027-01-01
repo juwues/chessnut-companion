@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fotografiert die Bildschirme der App in Sekunden je Bild: Die App öffnet sie über Startargumente selbst, ohne UI-Test.
-# Aufruf: scripts/pictures.sh <Simulator> <Companion.app> <Zielordner>
+# Aufruf: scripts/pictures.sh <Simulator> <Companion.app> <Zielordner> [nur diese Namen …]
+# Was im Zielordner schon liegt, kommt nicht noch einmal dran. So gehen die geänderten Bildschirme voraus (scripts/first-pictures.py).
 # Zugleich der schnellste Rauchtest: Stürzt die App auf einem Bildschirm ab, schlägt das Skript fehl.
 #
 # Neuer Bildschirm oder Zustand? Hier eine Zeile ergänzen: Name | Startargumente (siehe App/Demo/Demo.swift).
@@ -49,9 +50,11 @@ teilen | -film
 komponenten | -galerie
 '
 device="$1" app="$2" target="$3"
+shift 3
+only="$*"
 bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+[ -d "$target" ] || xcrun simctl install "$device" "$app"
 mkdir -p "$target"
-xcrun simctl install "$device" "$app"
 # Feste Uhrzeit und voller Akku, sonst gälte beim Vergleich mit main jedes Bild als geändert.
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 
@@ -77,7 +80,8 @@ shoot() {
 status=0
 while IFS='|' read -r name arguments delay; do
   name=$(echo $name)
-  [ -n "$name" ] || continue
+  [ -n "$name" ] && [ ! -e "$target/$name-hell.png" ] || continue
+  case " ${only:-$name} " in *" $name "*) ;; *) continue ;; esac
   xcrun simctl ui "$device" appearance dark < /dev/null
   # shellcheck disable=SC2086
   pid=$(xcrun simctl launch --terminate-running-process "$device" "$bundle" -demo -wie-system -AppleLanguages "(de)" -AppleLocale de_DE $arguments < /dev/null | awk '{print $NF}')
