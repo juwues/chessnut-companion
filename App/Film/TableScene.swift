@@ -147,6 +147,9 @@ import UIKit
         // Wer Schwarz spielte, sieht seine Seite vorn. Licht und Schatten bleiben dabei stehen.
         if reel.bottom == .black { board.orientation = simd_quatf(angle: .pi, axis: [0, 1, 0]) }
 
+        // Die Koordinaten drehen sich nicht mit dem Brett, sie stehen immer vorn.
+        if let coordinates = Self.coordinates(bottom: reel.bottom) { root.addChild(coordinates) }
+
         // Der Grund hängt fest hinter allem und füllt das Bild, wie bei der Einführung. Nur das Brett bewegt sich.
         var picture = UnlitMaterial(applyPostProcessToneMap: false)
         picture.color = .init(tint: .white, texture: .init(shapes.backdrop))
@@ -174,6 +177,34 @@ import UIKit
             self.panel = (sheet, sheet.position, [-sin(turn), 0, -cos(turn)])
             root.addChild(sheet)
         }
+    }
+
+    /// Zeilen und Linien, wie auf den Rahmen gedruckt: eine durchsichtige Folie über dem ganzen Brett.
+    private static func coordinates(bottom: Side) -> ModelEntity? {
+        let pixels = 160.0, width = 9.0
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width * pixels, height: width * pixels), format: format).image { context in
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width * pixels, height: width * pixels))
+            let style: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: TableCoordinates.fontSize * pixels, weight: .semibold), .foregroundColor: UIColor(white: 0.7, alpha: 1)]
+            for (text, place) in TableCoordinates.marks(bottom: bottom) {
+                let size = text.size(withAttributes: style)
+                // Der Rahmen beginnt ein halbes Feld vor den Feldern.
+                text.draw(at: CGPoint(x: (place.x + 0.5) * pixels - size.width / 2, y: (place.y + 0.5) * pixels - size.height / 2), withAttributes: style)
+            }
+        }.cgImage
+        guard let image, let texture = try? TextureResource(image: image, options: .init(semantic: .raw, mipmapsMode: .allocateAndGenerateAll)) else { return nil }
+        // Ohne Glanz: Der läge auch auf den durchsichtigen Stellen, und die Folie schaute an den runden Ecken des Rahmens heraus.
+        var material = UnlitMaterial(color: UIColor(rgb: 0xF2E0BD))
+        material.blending = .transparent(opacity: .init(scale: 1, texture: .init(texture)))
+        let sheet = ModelEntity(mesh: .generatePlane(width: Float(width), depth: Float(width)), materials: [material])
+        // Knapp über dem Rahmen, unter den Markierungen der Felder.
+        sheet.position.y = 0.015
+        // Sonst läge das ganze Brett im Schatten der Folie.
+        sheet.components.set(DynamicLightShadowComponent(castsShadow: false))
+        return sheet
     }
 
     /// Eine dunkle, durchsichtige Fläche mit runden Ecken. Sie liegt auf dem Tisch, damit das Brett mit seiner Ecke darüber ragt,
