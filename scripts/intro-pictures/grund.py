@@ -1,12 +1,13 @@
-"""Hintergrund der Einführungsbilder und des Films einer Partie in zwei Ebenen: ein weicher Verlauf in frischem Grün und ein großer Lichtkegel, der von links oben einfällt.
-Das Licht der gerenderten Szenen kommt von derselben Seite. Der Kegel liegt getrennt, damit er auf der Titelkarte einmal aufgehen kann. Farben ändern geht so ohne neues Rendern."""
+"""Hintergrund der Einführungsbilder und des Films einer Partie in zwei Ebenen: ein weicher Verlauf und ein großer Lichtkegel, der von links oben einfällt.
+Das Licht der gerenderten Szenen kommt von derselben Seite. Der Kegel liegt getrennt, damit er auf der Titelkarte einmal aufgehen kann. Farben ändern geht so ohne neues Rendern.
+Im Dunklen ist es das Grün der Hauptaktion (`MainTop`, `MainBottom`), zum Licht hin wird es frischer und heller, als es auf einer Fläche der App sein dürfte."""
 import pathlib, sys
 import numpy as np
 from PIL import Image
 
 LIN = lambda h: (np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255) ** 2.2
-DEEP, MID, FRESH, WARM = map(LIN, ("1C4228", "3A7D42", "6CB85F", "F4F3B4"))
-GLOW = np.array((0xCD, 0xF2, 0xA6))
+DEEP, MID, FRESH, WARM = map(LIN, ("163A29", "32784F", "6DB57C", "F5EFC0"))
+GLOW = np.array((0xD8, 0xF0, 0xB8))
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
 def grid(w, h, scale):

@@ -4,7 +4,7 @@
 Aufruf: scene.py <karte> <ziel.png> [--quick], je Bild ein bis zwei Minuten
 Karten: titel, brett, brett-an, gegner, zuzweit, online. Was darauf steht, sagt karten.py.
 Karten: titel, brett, brett-an, gegner, zuzweit, online
-Eine Einheit ist ein Feld des Bretts. Die Bildschirme der Telefone sind echte Aufnahmen aus den UI-Tests, mit Uhrzeit und Statuszeile eines Fotos. Farben über „Standard“, damit Felder und Bildschirme ihre Farben aus der App behalten.
+Eine Einheit ist ein Feld des Bretts. Die Bildschirme der Telefone sind echte Aufnahmen aus der CI (phones.py). Farben über „Standard“, damit Felder und Bildschirme ihre Farben aus der App behalten.
 """
 import math, pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -81,8 +81,23 @@ def led():
     return m
 
 
+def coordinates():
+    """Vorn und rechts auf den Rahmen gedruckt, Lage und Größe wie `TableCoordinates`. Auf dem Bildschirm nehmen sie die Schrift von iOS, Inter kommt ihr hier am nächsten."""
+    paint, rim = material("C9B692", 0.6), 4.23
+    font = next((bpy.data.fonts.load(f) for f in ("/System/Library/Fonts/SFNS.ttf", "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf") if pathlib.Path(f).exists()), None)
+    marks = [(c, i - 3.5, -rim) for i, c in enumerate("abcdefgh")] + [(str(i + 1), rim, i - 3.5) for i in range(8)]
+    for text, x, y in marks:
+        data = bpy.data.curves.new("mark", "FONT")
+        data.body, data.size, data.align_x = text, 0.34, "CENTER"
+        if font: data.font = font
+        data.materials.append(paint)
+        o = bpy.data.objects.new("mark", data); scene.collection.objects.link(o)
+        # Alle auf einer Grundlinie, sonst hüpften die Buchstaben.
+        o.location = (x, y - 0.11, 0.013)
+
+
 def board(fen, lit=(), at=(0, 0), turn=0):
-    whole = group(B["board"])
+    whole = group(lambda: (B["board"](), coordinates()))
     for y, row in enumerate(fen.split("/")):
         x = 0
         for c in row:
@@ -188,7 +203,7 @@ def stand(g, at, height, turn, lean, roll=0):
 
 def catcher():
     """Unterlage: fängt nur Schatten. Verlauf und Licht dahinter kommen aus grund.py, so lassen sie sich ohne neues Rendern ändern."""
-    m = material("4E9A57", 0.95)
+    m = material("4A9468", 0.95)
     bpy.ops.mesh.primitive_plane_add(size=120)
     o = bpy.context.object; o.data.materials.append(m); o.is_shadow_catcher = True
 

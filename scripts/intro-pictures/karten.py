@@ -27,7 +27,8 @@ elif card == "online":
     light("AREA", (-13, -13, 24), (0, 0, 8), 5600, 11, (1, 0.94, 0.86))
     light("SUN", (8, -6, 6), (0, 0, 0), 0.3, 60, (0.9, 0.95, 1))
     stand(phone("online", 12.6, "B5AFA5"), (-4.6, 0), 12.6, 9, 10)
-    stand(phone("details", 12.6, "D8C9B0"), (4.2, -1.2), 12.6, -7, 10)
+    # Etwas tiefer, sonst stünde unten eine halbe Überschrift.
+    stand(phone("details", 12.6, "D8C9B0"), (4.2, -1.2, -0.5), 12.6, -7, 10)
     camera((0, 0, 9.0), 0, 12, 60, 24, WIDE)
 elif card == "titel":
     lamp(0.62)
