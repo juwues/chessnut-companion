@@ -66,8 +66,10 @@ struct BoardSettingsView: View {
         SettingsPage(title: "Bluetooth-Schachbrett") {
             // Wie im Fenster, das es sucht: Farbe hat es erst verbunden, dann steht darauf, was wirklich darauf steht.
             TableBoard(placement: live ?? .start)
-                .coloured(live != nil)
+                .saturation(live == nil ? 0 : 1)
                 .frame(width: 240)
+                // Die Zeile der Liste schneidet an ihrer Kante ab, auch den Schatten des Bretts.
+                .padding(.bottom, 16)
                 .frame(maxWidth: .infinity)
                 .animation(.page, value: live == nil)
                 .accessibilityHidden(true)
