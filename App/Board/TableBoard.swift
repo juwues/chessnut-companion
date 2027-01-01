@@ -66,11 +66,21 @@ extension GraphicsContext {
 
 /// Zeilen und Linien, wie auf den Rahmen gedruckt. Anders als auf dem flachen Brett stehen die Zahlen rechts:
 /// Links verdecken die stehenden Figuren der Randlinie sie, rechts ist vorn.
-private struct TableCoordinates: View {
+struct TableCoordinates: View {
     var bottom: Side
 
-    /// In Feldern: Mitte der oberen Fläche des Rahmens, seine Kante ist abgerundet, und die Größe der Schrift.
-    private nonisolated static let rim = 0.23, fontSize = 0.34
+    /// Schriftgröße in Feldern.
+    nonisolated static let fontSize = 0.34
+
+    /// Was wo steht, in Feldern ab der hinteren linken Ecke. Gilt auch für das Brett im Film.
+    nonisolated static func marks(bottom: Side) -> [(text: String, place: CGPoint)] {
+        // Mitte der oberen Fläche des Rahmens, seine Kante ist abgerundet.
+        let rim = 8.23
+        return (0..<8).flatMap { step in
+            let index = bottom == .white ? step : 7 - step, middle = Double(step) + 0.5
+            return [(text: String("abcdefgh".dropFirst(index).prefix(1)), place: CGPoint(x: middle, y: rim)), (text: "\(index + 1)", place: CGPoint(x: rim, y: 8 - middle))]
+        }
+    }
 
     @Environment(\.boardStyle) private var style
 
@@ -78,13 +88,8 @@ private struct TableCoordinates: View {
         let color = style.label
         Canvas { context, size in
             let cell = size.width / TableBoard.extent.width, surface = context.onTable(size, cell: cell)
-            func draw(_ text: String, x: Double, y: Double) {
-                surface.draw(Text(text).font(.system(size: Self.fontSize * cell, weight: .semibold)).foregroundStyle(color.opacity(0.8)), at: CGPoint(x: x * cell, y: y * cell))
-            }
-            for step in 0..<8 {
-                let index = bottom == .white ? step : 7 - step, middle = Double(step) + 0.5
-                draw(String("abcdefgh".dropFirst(index).prefix(1)), x: middle, y: 8 + Self.rim)
-                draw("\(index + 1)", x: 8 + Self.rim, y: 8 - middle)
+            for (text, place) in Self.marks(bottom: bottom) {
+                surface.draw(Text(text).font(.system(size: Self.fontSize * cell, weight: .semibold)).foregroundStyle(color.opacity(0.8)), at: CGPoint(x: place.x * cell, y: place.y * cell))
             }
         }
     }
