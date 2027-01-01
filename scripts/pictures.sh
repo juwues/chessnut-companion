@@ -18,6 +18,7 @@ online | -zeige online -online
 partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -zeige partie
 partie-brett | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -brettstellung rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R
 brett-aufstellen | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -boardMoves d2d4
+partie-geschlagen | -partie d2d4,g8f6,d1d3,b7b6,g1h3,b8a6,c1e3,f6h5,d3a6,d7d5,b2b3,e7e5,a6b6,c7b6,d4e5,c8h3,e3b6,h3g2,b6d8,g2h1,e5e6,a7a6,e6f7,e8d7,e2e4,d7d8,e4e5,f8c5,f1a6,c5f2,e1f2,h1f3,a2a3,a8a6,f2f3,a6a3,a1a3,d8e7 -restzeit 200 -zeige partie
 partie-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -zeige partie
 zwei-geraete-verbunden | -geraete verbunden | 3
 zwei-geraete-schwach | -geraete schwach | 8

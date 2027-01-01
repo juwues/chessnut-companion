@@ -151,19 +151,18 @@ struct SuggestionPill: View {
     var action: () -> Void
 
     var body: some View {
-        let color = isLocked ? Color.extra : .action
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if isLocked { Image(systemName: "lock.fill").imageScale(.small) }
                 Text(text).multilineTextAlignment(.leading)
             }
-                .foregroundStyle(color)
+                .foregroundStyle(isLocked ? Color.extra : .ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(minHeight: 44)
                 // Zuletzt, sonst schrumpfte der Rahmen in einer langen Karte auf die Mindesthöhe.
                 .fixedSize(horizontal: false, vertical: true)
-                .background(color.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
+                .background(isLocked ? Color.extra.opacity(0.14) : .quiet, in: .rect(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(isLocked ? "\(text), gesperrt" : text)

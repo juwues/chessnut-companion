@@ -249,7 +249,7 @@ struct AnalysisView: View {
 
     private var headline: some View {
         let wording = session.ply > 0 ? MoveWording(session.game.moves[session.ply - 1]) : nil
-        return MoveHeadline(piece: wording?.piece ?? Piece(session.side, .king), title: wording?.text ?? startTitle, detail: detail(wording)) {
+        return MoveHeadline(title: wording?.text ?? startTitle, detail: detail(wording)) {
             // Nur das Wort: Mit den Schachzeichen läse sich „Fehler ?“ wie eine Frage.
             if let move = session.shownMove {
                 let isStrength = session.record.review?.isStrength(move) == true
@@ -505,9 +505,8 @@ private struct UnderBoard<Content: View>: View {
     }
 }
 
-/// Figur, Zug in Worten und eine leise Zeile dazu, rechts darin das Wichtigste.
+/// Zug in Worten und eine leise Zeile dazu, rechts darin das Wichtigste.
 private struct MoveHeadline<Badge: View>: View {
-    var piece: Piece
     var title: String
     var detail: String
     @ViewBuilder var badge: Badge
@@ -516,21 +515,18 @@ private struct MoveHeadline<Badge: View>: View {
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize
         let line = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        HStack(spacing: 12) {
-            PieceTile(piece: piece, size: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                line {
-                    Text(detail).foregroundStyle(Color.inkMuted)
-                    if !isLarge { Spacer(minLength: 0) }
-                    badge
-                }
-                .font(.subheadline)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.headline)
+            line {
+                Text(detail).foregroundStyle(Color.inkMuted)
+                if !isLarge { Spacer(minLength: 0) }
+                badge
             }
-            .lineLimit(isLarge ? nil : 1)
-            .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.subheadline)
         }
+        .lineLimit(isLarge ? nil : 1)
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }
 
@@ -569,7 +565,7 @@ private struct ChoiceCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(role).font(.caption).foregroundStyle(Color.inkMuted)
                 HStack(spacing: 6) {
-                    PieceTile(piece: candidate.wording.piece, size: 24)
+                    FieldPiece(piece: candidate.wording.piece, size: 24)
                     Text(step).font(.callout.weight(.semibold))
                 }
                 HStack(spacing: 4) {

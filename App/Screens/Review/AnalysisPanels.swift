@@ -131,7 +131,7 @@ struct MoveList: View {
             Button { select(move.ply + 1) } label: {
                 HStack(spacing: 6) {
                     // Bei sehr großer Schrift zählt die Breite für das Kürzel.
-                    if !typeSize.isAccessibilitySize { PieceTile(piece: wording.piece, size: 26) }
+                    if !typeSize.isAccessibilitySize { FieldPiece(piece: wording.piece, size: 26) }
                     Text(wording.notation).foregroundStyle(Color.ink)
                     Text(move.judgement.glyph).fontWeight(.semibold).foregroundStyle(move.judgement.color ?? .clear)
                     Spacer(minLength: 0)

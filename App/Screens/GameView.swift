@@ -584,8 +584,9 @@ struct GameView: View {
                 Text(verbatim: "\(rating)").foregroundStyle(Color.inkMuted).monospacedDigit().accessibilityLabel("Wertung \(rating)")
             }
             if isThinking { ProgressView().controlSize(.small).accessibilityLabel("denkt nach") }
-            Spacer(minLength: 8)
-            CapturedPieces(placement: session.game.placement, by: side)
+            Spacer(minLength: 8).layoutPriority(-2)
+            // Name und Uhr gehen vor.
+            CapturedPieces(placement: session.game.placement, by: side).layoutPriority(-1)
             ClockLabel(clock: session.clock, side: side)
         }
         .frame(minHeight: 32)
@@ -804,33 +805,57 @@ struct GameView: View {
     }
 }
 
-/// Geschlagene Figuren einer Seite und ihr Materialvorsprung.
+/// Geschlagene Figuren einer Seite und ihr Materialvorsprung, in derselben Zeichnung wie auf dem Brett.
 struct CapturedPieces: View {
     var placement: Placement
     var by: Side
 
     private static let initial: [(PieceKind, count: Int, value: Int)] = [(.queen, 1, 9), (.rook, 2, 5), (.bishop, 2, 3), (.knight, 2, 3), (.pawn, 8, 1)]
+    private static let size: CGFloat = 24, inset: CGFloat = 4
+    /// In der Zeichnung ist ringsum Luft, deshalb rücken sie zusammen.
+    private static let gap: CGFloat = -4
 
     var body: some View {
-        let captured = Self.initial.flatMap { kind, count, _ in Array(repeating: kind, count: max(0, count - self.count(kind, by.opposite))) }
+        let captured = Self.initial.map { kind, count, _ in (kind: kind, count: max(0, count - self.count(kind, by.opposite))) }.filter { $0.count > 0 }
         let lead = material(by) - material(by.opposite)
         HStack(spacing: 8) {
             if !captured.isEmpty {
-                HStack(spacing: -5) {
-                    ForEach(Array(captured.enumerated()), id: \.offset) { _, kind in
-                        Image(Piece(by.opposite, kind).imageName).resizable().frame(width: 18, height: 18)
-                    }
-                }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 3)
-                // Auf dem dunklen Grund wären schwarze Figuren nicht zu sehen.
-                .boardSquare(7)
+                let width = Self.width(of: captured)
+                // Neben langen Namen und der Uhr reicht der Platz nicht immer, dann lässt sich die Reihe wischen.
+                ScrollView(.horizontal) { pieces(captured) }
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                    .frame(minWidth: min(width, 96), maxWidth: width)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(FieldPiece.field(under: by.opposite))
+                    .clipShape(.rect(cornerRadius: 8, style: .continuous))
             }
-            if lead > 0 { Text("+\(lead)").font(.subheadline).monospacedDigit().foregroundStyle(Color.inkMuted) }
+            if lead > 0 { Text("+\(lead)").font(.subheadline).monospacedDigit().foregroundStyle(Color.inkMuted).fixedSize() }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lead > 0 ? "\(lead) Bauerneinheiten Vorsprung" : "")
         .accessibilityHidden(lead <= 0)
+    }
+
+    /// Gleiche stehen dicht hintereinander, verschiedene mit Abstand.
+    private static func step(_ kind: PieceKind) -> CGFloat { size * (kind == .pawn ? 0.5 : 0.64) }
+
+    private static func width(of captured: [(kind: PieceKind, count: Int)]) -> CGFloat {
+        captured.reduce(2 * inset + gap * CGFloat(captured.count - 1)) { $0 + size + step($1.kind) * CGFloat($1.count - 1) }
+    }
+
+    private func pieces(_ captured: [(kind: PieceKind, count: Int)]) -> some View {
+        HStack(spacing: Self.gap) {
+            ForEach(captured, id: \.kind) { kind, count in
+                HStack(spacing: Self.step(kind) - Self.size) {
+                    ForEach(0..<count, id: \.self) { _ in
+                        Image(Piece(by.opposite, kind).imageName).resizable().frame(width: Self.size, height: Self.size)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Self.inset)
+        .padding(.vertical, 2)
     }
 
     private func count(_ kind: PieceKind, _ side: Side) -> Int { placement.pieces.count { $0.piece == Piece(side, kind) } }

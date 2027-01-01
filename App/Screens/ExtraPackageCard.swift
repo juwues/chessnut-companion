@@ -105,10 +105,10 @@ private struct UnlockedPicture: View {
                 ForEach(isSmall ? ["Was wäre besser?"] : ["Was wäre besser?", "Wenn er zurückschlägt?", "Und wie geht es weiter?"], id: \.self) { question in
                     Text(question)
                         .font(.subheadline)
-                        .foregroundStyle(Color.action)
+                        .foregroundStyle(Color.ink)
                         .padding(.horizontal, 14)
                         .frame(height: 36)
-                        .background(Color.action.opacity(0.14), in: .rect(cornerRadius: 18, style: .continuous))
+                        .background(Color.quiet, in: .rect(cornerRadius: 18, style: .continuous))
                         .background(Color.ground, in: .rect(cornerRadius: 18, style: .continuous))
                 }
             }

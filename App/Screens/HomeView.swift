@@ -12,9 +12,15 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 8) {
-                    HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
+                    VStack(spacing: -HomeBackdrop.overlap) {
+                        Text(Bundle.main.appName).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                        HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
+                    }
+                    .background(alignment: .bottom) { HomeBackdrop() }
                     BoardStatusRow(alignment: .center)
                 }
+                // Der Knopf gehört zum Brett, darunter genügt deshalb wenig mehr Abstand als darüber.
+                .padding(.bottom, -8)
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
@@ -44,7 +50,7 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.bottom, 12)
             // Kommt oder geht mit dem Brett eine Zeile, rückt der Rest ruhig nach.
             .animation(.page, value: model.hub.state.isConnected)
             .animation(.page, value: model.hub.newGames > 0)
@@ -107,6 +113,46 @@ private struct HomeBoard: View {
             .containerRelativeFrame(.horizontal) { width, _ in min(width * TableBoard.share, 500) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
+    }
+}
+
+/// Hinter Titel und Brett: dessen Felder gehen groß und blass auf dem Tisch weiter und laufen aus, bevor die Hauptaktion kommt.
+/// Nur Grund, deshalb so zart, dass man das Brett zuerst sieht.
+private struct HomeBackdrop: View {
+    /// So weit reicht der Titel in den leeren Streifen über dem Brett. Ist oben links eine hohe Figur, steht sie davor.
+    static let overlap: CGFloat = 20
+
+    /// Wie weit der Grund über das Brett hinausreicht. Oben auch, wenn man den Bildschirm herunterzieht.
+    private static let above: CGFloat = 800, below: CGFloat = 76
+    /// Ein Feld des Grunds ist so breit wie ein halbes Brett samt Rahmen, seine Ecken liegen also genau unter denen des Bretts.
+    private static let field = 4.5
+
+    var body: some View {
+        Canvas { context, size in
+            let cell = min(size.width * TableBoard.share, 500) / TableBoard.extent.width
+            let bottom = size.height - Self.below
+            let centre = CGPoint(x: size.width / 2, y: bottom - (TableBoard.extent.height / 2 - TableBoard.spareBelow) * cell)
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color("Backdrop")))
+            var fields = Path()
+            for row in -9..<9 {
+                for column in -9..<9 where (row + column).isMultiple(of: 2) {
+                    fields.addRect(CGRect(x: Double(column) * Self.field, y: Double(row) * Self.field, width: Self.field, height: Self.field))
+                }
+            }
+            let onTable = CGAffineTransform(translationX: centre.x, y: centre.y).scaledBy(x: cell, y: cell * TableGeometry.flatness).rotated(by: TableGeometry.turn)
+            context.fill(fields.applying(onTable), with: .color(Color("BackdropField")))
+        }
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 330)
+            }
+        }
+        .containerRelativeFrame(.horizontal)
+        .frame(height: Self.above)
+        .offset(y: Self.below)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -198,7 +244,7 @@ struct BoardStatusRow: View {
                 if hasMenu { MenuChevron() }
             }
             .font(.subheadline)
-            .foregroundStyle(hasMenu ? Color.action : Color.inkMuted)
+            .foregroundStyle(Color.inkMuted)
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -250,7 +296,7 @@ struct GameRow: View {
 
     @ViewBuilder private func heading(_ font: Font, tracking: CGFloat = 0) -> some View {
         Text(record.title).font(font.weight(.medium)).tracking(tracking).frame(maxWidth: .infinity, alignment: .leading)
-        if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
+        if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.ink : .inkMuted) }
     }
 
     private var recognition: String? { model.progress[record.id]?.recognition(in: record) }

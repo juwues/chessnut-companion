@@ -96,7 +96,7 @@ struct BoardRow: View {
                         ConnectedLabel("Verbunden")
                         MenuChevron()
                     }
-                    .foregroundStyle(Color.action)
+                    .foregroundStyle(Color.inkMuted)
                 }
             }
             .accessibilityLabel("Bluetooth-Schachbrett, \(name) verbunden")

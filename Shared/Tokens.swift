@@ -21,8 +21,10 @@ extension Color {
     static let mistake = Color("Mistake")
     static let blunder = Color("Blunder")
 
-    /// Beschriftung von allem Tippbaren.
+    /// Tippbare Schrift ohne eigene Fläche.
     static let action = Color("Action")
+    /// Fläche der Nebenaktionen: Elfenbein, im Dunkeln nur ein Hauch davon. Die Schrift darauf ist `ink`.
+    static let quiet = Color("Quiet")
     /// Kräftige Linie, wo eine Markierung mindestens 3:1 braucht.
     static let outline = Color("Outline")
     /// Eingeschaltet oder ausgewählt. Weiße Schrift darauf ist lesbar.
@@ -37,30 +39,51 @@ extension Piece {
     var imageName: String { (side == .white ? "w" : "b") + kind.rawValue.uppercased() }
 }
 
-extension View {
-    /// Kachel unter Figuren und Zeichen, dem Feld eines Schachbretts nachempfunden: matt wie das Brett, nur etwas kräftiger, damit sie auch klein als Grün zu erkennen ist.
-    func boardSquare(_ radius: CGFloat = 12) -> some View {
-        background {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0x71 / 255, green: 0x9F / 255, blue: 0x67 / 255), Color(red: 0x4D / 255, green: 0x7D / 255, blue: 0x48 / 255)],
-                                     startPoint: .top, endPoint: .bottom))
-                .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+/// Grund einer Kachel. Weiße Figuren und Zeichen stehen auf dunklem, schwarze auf hellem.
+enum TileGround {
+    case walnut, ivory
+    /// In der Hauptaktion, wo Nussbaum zu schwer wäre.
+    case green
+
+    fileprivate var colors: [Color] {
+        switch self {
+        case .walnut: [Color(red: 0x5B / 255, green: 0x4A / 255, blue: 0x3D / 255), Color(red: 0x39 / 255, green: 0x2C / 255, blue: 0x23 / 255)]
+        case .ivory: [Color(red: 0xF3 / 255, green: 0xED / 255, blue: 0xDE / 255), Color(red: 0xDD / 255, green: 0xD5 / 255, blue: 0xC0 / 255)]
+        case .green: [Color(red: 0x55 / 255, green: 0x94 / 255, blue: 0x7A / 255), Color(red: 0x35 / 255, green: 0x6F / 255, blue: 0x53 / 255)]
         }
+    }
+
+    /// Licht auf der oberen Kante. Auf Elfenbein sähe man es nicht, dort zeichnet unten ein Hauch Holz den Rand.
+    fileprivate var edge: LinearGradient {
+        self == .ivory ? LinearGradient(colors: [.white.opacity(0.9), Color(red: 0x5C / 255, green: 0x40 / 255, blue: 0x2B / 255).opacity(0.3)], startPoint: .top, endPoint: .bottom)
+            : LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center)
     }
 }
 
-/// Figur auf einem Brettfeld, wie sie auch in Hauptaktion und Farbwahl erscheint.
+extension View {
+    /// Kachel unter einer Figur oder einem Zeichen.
+    func tile(_ ground: TileGround, radius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(LinearGradient(colors: ground.colors, startPoint: .top, endPoint: .bottom))
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(ground.edge, lineWidth: 1) }
+    }
+}
+
+/// Figur wie auf dem Brett der Startseite. Sie steht für jemanden oder für den Beginn von etwas: Gegner, Seite, neue Partie.
+/// Wo es um die Stellung geht, `FieldPiece`. Die Bilder kommen aus `scripts/table-board.py --tiles`, der Schatten läuft bis an den Rand.
 struct PieceTile: View {
     var piece: Piece
     var size: CGFloat = 36
+    /// Steht in der Hauptaktion.
+    var isOnMain = false
 
     var body: some View {
-        Image(piece.imageName)
+        Image("tile-" + piece.imageName)
             .resizable()
-            .scaledToFit()
-            .padding(size * 0.08)
+            .interpolation(.high)
             .frame(width: size, height: size)
-            .boardSquare(size * 0.28)
+            .tile(piece.side == .black ? .ivory : isOnMain ? .green : .walnut, radius: size * 0.28)
             .accessibilityHidden(true)
     }
 }

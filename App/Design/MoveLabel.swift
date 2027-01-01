@@ -1,7 +1,7 @@
 import ChessDomain
 import SwiftUI
 
-/// Ein Zug zum Verstehen: Figurenbild und Klartext, das Kürzel leise darunter.
+/// Ein Zug zum Verstehen: Klartext, das Kürzel leise darunter. Ohne Figurenbild, denn die Wörter nennen die Figuren schon.
 struct MoveLabel: View {
     var wording: MoveWording
     /// Steht vor dem Kürzel, zum Beispiel „Zug 14“.
@@ -13,47 +13,19 @@ struct MoveLabel: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            HStack(alignment: .top, spacing: -Self.overlap) {
-                PieceTile(piece: wording.piece, size: Self.tile).zIndex(1)
-                if let captured = wording.captured {
-                    PieceTile(piece: Piece(wording.piece.side.opposite, captured), size: 28)
-                        .mask { besideTheCapturer }
-                        .padding(.top, Self.drop)
-                }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                    // Ohne das feste Leerzeichen.
-                    .accessibilityLabel(wording.text + ending)
-                Text([detail, wording.notation].compactMap { $0 }.joined(separator: ", "))
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(Color.inkMuted)
-                    // Vorgelesen hilft das Kürzel niemandem.
-                    .accessibilityLabel(detail ?? "")
-                    .accessibilityHidden(detail == nil)
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                // Ohne das feste Leerzeichen.
+                .accessibilityLabel(wording.text + ending)
+            Text([detail, wording.notation].compactMap { $0 }.joined(separator: ", "))
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(Color.inkMuted)
+                // Vorgelesen hilft das Kürzel niemandem.
+                .accessibilityLabel(detail ?? "")
+                .accessibilityHidden(detail == nil)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private static let tile: CGFloat = 36
-    /// Versetzt und nur an der Ecke verdeckt bleiben es erkennbar zwei Felder.
-    private static let overlap: CGFloat = 2
-    private static let drop: CGFloat = 16
-    private static let gap: CGFloat = 2
-
-    /// Der Spalt zur schlagenden Figur ist ausgeschnitten statt übermalt, so passt er auf jeden Grund.
-    private var besideTheCapturer: some View {
-        Rectangle()
-            .overlay(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: Self.tile * 0.28 + Self.gap, style: .continuous)
-                    .frame(width: Self.tile + 2 * Self.gap, height: Self.tile + 2 * Self.gap)
-                    .offset(x: Self.overlap - Self.tile - Self.gap, y: -Self.drop - Self.gap)
-                    .blendMode(.destinationOut)
-            }
-            .compositingGroup()
     }
 
     /// Das Feld steht nie allein in der zweiten Zeile: „auf f3“ bleibt zusammen.
@@ -63,4 +35,21 @@ struct MoveLabel: View {
     }
 
     private var ending: String { wording.isCheckmate ? ", Schachmatt" : wording.isCheck ? ", Schach" : "" }
+}
+
+/// Figur wie auf dem flachen Brett, auf einem seiner Felder: Schwarz auf hellem, Weiß auf dunklem, so sind beide überall klar zu erkennen.
+/// Steht nur, wo sie ein Wort ersetzt. Für Gegner, Seite oder den Beginn einer Partie `PieceTile`.
+struct FieldPiece: View {
+    var piece: Piece
+    var size: CGFloat
+
+    var body: some View {
+        Image(piece.imageName)
+            .resizable()
+            .frame(width: size, height: size)
+            .background(Self.field(under: piece.side), in: .rect(cornerRadius: size * 0.2, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    static func field(under side: Side) -> Color { side == .white ? .darkSquare : .lightSquare }
 }

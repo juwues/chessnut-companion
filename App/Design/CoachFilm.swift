@@ -145,7 +145,7 @@ struct CoachPortrait: View {
     var body: some View {
         Circle()
             // Die Hauptaktion ist im Dunkeln hell und im Hellen dunkel.
-            .fill((colorScheme == .dark) != isOnMain ? Self.dimmed : Self.light)
+            .fill(colorScheme == .dark || isOnMain ? Self.dimmed : Self.light)
             .frame(width: size, height: size)
             .overlay(alignment: .bottom) {
                 let frames = shot.film.frames

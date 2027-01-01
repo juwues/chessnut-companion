@@ -19,17 +19,22 @@ colors:
   ink-muted-light: "#65625B"
   ink-locked: "#928F96"
   ink-locked-light: "#65625B"
-  main-top: "#FFFEFA"
-  main-top-light: "#45423B"
-  main-bottom: "#E3DDCD"
-  main-bottom-light: "#1F1D1A"
-  action: "#A9D09B"
-  action-light: "#35682F"
-  active: "#4B7F44"
+  main-top: "#37805D"
+  main-top-light: "#2F7552"
+  main-bottom: "#286346"
+  main-bottom-light: "#1B5439"
+  quiet: "#F4EAD81C"
+  quiet-light: "#EAE4D5"
+  action: "#9DD2AD"
+  action-light: "#176441"
+  active: "#38815B"
+  active-light: "#327B56"
+  backdrop: "#22302A"
+  backdrop-light: "#DCE6D6"
   connection: "#82B4F5"
   connection-light: "#1E62C4"
-  good: "#8DB580"
-  good-light: "#3B7035"
+  good: "#80B793"
+  good-light: "#1E6C47"
   mistake: "#E0A24C"
   mistake-light: "#8A5A0B"
   blunder: "#EB7B67"
@@ -56,7 +61,7 @@ Die Regeln für jeden Bildschirm. Zielgruppe und Charakter stehen in [PRODUCT.md
 
 ## Overview
 
-**Leitbild: ein gutes Holzbrett auf einem aufgeräumten Tisch.** Solide, warm, nichts wackelt, und man sieht sofort, wer am Zug ist. Im Umgang verhält sich die App wie Apples eigene Apps.
+**Leitbild: ein gutes Holzbrett auf einem aufgeräumten Tisch.** Solide, warm, nichts wackelt, und man sieht sofort, wer am Zug ist. Bedient wird die App wie Apples eigene.
 
 1. **Das Brett zuerst.** Das Brett, auf das man gerade schaut, bekommt den Platz. Es ist ein Gegenstand: quadratisch, gerahmt, nie beschnitten. Steht das echte auf dem Tisch, zeigt das iPhone stattdessen groß, was zu tun ist.
 2. **Auf einen Blick klar.** Jeder Bildschirm hat eine Überschrift und eine Hauptaktion und sagt zuerst, worum es geht, dann, was es bedeutet, dann die Zahlen. Was iOS schon kann, sieht aus und bedient sich wie dort. Seltenes steht unter „Mehr“.
@@ -70,8 +75,9 @@ Die Regeln für jeden Bildschirm. Zielgruppe und Charakter stehen in [PRODUCT.md
 
 Warm, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bedeutung.
 
-- **Grün** (`action`) heißt tippbar: grüne Schrift auf zarter Tönung. Kräftiges (`active`) heißt eingeschaltet oder ausgewählt. Leuchten dürfen nur Jess und große Bilder.
-- **Die Hauptaktion** (`main-top` nach `main-bottom`) ist der stärkste Kontrast auf dem Bildschirm, sonst nichts.
+- **Grün führt.** Die Hauptaktion (`main-top` nach `main-bottom`) ist die einzige große grüne Fläche. Sonst heißt Grün ausgewählt (`active`) oder tippbare Schrift (`action`). Leuchten dürfen nur Jess und große Bilder.
+- **Elfenbein** (`quiet`) tragen alle Nebenaktionen, neutral beschriftet.
+- **Figuren** stehen geschnitzt (`PieceTile`) für Spieler und Beginn, flach wie auf dem Brett, wo die Stellung zählt, und nie neben dem Wort, das sie nennt.
 - **Rot** (`blunder`) heißt Patzer oder dass etwas verloren geht. „Trennen“ und „Abmelden“ sind gewöhnliche Aktionen.
 - **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar, das Wort steht dabei. Das Bluetooth-Zeichen behält sein eigenes Blau.
 - **Bernstein** gehört den Feldern und LEDs auf dem gezeigten Brett, nie einer Schrift oder einem Zeichen. `mistake` ist allein die Einstufung „Fehler“.
@@ -84,7 +90,7 @@ SF Pro in den Textstilen von iOS, Zahlen in Tabellenziffern. Dynamic Type bis AX
 
 ## Layout
 
-Abstände 4, 8, 12, 16 und 24. Nähe zeigt, was zusammengehört: Zwischen zwei Gruppen ist sichtbar mehr Platz als in ihnen. Trennlinien stehen nur zwischen eigenständigen Einträgen. Alles muss auf dem iPhone 13 mini passen, Ziele sind mindestens 44 pt groß. Kopf- und Fußleiste sind durchsichtig, der Inhalt läuft darunter weich aus.
+Abstände 4, 8, 12, 16 und 24. Nähe zeigt, was zusammengehört: Zwischen zwei Gruppen ist sichtbar mehr Platz als in ihnen. Trennlinien stehen nur zwischen eigenständigen Einträgen. Alles muss auf dem iPhone 13 mini passen, Ziele mindestens 44 pt.
 
 ## Elevation & Depth
 
@@ -112,8 +118,6 @@ Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas
 ## Components
 
 Erst in der Galerie (`-demo -galerie`) und in [UI.md](UI.md#bausteine) nachsehen, dann bauen.
-
-Das App-Icon (`App/AppIcon.icon`) entsteht nach dem Skill `app-icon`.
 
 ## Do's and Don'ts
 

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Rendert das Bluetooth-Schachbrett und seine Figuren für `TableBoard`.
 
-Aufruf: pip install bpy numpy pillow && scripts/table-board.py [--styles | --models]
+Aufruf: pip install bpy numpy pillow && scripts/table-board.py [--styles | --tiles | --models]
 Die Kamera hat keine Perspektive. Dadurch sieht eine Figur auf jedem Feld gleich aus, und zwölf Bilder genügen für jede Stellung.
 Winkel und Maßstab stehen auch in `TableBoard`.
 
 Mit `--styles` entstehen nur die Bretter des Zusatzpakets, aus den Texturen von `scripts/board-styles.py`.
+Mit `--tiles` entstehen nur die Figuren der Kacheln (`PieceTile`): dieselben Aufnahmen, feiner gerendert und eng ausgeschnitten.
 Mit `--models` entstehen stattdessen dieselben Formen als 3D-Modelle für RealityKit (`TableScene`), mit gröberen Rundungen.
 """
 import json
 import math
 import pathlib
+import shutil
 import sys
 
 import bpy
@@ -19,10 +21,14 @@ from mathutils import Vector
 from PIL import Image
 
 TURN, TILT = math.radians(32), math.radians(38)
-PIXELS = 100  # je Feld, reicht bei dreifacher Auflösung für Felder bis 33 pt
+MODELS, STYLES, TILES = (f"--{name}" in sys.argv for name in ("models", "styles", "tiles"))
+PIXELS = 280 if TILES else 100  # je Feld, 100 reichen bei dreifacher Auflösung für Felder bis 33 pt
 BOARD, PIECE = (13, 8.6), 3.6  # Bildgrößen in Feldern
-MODELS, STYLES = "--models" in sys.argv, "--styles" in sys.argv
 TARGET = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Table"
+TILE_TARGET = TARGET.parent / "Tiles"
+# Ausschnitt je Figur: Anteil an der Breite der Aufnahme und Mitte von oben. Kleine Figuren kommen näher heran, König und Dame bleiben die größten.
+TILE_CROPS = {"P": (1 / 2.5, 0.547), "N": (1 / 2.25, 0.524), "B": (1 / 2.25, 0.51), "R": (1 / 2.25, 0.53), "Q": (1 / 1.9, 0.478), "K": (1 / 1.78, 0.468)}
+TILE_PIXELS = 240  # für die größte Kachel, 80 pt
 STYLE_SOURCE = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/BoardStyles"
 MODEL_TARGET = pathlib.Path(__file__).parent.parent / "App/Models"
 
@@ -315,12 +321,29 @@ def trim_shadow(path):
 PIECES = (("P", pawn), ("N", knight), ("B", bishop), ("R", rook), ("Q", queen), ("K", king))
 
 
+def cut_tile(path, name, kind):
+    """Der Schatten darf über den Rand laufen, dort schneidet ihn die Kachel ab."""
+    picture = Image.open(path)
+    share, middle = TILE_CROPS[kind]
+    side = picture.width * share
+    left, top = (picture.width - side) / 2, picture.height * middle - side / 2
+    folder = TILE_TARGET / f"{name}.imageset"
+    folder.mkdir(parents=True, exist_ok=True)
+    picture.resize((TILE_PIXELS, TILE_PIXELS), Image.LANCZOS, (left, top, left + side, top + side)).save(folder / f"{name}.png", optimize=True)
+    write(folder, {"images": [{"filename": f"{name}.png", "idiom": "universal", "scale": "3x"}]})
+    shutil.rmtree(path.parent)
+
+
 def take_photos():
     light_up()
     TARGET.mkdir(exist_ok=True)
     write(TARGET, {})
-    board()
-    shoot("table-board", *BOARD)
+    if TILES:
+        TILE_TARGET.mkdir(exist_ok=True)
+        write(TILE_TARGET, {})
+    else:
+        board()
+        shoot("table-board", *BOARD)
     for side, paint in (("w", WHITE), ("b", BLACK)):
         for kind, make in PIECES:
             make(paint)
@@ -334,7 +357,10 @@ def take_photos():
                 pivot.rotation_euler = (0, 0, TURN + math.radians(-25))
             bpy.ops.mesh.primitive_circle_add(radius=2.5, vertices=64, fill_type="NGON")
             bpy.context.object.is_shadow_catcher = True
-            trim_shadow(shoot(f"table-{side}{kind}", PIECE, PIECE, lift=0.5))
+            photo = shoot(f"{'photo' if TILES else 'table'}-{side}{kind}", PIECE, PIECE, lift=0.5)
+            trim_shadow(photo)
+            if TILES:
+                cut_tile(photo, f"tile-{side}{kind}", kind)
 
 
 def join(name, things):
