@@ -29,11 +29,14 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
 
     private let state = Mutex(State())
     private let isChallenging: Bool
+    /// Anna hat schon angenommen, die Partie beginnt sofort.
+    private let isPlaying: Bool
     /// Danach kommt eine Einladung, nach jeder beendeten Partie bittet der Gegner dann auch um Revanche.
     private let invitesAfter: Duration?
 
-    init(isChallenging: Bool, invitesAfter: Duration? = nil) {
+    init(isChallenging: Bool, isPlaying: Bool = false, invitesAfter: Duration? = nil) {
         self.isChallenging = isChallenging
+        self.isPlaying = isPlaying
         self.invitesAfter = invitesAfter
     }
 
@@ -69,6 +72,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
             if isChallenging {
                 continuation.yield(Self.challenge("c1", from: "paul_c4"))
             }
+            if isPlaying { begin(against: "anna_b", side: .white, source: "friend") }
             if let invitesAfter {
                 Task {
                     try? await Task.sleep(for: invitesAfter)

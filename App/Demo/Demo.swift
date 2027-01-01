@@ -12,7 +12,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, die so verbunden ist oder so liegt (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
+/// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, die so verbunden ist oder so liegt (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-telefon anna` zeigt einen Bildschirm für die Bilder der Einführung (Namen in `DemoPhone`). `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -41,6 +41,7 @@ struct Demo {
     var partnerAbsence: Duration?
     /// Öffnet gleich eine laufende Partie an zwei iPhones in diesem Zustand.
     var contact: DemoContact?
+    var phone: DemoPhone?
     var invitation: (NearbyInvitation, isHost: Bool)?
     var ownMoves: [ChessMove] = []
     var ownName: String?
@@ -90,8 +91,8 @@ struct Demo {
                     isOverLimit: arguments.contains("-tageslimit"),
                     hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasNoBoard: arguments.contains("-ohne-brett"), hasNoPermission: arguments.contains("-ohne-bluetooth"), isFlaky: arguments.contains("-wackelkontakt"), hasBrokenGame: arguments.contains("-unlesbar"),
                     hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"),
-                    lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung"), invitesAfter: list("-einladung").first.flatMap(Double.init).map { .seconds($0) }) : nil, secondsLeft: secondsLeft, placement: placement,
-                    hasPartner: arguments.contains("-mitspieler"), partnerAbsence: arguments.contains("-verlassen") ? .seconds(3600) : arguments.contains("-abbruch") ? .seconds(12) : nil, contact: list("-geraete").first.flatMap(DemoContact.init), invitation: nearby, ownMoves: moves("-zuege"), ownName: list("-name").first,
+                    lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung"), isPlaying: list("-telefon") == ["online"], invitesAfter: list("-einladung").first.flatMap(Double.init).map { .seconds($0) }) : nil, secondsLeft: secondsLeft, placement: placement,
+                    hasPartner: arguments.contains("-mitspieler"), partnerAbsence: arguments.contains("-verlassen") ? .seconds(3600) : arguments.contains("-abbruch") ? .seconds(12) : nil, contact: list("-geraete").first.flatMap(DemoContact.init), phone: list("-telefon").first.flatMap(DemoPhone.init), invitation: nearby, ownMoves: moves("-zuege"), ownName: list("-name").first,
                     package: arguments.contains("-tester") ? .tester : arguments.contains("-verkauf") ? .purchase : nil, hasNoAppStore: arguments.contains("-ohne-app-store"),
                     screen: list("-zeige").first)
     }
@@ -118,8 +119,8 @@ struct Demo {
             try? Data("kaputt".utf8).write(to: games.appending(path: "kaputt.json"))
         }
         let lichessHTTP: any HTTPClient & HTTPLineClient = if let lichess { lichess } else { URLSessionHTTPClient() }
-        let partner: (@MainActor (NearbyInvitation, Bool) -> any NearbyLink) = { [hasPartner, partnerAbsence, contact] in
-            hasPartner || contact != nil ? DemoPartner.link(for: $0, isHost: $1, absence: partnerAbsence, contact: contact) : NearbyNetworkLink(invitation: $0, isHost: $1)
+        let partner: (@MainActor (NearbyInvitation, Bool) -> any NearbyLink) = { [hasPartner, partnerAbsence, phone, contact = contact ?? (phone?.partnerName == nil ? nil : .good)] in
+            hasPartner || contact != nil ? DemoPartner.link(for: $0, isHost: $1, name: phone?.partnerName ?? "Anna", absence: partnerAbsence, contact: contact) : NearbyNetworkLink(invitation: $0, isHost: $1)
         }
         let model = AppModel(settings: settings, board: board, directory: folder,
                              coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
@@ -179,6 +180,7 @@ struct Demo {
         if Self.showsClock || contact != nil && contact != .waiting, let game = model.currentGame { model.resume(game) }
         if let screen { show(screen, in: model) }
         contact?.prepare(model)
+        phone?.show(in: model)
         return model
     }
 

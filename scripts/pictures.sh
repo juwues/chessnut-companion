@@ -5,6 +5,7 @@
 # Zugleich der schnellste Rauchtest: Stürzt die App auf einem Bildschirm ab, schlägt das Skript fehl.
 #
 # Neuer Bildschirm oder Zustand? Hier eine Zeile ergänzen: Name | Startargumente (siehe App/Demo/Demo.swift).
+# Was mit „telefon-“ beginnt, kommt auf die Telefone in den Bildern der Einführung und nur dran, wenn es genannt ist (scripts/intro-pictures/phones.py).
 # Stellt sich der Zustand erst nach einer Weile ein, dahinter: | Sekunden bis zum Bild.
 set -euo pipefail
 screens='
@@ -50,6 +51,12 @@ gegner | -zeige gegner
 coach | -schluessel -zeige coach
 teilen | -film
 komponenten | -galerie
+telefon-start | -telefon start | 4
+telefon-partie | -telefon partie | 4
+telefon-anna | -telefon anna | 5
+telefon-ben | -telefon ben | 5
+telefon-online | -online -telefon online | 6
+telefon-details | -online -telefon details | 75
 '
 device="$1" app="$2" target="$3"
 shift 3
@@ -83,6 +90,7 @@ status=0
 while IFS='|' read -r name arguments delay; do
   name=$(echo $name)
   [ -n "$name" ] && [ ! -e "$target/$name-hell.png" ] || continue
+  [ -n "$only" ] || [ "${name#telefon-}" = "$name" ] || continue
   case " ${only:-$name} " in *" $name "*) ;; *) continue ;; esac
   xcrun simctl ui "$device" appearance dark < /dev/null
   # shellcheck disable=SC2086

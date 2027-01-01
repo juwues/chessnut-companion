@@ -62,25 +62,25 @@ final class DemoPartner {
     /// Spielt nicht mit, damit das Bild stehen bleibt.
     private var isStill = false
 
-    static func link(for invitation: NearbyInvitation, isHost: Bool, absence: Duration?, contact: DemoContact?) -> any NearbyLink {
+    static func link(for invitation: NearbyInvitation, isHost: Bool, name: String, absence: Duration?, contact: DemoContact?) -> any NearbyLink {
         let ends = SimulatedNearbyLink.pair()
         if let contact {
-            show(contact, NearbyGame(invitation: invitation, isHost: !isHost, partnerName: nil), own: isHost ? ends.host : ends.guest, other: isHost ? ends.guest : ends.host)
+            show(contact, NearbyGame(invitation: invitation, isHost: !isHost, partnerName: nil), name: name, own: isHost ? ends.host : ends.guest, other: isHost ? ends.guest : ends.host)
             return isHost ? ends.host : ends.guest
         }
         let seat = NearbyGame(invitation: invitation, isHost: !isHost, partnerName: nil)
-        current = try? DemoPartner(seat, link: isHost ? ends.guest : ends.host, delay: isHost ? .seconds(3) : .seconds(8), absence: absence)
+        current = try? DemoPartner(seat, name: name, link: isHost ? ends.guest : ends.host, delay: isHost ? .seconds(3) : .seconds(8), absence: absence)
         return isHost ? ends.host : ends.guest
     }
 
-    private static func show(_ contact: DemoContact, _ seat: NearbyGame, own: SimulatedNearbyLink, other: SimulatedNearbyLink) {
+    private static func show(_ contact: DemoContact, _ seat: NearbyGame, name: String, own: SimulatedNearbyLink, other: SimulatedNearbyLink) {
         current = nil
         switch contact {
         case .searching, .gathering, .sharing: return
         case .weak, .there, .conflict: return murmur(contact.claim, on: other)
         case .good, .away, .lost, .here, .waiting: break
         }
-        current = try? DemoPartner(seat, link: other, delay: .zero, absence: nil)
+        current = try? DemoPartner(seat, name: name, link: other, delay: .zero, absence: nil)
         current?.isStill = true
         Task { [current] in
             // Erst müssen sich beide kennen. Auf langsamen Rechnern dauert das, und wer vorher trennt, wird noch gesucht.
@@ -106,8 +106,8 @@ final class DemoPartner {
     }
 
     /// `delay`: bis er sich verbindet, lang genug für ein Bild davon. Wer beitritt, kommt über eine Adresse. Auf langsamen Rechnern sieht der Test erst nach Sekunden wieder hin.
-    private init(_ seat: NearbyGame, link: SimulatedNearbyLink, delay: Duration, absence: Duration?) throws {
-        play = try NearbyPlay(seat, ownName: "Anna", link: link)
+    private init(_ seat: NearbyGame, name: String, link: SimulatedNearbyLink, delay: Duration, absence: Duration?) throws {
+        play = try NearbyPlay(seat, ownName: name, link: link)
         side = seat.side
         self.absence = absence
         play.onSnapshot = { [weak self] snapshot in
