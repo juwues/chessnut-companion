@@ -4,7 +4,7 @@
 Aufruf: scene.py <karte> <ziel.png> [--quick], je Bild ein bis zwei Minuten
 Karten: titel, brett, brett-an, gegner, zuzweit, online. Was darauf steht, sagt karten.py.
 Karten: titel, brett, brett-an, gegner, zuzweit, online
-Eine Einheit ist ein Feld des Bretts. Die Bildschirme der Telefone sind echte Aufnahmen aus den UI-Tests, mit Uhrzeit und Statuszeile eines Fotos. Farben über „Standard“, damit Felder und Bildschirme ihre Farben aus der App behalten.
+Eine Einheit ist ein Feld des Bretts. Die Bildschirme der Telefone sind echte Aufnahmen aus der CI (phones.py). Farben über „Standard“, damit Felder und Bildschirme ihre Farben aus der App behalten.
 """
 import math, pathlib, sys
 HERE = pathlib.Path(__file__).resolve().parent

@@ -3,6 +3,7 @@
 
 Aufruf: pip install bpy numpy pillow pillow-heif && scripts/intro-pictures/build.py [grund] [karte ...]
 Ohne Angabe entsteht alles, das dauert rund zehn Minuten. „grund“ sind Verlauf und Licht, „film“ ist beides hochkant für den Film, die Karten stehen in scene.py.
+Sieht die App inzwischen anders aus, zuerst die Bildschirme der Telefone erneuern: phones.py.
 Die Glühbirne (intro-bulb) ist gezeichnet und entsteht nicht hier.
 """
 import json
