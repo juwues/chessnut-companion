@@ -44,6 +44,9 @@ def states(source):
 def choose(files, old, new):
     patterns = [names for file in files if (match := re.match(r"App/(?:.*/)?(\w+)\.swift$", file))
                 for stem, names in SCREENS.items() if re.fullmatch(stem, match[1])]
+    # Die Telefone in den Bildern der Einführung gibt es nur so.
+    if any(re.match(r"scripts/intro-pictures/|App/Demo/DemoPhone", file) for file in files):
+        patterns.append("telefon-")
     chosen = [name for name, line in new.items()
               if old.get(name) != line or any(re.match(pattern, name) for pattern in patterns)]
     # Trifft es die meisten, hilft vorziehen nicht.
