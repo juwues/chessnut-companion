@@ -107,6 +107,7 @@ struct PicturePage<Picture: View, Content: View>: View {
 
     private var illustration: some View {
         picture
+            .environment(\.isOnGreen, true)
             .frame(maxWidth: .infinity)
             .frame(height: pictureHeight)
             .background { PictureGround(lightRises: lightRises) }

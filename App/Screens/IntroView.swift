@@ -8,8 +8,16 @@ struct IntroView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var page = IntroPage.title
+    @State private var page = Self.firstPage
     @State private var startsGame = false
+
+    private static var firstPage: IntroPage {
+        #if DEBUG
+        return Demo.introPage ?? .title
+        #else
+        return .title
+        #endif
+    }
 
     /// Leiste unten ohne „Fertig“, das nur auf der letzten Seite dazukommt, und mit ihm.
     @State private var footerHeight: CGFloat = 104

@@ -10,6 +10,7 @@ set -euo pipefail
 screens='
 start |
 start-erster-besuch | -einfuehrung
+start-erster-besuch-jess | -einfuehrung -seite coach
 start-neuerungen | -neuerungen
 start-brett | -boardMoves e2e4
 start-gross | -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
@@ -48,6 +49,7 @@ brett | -zeige brett
 brettdesign | -tester -zeige brettdesign
 gegner | -zeige gegner
 coach | -schluessel -zeige coach
+zusatzpaket | -tester -zeige zusatzpaket
 teilen | -film
 komponenten | -galerie
 '
