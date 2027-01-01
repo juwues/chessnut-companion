@@ -14,8 +14,7 @@ enum DemoPhone: String {
 
     var partnerName: String? { self == .anna ? "Anna" : self == .ben ? "Ben" : nil }
 
-    /// `nil`: Die Partie beginnt `DemoLichess`.
-    @MainActor private var record: GameRecord? {
+    @MainActor private var record: GameRecord {
         func moves(_ text: String) -> [ChessMove] { text.split(separator: " ").compactMap { ChessMove(uci: String($0)) } }
         switch self {
         case .start: return GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white)
@@ -24,7 +23,7 @@ enum DemoPhone: String {
             var record = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: self == .anna ? .white : .black), isHost: true, partnerName: partnerName))
             record.moves = moves("e2e4 e7e5")
             return record
-        case .online: return nil
+        case .online: return GameRecord(online: OnlineGame(id: DemoLichess.gameID, opponentName: "anna_b", opponentRating: 1475, isFriend: true), playerSide: .white)
         case .details:
             var record = GameRecord(online: OnlineGame(id: "demo", opponentName: "anna_b"), playerSide: .white)
             (record.moves, record.outcome) = (Demo.operaGame, .win(.white, .checkmate))
@@ -33,7 +32,7 @@ enum DemoPhone: String {
     }
 
     @MainActor func show(in model: AppModel) {
-        guard let record else { return }
+        let record = self.record
         model.seed([record])
         if self == .details { model.path = [.review(record.id)] } else { model.resume(record) }
     }

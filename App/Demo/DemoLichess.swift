@@ -8,7 +8,7 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
     typealias Lines = AsyncThrowingStream<String, any Error>
 
     static let userName = "springer64"
-    private static let gameID = "demo1234"
+    static let gameID = "demo1234"
 
     private struct State {
         var events: Lines.Continuation?
@@ -29,15 +29,14 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
 
     private let state = Mutex(State())
     private let isChallenging: Bool
-    /// Anna hat schon angenommen, die Partie beginnt sofort.
-    private let isPlaying: Bool
     /// Danach kommt eine Einladung, nach jeder beendeten Partie bittet der Gegner dann auch um Revanche.
     private let invitesAfter: Duration?
 
+    /// `isPlaying`: Die Partie gegen anna_b läuft schon.
     init(isChallenging: Bool, isPlaying: Bool = false, invitesAfter: Duration? = nil) {
         self.isChallenging = isChallenging
-        self.isPlaying = isPlaying
         self.invitesAfter = invitesAfter
+        if isPlaying { begin(against: "anna_b", side: .white, source: "friend") }
     }
 
     private static func challenge(_ id: String, from name: String, more: String = "") -> String {
@@ -72,7 +71,6 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
             if isChallenging {
                 continuation.yield(Self.challenge("c1", from: "paul_c4"))
             }
-            if isPlaying { begin(against: "anna_b", side: .white, source: "friend") }
             if let invitesAfter {
                 Task {
                     try? await Task.sleep(for: invitesAfter)
