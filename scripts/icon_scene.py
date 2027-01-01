@@ -37,10 +37,10 @@ class Design:
     tilt: float = 27  # Blick auf das Brett in Grad, 90 wäre genau von oben
     squares: int = 6  # mit 4 stünden die Ohren genau auf einer Feldlinie
     edge: float = 0.78  # sichtbare Höhe des Bretts unten
-    margins: tuple = (0.62, 0.62, 0.64)  # Rahmen seitlich, oben, unten
-    corner: float = 1.5
-    size: float = 5.35  # Breite eines Felds, zu dem die Figur passen würde
-    apart: float = 2.08  # Abstand der Figuren von der Mitte
+    margins: tuple = (0.84, 0.84, 0.72)  # Rahmen seitlich, oben, unten
+    corner: float = 1.4
+    size: float = 5.15  # Breite eines Felds, zu dem die Figur passen würde
+    apart: float = 1.98  # Abstand der Figuren von der Mitte
     foot: float = -2.6
     turns: tuple = (-8, 189)
     palettes: dict = field(default_factory=dict)  # etwa {"hell": {"green": "…"}}
