@@ -3,7 +3,8 @@
 
 Aufruf: scripts/show-pictures.py <Pull-Request> <Zielordner>
 Ergebnis: vorher-nachher.png zum Zeigen, dazu alle Bilder einzeln. Gibt es sie noch nicht, endet das Skript mit 3.
-Braucht `gh` und Pillow. Die Bilder macht scripts/pictures.sh, sie liegen schon vor den Tests als Artefakt „bilder“ bereit.
+Braucht `gh` und Pillow. Die Bilder macht scripts/pictures.sh, sie liegen schon vor den Tests als Artefakt „bilder“ bereit,
+die vermutlich geänderten noch früher als „bilder-zuerst“. Solange es nur die gibt, sagt das Skript es dazu.
 """
 import io
 import json
@@ -23,9 +24,9 @@ def api(path):
     return subprocess.run(["gh", "api", f"{REPOSITORY}/{path}"], check=True, capture_output=True).stdout
 
 
-def artifact(matches):
+def artifact(name, matches):
     """Das neueste passende Artefakt, die Liste kommt schon so sortiert."""
-    found = json.loads(api("actions/artifacts?name=bilder&per_page=100"))["artifacts"]
+    found = json.loads(api(f"actions/artifacts?name={name}&per_page=100"))["artifacts"]
     return next((item for item in found if not item["expired"] and matches(item["workflow_run"])), None)
 
 
@@ -60,17 +61,20 @@ def sheet(rows):
 
 def main(number, target):
     head = json.loads(api(f"pulls/{int(number)}"))["head"]["sha"]
-    item = artifact(lambda run: run["head_sha"] == head)
+    complete = artifact("bilder", lambda run: run["head_sha"] == head)
+    item = complete or artifact("bilder-zuerst", lambda run: run["head_sha"] == head)
     if not item:
         print("Noch keine Bilder zu diesem Stand")
         return 3
-    new, base = pictures(item), artifact(lambda run: run["head_branch"] == "main")
+    new, base = pictures(item), artifact("bilder", lambda run: run["head_branch"] == "main")
     old = pictures(base) if base else {}
     target = pathlib.Path(target)
     target.mkdir(parents=True, exist_ok=True)
     for name, image in new.items():
         image.save(target / f"{name}.png")
     changed = [(name, old.get(name), image) for name, image in sorted(new.items()) if is_changed(old.get(name), image)]
+    if not complete:
+        print("Vorab nur die vermutlich geänderten Bildschirme, die übrigen folgen")
     print(f"{len(changed)} von {len(new)} Bildern geändert:", ", ".join(name for name, _, _ in changed) or "keins")
     for part in range(0, len(changed), 6):
         path = target / f"vorher-nachher{'' if part == 0 else f'-{part // 6 + 1}'}.png"

@@ -40,6 +40,7 @@ jobs:
       app: ${{ steps.select.outputs.app }}
       ui: ${{ steps.select.outputs.ui }}
       engines: ${{ steps.select.outputs.engines }}
+      first: ${{ steps.select.outputs.first }}
       full: ${{ steps.select.outputs.full }}
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +54,9 @@ jobs:
           set -o pipefail
           case "$GITHUB_EVENT_NAME" in
             # Ausgecheckt ist das Zusammenführen mit main, sein erster Vorgänger ist also main.
-            pull_request) scripts/select-tests.py HEAD^1 | awk '{ print } /^ui=./ { print "app=true" }' ;;
+            pull_request)
+              scripts/select-tests.py HEAD^1 | awk '{ print } /^ui=./ { print "app=true" }'
+              scripts/first-pictures.py HEAD^1 ;;
             push) echo app=true ;;
             schedule) scripts/green-commit.py --untested "$GITHUB_SHA" ;;
             *) if [ "$TESTS" ]; then printf 'app=true\nui=%s\n' "$(tr -dc 'A-Za-z0-9_/ ' <<< "$TESTS")"; else printf 'full=true\nengines=true\n'; fi ;;
@@ -105,8 +108,24 @@ jobs:
         with:
           path: DerivedData
           key: build-${{ hashFiles('Packages/*/Package.swift') }}-${{ github.sha }}
+      # Die vermutlich geänderten Bildschirme gehen voraus und sind sofort abrufbar.
+      - name: Erste Bilder
+        id: first
+        if: needs.selection.outputs.first != ''
+        env:
+          FIRST: ${{ needs.selection.outputs.first }}
+        # shellcheck disable=SC2086
+        run: scripts/pictures.sh "$DEVICE" "$APP" Bilder $FIRST
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.first.outcome == 'success' || steps.first.outcome == 'failure')
+        with:
+          name: bilder-zuerst
+          path: Bilder
+          retention-days: 3
+      # Auch wenn vorher ein Bild fehlte: Der Lauf bleibt rot, aber die übrigen Bilder gibt es trotzdem.
       - name: Bilder
         id: pictures
+        if: success() || steps.first.outcome == 'failure'
         run: scripts/pictures.sh "$DEVICE" "$APP" Bilder
       # Schon jetzt, damit niemand für die Bilder auf die Tests wartet: scripts/show-pictures.py
       - uses: actions/upload-artifact@v4
