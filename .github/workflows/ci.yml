@@ -2,7 +2,7 @@ name: Prüfung
 # Schnell zeigen, knapp prüfen, regelmäßig absichern.
 # - Pull-Request: Kern-Tests, Bau, Bilder aller Bildschirme (sofort abrufbar), Rauchtest und die geänderten UI-Tests.
 # - main: Kern-Tests, Bau und Bilder als Vergleichsstand.
-# - Nachts, wenn sich etwas geändert hat, und mit „Run workflow“ vor jedem Build fürs iPhone: alles.
+# - Nachts, wenn der Stand noch nicht ganz geprüft ist, und mit „Run workflow“ vor jedem Build fürs iPhone: alles.
 
 on:
   # Reine Dokumentänderungen brauchen keinen Mac.
@@ -12,7 +12,8 @@ on:
   pull_request:
     paths-ignore: ["**.md"]
   schedule:
-    - cron: "17 1 * * *"
+    # GitHub lässt geplante Läufe manchmal aus. Die späteren holen ihn nach und enden sonst sofort, ohne Mac.
+    - cron: "17 1,3,5 * * *"
   workflow_dispatch:
     inputs:
       tests:
@@ -32,6 +33,9 @@ jobs:
     name: Auswahl
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       app: ${{ steps.select.outputs.app }}
       ui: ${{ steps.select.outputs.ui }}
@@ -44,13 +48,14 @@ jobs:
       - id: select
         env:
           TESTS: ${{ inputs.tests }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           case "$GITHUB_EVENT_NAME" in
             # Ausgecheckt ist das Zusammenführen mit main, sein erster Vorgänger ist also main.
             pull_request) scripts/select-tests.py HEAD^1 | awk '{ print } /^ui=./ { print "app=true" }' ;;
             push) echo app=true ;;
-            schedule) if [ "$(git log -1 --since='25 hours ago' --format=%h)" ]; then printf 'full=true\nengines=true\n'; fi ;;
+            schedule) scripts/green-commit.py --untested "$GITHUB_SHA" ;;
             *) if [ "$TESTS" ]; then printf 'app=true\nui=%s\n' "$(tr -dc 'A-Za-z0-9_/ ' <<< "$TESTS")"; else printf 'full=true\nengines=true\n'; fi ;;
           esac | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 

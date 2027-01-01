@@ -56,18 +56,22 @@ xcrun simctl install "$device" "$app"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 
 # Fotografiert, sobald sich nichts mehr bewegt. Vor dem ersten Bild der App ist der Bildschirm leer, solche Bilder sind sehr klein.
+# Kurz nach dem Hochfahren des Simulators brauchte ein Start schon 30 Sekunden, deshalb großzügig warten, solange die App läuft.
 # Manches bewegt sich immer (Uhr, Fortschritt des Videos), deshalb nach sechs Versuchen genug.
 shoot() {
-  local last="" now tries=0 empty=0
-  while [ $tries -lt 6 ] && [ $empty -lt 20 ]; do
-    xcrun simctl io "$device" screenshot --type=png "$1" < /dev/null > /dev/null 2>&1
-    if [ "$(wc -c < "$1")" -le 100000 ]; then empty=$((empty + 1)); sleep 0.5; continue; fi
+  local last="" now tries=0 deadline=$((SECONDS + 90))
+  while [ $tries -lt 6 ]; do
+    xcrun simctl io "$device" screenshot --type=png "$1" < /dev/null > /dev/null 2>&1 || true
+    if [ "$(wc -c < "$1" || echo 0)" -le 100000 ]; then
+      if [ $SECONDS -ge $deadline ] || ! kill -0 "$pid" 2> /dev/null; then echo "error: $(basename "$1") ist leer geblieben"; status=1; return; fi
+      sleep 0.5
+      continue
+    fi
     now=$(cksum < "$1")
     if [ "$now" = "$last" ]; then return; fi
     last="$now"
     tries=$((tries + 1))
   done
-  if [ "$(wc -c < "$1")" -le 100000 ]; then echo "error: $(basename "$1") ist leer geblieben"; status=1; fi
 }
 
 status=0
