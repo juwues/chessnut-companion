@@ -331,7 +331,7 @@ private struct SearchPicture: View {
         ZStack {
             TableBoard(placement: shown ?? .start).frame(width: 290).id(isConnected).zIndex(isConnected ? 1 : 0).transition(.page)
         }
-        .saturation(isConnected ? 1 : 0)
+        .coloured(isConnected)
         .opacity(isDimmed ? 0.5 : 1)
         .animation(.page, value: isConnected)
         .overlay {

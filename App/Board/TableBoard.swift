@@ -33,6 +33,13 @@ struct TableBoard: View {
     }
 }
 
+extension View {
+    /// Brett ohne Farbe, solange es nicht verbunden ist. Der Rand lässt dem Schatten Platz, sonst schneidet `saturation` ihn ab.
+    func coloured(_ isColoured: Bool) -> some View {
+        padding(24).saturation(isColoured ? 1 : 0).padding(-24)
+    }
+}
+
 /// Das leere Brett auf dem Tisch, im gewählten Aussehen. Jedes Design hat ein eigenes Bild aus `scripts/table-board.py`.
 private struct TableSlab: View {
     /// Bildgröße in Feldern wie dort.

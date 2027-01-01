@@ -17,7 +17,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Regler | `Slider` mit `.tint(Color.active)` |
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, bei Weiß oder Schwarz mit dem König davor, mit Bild `ChoiceTile` |
 | Inhalt gruppieren | `.panel()`, eigene tippbare Flächen `.outlined()` |
-| Selten geänderte Werte untereinander | `OptionList` mit `ChoiceRow` (Menü) und `ToggleRow` |
+| Selten geänderte Werte untereinander | `OptionList` mit `ChoiceRow` (Menü) und `ToggleRow`. Der Wert vor dem Pfeil steht immer neutral, auch in den Einstellungen |
 | Person zur Wahl | `PersonTile` |
 | Technische Angaben am Ende | `DetailSection`, eine Zeile mit Erklärung dahinter in Grün mit Info-Zeichen |
 | Art und Herkunft einer Partie | `GameMark` |

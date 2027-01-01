@@ -28,6 +28,7 @@ struct SettingsView: View {
                 Picker(selection: $settings.readAloud) {
                     ForEach(ReadAloud.all.choices, id: \.self) { Text($0.title()).tag($0) }
                 } label: { SettingsLabel("Ansagen", symbol: "speaker.wave.2") }
+                .tint(Color.inkMuted)
                 SettingsToggle(title: "Klänge", detail: "Zu Zügen, Hinweisen, Aufgaben und Siegen", symbol: "music.note", isOn: $settings.playsSounds)
             } footer: {
                 SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise von Jess, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
@@ -37,6 +38,7 @@ struct SettingsView: View {
                 Picker(selection: $settings.appearance) {
                     ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
                 } label: { SettingsLabel("Darstellung", symbol: "circle.lefthalf.filled") }
+                .tint(Color.inkMuted)
                 NavigationLink(value: Route.boardStyle) {
                     LabeledContent { Text(model.boardStyle.title) } label: { SettingsLabel("Brettdesign", icon: Image(.screenBoard)) }
                 }
@@ -64,7 +66,7 @@ struct BoardSettingsView: View {
         SettingsPage(title: "Bluetooth-Schachbrett") {
             // Wie im Fenster, das es sucht: Farbe hat es erst verbunden, dann steht darauf, was wirklich darauf steht.
             TableBoard(placement: live ?? .start)
-                .saturation(live == nil ? 0 : 1)
+                .coloured(live != nil)
                 .frame(width: 240)
                 .frame(maxWidth: .infinity)
                 .animation(.page, value: live == nil)
@@ -118,6 +120,7 @@ struct OpponentSettingsView: View {
                 Picker("Tempo des Gegners", selection: $settings.opponentPace) {
                     ForEach(OpponentPace.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                .tint(Color.inkMuted)
             } footer: {
                 SettingsNote("Natürlich heißt: mal schneller, mal langsamer, je nach Stellung.")
             }
@@ -130,6 +133,7 @@ struct OpponentSettingsView: View {
                     Picker("Modell für neue Partien", selection: $settings.opponentChoice.maiaModel) {
                         ForEach(ready, id: \.self) { Text($0.title).tag($0) }
                     }
+                    .tint(Color.inkMuted)
                 }
             } header: { SettingsHeader("Maia-Modelle") } footer: {
                 SettingsNote("Bei Maia 3 entspricht die Elo-Zahl der Wertung auf Lichess.")
