@@ -124,11 +124,7 @@ struct SideTile: View {
     var body: some View {
         ChoiceTile(isSelected: isSelected, action: action) {
             VStack(spacing: 4) {
-                Image(Piece(side, .king).imageName).resizable().scaledToFit()
-                    .frame(height: 48)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
-                    .boardSquare()
+                PieceTile(piece: Piece(side, .king), size: 56)
                 // Ein Wort je Kachel: lieber etwas kleiner als mittendrin umbrochen.
                 Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
             }

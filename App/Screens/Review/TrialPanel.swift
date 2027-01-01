@@ -125,15 +125,12 @@ struct TrialPanel: View {
         let who = record.name(of: move.side), detail = wording.isCheckmate ? "\(who), Schachmatt" : wording.isCheck ? "\(who), Schach" : who
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
         return Button { follow(index) } label: {
-            HStack(spacing: 12) {
-                if !typeSize.isAccessibilitySize { PieceTile(piece: wording.piece, size: 28) }
-                layout {
-                    Text(wording.text).foregroundStyle(Color.ink)
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                    Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-                }
-                .multilineTextAlignment(.leading)
+            layout {
+                Text(wording.text).foregroundStyle(Color.ink)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
+            .multilineTextAlignment(.leading)
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)

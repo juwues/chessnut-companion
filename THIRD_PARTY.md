@@ -14,6 +14,7 @@
 | [Eröffnungsnamen von Lichess](https://github.com/lichess-org/chess-openings) | CC0-1.0 | Stellungen und Namen der Eröffnungen, deutsche Namen von uns |
 | [FluidR3 GM](https://packages.debian.org/source/stable/fluid-soundfont) von Frank Wen | MIT | Instrumente der Melodien in `App/Sounds`, gespielt mit `scripts/sounds.py`; die Noten und die Figur auf Holz sind von uns |
 | Bluetooth-Zeichen aus [Simple Icons](https://github.com/simple-icons/simple-icons) | CC0-1.0 | zeigt beim Verbinden des Bretts, worüber gesucht wird, siehe Marken |
+| Schrift [Bodoni Moda](https://fonts.google.com/specimen/Bodoni+Moda) vom Bodoni Moda Project | OFL-1.1 | nur für den Namen der App, unverändert in `App/Fonts` |
 | Figuren „cburnett“ von Colin M. L. Burnett | GPL-2.0+ | Darstellung |
 
 ## Marken

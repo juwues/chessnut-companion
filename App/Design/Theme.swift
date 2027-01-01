@@ -3,6 +3,12 @@ import Coach
 import Analysis
 import SwiftUI
 
+extension Font {
+    /// Nur für den Namen der App, der so überall gleich aussieht.
+    static func brand(size: CGFloat) -> Font { .custom("BodoniModa-Medium", fixedSize: size) }
+    static func brand(size: CGFloat, relativeTo style: TextStyle) -> Font { .custom("BodoniModa-Medium", size: size, relativeTo: style) }
+}
+
 extension Animation {
     /// Alles, was zu einem Seitenwechsel gehört, bewegt sich mit dieser einen Kurve und wirkt so als eine Einheit.
     static let page = Animation.smooth(duration: 0.35)
@@ -82,7 +88,7 @@ struct MainBar: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 // Bei sehr großer Schrift zählt die Breite für die Wörter.
-                if let piece, !typeSize.isAccessibilitySize { PieceTile(piece: piece, size: 46) }
+                if let piece, !typeSize.isAccessibilitySize { PieceTile(piece: piece, size: 46, isOnMain: true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     if let subtitle { Text(subtitle).font(.subheadline).opacity(isEnabled ? 0.75 : 1) }
@@ -107,7 +113,7 @@ struct MainBar: View {
 
 /// Gewölbte Oberfläche: Verlauf von oben nach unten, Lichtkante, weicher Schatten.
 enum RaisedMaterial {
-    /// Hauptaktion: dunkel auf hellem, cremefarben auf dunklem Grund.
+    /// Hauptaktion, die einzige große grüne Fläche.
     case main
     /// Eingeschaltet oder ausgewählt.
     case active
@@ -117,14 +123,16 @@ enum RaisedMaterial {
     fileprivate var colors: [Color] {
         switch self {
         case .main: [Color("MainTop"), Color("MainBottom")]
-        case .active: [Color(red: 0x4F / 255, green: 0x84 / 255, blue: 0x47 / 255), Color(red: 0x3F / 255, green: 0x70 / 255, blue: 0x37 / 255)]
+        case .active: [Color(red: 0x35 / 255, green: 0x80 / 255, blue: 0x59 / 255), Color(red: 0x25 / 255, green: 0x6C / 255, blue: 0x48 / 255)]
         // Unten kräftiger statt schwärzer, sonst wird das helle Lila im Dunkeln grau.
         case .extra: [Color.extra.mix(with: .white, by: 0.08), Color.extra.mix(with: Color(red: 0x4A / 255, green: 0x10 / 255, blue: 0x90 / 255), by: 0.22)]
         }
     }
 
+    /// Das Lila ist im Dunkeln hell, das Grün nie.
+    fileprivate var text: Color { self == .extra ? .ground : .white }
     /// Schrift auf dem Abdruck der gesperrten Hauptaktion.
-    fileprivate var lockedText: Color { colors[1].locked }
+    fileprivate var lockedText: Color { (self == .extra ? colors[1] : .action).locked }
 
     fileprivate var shadow: (opacity: Double, radius: CGFloat, y: CGFloat) {
         switch self {
@@ -198,13 +206,13 @@ private struct MainSurface<S: InsettableShape>: ViewModifier {
         // Beginnt es von vorn, springt die Füllung zurück. Liefe sie, stünde die dunkle Schrift noch kurz auf ihr.
         let filling = reduceMotion || progress == 0 ? nil : Animation.linear(duration: 0.2)
         content
-            .foregroundStyle(isEnabled ? Color.ground : material.lockedText)
+            .foregroundStyle(isEnabled ? material.text : material.lockedText)
             .environment(\.isOnMain, isEnabled)
             // Über der Füllung steht dieselbe Beschriftung in der Farbe der fertigen Hauptaktion, sonst wäre sie dort nicht zu lesen.
             .overlay {
                 if progress != nil {
                     content
-                        .foregroundStyle(Color.ground)
+                        .foregroundStyle(material.text)
                         .environment(\.isOnMain, true)
                         // Nur der Rand der Füllung gleitet. Die Prozentzahl wechselt ohne Übergang, sonst lägen kurz zwei übereinander.
                         .animation(filling) { $0.clipShape(filled) }
@@ -262,7 +270,7 @@ private struct FloatingSurface<S: InsettableShape>: View {
 extension EnvironmentValues {
     /// Unter dem Knopf läuft Inhalt durch.
     @Entry var isInBar = false
-    /// Auf der Hauptaktion, der einzigen Fläche, die im dunklen Design hell ist.
+    /// Auf der Hauptaktion, die hell wie dunkel dieselbe kräftige Fläche ist.
     @Entry var isOnMain = false
     /// Der Knopf ist nur gesperrt, bis etwas fertig ist. Wird mit `waiting(_:progress:)` gesetzt.
     @Entry var waiting: Waiting?

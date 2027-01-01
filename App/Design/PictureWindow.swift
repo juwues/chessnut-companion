@@ -164,7 +164,7 @@ struct PictureGround: View {
     }
 }
 
-/// Was etwas kann, in einer Zeile: vorn ein Brettfeld mit Zeichen (`FieldMark`) oder Figur (`PieceTile` in 44), daneben worum es geht und ein Satz dazu.
+/// Was etwas kann, in einer Zeile: vorn eine Kachel mit Zeichen (`FieldMark`) oder Figur (`PieceTile` in 44), daneben worum es geht und ein Satz dazu.
 struct FeatureRow<Mark: View>: View {
     var title: String
     var text: String
@@ -206,7 +206,7 @@ extension FeatureRow where Mark == FieldMark {
     }
 }
 
-/// Ein Brettfeld mit einem weißen Zeichen oder zwei gleichen nebeneinander, passend zu `PieceTile`. Ohne Zeichen leuchtet darauf die LED.
+/// Eine Kachel mit einem weißen Zeichen oder zwei gleichen nebeneinander, passend zu `PieceTile`. Ohne Zeichen leuchtet darauf die LED.
 struct FieldMark: View {
     private var icon: Image?
     private var count: Int
@@ -226,12 +226,11 @@ struct FieldMark: View {
                     .symbolRenderingMode(.monochrome)
                     .font(.system(size: size, weight: .semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
             } else {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(RadialGradient(colors: [BoardView.ledCore, BoardView.led], center: .center, startRadius: 0, endRadius: 24))
+                RadialGradient(colors: [BoardView.ledCore, BoardView.led], center: .center, startRadius: 0, endRadius: 24)
             }
         }
         .frame(width: 44, height: 44)
-        .boardSquare(12)
+        .tile(.walnut, radius: 12)
         .accessibilityHidden(true)
     }
 }

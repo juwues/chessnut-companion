@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Rendert das Bluetooth-Schachbrett und seine Figuren für `TableBoard`.
 
-Aufruf: pip install bpy numpy pillow && scripts/table-board.py [--styles | --models]
+Aufruf: pip install bpy numpy pillow scikit-image && scripts/table-board.py [--styles | --models]
 Die Kamera hat keine Perspektive. Dadurch sieht eine Figur auf jedem Feld gleich aus, und zwölf Bilder genügen für jede Stellung.
-Winkel und Maßstab stehen auch in `TableBoard`.
+Winkel und Maßstab stehen auch in `TableBoard`. Aus denselben Aufnahmen sind die Figuren der Kacheln (`PieceTile`) geschnitten.
 
 Mit `--styles` entstehen nur die Bretter des Zusatzpakets, aus den Texturen von `scripts/board-styles.py`.
 Mit `--models` entstehen stattdessen dieselben Formen als 3D-Modelle für RealityKit (`TableScene`), mit gröberen Rundungen.
@@ -18,11 +18,19 @@ import numpy as np
 from mathutils import Vector
 from PIL import Image
 
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import knight_shape  # noqa: E402
+
 TURN, TILT = math.radians(32), math.radians(38)
-PIXELS = 100  # je Feld, reicht bei dreifacher Auflösung für Felder bis 33 pt
-BOARD, PIECE = (13, 8.6), 3.6  # Bildgrößen in Feldern
 MODELS, STYLES = "--models" in sys.argv, "--styles" in sys.argv
+PIXELS = 130  # je Feld, reicht bei dreifacher Auflösung für Felder bis 43 pt, also auch auf dem größten iPhone
+PHOTO_PIXELS = 170  # für die Figuren, denn auf den Kacheln sind sie größer
+BOARD, PIECE = (13, 8.6), 3.6  # Bildgrößen in Feldern
 TARGET = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Table"
+TILE_TARGET = TARGET.parent / "Tiles"
+# Ausschnitt je Figur: Anteil an der Breite der Aufnahme und Mitte von oben. Kleine Figuren kommen näher heran, König und Dame bleiben die größten.
+TILE_CROPS = {"P": (1 / 2.5, 0.547), "N": (1 / 2.25, 0.524), "B": (1 / 2.25, 0.51), "R": (1 / 2.25, 0.53), "Q": (1 / 1.9, 0.478), "K": (1 / 1.78, 0.468)}
+TILE_PIXELS = 240  # für die größte Kachel, 80 pt
 STYLE_SOURCE = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/BoardStyles"
 MODEL_TARGET = pathlib.Path(__file__).parent.parent / "App/Models"
 
@@ -47,22 +55,55 @@ def material(hex, roughness, coat=0.0):
 
 
 def wood():
-    result = material("5C402B", 0.45, 0.3)
+    """Vier Leisten, auf Gehrung gesägt: Die Maserung läuft in jeder der Länge nach."""
+    result = material("5C402B", 0.42, 0.3)
     nodes, links = result.node_tree.nodes, result.node_tree.links
-    place, stretch = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeMapping")
-    grain, ramp = nodes.new("ShaderNodeTexNoise"), nodes.new("ShaderNodeValToRGB")
-    stretch.inputs["Scale"].default_value = (0.5, 7, 7)
-    grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 1.4, 5
-    for stop, position, hex in zip(ramp.color_ramp.elements, (0.3, 0.72), ("452E1E", "735138")):
+
+    def calculate(operation, a, b=0.0, c=0.0):
+        node = nodes.new("ShaderNodeMath")
+        node.operation = operation
+        for slot, value in zip(node.inputs, (a, b, c)):
+            if isinstance(value, (int, float)):
+                slot.default_value = value
+            else:
+                links.new(value, slot)
+        return node.outputs[0]
+
+    def noise(length, width, detail):
+        """`length` und `width`: wie dicht sie längs und quer zur Leiste wechselt."""
+        place, grain = nodes.new("ShaderNodeCombineXYZ"), nodes.new("ShaderNodeTexNoise")
+        for slot, value in zip(place.inputs, (calculate("MULTIPLY", lengthwise, length), calculate("MULTIPLY", crosswise, width), calculate("MULTIPLY", split.outputs["Z"], width))):
+            links.new(value, slot)
+        grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 1, detail
+        links.new(place.outputs[0], grain.inputs["Vector"])
+        return grain.outputs["Fac"]
+
+    place, split = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeSeparateXYZ")
+    links.new(place.outputs["Object"], split.inputs[0])
+    x, y = split.outputs["X"], split.outputs["Y"]
+    from_side = calculate("SUBTRACT", calculate("ABSOLUTE", x), calculate("ABSOLUTE", y))
+    is_side = calculate("GREATER_THAN", from_side, 0)
+    lengthwise = calculate("ADD", calculate("MULTIPLY", y, is_side), calculate("MULTIPLY", x, calculate("SUBTRACT", 1, is_side)))
+    crosswise = calculate("ADD", calculate("MULTIPLY", x, is_side), calculate("MULTIPLY", y, calculate("SUBTRACT", 1, is_side)))
+    # Breite Jahresringe, darin feine Fasern.
+    grain = calculate("ADD", calculate("MULTIPLY", noise(0.55, 9, 4), 0.72), calculate("MULTIPLY", noise(2.2, 55, 3), 0.28))
+    ramp = nodes.new("ShaderNodeValToRGB")
+    for stop, position, hex in zip(ramp.color_ramp.elements, (0.34, 0.66), ("422B1C", "79563B")):
         stop.position, stop.color = position, color(hex)
-    links.new(place.outputs["Object"], stretch.inputs[0])
-    links.new(stretch.outputs[0], grain.inputs["Vector"])
-    links.new(grain.outputs["Fac"], ramp.inputs[0])
-    links.new(ramp.outputs[0], nodes["Principled BSDF"].inputs["Base Color"])
+    links.new(grain, ramp.inputs[0])
+    # Dunkle Fugen: an der Gehrung und rings um die Felder.
+    edge = calculate("MAXIMUM", calculate("ABSOLUTE", x), calculate("ABSOLUTE", y))
+    seam = calculate("MAXIMUM", calculate("MULTIPLY", calculate("LESS_THAN", calculate("ABSOLUTE", from_side), 0.014), 0.45), calculate("MULTIPLY", calculate("LESS_THAN", edge, 4.03), 0.75))
+    darken = nodes.new("ShaderNodeMix")
+    darken.data_type, darken.blend_type = "RGBA", "MIX"
+    links.new(seam, darken.inputs["Factor"])
+    links.new(ramp.outputs[0], darken.inputs[6])
+    darken.inputs[7].default_value = color("1C120B")
+    links.new(darken.outputs[2], nodes["Principled BSDF"].inputs["Base Color"])
     return result
 
 
-WHITE, BLACK = material("F1EADA", 0.42, 0.25), material("2B2A2B", 0.38, 0.35)
+WHITE, BLACK = material("F1EADA", 0.4, 0.3), material("2B2A2B", 0.36, 0.4)
 LIGHT, DARK, WOOD = material("E9E4D4", 0.6), material("7A9270", 0.6), wood()
 
 
@@ -83,7 +124,7 @@ def mesh(points, faces, paint, smooth=True):
     return add(data, paint)
 
 
-def lathe(profile, paint, steps=36 if MODELS else 72):
+def lathe(profile, paint, steps=36 if MODELS else 144):
     """Dreht ein Profil aus (Radius, Höhe) um die Achse, wie an der Drechselbank."""
     angles = [2 * math.pi * k / steps for k in range(steps)]
     points = [(max(r, 0) * math.cos(a), max(r, 0) * math.sin(a), z) for r, z in profile for a in angles]
@@ -154,20 +195,7 @@ def rook(paint):
 
 def knight(paint):
     lathe(foot(0.34) + [(0.26, 0.2), (0.24, 0.235), (0, 0.24)], paint)
-    outline = [(-.2, .22), (-.235, .45), (-.215, .72), (-.14, .95), (-.03, 1.1), (0, 1.235), (.055, 1.13), (.11, 1.09), (.17, 1), (.255, .86),
-               (.335, .745), (.325, .665), (.26, .625), (.205, .645), (.165, .7), (.075, .675), (.1, .56), (.175, .42), (.2, .22)]
-    data = bpy.data.curves.new("head", "CURVE")
-    data.dimensions, data.fill_mode = "2D", "BOTH"
-    data.extrude, data.bevel_depth, data.bevel_resolution, data.offset = 0.055, 0.062, 3 if MODELS else 6, -0.05
-    spline = data.splines.new("BEZIER")
-    spline.bezier_points.add(len(outline) - 1)
-    for point, (x, z) in zip(spline.bezier_points, outline):
-        point.co = (x, z, 0)
-        point.handle_left_type = point.handle_right_type = "AUTO"
-    spline.use_cyclic_u, spline.resolution_u = True, 5 if MODELS else 10
-    add(data, paint).rotation_euler = (math.pi / 2, 0, 0)
-    for side in (1, -1):
-        sphere(0.115, side * 0.118, 0.93, 0.028, paint)
+    mesh(*knight_shape.knight(0.016 if MODELS else 0.005), paint)
 
 
 def bishop(paint):
@@ -192,8 +220,13 @@ def queen(paint):
 def king(paint):
     lathe(foot(0.37) + curve((0.28, 0.2), (0.13, 0.42), (0.125, 1.08)) + collar(0.25, 1.12, 0.04) + collar(0.18, 1.19, 0.03)
           + curve((0.125, 1.22), (0.14, 1.34), (0.225, 1.5)) + curve((0.225, 1.5), (0.15, 1.58), (0.05, 1.59), 8) + [(0, 1.59)], paint)
-    box((0, 0, 1.71), (0.065, 0.06, 0.27), paint, 0.015)
-    box((0, 0, 1.73), (0.2, 0.075, 0.065), paint, 0.015)
+    # Kreuz mit Armen, die nach außen breiter werden.
+    outline = [(-.045, 1.57), (.045, 1.57), (.026, 1.7), (.1, 1.678), (.1, 1.782), (.026, 1.758), (.052, 1.845), (-.052, 1.845), (-.026, 1.758), (-.1, 1.782), (-.1, 1.678), (-.026, 1.7)]
+    count, half = len(outline), 0.035
+    faces = [tuple(range(count)), tuple(range(2 * count - 1, count - 1, -1))] + [((i + 1) % count, i, count + i, count + (i + 1) % count) for i in range(count)]
+    cross = mesh([(x, y, z) for y in (-half, half) for x, z in outline], faces, paint)
+    edges = cross.modifiers.new("bevel", "BEVEL")
+    edges.width, edges.segments = 0.012, 3
 
 
 def picture(name, size, roughness, coat, folds=False):
@@ -242,6 +275,8 @@ def board(style=None):
 
 # Aufnahme
 
+SKY = (0.2, 0.42, 1.55)  # Helligkeit gegenüber dem Fenster, dazwischen und darin
+
 def direction(turn, tilt):
     return Vector((math.sin(turn) * math.cos(tilt), -math.cos(turn) * math.cos(tilt), math.sin(tilt)))
 
@@ -253,9 +288,22 @@ def aim(thing, toward):
 def light_up():
     scene.world = bpy.data.worlds.new("w")
     scene.world.use_nodes = True
-    sky = scene.world.node_tree.nodes["Background"].inputs
+    nodes, links = scene.world.node_tree.nodes, scene.world.node_tree.links
+    sky = nodes["Background"].inputs
     # Zusammen so hell, dass die Felder die Farben aus `Theme` behalten.
-    sky[0].default_value, sky[1].default_value = (1, 1, 1, 1), 0.5
+    sky[1].default_value = 0.5
+    # Ein weiches Fenster links oben, gegenüber dunkler: Das gibt den Figuren Rundung und einen ruhigen Schimmer statt Glanz.
+    place, toward, ramp = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeVectorMath"), nodes.new("ShaderNodeValToRGB")
+    toward.operation, toward.inputs[1].default_value = "DOT_PRODUCT", direction(TURN + math.radians(-95), math.radians(48))
+    ramp.color_ramp.elements.new(0.5)
+    for stop, position, light in zip(ramp.color_ramp.elements, (0, 0.55, 0.93), SKY):
+        stop.position, stop.color = position, (light, light, light, 1)
+    spread = nodes.new("ShaderNodeMapRange")
+    spread.inputs["From Min"].default_value = -1
+    links.new(place.outputs["Generated"], toward.inputs[0])
+    links.new(toward.outputs["Value"], spread.inputs["Value"])
+    links.new(spread.outputs["Result"], ramp.inputs[0])
+    links.new(ramp.outputs[0], sky[0])
     for turn, tilt, energy, softness in ((-125, 50, 1.9, 22), (60, 35, 0.3, 60)):
         data = bpy.data.lights.new("s", "SUN")
         data.energy, data.angle = energy, math.radians(softness)
@@ -264,7 +312,7 @@ def light_up():
         aim(sun, direction(TURN + math.radians(turn), math.radians(tilt)))
 
 
-def shoot(name, width, height, lift=0.0):
+def shoot(name, width, height, lift=0.0, pixels=PIXELS):
     data = bpy.data.cameras.new("c")
     data.type, data.ortho_scale = "ORTHO", width
     camera = scene.camera = bpy.data.objects.new("c", data)
@@ -276,7 +324,7 @@ def shoot(name, width, height, lift=0.0):
     folder.mkdir(parents=True, exist_ok=True)
     render = scene.render
     render.engine, render.film_transparent = "CYCLES", True
-    render.resolution_x, render.resolution_y = round(width * PIXELS), round(height * PIXELS)
+    render.resolution_x, render.resolution_y = round(width * pixels), round(height * pixels)
     render.image_settings.color_mode = "RGBA"
     render.filepath = str(folder / f"{name}.png")
     scene.cycles.samples, scene.cycles.use_denoising = 96, True
@@ -315,10 +363,23 @@ def trim_shadow(path):
 PIECES = (("P", pawn), ("N", knight), ("B", bishop), ("R", rook), ("Q", queen), ("K", king))
 
 
+def cut_tile(photo, name, kind):
+    """Der Schatten darf über den Rand laufen, dort schneidet ihn die Kachel ab."""
+    share, middle = TILE_CROPS[kind]
+    side = photo.width * share
+    left, top = (photo.width - side) / 2, photo.height * middle - side / 2
+    folder = TILE_TARGET / f"{name}.imageset"
+    folder.mkdir(parents=True, exist_ok=True)
+    photo.resize((TILE_PIXELS, TILE_PIXELS), Image.LANCZOS, (left, top, left + side, top + side)).save(folder / f"{name}.png", optimize=True)
+    write(folder, {"images": [{"filename": f"{name}.png", "idiom": "universal", "scale": "3x"}]})
+
+
 def take_photos():
     light_up()
     TARGET.mkdir(exist_ok=True)
     write(TARGET, {})
+    TILE_TARGET.mkdir(exist_ok=True)
+    write(TILE_TARGET, {})
     board()
     shoot("table-board", *BOARD)
     for side, paint in (("w", WHITE), ("b", BLACK)):
@@ -334,7 +395,12 @@ def take_photos():
                 pivot.rotation_euler = (0, 0, TURN + math.radians(-25))
             bpy.ops.mesh.primitive_circle_add(radius=2.5, vertices=64, fill_type="NGON")
             bpy.context.object.is_shadow_catcher = True
-            trim_shadow(shoot(f"table-{side}{kind}", PIECE, PIECE, lift=0.5))
+            path = shoot(f"table-{side}{kind}", PIECE, PIECE, lift=0.5, pixels=PHOTO_PIXELS)
+            trim_shadow(path)
+            photo = Image.open(path)
+            photo.load()
+            cut_tile(photo, f"tile-{side}{kind}", kind)
+            photo.resize((round(PIECE * PIXELS),) * 2, Image.LANCZOS).save(path, optimize=True)
 
 
 def join(name, things):

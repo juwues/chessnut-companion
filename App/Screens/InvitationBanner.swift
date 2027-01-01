@@ -124,9 +124,8 @@ struct InvitationLabel: View {
             if !typeSize.isAccessibilitySize {
                 Text(name.prefix(1).uppercased())
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.action)
                     .frame(width: 36, height: 36)
-                    .background(Color.action.opacity(0.14), in: .circle)
+                    .background(Color.quiet, in: .circle)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 0) {

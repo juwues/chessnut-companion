@@ -17,12 +17,13 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Regler | `Slider` mit `.tint(Color.active)` |
 | Eine von wenigen Möglichkeiten | `SegmentedChoice`, bei Weiß oder Schwarz mit dem König davor, mit Bild `ChoiceTile` |
 | Inhalt gruppieren | `.panel()`, eigene tippbare Flächen `.outlined()` |
-| Selten geänderte Werte untereinander | `OptionList` mit `ChoiceRow` (Menü) und `ToggleRow` |
+| Selten geänderte Werte untereinander | `OptionList` mit `ChoiceRow` (Menü) und `ToggleRow`. Der Wert vor dem Pfeil steht immer neutral, auch in den Einstellungen |
 | Person zur Wahl | `PersonTile` |
 | Technische Angaben am Ende | `DetailSection`, eine Zeile mit Erklärung dahinter in Grün mit Info-Zeichen |
 | Art und Herkunft einer Partie | `GameMark` |
-| Zug | `MoveLabel` (beim Schlagen liegt die schlagende Figur vorn, die geschlagene versetzt dahinter), im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
-| Figuren außerhalb des Bretts, etwa die geschlagenen | immer auf einem Brettfeld, sonst sind schwarze im Dunkeln nicht zu sehen: `PieceTile`, mehrere zusammen auf `.boardSquare()` |
+| Zug | `MoveLabel`, nur Worte, denn sie nennen die Figuren schon, im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
+| Figur, die für jemanden oder einen Beginn steht: Gegner, Seite, neue Partie | `PieceTile`, dieselbe geschnitzte Figur wie auf dem Brett der Startseite, aus `scripts/table-board.py` |
+| Figur, an der man die Stellung abliest: in der Zugliste, auf „Züge zur Wahl“ und die geschlagenen | `FieldPiece`, flach wie auf dem Brett und immer auf einem seiner Felder, Schwarz auf hellem, Weiß auf dunklem. Die geschlagenen stehen zusammen auf einem (`CapturedPieces`). Reicht der Platz neben Name und Uhr nicht, lassen sie sich wischen |
 | Brett verbinden | `ConnectBoardButton`, überall die kleine Pill „Verbinden“ mit dem Bluetooth-Zeichen, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
 | Bluetooth-Schachbrett oder das andere Gerät ist gerade verbunden | `ConnectedLabel`: voller Punkt für verbunden, halber für schwach, leerer Ring für nicht da, immer mit Wort, nie tippbar. Beim anderen Gerät steht es ständig unter dem Namen des Gegners. Beim Brett im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |
 | Flaches Schachbrett, immer im Rahmen, die Koordinaten stehen darin wie auf einem echten Brett | `BoardView` mit `.boardFrame()`, nur die Felder `BoardSurface`. Das Aussehen (`boardStyle`) kommt von der Wurzel, nie vom einzelnen Bildschirm |
@@ -45,7 +46,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Bild oben in einem Fenster, das sonst nur Text zeigte | `CoachedBoardPicture` für Partien von Plattformen, `DevicePairPicture` für alles zwischen zwei Geräten, dazwischen in Blau, was sie verbindet (WLAN oder Internet). Solange sie sich suchen, laufen die Bögen des Zeichens durch |
 | Fenster, das etwas zeigt und erklärt, statt etwas abzufragen | `.pictureWindow(isPresented:)`, darin `PicturePage`: oben ein Bild auf frischem Grün, darunter Titel und Inhalt. Einzelne Karten schließt `PictureCloseButton` |
 | Führt außerhalb der Partie zum Zusatzpaket | `PackagePill` |
-| Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen oder leuchtende LED auf einer grünen Kachel) oder eine Figur als `PieceTile` in 44 |
+| Was etwas kann, mehrere untereinander | `FeatureRow`, vorn `FieldMark` (weißes Zeichen auf Nussbaum oder leuchtende LED) oder eine Figur als `PieceTile` in 44 |
 | Leiste am unteren Rand | `safeAreaBar` mit `.bottomBar()` |
 | Brett mit Text zum Hochziehen | `BoardDrawer`, nur mit dem Coach |
 | Ein Highlight zurück und die Hauptaktion in der Besprechung | `TourControls` |
@@ -64,16 +65,16 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 ## Maße
 
-Tippbares bekommt seine Schriftfarbe mit 14 % als Tönung. Inhaltsflächen haben keinen Rand, wie die Abschnitte in den Einstellungen. Das Glas der Kopfleiste kommt vom System, auch bei Profil und Einstellungen auf der Startseite. Zwischen Titel und Satz stehen 4, bis zum Brett darunter 24.
+Nebenaktionen stehen auf Elfenbein (`quiet`), im Dunkeln ist es nur ein Hauch davon, damit es auf jedem Grund etwas heller ist. Inhaltsflächen haben keinen Rand, wie die Abschnitte in den Einstellungen. Das Glas der Kopfleiste kommt vom System, auch bei Profil und Einstellungen auf der Startseite. Zwischen Titel und Satz stehen 4, bis zum Brett darunter 24.
 
 
 Ecken: Haupt- und Nebenaktion 20, Flächen 22, Startbalken 26, das Brett 6, sein Rahmen 18. Um ein kleines flaches Brett ist der Rahmen schmaler, mit Ecken 14 und ohne Koordinaten. Tippbare Kacheln und Eingabefelder bekommen eine feine Linie. Was es an einer Stelle gar nicht gibt, ist nicht zu sehen, und das Übrige bleibt dabei an seinem Platz. Gesperrt ist nur, was gleich wieder geht oder noch auf eine Eingabe wartet.
 
-Ein gesperrter Knopf bleibt als er selbst erkennbar: gleiche Form, gleiche Farbe, nur leise und ohne Tiefe. Von der Hauptaktion bleiben 14 % ihres Verlaufs, von der Tönung der Nebenaktion die Hälfte, die Schrift ist zu 70 % mit `ink-locked` gedämpft (`Color.locked`). Wartet er nur, bis etwas fertig ist, sieht man das an ihm: Ist bekannt, wie weit es ist, füllt sich die Hauptaktion von links mit ihrer vollen Farbe und wölbt sich, sobald sie bereit ist. Sonst dreht sich vor der Beschriftung ein kleiner Ladekreis, beim Startbalken anstelle seines Zeichens.
+Ein gesperrter Knopf bleibt als er selbst erkennbar: gleiche Form, gleiche Farbe, nur leise und ohne Tiefe. Von der Hauptaktion bleiben 14 % ihres Verlaufs, vom Elfenbein der Nebenaktion die Hälfte, die Schrift ist zu 70 % mit `ink-locked` gedämpft (`Color.locked`). Wartet er nur, bis etwas fertig ist, sieht man das an ihm: Ist bekannt, wie weit es ist, füllt sich die Hauptaktion von links mit ihrer vollen Farbe und wölbt sich, sobald sie bereit ist. Sonst dreht sich vor der Beschriftung ein kleiner Ladekreis, beim Startbalken anstelle seines Zeichens.
 
-Kacheln unter Figuren und Zeichen (`boardSquare`) gehen von `#719F67` nach `#4D7D48`: derselbe Farbton wie Brettfelder und Eingeschaltetes, in der Kraft dazwischen. Auf weißen Flächen leuchtet ein Grün stärker als auf der dunklen Hauptaktion, deshalb dort prüfen.
+Kacheln (`tile`) gehen unter weißen Figuren und Zeichen von `#5B4A3D` nach `#392C23` (Nussbaum), unter schwarzen von `#F3EDDE` nach `#DDD5C0` (Elfenbein), unter weißen in der Hauptaktion von `#55947A` nach `#356F53`. Die Figuren sind matt, schräg von oben gesehen und werfen einen weichen Schatten, Glanz passt nicht zu ihnen. Ein Grün leuchtet auf weißen Flächen stärker als auf dunklen, deshalb dort prüfen.
 
-Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern der Einführung und im Film einer Partie (`scripts/intro-pictures/grund.py`), Grund von Jess auf Dunkel `#A09B90` nach `#88837A`, auf Hell `#E6E4DE` nach `#D2CFC7` (auf der Hauptaktion also umgekehrt zum übrigen Bildschirm), Brettfelder `#E9E4D4` und `#7A9270`, Bluetooth-Zeichen `#0082FC` (ohne Verbindung `#7A766E`) auf `#E1DED7`. Die Brettdesigns des Zusatzpakets sind Bilder aus `scripts/board-styles.py`, dort stehen ihre Farben. Im Mittel hat jedes Feld genau die angegebene, damit sich beide Figurenfarben überall gleich gut abheben. Eingeschaltetes ist gewölbt von `#4F8447` nach `#3F7037`.
+Farben, die nur an einer Stelle vorkommen: der grüne Grund hinter den Bildern der Einführung und im Film einer Partie (`scripts/intro-pictures/grund.py`), Grund von Jess auf Dunkel `#A09B90` nach `#88837A`, auf Hell `#E6E4DE` nach `#D2CFC7` (auf der Hauptaktion immer der dunklere), Brettfelder `#E9E4D4` und `#7A9270`, Bluetooth-Zeichen `#0082FC` (ohne Verbindung `#7A766E`) auf `#E1DED7`. Die Brettdesigns des Zusatzpakets sind Bilder aus `scripts/board-styles.py`, dort stehen ihre Farben. Im Mittel hat jedes Feld genau die angegebene, damit sich beide Figurenfarben überall gleich gut abheben. Eingeschaltetes ist gewölbt von `#358059` nach `#256C48`.
 
 ## Wörter und Zeichen
 
@@ -166,7 +167,7 @@ Dasselbe schwebende Fenster wie die Einführung, nur so hoch wie sein Inhalt: ob
 
 Es sperrt nie, was man zum Spielen oder Verstehen braucht, und drängt sich nicht auf (Spezifikation C20). Im Gespräch steht auf der lila Pill die echte nächste Frage, nicht „Mehr freischalten“: So weiß man, was man bekäme, und kann sie übergehen wie jede andere. „Weiter“ bleibt gleich wichtig.
 
-Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen grün und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch oder läuft der Kauf, wartet er mit Ladekreis; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
+Antippen öffnet eine Karte wie beim ersten Mal. Ihr Bild zeigt den Zustand danach, also alle Fragen offen und kein Schloss. Nur der Knopf darunter trägt noch das Lila der Pill, die hierher führt. Lädt der Preis noch oder läuft der Kauf, wartet er mit Ladekreis; antwortet der App Store nicht, heißt er „Noch einmal“. Nach dem Freischalten steht an seiner Stelle kurz der Dank, dann schließt sich die Karte, und es geht dort weiter, wo das Schloss stand: Jess beantwortet die Frage, oder das angesehene Brett gilt. Wer abbricht, sieht keine Meldung.
 
 ### Gegner und Ergebnis in Worten
 
@@ -174,7 +175,7 @@ Der Computer ist immer als Computer zu erkennen, am Wort oder in der Partienlist
 
 ### Start
 
-Oben links das Profil, ein Personen-Symbol mit Namen, gegenüber die Einstellungen, beide im selben Stil. Ohne eigenen Namen steht dort der von Lichess oder Chess.com, sonst nur das Symbol. Darunter das Brettbild passend zur Hauptaktion (bei „Weiterspielen“ die letzte Stellung dieser Partie, sonst die Grundstellung; mit verbundenem Brett die Figuren, die gerade darauf stehen), immer in 3D. Nah darunter, weil es dazugehört, der Brettstatus: ohne Brett nur „Verbinden“ mit dem Bluetooth-Zeichen, verbunden Name und Akku, antippen zeigt „Brett trennen“. Dann die Hauptaktion „Neue Partie“ gegen den Computer, darunter als Nebenaktionen „Zu zweit“ und „Online“. Ist eine Partie unterbrochen, heißt die Hauptaktion „Weiterspielen“, und alle drei Wege stehen klein darunter. Dann letzte Partien.
+Oben links das Profil als Personen-Symbol, gegenüber die Einstellungen, beide im selben Stil. Dazwischen in der Kopfleiste steht der Name der App in seiner eigenen Schrift, so bleibt das Brett darunter frei. Dann das Brettbild passend zur Hauptaktion (bei „Weiterspielen“ die letzte Stellung dieser Partie, sonst die Grundstellung; mit verbundenem Brett die Figuren, die gerade darauf stehen), immer in 3D. Dahinter liegt ein grüner Schimmer, der vor der Hauptaktion ausläuft (`HomeBackdrop`), ohne Muster. Der Brettstatus liegt links in der freien Ecke vor dem Brett: Er gehört zum Brett und hält Abstand zu den Wegen in die Partie. Ohne Brett ist es nur „Verbinden“ mit dem Bluetooth-Zeichen, verbunden Name und Akku, antippen zeigt „Brett trennen“. Bei großer Schrift steht er unter dem Brett. Dann die Hauptaktion „Neue Partie“ gegen den Computer, darunter als Nebenaktionen „Zu zweit“ und „Online“. Ist eine Partie unterbrochen, heißt die Hauptaktion „Weiterspielen“, und alle drei Wege stehen klein darunter. Dann letzte Partien.
 
 Ist eine Einladung von Lichess noch offen und ihr Banner schon fort, steht unter den drei Wegen leise „Einladung von anna_b ansehen“.
 

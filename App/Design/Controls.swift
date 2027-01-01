@@ -162,12 +162,12 @@ extension View {
             }
     }
 
-    /// Farbige Schrift auf zarter Tönung: das Zeichen für „hier kannst du tippen“.
+    /// Nebenaktion: dunkle Schrift auf Elfenbein, neben der grünen Hauptaktion bewusst neutral.
     /// Gesperrt sind beide leiser. Einfach durchscheinend wäre die Beschriftung kaum zu lesen.
     func tinted(_ role: ButtonRole? = nil, in shape: some Shape, isEnabled: Bool = true) -> some View {
-        let color = role == .destructive ? Color.blunder : Color.action
+        let color = role == .destructive ? Color.blunder : Color.ink
         return foregroundStyle(isEnabled ? color : color.locked)
-            .background(color.opacity(isEnabled ? 0.14 : 0.07), in: shape)
+            .background(Color.quiet.opacity(isEnabled ? 1 : 0.5), in: shape)
             .contentShape(shape)
     }
 
@@ -241,7 +241,7 @@ private struct ToolLabel: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            icon.font(.system(size: 18, weight: .semibold)).frame(height: 22).foregroundStyle(Color.action)
+            icon.font(.system(size: 18, weight: .semibold)).frame(height: 22)
             Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 8)
         }
         // Nur die Beschriftung wird blass. Verblasste die Fläche mit, stünde der Text darunter lesbar im Knopf.
@@ -326,7 +326,7 @@ struct DownloadButton: View {
 
     private func surface(ringSide: CGFloat) -> some View {
         Capsule()
-            .fill(Color.action.opacity(isLoading ? 0 : 0.14))
+            .fill(Color.quiet.opacity(isLoading ? 0 : 1))
             .overlay { Capsule().inset(by: ProgressArc.width / 2).stroke(Color.action.opacity(isLoading ? 0.2 : 0), lineWidth: ProgressArc.width) }
             .frame(maxWidth: isLoading ? ringSide : .infinity)
             .overlay {
@@ -338,7 +338,7 @@ struct DownloadButton: View {
                     label(title).transition(.swap)
                 }
             }
-            .foregroundStyle(Color.action)
+            .foregroundStyle(Color.ink)
     }
 
     private func ring(_ progress: Double) -> some View {
@@ -504,7 +504,7 @@ struct ChoiceRow<Value: Hashable>: View {
                     Text(valueTitle(selection)).multilineTextAlignment(isLarge ? .leading : .trailing)
                     MenuChevron()
                 }
-                .foregroundStyle(Color.action)
+                .foregroundStyle(Color.inkMuted)
             }
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
@@ -611,7 +611,7 @@ struct PersonTile<Face: View>: View {
             VStack(spacing: 8) {
                 face
                     .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(Color.action)
+                    .foregroundStyle(Color.ink)
                     .frame(width: 64, height: 64)
                     .selectable(isSelected, radius: 32)
                 Text(name).font(.footnote).lineLimit(1).truncationMode(.middle)

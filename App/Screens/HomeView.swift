@@ -6,15 +6,20 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var notice: Notice?
+    @State private var width: CGFloat = 375
 
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                VStack(spacing: 8) {
+                VStack(spacing: typeSize > .xLarge ? 8 : -HomeBoard.freeCorner) {
                     HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
-                    BoardStatusRow(alignment: .center)
+                    BoardStatusRow()
                 }
+                .background(alignment: .bottom) { HomeBackdrop() }
+                // Der Brettstatus gehört zum Brett, nicht zu den Wegen in die Partie.
+                .padding(.bottom, 8)
                 VStack(spacing: 8) {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
@@ -44,12 +49,13 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.bottom, 12)
             // Kommt oder geht mit dem Brett eine Zeile, rückt der Rest ruhig nach.
             .animation(.page, value: model.hub.state.isConnected)
             .animation(.page, value: model.hub.newGames > 0)
             .animation(.page, value: model.lobby?.waiting?.id)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .notice($notice)
         .deletionNotice()
         .screen()
@@ -58,6 +64,12 @@ struct HomeView: View {
             // Sonst schauen die Knöpfe über die obere Kante der Einführung.
             if !model.isShowingIntro {
                 ToolbarItem(placement: .topBarLeading) { ProfileButton() }
+                ToolbarItem(placement: .principal) {
+                    // Richtet sich nach dem Gerät statt nach der Schriftgröße, denn die Kopfleiste wächst nicht mit.
+                    Text(Bundle.main.appName).font(.brand(size: min(34 * width / 375, 40))).foregroundStyle(Color.ink).lineLimit(1).fixedSize()
+                        .frame(height: 44)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Einstellungen", systemImage: "gearshape") { model.path.append(.settings) }.tint(Color.ink)
                 }
@@ -91,6 +103,9 @@ struct HomeView: View {
 /// Womit es bei der Hauptaktion losgeht: die Stellung der Partie zum Weiterspielen, sonst die Grundstellung.
 /// Mit Bluetooth-Schachbrett stattdessen, was gerade darauf steht.
 private struct HomeBoard: View {
+    /// So hoch ist neben der vorderen Ecke links Platz für den Brettstatus.
+    static let freeCorner: CGFloat = 22
+
     var game: GameRecord?
     /// Kommt erst kurz nach dem Verbinden.
     var live: Placement?
@@ -107,6 +122,23 @@ private struct HomeBoard: View {
             .containerRelativeFrame(.horizontal) { width, _ in min(width * TableBoard.share, 500) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(live != nil ? "Stellung auf deinem Brett" : game == nil ? "Grundstellung" : "Letzte Stellung")
+    }
+}
+
+/// Grüner Schimmer hinter Name und Brett, der vor der Hauptaktion ausläuft. Ohne Muster, das Brett ist schon eins.
+private struct HomeBackdrop: View {
+    /// Oben weiter als der Bildschirm, falls man ihn herunterzieht.
+    private static let above: CGFloat = 800
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color("Backdrop")
+            LinearGradient(colors: [Color("Backdrop"), Color("Backdrop").opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 360)
+        }
+        .containerRelativeFrame(.horizontal)
+        .frame(height: Self.above)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -157,8 +189,6 @@ extension GameKind {
 
 /// Verbindung zum Brett. Ohne Brett nur der Knopf, alles Weitere zeigt das Fenster, das er öffnet.
 struct BoardStatusRow: View {
-    /// Mittig unter dem Brett, linksbündig in einer Liste.
-    var alignment = Alignment.leading
     /// Aus, wo „Trennen“ schon als eigener Knopf danebensteht.
     var hasMenu = true
 
@@ -167,7 +197,7 @@ struct BoardStatusRow: View {
     var body: some View {
         Group {
             if case .connected(let name) = model.hub.state {
-                VStack(alignment: alignment.horizontal, spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
                     if hasMenu {
                         ConnectedBoardMenu(name: name) { status(name) }.accessibilityLabel("\(name), \(detail)")
                     } else {
@@ -179,26 +209,26 @@ struct BoardStatusRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .multilineTextAlignment(alignment == .center ? .center : .leading)
+                .multilineTextAlignment(.leading)
                 .transition(.swap)
             } else {
                 ConnectBoardButton().buttonStyle(.compact).transition(.swap)
             }
         }
         // So hoch wie der Knopf, damit beim Trennen nichts verrutscht.
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: alignment)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .animation(.page, value: model.hub.state)
     }
 
     private func status(_ name: String) -> some View {
-        VStack(alignment: alignment.horizontal, spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(name).font(.headline).foregroundStyle(Color.ink)
             HStack(spacing: 6) {
                 ConnectedLabel(detail)
                 if hasMenu { MenuChevron() }
             }
             .font(.subheadline)
-            .foregroundStyle(hasMenu ? Color.action : Color.inkMuted)
+            .foregroundStyle(Color.inkMuted)
         }
         .frame(minHeight: 44)
         .contentShape(Rectangle())
@@ -250,7 +280,7 @@ struct GameRow: View {
 
     @ViewBuilder private func heading(_ font: Font, tracking: CGFloat = 0) -> some View {
         Text(record.title).font(font.weight(.medium)).tracking(tracking).frame(maxWidth: .infinity, alignment: .leading)
-        if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.good : .inkMuted) }
+        if let result { Text(result).font(.subheadline.weight(.medium)).foregroundStyle(isWon ? Color.ink : .inkMuted) }
     }
 
     private var recognition: String? { model.progress[record.id]?.recognition(in: record) }
