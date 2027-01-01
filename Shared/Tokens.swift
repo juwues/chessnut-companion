@@ -38,13 +38,13 @@ extension Piece {
 }
 
 extension View {
-    /// Kachel unter Figuren und Zeichen, dem Feld eines Schachbretts nachempfunden. Frischer als die Felder des Bretts, passend zu `Color.active`.
+    /// Kachel unter Figuren und Zeichen, dem Feld eines Schachbretts nachempfunden: matt wie das Brett, nur etwas kräftiger, damit sie auch klein als Grün zu erkennen ist.
     func boardSquare(_ radius: CGFloat = 12) -> some View {
         background {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0x64 / 255, green: 0xB0 / 255, blue: 0x59 / 255), Color(red: 0x3B / 255, green: 0x80 / 255, blue: 0x40 / 255)],
+                .fill(LinearGradient(colors: [Color(red: 0x71 / 255, green: 0x9F / 255, blue: 0x67 / 255), Color(red: 0x4D / 255, green: 0x7D / 255, blue: 0x48 / 255)],
                                      startPoint: .top, endPoint: .bottom))
-                .strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
         }
     }
 }

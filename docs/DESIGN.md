@@ -68,15 +68,15 @@ Die Regeln für jeden Bildschirm. Zielgruppe und Charakter stehen in [PRODUCT.md
 
 ## Colors
 
-Warm statt kühl, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bedeutung.
+Warm, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bedeutung.
 
-- **Grün** (`action`) heißt tippbar: grüne Schrift auf zarter Tönung. Kräftiges Grün (`active`) heißt eingeschaltet oder ausgewählt.
+- **Grün** (`action`) heißt tippbar: grüne Schrift auf zarter Tönung. Kräftiges (`active`) heißt eingeschaltet oder ausgewählt. Leuchten dürfen nur Jess und große Bilder.
 - **Die Hauptaktion** (`main-top` nach `main-bottom`) ist der stärkste Kontrast auf dem Bildschirm, sonst nichts.
 - **Rot** (`blunder`) heißt Patzer oder dass etwas verloren geht. „Trennen“ und „Abmelden“ sind gewöhnliche Aktionen.
 - **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar, das Wort steht dabei. Das Bluetooth-Zeichen behält sein eigenes Blau.
 - **Bernstein** gehört den Feldern und LEDs auf dem gezeigten Brett, nie einer Schrift oder einem Zeichen. `mistake` ist allein die Einstufung „Fehler“.
 - **Lila** (`extra`) gehört dem Zusatzpaket und steht nur, wo noch etwas gesperrt ist. Das Angebot dazu öffnet sich nie von selbst.
-- Text hat mindestens 4,5:1 Kontrast auf Grund und Fläche, Zustände 3:1.
+- Kontrast: Text mindestens 4,5:1, Zustände 3:1.
 
 ## Typography
 
