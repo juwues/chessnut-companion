@@ -86,7 +86,7 @@ Warm, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bedeutung.
 
 ## Typography
 
-SF Pro in den Textstilen von iOS, nur der App-Name in Marcellus (`Font.brand`), Zahlen in Tabellenziffern. Dynamic Type bis AX2: Bei sehr großer Schrift rückt Nebeneinander untereinander, kein Wort bricht mittendrin um. Größer als „Large Title“ ist nur, was man auf Armlänge liest.
+SF Pro in den Textstilen von iOS, nur der App-Name in Bodoni Moda (`Font.brand`), Zahlen in Tabellenziffern. Dynamic Type bis AX2: Bei sehr großer Schrift rückt Nebeneinander untereinander, kein Wort bricht mittendrin um. Größer als „Large Title“ ist nur, was man auf Armlänge liest.
 
 ## Layout
 

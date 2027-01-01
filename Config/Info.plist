@@ -35,7 +35,7 @@
 	<string>$(SOURCE_REVISION)</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Marcellus-Regular.ttf</string>
+		<string>BodoniModa-Medium.ttf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

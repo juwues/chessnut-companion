@@ -5,8 +5,8 @@ import SwiftUI
 
 extension Font {
     /// Nur für den Namen der App, der so überall gleich aussieht.
-    static func brand(size: CGFloat) -> Font { .custom("Marcellus-Regular", fixedSize: size) }
-    static func brand(size: CGFloat, relativeTo style: TextStyle) -> Font { .custom("Marcellus-Regular", size: size, relativeTo: style) }
+    static func brand(size: CGFloat) -> Font { .custom("BodoniModa-Medium", fixedSize: size) }
+    static func brand(size: CGFloat, relativeTo style: TextStyle) -> Font { .custom("BodoniModa-Medium", size: size, relativeTo: style) }
 }
 
 extension Animation {

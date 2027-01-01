@@ -78,7 +78,7 @@ struct FilmCard: View {
                 // Fällt wie der des Bretts nach rechts unten.
                 .shadow(color: .black.opacity(0.38), radius: 4.5, x: 4, y: 3)
             VStack(alignment: .leading, spacing: 1) {
-                Text(Bundle.main.appName).font(.brand(size: 27))
+                Text(Bundle.main.appName).font(.brand(size: 26))
                 Text("Schach-App mit Coach").font(.system(size: 11.5, weight: .medium))
             }
         }

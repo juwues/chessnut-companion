@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var notice: Notice?
+    @State private var width: CGFloat = 375
 
     var body: some View {
         ScrollView {
@@ -54,6 +55,7 @@ struct HomeView: View {
             .animation(.page, value: model.hub.newGames > 0)
             .animation(.page, value: model.lobby?.waiting?.id)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .notice($notice)
         .deletionNotice()
         .screen()
@@ -63,8 +65,10 @@ struct HomeView: View {
             if !model.isShowingIntro {
                 ToolbarItem(placement: .topBarLeading) { ProfileButton() }
                 ToolbarItem(placement: .principal) {
-                    // Feste Größe, denn die Kopfleiste wächst bei großer Schrift nicht mit.
-                    Text(Bundle.main.appName).font(.brand(size: 34)).foregroundStyle(Color.ink).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
+                    // Richtet sich nach dem Gerät statt nach der Schriftgröße, denn die Kopfleiste wächst nicht mit.
+                    Text(Bundle.main.appName).font(.brand(size: min(34 * width / 375, 40))).foregroundStyle(Color.ink).lineLimit(1).fixedSize()
+                        .frame(height: 44)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Einstellungen", systemImage: "gearshape") { model.path.append(.settings) }.tint(Color.ink)
