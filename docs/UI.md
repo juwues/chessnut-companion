@@ -22,7 +22,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Technische Angaben am Ende | `DetailSection`, eine Zeile mit Erklärung dahinter in Grün mit Info-Zeichen |
 | Art und Herkunft einer Partie | `GameMark` |
 | Zug | `MoveLabel`, nur Worte, denn sie nennen die Figuren schon, im Fließtext `MoveWording.text`, ohne Brett `MoveWording.short` |
-| Figur, die für jemanden oder einen Beginn steht: Gegner, Seite, neue Partie | `PieceTile`, dieselbe geschnitzte Figur wie auf dem Brett der Startseite, aus `scripts/table-board.py --tiles` |
+| Figur, die für jemanden oder einen Beginn steht: Gegner, Seite, neue Partie | `PieceTile`, dieselbe geschnitzte Figur wie auf dem Brett der Startseite, aus `scripts/table-board.py` |
 | Figur, an der man die Stellung abliest: in der Zugliste, auf „Züge zur Wahl“ und die geschlagenen | `FieldPiece`, flach wie auf dem Brett und immer auf einem seiner Felder, Schwarz auf hellem, Weiß auf dunklem. Die geschlagenen stehen zusammen auf einem (`CapturedPieces`). Reicht der Platz neben Name und Uhr nicht, lassen sie sich wischen |
 | Brett verbinden | `ConnectBoardButton`, überall die kleine Pill „Verbinden“ mit dem Bluetooth-Zeichen, in Listen `BoardRow`, beides mit `.boardSearchWindow()` an der Wurzel des Fensters |
 | Bluetooth-Schachbrett oder das andere Gerät ist gerade verbunden | `ConnectedLabel`: voller Punkt für verbunden, halber für schwach, leerer Ring für nicht da, immer mit Wort, nie tippbar. Beim anderen Gerät steht es ständig unter dem Namen des Gegners. Beim Brett im `ConnectedBoardMenu` mit „Brett trennen“. Während der Partie nicht: Dort meldet sich nur ein getrenntes Brett, trennen lässt es sich unter „Mehr“ |

@@ -71,7 +71,7 @@ extension View {
 }
 
 /// Figur wie auf dem Brett der Startseite. Sie steht für jemanden oder für den Beginn von etwas: Gegner, Seite, neue Partie.
-/// Wo es um die Stellung geht, `FieldPiece`. Die Bilder kommen aus `scripts/table-board.py --tiles`, der Schatten läuft bis an den Rand.
+/// Wo es um die Stellung geht, `FieldPiece`. Die Bilder kommen aus `scripts/table-board.py`, der Schatten läuft bis an den Rand.
 struct PieceTile: View {
     var piece: Piece
     var size: CGFloat = 36
