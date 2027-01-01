@@ -3,6 +3,12 @@ import Coach
 import Analysis
 import SwiftUI
 
+extension Font {
+    /// Nur für den Namen der App, der so überall gleich aussieht.
+    static func brand(size: CGFloat) -> Font { .custom("Marcellus-Regular", fixedSize: size) }
+    static func brand(size: CGFloat, relativeTo style: TextStyle) -> Font { .custom("Marcellus-Regular", size: size, relativeTo: style) }
+}
+
 extension Animation {
     /// Alles, was zu einem Seitenwechsel gehört, bewegt sich mit dieser einen Kurve und wirkt so als eine Einheit.
     static let page = Animation.smooth(duration: 0.35)

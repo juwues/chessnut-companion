@@ -33,6 +33,10 @@
 	<true/>
 	<key>SourceRevision</key>
 	<string>$(SOURCE_REVISION)</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Marcellus-Regular.ttf</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

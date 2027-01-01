@@ -222,15 +222,8 @@ struct ProfileButton: View {
     var body: some View {
         let name = model.playerName
         Button { model.path.append(.profile) } label: {
-            // Aus einem `Label` zeigt die Kopfleiste nur das Symbol, egal mit welchem Stil. Ohne Namen ist der Knopf damit so rund wie das Zahnrad.
-            if let name {
-                HStack(spacing: 4) {
-                    Image(systemName: Self.symbol)
-                    Text(name).lineLimit(1)
-                }
-            } else {
-                Label("Profil", systemImage: Self.symbol)
-            }
+            // Ohne eigenen Namen daneben: In der Mitte steht der Name der App.
+            Label("Profil", systemImage: Self.symbol)
         }
         .tint(Color.ink)
         .accessibilityLabel(Self.spoken(name))

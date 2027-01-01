@@ -1,7 +1,7 @@
 import PlaySession
 import SwiftUI
 
-/// Lizenzen mit vollem Wortlaut. GPL, AGPL und MIT verlangen, dass er der App beiliegt, ein Link genügt nicht.
+/// Lizenzen mit vollem Wortlaut. GPL, AGPL, MIT und OFL verlangen, dass er der App beiliegt, ein Link genügt nicht.
 struct LicensesView: View {
     private static let parts: [LicensedPart] = [
         LicensedPart(name: "Stockfish", license: "GPL-3.0", source: "https://github.com/official-stockfish/Stockfish", text: "GPL-3.0"),
@@ -16,6 +16,7 @@ struct LicensesView: View {
         LicensedPart(name: "EasyLinkSwiftSDK", license: "MIT", source: "https://github.com/NSStudent/EasyLinkSwiftSDK", text: "EasyLinkSwiftSDK"),
         LicensedPart(name: "chessnut-rust", license: "GPL-3.0", source: "https://github.com/vivanotica/chessnut-rust", text: "GPL-3.0"),
         LicensedPart(name: "Instrumente FluidR3", license: "MIT", source: "https://packages.debian.org/source/stable/fluid-soundfont", text: "FluidR3"),
+        LicensedPart(name: "Schrift Marcellus", license: "OFL-1.1", source: "https://fonts.google.com/specimen/Marcellus", text: "OFL-Marcellus"),
         // „Oder später“ erlaubt die Fassung 3, unter der auch die App steht.
         LicensedPart(name: "Figuren von Colin M. L. Burnett", license: "GPL-2.0+", source: "https://github.com/lichess-org/lila", text: "GPL-3.0"),
     ]

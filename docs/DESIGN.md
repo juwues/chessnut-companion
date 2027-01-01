@@ -29,8 +29,8 @@ colors:
   action-light: "#176441"
   active: "#38815B"
   active-light: "#327B56"
-  backdrop: "#22302A"
-  backdrop-light: "#DCE6D6"
+  backdrop: "#26392F"
+  backdrop-light: "#CFDECA"
   connection: "#82B4F5"
   connection-light: "#1E62C4"
   good: "#80B793"
@@ -86,7 +86,7 @@ Warm, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bedeutung.
 
 ## Typography
 
-SF Pro in den Textstilen von iOS, Zahlen in Tabellenziffern. Dynamic Type bis AX2: Bei sehr großer Schrift steht untereinander, was sonst nebeneinander steht, und kein Wort bricht mittendrin um. Größer als „Large Title“ ist nur, was man auf Armlänge vom Brett aus liest.
+SF Pro in den Textstilen von iOS, nur der App-Name in Marcellus (`Font.brand`), Zahlen in Tabellenziffern. Dynamic Type bis AX2: Bei sehr großer Schrift rückt Nebeneinander untereinander, kein Wort bricht mittendrin um. Größer als „Large Title“ ist nur, was man auf Armlänge liest.
 
 ## Layout
 

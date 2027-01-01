@@ -12,6 +12,7 @@ start |
 start-erster-besuch | -einfuehrung
 start-neuerungen | -neuerungen
 start-brett | -boardMoves e2e4
+start-gross | -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 neue-partie | -zeige neue-partie
 zu-zweit | -zeige zu-zweit
 online | -zeige online -online
