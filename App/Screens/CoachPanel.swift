@@ -97,9 +97,9 @@ struct CoachPanel: View {
         .accessibilityLabel(session.isTalkMissed ? Self.missed : talk.teaser ?? "")
         .accessibilityHint(session.isTalkMissed ? "Zeigt ihn mit der Stellung vor dem Gegnerzug" : "Zeigt den ganzen Hinweis")
         .accessibilityIdentifier("coach-meldung")
-        // Die Fläche zum Tippen ragt in den Rand der Blase. Steht das Kreuz bei sehr großer Schrift unter dem Text, teilt es sich die Zeile mit dem Pfeil.
+        // Die Fläche zum Tippen ragt in den Rand der Blase. Bei sehr großer Schrift steht das Kreuz unter dem Text und teilt sich die Zeile mit dem Pfeil.
         .padding(.vertical, isLarge ? 0 : -11)
-        .padding(.bottom, isLarge && title(talk) == nil ? -44 : 0)
+        .padding(.bottom, isLarge ? -44 : 0)
     }
 
     /// Schließt die Meldung und das ganze Gespräch. Ein eigener Knopf „Weiter“ daneben täte dasselbe.

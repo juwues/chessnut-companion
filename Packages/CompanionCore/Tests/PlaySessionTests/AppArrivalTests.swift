@@ -15,6 +15,12 @@ import Testing
         return arrival.step == .settled
     }
 
+    private func reached(_ step: AppArrival.Step, _ arrival: AppArrival) async throws -> Bool {
+        let end = ContinuousClock.now + .seconds(60)
+        while arrival.step < step, .now < end { try await Task.sleep(for: .milliseconds(2)) }
+        return arrival.step == step
+    }
+
     @Test func settlesByItselfOnceSeen() async throws {
         let arrival = arrival()
         #expect(arrival.step == .introducing)
@@ -25,7 +31,7 @@ import Testing
     }
 
     /// Hinter der Einführung und beim Start im Hintergrund vergeht der Moment nicht ungesehen.
-    @Test(arguments: [AppArrival.Sight.covered, .background]) func waitsUntilSomeoneLooks(_ sight: AppArrival.Sight) async throws {
+    @Test(arguments: [AppArrival.Sight.covered, .behindIntro, .background]) func waitsUntilSomeoneLooks(_ sight: AppArrival.Sight) async throws {
         let arrival = arrival()
         arrival.see(sight)
         try await Task.sleep(for: .milliseconds(200))
@@ -62,10 +68,66 @@ import Testing
         #expect(arrival.step == .settled)
     }
 
-    /// Lang genug zum Lesen, kurz genug, um nicht darauf zu warten.
-    @Test func lastsAMoment() {
-        #expect(AppArrival.marks.first?.step == .introducing)
-        #expect(AppArrival.marks.last?.step == .settled)
-        #expect((1.5...3.5).contains(AppArrival.marks.last?.time.inSeconds ?? 0))
+    /// Losspielen kann man nach gut einer Sekunde, und das Wort auf dem Knopf steht lang genug zum Lesen.
+    @Test(arguments: [AppArrival.marks, AppArrival.calmMarks]) func lastsAMoment(_ marks: [Mark<AppArrival.Step>]) throws {
+        #expect(marks.map(\.step) == [.waiting, .light, .introducing, .settled])
+        #expect(marks.map(\.time) == marks.map(\.time).sorted())
+        let times = marks.map(\.time.inSeconds)
+        #expect(times[1] == 0 && times[2] < 1.5)
+        #expect((1.5...3.5).contains(times[3] - times[2]))
+    }
+
+    @Test func lightIsGoneBeforeTheRestArrives() throws {
+        let rest = try #require(AppArrival.marks.first { $0.step == .introducing })
+        #expect(AppArrival.lightLength <= rest.time)
+    }
+
+    @Test func lightCrossesOnce() async throws {
+        let arrival = AppArrival(marks: [Mark(step: .waiting, time: .zero), Mark(step: .light, time: .zero), Mark(step: .settled, time: .seconds(600))])
+        #expect(arrival.light(at: Date.now) == 0)
+        arrival.see(.visible)
+        #expect(arrival.light(at: Date.now + 5) == 0, "Es hat noch nicht begonnen")
+        #expect(try await reached(.light, arrival))
+        #expect(arrival.light(at: Date.now - 60) == 0)
+        #expect(arrival.light(at: Date.now + 60) == 1)
+        arrival.see(.background)
+        #expect(arrival.light(at: Date.now) == 1)
+    }
+
+    @Test func boardStandsBehindTheIntroduction() {
+        let arrival = AppArrival()
+        #expect(!arrival.hasBoard)
+        arrival.see(.behindIntro)
+        #expect(arrival.hasBoard)
+        #expect(arrival.step == .waiting)
+    }
+
+    @Test func tapBringsTheRest() async throws {
+        let arrival = AppArrival(marks: [Mark(step: .waiting, time: .zero), Mark(step: .light, time: .zero), Mark(step: .introducing, time: .seconds(600)),
+                                         Mark(step: .settled, time: .seconds(600) + .milliseconds(80))])
+        arrival.see(.visible)
+        arrival.hurry()
+        #expect(arrival.step == .introducing)
+        #expect(arrival.light(at: Date.now) == 1)
+        #expect(try await settled(arrival))
+        #expect(!arrival.isCutShort)
+    }
+
+    @Test func finishesAtOnceWhenSomethingElseMatters() {
+        let arrival = AppArrival()
+        arrival.finish()
+        #expect(arrival.step == .settled)
+        #expect(arrival.isCutShort)
+        arrival.see(.visible)
+        #expect(arrival.step == .settled)
+    }
+
+    /// iOS hat die App im Hintergrund beendet: Kurz danach ist es kein neuer Start. Eine verstellte Uhr zählt nicht.
+    @Test(arguments: [(nil, true), (60, false), (599, false), (601, true), (-60, true)] as [(Double?, Bool)])
+    func isAStartOnlyAfterAWhile(_ ago: Double?, appears: Bool) {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let arrival = AppArrival(lastUse: ago.map { now - $0 }, now: now)
+        #expect((arrival.step == .waiting) == appears)
+        #expect((arrival.step == .settled) == !appears)
     }
 }

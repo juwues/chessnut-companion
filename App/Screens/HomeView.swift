@@ -8,14 +8,19 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var notice: Notice?
-    @State private var width: CGFloat = 375
+    @State private var screen = CGSize(width: 375, height: 812)
+    /// Bis unter die Kopfleiste.
+    @State private var top: CGFloat = 94
+    /// Eigener Zustand, weil die Kopfleiste nur mit `withAnimation` einblendet.
+    @State private var hasButtons = false
 
     var body: some View {
+        let isHere = model.arrival.step >= .introducing
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: typeSize > .xLarge ? 8 : -HomeBoard.freeCorner) {
                     HomeBoard(game: model.currentGame, live: model.hub.state.isConnected ? model.hub.livePlacement : nil)
-                    BoardStatusRow()
+                    BoardStatusRow().modifier(Arriving(rises: false))
                 }
                 .background(alignment: .bottom) { HomeBackdrop() }
                 // Der Brettstatus gehört zum Brett, nicht zu den Wegen in die Partie.
@@ -35,9 +40,10 @@ struct HomeView: View {
                         Button("Einladung von \(waiting.name) ansehen") { model.showInvitations() }.buttonStyle(.quiet)
                     }
                 }
-                if let news = model.news { NewsRow(release: news, notice: $notice) }
+                .modifier(Arriving())
+                if let news = model.news { NewsRow(release: news, notice: $notice).modifier(Arriving()) }
                 if !model.games.isEmpty {
-                    recentGames
+                    recentGames.modifier(Arriving())
                 } else {
                     // Sonst führt der Weg dorthin über die Partieliste, die es hier noch nicht gibt.
                     VStack(spacing: 8) {
@@ -46,6 +52,7 @@ struct HomeView: View {
                             Button("Partien von \(platform.title) importieren") { model.showGames(from: platform) }.buttonStyle(.quiet)
                         }
                     }
+                    .modifier(Arriving())
                 }
             }
             .padding(.horizontal, 16)
@@ -55,7 +62,14 @@ struct HomeView: View {
             .animation(.page, value: model.hub.newGames > 0)
             .animation(.page, value: model.lobby?.waiting?.id)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .environment(\.passingLight, PassingLight(arrival: model.arrival, screen: screen))
+        .onGeometryChange(for: CGSize.self) {
+            CGSize(width: $0.size.width, height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
+        } action: { screen = $0 }
+        .onChange(of: isHere, initial: true) { before, now in
+            withAnimation(before == now || model.arrival.isCutShort ? nil : .page) { hasButtons = now }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
         .notice($notice)
         .deletionNotice()
         .screen()
@@ -63,15 +77,17 @@ struct HomeView: View {
         .toolbar {
             // Sonst schauen die Knöpfe über die obere Kante der Einführung.
             if !model.isShowingIntro {
-                ToolbarItem(placement: .topBarLeading) { ProfileButton() }
+                if hasButtons { ToolbarItem(placement: .topBarLeading) { ProfileButton() } }
                 ToolbarItem(placement: .principal) {
                     // Richtet sich nach dem Gerät statt nach der Schriftgröße, denn die Kopfleiste wächst nicht mit.
-                    Text(Bundle.main.appName).font(.brand(size: min(34 * width / 375, 40))).foregroundStyle(Color.ink).lineLimit(1).fixedSize()
+                    AppName(size: min(34 * screen.width / 375, 40), light: PassingLight(arrival: model.arrival, screen: screen), top: top - 44)
                         .frame(height: 44)
                         .accessibilityAddTraits(.isHeader)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Einstellungen", systemImage: "gearshape") { model.path.append(.settings) }.tint(Color.ink)
+                if hasButtons {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Einstellungen", systemImage: "gearshape") { model.path.append(.settings) }.tint(Color.ink)
+                    }
                 }
             }
         }
@@ -97,6 +113,53 @@ struct HomeView: View {
             }
             .panel()
         }
+    }
+}
+
+/// Was nach dem Start der App erst kommt, wenn Brett und Name dastehen. Überall gleich, damit es als eine Einheit erscheint.
+private struct Arriving: ViewModifier {
+    var rises = true
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let isHere = model.arrival.step >= .introducing
+        content
+            // Nicht 0: Sonst zeichnet SwiftUI es erst beim Auftauchen, und das stockt.
+            .opacity(isHere ? 1 : 0.002)
+            .offset(y: isHere || !rises || reduceMotion ? 0 : 8)
+            .animation(model.arrival.isCutShort ? nil : .page, value: isHere)
+    }
+}
+
+/// Der Name der App. Beim Start läuft das Licht einmal darüber.
+private struct AppName: View {
+    var size: CGFloat
+    var light: PassingLight
+    /// Oberkante der Kopfleiste. Gemessen sähe die Schrift dort nur ihre eigene kleine Welt.
+    var top: CGFloat
+
+    @State private var width: CGFloat = 160
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: light.arrival.step != .light)) { context in
+            Text(Bundle.main.appName).font(.brand(size: size)).foregroundStyle(style(at: context.date)).lineLimit(1).fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        }
+        // Erst mit dem Licht, sonst schaut der Name über die Einführung, während sie noch ausblendet.
+        .opacity(isBehindIntro ? 0 : 1)
+        .animation(.page, value: isBehindIntro)
+    }
+
+    private var isBehindIntro: Bool { light.arrival.hasBoard && light.arrival.step == .waiting }
+
+    private func style(at date: Date) -> AnyShapeStyle {
+        let progress = light.arrival.light(at: date)
+        guard progress < 1, !reduceMotion else { return AnyShapeStyle(Color.ink) }
+        return AnyShapeStyle(light.onText(progress, in: CGRect(x: (light.screen.width - width) / 2, y: top, width: width, height: 44), isDark: colorScheme == .dark))
     }
 }
 

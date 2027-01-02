@@ -128,7 +128,8 @@ final class AppModel {
                         directory: URL.applicationSupportDirectory.appending(path: "Companion"),
                         coachAccount: CoachAccount(host: Bundle.main.object(forInfoDictionaryKey: "CoachHost") as? String,
                                                    store: CoachKeychain(), http: URLSessionHTTPClient()),
-                        lichessStore: LichessKeychain(), package: AppStorePackage.make(state: settings.packageState))
+                        lichessStore: LichessKeychain(), package: AppStorePackage.make(state: settings.packageState),
+                        arrival: AppArrival(lastUse: settings.lastUse))
     }
 
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach & ConversationWriter)? = nil,

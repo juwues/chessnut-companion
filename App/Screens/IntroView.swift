@@ -147,6 +147,8 @@ struct IntroView: View {
                 Button {
                     if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
                         startsGame = true
+                        // Gleich kommt die Partie, dahinter soll nichts mehr erscheinen.
+                        model.arrival.finish()
                         close()
                     }
                 } label: {

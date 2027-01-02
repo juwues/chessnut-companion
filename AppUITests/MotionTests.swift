@@ -194,7 +194,8 @@ final class MotionTests: UITestCase {
         sleep(5)
     }
 
-    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Nach dem Start fährt „Verbinden“ auf sein Zeichen zusammen. Zurück aus einer anderen Seite und
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Nach dem Start bringt ein Licht Brett und Name hervor, dann kommt der Rest, und „Verbinden“ fährt auf sein Zeichen zusammen.
+    /// Dasselbe hell, mit offener Partie, nach der Einführung und mit einem Tipp mittendrin. Zurück aus einer anderen Seite und
     /// aus dem Hintergrund steht es gleich so da, auch wenn man mitten im Auftritt geht.
     func testAppStart() throws {
         let app = launch("-app-start")
@@ -216,6 +217,21 @@ final class MotionTests: UITestCase {
         sleep(2)
         second.activate()
         sleep(3)
+
+        let light = launch("-app-start", "-hell", "-partie", "e2e4,e7e5,g1f3,d7d6")
+        XCTAssertTrue(button(light, "Weiterspielen").waitForExistence(timeout: 20))
+        sleep(5)
+
+        let first = launch("-app-start", "-einfuehrung")
+        XCTAssertTrue(first.buttons["Intro überspringen"].waitForExistence(timeout: 20))
+        sleep(1)
+        first.buttons["Intro überspringen"].tap()
+        sleep(5)
+        XCTAssertTrue(button(first, "Neue Partie").isHittable)
+
+        let hasty = launch("-app-start", "-hell")
+        for _ in 0..<6 { hasty.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap() }
+        sleep(4)
     }
 
     /// Nur zum Filmen, siehe scripts/ui-tests.sh: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt. Danach flach und in 3D, drehen, trennen.
