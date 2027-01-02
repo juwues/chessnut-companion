@@ -567,6 +567,7 @@ final class PlayTests: UITestCase {
         waitForStatus(app, "Dein Zug")
         tapSquare(app, "h5")
         tapSquare(app, "f7")
-        waitForStatus(app, "Gewonnen", timeout: 5)
+        // Erst wirkt der Zug, dann kippt der König, dann steht das Ergebnis da.
+        waitForStatus(app, "Gewonnen", timeout: 12)
     }
 }

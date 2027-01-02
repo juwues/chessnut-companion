@@ -35,7 +35,15 @@ public enum TableGeometry {
         return bottom == .white ? Square(file: column, rank: 7 - row) : Square(file: 7 - column, rank: row)
     }
 
-    private static func center(of square: Square, bottom: Side) -> CGPoint {
+    /// Nach welcher Seite ein König umkippt: dorthin, wo weniger Figuren stehen. Er fällt immer quer zum Blick, da ist er am besten zu sehen.
+    public static func fallsRight(_ king: Square, bottom: Side, placement: Placement) -> Bool {
+        let foot = place(of: king, bottom: bottom)
+        let near = placement.pieces.map { place(of: $0.square, bottom: bottom) }.filter { abs($0.y - foot.y) < 0.45 && abs($0.x - foot.x) < 2.2 }
+        return near.count { $0.x > foot.x } <= near.count { $0.x < foot.x }
+    }
+
+    /// Die Mitte eines Felds, in Feldern ab der linken oberen Ecke des flachen Bretts.
+    public static func center(of square: Square, bottom: Side) -> CGPoint {
         let column = bottom == .white ? square.file : 7 - square.file, row = bottom == .white ? 7 - square.rank : square.rank
         return CGPoint(x: Double(column) + 0.5, y: Double(row) + 0.5)
     }
