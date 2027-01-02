@@ -88,9 +88,9 @@ jobs:
         env:
           APP_SETTINGS: ${{ secrets.APP_SETTINGS }}
           SOURCE_REVISION: ${{ needs.select.outputs.commit }}
-          # Apple nimmt jede Nummer nur einmal an. Bis 8 wurde von Hand gezählt.
+          # Apple nimmt jede Nummer nur einmal an. Bis 8 und für 13 wurde von Hand gezählt.
           RUN: ${{ github.run_number }}
-        run: BUILD_NUMBER=$((RUN + 8)) scripts/testflight.sh archive
+        run: BUILD_NUMBER=$((RUN + 9)) scripts/testflight.sh archive
       # Erst hier kommt der Schlüssel dazu, das Bauen führt auch Code aus Paketen aus.
       - name: Signieren und hochladen
         env:
