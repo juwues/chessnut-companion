@@ -245,13 +245,16 @@ struct StepArrow: View {
     var symbol: String
     var label: String
     var isPossible: Bool
+    /// Die typische Aktion des Bildschirms, also seine Hauptaktion. Nur wo es keine andere gibt.
+    var isMain = false
     var action: () -> Void
 
     var body: some View {
         ZStack {
             if isPossible {
                 Button(action: action) {
-                    Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
+                    let icon = Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
+                    if isMain { icon.mainSurface(in: .circle, isEnabled: true) } else { icon.tinted(in: .circle) }
                 }
                 .buttonStyle(PressStyle())
                 // Gedrückt gehalten geht es weiter, wie bei den Pfeiltasten einer Tastatur.

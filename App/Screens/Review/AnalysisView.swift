@@ -179,7 +179,7 @@ struct AnalysisView: View {
                 HStack(spacing: 8) {
                     StepArrow(symbol: "chevron.left", label: filter.kind.previous, isPossible: explorer.canStepBack) { explorer.stepBack() }
                     WinGraph(review: review, marks: marks(review), player: session.side, title: chanceTitle, ply: session.ply, select: { session.tour.show(ply: $0) }).frame(height: 52)
-                    StepArrow(symbol: "chevron.right", label: filter.kind.next, isPossible: explorer.canAdvance) { explorer.advance() }
+                    StepArrow(symbol: "chevron.right", label: filter.kind.next, isPossible: explorer.canAdvance, isMain: true) { explorer.advance() }
                 }
                 .padding(.top, 4)
             }
