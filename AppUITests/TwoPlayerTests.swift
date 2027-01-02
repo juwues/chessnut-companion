@@ -130,9 +130,13 @@ final class TwoPlayerTests: UITestCase {
         play(app, "f1", "b5", "weißer Läufer")
         sleep(3)
         XCTAssertGreaterThan(corner.frame.midY, far.frame.midY, "Gegenüber liegt das Brett still")
-        // Ein Zug, der nicht geht: Der Grund steht bei Schwarz.
-        tapSquare(app, "a8")
-        tapSquare(app, "a4")
+        play(app, "d7", "d6", "schwarzer Bauer")
+        play(app, "a2", "a3", "weißer Bauer")
+        // Der Springer ist jetzt gefesselt. Der Grund steht über dem Brett, bei Schwarz.
+        tapSquare(app, "c6")
+        let reason = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'dein König im Schach'")).firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertLessThan(reason.frame.midY, far.frame.maxY)
         sleep(1)
         shoot("65-gegenueber-geht-nicht")
     }
