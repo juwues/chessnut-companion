@@ -77,8 +77,15 @@ extension Color {
     fileprivate static let bluetooth = Color(red: 0, green: 0x82 / 255, blue: 0xFC / 255)
 }
 
-/// Der Status des verbundenen Bretts ist zugleich der Weg, es zu trennen. Antippen öffnet erst das Menü,
-/// damit sich nichts aus Versehen trennt.
+extension BoardHub {
+    /// Wie es nach einem Abbruch weitergeht.
+    var returnNote: String? {
+        isReconnecting ? boardName.map { "\($0) verbindet sich von selbst, sobald es eingeschaltet und in der Nähe ist." } : nil
+    }
+}
+
+/// Der Status des Bretts ist zugleich der Weg, es zu trennen oder nach einem Abbruch nicht länger darauf zu warten.
+/// Antippen öffnet erst das Menü, damit sich nichts aus Versehen trennt.
 struct ConnectedBoardMenu<Label: View>: View {
     var name: String
     /// Was das Trennen hier bedeutet: Vor einer Partie geht es in der App weiter, sonst zählt, dass nichts verloren ist.
@@ -89,9 +96,9 @@ struct ConnectedBoardMenu<Label: View>: View {
 
     var body: some View {
         Menu {
-            Section(name) {
+            Section(model.hub.returnNote ?? name) {
                 Button { model.disconnectBoard() } label: {
-                    Text("Brett trennen")
+                    Text(model.hub.isReconnecting ? "Verbinden abbrechen" : "Brett trennen")
                     Text(note)
                 }
             }
@@ -108,17 +115,20 @@ struct BoardRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        if case .connected(let name) = model.hub.state {
+        if let name = model.hub.boardName {
+            let isReconnecting = model.hub.isReconnecting
             ConnectedBoardMenu(name: name, note: "und in der App spielen") {
-                line {
+                // „Wird wieder verbunden“ passt auf keinem iPhone daneben. Darunter bleibt die Zeile so hoch wie sonst.
+                line(isStacked: isReconnecting) {
                     HStack(spacing: 6) {
-                        ConnectedLabel("Verbunden")
+                        if isReconnecting { ConnectedLabel.reconnecting } else { ConnectedLabel("Verbunden") }
                         MenuChevron()
                     }
+                    .font(isReconnecting ? .subheadline : .body)
                     .foregroundStyle(Color.inkMuted)
                 }
             }
-            .accessibilityLabel("Bluetooth-Schachbrett, \(name) verbunden")
+            .accessibilityLabel("Bluetooth-Schachbrett, \(name) \(isReconnecting ? "wird wieder verbunden" : "verbunden")")
         } else {
             Button { isSearching.wrappedValue = true } label: { line { Text("Verbinden").foregroundStyle(Color.action) } }
                 .buttonStyle(PressStyle())
@@ -126,15 +136,15 @@ struct BoardRow: View {
         }
     }
 
-    private func line(@ViewBuilder value: () -> some View) -> some View {
+    private func line(isStacked: Bool = false, @ViewBuilder value: () -> some View) -> some View {
         let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
+        let layout = isLarge || isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: isLarge ? 4 : 0)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             Text("Bluetooth-Schachbrett").foregroundStyle(Color.ink)
-            if !isLarge { Spacer(minLength: 12) }
+            if !isLarge, !isStacked { Spacer(minLength: 12) }
             value()
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, isStacked && !isLarge ? 4 : 12)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .contentShape(Rectangle())
     }
@@ -144,6 +154,9 @@ struct BoardRow: View {
 /// Moment vorbehalten, in dem das Verbinden geklappt hat.
 struct ConnectedLabel: View {
     enum Strength { case full, half, none }
+
+    /// Die Verbindung zum Brett ist abgebrochen, die App stellt sie von selbst wieder her.
+    static var reconnecting: ConnectedLabel { ConnectedLabel("Wird wieder verbunden", strength: .none) }
 
     var text: String
     var strength: Strength

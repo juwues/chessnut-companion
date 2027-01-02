@@ -77,12 +77,7 @@ final class GameCompanion {
         SoundState(moment: session.soundMoment(isAtBoard: isAtBoard, reads: settings.readAloud, isStill: UIAccessibility.isReduceMotionEnabled), isInForeground: isInForeground)
     }
 
-    private var isAtBoard: Bool {
-        switch hub.state {
-        case .connected, .reconnecting: true
-        default: false
-        }
-    }
+    private var isAtBoard: Bool { hub.boardName != nil }
 
     private struct LiveState: Equatable, Sendable {
         let game: LiveGame?

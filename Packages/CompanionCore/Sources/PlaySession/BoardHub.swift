@@ -21,6 +21,15 @@ public struct BoardOptions: Equatable, Sendable {
 @MainActor @Observable
 public final class BoardHub {
     public private(set) var state: BoardConnectionState = .disconnected
+    /// Das Brett, an dem gespielt wird. Nach einem Abbruch bleibt es das, bis man selbst trennt: Die App verbindet es von allein wieder.
+    public var boardName: String? {
+        switch state {
+        case .connected(let name), .reconnecting(let name): name
+        default: nil
+        }
+    }
+    /// Die Verbindung ist abgebrochen und kommt von selbst wieder, sobald das Brett erreichbar ist.
+    public var isReconnecting: Bool { boardName != nil && !state.isConnected }
     public private(set) var battery: (percent: Int, isCharging: Bool)?
     /// Partien, die ohne App gespielt wurden und noch auf dem Brett liegen.
     public private(set) var storedGames = 0
@@ -231,7 +240,7 @@ public final class BoardHub {
         switch event {
         case .state(let new):
             let wasConnected = state.isConnected
-            let isReturning = if case .reconnecting = state { true } else { false }
+            let isReturning = isReconnecting
             state = new
             defer { if wasConnected != new.isConnected { onConnection?() } }
             if wasConnected, !new.isConnected {
@@ -253,10 +262,7 @@ public final class BoardHub {
                 sendLEDs(rotated: synchronizer.isFlipped)
             }
             // Wer selbst trennt, spielt ohne Brett weiter. Nach einem Abbruch wird weiter aufgebaut.
-            switch new {
-            case .connected, .reconnecting: break
-            default: endSetup()
-            }
+            if boardName == nil { endSetup() }
         case .placement(let new):
             placement = new
             let tolerance = setupTolerance

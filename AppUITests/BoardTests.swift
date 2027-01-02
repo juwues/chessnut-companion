@@ -580,6 +580,19 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].exists)
     }
 
+    /// Nach einem Abbruch wartet die Startseite auf das Brett, bis man es lässt.
+    func testStopWaitingForALostBoard() throws {
+        let app = launch("-brett-weg"), lost = button(app, "Chessnut Simulator, Wird wieder verbunden"), stop = button(app, "Verbinden abbrechen")
+        XCTAssertTrue(lost.waitForExistence(timeout: 20))
+        lost.tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("121-start-brett-weg-menue")
+        stop.tap()
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].waitForExistence(timeout: 5))
+        XCTAssertFalse(lost.exists)
+    }
+
     /// Unter iOS 26 zeigt das Menü den Zusatz, gibt ihn aber nirgends als Text heraus. Dort hilft nur das Bild.
     private func checkNote(_ item: XCUIElement, _ note: String) {
         if #available(iOS 27, *) { XCTAssertTrue(item.label.contains(note), item.label) }

@@ -68,8 +68,8 @@ extension GameSession {
 
     public var liveGame: LiveGame {
         let players = [playerSide, playerSide.opposite].map { LiveGame.Player(side: $0, name: name(of: $0), time: clock.liveTime($0)) }
-        if case .reconnecting = board?.state, !isEnded {
-            return LiveGame(title: "Brett getrennt", detail: "Es wird neu verbunden.", piece: nil, players: players)
+        if board?.isReconnecting == true, !isEnded {
+            return LiveGame(title: "Brett getrennt", detail: "Es wird wieder verbunden.", piece: nil, players: players)
         }
         let task = boardTask
         // In der App bleibt der Hinweis stehen. Hier zählt er nur bis zum nächsten Zug, sonst meldete er sich nach der Antwort noch einmal.
