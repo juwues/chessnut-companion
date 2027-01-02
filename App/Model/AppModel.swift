@@ -306,7 +306,8 @@ final class AppModel {
                             isLiveCoachOn: { [settings] record, side in
                                 record.isTwoPlayer ? settings.coachForTwo.includes(side, ownSide: record.playerSide) : settings.liveCoach
                             }, asksFreely: { [settings, package] in package.isUnlocked || settings.coachAllowance.isUnlimited(in: $0) },
-                            onQuestion: { [settings, package] in if !package.isUnlocked { settings.coachAllowance.count($0) } }, board: hub,
+                            onQuestion: { [settings, package] in if !package.isUnlocked { settings.coachAllowance.count($0) } },
+                            onNudge: { [settings] in settings.asksAboutLiveCoach(after: $0) }, board: hub,
                             remote: remote, thinkTime: ThinkTime(pace: settings.opponentPace),
                             onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }

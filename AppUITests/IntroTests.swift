@@ -34,7 +34,7 @@ final class IntroTests: UITestCase {
         shoot("32-einfuehrung-regler")
         level.adjust(toNormalizedSliderPosition: 0)
         XCTAssertEqual(level.value as? String, "Ich lerne noch")
-        XCTAssertEqual(app.switches["Live-Coach"].value as? String, "1")
+        XCTAssertFalse(app.switches["Live-Coach"].exists, "Jess soll man erst einmal erleben")
         sleep(1)
         shoot("32-einfuehrung-eingerichtet")
         app.swipeUp(velocity: .slow)

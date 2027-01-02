@@ -75,7 +75,7 @@ struct IntroView: View {
             FeatureRow("Sie spielen so wie du", "Auf Wunsch auch menschlich, mit Fehlern und Zeit zum Nachdenken.", symbol: "person.fill")
             FeatureRow("Die Spielstärke wächst mit dir", "Wird es zu leicht, schlägt dein Coach dir eine höhere vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
-            FeatureRow("Hilft dir im Spiel", "Auf Wunsch meldet sich Jess, um deine Züge zu verbessern.", note: "Optional", symbol: "text.bubble")
+            FeatureRow("Hilft dir im Spiel", "Jess meldet sich, wenn ein Zug schwach war.", note: "Abschaltbar", symbol: "text.bubble")
             FeatureRow("Bespricht deine Partien mit dir", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
             FeatureRow("Funktioniert offline", "Jess läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
         case .together:
@@ -263,16 +263,12 @@ private struct SetupPage: View {
     @State private var dragged: Double?
 
     var body: some View {
-        @Bindable var settings = model.settings
         ScrollView {
             // So eng, dass die zweite Engine auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
                 if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                 VStack(spacing: 8) {
                     level
-                    SetupPanel(text: Explanation.liveCoach) {
-                        Toggle("Live-Coach", isOn: $settings.liveCoach).font(.headline)
-                    }
                     engine
                 }
                 // Kommt oder geht ein Hinweis, rücken die Flächen darunter ruhig nach.
@@ -415,9 +411,9 @@ private struct SetupPage: View {
     }
 }
 
-/// Ein Thema: worum es geht, wozu es gut ist, und das Bedienelement. Ohne Titel trägt ihn das Bedienelement selbst und steht oben.
+/// Ein Thema: worum es geht, wozu es gut ist, und das Bedienelement.
 private struct SetupPanel<Control: View>: View {
-    var title: String?
+    var title: String
     var text: String?
     @ViewBuilder var control: Control
 
@@ -425,25 +421,18 @@ private struct SetupPanel<Control: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let title {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                if let text {
                     // In normaler Schriftgröße eine Zeile, sonst rutscht auf kleinen iPhones die zweite Engine aus dem Bild. Größere Schrift bricht um.
-                    explanation.lineLimit(typeSize > .large ? nil : 1).minimumScaleFactor(0.85)
+                    Text(text).font(.subheadline).foregroundStyle(Color.inkMuted).lineLimit(typeSize > .large ? nil : 1).minimumScaleFactor(0.85)
                 }
-                control
-            } else {
-                control
-                explanation
             }
+            control
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .panel()
-    }
-
-    @ViewBuilder private var explanation: some View {
-        if let text { Text(text).font(.subheadline).foregroundStyle(Color.inkMuted) }
     }
 }

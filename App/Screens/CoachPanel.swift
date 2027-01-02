@@ -9,6 +9,7 @@ struct CoachPanel: View {
     /// Vorsatz, an den der Coach vor dem ersten Zug erinnert.
     var reminder: Resolution?
     var closeReminder: () -> Void = {}
+    var turnOffLiveCoach: () -> Void = {}
     /// Ältere Nachrichten sind ausgeblendet, wenn sonst das Brett aus dem Bild rutschte.
     var page = TalkPage()
 
@@ -23,7 +24,7 @@ struct CoachPanel: View {
                 }
                 // Was darin neu ist, wandert so mit der Blase mit.
                 .geometryGroup()
-                .accessibilityAction(.escape) { session.closeTalk() }
+                .accessibilityAction(.escape) { session.dismissTalk() }
                 .transition(.rearranged)
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
                 if talk.isOpen, hasAnswers(talk) { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions, locked: talk.lockedQuestion)).transition(.rearranged) }
@@ -34,6 +35,8 @@ struct CoachPanel: View {
                 .geometryGroup()
                 .accessibilityAction(.escape) { session.closeRemark() }
                 .transition(.rearranged)
+            } else if session.offersSilence {
+                SilenceOffer(accept: turnOffLiveCoach, decline: session.declineSilence).transition(.rearranged)
             } else if session.hintFailed {
                 Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
             } else if let reminder {
@@ -48,6 +51,7 @@ struct CoachPanel: View {
         .onChange(of: session.talk?.teaser) { _, teaser in
             if let teaser { announce(teaser) }
         }
+        .onChange(of: session.offersSilence) { _, isOffered in if isOffered { announce("\(SilenceOffer.question) \(SilenceOffer.text)") } }
         .onChange(of: session.remark?.messages) { _, messages in if let new = messages?.last { announce(new.text) } }
     }
 
@@ -107,7 +111,7 @@ struct CoachPanel: View {
         let hint = session.opponentPause != nil ? "Dein Gegner zieht dann sofort"
             : talk.looksBack ? "Zurück zur aktuellen Stellung"
             : talk.isOpen && talk.kind == .mistake ? "Dein Zug bleibt, die Partie geht weiter" : ""
-        return DismissButton(countdown: session.opponentPause ?? session.missedTalkTime, hint: hint) { session.closeTalk() }
+        return DismissButton(countdown: session.opponentPause ?? session.missedTalkTime, hint: hint) { session.dismissTalk() }
     }
 
     private static let missed = "Verpassten Hinweis ansehen"
@@ -195,6 +199,34 @@ struct CoachPanel: View {
         switch step {
         case .idea: "Mehr verraten"
         case .solution: "Zug zeigen"
+        }
+    }
+}
+
+/// Wer jede Meldung ungelesen wegklickt, wird ein einziges Mal gefragt, ob sie stören (`NudgeHabit`).
+private struct SilenceOffer: View {
+    static let question = "Störe ich dich beim Spielen?"
+    static let text = "Dann melde ich mich nicht mehr von selbst. In den Einstellungen kannst du das jederzeit wieder einschalten."
+
+    var accept: () -> Void
+    var decline: () -> Void
+
+    /// Das Kreuz steht, wo eben noch das der Meldung war. Wer doppelt tippt, soll die Frage nicht ungesehen schließen, denn sie kommt nie wieder.
+    @State private var acceptsTaps = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CoachBubble(title: Self.question, dismiss: DismissButton(hint: "Der Live-Coach bleibt an", action: decline)) {
+                Text(Self.text).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityAction(.escape, decline)
+            Button("Live-Coach ausschalten", action: accept).buttonStyle(.compact).onUserSide()
+        }
+        .geometryGroup()
+        .allowsHitTesting(acceptsTaps)
+        .task {
+            guard (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            acceptsTaps = true
         }
     }
 }

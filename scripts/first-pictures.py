@@ -14,7 +14,7 @@ import sys
 # Datei ohne Endung → Anfang der Namen in pictures.sh. „$“ meint genau diesen Namen.
 SCREENS = {
     "HomeView": "start",
-    "Intro(View|Pictures)": "start-erster-besuch",
+    "Intro(View|Pictures)": "start-erster-besuch|start-einrichten",
     "NewsView": "start-neuerungen|neuerungen",
     "NewGameView|OpponentPicker": "neue-partie|auswahl|zu-zweit|zwei-geraete$",
     "OnlineView": "online",

@@ -104,6 +104,8 @@ struct GameView: View {
                 // Sonst stünde er nach dem Zurückdrehen noch einmal da.
                 notice = nil
                 guard isLandscape else { return }
+                // Auf der großen Uhr sähe man nicht, warum sie steht.
+                session.declineSilence()
                 // Wer das Gerät dreht, hat die große Uhr gefunden, auch ohne Karte.
                 if model.explainer == .clock { model.explainer = nil } else { model.settings.explained.insert(.clock) }
             }
@@ -193,7 +195,7 @@ struct GameView: View {
     private enum Scrolled { case none, headline, all }
 
     private var isTalkOpen: Bool { session.talk?.isOpen == true }
-    private var isCoachTalking: Bool { session.talk != nil || session.remark != nil }
+    private var isCoachTalking: Bool { session.talk != nil || session.remark != nil || session.offersSilence }
     /// Wo sonst der Coach spricht, steht etwas zum Gegner am anderen Gerät. An der gemessenen Höhe wäre es erst zu erkennen, wenn die
     /// Zugfolge schon verschoben ist, dann blitzte sie noch einmal unter den Werkzeugen auf.
     private var isRemoteTalking: Bool {
@@ -235,12 +237,12 @@ struct GameView: View {
         var talkPage: TalkPage
         var remark: CoachRemark?
         var reminder: Resolution?
-        var isEnded, isRemoteTalking, isCoachReacting, showsPlayers, showsHeadline, hintFailed: Bool
+        var isEnded, isRemoteTalking, isCoachReacting, offersSilence, showsPlayers, showsHeadline, hintFailed: Bool
     }
 
     private var arrangement: Arrangement {
         Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, talkPage: talkPage, remark: session.remark, reminder: reminder, isEnded: session.isEnded,
-                    isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
+                    isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, offersSilence: session.offersSilence, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed)
     }
 
     private var content: some View {
@@ -623,7 +625,7 @@ struct GameView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                     .transition(.rearranged)
                 }
-                CoachPanel(session: session, reminder: reminder, closeReminder: { closedReminder = session.id }, page: talkPage)
+                CoachPanel(session: session, reminder: reminder, closeReminder: { closedReminder = session.id }, turnOffLiveCoach: { liveCoach.wrappedValue = false }, page: talkPage)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
                     .transition(.rearranged)

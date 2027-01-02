@@ -62,6 +62,8 @@ public final class GameSession: Identifiable {
     public var isCoachReacting: Bool { coach?.isReacting ?? false }
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public var hintFailed: Bool { coach?.hintFailed ?? false }
+    /// Jess fragt gerade, ob die Meldungen stören. Die Partie geht weiter, nur die Uhr steht. Der eigene Zug beendet es.
+    public var offersSilence: Bool { coach?.offersSilence ?? false }
 
     /// Das zweite iPhone ist zu dieser Partie eingeladen, aber noch nie dagewesen.
     public private(set) var isInviting = false
@@ -100,6 +102,7 @@ public final class GameSession: Identifiable {
     private var coach: GameCoach? { record.allowsHelp ? helper : nil }
     private let helper: GameCoach?
     private let isLiveCoachOn: @MainActor (GameRecord, Side) -> Bool
+    private let onNudge: @MainActor (NudgeHabit.Reaction) -> Bool
     private let nudgePatience: Duration
     private let missedPatience: Duration
     let board: BoardHub?
@@ -118,10 +121,12 @@ public final class GameSession: Identifiable {
     /// `missedPatience`: So lange lässt sich die Meldung nach seinem Zug noch nachholen.
     /// `remote`: Verbindung zum Gegner am anderen Gerät. Wo Computerhilfe nicht erlaubt ist, bleiben `analyzer` und `writer` ungenutzt.
     /// `asksFreely`: ob es in dieser Partie zu Meldungen des Coachs beliebig viele Fragen gibt. `onQuestion`: Der Spieler hat eine gestellt.
+    /// `onNudge`: Gegen den Computer hat der Spieler eine Meldung gelesen oder ungelesen geschlossen. Die Antwort sagt, ob Jess jetzt fragt, ob sie stören.
     /// `writer`: formuliert die Texte des Coachs mit einem Sprachmodell. `coachPatience`: So lange darf er nach einer Frage höchstens auf sich warten lassen.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 writer: (any ConversationWriter)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false },
-                asksFreely: @escaping @MainActor (GameRecord) -> Bool = { _ in true }, onQuestion: @escaping @MainActor (GameRecord) -> Void = { _ in }, board: BoardHub? = nil,
+                asksFreely: @escaping @MainActor (GameRecord) -> Bool = { _ in true }, onQuestion: @escaping @MainActor (GameRecord) -> Void = { _ in },
+                onNudge: @escaping @MainActor (NudgeHabit.Reaction) -> Bool = { _ in false }, board: BoardHub? = nil,
                 remote: (any RemotePlay)? = nil, thinkTime: ThinkTime = .none, nudgePatience: Duration = .seconds(7), missedPatience: Duration = .seconds(20), coachPatience: Duration = .seconds(3),
                 onChange: @escaping @MainActor (GameChange) -> Void = { _ in }) throws {
         self.record = record
@@ -132,6 +137,7 @@ public final class GameSession: Identifiable {
         link = remote
         helper = record.mode == .online ? nil : analyzer.map { GameCoach(analyzer: $0, writer: writer, patience: coachPatience) }
         self.isLiveCoachOn = isLiveCoachOn
+        self.onNudge = onNudge
         self.nudgePatience = nudgePatience
         self.missedPatience = missedPatience
         self.board = board
@@ -433,7 +439,7 @@ public final class GameSession: Identifiable {
     private var clockSide: Side? {
         // Wie bei Lichess läuft sie, sobald beide einmal gezogen haben.
         if let remote { return remote.isTimeRunning && !isEnded && game.moves.count >= 2 ? game.sideToMove : nil }
-        guard !isClockHeld, !isExplaining, talk?.looksBack != true, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
+        guard !isClockHeld, !isExplaining, !offersSilence, talk?.looksBack != true, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
         return switch phase {
         case .playerToMove, .opponentThinking: game.sideToMove
         case .settingUp, .connecting, .coachInterrupts, .opponentFailed, .over, .aborted: nil
@@ -504,6 +510,7 @@ public final class GameSession: Identifiable {
         if talk?.kind == .hint { return showNext() }
         if talk?.kind == .mistake { closeTalk() }
         coach?.hint(for: game, elo: record.referenceElo, isShared: isTwoPlayer)
+        updateClock()
     }
 
     public func showNext() { coach?.showNext() }
@@ -517,6 +524,7 @@ public final class GameSession: Identifiable {
     /// Öffnet die Meldung des Live-Coachs. Der Gegner wartet, bis sie geschlossen ist.
     public func openTalk() {
         guard let talk, !talk.isOpen else { return }
+        if mode == .computer { _ = onNudge(.read) }
         if phase == .coachInterrupts {
             thinking?.cancel()
             opponentPause = nil
@@ -557,7 +565,7 @@ public final class GameSession: Identifiable {
         }
     }
 
-    public func closeTalk() {
+    func closeTalk() {
         let looksBack = talk?.looksBack == true
         coach?.close(in: game)
         offerMissedTalk()
@@ -568,11 +576,28 @@ public final class GameSession: Identifiable {
         if phase == .coachInterrupts { letOpponentMove() }
     }
 
+    /// Der Spieler schließt die Meldung oder das Gespräch selbst. Sonst heißt es `closeTalk`.
+    public func dismissTalk() {
+        let isUnread = talk?.kind == .mistake && talk?.isOpen == false
+        closeTalk()
+        // Zu zweit sagt es nichts darüber, was einer allein möchte.
+        guard isUnread, mode == .computer, onNudge(.closed) else { return }
+        coach?.offerSilence(true)
+        updateClock()
+    }
+
+    /// Der Live-Coach bleibt, wie er ist.
+    public func declineSilence() {
+        coach?.offerSilence(false)
+        updateClock()
+    }
+
     public func closeRemark() { coach?.closeRemark() }
 
     /// Nach jeder Änderung der Einstellung aufrufen: Wer den Live-Coach ausschaltet, will auch die Meldung von eben nicht mehr sehen.
     /// Ein Tipp bleibt stehen, um den hat man gebeten.
     public func liveCoachChanged() {
+        if offersSilence { declineSilence() }
         guard let talk, talk.kind == .mistake, !isLiveCoachOn(record, talk.side) else { return }
         closeTalk()
     }

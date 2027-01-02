@@ -94,10 +94,10 @@ private let vague: [String: [EngineLine]] = [
 
 @MainActor private func session(_ analyzer: any PositionAnalyzer, writer: FakeWriter? = nil, isOn: @escaping @MainActor () -> Bool = { true }, patience: Duration = .seconds(60),
                                 coachPatience: Duration = .seconds(60), missedPatience: Duration = .seconds(60), board: BoardHub? = nil,
-                                control: TimeControl? = nil) throws -> GameSession {
+                                control: TimeControl? = nil, onNudge: @escaping @MainActor (NudgeHabit.Reaction) -> Bool = { _ in false }) throws -> GameSession {
     let record = GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: opening.map { ChessMove(uci: $0)! }, timeControl: control)
     let session = try GameSession(record: record, opponent: ReplyingOpponent(reply: "a7a6"), analyzer: analyzer, writer: writer,
-                                  isLiveCoachOn: { _, _ in isOn() }, board: board, thinkTime: .none, nudgePatience: patience, missedPatience: missedPatience, coachPatience: coachPatience)
+                                  isLiveCoachOn: { _, _ in isOn() }, onNudge: onNudge, board: board, thinkTime: .none, nudgePatience: patience, missedPatience: missedPatience, coachPatience: coachPatience)
     session.start()
     return session
 }
@@ -152,6 +152,61 @@ extension GameSession {
         #expect(session.talk?.isOpen == false)
         session.play(ChessMove(uci: "b1c3")!)
         #expect(session.talk == nil)
+    }
+
+    // MARK: - Stört der Live-Coach?
+
+    /// Die Frage hält die Partie nicht auf, kostet aber auch keine Bedenkzeit.
+    @Test func closingUnreadMayLeadToTheQuestionWhetherItDisturbs() async throws {
+        var reactions: [NudgeHabit.Reaction] = []
+        let session = try session(ScriptedAnalyzer(queenLoss), control: TimeControl(minutes: 5), onNudge: { reactions.append($0); return true })
+        session.play(blunder)
+        await eventually { session.phase == .coachInterrupts }
+        session.dismissTalk()
+        #expect(reactions == [.closed] && session.talk == nil && session.offersSilence)
+        await eventually { session.phase == .playerToMove && session.game.moves.count == 4 }
+        #expect(session.offersSilence && session.clock.running == nil)
+        session.declineSilence()
+        #expect(!session.offersSilence && session.clock.running == .white)
+    }
+
+    @Test func playingOnOrSwitchingOffEndsTheQuestion() async throws {
+        for end in [{ $0.play(ChessMove(uci: "b1c3")!) }, { $0.takeBack() }, { $0.requestHint() }, { $0.liveCoachChanged() }, { $0.resign() }] as [@MainActor (GameSession) -> Void] {
+            let session = try session(ScriptedAnalyzer(queenLoss), control: TimeControl(minutes: 5), onNudge: { _ in true })
+            session.play(blunder)
+            await eventually { session.phase == .coachInterrupts }
+            session.dismissTalk()
+            await eventually { session.phase == .playerToMove && session.game.moves.count == 4 }
+            end(session)
+            #expect(!session.offersSilence && (session.isEnded || session.clock.running != nil))
+        }
+    }
+
+    /// Gelesen und dann geschlossen ist der normale Weg, und was von selbst geht, hat niemand abgelehnt.
+    @Test func onlyClosingUnreadCounts() async throws {
+        var reactions: [NudgeHabit.Reaction] = []
+        let reading = try session(ScriptedAnalyzer(queenLoss), onNudge: { reactions.append($0); return $0 == .closed })
+        reading.play(blunder)
+        await eventually { reading.phase == .coachInterrupts }
+        await reading.openAndRead()
+        reading.dismissTalk()
+        #expect(reactions == [.read] && !reading.offersSilence)
+
+        reactions = []
+        let ignoring = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30), missedPatience: .milliseconds(60), onNudge: { reactions.append($0); return true })
+        ignoring.play(blunder)
+        await eventually { ignoring.isTalkMissed }
+        await eventually("geht von selbst") { ignoring.talk == nil }
+        #expect(reactions.isEmpty && !ignoring.offersSilence)
+    }
+
+    /// Auch den verpassten Hinweis kann man wegklicken.
+    @Test func closingAMissedNudgeCountsToo() async throws {
+        let session = try session(ScriptedAnalyzer(queenLoss), patience: .milliseconds(30), onNudge: { $0 == .closed })
+        session.play(blunder)
+        await eventually { session.isTalkMissed }
+        session.dismissTalk()
+        #expect(session.offersSilence && session.talk == nil)
     }
 
     /// Der Gegner hat schon gezogen: Das Brett geht für den Hinweis einen Zug zurück, die Partie nicht.
