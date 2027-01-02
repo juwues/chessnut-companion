@@ -242,12 +242,7 @@ final class AppModel {
     }
 
     /// Gespielt wird am echten Brett, das iPhone liegt daneben. Ein Abbruch der Verbindung ändert daran nichts.
-    var isAtBoard: Bool {
-        switch hub.state {
-        case .connected, .reconnecting: true
-        default: false
-        }
-    }
+    var isAtBoard: Bool { hub.boardName != nil }
 
     // MARK: - Partien
 

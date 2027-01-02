@@ -75,7 +75,7 @@ struct BoardSettingsView: View {
                 .accessibilityHidden(true)
         } content: {
             Section {
-                if model.hub.state.isConnected {
+                if model.hub.boardName != nil {
                     VStack(alignment: .leading, spacing: 8) {
                         BoardStatusRow(hasMenu: false)
                         // Zuerst nebeneinander. Reicht die Breite nicht, bräche sonst die Beschriftung um.
@@ -89,6 +89,8 @@ struct BoardSettingsView: View {
                 } else {
                     SettingsEntry(title: "Nicht verbunden") { ConnectBoardButton() }
                 }
+            } footer: {
+                if let note = model.hub.returnNote { SettingsNote(note) }
             }
 
             Section {
@@ -100,8 +102,12 @@ struct BoardSettingsView: View {
     }
 
     @ViewBuilder private var connectedActions: some View {
-        BoardTestButton()
-        Button("Trennen") { model.disconnectBoard() }
+        if model.hub.isReconnecting {
+            Button("Verbinden abbrechen") { model.disconnectBoard() }
+        } else {
+            BoardTestButton()
+            Button("Trennen") { model.disconnectBoard() }
+        }
     }
 }
 

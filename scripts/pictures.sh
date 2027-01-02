@@ -17,9 +17,12 @@ start-erster-besuch-zu-zweit | -einfuehrung -seite together
 start-einrichten | -einfuehrung -seite setup
 start-neuerungen | -neuerungen
 start-brett | -boardMoves e2e4
+start-brett-weg | -brett-weg | 3
+start-brett-weg-gross | -brett-weg -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 3
 start-weiterspielen | -partie e2e4,e7e5,g1f3,d7d6
 start-gross | -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 neue-partie | -zeige neue-partie
+neue-partie-brett-weg | -brett-weg -zeige neue-partie | 3
 auswahl | -zeige auswahl
 auswahl-gross | -zeige auswahl -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 zu-zweit | -zeige zu-zweit
@@ -87,6 +90,7 @@ einstellungen | -zeige einstellungen
 neuerungen | -neuerungen -zeige neuerungen
 profil | -name Mika -online -zeige profil
 brett | -zeige brett
+brett-weg | -brett-weg -zeige brett | 3
 brettdesign | -tester -zeige brettdesign
 gegner | -zeige gegner
 gegner-exakter | -zeige gegner -exakter

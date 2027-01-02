@@ -821,14 +821,13 @@ struct GameView: View {
 
     /// Auf dem Bildschirm geht es auch mit Brett immer, deshalb wechselt man nur das Brett dazu oder weg.
     @ViewBuilder private var boardSwitch: some View {
-        switch model.hub.state {
-        case .connected, .reconnecting:
+        if model.isAtBoard {
             Button { model.disconnectBoard() } label: {
                 Text("Zum Bildschirm wechseln")
                 Text("und in der App weiterspielen")
                 Image(systemName: "iphone")
             }
-        default:
+        } else {
             Button { upright { isSearching.wrappedValue = true } } label: {
                 Text("Zum Bluetooth-Schachbrett wechseln")
                 Text("und dort weiterspielen")
@@ -958,10 +957,10 @@ struct GameView: View {
 
     /// Die Verbindung zum Brett ist abgerissen.
     @ViewBuilder private var boardMessage: some View {
-        if case .reconnecting = model.hub.state {
+        if model.hub.isReconnecting {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
-                Text("Bluetooth-Schachbrett getrennt, wird neu verbunden").font(.subheadline)
+                Text("Bluetooth-Schachbrett getrennt, wird wieder verbunden").font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Beim Aufstellen steht dieser Weg schon in der Leiste unten.
                 if !session.isEnded, session.phase != .settingUp { Button("Ohne Brett weiter") { model.disconnectBoard() }.buttonStyle(.compact) }

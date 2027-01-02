@@ -249,7 +249,8 @@ extension GameKind {
     }
 }
 
-/// Verbindung zum Brett. Ohne Brett nur der Knopf, alles Weitere zeigt das Fenster, das er öffnet.
+/// Verbindung zum Brett. Ohne Brett nur der Knopf, alles Weitere zeigt das Fenster, das er öffnet. Bricht sie ab, bleibt der Name
+/// stehen, denn die App verbindet es von selbst wieder.
 struct BoardStatusRow: View {
     /// Aus, wo „Trennen“ schon als eigener Knopf danebensteht.
     var hasMenu = true
@@ -264,20 +265,21 @@ struct BoardStatusRow: View {
 
     var body: some View {
         Group {
-            if case .connected(let name) = model.hub.state {
+            if let name = model.hub.boardName {
                 VStack(alignment: .leading, spacing: 2) {
                     if hasMenu {
                         ConnectedBoardMenu(name: name) { status(name) }.accessibilityLabel("\(name), \(detail)")
                     } else {
                         status(name).accessibilityElement(children: .combine)
                     }
-                    if model.hub.isRotated {
+                    if model.hub.isRotated, model.hub.state.isConnected {
                         Text("Brett steht gedreht. Seine LEDs stimmen, die Koordinaten auf seinem Rand nicht.")
                             .font(.subheadline).foregroundStyle(Color.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .multilineTextAlignment(.leading)
+                .id(model.hub.isReconnecting)
                 .transition(.swap)
             } else {
                 ConnectBoardButton(showsWord: showsWord).buttonStyle(CompactButtonStyle(isRound: !showsWord)).transition(.swap)
@@ -293,7 +295,7 @@ struct BoardStatusRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name).font(.headline).foregroundStyle(Color.ink)
             HStack(spacing: 6) {
-                ConnectedLabel(detail)
+                if model.hub.isReconnecting { ConnectedLabel.reconnecting } else { ConnectedLabel(detail) }
                 if hasMenu { MenuChevron() }
             }
             .font(.subheadline)
@@ -304,6 +306,7 @@ struct BoardStatusRow: View {
     }
 
     private var detail: String {
+        if model.hub.isReconnecting { return ConnectedLabel.reconnecting.text }
         guard let battery = model.hub.battery else { return "Verbunden" }
         return "Verbunden, Akku \(battery.percent) %" + (battery.isCharging ? ", lädt" : "")
     }

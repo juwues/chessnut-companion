@@ -164,6 +164,35 @@ private func placement(_ moves: String) throws -> Placement {
 
     // MARK: - Verbindungsabbruch
 
+    @Test func lostBoardStaysKnownUntilDisconnected() async {
+        #expect(hub.boardName == nil)
+        #expect(!hub.isReconnecting)
+        await connect()
+        #expect(hub.boardName == "Chessnut Simulator")
+        #expect(!hub.isReconnecting)
+        board.loseConnection()
+        await eventually("weg") { hub.isReconnecting }
+        #expect(hub.boardName == "Chessnut Simulator")
+        #expect(!hub.state.isConnected)
+        await connect()
+        #expect(!hub.isReconnecting)
+        board.loseConnection()
+        await eventually("wieder weg") { hub.isReconnecting }
+        hub.disconnect()
+        await eventually("nicht länger warten") { hub.boardName == nil }
+        #expect(!hub.isReconnecting)
+    }
+
+    /// Eine Suche ist kein Abbruch: Ohne Brett, ohne Bluetooth und beim ersten Verbinden steht weiter nur der Weg zum Verbinden da.
+    @Test(arguments: [BoardConnectionState.disconnected, .bluetoothOff, .unauthorized, .scanning, .connecting(name: "Go")])
+    func otherStatesNameNoBoard(_ state: BoardConnectionState) async {
+        await connect()
+        board.report(state)
+        await eventually("gemeldet") { hub.state == state }
+        #expect(hub.boardName == nil)
+        #expect(!hub.isReconnecting)
+    }
+
     @Test func shortOutageKeepsTheGameGoing() async throws {
         board.set(try placement("e2e4 e7e5"))
         let session = try start("e2e4 e7e5")
