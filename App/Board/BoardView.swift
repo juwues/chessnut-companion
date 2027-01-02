@@ -14,6 +14,9 @@ extension View {
     }
 }
 
+/// Was jemand gerade mit dem Brett tut.
+enum BoardTouch { case none, chosen, dragged }
+
 struct BoardFrame: View {
     /// Breit genug für die Koordinaten.
     nonisolated static let rim: CGFloat = 14
@@ -62,6 +65,10 @@ struct BoardView: View {
     var onRefused: (Square, Square?) -> Void = { _, _ in }
     /// Die Figuren stehen nach einem Wechsel der Stellung auf ihren Plätzen.
     var onSettled: () -> Void = {}
+    /// Zwei sitzen sich gegenüber: Die Figuren der anderen Seite stehen für sie richtig herum, wie auf einem echten Brett zwischen euch.
+    var facesBoth = false
+    /// Jemand wählt oder zieht gerade eine Figur.
+    var onTouch: (BoardTouch) -> Void = { _ in }
 
     // Für `TurningBoard`, das Holz und stehende Figuren selbst zeigt.
     var hasSurface = true
@@ -117,6 +124,7 @@ struct BoardView: View {
                 tracker.update(to: new, keepsPieces: keepsPieces && !reduceMotion)
             } completion: { onSettled() }
         }
+        .onChange(of: drag != nil ? .dragged : selected != nil ? .chosen : BoardTouch.none) { onTouch($1) }
     }
 
     // MARK: - Ebenen
@@ -203,7 +211,7 @@ struct BoardView: View {
             Image(token.piece.imageName)
                 .resizable()
                 .scaleEffect(isDragged ? 1.35 : 1)
-                .modifier(Upright())
+                .modifier(Upright(isFixed: facesBoth, isFar: token.piece.side != base))
                 .modifier(OnlyOnFlatBoard())
                 .modifier(PiecePlace(center: finger.map { CGPoint(x: $0.x / cell, y: $0.y / cell) } ?? rect(token.square, 1).center))
                 .modifier(OffBoard(token, at: rect(token.square, 1).center, onTable: false))
@@ -221,7 +229,7 @@ struct BoardView: View {
                 .frame(width: cell, height: cell)
                 .contentShape(Rectangle())
                 // Nur wer eine eigene Figur anfasst, zieht sie. Überall sonst rollt die Seite.
-                .highPriorityGesture(touch(cell, minimumDistance: 6), isEnabled: isOnPage)
+                .highPriorityGesture(touch(cell, minimumDistance: 6), isEnabled: isOnPage && onMove != nil)
                 .allowsHitTesting(isOnPage && canMove(square))
                 .position(rect(square, cell).center)
                 .accessibilityElement()
@@ -401,11 +409,15 @@ private struct TurnEffect: GeometryEffect {
     }
 }
 
-/// Hält eine Figur aufrecht, während sich das Brett unter ihr dreht.
+/// Hält eine Figur aufrecht, während sich das Brett unter ihr dreht. Fest steht sie wie auf dem Tisch und dreht sich mit ihm.
 private struct Upright: ViewModifier {
+    var isFixed: Bool
+    /// Ihre Seite liegt in den eigenen Koordinaten des Bretts oben.
+    var isFar: Bool
     @Environment(\.boardAngle) private var angle
 
-    func body(content: Content) -> some View { content.rotationEffect(-angle) }
+    // Rückwärts wie `-angle`, sonst drehte sie sich beim Umschalten einmal um sich selbst.
+    func body(content: Content) -> some View { content.rotationEffect(isFixed ? .degrees(isFar ? -180 : 0) : -angle) }
 }
 
 /// Zeilen und Linien im Rahmen, wie auf einem echten Brett. Auf den Feldern lägen sie unter den Figuren.

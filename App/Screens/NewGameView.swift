@@ -184,7 +184,7 @@ struct PlayTogetherView: View {
                     // Dieselben Zeichen wie in der Einführung.
                     WayRow("An diesem Gerät", "Ihr teilt euch den Bildschirm oder das Schachbrett.", .twoPlayer) { FieldMark(Image(systemName: "iphone")) }
                     WayRow("Jeder am eigenen Gerät", "Ihr seid im selben Raum und verbindet euch per QR-Code.", .twoDevices) { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
-                    WayRow("Online", "Gegen Freunde oder Unbekannte, mit kostenlosem Konto bei Lichess.", .online) { FieldMark(Image(systemName: GameKind.online.symbol)) }
+                    WayRow("Online", "Gegen Freunde oder Unbekannte, mit kostenlosem Lichess-Konto.", .online) { FieldMark(Image(systemName: GameKind.online.symbol)) }
                 }
             }
             .padding(16)
@@ -244,6 +244,10 @@ struct TwoPlayerGameView: View {
             NewGameQuestion(text: "Wer spielt?") { players }
             OptionList {
                 BoardRow()
+                // Am echten Brett bleibt auf dem Bildschirm nichts zu drehen.
+                if !model.isAtBoard {
+                    ChoiceRow(title: "Ihr sitzt", options: Seating.allCases, selection: $settings.seating) { $0.title } menuTitle: { $0.explained(turnsBoard: settings.turnsBoard) }
+                }
                 TimeControlRow(selection: $settings.timeControl)
                 ChoiceRow(title: "Live-Coach", detail: Explanation.liveCoach, options: CoachAudience.allCases, selection: $settings.coachForTwo,
                           menuNote: "Meldungen sind für euch beide zu sehen") {

@@ -510,8 +510,8 @@ extension GameSession {
         hub.connect()
         await eventually("verbunden") { hub.placement != nil }
         let session = try session(ScriptedAnalyzer(unclear), board: hub)
-        // So lange braucht ein ruhendes Brett, bis es gilt.
-        try await Task.sleep(for: .milliseconds(500))
+        // Vorher ist ein falsches Feld nur eine Abweichung, kein Zugversuch.
+        await eventually("Brett gilt") { hub.synchronizer.hasMatched }
         board.move(from: Square("a1")!, to: Square("a5")!)
         await eventually("Grund") { session.boardTask?.title == "Der Weg ist versperrt" }
         #expect(session.narration.refusal == "Der Weg ist versperrt. Auf a2 steht ein Bauer. Stell den Turm zurück auf a1.")
