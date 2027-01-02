@@ -9,6 +9,6 @@ extension GameSession {
 
     /// Solange aufgebaut wird oder der Coach etwas erklärt, steht die Uhr, und man braucht das Brett.
     public func showsClock(isAtBoard: Bool) -> Bool {
-        servesAsClock(isAtBoard: isAtBoard) && phase != .settingUp && talk?.isOpen != true
+        servesAsClock(isAtBoard: isAtBoard) && phase != .settingUp && talk?.isOpen != true && !offersSilence
     }
 }

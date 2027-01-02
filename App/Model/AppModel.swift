@@ -261,9 +261,6 @@ final class AppModel {
             ?? GameRecord(opponent: opponent, playerSide: side, names: names, timeControl: timeControl, helpLimit: helpLimit))
     }
 
-    /// Gleich losspielen, mit allem wie eingestellt.
-    func startUsualGame() { startGame(settings.opponentChoice.config, side: drawSide(), timeControl: settings.timeControl) }
-
     /// Deine Farbe gegen den Computer, bei „Zufall“ jedes Mal neu gelost.
     func drawSide() -> Side { settings.side.fixed(next: nextSide) ?? (Bool.random() ? .white : .black) }
 
@@ -314,7 +311,8 @@ final class AppModel {
                             isLiveCoachOn: { [settings] record, side in
                                 record.isTwoPlayer ? settings.coachForTwo.includes(side, ownSide: record.playerSide) : settings.liveCoach
                             }, asksFreely: { [settings, package] in package.isUnlocked || settings.coachAllowance.isUnlimited(in: $0) },
-                            onQuestion: { [settings, package] in if !package.isUnlocked { settings.coachAllowance.count($0) } }, board: hub,
+                            onQuestion: { [settings, package] in if !package.isUnlocked { settings.coachAllowance.count($0) } },
+                            onNudge: { [settings] in settings.asksAboutLiveCoach(after: $0) }, board: hub,
                             remote: remote, thinkTime: ThinkTime(pace: settings.opponentPace),
                             onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }

@@ -61,11 +61,6 @@ struct IntroPicture: View {
                     .environment(\.colorScheme, .dark)
                     .offset(x: 134, y: 112)
             }
-        case .lichess:
-            // Erst spielen, dann besprechen.
-            Image(.introLichess).overlay {
-                Image(systemName: "arrow.right").font(.system(size: 30, weight: .semibold)).foregroundStyle(.white).offset(y: 13)
-            }
         case .setup: EmptyView()
         }
     }

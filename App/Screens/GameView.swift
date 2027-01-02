@@ -342,7 +342,7 @@ struct GameView: View {
     private enum Scrolled { case none, headline, all }
 
     private var isTalkOpen: Bool { session.talk?.isOpen == true }
-    private var isCoachTalking: Bool { session.talk != nil || session.remark != nil }
+    private var isCoachTalking: Bool { session.talk != nil || session.remark != nil || session.offersSilence }
     /// Wo sonst der Coach spricht, steht etwas zum Gegner am anderen Gerät. An der gemessenen Höhe wäre es erst zu erkennen, wenn die
     /// letzte Zug schon verschoben ist, dann blitzte er noch einmal unter den Werkzeugen auf.
     private var isRemoteTalking: Bool {
@@ -384,12 +384,12 @@ struct GameView: View {
         var talkPage: TalkPage
         var remark: CoachRemark?
         var reminder: Resolution?
-        var isEnded, isRemoteTalking, isCoachReacting, showsPlayers, showsHeadline, hintFailed, isAcross: Bool
+        var isEnded, isRemoteTalking, isCoachReacting, offersSilence, showsPlayers, showsHeadline, hintFailed, isAcross: Bool
     }
 
     private var arrangement: Arrangement {
         Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, talkPage: talkPage, remark: session.remark, reminder: reminder, isEnded: session.showsResult,
-                    isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed, isAcross: isAcross)
+                    isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, offersSilence: session.offersSilence, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed, isAcross: isAcross)
     }
 
     private var content: some View {
@@ -903,7 +903,7 @@ struct GameView: View {
                     .modifier(Supporting(isShown: hasStage))
                     .transition(.rearranged)
                 }
-                CoachPanel(session: session, reminder: reminder, closeReminder: { closedReminder = session.id }, page: talkPage)
+                CoachPanel(session: session, reminder: reminder, closeReminder: { closedReminder = session.id }, turnOffLiveCoach: { liveCoach.wrappedValue = false }, page: talkPage)
                     .rotationEffect(.degrees(isAcross && reader == bottom.opposite ? 180 : 0))
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")

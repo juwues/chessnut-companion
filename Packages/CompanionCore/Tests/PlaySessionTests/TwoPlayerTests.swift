@@ -195,6 +195,18 @@ private struct QueenAnalyzer: PositionAnalyzer {
         #expect(GameRecord(repeating: session.record).helpLimit == 1)
     }
 
+    /// Zu zweit liest der andere mit, da sagt das Schließen nichts über den Live-Coach gegen den Computer.
+    @Test func closingUnreadDoesNotCountForTwo() async throws {
+        let record = GameRecord(opponent: nil, playerSide: .white, moves: ["e2e4", "d7d5"].map { ChessMove(uci: $0)! })
+        let session = try GameSession(record: record, opponent: SleepyComputer(), analyzer: QueenAnalyzer(), isLiveCoachOn: { _, _ in true },
+                                      onNudge: { _ in Issue.record("zählt nicht"); return true }, nudgePatience: .seconds(60))
+        session.start()
+        session.play(ChessMove(uci: "d1g4")!)
+        await eventually("Meldung") { session.talk?.kind == .mistake }
+        session.dismissTalk()
+        #expect(session.talk == nil && !session.offersSilence)
+    }
+
     @Test func coachMessagesRunOutForEachSide() async throws {
         let session = try session(moves: ["e2e4", "d7d5"], analyzer: QueenAnalyzer(), coached: .both, limit: 1)
         play(session, "d1g4")

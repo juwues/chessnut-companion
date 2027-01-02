@@ -206,6 +206,18 @@ class UITestCase: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Willkommen bei .+")).firstMatch
     }
 
+    /// Überspringen führt zum Einrichten, erst „Fertig“ schließt das Fenster.
+    func skipIntroduction(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Intro überspringen"].waitForExistence(timeout: 20))
+        app.buttons["Intro überspringen"].tap()
+        XCTAssertTrue(app.staticTexts["Für dein erstes Spiel"].waitForExistence(timeout: 5))
+        // „Fertig“ nimmt erst nach einem Moment Tipps an.
+        sleep(2)
+        app.buttons["Fertig"].tap()
+        // Solange das Fenster ausblendet, fängt es Berührungen noch ab.
+        XCTAssertTrue(app.buttons["Fertig"].waitForNonExistence(timeout: 5))
+    }
+
     /// Jess oben auf der Seite „Coach“. Die Figur ist Zierde und deshalb nur über ihren Platz links neben der Begrüßung zu treffen.
     func tapJess(_ app: XCUIApplication) {
         let greeting = app.staticTexts["Hi, ich bin dein Coach"].frame

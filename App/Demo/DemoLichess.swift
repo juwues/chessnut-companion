@@ -32,11 +32,9 @@ final class DemoLichess: HTTPClient, HTTPLineClient {
     /// Danach kommt eine Einladung, nach jeder beendeten Partie bittet der Gegner dann auch um Revanche.
     private let invitesAfter: Duration?
 
-    /// `isPlaying`: Die Partie gegen anna_b läuft schon.
-    init(isChallenging: Bool, isPlaying: Bool = false, invitesAfter: Duration? = nil) {
+    init(isChallenging: Bool, invitesAfter: Duration? = nil) {
         self.isChallenging = isChallenging
         self.invitesAfter = invitesAfter
-        if isPlaying { begin(against: "anna_b", side: .white, source: "friend") }
     }
 
     private static func challenge(_ id: String, from name: String, more: String = "") -> String {
