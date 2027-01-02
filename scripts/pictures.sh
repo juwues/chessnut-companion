@@ -41,6 +41,10 @@ zwei-geraete-teilen | -geraete teilen | 3
 zwei-geraete-dazuholen-gross | -geraete dazuholen -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL | 4
 zwei-geraete-zwei-staende-gross | -geraete zwei-staende -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL | 4
 zwei-geraete-wartet | -geraete wartet | 4
+zwei-geraete-einladen | -zeige zwei-geraete -einladen partie://partie?v=1&i=11111111-2222-4333-8444-555555555555&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&f=white | 23
+zwei-geraete-beitreten | -zeige zwei-geraete -beitreten partie://partie?v=1&i=11111111-2222-4333-8444-555555555555&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&f=white | 11
+zwei-geraete-hilfe | -zeige zwei-geraete -beitreten partie://partie?v=1&i=11111111-2222-4333-8444-555555555555&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&f=white -verbindungshilfe | 11
+zwei-geraete-hilfe-gross | -zeige zwei-geraete -beitreten partie://partie?v=1&i=11111111-2222-4333-8444-555555555555&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&f=white -verbindungshilfe -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL | 11
 partien | -verlauf -zeige partien
 partien-vom-brett | -speicher -zeige partien
 partien-vom-brett-gross | -speicher -zeige partien -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL

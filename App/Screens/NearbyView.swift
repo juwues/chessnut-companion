@@ -51,6 +51,7 @@ private struct InvitationCode: View {
             WindowMessage("Lass deinen Code scannen", "Dafür auf dem anderen Gerät „Zu zweit“ öffnen, „Jeder am eigenen Gerät“ wählen und auf „Code scannen“ tippen. Danach geht es sofort los.")
                 .fixedSize(horizontal: false, vertical: true)
             ConnectionNote(text: "Eure Geräte verbinden sich über WLAN. Schaltet es auf beiden ein, Internet braucht ihr nicht.")
+            ConnectionHelpButton()
         }
     }
 }
@@ -102,7 +103,8 @@ struct CodeImage: View {
 
 private struct JoiningMessage: View {
     let play: NearbyPlay
-    /// Meist dauert es eine Sekunde. Wer länger wartet, bekommt gesagt, woran es liegen kann.
+    /// Meist dauert es eine Sekunde. Wer länger wartet, soll das wissen und Hilfe finden.
+    private static let usualTime = Duration.seconds(8)
     @State private var isSlow = false
 
     var body: some View {
@@ -117,15 +119,72 @@ private struct JoiningMessage: View {
                     .clipShape(.rect(cornerRadius: 22))
                     .overlay { DevicePairPicture(symbol: "wifi", isSearching: true) }
                 WindowMessage("Geräte werden verbunden", isSlow
-                    ? "Das dauert länger als sonst. Zeigt das andere Gerät den Code noch, und ist WLAN auf beiden eingeschaltet?"
+                    ? "Das dauert länger als sonst. Lasst das andere Gerät den Code weiter zeigen, die Suche läuft noch."
                     : "Sie verbinden sich über WLAN, ganz ohne Internet. Lasst die App auf beiden Geräten offen.")
                     .fixedSize(horizontal: false, vertical: true)
+                ConnectionHelpButton(after: Self.usualTime)
             }
             .task {
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: Self.usualTime)
                 if !Task.isCancelled { isSlow = true }
             }
         }
+    }
+}
+
+/// Kommt erst, wenn sich die Geräte länger nicht finden als sonst. Ohne Angabe ist Zeit, den Code erst einmal zu scannen.
+struct ConnectionHelpButton: View {
+    var delay: Duration
+    @State private var isOffered = false
+    @State private var isShown = false
+
+    init(after delay: Duration = .seconds(20)) { self.delay = delay }
+
+    var body: some View {
+        VStack {
+            if isOffered { Button("Hilfe beim Verbinden") { isShown = true }.buttonStyle(.secondary).transition(.opacity) }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.fade, value: isOffered)
+        .task {
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, !isOffered else { return }
+            isOffered = true
+            AccessibilityNotification.Announcement("Das dauert länger als sonst. Hilfe beim Verbinden ist jetzt da.").post()
+            #if DEBUG
+            if Demo.showsConnectionHelp { isShown = true }
+            #endif
+        }
+        .navigationDestination(isPresented: $isShown) { ConnectionHelpView() }
+    }
+}
+
+/// Warum sich zwei Geräte nicht finden, das Wahrscheinlichste zuerst. Haben sie sich gefunden, schließt sich das ganze Fenster.
+private struct ConnectionHelpView: View {
+    private static let tips = [
+        WindowTip(symbol: "wifi", title: "WLAN einschalten", text: "Auch im Flugmodus und ohne Netz in der Nähe. Eure Geräte verbinden sich dann direkt."),
+        WindowTip(symbol: "tram.fill", title: "Öffentliches Netz verlassen", text: "In Zügen, Hotels und Cafés lässt das Netz Geräte oft nicht zueinander. Tippt im Kontrollzentrum auf das WLAN-Zeichen: Das trennt nur das Netz, WLAN bleibt an."),
+        WindowTip(symbol: "gearshape", title: "Zugriff erlauben", text: "In den Einstellungen dieser App muss „Lokales Netzwerk“ eingeschaltet sein."),
+        WindowTip(symbol: "lock.shield", title: "VPN ausschalten", text: "Manche VPN-Apps sperren Geräte in der Nähe aus."),
+        WindowTip(symbol: "personalhotspot", title: "Hotspot nutzen", text: "Hilft das alles nicht, öffnet an einem iPhone den persönlichen Hotspot und verbindet das andere Gerät damit."),
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                WindowMessage("Wenn ihr euch nicht findet", "Prüft das auf beiden Geräten und legt sie nebeneinander. Lasst die App offen, die Suche läuft weiter.")
+                WindowTips(tips: Self.tips)
+                SettingsButton()
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .screen()
+        .navigationTitle("Hilfe beim Verbinden")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

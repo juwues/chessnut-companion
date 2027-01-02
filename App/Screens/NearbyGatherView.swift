@@ -64,9 +64,11 @@ private struct NearbyGatherView: View {
                         } else if session.isInviting {
                             message("Lass diesen Code scannen", "Dafür auf dem anderen Gerät „Zu zweit“ öffnen, „Jeder am eigenen Gerät“ wählen und auf „Code scannen“ tippen. Ihr macht genau hier weiter.")
                             ConnectionNote(text: "Eure Geräte verbinden sich über WLAN. Schaltet es auf beiden ein, Internet braucht ihr nicht.")
+                            ConnectionHelpButton()
                         } else {
                             message(nearby.gatheringTitle, nearby.gatheringTask)
                             ConnectionNote(text: nearby.gatheringNote, isSearching: true)
+                            ConnectionHelpButton()
                         }
                     }
                 }
