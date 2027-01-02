@@ -470,7 +470,7 @@ struct GameView: View {
                     .minimumScaleFactor(0.8)
                     // Nur die Deckkraft, sonst blendete der alte Text noch aus, während das Feld schon wieder erscheint.
                     .animation(.fade) { $0.opacity(showsTitle && entrance == .all ? 1 : 0) }
-                    .accessibilityHidden(!showsTitle)
+                    .accessibilityHidden(!showsTitle || entrance != .all)
             }
             if entrance == .all {
                 // Kommt erst mit dem Ergebnis.
