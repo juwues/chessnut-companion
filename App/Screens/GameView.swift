@@ -64,12 +64,7 @@ struct GameView: View {
     private var isLandscape: Bool { verticalSizeClass == .compact }
 
     var body: some View {
-        // Der feste Stapel trägt alles, was beim Drehen bestehen bleibt.
-        ZStack { if isLandscape { landscape } else { board } }
-            .toolbarVisibility(isLandscape ? .hidden : .visible, for: .navigationBar)
-            // Ein Pfeil zurück sagt mitten in der Partie nicht, was aus ihr wird. Mit ihm entfällt das Wischen vom Rand, das beim Ziehen auf
-            // der äußersten Linie versehentlich hinausführte.
-            .navigationBarBackButtonHidden(!session.exits.isEmpty)
+        turnable
             .alert(session.isTwoPlayer ? "Wer gibt auf?" : "Partie aufgeben?", isPresented: $isResigning) {
                 if session.isTwoPlayer {
                     ForEach(Side.allCases, id: \.self) { side in
@@ -105,18 +100,6 @@ struct GameView: View {
                 ScreenOrientation.allowLandscape(false)
                 model.leaveGame()
             }
-            .onChange(of: isLandscape) { _, isLandscape in
-                // Sonst stünde er nach dem Zurückdrehen noch einmal da.
-                notice = nil
-                guard isLandscape else {
-                    // Das Hochformat beginnt wieder ganz oben.
-                    scrolled = .none
-                    return continueUpright()
-                }
-                // Wer das Gerät dreht, hat die große Uhr gefunden, auch ohne Karte.
-                guard servesAsClock else { return }
-                if model.explainer == .clock { model.explainer = nil } else { model.settings.explained.insert(.clock) }
-            }
             .task {
                 // Erst steht die Seite, dann dreht sich das Brett.
                 try? await Task.sleep(for: .milliseconds(500))
@@ -130,7 +113,6 @@ struct GameView: View {
             .onChange(of: model.explainer) { _, explainer in
                 session.isExplaining = explainer != nil
             }
-            .onChange(of: needsPortrait) { _, needsPortrait in ScreenOrientation.allowLandscape(!needsPortrait) }
             // Wer am Brett schon zieht, braucht die Karte nicht mehr. Dahinter ginge die Partie sonst ungesehen weiter.
             .onChange(of: session.isExplaining) { _, isExplaining in if !isExplaining { model.explainer = nil } }
             .onChange(of: isAway) { _, isAway in session.setInBackground(isAway) }
@@ -162,6 +144,29 @@ struct GameView: View {
     }
 
     // MARK: - Querformat
+
+    /// Die Partie in der Lage, in der das Gerät gerade gehalten wird.
+    private var turnable: some View {
+        // Der feste Stapel trägt alles, was beim Drehen bestehen bleibt.
+        ZStack { if isLandscape { landscape } else { board } }
+            .toolbarVisibility(isLandscape ? .hidden : .visible, for: .navigationBar)
+            // Ein Pfeil zurück sagt mitten in der Partie nicht, was aus ihr wird. Mit ihm entfällt das Wischen vom Rand, das beim Ziehen auf
+            // der äußersten Linie versehentlich hinausführte.
+            .navigationBarBackButtonHidden(!session.exits.isEmpty)
+            .onChange(of: isLandscape) { _, isLandscape in
+                // Sonst stünde er nach dem Zurückdrehen noch einmal da.
+                notice = nil
+                guard isLandscape else {
+                    // Das Hochformat beginnt wieder ganz oben.
+                    scrolled = .none
+                    return continueUpright()
+                }
+                // Wer das Gerät dreht, hat die große Uhr gefunden, auch ohne Karte.
+                guard servesAsClock else { return }
+                if model.explainer == .clock { model.explainer = nil } else { model.settings.explained.insert(.clock) }
+            }
+            .onChange(of: needsPortrait) { _, needsPortrait in ScreenOrientation.allowLandscape(!needsPortrait) }
+    }
 
     /// Siehe `GameSession.servesAsClock`.
     private var servesAsClock: Bool { session.servesAsClock(isAtBoard: model.isAtBoard) }
