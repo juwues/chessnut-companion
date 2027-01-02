@@ -3,9 +3,10 @@ import SwiftUI
 
 extension View {
     /// Fragt nach der Figur, wenn ein Bauer die letzte Reihe erreicht. `moves`: alle Umwandlungen dieses einen Bauernzugs, leer ohne Frage.
-    func promotionSheet(_ moves: Binding<[ChessMove]>, choose: @escaping (ChessMove) -> Void) -> some View {
+    /// `far`: die Seite, die gegenüber sitzt und die Auswahl von dort liest.
+    func promotionSheet(_ moves: Binding<[ChessMove]>, far: Side? = nil, choose: @escaping (ChessMove) -> Void) -> some View {
         sheet(isPresented: Binding { !moves.wrappedValue.isEmpty } set: { if !$0 { moves.wrappedValue = [] } }) {
-            PromotionPicker(moves: moves.wrappedValue) { move in
+            PromotionPicker(moves: moves.wrappedValue, far: far) { move in
                 moves.wrappedValue = []
                 Task {
                     // Erst gibt das Fenster das Brett frei, dann zieht der Bauer.
@@ -20,6 +21,7 @@ extension View {
 private struct PromotionPicker: View {
     /// Beim Schließen ist die Auswahl schon leer, die Figuren sollen aber noch mit hinausgleiten.
     @State var moves: [ChessMove]
+    var far: Side?
     var choose: (ChessMove) -> Void
 
     var body: some View {
@@ -37,6 +39,7 @@ private struct PromotionPicker: View {
                 }
             }
         }
+        .rotationEffect(.degrees(side == far ? 180 : 0))
         .padding(16)
         .presentationDetents([.height(130)])
         // Im Querformat füllte iOS damit sonst den ganzen Bildschirm.
