@@ -141,8 +141,8 @@ struct CoachFigure: View {
 enum CoachBubbleStyle {
     /// Figur links neben der Blase.
     case compact
-    /// Ebenso, mit etwas größerer Figur, wo der Coach die Seite zusammenfasst. Bei sehr großer Schrift steht sie über der Blase, damit der Text Platz hat.
-    case large
+    /// Ebenso, wo der Coach eine Partie zusammenfasst. Der Text ist dort länger, deshalb steht die Figur bei sehr großer Schrift über der Blase.
+    case summary
     /// Große Figur über der Blase, daneben die Überschrift. Nur auf der eigenen Seite von Jess.
     case portrait
 }
@@ -167,8 +167,7 @@ struct CoachBubble<Content: View>: View {
     /// Durchmesser der Figur.
     private var figure: CGFloat {
         switch style {
-        case .compact: 44
-        case .large: 56
+        case .compact, .summary: 44
         case .portrait: 104
         }
     }
@@ -176,8 +175,8 @@ struct CoachBubble<Content: View>: View {
     var body: some View {
         Group {
             switch style {
-            case .compact, .large:
-                let isStacked = style == .large && typeSize.isAccessibilitySize
+            case .compact, .summary:
+                let isStacked = style == .summary && typeSize.isAccessibilitySize
                 let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
                 layout {
                     CoachFigure(size: figure, mood: mood, former: former)

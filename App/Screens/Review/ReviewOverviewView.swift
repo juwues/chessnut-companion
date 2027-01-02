@@ -47,7 +47,7 @@ struct ReviewOverviewView: View {
         }
         .screen()
         // Die Überschrift der Seite ist das Ergebnis. Klein in der Kopfleiste steht, was dort fehlt: wann gespielt wurde.
-        .navigationTitle(record.pageTitle())
+        .navigationTitle(record.pageTitle(isShort: typeSize.isAccessibilitySize))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(closes)
         .toolbar {
@@ -120,21 +120,21 @@ struct ReviewOverviewView: View {
         switch session.state {
         case .idle, .running:
             let progress = if case .running(let value) = session.state { value } else { 0.0 }
-            CoachBubble(style: .large, mood: .thinking, title: "Ich sehe mir jeden Zug an") {
+            CoachBubble(style: .summary, mood: .thinking, title: "Ich sehe mir jeden Zug an") {
                 Text("Das dauert nur einen Moment.").fixedSize(horizontal: false, vertical: true)
                 ProgressView(value: progress).tint(Color.active).accessibilityLabel("Fortschritt")
             }
             .transition(.page)
             .onAppear { hasSeenAnalysis = true }
         case .failed:
-            CoachBubble(style: .large, mood: .concerned, former: .thinking, title: "Das hat nicht geklappt") {
+            CoachBubble(style: .summary, mood: .concerned, former: .thinking, title: "Das hat nicht geklappt") {
                 Text("Die Auswertung ist abgebrochen.")
                 Button("Noch einmal") { session.startReview() }.buttonStyle(.compact)
             }
         case .done:
             if let verdict = session.verdict {
                 VStack(spacing: 16) {
-                    CoachBubble(style: .large, mood: isCheerful ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
+                    CoachBubble(style: .summary, mood: isCheerful ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
                         CoachParagraphs((introducesJess ? "Hi, ich bin Jess, dein Coach.\n\n" : "") + verdict.text
                             + (!hasTalk ? "\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : ""))
                     }

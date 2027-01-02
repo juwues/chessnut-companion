@@ -140,5 +140,6 @@ import Testing
         var interrupted = GameRecord(startedAt: try date(2026, 12, 20), opponent: nil, playerSide: .white, moves: ["e2e4"].compactMap(ChessMove.init(uci:)))
         interrupted.lastMoveAt = try date(2027, 1, 1)
         #expect(interrupted.pageTitle(now: now, calendar: calendar) == "Partie von gestern")
+        #expect(interrupted.pageTitle(isShort: true, now: now, calendar: calendar) == "Gestern")
     }
 }

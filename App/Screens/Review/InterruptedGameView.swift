@@ -6,6 +6,7 @@ import SwiftUI
 struct InterruptedGameView: View {
     var record: GameRecord
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -37,7 +38,7 @@ struct InterruptedGameView: View {
                 .padding(.vertical, 12)
         }
         .screen()
-        .navigationTitle(record.pageTitle())
+        .navigationTitle(record.pageTitle(isShort: typeSize.isAccessibilitySize))
         .navigationBarTitleDisplayMode(.inline)
         .gameMenu(for: record)
     }
