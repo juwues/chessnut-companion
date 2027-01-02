@@ -50,7 +50,7 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
-    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Analyse durchblättern, einen anderen Zug ausprobieren, auf der Zeitlinie mit Pfeil, Tipp und Wischen wandern, zurück, dann Jess fragen.
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Analyse durchblättern, einen anderen Zug ausprobieren, auf der Zeitlinie mit Pfeil, Tipp und Wischen wandern, zurück, dann Coach fragen.
     func testAnalysisMotion() throws {
         let app = launch("-ausgewertet", "-zeige", "analyse", "-zug", "13")
         let next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], close = app.buttons["Schließen"], other = alternative(app)
@@ -73,7 +73,7 @@ final class MotionTests: UITestCase {
         sleep(2)
         close.tap()
         sleep(2)
-        app.buttons["Jess fragen"].tap()
+        app.buttons["Coach fragen"].tap()
         sleep(2)
         let better = betterQuestion(app)
         if better.exists { better.tap(); sleep(2) }

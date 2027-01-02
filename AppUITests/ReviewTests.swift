@@ -324,7 +324,7 @@ final class ReviewTests: UITestCase {
         openReview(app)
         openFullAnalysis(app)
         let next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], close = app.buttons["Schließen"]
-        let ask = app.buttons["Jess fragen"], resume = app.buttons["Ab hier weiterspielen"], more = app.buttons["Mehr"], other = alternative(app)
+        let ask = app.buttons["Coach fragen"], resume = app.buttons["Ab hier weiterspielen"], more = app.buttons["Mehr"], other = alternative(app)
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         sleep(1)
         shoot("17-analyse-anfang")
