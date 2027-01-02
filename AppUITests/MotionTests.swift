@@ -109,7 +109,7 @@ final class MotionTests: UITestCase {
         button(app, "Tipp").tap()
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 30))
         sleep(2)
-        button(app, "Schließen").tap()
+        button(app, "Hinweis schließen").tap()
         sleep(2)
         for _ in 0..<2 {
             button(app, "Mehr").tap()
@@ -139,9 +139,9 @@ final class MotionTests: UITestCase {
         XCTAssertTrue(nudge.waitForExistence(timeout: 40))
         sleep(2)
         nudge.tap()
-        XCTAssertTrue(button(app, "Weiter").waitForExistence(timeout: 5))
+        XCTAssertTrue(button(app, "Zug zurücknehmen").waitForExistence(timeout: 5))
         sleep(3)
-        button(app, "Weiter").tap()
+        button(app, "Hinweis schließen").tap()
         XCTAssertTrue(app.staticTexts["brettanweisung"].waitForExistence(timeout: 20))
         sleep(3)
         for item in ["Brett flach zeigen", "Brett in 3D zeigen", "Brett drehen", "Brett drehen", "Zum Bildschirm wechseln"] {

@@ -8,6 +8,7 @@ struct CoachPanel: View {
     let session: GameSession
     /// Vorsatz, an den der Coach vor dem ersten Zug erinnert.
     var reminder: Resolution?
+    var closeReminder: () -> Void = {}
     /// Ältere Nachrichten sind ausgeblendet, wenn sonst das Brett aus dem Bild rutschte.
     var page = TalkPage()
 
@@ -17,23 +18,27 @@ struct CoachPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let talk = session.talk {
-                CoachBubble(mood: mood(talk), title: title(talk)) {
+                CoachBubble(mood: mood(talk), title: title(talk), dismiss: closeTalk(talk)) {
                     if talk.isOpen { conversation(talk).transition(.rearranged) } else { nudge(talk).transition(.rearranged) }
                 }
                 // Was darin neu ist, wandert so mit der Blase mit.
                 .geometryGroup()
+                .accessibilityAction(.escape) { session.closeTalk() }
                 .transition(.rearranged)
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
-                if talk.isOpen { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions, locked: talk.lockedQuestion)).transition(.rearranged) }
+                if talk.isOpen, hasAnswers(talk) { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions, locked: talk.lockedQuestion)).transition(.rearranged) }
             } else if let remark = session.remark {
-                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) { closable(remark) }
-                    .geometryGroup()
-                    .accessibilityAction(.escape) { session.closeRemark() }
-                    .transition(.rearranged)
+                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side), dismiss: DismissButton { session.closeRemark() }) {
+                    paragraphs(remark.messages, name: "bemerkung")
+                }
+                .geometryGroup()
+                .accessibilityAction(.escape) { session.closeRemark() }
+                .transition(.rearranged)
             } else if session.hintFailed {
                 Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
             } else if let reminder {
-                CoachBubble(title: "Dein Vorsatz") { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
+                CoachBubble(title: "Dein Vorsatz", dismiss: DismissButton { closeReminder() }) { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
+                    .accessibilityAction(.escape) { closeReminder() }
                     .transition(.rearranged)
             }
         }
@@ -74,57 +79,41 @@ struct CoachPanel: View {
     private func nudge(_ talk: CoachTalk) -> some View {
         // Bei sehr großer Schrift bekommt der Text die ganze Breite, sonst bliebe je Zeile ein Wort.
         let isLarge = typeSize.isAccessibilitySize
-        // Pfeil und Kreuz teilen sich dann die Zeile darunter.
-        let layout = isLarge ? AnyLayout(ZStackLayout(alignment: .bottomTrailing)) : AnyLayout(HStackLayout(spacing: 4))
-        let label = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            Button { session.openTalk() } label: {
-                label {
-                    ZStack(alignment: .leading) {
-                        // Hält den Platz, sonst rückte alles darüber, wenn der Gegner zieht.
-                        teaser(talk.teaser ?? "").opacity(session.isTalkMissed ? 0 : 1)
-                        if session.isTalkMissed { teaser(Self.missed).transition(.opacity) }
-                    }
-                    .animation(.fade, value: session.isTalkMissed)
-                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(minHeight: isLarge ? 44 : nil)
+        let label = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return Button { session.openTalk() } label: {
+            label {
+                ZStack(alignment: .leading) {
+                    // Hält den Platz, sonst rückte alles darüber, wenn der Gegner zieht.
+                    teaser(talk.teaser ?? "").opacity(session.isTalkMissed ? 0 : 1)
+                    if session.isTalkMissed { teaser(Self.missed).transition(.opacity) }
                 }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+                .animation(.fade, value: session.isTalkMissed)
+                Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(minHeight: isLarge ? 44 : nil)
             }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel(session.isTalkMissed ? Self.missed : talk.teaser ?? "")
-            .accessibilityHint(session.isTalkMissed ? "Zeigt ihn mit der Stellung vor dem Gegnerzug" : "Zeigt den ganzen Hinweis")
-            .accessibilityIdentifier("coach-meldung")
-            Button { session.closeTalk() } label: {
-                Image(systemName: "xmark").frame(width: 32, height: 32).background {
-                    if let pause = session.opponentPause ?? session.missedTalkTime { CountdownRing(range: pause) }
-                }
-            }
-            .buttonStyle(.quiet)
-            .accessibilityLabel("Hinweis schließen")
-            .accessibilityHint(session.opponentPause == nil ? "" : "Dein Gegner zieht dann sofort")
+            .padding(.vertical, isLarge ? 0 : 11)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(session.isTalkMissed ? Self.missed : talk.teaser ?? "")
+        .accessibilityHint(session.isTalkMissed ? "Zeigt ihn mit der Stellung vor dem Gegnerzug" : "Zeigt den ganzen Hinweis")
+        .accessibilityIdentifier("coach-meldung")
+        // Die Fläche zum Tippen ragt in den Rand der Blase. Steht das Kreuz bei sehr großer Schrift unter dem Text, teilt es sich die Zeile mit dem Pfeil.
+        .padding(.vertical, isLarge ? 0 : -11)
+        .padding(.bottom, isLarge && title(talk) == nil ? -44 : 0)
+    }
+
+    /// Schließt die Meldung und das ganze Gespräch. Ein eigener Knopf „Weiter“ daneben täte dasselbe.
+    private func closeTalk(_ talk: CoachTalk) -> DismissButton {
+        let hint = session.opponentPause != nil ? "Dein Gegner zieht dann sofort"
+            : talk.looksBack ? "Zurück zur aktuellen Stellung"
+            : talk.isOpen && talk.kind == .mistake ? "Dein Zug bleibt, die Partie geht weiter" : ""
+        return DismissButton(countdown: session.opponentPause ?? session.missedTalkTime, hint: hint) { session.closeTalk() }
     }
 
     private static let missed = "Verpassten Hinweis ansehen"
 
     private func teaser(_ text: String) -> some View {
         Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Hier gibt es nichts zu antworten, nur zu schließen. Dann gehört der Platz wieder dem Brett.
-    private func closable(_ remark: CoachRemark) -> some View {
-        // Bei sehr großer Schrift steht das Kreuz darunter, wie bei der Meldung.
-        let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
-        return layout {
-            paragraphs(remark.messages, name: "bemerkung").frame(maxWidth: .infinity, alignment: .leading)
-            Button { session.closeRemark() } label: { Image(systemName: "xmark") }
-                .buttonStyle(.quiet)
-                .accessibilityLabel("Hinweis schließen")
-                // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der ersten Zeile steht.
-                .padding(.vertical, isLarge ? 0 : -11)
-        }
     }
 
     private func conversation(_ talk: CoachTalk) -> some View {
@@ -171,9 +160,12 @@ struct CoachPanel: View {
                     SuggestionPill(text: question.text, isLocked: true) { model.packageOccasion = .question(question.kind) }
                 }
             }
-            buttons(talk)
+            if hasButtons(talk) { buttons(talk) }
         }
     }
+
+    private func hasAnswers(_ talk: CoachTalk) -> Bool { hasButtons(talk) || !talk.questions.isEmpty || talk.lockedQuestion != nil }
+    private func hasButtons(_ talk: CoachTalk) -> Bool { talk.kind == .mistake || talk.next != nil }
 
     private func buttons(_ talk: CoachTalk) -> some View {
         ViewThatFits(in: .horizontal) {
@@ -192,14 +184,10 @@ struct CoachPanel: View {
     }
 
     @ViewBuilder private func actions(_ talk: CoachTalk) -> some View {
-        switch talk.kind {
-        case .hint:
-            Button("Schließen") { session.closeTalk() }.buttonStyle(.quiet)
-        case .mistake:
+        if talk.kind == .mistake {
             Button("Zug zurücknehmen") { session.takeBack() }.buttonStyle(.compact)
                 // Am anderen Gerät muss der Gegner zustimmen, dafür braucht es ihn.
                 .disabled(session.remote.map { !$0.isConnected || $0.asked != nil } ?? false)
-            Button("Weiter") { session.closeTalk() }.buttonStyle(.quiet)
         }
     }
 
