@@ -273,7 +273,7 @@ extension ConnectedLabel {
 }
 
 extension ContactNote.Offer {
-    /// Dieselben Wörter wie bei „Zu zweit“ vor der Partie.
+    /// Wie bei „Zu zweit“ vor der Partie. Hier sitzt schon jeder an seinem Gerät, deshalb „Zusammen“.
     var title: String { self == .together ? "Zusammen an diesem Gerät" : "Jeder am eigenen Gerät" }
     var symbol: String { self == .together ? "iphone.and.arrow.forward.inward" : "iphone.and.arrow.forward.outward" }
 }

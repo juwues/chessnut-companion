@@ -211,7 +211,7 @@ struct Demo {
     /// Die Auswertungen gibt es nur mit `-verlauf`: Dort ist schon alles gerechnet, das Bild muss auf keine Engine warten.
     private static func screens(of model: AppModel) -> [String: Route] {
         var screens: [String: Route] = [
-            "neue-partie": .newGame(.computer), "zu-zweit": .newGame(.twoPlayer), "online": .newGame(.online), "partien": .games,
+            "neue-partie": .newGame(.computer), "auswahl": .playTogether, "zu-zweit": .newGame(.twoPlayer), "zwei-geraete": .newGame(.twoDevices), "online": .newGame(.online), "partien": .games,
             "einstellungen": .settings, "neuerungen": .news, "profil": .profile, "brett": .boardSettings, "brettdesign": .boardStyle, "gegner": .opponentSettings, "coach": .coachSettings,
         ]
         // Eine mit eigenem Fehler, sonst hätte Jess nichts zu besprechen.
