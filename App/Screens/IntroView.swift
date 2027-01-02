@@ -81,7 +81,7 @@ struct IntroView: View {
         case .together:
             FeatureRow("Am echten Brett", "Ohne App gespielt? Hol die Partie später von deinem Brett.") { FieldMark(Image(.physicalBoard), size: 27) }
             FeatureRow("Gemeinsam in der App", "Ihr teilt euch ein Gerät und zieht abwechselnd.", symbol: "iphone")
-            FeatureRow("Jeder am eigenen Gerät", "Im selben Raum, verbunden per QR-Code.") { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
+            FeatureRow("Jeder am eigenen Gerät", "Im selben WLAN, verbunden per QR-Code.") { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
         case .lichess:
             FeatureRow("Online am echten Brett", "Tritt über Lichess gegen Freunde oder neue Gegner an.", symbol: "globe")
             FeatureRow("Gespielte Partien besprechen", "Jess gibt dir Tipps zu Partien, die du außerhalb der App gespielt hast.", symbol: "magnifyingglass")
