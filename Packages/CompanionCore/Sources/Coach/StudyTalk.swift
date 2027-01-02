@@ -158,7 +158,7 @@ extension LocalCoach {
         let statement = phrase.better(voice, variant: MovePhrase.variant(best, of: MovePhrase.betterVariants))
         let variant = MovePhrase.variant(best, of: 2), course = Course(facts.best, in: facts.before, for: facts.side)
         let isCapture = facts.before.placement[best.to] != nil, start = Motif.balance(facts.side, facts.before.placement)
-        let cure = cause.isThreat ? cure(facts, best) : nil
+        let cure = cause.isThreat ? cure(facts, best) ?? { if case .loss(let home) = cause.stake { bargain(home, facts) } else { nil } }() : nil
         var reasons = [cure].compactMap { $0 }
         if case .mate = facts.loss, reasons.isEmpty, cause.isThreat { reasons.append(Purpose.missed(.preventsMate, voice, variant: variant)) }
         if best == course.steps.first?.move, course.steps.first?.isMate == true { reasons.append("Damit hättest du sofort matt gesetzt.") }
@@ -198,7 +198,7 @@ extension LocalCoach {
     private static func repeats(_ kind: Purpose.Kind, _ cause: Cause, isCured: Bool, isCapture: Bool) -> Bool {
         switch kind {
         case .keeps, .preventsMate: cause.isThreat
-        case .rescues, .guards: isCured
+        case .rescues, .guards, .trades: isCured
         case .tactic(.wins(_, _, true)), .freePawn, .trade, .pawnTension: isCapture
         case .tactic, .mate: cause.kind == .missed
         default: false
@@ -244,10 +244,7 @@ extension LocalCoach {
         let home = threat.to == facts.move.to ? facts.move.from : threat.to
         let its = German.own("dein", victim.kind, .nominative), it = German.pronoun(victim.kind, .accusative)
         if best.from == home {
-            if played.isCapture, next.legalMoves.contains(where: { $0.to == best.to }), let prize = before[best.to]?.kind, prize != .pawn {
-                if prize == victim.kind { return "So hättest du \(German.own("dein", victim.kind, .accusative)) wenigstens abgetauscht." }
-                return "So hättest du für \(German.own("dein", victim.kind, .accusative)) wenigstens \(German.own("ein", prize, .accusative)) bekommen."
-            }
+            if played.isCapture, let trade = bargain(home, facts) { return trade }
             return next.legalMoves.contains { $0.to == best.to } ? nil : "Dort hätte \(it) dein Gegner nicht schlagen können."
         }
         if best.to == threat.from, let attacker = facts.after.placement[threat.from]?.kind {
@@ -267,6 +264,12 @@ extension LocalCoach {
             return "Damit hättest du dem Angriff auf \(its) den Weg versperrt."
         }
         return nil
+    }
+
+    /// Die Figur, um die es in der Ursache geht, war nicht zu halten, aber zu tauschen.
+    private static func bargain(_ home: Square, _ facts: MoveFacts) -> String? {
+        guard let fate = Purpose.fate(of: home, facts), case .trades = fate else { return nil }
+        return Purpose.missed(fate, Voice(isPlayer: true), variant: 1)
     }
 
     /// „Gibt dein Gegner dann mit dem Turm auf g8 Schach, ziehst du den König nach d7.“
@@ -354,7 +357,7 @@ extension LocalCoach {
         return CoachMessage(text: sentences.joined(separator: " "), annotation: annotation)
     }
 
-    private static func summary(_ trade: Trade) -> String? {
+    static func summary(_ trade: Trade) -> String? {
         switch (trade.wonText(), trade.lostText()) {
         case (let won?, let lost?): trade.value > 0 ? "Unterm Strich bekommst du \(won) für \(lost)." : "Unterm Strich tauschst du \(lost) gegen \(won)."
         case (let won?, nil): "Unterm Strich gewinnst du \(won)."
@@ -363,7 +366,7 @@ extension LocalCoach {
         }
     }
 
-    private static func standing(_ score: Score) -> String {
+    static func standing(_ score: Score) -> String {
         switch WinProbability.percent(for: score) {
         case 65...: "Damit stehst du klar besser."
         case 55...: "Damit stehst du etwas besser."
