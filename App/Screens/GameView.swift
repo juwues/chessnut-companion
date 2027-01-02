@@ -327,7 +327,7 @@ struct GameView: View {
     private var isTalkOpen: Bool { session.talk?.isOpen == true }
     private var isCoachTalking: Bool { session.talk != nil || session.remark != nil }
     /// Wo sonst der Coach spricht, steht etwas zum Gegner am anderen Gerät. An der gemessenen Höhe wäre es erst zu erkennen, wenn die
-    /// Zugfolge schon verschoben ist, dann blitzte sie noch einmal unter den Werkzeugen auf.
+    /// letzte Zug schon verschoben ist, dann blitzte er noch einmal unter den Werkzeugen auf.
     private var isRemoteTalking: Bool {
         if let online = session.online { return OnlinePanel.hasNews(of: online) }
         if let nearby = session.nearby { return NearbyPanel.hasNews(of: nearby, in: session) }
@@ -868,9 +868,9 @@ struct GameView: View {
                     .id("coach")
                     .transition(.rearranged)
             }
-            // Beim Aufstellen hilft sie nicht, nach dem Ende steht die ganze Zugfolge in der Auswertung. Spricht der Coach gleich oder meldet sich
-            // der Gegner, schaute sie nur halb unter den Werkzeugen hervor.
-            if !session.isEnded, !isSettingUp, !isCoachTalking, !session.isCoachReacting, !isRemoteTalking { moves.transition(.rearranged) }
+            // Beim Aufstellen hilft er nicht, nach dem Ende zählt das Ergebnis. Spricht der Coach gleich oder meldet sich
+            // der Gegner, schaute er nur halb unter den Werkzeugen hervor.
+            if !session.isEnded, !isSettingUp, !isCoachTalking, !session.isCoachReacting, !isRemoteTalking { lastMoveInWords.transition(.rearranged) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
@@ -897,18 +897,10 @@ struct GameView: View {
             .inActionBar(isLandscape)
     }
 
-    /// Der letzte Zug in Worten, darunter leise die ganze Zugfolge.
-    @ViewBuilder private var moves: some View {
-        if let last = session.game.lastMove {
-            VStack(alignment: .leading, spacing: 12) {
-                // Am echten Brett steht er schon groß darüber.
-                if !model.isAtBoard {
-                    MoveLabel(MoveWording(last), detail: session.name(of: last.side))
-                }
-                // Gegenüber stehen auch oben Werkzeuge, auf kleinen iPhones schaute sie nur halb hervor.
-                if !showsFarTools { MoveStrip(game: session.game) }
-            }
-        }
+    /// Alle Züge in Kürzeln stehen erst in der Analyse, in der Partie half die Zeile niemandem weiter.
+    @ViewBuilder private var lastMoveInWords: some View {
+        // Am echten Brett steht er schon groß darüber.
+        if !model.isAtBoard, let last = session.game.lastMove { MoveLabel(MoveWording(last), detail: session.name(of: last.side)) }
     }
 
     /// In einem Satz, für die große Uhr und VoiceOver.
@@ -1118,31 +1110,4 @@ struct CapturedPieces: View {
 
     private func count(_ kind: PieceKind, _ side: Side) -> Int { placement.pieces.count { $0.piece == Piece(side, kind) } }
     private func material(_ side: Side) -> Int { Self.initial.reduce(0) { $0 + count($1.0, side) * $1.value } }
-}
-
-/// Einzeilige Zugfolge, der letzte Zug bleibt sichtbar.
-struct MoveStrip: View {
-    var game: ChessGame
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(Array(game.moves.enumerated()), id: \.offset) { index, move in
-                    if index == 0 || move.side == .white {
-                        Text(move.side == .white ? "\(move.number)." : "\(move.number)…").foregroundStyle(Color.inkMuted).padding(.leading, index == 0 ? 0 : 6)
-                    }
-                    Text(GermanNotation.display(move.san))
-                        .fontWeight(index == game.moves.count - 1 ? .semibold : .regular)
-                        .foregroundStyle(index == game.moves.count - 1 ? Color.ink : Color.inkMuted)
-                }
-            }
-            .font(.subheadline)
-            .monospacedDigit()
-        }
-        .scrollIndicators(.hidden)
-        .defaultScrollAnchor(.trailing)
-        .defaultScrollAnchor(.leading, for: .alignment)
-        // Der letzte Zug steht darüber in Worten, die Kürzel vorzulesen hilft niemandem.
-        .accessibilityHidden(true)
-    }
 }
