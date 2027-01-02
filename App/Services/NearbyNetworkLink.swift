@@ -14,7 +14,7 @@ final class NearbyNetworkLink: NearbyLink {
     /// Steht auch in `NSBonjourServices`, sonst verweigert iOS die Suche.
     private static let serviceType = "_chessnutgame._tcp"
     private static let retryDelay = Duration.seconds(1)
-    /// Danach beginnt das Suchen von vorn, das andere iPhone hat vielleicht inzwischen eine neue Adresse.
+    /// So lange hat ein Versuch Zeit. Ohne gemeinsames WLAN müssen sich die iPhones erst direkt verbinden, das dauert.
     private static let patience = Duration.seconds(10)
     /// Mehr hat keine Nachricht. Schützt davor, dass eine fehlerhafte Gegenstelle den Speicher füllt.
     private static let longestMessage = 1 << 20
@@ -24,6 +24,11 @@ final class NearbyNetworkLink: NearbyLink {
     private var isOpen = false
     private var listener: NWListener?
     private var browser: NWBrowser?
+    /// Das einladende iPhone, sobald es gefunden ist.
+    private var host: NWEndpoint?
+    /// Kennt die Netze, mit denen dieses iPhone verbunden ist. Der direkte Weg von Gerät zu Gerät zählt nicht dazu.
+    private var networks: NWPathMonitor?
+    private var avoidsNetworks = false
     /// Noch nicht aufgebaut. Beim einladenden iPhone kann das auch ein fremdes Gerät ohne Schlüssel sein.
     private var candidates: [NWConnection] = []
     private var connection: NWConnection?
@@ -72,15 +77,19 @@ final class NearbyNetworkLink: NearbyLink {
         retry?.cancel()
         listener?.cancel()
         browser?.cancel()
+        networks?.cancel()
         candidates.forEach { $0.cancel() }
-        (listener, browser, candidates) = (nil, nil, [])
+        (listener, browser, networks, host, candidates) = (nil, nil, nil, nil, [])
+        avoidsNetworks = false
     }
 
-    private func searchAgain(after delay: Duration = retryDelay) {
+    private func searchAgain(after delay: Duration = retryDelay) { later(delay) { $0.search() } }
+
+    private func later(_ delay: Duration, _ work: @escaping @MainActor (NearbyNetworkLink) -> Void) {
         retry?.cancel()
         retry = Task { [weak self] in
             try? await Task.sleep(for: delay)
-            if !Task.isCancelled { self?.search() }
+            if !Task.isCancelled, let self { work(self) }
         }
     }
 
@@ -92,10 +101,11 @@ final class NearbyNetworkLink: NearbyLink {
             MainActor.assumeIsolated {
                 guard let self, let listener, self.listener === listener else { return }
                 switch state {
-                case .waiting(let error): self.stumble(error)
+                case .ready: self.retry?.cancel()
+                case .waiting(let error): self.recover(from: error, after: Self.patience)
                 case .failed(let error):
                     Log.failure("Auf das zweite iPhone warten", error)
-                    self.stumble(error)
+                    self.recover(from: error)
                 default: break
                 }
             }
@@ -111,32 +121,53 @@ final class NearbyNetworkLink: NearbyLink {
         parameters.includePeerToPeer = true
         let browser = NWBrowser(for: .bonjour(type: Self.serviceType, domain: nil), using: parameters)
         self.browser = browser
+        let networks = NWPathMonitor()
+        self.networks = networks
+        networks.start(queue: .main)
         browser.stateUpdateHandler = { [weak self, weak browser] state in
             MainActor.assumeIsolated {
                 guard let self, let browser, self.browser === browser else { return }
                 switch state {
-                case .waiting(let error), .failed(let error): self.stumble(error)
+                case .ready: if self.host == nil { self.retry?.cancel() }
+                case .waiting(let error): self.recover(from: error, after: Self.patience)
+                case .failed(let error):
+                    Log.failure("Das zweite iPhone suchen", error)
+                    self.recover(from: error)
                 default: break
                 }
             }
         }
         browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
             MainActor.assumeIsolated {
-                guard let self, let browser, self.browser === browser, self.candidates.isEmpty else { return }
-                let host = results.first { if case .service(self.invitation.serviceName, _, _, _) = $0.endpoint { true } else { false } }
-                guard let host else { return }
-                browser.cancel()
-                self.browser = nil
-                self.begin(NWConnection(to: host.endpoint, using: self.parameters))
-                self.searchAgain(after: Self.patience)
+                guard let self, let browser, self.browser === browser else { return }
+                let wasKnown = self.host != nil
+                self.host = results.map(\.endpoint).first { if case .service(self.invitation.serviceName, _, _, _) = $0 { true } else { false } }
+                guard !wasKnown, self.host != nil, self.candidates.isEmpty else { return }
+                self.avoidsNetworks = false
+                self.connect()
             }
         }
         browser.start(queue: .main)
     }
 
-    /// Lehnt iOS den Zugriff ab, kann die Frage danach auch noch offen sein. Deshalb wird es weiter versucht.
-    private func stumble(_ error: NWError) {
-        if case .dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied)) = error { onEvent?(.denied) }
+    /// Öffentliche Netze, etwa im Zug, lassen ihre Geräte oft nicht zueinander, auch wenn sich diese sehen. Deshalb nimmt jeder zweite
+    /// Versuch nur den direkten Weg. Gesucht wird dabei weiter: Von vorn begonnen dauert es am direkten Weg am längsten.
+    private func connect() {
+        candidates.forEach { $0.cancel() }
+        candidates = []
+        guard let host, connection == nil else { return }
+        let parameters = parameters
+        if avoidsNetworks, let networks { parameters.prohibitedInterfaces = networks.currentPath.availableInterfaces }
+        avoidsNetworks.toggle()
+        begin(NWConnection(to: host, using: parameters))
+        later(Self.patience) { $0.connect() }
+    }
+
+    /// Beim Warten fehlt meist nur gerade ein Netz, und es geht von selbst weiter. Lehnt iOS den Zugriff ab, kann die Frage danach noch
+    /// offen sein. Das merkt nur ein neuer Versuch.
+    private func recover(from error: NWError, after delay: Duration = retryDelay) {
+        guard case .dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied)) = error else { return searchAgain(after: delay) }
+        onEvent?(.denied)
         searchAgain()
     }
 
@@ -170,7 +201,13 @@ final class NearbyNetworkLink: NearbyLink {
                 guard let self, let new else { return }
                 switch state {
                 case .ready: self.adopt(new)
-                case .waiting, .failed: self.lose(new)
+                case .failed: self.lose(new)
+                case .waiting(let error):
+                    // Oft ist nur der Weg noch nicht bereit, der direkte braucht einige Sekunden. Kommt dagegen eine Absage, lassen sich die
+                    // Geräte zueinander, und das andere ist gleich wieder so weit.
+                    guard error == .posix(.ECONNREFUSED) else { return }
+                    self.avoidsNetworks = false
+                    self.lose(new)
                 default: break
                 }
             }
@@ -193,7 +230,7 @@ final class NearbyNetworkLink: NearbyLink {
         if candidates.contains(where: { $0 === old }) {
             candidates.removeAll { $0 === old }
             // Das einladende iPhone wartet ohnehin weiter.
-            if !isHost, isOpen { searchAgain() }
+            if !isHost, isOpen { later(Self.retryDelay) { $0.connect() } }
         } else if connection === old {
             connection = nil
             onEvent?(.disconnected)

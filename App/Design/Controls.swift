@@ -105,6 +105,21 @@ private struct CompactSurface: ViewModifier {
     }
 }
 
+/// Ein Zeichen ohne Wort, wo die Kopfleiste von iOS fehlt: in der Partie im Querformat.
+struct RoundButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 16, weight: .semibold))
+            .frame(width: 36, height: 36)
+            .tinted(configuration.role, in: .circle)
+            // Sichtbar 36 pt, tippbar 44.
+            .padding(4)
+            .contentShape(Rectangle())
+            .pressable(configuration.isPressed)
+    }
+}
+
 /// Reiner Textknopf für Nebensachen wie „Schließen“.
 struct QuietButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
@@ -174,6 +189,7 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 }
 extension ButtonStyle where Self == SecondaryButtonStyle { static var secondary: SecondaryButtonStyle { .init() } }
 extension ButtonStyle where Self == CompactButtonStyle { static var compact: CompactButtonStyle { .init() } }
+extension ButtonStyle where Self == RoundButtonStyle { static var round: RoundButtonStyle { .init() } }
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { .init() } }
 
 extension View {
@@ -428,6 +444,42 @@ struct WindowMessage: View {
             Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             if let text { Text(text).foregroundStyle(Color.inkMuted) }
         }
+    }
+}
+
+struct WindowTip {
+    var symbol: String
+    var title: String?
+    var text: String
+}
+
+/// Mehrere Dinge, die in einem Fenster zu prüfen oder zu tun sind, jedes mit seinem Zeichen.
+struct WindowTips: View {
+    var tips: [WindowTip]
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric private var iconWidth: CGFloat = 28
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(tips, id: \.text) { tip in
+                // Bei sehr großer Schrift gehört die ganze Breite den Wörtern.
+                let isLarge = typeSize.isAccessibilitySize
+                let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                layout {
+                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(width: isLarge ? nil : iconWidth)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let title = tip.title { Text(title).fontWeight(.semibold) }
+                        Text(tip.text).foregroundStyle(tip.title == nil ? Color.ink : .inkMuted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .panel()
     }
 }
 

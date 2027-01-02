@@ -14,6 +14,8 @@ struct NearbyPairingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
+    private var waitingTime: Duration? { pairing.play.flatMap { $0.problem != nil ? nil : $0.isHost ? .usualPairing : .usualConnecting } }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -30,6 +32,7 @@ struct NearbyPairingView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .screen()
+            .offersConnectionHelp(after: waitingTime)
             .navigationTitle(pairing.play?.isHost == true ? "Einladen" : "Beitreten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
@@ -102,7 +105,7 @@ struct CodeImage: View {
 
 private struct JoiningMessage: View {
     let play: NearbyPlay
-    /// Meist dauert es eine Sekunde. Wer länger wartet, bekommt gesagt, woran es liegen kann.
+    /// Meist dauert es eine Sekunde. Wer länger wartet, soll das wissen und Hilfe finden.
     @State private var isSlow = false
 
     var body: some View {
@@ -117,15 +120,97 @@ private struct JoiningMessage: View {
                     .clipShape(.rect(cornerRadius: 22))
                     .overlay { DevicePairPicture(symbol: "wifi", isSearching: true) }
                 WindowMessage("Geräte werden verbunden", isSlow
-                    ? "Das dauert länger als sonst. Zeigt das andere Gerät den Code noch, und ist WLAN auf beiden eingeschaltet?"
+                    ? "Das dauert länger als sonst. Lasst die App auf beiden Geräten offen, die Suche läuft noch."
                     : "Sie verbinden sich über WLAN, ganz ohne Internet. Lasst die App auf beiden Geräten offen.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             .task {
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: .usualConnecting)
                 if !Task.isCancelled { isSlow = true }
             }
         }
+    }
+}
+
+extension View {
+    /// Bietet unten Hilfe an, wenn sich die Geräte nach dieser Zeit noch nicht gefunden haben. `nil`: Gerade sucht niemand.
+    func offersConnectionHelp(after delay: Duration?) -> some View { modifier(ConnectionHelpOffer(delay: delay)) }
+}
+
+private struct ConnectionHelpOffer: ViewModifier {
+    var delay: Duration?
+
+    /// Nach welcher Wartezeit die Hilfe kam. Beginnt danach etwas anderes, gilt sie nicht mehr.
+    @State private var offered: Duration?
+    @State private var isShown = false
+
+    private var isOffered: Bool { delay != nil && offered == delay }
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                if isOffered {
+                    Button("Hilfe beim Verbinden") { isShown = true }
+                        .buttonStyle(.secondary)
+                        .frame(maxWidth: 560)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .bottomBar()
+                        .transition(.opacity)
+                }
+            }
+            .animation(.fade, value: isOffered)
+            .task(id: delay) {
+                guard let delay, !isOffered else { return }
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                offered = delay
+                AccessibilityNotification.Announcement("Hilfe beim Verbinden ist jetzt da.").post()
+                #if DEBUG
+                if Demo.showsConnectionHelp { isShown = true }
+                #endif
+            }
+            .onChange(of: delay) { isShown = false }
+            .navigationDestination(isPresented: $isShown) { ConnectionHelpView() }
+    }
+}
+
+extension Duration {
+    /// Der Code ist gescannt, meist dauert es jetzt eine Sekunde.
+    static let usualConnecting = Duration.seconds(8)
+    /// Hier ist Zeit, den Code erst einmal zu scannen oder die App am anderen Gerät zu öffnen.
+    static let usualPairing = Duration.seconds(20)
+}
+
+/// Warum sich zwei Geräte nicht finden, das Wahrscheinlichste zuerst. Haben sie sich gefunden, schließt sich das ganze Fenster.
+private struct ConnectionHelpView: View {
+    /// Der Zugriff steht zuletzt, denn der Knopf darunter führt genau dorthin.
+    private static let tips = [
+        WindowTip(symbol: "tram.fill", title: "Netz im Zug, Hotel oder Café trennen", text: "Dort lässt das WLAN Geräte oft nicht zueinander. Tippt im Kontrollzentrum auf das WLAN-Zeichen: Das trennt nur das Netz und reicht schon."),
+        WindowTip(symbol: "wifi", title: "WLAN nicht ganz ausschalten", text: "In den Einstellungen muss es an sein, auch im Flugmodus. Ein Netz braucht ihr nicht."),
+        WindowTip(symbol: "lock.shield", title: "VPN ausschalten", text: "Manche VPN-Apps sperren Geräte in der Nähe aus."),
+        WindowTip(symbol: "personalhotspot", title: "Eigenes Netz öffnen", text: "Schaltet an einem iPhone den persönlichen Hotspot ein und verbindet das andere Gerät damit."),
+        WindowTip(symbol: "gearshape", title: "Zugriff erlauben", text: "„Lokales Netzwerk“ muss für diese App an sein."),
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                WindowMessage("Prüft das auf beiden Geräten", "Habt ihr die App dafür verlassen, geht die Suche danach von selbst weiter.")
+                VStack(spacing: 12) {
+                    WindowTips(tips: Self.tips)
+                    SettingsButton()
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .screen()
+        .navigationTitle("Hilfe beim Verbinden")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -261,7 +346,7 @@ struct RemoteQuestion<Buttons: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .panel()
-        // Die Zugfolge macht ihr Platz oder kommt danach an ihre Stelle.
+        // Der letzte Zug macht ihr Platz oder kommt danach an ihre Stelle.
         .transition(.rearranged)
     }
 }

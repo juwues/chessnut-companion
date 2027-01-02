@@ -87,6 +87,60 @@ final class TwoPlayerTests: UITestCase {
         shoot("59-auswertung-details")
     }
 
+    /// Nebeneinander dreht sich das Brett zu dem, der zieht, gegenüber liegt es still, und jeder hat eigene Werkzeuge. Wird auch gefilmt.
+    func testBoardFollowsSeating() throws {
+        let app = launch("-partie", "e2e4,e7e5", "-sitzweise", "nebeneinander", "-zeige", "partie")
+        let corner = app.descendants(matching: .any)["feld-a1"], far = app.descendants(matching: .any)["feld-h8"]
+        func waitForSide(_ side: String) {
+            let turned = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { (corner.frame.midY > far.frame.midY) == (side == "Weiß") } }, evaluatedWith: nil)
+            wait(for: [turned], timeout: 15)
+            sleep(2)
+        }
+        func choose(_ items: String...) {
+            button(app, "Mehr").tap()
+            for item in items {
+                XCTAssertTrue(button(app, item).waitForExistence(timeout: 5), item)
+                button(app, item).tap()
+            }
+        }
+        XCTAssertTrue(corner.waitForExistence(timeout: 20))
+        waitForSide("Weiß")
+        play(app, "g1", "f3", "weißer Springer")
+        waitForSide("Schwarz")
+        shoot("62-nebeneinander-schwarz")
+        play(app, "b8", "c6", "schwarzer Springer")
+        waitForSide("Weiß")
+        button(app, "Zurücknehmen").tap()
+        waitForSide("Schwarz")
+
+        choose("Ihr sitzt", "Brett dreht sich mit")
+        sleep(1)
+        shoot("63-nebeneinander-liegt-still")
+        play(app, "b8", "c6", "schwarzer Springer")
+        sleep(3)
+        XCTAssertLessThan(corner.frame.midY, far.frame.midY, "Das Brett bleibt liegen")
+        choose("Ihr sitzt", "Brett dreht sich mit")
+        waitForSide("Weiß")
+
+        choose("Ihr sitzt", "Gegenüber")
+        sleep(2)
+        shoot("64-gegenueber")
+        let undo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zurücknehmen'"))
+        XCTAssertEqual(undo.count, 2, "Jeder hat eigene Werkzeuge")
+        play(app, "f1", "b5", "weißer Läufer")
+        sleep(3)
+        XCTAssertGreaterThan(corner.frame.midY, far.frame.midY, "Gegenüber liegt das Brett still")
+        play(app, "d7", "d6", "schwarzer Bauer")
+        play(app, "a2", "a3", "weißer Bauer")
+        // Der Springer ist jetzt gefesselt. Der Grund steht über dem Brett, bei Schwarz.
+        tapSquare(app, "c6")
+        let reason = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'dein König im Schach'")).firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        XCTAssertLessThan(reason.frame.midY, far.frame.maxY)
+        sleep(1)
+        shoot("65-gegenueber-geht-nicht")
+    }
+
     /// Das Fazit gilt beiden, im Gespräch sagt Jess „du“. Deshalb fragt erst der Knopf, mit wem.
     func testJessAsksWhomToTalkTo() throws {
         let app = launch("-verlauf", "-zu-zweit", "-zeige", "partiedetails")

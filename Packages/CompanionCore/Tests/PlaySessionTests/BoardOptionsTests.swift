@@ -83,9 +83,11 @@ import Testing
         hub.attach(ChessGame(), playerSide: .white) { _ in }
         #expect(!hub.isSettingUp, "Für die Grundstellung hält die Partie nicht an")
         await eventually("Ton zur Abweichung") { board.tones == [.attention] }
+        let shown = board.ledPatterns.count
         board.lift(Square("d6")!)
         await eventually("Ton zur zweiten Dame") { board.tones == [.attention, .attention] }
-        await eventually("dunkel") { board.leds == .off && hub.litSquares.isEmpty }
+        // Dunkel bleibt es nur kurz, auf einem langsamen Rechner ist das schon wieder vorbei. Darum zählt, was das Brett bekommen hat.
+        await eventually("dunkel") { board.ledPatterns.dropFirst(shown).contains(.off) }
         board.lift(Square("f3")!)
         let lit = LEDPattern([Square("g1")!])
         await eventually("blinkt") { board.ledPatterns.suffix(4) == [lit, .off, lit, .off] || board.ledPatterns.suffix(4) == [.off, lit, .off, lit] }
