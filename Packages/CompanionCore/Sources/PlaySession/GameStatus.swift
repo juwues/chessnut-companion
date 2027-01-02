@@ -35,6 +35,8 @@ extension GameSession {
         case .aborted: "Partie abgebrochen"
         case .coachInterrupts: talk?.isOpen == true ? "Gegner wartet auf dich" : "Gegner wartet kurz"
         case .opponentFailed: "Gegner antwortet nicht"
+        // Erst der Zug, der es entschieden hat, dann wer gewinnt.
+        case .over(.win(_, .checkmate)) where !showsResult: "Schachmatt"
         case .over(let outcome) where isTwoPlayer: outcome.winner.map { "\(name(of: $0)) gewinnt" } ?? "Remis"
         case .over(let outcome): outcome.title(for: playerSide)
         }
@@ -44,6 +46,7 @@ extension GameSession {
     public var statusDetail: String? {
         if let lookedBackMove { return "Dein Zug war: \(MoveWording(lookedBackMove).text)" }
         switch phase {
+        case .over(.win(_, .checkmate)) where !showsResult: return game.lastMove.map { MoveWording($0).text }
         case .over: return record.resultText
         case .aborted: return "Ihr habt noch nicht beide gezogen, deshalb zählt sie nicht."
         case _ where board?.isShowingAdvice == true: return "Der gezeigte Zug leuchtet auf deinem Brett."

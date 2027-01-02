@@ -53,4 +53,15 @@ struct TableGeometryTests {
         let touch = above(front, 0.6, .white)
         #expect(TableGeometry.square(at: touch, bottom: .white, placement: placement, pieces: [front, Square("d3")!]) == front)
     }
+
+    /// Der geschlagene König braucht Platz zum Liegen.
+    @Test func theKingFallsWhereThereIsRoom() throws {
+        func fallsRight(_ fen: String, bottom: Side = .white) throws -> Bool {
+            TableGeometry.fallsRight(Square("e8")!, bottom: bottom, placement: try #require(Placement(fen: fen)))
+        }
+        #expect(try fallsRight("3rk3/8/8/8/8/8/8/4K3 b - - 0 1"))
+        #expect(try !fallsRight("4kr2/8/8/8/8/8/8/4K3 b - - 0 1"))
+        #expect(try fallsRight("4kr2/8/8/8/8/8/8/4K3 b - - 0 1", bottom: .black), "Von der anderen Seite gesehen liegt der Turm links")
+        #expect(try fallsRight("4k3/8/8/8/8/8/8/4K3 b - - 0 1"))
+    }
 }
