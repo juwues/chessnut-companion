@@ -84,8 +84,7 @@ final class AppSettings: Observable {
     /// Zu zweit am selben Brett: der Name deines Mitspielers und deine Farbe.
     @Setting("two.partnerName") var partnerName = ""
     @Setting("two.side") var sideForTwo = Side.white
-    /// Zu zweit an zwei iPhones, und die Farbe dessen, der dazu einlädt.
-    @Setting("two.phones") var usesTwoPhones = false
+    /// An zwei iPhones die Farbe dessen, der einlädt.
     @Setting("two.invitingSide") var invitingSide = SideChoice.random
     /// Wer dort Coach und Tipps verwenden darf. Anfangs niemand, denn der andere sieht sie nicht.
     @Setting("two.phones.help") var helpAtTwoPhones = CoachAudience.nobody

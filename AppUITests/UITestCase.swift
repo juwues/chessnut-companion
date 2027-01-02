@@ -116,11 +116,20 @@ class UITestCase: XCTestCase {
         app.alerts.buttons[answer].tap()
     }
 
+    /// Über die Auswahl „Wo spielt ihr?“ zur Vorbereitung.
+    func openTwoPlayer(_ app: XCUIApplication, _ way: String = "An diesem Gerät") {
+        let start = button(app, "Zu zweit")
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        reveal(start, in: app, velocity: .slow)
+        start.tap()
+        let row = button(app, way)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        reveal(row, in: app, velocity: .slow)
+        row.tap()
+    }
+
     func openOnline(_ app: XCUIApplication) {
-        let online = app.buttons["Online"]
-        XCTAssertTrue(online.waitForExistence(timeout: 20))
-        for _ in 0..<3 where online.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
-        online.tap()
+        openTwoPlayer(app, "Online")
         XCTAssertTrue(app.navigationBars["Online"].waitForExistence(timeout: 5))
     }
 
