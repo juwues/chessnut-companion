@@ -74,7 +74,13 @@ jobs:
           path: Packages/CompanionCore/.build
           key: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-${{ github.sha }}
           restore-keys: core-${{ hashFiles('Packages/CompanionCore/Package.swift') }}-
-      - run: swift test --package-path Packages/CompanionCore
+      # Alle Tests zugleich bremsen sich so aus, dass Fristen am Brett verstreichen. Zusammen sind es weiterhin alle.
+      - run: swift test --package-path Packages/CompanionCore --skip PlaySessionTests
+      - run: swift test --package-path Packages/CompanionCore --filter PlaySessionTests --skip BoardOptionsTests
+        if: ${{ !cancelled() }}
+      # Prüft Blinken und Selbsttest in echter Zeit. Hängt der Rechner, lässt das Brett überholte Lichter mit Absicht aus.
+      - run: swift test --package-path Packages/CompanionCore --filter BoardOptionsTests
+        if: ${{ !cancelled() }}
 
   engines:
     name: Engines (macOS)
