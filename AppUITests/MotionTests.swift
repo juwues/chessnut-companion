@@ -244,7 +244,7 @@ final class MotionTests: UITestCase {
         sleep(3)
         app.swipeUp(velocity: .slow)
         sleep(2)
-        button(app, "Jetzt spielen").tap()
+        button(app, "Fertig").tap()
         sleep(3)
     }
 }

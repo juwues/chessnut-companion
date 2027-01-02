@@ -202,9 +202,9 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(app.staticTexts["Für dein erstes Spiel"].waitForExistence(timeout: 5))
         // „Fertig“ nimmt erst nach einem Moment Tipps an.
         sleep(2)
-        app.buttons["Fertig"].firstMatch.tap()
+        app.buttons["Fertig"].tap()
         // Solange das Fenster ausblendet, fängt es Berührungen noch ab.
-        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Fertig"].waitForNonExistence(timeout: 5))
     }
 
     /// Jess oben auf der Seite „Coach Jess“. Die Figur ist Zierde und deshalb nur über ihren Platz links neben der Begrüßung zu treffen.

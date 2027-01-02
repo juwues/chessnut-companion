@@ -3,7 +3,7 @@ import XCTest
 /// Einführung beim ersten Start.
 @MainActor
 final class IntroTests: UITestCase {
-    /// Erster Start: durch die Einführung direkt in die erste Partie, mit dem, was eingestellt ist.
+    /// Erster Start: durch die Einführung zur Startseite. Was dort eingestellt ist, gilt für die erste Partie.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
         let titles = ["Spiele, wo du magst", "Gegner, die zu dir passen", "Jess, dein Smart Coach", "Zu zweit spielen"]
@@ -47,14 +47,9 @@ final class IntroTests: UITestCase {
         XCTAssertFalse(app.buttons["Intro überspringen"].exists)
         // Ihr Inhalt dahinter muss ausgeblendet sein.
         XCTAssertFalse(app.buttons["Bluetooth-Schachbrett verbinden"].exists)
-        button(app, "Jetzt spielen").tap()
-        // Die Partie läuft, ohne Umweg über „Neue Partie“.
-        waitForStatus(app, "Dein Zug")
-        XCTAssertFalse(app.staticTexts["Für dein erstes Spiel"].exists)
-        XCTAssertFalse(app.buttons["Jetzt spielen"].exists)
-        sleep(1)
-        shoot("35-einfuehrung-erste-partie")
-        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Fertig'")).count, 1)
+        button(app, "Fertig").tap()
+        XCTAssertTrue(app.staticTexts["Für dein erstes Spiel"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
         connectBoard(app)
         button(app, "Neue Partie").tap()
@@ -133,15 +128,11 @@ final class IntroTests: UITestCase {
             sleep(1)
             shoot(index == 6 ? "31-hell-gross-einrichten" : "30-hell-gross-einfuehrung-\(index)")
         }
-        // „Fertig“ schließt nur, auch ohne zu spielen. Es steht oben und bei so großer Schrift noch einmal am Ende der Seite.
         for _ in 0..<5 { app.swipeUp() }
         sleep(1)
         shoot("31-hell-gross-einrichten-unten")
-        let done = app.buttons.matching(NSPredicate(format: "label == 'Fertig'")).allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }
-        XCTAssertEqual(done.count, 2)
-        done.last?.tap()
+        button(app, "Fertig").tap()
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Jetzt spielen"].exists)
     }
 
     /// Hell bei normaler Schrift. Herunterziehen schließt das Fenster nicht, nur der Knopf.
@@ -156,10 +147,10 @@ final class IntroTests: UITestCase {
         sleep(1)
         shoot("31-hell-einrichten")
         let title = app.staticTexts["Für dein erstes Spiel"]
-        title.press(forDuration: 0.1, thenDragTo: button(app, "Jetzt spielen"))
+        title.press(forDuration: 0.1, thenDragTo: button(app, "Fertig"))
         sleep(1)
         XCTAssertTrue(title.exists)
-        app.buttons["Fertig"].firstMatch.tap()
+        button(app, "Fertig").tap()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
         XCTAssertFalse(title.exists)
     }
