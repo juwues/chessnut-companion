@@ -411,7 +411,7 @@ def round_body(p, points, soft=0.012):
 
 
 PAWN = [(0, 0), (0.17, 0), (0.17, 0.07), (0.125, 0.12), (0.06, 0.3), (0.055, 0.36), (0.105, 0.385), (0.105, 0.41), (0, 0.41)]
-PAWN_PLACE, PAWN_HEAD = (0.2, 0.735, -0.99), 0.51  # Höhe des Kopfs
+PAWN_PLACE, PAWN_HEAD = (0.03, 0.61, -0.985), 0.51  # Höhe des Kopfs
 GLASS_PLACE, GLASS_HEIGHT = (0.68, 0.68, -1.0), 0.5
 
 
@@ -677,7 +677,7 @@ class Studio:
 
     def add_shades(self, near, offset, tilt):
         """Sonnenbrille: zwei Gläser an den Seiten des Kopfs, vorn über die Nase verbunden."""
-        matrix = near @ self.flying((0, 0.1, 0.15), offset, tilt)
+        matrix = near @ self.flying((0, 0.115, 0.125), offset, tilt)
         def frame(p):
             x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
             ring = np.abs(np.maximum(x - 0.295 + 0.15 * np.maximum(y - 0.08, 0), y - 0.395)) - 0.016  # Folgt dem schmaler werdenden Gesicht.
