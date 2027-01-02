@@ -15,9 +15,13 @@ start-erster-besuch | -einfuehrung
 start-erster-besuch-jess | -einfuehrung -seite coach
 start-neuerungen | -neuerungen
 start-brett | -boardMoves e2e4
+start-weiterspielen | -partie e2e4,e7e5,g1f3,d7d6
 start-gross | -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 neue-partie | -zeige neue-partie
+auswahl | -zeige auswahl
+auswahl-gross | -zeige auswahl -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 zu-zweit | -zeige zu-zweit
+zwei-geraete | -zeige zwei-geraete
 online | -zeige online -online
 partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -zeige partie
 partie-brett | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -brettstellung rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R

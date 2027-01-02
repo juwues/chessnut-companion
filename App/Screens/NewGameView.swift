@@ -5,7 +5,7 @@ import SwiftUI
 
 // Je Art der Partie ein Bildschirm: eine große Frage, darunter eine Liste mit allem, was meist so bleiben kann.
 
-/// Gerüst aller drei Bildschirme, unten die Hauptaktion.
+/// Gerüst dieser Bildschirme, unten die Hauptaktion.
 struct NewGameScreen<Content: View, Bar: View>: View {
     var title: String
     @ViewBuilder var content: Content
@@ -175,6 +175,64 @@ private struct OpponentPiece: View {
 
 // MARK: - Zu zweit
 
+/// Wo der andere sitzt. Jeder Weg hat danach seinen eigenen Bildschirm, hier ist Platz, ihn zu erklären.
+struct PlayTogetherView: View {
+    var body: some View {
+        ScrollView {
+            NewGameQuestion(text: "Wo spielt ihr?") {
+                VStack(spacing: 12) {
+                    // Dieselben Zeichen wie in der Einführung.
+                    WayRow("An diesem Gerät", "Ihr teilt euch den Bildschirm oder das Schachbrett.", .twoPlayer) { FieldMark(Image(systemName: "iphone")) }
+                    WayRow("Jeder am eigenen Gerät", "Ihr seid im selben Raum und verbindet euch per QR-Code.", .twoDevices) { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
+                    WayRow("Online", "Gegen Freunde oder Unbekannte, mit kostenlosem Konto bei Lichess.", .online) { FieldMark(Image(systemName: GameKind.online.symbol)) }
+                }
+            }
+            .padding(16)
+        }
+        .screen()
+        .navigationTitle("Zu zweit")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Führt zu einer Art der Partie, mit einem Satz dazu.
+private struct WayRow<Mark: View>: View {
+    var title: String
+    var detail: String
+    var kind: GameKind
+    var mark: Mark
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(_ title: String, _ detail: String, _ kind: GameKind, @ViewBuilder mark: () -> Mark) {
+        (self.title, self.detail, self.kind, self.mark) = (title, detail, kind, mark())
+    }
+
+    var body: some View {
+        Button { model.path.append(.newGame(kind)) } label: {
+            HStack(spacing: 12) {
+                // Bei sehr großer Schrift zählt die Breite für die Wörter.
+                if !typeSize.isAccessibilitySize { mark }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    // Wie in `RowLabel`: Lange Wörter trennt iOS erst bei sehr großer Schrift.
+                    Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                        .typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: !typeSize.isAccessibilitySize)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).accessibilityHidden(true)
+            }
+            .padding(16)
+            .outlined()
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+/// Beide vor einem Bildschirm oder Brett.
 struct TwoPlayerGameView: View {
     @Environment(AppModel.self) private var model
     @State private var offersPosition = false
@@ -182,59 +240,25 @@ struct TwoPlayerGameView: View {
 
     var body: some View {
         @Bindable var settings = model.settings
-        NewGameScreen(title: "Zu zweit") {
-            // Zwei Startknöpfe nehmen den Platz des Bildes, damit die Liste darüber ohne Rollen zu sehen bleibt.
-            DeviceChoice(usesTwoPhones: $settings.usesTwoPhones, showsPicture: !offersPosition)
-            if settings.usesTwoPhones { twoPhones } else { onePhone }
-        } bar: {
-            if settings.usesTwoPhones {
-                MainBar(piece: Piece(.white, .knight), title: "Einladen", subtitle: "Zeigt deinen QR-Code", symbol: "qrcode") { model.inviteNearby() }
-                Button("Code scannen") { model.scanNearby() }.buttonStyle(.secondary)
-            } else {
-                StartBar(piece: Piece(.white, .knight), hint: "\(names?[.white] ?? "Weiß") beginnt", offersPosition: $offersPosition) { play() } useBoardPosition: { isAskingForPosition = true }
-            }
-        }
-        // `StartBar` fehlt, wenn jeder sein Gerät hat. Beim Wechsel der Kachel soll deren Höhe trotzdem gleich bleiben.
-        .onAppear { offersPosition = model.offersBoardPosition }
-        .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
-    }
-
-    @ViewBuilder private var onePhone: some View {
-        @Bindable var settings = model.settings
-        NewGameQuestion(text: "Wer spielt?") { players }
-        OptionList {
-            BoardRow()
-            TimeControlRow(selection: $settings.timeControl)
-            ChoiceRow(title: "Live-Coach", detail: Explanation.liveCoach, options: CoachAudience.allCases, selection: $settings.coachForTwo,
-                      menuNote: "Meldungen sind für euch beide zu sehen") {
-                $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? $0.title }
-            }
-            HelpLimitRow()
-        }
-    }
-
-    /// Jeder hat sein eigenes iPhone vor sich, einer lädt ein, der andere scannt.
-    @ViewBuilder private var twoPhones: some View {
-        @Bindable var settings = model.settings
-        NewGameQuestion(text: "Wie heißt du?") {
-            NameField(prompt: "Dein Name", text: $settings.ownName, contentType: .givenName)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
-                .outlined()
-        }
-        VStack(alignment: .leading, spacing: 8) {
+        NewGameScreen(title: "An diesem Gerät") {
+            NewGameQuestion(text: "Wer spielt?") { players }
             OptionList {
                 BoardRow()
-                ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide) { $0.title }
-                ChoiceRow(title: "Hilfe von Jess", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
-                if settings.helpAtTwoPhones != .nobody { HelpLimitRow() }
+                // Am echten Brett bleibt auf dem Bildschirm nichts zu drehen.
+                if !model.isAtBoard {
+                    ChoiceRow(title: "Ihr sitzt", options: Seating.allCases, selection: $settings.seating) { $0.title } menuTitle: { $0.explained(turnsBoard: settings.turnsBoard) }
+                }
+                TimeControlRow(selection: $settings.timeControl)
+                ChoiceRow(title: "Live-Coach", detail: Explanation.liveCoach, options: CoachAudience.allCases, selection: $settings.coachForTwo,
+                          menuNote: "Meldungen sind für euch beide zu sehen") {
+                    $0.title(ownSide: settings.sideForTwo) { names?[$0] ?? $0.title }
+                }
+                HelpLimitRow()
             }
-            Text("Wer einlädt, entscheidet über Farbe und Hilfe.")
-                .font(.footnote)
-                .foregroundStyle(Color.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
+        } bar: {
+            StartBar(piece: Piece(.white, .knight), hint: "\(names?[.white] ?? "Weiß") beginnt", offersPosition: $offersPosition) { play() } useBoardPosition: { isAskingForPosition = true }
         }
+        .sheet(isPresented: $isAskingForPosition) { BoardPositionSheet(name: { names?[$0] ?? $0.title }) { play(from: $0) } }
     }
 
     private func play(from position: ChessGame? = nil) {
@@ -284,6 +308,39 @@ struct TwoPlayerGameView: View {
     }
 }
 
+/// Jeder hat sein eigenes Gerät vor sich, einer lädt ein, der andere scannt.
+struct TwoDevicesGameView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        NewGameScreen(title: "Jeder am eigenen Gerät") {
+            NewGameQuestion(text: "Wie heißt du?") {
+                NameField(prompt: "Dein Name", text: $settings.ownName, contentType: .givenName)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+                    .outlined()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                OptionList {
+                    BoardRow()
+                    ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide) { $0.title }
+                    ChoiceRow(title: "Hilfe von Jess", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
+                    if settings.helpAtTwoPhones != .nobody { HelpLimitRow() }
+                }
+                Text("Wer einlädt, entscheidet über Farbe und Hilfe.")
+                    .font(.footnote)
+                    .foregroundStyle(Color.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+            }
+        } bar: {
+            MainBar(piece: Piece(.white, .knight), title: "Einladen", subtitle: "Zeigt deinen QR-Code", symbol: "qrcode") { model.inviteNearby() }
+            Button("Code scannen") { model.scanNearby() }.buttonStyle(.secondary)
+        }
+    }
+}
+
 /// Zu zweit, damit der Coach nicht für einen mitspielt.
 private struct HelpLimitRow: View {
     @Environment(AppModel.self) private var model
@@ -292,45 +349,6 @@ private struct HelpLimitRow: View {
         @Bindable var settings = model.settings
         ChoiceRow(title: "Hilfe pro Person", options: HelpText.limits, selection: $settings.helpLimit, menuNote: "Tipps und Meldungen getrennt",
                   valueTitle: HelpText.limit)
-    }
-}
-
-/// Sitzen beide vor einem Bildschirm oder jeder vor seinem? Im Bild ist jeder Rahmen ein Gerät.
-private struct DeviceChoice: View {
-    @Binding var usesTwoPhones: Bool
-    var showsPicture: Bool
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.isRoomy) private var isRoomy
-
-    private var width: CGFloat { isRoomy ? 48 : 34 }
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            tile("Zusammen an diesem Gerät", usesTwo: false) { DevicePicture(kings: [.black, .white], width: width) }
-            tile("Jeder am eigenen Gerät", usesTwo: true) {
-                DevicePicture(kings: [.white], width: width)
-                Image(systemName: "wifi").font(.system(size: width * 0.5, weight: .semibold)).foregroundStyle(Color.connection)
-                DevicePicture(kings: [.black], width: width)
-            }
-        }
-        // Beide gleich hoch, auch wenn ein Text eine Zeile mehr braucht.
-        .fixedSize(horizontal: false, vertical: true)
-        .sensoryFeedback(.selection, trigger: usesTwoPhones)
-    }
-
-    private func tile(_ title: String, usesTwo: Bool, @ViewBuilder picture: () -> some View) -> some View {
-        ChoiceTile(isSelected: usesTwoPhones == usesTwo) { usesTwoPhones = usesTwo } content: {
-            VStack(spacing: 8) {
-                // Bei sehr großer Schrift braucht der Text den Platz.
-                if showsPicture, !typeSize.isAccessibilitySize { HStack(spacing: 8) { picture() }.accessibilityHidden(true) }
-                Text(title).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
-            }
-            .padding(12)
-            // Die Bilder stehen auf einer Höhe, auch wenn nur ein Text umbricht.
-            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: showsPicture ? .top : .center)
-        }
     }
 }
 

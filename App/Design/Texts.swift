@@ -286,7 +286,7 @@ extension GameRecord {
     /// So heißt die Partie in Listen. Woher sie kommt, zeigt `GameMark`.
     var title: String { remoteName ?? opponent?.title ?? (names == nil ? "Zu zweit" : "\(name(of: .white)) gegen \(name(of: .black))") }
 
-    var kind: GameKind { online != nil ? .online : opponent != nil ? .computer : .twoPlayer }
+    var kind: GameKind { online != nil ? .online : opponent != nil ? .computer : nearby != nil ? .twoDevices : .twoPlayer }
 
     /// `GameMark` in Worten, für VoiceOver. `nil`, wo es schon der Titel sagt.
     var spokenMark: String? {
@@ -294,7 +294,7 @@ extension GameRecord {
         return switch kind {
         case .computer: "Computer"
         case .online: "online"
-        case .twoPlayer: names == nil && remoteName == nil ? nil : "zu zweit"
+        case .twoPlayer, .twoDevices: names == nil && remoteName == nil ? nil : "zu zweit"
         }
     }
 

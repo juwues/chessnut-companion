@@ -87,8 +87,7 @@ final class AppSettings: Observable {
     /// Wie ihr vor dem Bildschirm sitzt, und ob sich das Brett nebeneinander zu dem dreht, der zieht.
     @Setting("two.seating") var seating = Seating.beside
     @Setting("two.turnsBoard") var turnsBoard = true
-    /// Zu zweit an zwei iPhones, und die Farbe dessen, der dazu einlädt.
-    @Setting("two.phones") var usesTwoPhones = false
+    /// An zwei iPhones die Farbe dessen, der einlädt.
     @Setting("two.invitingSide") var invitingSide = SideChoice.random
     /// Wer dort Coach und Tipps verwenden darf. Anfangs niemand, denn der andere sieht sie nicht.
     @Setting("two.phones.help") var helpAtTwoPhones = CoachAudience.nobody

@@ -7,7 +7,7 @@ final class TwoPlayerTests: UITestCase {
     func testTwoPlayersAndHandover() throws {
         let app = launch()
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
-        button(app, "Zu zweit").tap()
+        openTwoPlayer(app)
         XCTAssertTrue(app.buttons["Live-Coach, Aus"].waitForExistence(timeout: 5))
         let limit = app.buttons["Hilfe pro Person, Unbegrenzt"]
         XCTAssertLessThanOrEqual(limit.frame.maxY, button(app, "Partie starten").frame.minY - 16, "Alles soll ohne Rollen zu sehen sein")
@@ -145,10 +145,7 @@ final class TwoPlayerTests: UITestCase {
     /// Zu zweit meldet sich der Live-Coach nur auf Wunsch, auch nur für eine Seite, und hält niemanden auf. Hell und mit großer Schrift.
     func testLiveCoachForTwo() throws {
         let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
-        let start = button(app, "Zu zweit")
-        XCTAssertTrue(start.waitForExistence(timeout: 20))
-        for _ in 0..<3 where start.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
-        start.tap()
+        openTwoPlayer(app)
         XCTAssertTrue(app.staticTexts["Wer spielt?"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("60-hell-zu-zweit")
@@ -207,7 +204,7 @@ final class TwoPlayerTests: UITestCase {
     func testTwoPlayersOnBoard() throws {
         let app = launch("-boardMoves", "e2e4,e7e5,g1f3")
         XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
-        button(app, "Zu zweit").tap()
+        openTwoPlayer(app)
         button(app, "Partie starten").tap()
         waitForPiece(app, "f3", "weißer Springer", timeout: 20)
         waitForStatus(app, "Schwarz ist am Zug", timeout: 5)
@@ -219,8 +216,7 @@ final class TwoPlayerTests: UITestCase {
     /// Mit Namen heißen die Seiten überall danach, auch in der Liste. Tauschen dreht die Farben.
     func testNamesForTwo() throws {
         let app = launch("-hell")
-        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
-        app.buttons["Zu zweit"].tap()
+        openTwoPlayer(app)
         let own = app.textFields["Dein Name, Weiß"]
         XCTAssertTrue(own.waitForExistence(timeout: 5))
         own.tap()

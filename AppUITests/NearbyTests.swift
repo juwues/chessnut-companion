@@ -157,7 +157,7 @@ final class NearbyTests: UITestCase {
     /// Mit dem Code beitreten. Der andere ist eine Weile weg, der eigene Zug kommt danach an.
     func testJoinAndReconnect() throws {
         let app = launch("-mitspieler", "-abbruch")
-        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
+        XCTAssertTrue(button(app, "Zu zweit").waitForExistence(timeout: 20))
         app.open(try XCTUnwrap(URL(string: "io.github.juwues.chessnutcompanion://partie?v=1&i=11111111-2222-4333-8444-555555555555&k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&f=white")))
         XCTAssertTrue(app.staticTexts["Geräte werden verbunden"].waitForExistence(timeout: 5))
         shoot("116-beitreten")
@@ -243,12 +243,7 @@ final class NearbyTests: UITestCase {
     }
 
     private func openTwoPhones(_ app: XCUIApplication) {
-        let start = button(app, "Zu zweit")
-        XCTAssertTrue(start.waitForExistence(timeout: 20))
-        for _ in 0..<3 where start.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
-        start.tap()
-        XCTAssertTrue(app.buttons["Jeder am eigenen Gerät"].waitForExistence(timeout: 5))
-        app.buttons["Jeder am eigenen Gerät"].tap()
+        openTwoPlayer(app, "Jeder am eigenen Gerät")
         XCTAssertTrue(button(app, "Einladen").waitForExistence(timeout: 5))
     }
 }
