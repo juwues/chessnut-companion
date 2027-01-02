@@ -89,6 +89,7 @@ final class ClockTests: UITestCase {
         waitForStatus(app, "Verloren", timeout: 10)
         sleep(1)
         shoot("75-hell-quer-ergebnis")
+        XCTAssertTrue(app.buttons["Schließen"].isHittable)
         button(app, "Partie auswerten").tap()
         XCTAssertTrue(app.navigationBars["Partiedetails"].waitForExistence(timeout: rotation))
         sleep(1)

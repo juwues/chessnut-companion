@@ -214,7 +214,7 @@ Das übliche Teilen-Zeichen steht in der Kopfleiste links neben „Mehr“, soba
 
 ### Partie im Querformat
 
-Links das Brett in voller Höhe, rechts daneben dieselben Teile wie hochkant in derselben Reihenfolge (`BesideBoard`): „Beenden“, Status und „Mehr“ in einer Zeile, Gegner, was Jess sagt oder der letzte Zug, du, die Werkzeuge ganz unten. Die Kopfleiste von iOS fehlt, sie nähme dem Brett zu viel Höhe. Das Brett ist hier immer gleich groß: Jess erklärt daneben, und die Spalte rollt für sich. Ältere Nachrichten bleiben deshalb stehen. Am echten Brett steht rechts die Überschrift mit dem Zug zum Nachziehen, ein Viertel größer als hochkant, nach dem Ende das Ergebnis mit denselben Wegen. Bei sehr großer Schrift wird das Brett etwas kleiner, und nur die Zeile oben und die Werkzeuge stehen fest.
+Links das Brett in voller Höhe, rechts daneben dieselben Teile wie hochkant in derselben Reihenfolge (`BesideBoard`): „Beenden“, Status und „Mehr“ in einer Zeile, Gegner, was Jess sagt oder der letzte Zug, du, die Werkzeuge ganz unten. Die Kopfleiste von iOS fehlt, sie nähme dem Brett zu viel Höhe. Das Brett ist hier immer gleich groß: Jess erklärt daneben, und die Spalte rollt für sich. Ältere Nachrichten bleiben deshalb stehen. Solange Jess erklärt, machen die Werkzeuge Platz, und am echten Brett rückt der Status aus der Überschrift in die Zeile oben. Am echten Brett steht rechts die Überschrift mit dem Zug zum Nachziehen, ein Viertel größer als hochkant, nach dem Ende das Ergebnis mit denselben Wegen und oben rechts Schließen. Bei sehr großer Schrift wird das Brett etwas kleiner, und nur die Zeile oben und die Werkzeuge stehen fest.
 
 ### Schachuhr
 
