@@ -91,9 +91,9 @@ struct StrengthPicker: View {
             scale.elo.contains(number) ? nil : "Möglich sind \(scale.elo.lowerBound) bis \(scale.elo.upperBound)."
         } else if number < scale.elo.lowerBound {
             choice.engine == .maia ? "Schwächer als \(scale.elo.lowerBound) geht es nicht."
-                : "Unter \(scale.elo.lowerBound) geht es nur mit \(OpponentChoice.Engine.maia.title)."
+                : "Unter \(scale.elo.lowerBound) geht es nur mit „\(OpponentChoice.Engine.maia.title)“."
         } else if number > scale.elo.upperBound {
-            choice.engine == .maia ? "Über \(scale.elo.upperBound) geht es nur mit \(OpponentChoice.Engine.stockfish.title)."
+            choice.engine == .maia ? "Über \(scale.elo.upperBound) geht es nur mit „\(OpponentChoice.Engine.stockfish.title)“."
                 : "Mehr als \(scale.elo.upperBound) gibt es nur als volle Stärke, ganz rechts am Regler."
         } else {
             nil
@@ -101,12 +101,12 @@ struct StrengthPicker: View {
     }
 }
 
-/// Engine für diese eine Partie. Vorgewählt ist die aus den Einstellungen.
-struct EngineRow: View {
+/// Wie der Gegner in dieser einen Partie spielt. Vorgewählt ist, was in den Einstellungen steht.
+struct PlayStyleRow: View {
     @Binding var choice: OpponentChoice
 
     var body: some View {
-        ChoiceRow(title: "Engine", options: OpponentChoice.Engine.allCases, selection: $choice.engine, menuNote: "Nur für diese Partie") {
+        ChoiceRow(title: "Spielweise", options: OpponentChoice.Engine.allCases, selection: $choice.engine, menuNote: "Nur für diese Partie") {
             $0.title
         } menuTitle: {
             $0.menuTitle
@@ -135,7 +135,5 @@ struct SideTile: View {
 }
 
 extension MaiaModel {
-    var sizeText: String {
-        EngineAssets.maia(self).byteSize.map { "Einmalig " + Int64($0).formatted(.byteCount(style: .file)) } ?? "Einmaliger Download"
-    }
+    var size: String? { EngineAssets.maia(self).byteSize.map { Int64($0).formatted(.byteCount(style: .file)) } }
 }

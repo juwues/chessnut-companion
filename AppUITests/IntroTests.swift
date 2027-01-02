@@ -25,7 +25,7 @@ final class IntroTests: UITestCase {
         // Ohne eigenes Zutun passt alles für Gelegenheitsspieler.
         let level = app.sliders["Wie spielst du bisher?"]
         XCTAssertEqual(level.value as? String, "Ab und zu")
-        XCTAssertTrue(button(app, "Maia 3").isSelected)
+        XCTAssertTrue(button(app, "Menschlicher").isSelected)
         // Wer noch lernt, sieht am Brett auch die Zielfelder, bis er sich anders entscheidet.
         level.adjust(toNormalizedSliderPosition: 1)
         XCTAssertEqual(level.value as? String, "Im Verein")
@@ -40,9 +40,9 @@ final class IntroTests: UITestCase {
         app.swipeUp(velocity: .slow)
         sleep(1)
         shoot("33-einfuehrung-engine")
-        button(app, "Stockfish").tap()
-        // So schwach spielt Stockfish nicht, das steht dann dabei.
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Stockfish ist auch auf der leichtesten Stufe")).firstMatch.waitForExistence(timeout: 5))
+        button(app, "Exakter").tap()
+        // So schwach spielt Stockfish dahinter nicht, das steht dann dabei.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "„Exakter“ ist auch auf der leichtesten Stufe")).firstMatch.waitForExistence(timeout: 5))
         app.swipeUp()
         sleep(1)
         shoot("33-einfuehrung-unten")
@@ -61,9 +61,9 @@ final class IntroTests: UITestCase {
         connectBoard(app)
         button(app, "Neue Partie").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
-        // Engine und Stärke aus der Einführung sind übernommen.
+        // Spielweise und Stärke aus der Einführung sind übernommen.
         XCTAssertTrue(button(app, "Elo 1320").exists)
-        XCTAssertTrue(app.buttons["Engine, Stockfish"].exists)
+        XCTAssertTrue(app.buttons["Spielweise, Exakter"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Einstellungen"].tap()
         openSettingsPage(app, "Bluetooth-Schachbrett")

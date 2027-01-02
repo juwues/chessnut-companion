@@ -12,6 +12,7 @@ screens='
 start |
 start-erster-besuch | -einfuehrung
 start-erster-besuch-jess | -einfuehrung -seite coach
+start-erster-besuch-einrichten | -einfuehrung -seite setup
 start-neuerungen | -neuerungen
 start-brett | -boardMoves e2e4
 start-weiterspielen | -partie e2e4,e7e5,g1f3,d7d6
@@ -57,6 +58,11 @@ profil | -name Mika -online -zeige profil
 brett | -zeige brett
 brettdesign | -tester -zeige brettdesign
 gegner | -zeige gegner
+gegner-exakter | -zeige gegner -exakter
+gegner-modell | -zeige gegner -modell 79m
+gegner-modell-laedt | -zeige gegner -modell 79m -modell-laden | 8
+gegner-modell-geladen | -zeige gegner -modell 23m -modell-laden | 12
+gegner-modell-gross | -zeige gegner -modell 79m -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 coach | -schluessel -zeige coach
 zusatzpaket | -tester -zeige zusatzpaket
 teilen | -film

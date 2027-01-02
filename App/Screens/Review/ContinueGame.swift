@@ -67,7 +67,7 @@ private struct ContinueGameView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     StrengthPicker(choice: $choice)
-                    OptionList { EngineRow(choice: $choice) }
+                    OptionList { PlayStyleRow(choice: $choice) }
                 }
                 .padding(16)
             }

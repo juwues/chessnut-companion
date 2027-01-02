@@ -36,6 +36,7 @@ final class ModelLibrary {
     let store: EngineAssetStore
     private(set) var states: [MaiaModel: State] = [:]
     @ObservationIgnored private var downloads: [MaiaModel: Task<Void, Never>] = [:]
+    @ObservationIgnored var onReady: (MaiaModel) -> Void = { _ in }
     /// In Tests kommt der Fortschritt von einer Attrappe.
     @ObservationIgnored var source: @MainActor (MaiaModel) -> AsyncThrowingStream<Double, any Error>
 
@@ -48,6 +49,8 @@ final class ModelLibrary {
     }
 
     func state(_ model: MaiaModel) -> State { states[model] ?? .missing }
+
+    func isLoading(_ model: MaiaModel) -> Bool { if case .loading = state(model) { true } else { false } }
 
     func isReady(_ opponent: OpponentConfig) -> Bool {
         if case .maia(let model, _) = opponent { state(model) == .ready } else { true }
@@ -64,6 +67,7 @@ final class ModelLibrary {
                 states[model] = Task.isCancelled ? .missing : .failed
             }
             downloads[model] = nil
+            if state(model) == .ready { onReady(model) }
         }
     }
 

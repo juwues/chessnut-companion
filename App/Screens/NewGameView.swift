@@ -140,7 +140,7 @@ struct ComputerGameView: View {
                     $0 == .alternating ? "\($0.title), diesmal \(model.nextSide.title)" : $0.title
                 }
                 TimeControlRow(selection: $settings.timeControl)
-                EngineRow(choice: $choice)
+                PlayStyleRow(choice: $choice)
                 ToggleRow(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach)
             }
         } bar: {

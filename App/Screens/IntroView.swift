@@ -265,7 +265,7 @@ private struct SetupPage: View {
     var body: some View {
         @Bindable var settings = model.settings
         ScrollView {
-            // So eng, dass die zweite Engine auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
+            // So eng, dass die zweite Spielweise auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
                 if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                 VStack(spacing: 8) {
@@ -380,10 +380,10 @@ private struct SetupPage: View {
 
     private var engine: some View {
         let choice = model.settings.opponentChoice
-        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Wähle zwischen 2 bewährten Schachengines.") {
+        return SetupPanel(title: "Wie soll dein Gegner spielen?") {
             VStack(spacing: 8) {
                 ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
-                    ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
+                    ChoiceTile(isSelected: choice.engine == item) { model.settings.prefer(item) } content: {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(item.title).font(.subheadline.weight(.semibold))
@@ -391,7 +391,7 @@ private struct SetupPage: View {
                                 // Rechts oben sitzt der Haken.
                                 if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted).padding(.trailing, 8) }
                             }
-                            Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                            Text(item.detail(choice.engine == item ? model.settings.opponentPace : item.usualPace)).font(.subheadline).foregroundStyle(Color.inkMuted)
                         }
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -400,7 +400,7 @@ private struct SetupPage: View {
                 }
                 // Sonst wundert sich, wer noch lernt, über einen zu starken Gegner.
                 if isTooStrong {
-                    Text("\(choice.engine.title) ist auch auf der leichtesten Stufe stärker, als du gewählt hast. \(OpponentChoice.Engine.maia.title) passt besser.")
+                    Text("„\(choice.engine.title)“ ist auch auf der leichtesten Stufe stärker, als du gewählt hast. „\(OpponentChoice.Engine.maia.title)“ passt besser.")
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -415,35 +415,21 @@ private struct SetupPage: View {
     }
 }
 
-/// Ein Thema: worum es geht, wozu es gut ist, und das Bedienelement. Ohne Titel trägt ihn das Bedienelement selbst und steht oben.
+/// Ein Thema: worum es geht, das Bedienelement und wozu es gut ist. Ohne Titel trägt ihn das Bedienelement selbst.
 private struct SetupPanel<Control: View>: View {
     var title: String?
     var text: String?
     @ViewBuilder var control: Control
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let title {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    // In normaler Schriftgröße eine Zeile, sonst rutscht auf kleinen iPhones die zweite Engine aus dem Bild. Größere Schrift bricht um.
-                    explanation.lineLimit(typeSize > .large ? nil : 1).minimumScaleFactor(0.85)
-                }
-                control
-            } else {
-                control
-                explanation
-            }
+            if let title { Text(title).font(.headline) }
+            control
+            if let text { Text(text).font(.subheadline).foregroundStyle(Color.inkMuted) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .panel()
-    }
-
-    @ViewBuilder private var explanation: some View {
-        if let text { Text(text).font(.subheadline).foregroundStyle(Color.inkMuted) }
     }
 }
