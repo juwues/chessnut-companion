@@ -122,6 +122,27 @@ private struct NoOpponent: MoveProvider {
         #expect(output.played == [.capture, .win])
     }
 
+    @Test func theNewPieceSoundsAfterThePawn() async {
+        let effects = SoundEffects(output: output, narrator: Narrator(output: speech), exchange: .milliseconds(50)) { true }
+        effects.follow(now(6))
+        effects.follow(SoundMoment(game: id, ply: 7, move: .capture, isWon: false, isExchange: true))
+        #expect(output.played == [.capture])
+        await eventually("neue Figur") { output.played == [.capture, .move] }
+        effects.follow(SoundMoment(game: id, ply: 9, move: .move, isWon: false, isExchange: true))
+        effects.follow(now(8))
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(output.played == [.capture, .move, .move], "Zurückgenommen kommt keine mehr")
+    }
+
+    @Test func theMatedKingIsHeardOnce() {
+        let effects = effects()
+        func moment(_ isDown: Bool, isWon: Bool = false) -> SoundMoment { SoundMoment(game: id, ply: 7, move: .move, isWon: isWon, isKingDown: isDown) }
+        effects.follow(moment(false))
+        effects.follow(moment(true))
+        effects.follow(moment(false))
+        #expect(output.played == [.capture])
+    }
+
     @Test func aFallenPieceNeedsLonger() { #expect(SoundCue.capture.pause > SoundCue.move.pause) }
 
     @Test func withoutAPieceTheWinSoundsAtOnce() {

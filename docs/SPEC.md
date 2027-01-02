@@ -193,6 +193,11 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 
 **P25 Auswertung im Voraus** (`ReviewDesk`): Damit die Seite einer Partie sofort mit dem Fazit aufgeht und es gleich eine Bilanz zum Vorsatz gibt, wertet die App jede beendete Partie von selbst aus: die neueste zuerst, dann ältere ohne Auswertung unter den letzten 50, jede nur einmal. Das gilt auch zu zweit und für geladene Partien. In einer laufenden Partie und in einer geöffneten Auswertung ruht das. Wer eine Partie öffnet, an der gerade gerechnet wird, übernimmt sie mit ihrem Stand. Im Stromsparmodus und bei heißem Gerät bleibt es aus, und ist die App nicht zu sehen, wartet es, bis sie es wieder ist. Das Modell wird dafür nie gefragt.
 
+**P27 Anfang und Ende** (`GameEntrance`, `GameEnding`): Die Zeitpunkte stehen im Kern, was dann zu sehen ist, in [UI.md](UI.md#bewegungen).
+- Entschieden und gespeichert ist die Partie sofort. Nur gezeigt wird das Ergebnis erst nach dem letzten Zug (`GameSession.showsResult`), der Sieg am Bildschirm nach höchstens drei Sekunden.
+- Ist die App nicht zu sehen, entfällt jede Pause. Live-Aktivität und Ansagen warten nie.
+- Bis der Bildschirm der Partie steht, zieht der Computer nicht, und die Uhr steht. Online und an zwei Geräten läuft sie weiter.
+
 **P10 Partien vom Brett:** Liegen neue Partien im Speicher, bietet die Partienliste den Import an, ohne eigene Partien die Startseite. Sie werden zu Partien zu zweit (`GameRecord.origin`) und gelten als beendet. Tag, Spieler und oft das Ergebnis sind unbekannt, das Ergebnis lässt sich in der Auswertung nachtragen. Zu Lichess kommen sie erst mit Ergebnis. Die Rohdaten bleiben in `RecordingArchive`, bis die Partie gelöscht wird. Dieselbe Aufzeichnung wird nie doppelt angelegt. Importiert wird nur die neueste Partie, gelöscht wird dabei nichts. Für ältere löscht die App auf Wunsch die jüngeren, die älteste bleibt liegen. Angeboten wird erst wieder etwas, wenn die Anzahl auf dem Brett steigt.
 
 **P12 Brett wechseln:** Während jeder Partie lässt sich ein Brett verbinden oder trennen, gegen den Computer, zu zweit und online. Zeigt das neu verbundene Brett eine begonnene Partie nicht, wird erst aufgebaut (`BoardHub.isSettingUp`), und bis die Stellung einmal gepasst hat, zählt kein Zug vom Brett. Letzteres gilt auch für die Grundstellung, wenn mehr als vier Felder abweichen; die Partie wartet dafür aber nicht. Während das Fenster zum Verbinden offen ist, steht die Uhr, online läuft sie weiter.
@@ -224,7 +229,9 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 | Zug auf dem Bildschirm, eigener und der des Gegners | Figur auf Holz, gedämpft, in drei leicht verschiedenen Fassungen; beim Schlagen fällt die andere hörbar um, bei der Rochade setzen zwei Figuren auf |
 | Aufgabe in der Besprechung selbst gelöst (C15), auch am Brett | zwei Töne auf dem Marimba |
 | Der Live-Coach meldet sich, nur mit verbundenem Brett | zwei tiefe, gedämpfte Töne auf dem Marimba, gut zu überhören |
-| Sieg an diesem Gerät (`GameSession.isWonHere`), auch am Brett | kurze Fanfare |
+| Umwandlung auf dem Bildschirm | nach dem Bauern setzt die neue Figur auf |
+| Matt an diesem Gerät: Der König kippt auf dem Bildschirm um | eine Figur fällt um |
+| Sieg an diesem Gerät (`GameSession.isWonHere`), auch am Brett | kurze Fanfare, zusammen mit dem Ergebnis (P27) |
 
 - Mit verbundenem Brett sind Züge der Partie still, dort klingt die echte Figur. An zwei Geräten klingt nur der eigene Zug, der andere ist schon von dort zu hören. Wer Züge ansagen lässt (P17), hört den des Gegners nur als Satz, und wer Jess vorlesen lässt, auch die Meldung.
 - In der Besprechung und der vollständigen Analyse klingt, was der Nutzer selbst zieht. Blättern, Zurücknehmen und Fortsetzen sind still, ebenso Fehlversuche, Schach, Niederlage und Remis.
