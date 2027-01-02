@@ -1,3 +1,4 @@
+import PlaySession
 import SwiftUI
 
 @main
@@ -18,11 +19,14 @@ struct CompanionApp: App {
                 .onChange(of: model.settings.boardOptions, initial: true) { model.hub.options = model.settings.boardOptions }
                 .onChange(of: scenePhase) { _, phase in
                     model.isInForeground = phase != .background
+                    if phase == .background { model.settings.lastUse = .now }
                     if phase == .active {
                         model.gameLibrary.retry()
                         model.lichess.retryUploads()
                     }
                 }
+                // Selbst beendet: Das nächste Öffnen ist wieder ein echter Start. Beendet iOS die App, kommt diese Nachricht nicht.
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in model.settings.lastUse = nil }
         }
     }
 }
@@ -60,8 +64,17 @@ enum Route: Hashable {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isBehindWindow: Bool { model.isShowingIntro || model.explainer != nil || model.packageOccasion != nil }
+
+    private var sight: AppArrival.Sight {
+        if !model.path.isEmpty { return .elsewhere }
+        if scenePhase == .background { return .background }
+        if model.isShowingIntro { return .behindIntro }
+        return scenePhase == .active ? .visible : .covered
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -105,6 +118,7 @@ struct RootView: View {
                     .accessibilityHidden(isBehindWindow)
                 }
         }
+        .overlay { ArrivalVeil() }
         .invitationBanner(isCovered: isBehindWindow)
         .onChange(of: model.awaitedGame, initial: true) { model.lookOut() }
         .pictureWindow(isPresented: $model.isShowingIntro, fillsScreen: true) { IntroView() }
@@ -113,6 +127,11 @@ struct RootView: View {
         }
         .pictureWindow(isPresented: Binding { model.packageOccasion != nil } set: { if !$0 { model.packageOccasion = nil } }) { ExtraPackageCard(package: model.package) }
         .boardSearchWindow(resumes: true)
+        .onChange(of: sight, initial: true) {
+            // Wer zuhört statt hinzusehen, wartet nicht.
+            if UIAccessibility.isVoiceOverRunning { model.arrival.finish() }
+            model.arrival.see(sight, isCalm: reduceMotion)
+        }
         .onChange(of: model.path) { _, path in
             model.pathChanged()
             // Von hier fortgesetzt und dann abgebrochen: Die Seite gehörte zu einer Partie, die es nicht mehr gibt.
@@ -125,7 +144,10 @@ struct RootView: View {
         }
         .sheet(item: $model.pairing, onDismiss: { model.stopPairing() }) { NearbyPairingView(pairing: $0) }
         // Die Kamera-App hat eine Einladung gescannt.
-        .onOpenURL { model.joinNearby($0) }
+        .onOpenURL {
+            model.arrival.finish()
+            model.joinNearby($0)
+        }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
         .sheet(item: $model.importPlatform) { AccountGamesView(platform: $0) }
     }

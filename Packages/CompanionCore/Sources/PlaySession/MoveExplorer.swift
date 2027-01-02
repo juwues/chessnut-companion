@@ -20,9 +20,9 @@ public final class MoveExplorer {
         public var id: ChessMove { move }
     }
 
-    /// Einer der höchstens drei Züge, zwischen denen man sich an einer Stelle der Partie entscheidet.
+    /// Einer der höchstens zwei Züge, die statt des gespielten möglich waren.
     public struct Choice: Hashable, Sendable, Identifiable {
-        public enum Role: Hashable, Sendable { case played, best, popular, other }
+        public enum Role: Hashable, Sendable { case best, popular, other }
         public let candidate: Candidate
         public let role: Role
         public var id: ChessMove { candidate.move }
@@ -182,25 +182,28 @@ public final class MoveExplorer {
     /// Züge bis vor den gezeigten Zug der Partie. In der Ausgangsstellung geht es um den ersten, der noch bevorsteht.
     private var crossroads: [ChessMove]? { gameMoves.isEmpty ? nil : Array(gameMoves.prefix(max(0, session.ply - 1))) }
 
-    /// Die drei wichtigsten Züge zur Wahl, der beste zuerst: gespielt, bester, der häufigste, dann die nächstbesten.
+    /// Der gezeigte Zug der Partie mit seinen Werten, auch wenn gerade etwas ausprobiert wird. `nil` vor dem ersten Zug.
+    public var played: Candidate? { session.ply > 0 ? atCrossroads.first(where: \.isPlayed) : nil }
+
+    /// Die wichtigsten Alternativen zum gespielten Zug, die beste zuerst: der beste Zug, der häufigste, dann die nächstbesten.
+    /// Der gespielte fehlt: Er steht schon darüber, und nur die anderen führen von der Partie weg.
     /// Sie gehören zur Partie und bleiben stehen, solange der Nutzer etwas ausprobiert.
     public var choices: [Choice] {
         guard let before = crossroads else { return [] }
-        let all = candidates(after: before, shown: session.ply > 0 ? gameMoves[session.ply - 1] : nil), known = findings[before]
-        func has(_ move: ChessMove?) -> Candidate? { move.flatMap { move in all.first { $0.move == move } } }
-        let best = all.first { $0.score != nil }, played = all.first(where: \.isPlayed), favourite = has(known?.favourite)
+        let every = atCrossroads, all = every.filter { !$0.isPlayed }, known = findings[before]
+        let best = every.first { $0.score != nil }, favourite = known?.favourite.flatMap { move in all.first { $0.move == move } }
         var chosen: [Candidate] = []
         // Wer erst später dazukommt, verdrängte sonst einen Zug, den man schon gelesen hat.
         let rest = known?.isComplete == true ? [favourite] + all.map(Optional.some) : []
-        for candidate in [best, played] + rest {
+        for candidate in [all.first { $0 == best }] + rest {
             if let candidate, chosen.count < Self.choiceCount, !chosen.contains(candidate) { chosen.append(candidate) }
         }
-        return all.filter(chosen.contains).map { candidate in
-            Choice(candidate: candidate, role: candidate.isPlayed ? .played : candidate == best ? .best : candidate == favourite ? .popular : .other)
-        }
+        return all.filter(chosen.contains).map { Choice(candidate: $0, role: $0 == best ? .best : $0 == favourite ? .popular : .other) }
     }
 
-    public static let choiceCount = 3
+    private var atCrossroads: [Candidate] { crossroads.map { candidates(after: $0, shown: session.ply > 0 ? gameMoves[session.ply - 1] : nil) } ?? [] }
+
+    public static let choiceCount = 2
     /// Ob zu `choices` noch etwas dazukommen kann.
     public var isLooking: Bool { crossroads.map { findings[$0]?.isComplete != true } ?? false }
 

@@ -78,7 +78,7 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(introduction.exists)
         sleep(1)
         shoot("36-jess-in-der-partie")
-        button(app, "Schließen").tap()
+        button(app, "Hinweis schließen").tap()
         XCTAssertTrue(introduction.waitForNonExistence(timeout: 5))
         button(app, "Tipp").tap()
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))

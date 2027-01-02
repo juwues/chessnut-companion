@@ -73,6 +73,13 @@ partiedetails | -verlauf -zeige partiedetails
 partiedetails-zu-zweit | -verlauf -zu-zweit -zeige partiedetails
 partiedetails-gross | -verlauf -zeige partiedetails -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 analyse | -verlauf -zeige analyse
+analyse-zug | -ausgewertet -zeige analyse -zug 6 | 8
+analyse-fehler | -ausgewertet -zeige analyse -zug 13 | 8
+analyse-jess | -ausgewertet -zeige analyse -zug 6 -karte jess | 3
+analyse-was-waere-wenn | -ausgewertet -zeige analyse -zug 13 -karte probieren | 12
+analyse-blaettern | -ausgewertet -zeige analyse -zug 13 -karte blaettern | 14
+analyse-gross | -ausgewertet -zeige analyse -zug 13 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 8
+analyse-was-waere-wenn-gross | -ausgewertet -zeige analyse -zug 13 -karte probieren -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 12
 besprechung | -verlauf -zeige besprechung
 einstellungen | -zeige einstellungen
 neuerungen | -neuerungen -zeige neuerungen

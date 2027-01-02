@@ -12,6 +12,8 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
+/// Analyse ohne Wartezeit: `-ausgewertet` (dieselbe Partie wie `-falle`, schon ausgewertet, mit Werten von Stockfish), mit `-zeige analyse` dazu `-zug 13` (nach diesem Halbzug) und `-karte jess`, `probieren` oder `blaettern` (gleich mit dieser Karte).
+///
 /// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien, mit `-seite coach` gleich auf dieser Seite), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-zu-zweit` (die neueste Partie spielten zwei Menschen, schon ausgewertet), `-nachholen` (Partien ohne Auswertung werden wie in der echten App von sich aus ausgewertet), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-quer` (öffnet diese Partie gleich im Querformat) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-stoert` (drei Meldungen von Jess sind schon ungelesen geschlossen, mit `-partie e2e4,d7d5 -zeige partie` auch die vierte). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, die so verbunden ist oder so liegt (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. Mit nur einem davon wartet es, und `-verbindungshilfe` öffnet dann die Hilfe, sobald sie angeboten wird. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-telefon anna` zeigt einen Bildschirm für die Bilder der Einführung (Namen in `DemoPhone`). `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. `-sitzweise gegenueber` (oder `nebeneinander`) macht aus der Partie aus `-partie` eine zwischen Anna und Ben, `-tipp` fragt darin gleich nach einem Tipp. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
 @MainActor
 struct Demo {
@@ -23,6 +25,8 @@ struct Demo {
     var showsIntro = false
     var explains = false
     var isUpdated = false
+    /// `-app-start`: Die Startseite tritt auf wie nach einem echten Start. Sonst steht sie gleich fertig da, damit kein Bild davon abhängt, wie schnell es entsteht.
+    var showsArrival = false
     var hasClaudeKey = false
     var isOverLimit = false
     var hasStoredGames = false
@@ -33,6 +37,7 @@ struct Demo {
     var hasBrokenGame = false
     var hasTrap = false
     var hasHistory = false
+    var hasReviewedTrap = false
     var hasTwoPlayerGame = false
     var catchesUp = false
     var feelsDisturbed = false
@@ -88,6 +93,14 @@ struct Demo {
         return IntroPage.allCases.first { "\($0)" == arguments[index + 1] }
     }()
 
+    enum AnalysisCard: String { case jess, probieren, blaettern }
+    /// `-zug 13`, `-karte jess`: So beginnt die vollständige Analyse, für Bilder ohne Tippen.
+    static let analysis: (ply: Int, card: AnalysisCard?)? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        func value(_ name: String) -> String? { arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } }
+        return value("-zug").flatMap { Int($0) }.map { ($0, value("-karte").flatMap(AnalysisCard.init)) }
+    }()
+
     static func fromLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> Demo? {
         guard arguments.contains("-demo") else { return nil }
         func list(_ name: String) -> [String] {
@@ -102,10 +115,10 @@ struct Demo {
         }
         let nearby = invitation("-einladen").map { ($0, isHost: true) } ?? invitation("-beitreten").map { ($0, isHost: false) }
         return Demo(boardMoves: moves("-boardMoves"), liftedSquares: list("-angehoben").compactMap { Square($0) }, runningGame: moves("-partie"), isLight: arguments.contains("-hell"), followsSystem: arguments.contains("-wie-system"),
-                    showsIntro: arguments.contains("-einfuehrung"), explains: arguments.contains("-erklaeren"), isUpdated: arguments.contains("-neuerungen"), hasClaudeKey: arguments.contains("-schluessel"),
+                    showsIntro: arguments.contains("-einfuehrung"), explains: arguments.contains("-erklaeren"), isUpdated: arguments.contains("-neuerungen"), showsArrival: arguments.contains("-app-start"), hasClaudeKey: arguments.contains("-schluessel"),
                     isOverLimit: arguments.contains("-tageslimit"),
                     hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasNoBoard: arguments.contains("-ohne-brett"), hasNoPermission: arguments.contains("-ohne-bluetooth"), isFlaky: arguments.contains("-wackelkontakt"), hasBrokenGame: arguments.contains("-unlesbar"),
-                    hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"), hasTwoPlayerGame: arguments.contains("-zu-zweit"), catchesUp: arguments.contains("-nachholen"), feelsDisturbed: arguments.contains("-stoert"),
+                    hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"), hasReviewedTrap: arguments.contains("-ausgewertet"), hasTwoPlayerGame: arguments.contains("-zu-zweit"), catchesUp: arguments.contains("-nachholen"), feelsDisturbed: arguments.contains("-stoert"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung"), invitesAfter: list("-einladung").first.flatMap(Double.init).map { .seconds($0) }) : nil, secondsLeft: secondsLeft, placement: placement,
                     hasPartner: arguments.contains("-mitspieler"), partnerAbsence: arguments.contains("-verlassen") ? .seconds(3600) : arguments.contains("-abbruch") ? .seconds(12) : nil, contact: list("-geraete").first.flatMap(DemoContact.init), phone: list("-telefon").first.flatMap(DemoPhone.init), invitation: nearby, ownMoves: moves("-zuege"), ownName: list("-name").first,
                     package: arguments.contains("-tester") ? .tester : arguments.contains("-verkauf") ? .purchase : nil, hasNoAppStore: arguments.contains("-ohne-app-store"),
@@ -142,7 +155,7 @@ struct Demo {
                              coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
                              coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil),
                              lichessStore: DemoSignIn(isSignedIn: lichess != nil), lichessHTTP: lichessHTTP, chessComHTTP: DemoChessCom(), package: ExtraPackage(offersTesterUnlock: package == .tester, store: package == .purchase ? DemoAppStore(isReachable: !hasNoAppStore) : nil),
-                             speech: SilentSpeech(), sound: SilentSounds(), nearbyLink: partner)
+                             arrival: showsArrival ? AppArrival() : AppArrival(marks: []), speech: SilentSpeech(), sound: SilentSounds(), nearbyLink: partner)
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
         if let seating, !running.isEmpty {
             settings.seating = seating
@@ -155,7 +168,7 @@ struct Demo {
             running.insert(contact.record, at: 0)
         }
         model.catchesUpOnReviews = catchesUp
-        model.seed(running + (hasTwoPlayerGame ? [Self.twoPlayerGame] : []) + (showsIntro ? [] : hasHistory ? Self.history : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
+        model.seed(running + (hasTwoPlayerGame ? [Self.twoPlayerGame] : []) + (showsIntro ? [] : hasHistory ? Self.history : hasReviewedTrap ? [Self.reviewedTrap] + Self.records.dropFirst() : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
         model.library.source = Self.download
         model.undoLimit = .seconds(20)
         model.noticeLimit = .seconds(12)
@@ -282,6 +295,44 @@ struct Demo {
         let moves = "e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 h2h3 g4h5 b1c3 g8f6 d2d3 f6e4 e1g1 e4c3 b2c3 f8e7 c4f7 h5f7 d3d4".split(separator: " ").compactMap { ChessMove(uci: String($0)) }
         return GameRecord(startedAt: Date(timeIntervalSince1970: 1_797_600_000), opponent: .maia(.small, elo: 1500), playerSide: .white, moves: moves,
                           outcome: .win(.black, .resignation))
+    }
+
+    /// Mit den Werten, zu denen Stockfish kommt. Anders als in `history` unterscheiden sich die Züge, und Jess hat zu jedem etwas zu sagen.
+    private static var reviewedTrap: GameRecord {
+        // Bewertung nach dem Zug, Einstufung, bester Zug und wie es mit ihm weiterginge.
+        let lines = """
+            43 best e2e4 e4 c6 c4 e6
+            35 best e7e5 e5 Nf3 Nc6 d4
+            33 best g1f3 Nf3 Nc6 Bb5 Bc5
+            58 good b8c6 Nc6 d4 exd4 Nxd4
+            35 good d2d4 d4 exd4 Nxd4 g6
+            102 inaccuracy g8f6 Nf6 d4 exd4 Nxd4
+            78 best h2h3 h3 Be6 Bxe6 fxe6
+            83 best g4h5 Bh5 d4 Nd7 Qe2
+            81 good d2d4 d4 Nd7 Nc3 Ngf6
+            82 best g8f6 Nf6 d4 Bxf3 gxf3
+            71 good d2d4 d4 exd4 Qxd4 Nc6
+            438 blunder c7c6 c6 Qe2 Be7 g4
+            -104 blunder d3e4 dxe4 Be7 Ne2 Bxf3
+            -86 best e4c3 Nxc3 bxc3 Nd7 Rb1
+            -109 best b2c3 bxc3 Nd7 d4 Be7
+            -106 best f8e7 Be7 Rb1 b6 Re1
+            -529 blunder a1b1 Rb1 b6 Re1 Nd7
+            -518 best h5f7 Bxf7 d4 O-O Rb1
+            -525 good a1b1 Rb1 O-O Rxb7 Qc8
+            """.split(separator: "\n").map { $0.split(separator: " ").map(String.init) }
+        var record = trap
+        guard let game = try? record.game() else { return record }
+        var before = 30
+        let moves = zip(game.moves, lines).enumerated().map { ply, pair in
+            let (move, line) = pair, after = Int(line[0]) ?? 0, sign = move.side == .white ? 1 : -1
+            defer { before = after }
+            return ReviewedMove(ply: ply, side: move.side, san: move.san, move: move.move, scoreBefore: .centipawns(before), scoreAfter: .centipawns(after),
+                                winBefore: WinProbability.percent(for: .centipawns(sign * before)), winAfter: WinProbability.percent(for: .centipawns(sign * after)),
+                                judgement: MoveJudgement.allCases.first { "\($0)" == line[1] } ?? .good, bestMove: ChessMove(uci: line[2]), bestLine: Array(line[3...]))
+        }
+        record.review = GameReview(moves: moves, accuracyWhite: 44, accuracyBlack: 64)
+        return record
     }
 
     /// Erst dreimal in dieselbe Falle, dann zwei Siege: ergibt einen Vorsatz und einen Schnitt.

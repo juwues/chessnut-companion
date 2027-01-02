@@ -143,7 +143,7 @@ extension LocalCoach {
     }
 
     /// Ohne greifbaren Grund, was der Zug wert ist.
-    private static func standing(_ win: Double) -> String {
+    static func standing(_ win: Double) -> String {
         switch win {
         case 60...: "Damit bleibst du im Vorteil."
         case 40...: "So bleibt die Partie offen."

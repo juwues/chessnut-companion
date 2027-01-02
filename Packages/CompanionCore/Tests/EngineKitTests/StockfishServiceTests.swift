@@ -76,6 +76,21 @@ private let start = EnginePosition()
         #expect(sent.last { $0.contains("UCI_LimitStrength") } == "setoption name UCI_LimitStrength value false")
     }
 
+    /// Nach dem Abbruch bei Tiefe 3 nennt Stockfish die Züge der Tiefe 2 noch einmal, um einen Platz verschoben.
+    @Test func everyLineBeginsWithAnotherMove() async throws {
+        let transport = FakeTransport([.lines([
+            "info depth 2 multipv 1 score cp 30 pv e2e4 e7e5",
+            "info depth 2 multipv 2 score cp 20 pv d2d4 d7d5",
+            "info depth 2 multipv 3 score cp 10 pv g1f3 d7d5",
+            "info depth 3 multipv 1 score cp 35 pv g1f3 g8f6",
+            "info depth 2 multipv 2 score cp 30 pv e2e4 e7e5",
+            "info depth 2 multipv 3 score cp 20 pv d2d4 d7d5",
+            "bestmove g1f3",
+        ])])
+        let lines = try await service(transport).evaluate(start, limit: SearchLimit(depth: 3), multiPV: 3).lines
+        #expect(lines.map(\.pv.first) == ["e2e4", "d2d4", "g1f3"])
+    }
+
     @Test func terminalPositionsSkipEngine() async throws {
         let transport = FakeTransport()
         let engine = service(transport)
