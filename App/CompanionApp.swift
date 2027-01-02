@@ -1,3 +1,4 @@
+import PlaySession
 import SwiftUI
 
 @main
@@ -60,8 +61,15 @@ enum Route: Hashable {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
 
     private var isBehindWindow: Bool { model.isShowingIntro || model.explainer != nil || model.packageOccasion != nil }
+
+    private var sight: AppArrival.Sight {
+        if !model.path.isEmpty { return .elsewhere }
+        if scenePhase == .background { return .background }
+        return scenePhase == .active && !model.isShowingIntro ? .visible : .covered
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -113,6 +121,7 @@ struct RootView: View {
         }
         .pictureWindow(isPresented: Binding { model.packageOccasion != nil } set: { if !$0 { model.packageOccasion = nil } }) { ExtraPackageCard(package: model.package) }
         .boardSearchWindow(resumes: true)
+        .onChange(of: sight, initial: true) { model.arrival.see(sight) }
         .onChange(of: model.path) { _, path in
             model.pathChanged()
             // Von hier fortgesetzt und dann abgebrochen: Die Seite gehörte zu einer Partie, die es nicht mehr gibt.

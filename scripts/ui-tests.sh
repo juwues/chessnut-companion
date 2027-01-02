@@ -49,6 +49,7 @@ MotionTests/testExerciseMotion aufgabe
 MotionTests/testIntroMotion einfuehrung
 MotionTests/testGameMotion partie
 MotionTests/testKeyMoments schluesselmomente
+MotionTests/testAppStart app-start
 MotionTests/testCoachMotion jess
 MotionTests/testLivelyJess jess-lebendig
 MotionTests/testBoardMotion am-brett
