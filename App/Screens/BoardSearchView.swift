@@ -38,16 +38,17 @@ struct ConnectBoardButton: View {
     var showsWord = true
 
     @Environment(\.isSearchingBoard) private var isSearching
+    @ScaledMetric(relativeTo: .subheadline) private var spacing: CGFloat = 8
 
     var body: some View {
         Button { isSearching.wrappedValue = true } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: spacing) {
                 AddBoardSign()
                 if showsWord { Text("Verbinden").fixedSize().transition(.opacity) }
             }
         }
         .accessibilityLabel("Bluetooth-Schachbrett verbinden")
-        .accessibilityInputLabels(["Verbinden", "Bluetooth-Schachbrett verbinden"])
+        .accessibilityInputLabels(["Verbinden", "Bluetooth", "Bluetooth-Schachbrett verbinden"])
     }
 }
 
