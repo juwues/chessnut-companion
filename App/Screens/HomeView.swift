@@ -11,6 +11,8 @@ struct HomeView: View {
     @State private var screen = CGSize(width: 375, height: 812)
     /// Bis unter die Kopfleiste.
     @State private var top: CGFloat = 94
+    /// Eigener Zustand, weil die Kopfleiste nur mit `withAnimation` einblendet.
+    @State private var hasButtons = false
 
     var body: some View {
         let isHere = model.arrival.step >= .introducing
@@ -64,6 +66,9 @@ struct HomeView: View {
         .onGeometryChange(for: CGSize.self) {
             CGSize(width: $0.size.width, height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
         } action: { screen = $0 }
+        .onChange(of: isHere, initial: true) { before, now in
+            withAnimation(before == now || model.arrival.isCutShort ? nil : .page) { hasButtons = now }
+        }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
         .notice($notice)
         .deletionNotice()
@@ -72,14 +77,14 @@ struct HomeView: View {
         .toolbar {
             // Sonst schauen die Knöpfe über die obere Kante der Einführung.
             if !model.isShowingIntro {
-                if isHere { ToolbarItem(placement: .topBarLeading) { ProfileButton() } }
+                if hasButtons { ToolbarItem(placement: .topBarLeading) { ProfileButton() } }
                 ToolbarItem(placement: .principal) {
                     // Richtet sich nach dem Gerät statt nach der Schriftgröße, denn die Kopfleiste wächst nicht mit.
                     AppName(size: min(34 * screen.width / 375, 40), light: PassingLight(arrival: model.arrival, screen: screen), top: top - 44)
                         .frame(height: 44)
                         .accessibilityAddTraits(.isHeader)
                 }
-                if isHere {
+                if hasButtons {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Einstellungen", systemImage: "gearshape") { model.path.append(.settings) }.tint(Color.ink)
                     }

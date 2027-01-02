@@ -31,7 +31,7 @@ struct PassingLight {
                             .init(color: sides, location: 0.71), .init(color: ahead, location: 1)])
     }
 
-    /// Auf dem Brett, mit weichem Licht darübergelegt.
+    /// Wo das Brett heller ist.
     func onBoard(_ progress: Double, in frame: CGRect) -> LinearGradient {
         let edge = Self.edge(progress) - 0.12
         return band(from: edge - 0.13, to: edge + 0.13, in: frame,
@@ -82,7 +82,7 @@ struct ArrivalVeil: View {
     }
 }
 
-/// Das Licht auf dem Brett, in der Form, die es dort bekommt.
+/// Das Licht auf dem Brett, als Maske für dessen helleres Bild.
 struct LightOnBoard: View {
     var light: PassingLight
 
