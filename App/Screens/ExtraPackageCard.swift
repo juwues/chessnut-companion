@@ -15,7 +15,7 @@ struct ExtraPackageCard: View {
                         pictureHeight: isLarge ? 140 : 208) {
                 UnlockedPicture(isSmall: isLarge)
             } content: {
-                FeatureRow("Frag Jess, so viel du magst", "Geh jedem Hinweis auf den Grund, bis dir der Zug klar ist.", symbol: "text.bubble")
+                FeatureRow("Frag, so viel du magst", "Geh jedem Hinweis auf den Grund, bis dir der Zug klar ist.", symbol: "text.bubble")
                 FeatureRow("Weitere Brettdesigns", "Nussbaum, Schiefer und Mooreiche für das Brett auf dem Bildschirm.") { FieldMark(Image(.screenBoard)) }
                 FeatureRow("Danke an den Entwickler", "Du hilfst mit, dass die App weiter wächst.", symbol: "heart")
             }

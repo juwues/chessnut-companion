@@ -35,10 +35,10 @@ struct JessRow: View {
         if let action {
             Button(action: action) { content.tinted(in: .rect(cornerRadius: 16, style: .continuous)) }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel("Jess fragen")
+                .accessibilityLabel("Coach fragen")
                 .accessibilityValue(text)
         } else {
-            content.accessibilityElement(children: .ignore).accessibilityLabel("Jess: \(text)")
+            content.accessibilityElement(children: .ignore).accessibilityLabel("Coach: \(text)")
         }
     }
 
@@ -116,7 +116,7 @@ struct TypingIndicator: View {
         }
         .frame(minHeight: 24)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Jess schreibt")
+        .accessibilityLabel("Coach schreibt")
     }
 
     /// 0 in Ruhe, 1 ganz oben. Nach jeder Welle ruhen kurz alle drei, sonst wirkt es gehetzt.

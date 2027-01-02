@@ -68,7 +68,7 @@ struct OnlineGameView: View {
                     TimeControlRow(selection: timeControl, options: TimeControl.presets.filter { $0.isAllowedOnline(withStranger: isStranger) })
                     ToggleRow(title: "Gewertet", detail: ratedHint, isOn: $settings.playsRated)
                 }
-                Text("Online gibt Jess keine Tipps, denn Lichess verbietet Hilfe. Auswerten kannst du danach.")
+                Text("Online gibt dein Coach keine Tipps, denn Lichess verbietet Hilfe. Auswerten kannst du danach.")
                     .font(.footnote)
                     .foregroundStyle(Color.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
