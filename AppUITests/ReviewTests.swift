@@ -6,9 +6,11 @@ final class ReviewTests: UITestCase {
     /// Die App wertet Partien aus, bevor man sie öffnet. Dann steht das Fazit sofort da.
     func testGameOpensWithVerdict() throws {
         let app = launch("-nachholen")
-        // Unter dem Gegner steht der entscheidende Moment erst, wenn die Auswertung fertig ist.
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Elo 1500' AND label CONTAINS 'Verloren' AND label CONTAINS 'in Zug'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 180), app.debugDescription)
+        // Die neueste Partie kommt zuerst dran. In ihr hing nichts an einem einzelnen Zug, deshalb sieht man ihr das in der Liste nicht an.
+        // Steht bei der nächsten der entscheidende Moment, sind beide fertig.
+        let next = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Elo 1100' AND label CONTAINS 'Mattangriff'")).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 180), app.debugDescription)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Elo 1500' AND label CONTAINS 'Verloren'")).firstMatch
         for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         row.tap()
         XCTAssertTrue(app.buttons["Mit Jess besprechen"].waitForExistence(timeout: 3))
