@@ -279,8 +279,9 @@ struct AnalysisView: View {
 
     private func detail(_ wording: MoveWording?) -> String {
         guard let wording else { return session.record.isTwoPlayer ? "Vor dem ersten Zug" : "Du spielst \(session.side == .white ? "Weiß" : "Schwarz")" }
-        let check = wording.isCheckmate ? ", Schachmatt" : wording.isCheck ? ", Schach" : ""
-        return "\(session.record.name(of: wording.piece.side)), \(wording.notation)\(check)"
+        // Das Wort statt des Kürzels: Beides passt neben der Einstufung nicht in die Zeile.
+        let move = wording.isCheckmate ? "Schachmatt" : wording.isCheck ? "Schach" : wording.notation
+        return "\(session.record.name(of: wording.piece.side)), \(move)"
     }
 
     /// Vor dem ersten Zug geht es um die ganze Partie.
