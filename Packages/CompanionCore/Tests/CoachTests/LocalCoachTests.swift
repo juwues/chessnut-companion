@@ -293,6 +293,30 @@ extension LocalCoach {
         #expect(text(9).isEmpty)
     }
 
+    /// Wie es weiterginge, mit Grund, und ob es so kam. Nach dem letzten Zug gibt es nichts mehr zu sagen.
+    @Test func replySaysWhatComesNext() throws {
+        let (review, game) = try review()
+        func reply(_ ply: Int, _ player: Side = .white) -> CoachMessage? { LocalCoach.reply(on: ply, of: review, in: game, player: player) }
+        #expect(reply(0)?.text == "Am stärksten ist für deinen Gegner jetzt, den Bauern nach e5 zu ziehen. Das nimmt Raum im Zentrum.")
+        #expect(reply(0)?.annotation.arrows.map(\.tone) == [.bad])
+        #expect(reply(0, .black)?.text == "Am stärksten ist jetzt, den Bauern nach e5 zu ziehen. Das nimmt Raum im Zentrum.")
+        #expect(reply(1)?.text.hasPrefix("Am stärksten ist jetzt, mit deinem Bauern den Bauern auf d5 zu schlagen. ") == true)
+        #expect(reply(1)?.annotation.arrows.map(\.tone) == [.good])
+        #expect(reply(2) == nil && reply(2, .black) == nil, "Dass die Dame zu schlagen ist, steht schon im ersten Text")
+        #expect(reply(3) == nil && reply(9) == nil)
+    }
+
+    /// Ein schwacher Zug des Gegners: Erst steht da, wem er nützt. „Damit stehst du besser“ läse sich wie Lob für einen eigenen Zug.
+    @Test(arguments: [(30, -150, "Jetzt stehst du besser."), (-150, -300, "Dein Vorsprung wird noch größer."), (150, 0, "Für dich ist wieder mehr drin.")])
+    func opponentsMistakeHelpsYou(before: Int, after: Int, rest: String) throws {
+        let game = try ChessGame(moves: line("a2a3"))
+        let win = { WinProbability.percent(for: .centipawns($0)) }
+        let move = ReviewedMove(ply: 0, side: .white, san: "a3", move: game.moves[0].move, scoreBefore: .centipawns(before), scoreAfter: .centipawns(after),
+                                winBefore: win(before), winAfter: win(after), judgement: .mistake, bestMove: nil, bestLine: [])
+        let review = GameReview(moves: [move], accuracyWhite: 50, accuracyBlack: 50)
+        #expect(LocalCoach.comment(on: 0, of: review, in: game, player: .black).text == "Das hilft dir: \(rest)")
+    }
+
     /// Ein guter Zug, zu dem es einen etwas besseren gab: „Besser“ steht nie ohne den Grund, der Zug selbst bleibt der Antwort auf die Frage vorbehalten.
     @Test(arguments: [("a2a3", "e2e4", ["e4", "e5"], "gewonnen."), ("e2e4", "d2d4", ["d4", "d5"], "zeigt sich erst einige Züge später.")])
     func refinementSaysWhy(played: String, best: String, bestLine: [String], reason: String) throws {

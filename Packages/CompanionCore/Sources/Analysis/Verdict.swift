@@ -17,6 +17,8 @@ public struct Verdict: Hashable, Sendable {
 
     public var story: Story
     public var title: String
+    /// Nur der Verlauf, für Stellen mit wenig Platz.
+    public var course: String
     public var text: String
 }
 
@@ -44,7 +46,7 @@ extension GameReview {
         case .openWorse: ("Dein Gegner stand am Ende besser", "In der letzten Stellung lag dein Gegner vorn.")
         case .openEven: ("Am Ende war alles offen", "Die letzte Stellung war ausgeglichen.")
         }
-        return Verdict(story: story, title: title, text: "\(course) \(takeaway(for: player))")
+        return Verdict(story: story, title: title, course: course, text: "\(course) \(takeaway(for: player))")
     }
 
     /// Dasselbe zu zweit. Beide lesen es, deshalb steht statt „du“ überall der Name oder die Farbe, so wie `name` sie nennt.
@@ -81,7 +83,7 @@ extension GameReview {
             default: ("Da war mehr drin", "Beide standen zwischendurch klar besser und haben den Vorteil wieder verloren.")
             }
         }
-        return Verdict(story: story, title: title, text: "\(course) \(takeaway(name: name))")
+        return Verdict(story: story, title: title, course: course, text: "\(course) \(takeaway(name: name))")
     }
 
     private func story(_ chances: [Double], outcome: GameOutcome?, player: Side) -> Verdict.Story {

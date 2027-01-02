@@ -27,7 +27,8 @@ struct BoardScene: Hashable {
 }
 
 extension ReviewSession {
-    func scene(ply: Int, moment: CoachMoment?, _ showing: Showing = .played) -> BoardScene {
+    /// `question`: wovon Jess zuletzt gesprochen hat.
+    func scene(ply: Int, moment: CoachMoment?, _ showing: Showing = .played, about question: ReviewQuestion? = nil) -> BoardScene {
         let stand = BoardScene.Stand(ply: ply, showing: showing)
         guard let move = move(to: stand) else { return BoardScene(stand: stand) }
         guard showing == .played else {
@@ -35,9 +36,18 @@ extension ReviewSession {
         }
         let drawing = moment?.message.annotation ?? .none
         // Nicht jede Antwort zeichnet etwas ein, dann bleibt die Zeichnung zum Zug stehen.
-        let answer = answers.last { $0.ply == ply && $0.message != nil }?.message?.annotation ?? .none
+        let answer = self.drawing(for: question, at: ply)
         return BoardScene(stand: stand, annotation: answer == .none ? drawing : answer,
                           focus: [move.to, move.from] + drawing.arrows.flatMap { [$0.to, $0.from] } + drawing.marks.map(\.square))
+    }
+
+    /// Was eine Antwort auf dem Brett zeigt, solange dort der gespielte Zug steht.
+    func drawing(for question: ReviewQuestion?, at ply: Int) -> BoardAnnotation {
+        switch question {
+        case .reply: reply(at: ply)?.annotation ?? .none
+        case .coach(let question): answer(to: question, at: ply)?.message?.annotation ?? .none
+        case .better, .flaw, nil: .none
+        }
     }
 
     /// Solange der Nutzer den besseren Zug sucht: die Lage davor mit dem Fehler als Pfeil, nach einem Versuch dessen Folgen.
@@ -276,22 +286,8 @@ struct MoveSwitch: View {
 
 /// Eine Frage des Nutzers zum gezeigten Zug.
 struct AskedQuestion: Equatable {
-    enum Topic: Hashable {
-        /// Diese beiden beantwortet die App selbst: was besser gewesen wäre und was am gespielten Zug schlecht war.
-        case better, flaw
-        case coach(CoachQuestion)
-
-        var text: String {
-            switch self {
-            case .better: "Was wäre besser gewesen?"
-            case .flaw: "Was ging bei meinem Zug schief?"
-            case .coach(let question): question.text
-            }
-        }
-    }
-
     var ply: Int
-    var topic: Topic
+    var topic: ReviewQuestion
 }
 
 /// Das Gespräch zum gezeigten Zug: oben, was der Nutzer gefragt hat, je mit Antwort, darunter in einer Reihe, was er noch fragen kann, und zuletzt auf Wunsch „Ab hier weiterspielen“.
@@ -299,35 +295,35 @@ struct QuestionSection<Own: View>: View {
     var session: ReviewSession
     /// Stellung, zu der die Fragen gehören.
     var ply: Int
-    /// Fragen, die die App selbst beantwortet. Sie stehen vor denen an das Modell, die es nur mit verbundener KI gibt.
-    var own: [AskedQuestion.Topic]
+    /// Nach einer Aufgabe steht der bessere Zug schon da.
+    var knowsBetter = false
     /// Was der Nutzer hier schon gefragt hat, in seiner Reihenfolge. Ein Wert, damit die alte Seite beim Überblenden ihre Antworten behält.
-    var asked: [AskedQuestion.Topic]
+    var asked: [ReviewQuestion]
     /// Zuletzt angetippte Frage. Nur ihrer Antwort fährt die Karte nach.
     @Binding var newest: AskedQuestion?
     /// Lage der neuesten Frage auf der Karte, samt Antwort und allem darunter.
     @Binding var answerFrame: CGRect?
     /// Stellung auf dem Brett, ab der sich weiterspielen lässt. `nil`, wo es den Knopf dafür schon gibt.
     var stand: BoardScene.Stand?
-    var onAsk: (AskedQuestion.Topic) -> Void
-    /// Antwort auf eine der eigenen Fragen.
-    @ViewBuilder var ownAnswer: (AskedQuestion.Topic) -> Own
+    var onAsk: (ReviewQuestion) -> Void
+    /// Antwort auf die Fragen nach dem besseren und dem gespielten Zug.
+    @ViewBuilder var ownAnswer: (ReviewQuestion) -> Own
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AccessibilityFocusState private var spoken: AskedQuestion.Topic?
+    @AccessibilityFocusState private var spoken: ReviewQuestion?
     @Namespace private var questions
 
     /// Verbindet den angetippten Knopf mit seiner Nachricht. Die Runde gehört dazu, sonst wanderten auch die übrigen Knöpfe.
     private struct Match: Hashable {
-        var topic: AskedQuestion.Topic
+        var topic: ReviewQuestion
         var round: Int
     }
 
     var body: some View {
-        let open = (own + session.questions(at: ply).map { .coach($0) }).filter { !asked.contains($0) }
+        let open = session.openQuestions(at: ply, asked: asked, knowsBetter: knowsBetter)
         VStack(alignment: .leading, spacing: 16) {
             ForEach(Array(asked.enumerated()), id: \.element) { round, topic in
                 // Nicht in einem gemeinsamen Stapel, sonst erschienen beide nur zusammen.
-                UserBubble(text: topic.text)
+                UserBubble(text: session.text(of: topic, at: ply))
                     .matchedGeometryEffect(id: Match(topic: topic, round: round), in: questions, properties: .position, anchor: .trailing)
                     .accessibilityFocused($spoken, equals: topic)
                     // Der angetippte Knopf ist weg. VoiceOver liest bei der Nachricht weiter, die Antwort folgt darauf.
@@ -343,7 +339,7 @@ struct QuestionSection<Own: View>: View {
             VStack(alignment: .leading, spacing: 16) {
                 if !open.isEmpty {
                     SuggestedQuestions(questions: open) { topic in
-                        SuggestionPill(text: topic.text) { ask(topic) }
+                        SuggestionPill(text: session.text(of: topic, at: ply)) { ask(topic) }
                             .matchedGeometryEffect(id: Match(topic: topic, round: asked.count), in: questions, properties: .position, anchor: .trailing)
                     }
                 }
@@ -366,11 +362,11 @@ struct QuestionSection<Own: View>: View {
         .animation(reduceMotion ? nil : .page, value: session.answers)
     }
 
-    @ViewBuilder private func answer(to topic: AskedQuestion.Topic) -> some View {
-        if case .coach(let question) = topic {
-            if let answer = session.answer(to: question, at: ply) { reply(answer) }
-        } else {
-            VStack(alignment: .leading, spacing: 16) { ownAnswer(topic) }
+    @ViewBuilder private func answer(to topic: ReviewQuestion) -> some View {
+        switch topic {
+        case .coach(let question): if let answer = session.answer(to: question, at: ply) { reply(answer) }
+        case .reply: CoachBubble { CoachParagraphs(session.reply(at: ply)?.text ?? "") }
+        case .better, .flaw: VStack(alignment: .leading, spacing: 16) { ownAnswer(topic) }
         }
     }
 
@@ -398,7 +394,7 @@ struct QuestionSection<Own: View>: View {
         }
     }
 
-    private func ask(_ topic: AskedQuestion.Topic) {
+    private func ask(_ topic: ReviewQuestion) {
         withAnimation(reduceMotion ? nil : .page) {
             newest = AskedQuestion(ply: ply, topic: topic)
             answerFrame = nil
