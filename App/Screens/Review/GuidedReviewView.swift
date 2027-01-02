@@ -20,7 +20,7 @@ struct GuidedReviewView: View {
     @State private var isTurning = false
     @State private var hasStarted = false
     /// Was der Nutzer zu diesem Zug gefragt hat. Frage und Antwort bleiben stehen, auch wenn das Brett zurückwechselt.
-    @State private var asked: [AskedQuestion.Topic] = []
+    @State private var asked: [ReviewQuestion] = []
     /// Was an dem gespielten Zug schlecht war. Eigens festgehalten, damit die Fassung des Modells nicht beim Lesen den Text austauscht.
     @State private var flaw: CoachMoment?
     @State private var notice: Notice?
@@ -92,7 +92,7 @@ struct GuidedReviewView: View {
             if search.isOnBoard, search.state == .searching, model.hub.isSettingUp { scene.annotation.arrows = [] }
             return scene
         }
-        return session.scene(ply: page.ply, moment: flaw ?? page.moment, showing)
+        return session.scene(ply: page.ply, moment: flaw ?? page.moment, showing, about: asked.last)
     }
 
     var body: some View {
@@ -139,7 +139,7 @@ struct GuidedReviewView: View {
             TourControls(session: session, isTurning: isTurning) { dismiss() }
         }
         .screen()
-        .navigationTitle("Mit Jess")
+        .navigationTitle("Mit dem Coach")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let progress = session.tour.highlightProgress {
@@ -173,7 +173,7 @@ struct GuidedReviewView: View {
             if search != nil { page.searchMood = mood(new.state) }
             guard let text = verdict(new.state) else { return }
             if case .solved = new.state { model.sounds.play(.solved) }
-            AccessibilityNotification.Announcement("Jess: \(text)").post()
+            AccessibilityNotification.Announcement("Coach: \(text)").post()
         }
         .sensoryFeedback(.success, trigger: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
             if old.turn == new.turn, case .solved = new.state { true } else { false }
@@ -245,7 +245,7 @@ struct GuidedReviewView: View {
                 CoachBubble(mood: mood, former: page.formerMood, title: session.bubbleTitle(page.moment, highlight: page.highlight)) {
                     CoachParagraphs(page.moment?.message.text ?? "")
                 }
-                conversation(about: page.advice == nil ? [] : [.better])
+                conversation()
             }
         }
     }
@@ -253,11 +253,11 @@ struct GuidedReviewView: View {
     @ViewBuilder private func solution(_ exercise: Exercise) -> some View {
         CoachBubble(mood: mood, former: page.searchMood ?? page.formerMood) { CoachParagraphs(verdict(exercise.state) ?? "") }
         boardSwitch
-        conversation(about: [.flaw])
+        conversation(knowsBetter: true)
     }
 
-    private func conversation(about own: [AskedQuestion.Topic]) -> some View {
-        QuestionSection(session: session, ply: page.ply, own: own, asked: asked, newest: $newest, answerFrame: $answerFrame, stand: scene.stand) { topic in
+    private func conversation(knowsBetter: Bool = false) -> some View {
+        QuestionSection(session: session, ply: page.ply, knowsBetter: knowsBetter, asked: asked, newest: $newest, answerFrame: $answerFrame, stand: scene.stand) { topic in
             if !asked.contains(topic) { asked.append(topic) }
             // Die übrigen Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
             chosen = topic == .better ? .better : .played
@@ -271,7 +271,7 @@ struct GuidedReviewView: View {
                 boardSwitch
             case .flaw:
                 CoachBubble(mood: page.highlight?.kind.mood ?? .concerned, title: session.bubbleTitle(flaw, highlight: page.highlight)) { CoachParagraphs(flaw?.message.text ?? "") }
-            case .coach: EmptyView()
+            case .reply, .coach: EmptyView()
             }
         }
     }

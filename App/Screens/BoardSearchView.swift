@@ -34,22 +34,41 @@ private struct BoardSearchWindow: ViewModifier {
 
 /// Klein, aber überall gleich zu finden: Das Bluetooth-Zeichen sagt, dass es um ein Gerät geht, alles Weitere das Fenster dahinter.
 struct ConnectBoardButton: View {
+    /// Aus, wo das Zeichen genügt. Dazu gehört `CompactButtonStyle(isRound: true)`.
+    var showsWord = true
+
     @Environment(\.isSearchingBoard) private var isSearching
-    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 20
+    @ScaledMetric(relativeTo: .subheadline) private var spacing: CGFloat = 8
 
     var body: some View {
         Button { isSearching.wrappedValue = true } label: {
-            HStack(spacing: 6) {
-                Image(.bluetoothSign).resizable()
-                    .foregroundStyle(Color.bluetooth)
-                    // Die Rune ist ausgespart. Ohne hellen Grund wäre sie im Dunkeln schwarz.
-                    .background { Ellipse().fill(.white).frame(width: size * 0.66, height: size * 0.9) }
-                    .frame(width: size, height: size)
-                Text("Verbinden")
+            HStack(spacing: spacing) {
+                AddBoardSign()
+                if showsWord { Text("Verbinden").fixedSize().transition(.opacity) }
             }
         }
         .accessibilityLabel("Bluetooth-Schachbrett verbinden")
-        .accessibilityInputLabels(["Verbinden", "Bluetooth-Schachbrett verbinden"])
+        .accessibilityInputLabels(["Verbinden", "Bluetooth", "Bluetooth-Schachbrett verbinden"])
+    }
+}
+
+/// Das Bluetooth-Zeichen mit einem Plus, gebaut wie Apples Symbole dieser Art. Blau sähe es aus, als wäre schon ein Brett verbunden,
+/// und nur grau, als wäre Bluetooth aus.
+private struct AddBoardSign: View {
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 20
+
+    var body: some View {
+        let plus = CGSize(width: size * 0.455, height: size * 0.37)
+        Image(.bluetoothSign).resizable()
+            .foregroundStyle(Color.inkMuted)
+            .frame(width: size, height: size)
+            // Rund um das Plus bleibt eine Lücke, sonst liefen beide ineinander.
+            .overlay { Circle().frame(width: size * 0.63, height: size * 0.63).offset(plus).blendMode(.destinationOut) }
+            .compositingGroup()
+            .overlay { Image(systemName: "plus").resizable().fontWeight(.heavy).frame(width: size * 0.44, height: size * 0.44).offset(plus) }
+            // Beide zusammen stehen in der Mitte.
+            .offset(x: size * -0.075, y: size * -0.05)
+            .frame(width: size * 1.1, height: size)
     }
 }
 

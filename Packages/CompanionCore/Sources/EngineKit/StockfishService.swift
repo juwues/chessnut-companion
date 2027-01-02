@@ -91,8 +91,10 @@ public actor StockfishService: MoveProvider, PositionAnalyzer {
         var latest: [Int: EngineLine] = [:]
         for info in result.infos {
             let line = EngineLine(score: info.score, pv: info.pv, depth: info.depth)
-            byDepth[info.depth, default: [:]][info.multiPV] = line
             latest[info.multiPV] = line
+            // Bricht die Suche ab, nennt Stockfish zum Schluss Züge der vorigen Tiefe noch einmal, neu gereiht.
+            // Darübergeschrieben stünde ein Zug doppelt da, und ein anderer fehlte.
+            if (byDepth[info.depth]?.count ?? 0) < expected { byDepth[info.depth, default: [:]][info.multiPV] = line }
         }
         let complete = byDepth.filter { $0.value.count >= expected }.max { $0.key < $1.key }?.value
         let lines = (complete ?? latest).sorted { $0.key < $1.key }.map(\.value)

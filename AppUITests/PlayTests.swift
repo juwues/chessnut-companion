@@ -46,8 +46,8 @@ final class PlayTests: UITestCase {
         // Ansagen geht auch ohne Brett.
         button(app, "Mehr").tap()
         button(app, "Ansagen").tap()
-        button(app, "Züge und Jess").tap()
-        let spoken = app.staticTexts["Ansagen: Züge und Jess"]
+        button(app, "Züge und Coach").tap()
+        let spoken = app.staticTexts["Ansagen: Züge und Coach"]
         XCTAssertTrue(spoken.waitForExistence(timeout: 5))
         sleep(1)
         shoot("03c-ansagen-an")

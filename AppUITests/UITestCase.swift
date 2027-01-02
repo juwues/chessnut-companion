@@ -116,7 +116,7 @@ class UITestCase: XCTestCase {
         app.alerts.buttons[answer].tap()
     }
 
-    /// Nach dem Ende der Partie führt nichts mehr zurück, man schließt sie. Auch Jess hat Knöpfe, die so heißen.
+    /// Nach dem Ende der Partie führt nichts mehr zurück, man schließt sie.
     func closeGame(_ app: XCUIApplication) {
         let close = app.navigationBars.buttons["Schließen"]
         XCTAssertTrue(close.waitForExistence(timeout: 5))
@@ -155,7 +155,7 @@ class UITestCase: XCTestCase {
         app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Partie vo'")).firstMatch
     }
 
-    /// Dieser Weg erscheint erst mit dem Fazit, und anders als „Mit Jess besprechen“ auch, wenn es nichts zu besprechen gibt.
+    /// Dieser Weg erscheint erst mit dem Fazit, und anders als „Mit dem Coach besprechen“ auch, wenn es nichts zu besprechen gibt.
     func waitForReview(_ app: XCUIApplication, timeout: TimeInterval = 180) {
         XCTAssertTrue(app.buttons["Vollständige Analyse"].waitForExistence(timeout: timeout))
     }
@@ -167,16 +167,26 @@ class UITestCase: XCTestCase {
         link.tap()
     }
 
+    /// Heißt je nach Güte des Zugs „Was wäre besser gewesen?“ oder „Was wäre noch besser gewesen?“.
+    func betterQuestion(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Was wäre' AND label ENDSWITH 'besser gewesen?'")).firstMatch
+    }
+
+    /// Ein Zug, der statt des gespielten möglich war, mit seinen Werten.
+    func alternative(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label MATCHES '.+, (Beste Wahl|Am häufigsten|Auch möglich), Bewertung.+'")).firstMatch
+    }
+
     /// Blättert mit dem Coach bis zu einem Zug, zu dem man „Was wäre besser gewesen?“ fragen kann. Zu starken Zügen gibt es nichts Besseres,
     /// Fehler sind Aufgaben. Stockfish rechnet mit zwei Threads nie ganz gleich: Selten zählen alle vier Highlights als Fehler, dann wird neu ausgewertet.
     func goToRefinement(_ app: XCUIApplication) {
-        let better = app.buttons["Was wäre besser gewesen?"], next = app.buttons["Nächstes Highlight"]
+        let better = betterQuestion(app), next = app.buttons["Nächstes Highlight"]
         for attempt in 0..<3 {
             if attempt > 0 {
                 app.terminate()
                 app.launch()
                 openReview(app)
-                app.buttons["Mit Jess besprechen"].tap()
+                app.buttons["Mit dem Coach besprechen"].tap()
                 XCTAssertTrue(next.waitForExistence(timeout: 5))
             }
             for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
@@ -185,9 +195,10 @@ class UITestCase: XCTestCase {
         XCTFail("In drei Auswertungen keine kleine Verbesserung")
     }
 
-    /// Steht in der Reihe zwischen „Was wäre besser gewesen?“ und „Worauf kommt es jetzt an?“. Welche es ist, hängt davon ab, wie schwach der Zug war.
+    /// Steht in der Reihe zwischen „Was wäre besser gewesen?“ und der letzten. Wie sie heißt, hängt davon ab, wie schwach der Zug war und was danach kam.
     func secondQuestion(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label IN %@", ["Was hat mein Gegner jetzt vor?", "Woran hätte ich das erkannt?"])).firstMatch
+        let reply = app.buttons.matching(NSPredicate(format: "label IN %@", ["Wie antwortet mein Gegner am besten?", "Wie kann mein Gegner das ausnutzen?"])).firstMatch
+        return reply.exists ? reply : app.buttons["Woran hätte ich das erkannt?"]
     }
 
     /// Vor und zwischen den Fehlern kann eine kleine Verbesserung liegen, das kann von Auswertung zu Auswertung wechseln.
@@ -202,9 +213,9 @@ class UITestCase: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Willkommen bei .+")).firstMatch
     }
 
-    /// Jess oben auf der Seite „Coach Jess“. Die Figur ist Zierde und deshalb nur über ihren Platz links neben der Begrüßung zu treffen.
+    /// Jess oben auf der Seite „Coach“. Die Figur ist Zierde und deshalb nur über ihren Platz links neben der Begrüßung zu treffen.
     func tapJess(_ app: XCUIApplication) {
-        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"].frame
+        let greeting = app.staticTexts["Hi, ich bin dein Coach"].frame
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: greeting.minX - 66, dy: greeting.midY)).tap()
     }
 

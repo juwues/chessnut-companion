@@ -22,6 +22,7 @@ final class AppModel {
     let chessCom: ChessComAccount
     let progress: PlayerProgress
     let package: ExtraPackage
+    let arrival: AppArrival
     var path: [Route] = [] {
         willSet { if !path.isEmpty, newValue.last != .game, newValue.count == path.count, newValue != path { PageSlide.run() } }
     }
@@ -127,15 +128,17 @@ final class AppModel {
                         directory: URL.applicationSupportDirectory.appending(path: "Companion"),
                         coachAccount: CoachAccount(host: Bundle.main.object(forInfoDictionaryKey: "CoachHost") as? String,
                                                    store: CoachKeychain(), http: URLSessionHTTPClient()),
-                        lichessStore: LichessKeychain(), package: AppStorePackage.make(state: settings.packageState))
+                        lichessStore: LichessKeychain(), package: AppStorePackage.make(state: settings.packageState),
+                        arrival: AppArrival(lastUse: settings.lastUse))
     }
 
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach & ConversationWriter)? = nil,
          lichessStore: any LichessCredentialStore, lichessHTTP: any HTTPClient & HTTPLineClient = URLSessionHTTPClient(),
          chessComHTTP: any HTTPClient = URLSessionHTTPClient(), package: ExtraPackage,
-         speech: (any SpeechOutput)? = nil, sound: (any SoundOutput)? = nil,
+         arrival: AppArrival = AppArrival(), speech: (any SpeechOutput)? = nil, sound: (any SoundOutput)? = nil,
          nearbyLink: @escaping @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink = { NearbyNetworkLink(invitation: $0, isHost: $1) }) {
         self.settings = settings
+        self.arrival = arrival
         isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
         let narrator = Narrator(output: speech ?? SpeechService())

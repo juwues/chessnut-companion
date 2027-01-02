@@ -10,14 +10,14 @@ final class MotionTests: UITestCase {
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
         openReview(app)
-        app.buttons["Mit Jess besprechen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         let next = app.buttons["Nächstes Highlight"], back = app.buttons["Vorheriges Highlight"], card = app.buttons["karte"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         for button in [next, next, back, card, next, back] {
             sleep(2)
             button.tap()
         }
-        let better = app.buttons["Was wäre besser gewesen?"]
+        let better = betterQuestion(app)
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
         // Vielleicht lag die einzige kleine Verbesserung schon davor, das kann von Auswertung zu Auswertung wechseln.
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && back.exists { back.tap() }
@@ -50,6 +50,37 @@ final class MotionTests: UITestCase {
         sleep(2)
     }
 
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Analyse durchblättern, einen anderen Zug ausprobieren, auf der Zeitlinie mit Pfeil, Tipp und Wischen wandern, zurück, dann Coach fragen.
+    func testAnalysisMotion() throws {
+        let app = launch("-ausgewertet", "-zeige", "analyse", "-zug", "13")
+        let next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], close = app.buttons["Schließen"], other = alternative(app)
+        XCTAssertTrue(other.waitForExistence(timeout: 30))
+        sleep(3)
+        for button in [back, next] { button.tap(); sleep(2) }
+        XCTAssertTrue(other.waitForExistence(timeout: 30))
+        other.tap()
+        let steps = app.buttons.matching(NSPredicate(format: "label MATCHES '.+, (Du|Gegner)(, Schach)?'"))
+        XCTAssertTrue(steps.element(boundBy: 2).waitForExistence(timeout: 30))
+        sleep(3)
+        for button in [next, next, back] { button.tap(); sleep(1) }
+        steps.element(boundBy: 2).tap()
+        sleep(1)
+        // Langsam über zwei Züge zurück, dann mit Schwung nach vorn.
+        let line = steps.element(boundBy: 2).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        line.press(forDuration: 0.05, thenDragTo: line.withOffset(CGVector(dx: 240, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(2)
+        steps.element(boundBy: 1).swipeLeft()
+        sleep(2)
+        close.tap()
+        sleep(2)
+        app.buttons["Coach fragen"].tap()
+        sleep(2)
+        let better = betterQuestion(app)
+        if better.exists { better.tap(); sleep(2) }
+        close.tap()
+        sleep(1)
+    }
+
     /// Nur zum Filmen, siehe scripts/ui-tests.sh: Jess groß und klein, jede Miene, beim Überlegen auch die Blicke, zuletzt ein Wechsel mitten im anderen.
     func testCoachMotion() throws {
         let app = XCUIApplication()
@@ -70,7 +101,7 @@ final class MotionTests: UITestCase {
         let app = launch("-hell")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Coach Jess")
+        openSettingsPage(app, "Coach")
         sleep(28)
         for _ in 0..<4 {
             tapJess(app)
@@ -163,6 +194,46 @@ final class MotionTests: UITestCase {
         sleep(5)
     }
 
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Nach dem Start bringt ein Licht Brett und Name hervor, dann kommt der Rest, und „Verbinden“ fährt auf sein Zeichen zusammen.
+    /// Dasselbe hell, mit offener Partie, nach der Einführung und mit einem Tipp mittendrin. Zurück aus einer anderen Seite und
+    /// aus dem Hintergrund steht es gleich so da, auch wenn man mitten im Auftritt geht.
+    func testAppStart() throws {
+        let app = launch("-app-start")
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].waitForExistence(timeout: 20))
+        sleep(5)
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].isHittable)
+        button(app, "Neue Partie").tap()
+        sleep(2)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        sleep(3)
+
+        let second = launch("-app-start", "-hell")
+        XCTAssertTrue(button(second, "Neue Partie").waitForExistence(timeout: 20))
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        second.activate()
+        sleep(3)
+
+        let light = launch("-app-start", "-hell", "-partie", "e2e4,e7e5,g1f3,d7d6")
+        XCTAssertTrue(button(light, "Weiterspielen").waitForExistence(timeout: 20))
+        sleep(5)
+
+        let first = launch("-app-start", "-einfuehrung")
+        XCTAssertTrue(first.buttons["Intro überspringen"].waitForExistence(timeout: 20))
+        sleep(1)
+        first.buttons["Intro überspringen"].tap()
+        sleep(5)
+        XCTAssertTrue(button(first, "Neue Partie").isHittable)
+
+        let hasty = launch("-app-start", "-hell")
+        for _ in 0..<6 { hasty.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap() }
+        sleep(4)
+    }
+
     /// Nur zum Filmen, siehe scripts/ui-tests.sh: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt. Danach flach und in 3D, drehen, trennen.
     func testBoardMotion() throws {
         var app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")
@@ -200,7 +271,7 @@ final class MotionTests: UITestCase {
     func testExerciseMotion() throws {
         let app = launch("-falle")
         openReview(app)
-        app.buttons["Mit Jess besprechen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         let solution = app.buttons["Zeig die Lösung"], again = app.buttons["Noch ein Versuch"]
         goToExercise(app)
         sleep(3)
