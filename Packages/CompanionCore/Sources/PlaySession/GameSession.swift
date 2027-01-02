@@ -118,13 +118,16 @@ public final class GameSession: Identifiable {
     let board: BoardHub?
     private let thinkTime: ThinkTime
     private let onChange: @MainActor (GameChange) -> Void
-    @ObservationIgnored private var thinking: Task<Void, Never>?
+    // Je Aufgabe gibt es höchstens eine, die nächste löst sie ab. Bliebe die alte am Leben, griffe sie später in eine Partie ein, die längst weiter ist.
+    /// Alles, was im nächsten Zug des Computers endet: Live-Coach fragen, auf den Spieler warten, Zug suchen.
+    @ObservationIgnored private var thinking: Task<Void, Never>? { didSet { oldValue?.cancel() } }
     @ObservationIgnored private var isInBackground = false
     /// Vorher antwortet der Computer-Gegner nicht. Für Tests lesbar.
     @ObservationIgnored private(set) var earliestReply: ContinuousClock.Instant?
-    @ObservationIgnored private var expiry: Task<Void, Never>?
-    @ObservationIgnored private var missing: Task<Void, Never>?
-    @ObservationIgnored private var finale: Task<Void, Never>?
+    @ObservationIgnored private var expiry: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+    @ObservationIgnored private var missing: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+    @ObservationIgnored private var finale: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+    @ObservationIgnored private var entering: Task<Void, Never>? { didSet { oldValue?.cancel() } }
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
@@ -170,9 +173,9 @@ public final class GameSession: Identifiable {
     public func start(after entrance: Duration = .zero) {
         if entrance > .zero {
             self.entrance = .now + entrance
-            Task { [weak self] in
+            entering = Task { [weak self] in
                 try? await Task.sleep(for: entrance)
-                self?.entrance = nil
+                if !Task.isCancelled { self?.entrance = nil }
             }
         }
         if let link {
@@ -739,7 +742,8 @@ public final class GameSession: Identifiable {
     }
 
     private func letOpponentMove(notBefore earliest: ContinuousClock.Instant = .now) {
-        guard let config = record.opponent else { return }
+        // Der einzige Weg zu einem Zug des Computers. Für einen Menschen zieht er nie, egal wer hier anklopft.
+        guard let config = record.opponent, !game.isOver, !record.isHuman(game.sideToMove) else { return }
         phase = .opponentThinking
         let position = EnginePosition(game), opponent = opponent
         thinking = Task { [weak self] in
