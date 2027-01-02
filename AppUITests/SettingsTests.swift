@@ -140,7 +140,7 @@ final class SettingsTests: UITestCase {
         // Jess stellt sich oben vor. Der Schalter ändert nur den Satz darunter.
         let greeting = app.staticTexts["Hi, ich bin dein Coach"]
         XCTAssertTrue(greeting.exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In der Partie klingt das'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In der Partie klinge ich'")).firstMatch.exists)
         let live = app.switches["Live-Coach"].switches.firstMatch
         (live.exists ? live : app.switches["Live-Coach"]).tap()
         XCTAssertTrue(app.staticTexts["In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch."].waitForExistence(timeout: 5))

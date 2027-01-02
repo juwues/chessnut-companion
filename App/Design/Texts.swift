@@ -12,7 +12,7 @@ extension Side {
 
 /// Was es nur in dieser App gibt, erklärt überall derselbe Satz, direkt beim Bedienelement.
 enum Explanation {
-    static let liveCoach = "Dein Coach meldet sich zur Unterstützung, wenn ein Zug schwach war."
+    static let liveCoach = "Meldet sich, wenn ein Zug schwach war."
     static let lichess = "Spiele online und synchronisiere deine Partien"
     static let chessCom = "Werte Partien aus, die du dort gespielt hast"
 }

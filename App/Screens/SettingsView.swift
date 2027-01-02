@@ -174,7 +174,7 @@ struct CoachSettingsView: View {
                         SettingsLabel("Freigeschaltet", symbol: "checkmark")
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
-                            RowLabel(title: "Frag deinen Coach, so viel du magst",
+                            RowLabel(title: "Frag, so viel du magst",
                                      detail: "Beliebig oft nachfragen, dazu weitere Brettdesigns." + (offer == .purchase ? " Einmal zahlen, kein Abo." : ""))
                             PackagePill(occasion: .settings)
                         }
@@ -225,7 +225,7 @@ struct CoachSettingsView: View {
     /// Jess stellt sich vor und sagt, was in der Partie von Jess zu hören ist. Der Schalter darunter ändert nur diesen Satz.
     private func introduction(isLive: Bool) -> some View {
         CoachBubble(style: .portrait, title: "Hi, ich bin dein Coach", castsShadow: false, isLively: true) {
-            Text(isLive ? "In der Partie klingt das zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
+            Text(isLive ? "In der Partie klinge ich zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
                 : "In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch.")
                 .fixedSize(horizontal: false, vertical: true)
                 .id(isLive)
