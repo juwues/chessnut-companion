@@ -183,7 +183,7 @@ private struct MoveTimeline: View {
             LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: Self.margin).padding(.top, 24).allowsHitTesting(false)
         }
         .onScrollPhaseChange { _, phase in isByHand = phase == .interacting || phase == .decelerating }
-        .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.x / step).rounded()) } action: { _, index in
+        .onScrollGeometryChange(for: Int.self) { [step] in Int(($0.contentOffset.x / step).rounded()) } action: { _, index in
             guard isByHand, index != stop, trial.moves.indices.contains(index) else { return }
             stop = index
             follow(index)

@@ -269,7 +269,10 @@ struct AnalysisView: View {
     private func title(of move: ReviewedMove) -> String { isStrength ? Highlight.Kind.strength.title : move.judgement.title }
 
     private func spoken(_ wording: MoveWording?) -> String {
-        ([wording?.text ?? startTitle, detail(wording)] + [session.shownMove.map(title)].compactMap(\.self) + (explorer.played?.spokenValues(for: viewpoint) ?? [])).joined(separator: ", ")
+        var parts: [String] = [wording?.text ?? startTitle, detail(wording)]
+        if let move = session.shownMove { parts.append(title(of: move)) }
+        if let played = explorer.played { parts += played.spokenValues(for: viewpoint) }
+        return parts.joined(separator: ", ")
     }
 
     private func detail(_ wording: MoveWording?) -> String {
@@ -552,8 +555,10 @@ private extension MoveExplorer.Candidate {
 
     /// Zu zweit wird vorgelesen, aus wessen Sicht bewertet wird.
     func spokenValues(for name: String?) -> [String] {
-        [score.map { "Bewertung \($0.spokenText(for: name ?? "dich"))" },
-         likelihood == nil ? nil : share(isKnown: true).map { "ziehen \($0.replacing("<", with: "unter")) der Spieler" }].compactMap(\.self)
+        var values: [String] = []
+        if let score { values.append("Bewertung \(score.spokenText(for: name ?? "dich"))") }
+        if let share = share(isKnown: true) { values.append("ziehen \(share.replacing("<", with: "unter")) der Spieler") }
+        return values
     }
 }
 
