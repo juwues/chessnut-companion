@@ -73,18 +73,13 @@ final class TwoPlayerTests: UITestCase {
 
         button(app, "Partie auswerten").tap()
         waitForReview(app)
-        // Der Anfang der Seite gilt für beide und bleibt beim Umschalten stehen.
-        let title = app.staticTexts["Weiß gewinnt"]
-        XCTAssertTrue(title.exists)
+        // Die Seite gilt für beide.
+        XCTAssertTrue(app.staticTexts["Weiß gewinnt"].exists)
+        XCTAssertTrue(gamePage(app).exists)
         XCTAssertTrue(app.staticTexts["Schwarz hat nach drei Zügen aufgegeben"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["Schlussstellung"].exists)
         sleep(1)
-        shoot("57-auswertung-weiss")
-        app.buttons["Schwarz"].tap()
-        sleep(1)
-        XCTAssertTrue(app.buttons["Schwarz"].isSelected)
-        XCTAssertTrue(title.exists)
-        shoot("58-auswertung-schwarz")
+        shoot("57-auswertung-zu-zweit")
         app.swipeUp()
         sleep(1)
         // Bezeichnung und Wert einer Zeile sind für den Test ein gemeinsames Element.
@@ -94,7 +89,7 @@ final class TwoPlayerTests: UITestCase {
 
     /// Nebeneinander dreht sich das Brett zu dem, der zieht, gegenüber liegt es still, und jeder hat eigene Werkzeuge. Wird auch gefilmt.
     func testBoardFollowsSeating() throws {
-        let app = launch("-partie", "e2e4,e7e5", "-zu-zweit", "nebeneinander", "-zeige", "partie")
+        let app = launch("-partie", "e2e4,e7e5", "-sitzweise", "nebeneinander", "-zeige", "partie")
         let corner = app.descendants(matching: .any)["feld-a1"], far = app.descendants(matching: .any)["feld-h8"]
         func waitForSide(_ side: String) {
             let turned = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { (corner.frame.midY > far.frame.midY) == (side == "Weiß") } }, evaluatedWith: nil)
@@ -140,6 +135,23 @@ final class TwoPlayerTests: UITestCase {
         tapSquare(app, "a4")
         sleep(1)
         shoot("65-gegenueber-geht-nicht")
+    }
+
+    /// Das Fazit gilt beiden, im Gespräch sagt Jess „du“. Deshalb fragt erst der Knopf, mit wem.
+    func testJessAsksWhomToTalkTo() throws {
+        let app = launch("-verlauf", "-zu-zweit", "-zeige", "partiedetails")
+        let talk = app.buttons["Mit Jess besprechen"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Zug von Weiß'")).firstMatch.exists)
+        talk.tap()
+        let black = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Schwarz'")).firstMatch
+        XCTAssertTrue(black.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("58-mit-wem-spricht-jess")
+        black.tap()
+        XCTAssertTrue(app.navigationBars["Mit Jess"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("58b-jess-spricht-mit-schwarz")
     }
 
     /// Zu zweit meldet sich der Live-Coach nur auf Wunsch, auch nur für eine Seite, und hält niemanden auf. Hell und mit großer Schrift.

@@ -24,7 +24,7 @@ SCREENS = {
     "Nearby.*View": "zwei-geraete",
     "InvitationBanner": "zwei-geraete-(gesucht|hier|wartet)",
     "GamesView|BoardImportView": "partien",
-    "Review(Overview|Parts).*|ExerciseSection": "partiedetails",
+    "Review(Overview|Parts).*|GameDetails|ExerciseSection": "partiedetails",
     "Analysis.*|Trial.*": "analyse",
     "GuidedReviewView": "besprechung",
     "SettingsView": "einstellungen|brett$|gegner|coach",

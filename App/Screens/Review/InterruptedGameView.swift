@@ -2,10 +2,11 @@ import ChessDomain
 import PlaySession
 import SwiftUI
 
-/// Partiedetails, solange die Partie nicht zu Ende ist: welche das ist, wo sie steht, dann weiterspielen. Ausgewertet wird erst danach.
+/// Die Seite einer Partie, solange sie nicht zu Ende ist: welche das ist, wo sie steht, dann weiterspielen. Ausgewertet wird erst danach.
 struct InterruptedGameView: View {
     var record: GameRecord
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -37,7 +38,7 @@ struct InterruptedGameView: View {
                 .padding(.vertical, 12)
         }
         .screen()
-        .navigationTitle("Partiedetails")
+        .navigationTitle(record.pageTitle(isShort: typeSize.isAccessibilitySize))
         .navigationBarTitleDisplayMode(.inline)
         .gameMenu(for: record)
     }

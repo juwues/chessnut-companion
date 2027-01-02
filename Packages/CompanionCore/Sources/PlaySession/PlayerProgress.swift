@@ -141,10 +141,6 @@ public final class PlayerProgress {
         library.records.played.filter { $0.countsForProgress && $0.id != record?.id && $0.lastPlayedAt <= record?.lastPlayedAt ?? .distantFuture }
     }
 
-    /// Die neueste der letzten Partien, der noch die Auswertung fehlt. Ältere ändern an Vorsatz und Schnitt kaum etwas
-    /// und kosten nur Akku.
-    public var awaitingReview: GameRecord? { games().prefix(Self.window).first { $0.review == nil } }
-
     // MARK: - Eigener Schnitt
 
     public func usualPlay(before record: GameRecord) -> UsualPlay? {

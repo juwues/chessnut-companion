@@ -74,7 +74,7 @@ final class OnlineTests: UITestCase {
         sleep(1)
         shoot("79b-partiedetails-menue")
         button(app, "Partie löschen").tap()
-        XCTAssertTrue(app.navigationBars["Partiedetails"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(gamePage(app).waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Sie verschwindet nur aus dieser App. Bei Lichess bleibt sie erhalten."].waitForExistence(timeout: 5))
         XCTAssertFalse(row.exists)
         shoot("79c-partie-geloescht")

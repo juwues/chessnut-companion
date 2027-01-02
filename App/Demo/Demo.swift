@@ -12,7 +12,7 @@ import Synchronization
 /// Startet die App mit simuliertem Brett und Beispielpartien, für UI-Tests und die Arbeit im Simulator.
 /// Die Engines sind echt, nur Brett und Coach sind Attrappen.
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien, mit `-seite coach` gleich auf dieser Seite), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-quer` (öffnet diese Partie gleich im Querformat) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, die so verbunden ist oder so liegt (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-telefon anna` zeigt einen Bildschirm für die Bilder der Einführung (Namen in `DemoPhone`). `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. `-zu-zweit gegenueber` (oder `nebeneinander`) macht aus der Partie aus `-partie` eine zwischen Anna und Ben, `-tipp` fragt darin gleich nach einem Tipp. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
+/// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien, mit `-seite coach` gleich auf dieser Seite), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-zu-zweit` (die neueste Partie spielten zwei Menschen, schon ausgewertet), `-nachholen` (Partien ohne Auswertung werden wie in der echten App von sich aus ausgewertet), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-uhr` (öffnet diese Partie gleich mit der großen Uhr) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, die so verbunden ist oder so liegt (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-telefon anna` zeigt einen Bildschirm für die Bilder der Einführung (Namen in `DemoPhone`). `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. `-sitzweise gegenueber` (oder `nebeneinander`) macht aus der Partie aus `-partie` eine zwischen Anna und Ben, `-tipp` fragt darin gleich nach einem Tipp. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -33,6 +33,8 @@ struct Demo {
     var hasBrokenGame = false
     var hasTrap = false
     var hasHistory = false
+    var hasTwoPlayerGame = false
+    var catchesUp = false
     var lichess: DemoLichess?
     var secondsLeft: Double?
     var placement: Placement?
@@ -100,11 +102,11 @@ struct Demo {
                     showsIntro: arguments.contains("-einfuehrung"), explains: arguments.contains("-erklaeren"), isUpdated: arguments.contains("-neuerungen"), hasClaudeKey: arguments.contains("-schluessel"),
                     isOverLimit: arguments.contains("-tageslimit"),
                     hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasNoBoard: arguments.contains("-ohne-brett"), hasNoPermission: arguments.contains("-ohne-bluetooth"), isFlaky: arguments.contains("-wackelkontakt"), hasBrokenGame: arguments.contains("-unlesbar"),
-                    hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"),
+                    hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"), hasTwoPlayerGame: arguments.contains("-zu-zweit"), catchesUp: arguments.contains("-nachholen"),
                     lichess: arguments.contains("-online") ? DemoLichess(isChallenging: arguments.contains("-herausforderung"), isPlaying: list("-telefon") == ["online"], invitesAfter: list("-einladung").first.flatMap(Double.init).map { .seconds($0) }) : nil, secondsLeft: secondsLeft, placement: placement,
                     hasPartner: arguments.contains("-mitspieler"), partnerAbsence: arguments.contains("-verlassen") ? .seconds(3600) : arguments.contains("-abbruch") ? .seconds(12) : nil, contact: list("-geraete").first.flatMap(DemoContact.init), phone: list("-telefon").first.flatMap(DemoPhone.init), invitation: nearby, ownMoves: moves("-zuege"), ownName: list("-name").first,
                     package: arguments.contains("-tester") ? .tester : arguments.contains("-verkauf") ? .purchase : nil, hasNoAppStore: arguments.contains("-ohne-app-store"),
-                    screen: list("-zeige").first, seating: list("-zu-zweit").first.map { $0 == "gegenueber" ? .across : .beside }, asksForHint: arguments.contains("-tipp"))
+                    screen: list("-zeige").first, seating: list("-sitzweise").first.map { $0 == "gegenueber" ? .across : .beside }, asksForHint: arguments.contains("-tipp"))
     }
 
     func makeModel() -> AppModel {
@@ -148,7 +150,8 @@ struct Demo {
         if let contact {
             running.insert(contact.record, at: 0)
         }
-        model.seed(running + (showsIntro ? [] : hasHistory ? Self.history : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
+        model.catchesUpOnReviews = catchesUp
+        model.seed(running + (hasTwoPlayerGame ? [Self.twoPlayerGame] : []) + (showsIntro ? [] : hasHistory ? Self.history : hasTrap ? [Self.trap] + Self.records.dropFirst() : Self.records))
         model.library.source = Self.download
         model.undoLimit = .seconds(20)
         model.noticeLimit = .seconds(12)
@@ -272,6 +275,16 @@ struct Demo {
             return record
         }
         return wins + losses
+    }
+
+    /// Dieselben Züge wie `trap`, aber am Brett zwischen zwei Menschen. Auf beiden Seiten gibt es etwas zu besprechen.
+    private static var twoPlayerGame: GameRecord {
+        var record = GameRecord(startedAt: trap.startedAt + 3600, opponent: nil, playerSide: .white, moves: trap.moves, outcome: trap.outcome)
+        record.review = review(of: record, allowingMate: 12, answer: "Nf3#", accuracy: 58)
+        // Schwarz stellt den Springer ein, Weiß sieht es nicht.
+        record.review?.moves[11].judgement = .mistake
+        record.review?.moves[11].winBefore = 62
+        return record
     }
 
     /// Jeder Zug gilt als bester, bis auf den einen, der ein Matt zulässt.
