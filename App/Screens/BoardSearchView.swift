@@ -163,7 +163,6 @@ struct BoardSearchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var search: BoardSearch
-    @ScaledMetric private var iconWidth: CGFloat = 28
 
     init(search: BoardSearch) { _search = State(initialValue: search) }
 
@@ -174,7 +173,7 @@ struct BoardSearchView: View {
                     SearchPicture(phase: search.phase, placement: model.hub.livePlacement)
                     VStack(alignment: .leading, spacing: 24) {
                         WindowMessage(title, text)
-                        if !tips.isEmpty { tipList }
+                        if !tips.isEmpty { WindowTips(tips: tips) }
                         if search.phase == .unauthorized {
                             Text("Das Brett ist optional. Spielen kannst du jederzeit auch ohne.").foregroundStyle(Color.inkMuted)
                         }
@@ -248,38 +247,23 @@ struct BoardSearchView: View {
     }
 
     /// Nach der Kurzanleitung des Chessnut Go: Ohne Verbindung geht Bluetooth am Brett nach einer Minute aus, obwohl es eingeschaltet bleibt.
-    private var tips: [(symbol: String, text: String)] {
+    private var tips: [WindowTip] {
         switch search.phase {
         case .searching: [
-            ("power", "Schalte das Brett ein: Halte die Einschalttaste etwa drei Sekunden gedrückt."),
-            ("light.max", "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
+            WindowTip(symbol: "power", text: "Schalte das Brett ein: Halte die Einschalttaste etwa drei Sekunden gedrückt."),
+            WindowTip(symbol: "light.max", text: "Am Brett blinkt ein blaues Licht. Wenn nicht, drück die Taste noch einmal kurz."),
         ]
         case .notFound: [
-            ("light.max", "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
-            ("ipad.and.iphone", "Hängt das Brett noch an einer anderen App? Dann schalte es aus und wieder ein."),
+            WindowTip(symbol: "light.max", text: "Blinkt das blaue Licht am Brett nicht mehr? Dann drück kurz die Einschalttaste."),
+            WindowTip(symbol: "ipad.and.iphone", text: "Hängt das Brett noch an einer anderen App? Dann schalte es aus und wieder ein."),
         ]
         // iOS fragt nur ein einziges Mal. Danach führt der Weg allein über die Einstellungen.
         case .unauthorized: [
-            ("gearshape", "Öffne die Einstellungen und schalte Bluetooth ein."),
-            ("magnifyingglass", "Danach geht die Suche weiter."),
+            WindowTip(symbol: "gearshape", text: "Öffne die Einstellungen und schalte Bluetooth ein."),
+            WindowTip(symbol: "magnifyingglass", text: "Danach geht die Suche weiter."),
         ]
         case .bluetoothOff, .connected: []
         }
-    }
-
-    private var tipList: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(tips, id: \.text) { tip in
-                Label {
-                    Text(tip.text)
-                } icon: {
-                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(width: iconWidth)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .panel()
     }
 
     @ViewBuilder private var action: some View {

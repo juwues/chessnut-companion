@@ -49,6 +49,7 @@ MotionTests/testAnalysisMotion analyse
 MotionTests/testExerciseMotion aufgabe
 MotionTests/testIntroMotion einfuehrung
 MotionTests/testGameMotion partie
+MotionTests/testKeyMoments schluesselmomente
 MotionTests/testCoachMotion jess
 MotionTests/testLivelyJess jess-lebendig
 MotionTests/testBoardMotion am-brett

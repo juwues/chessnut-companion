@@ -120,6 +120,35 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+/// Räumt etwas weg, das im Bildschirm steht: eine Blase von Jess (`CoachBubble.dismiss`) oder die Karte mit den Neuerungen. Grau, denn grün ist nur, was weiterführt.
+struct DismissButton: View {
+    var label = "Hinweis schließen"
+    /// Läuft sie ab, schließt sich die Nachricht von selbst.
+    var countdown: Range<ContinuousClock.Instant>?
+    /// Was danach geschieht, für VoiceOver.
+    var hint = ""
+    var action: () -> Void
+
+    @ScaledMetric(relativeTo: .subheadline) private var scaledSide: CGFloat = 28
+
+    var body: some View {
+        let side = min(scaledSide, 36)
+        Button(action: action) {
+            Image(systemName: "xmark").font(.system(size: side * 0.43, weight: .bold)).foregroundStyle(Color.inkMuted)
+                .frame(width: side, height: side)
+                .background(Color.ink.opacity(0.09), in: .circle)
+                .background { if let countdown { CountdownRing(range: countdown).padding(-4) } }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(label)
+        .accessibilityHint(hint)
+        // So schließt der Kreis mit dem Rand des Textes ab, nicht die größere Fläche zum Tippen.
+        .padding(.trailing, (side - 44) / 2)
+    }
+}
+
 /// Schließt ein Fenster oder eine Seite ohne „Zurück“: das runde X von iOS, immer oben links.
 struct CloseButton: View {
     var action: () -> Void
@@ -388,6 +417,42 @@ struct WindowMessage: View {
             Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             if let text { Text(text).foregroundStyle(Color.inkMuted) }
         }
+    }
+}
+
+struct WindowTip {
+    var symbol: String
+    var title: String?
+    var text: String
+}
+
+/// Mehrere Dinge, die in einem Fenster zu prüfen oder zu tun sind, jedes mit seinem Zeichen.
+struct WindowTips: View {
+    var tips: [WindowTip]
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric private var iconWidth: CGFloat = 28
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(tips, id: \.text) { tip in
+                // Bei sehr großer Schrift gehört die ganze Breite den Wörtern.
+                let isLarge = typeSize.isAccessibilitySize
+                let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                layout {
+                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(width: isLarge ? nil : iconWidth)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let title = tip.title { Text(title).fontWeight(.semibold) }
+                        Text(tip.text).foregroundStyle(tip.title == nil ? Color.ink : .inkMuted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .panel()
     }
 }
 

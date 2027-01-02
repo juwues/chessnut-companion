@@ -18,9 +18,9 @@ public struct GameExit: Identifiable, Equatable, Sendable {
 
 extension GameSession {
     /// Zuerst der Weg, bei dem nichts verloren geht. Leer, wo es nichts zu entscheiden gibt: vor dem ersten Zug und nach dem Ende.
-    /// Online wartet schon vorher jemand.
+    /// Online wartet schon vorher jemand. Solange das Ende noch wirkt, ändert sich an den Wegen nichts.
     public var exits: [GameExit] {
-        guard !isEnded, online != nil || !game.moves.isEmpty else { return [] }
+        guard !showsResult, online != nil || !game.moves.isEmpty else { return [] }
         // Wer nur zuschaut, entscheidet nicht für die beiden am anderen Gerät.
         if record.mode == .watching { return [later] }
         return [later, draw, canAbort ? abort : resignation].compactMap(\.self)

@@ -162,12 +162,7 @@ struct NewsRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
-            Button(action: dismiss) {
-                Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.inkMuted)
-                    .frame(width: 48).frame(minHeight: 48, maxHeight: .infinity).contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityLabel("Neuerungen ausblenden")
+            DismissButton(label: "Neuerungen ausblenden", action: dismiss).padding(.leading, 4).padding(.trailing, 12)
         }
         .fixedSize(horizontal: false, vertical: true)
         .panel()
