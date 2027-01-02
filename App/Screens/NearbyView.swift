@@ -14,6 +14,8 @@ struct NearbyPairingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
+    private var waitingTime: Duration? { pairing.play.flatMap { $0.problem != nil ? nil : $0.isHost ? .usualPairing : .usualConnecting } }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -30,6 +32,7 @@ struct NearbyPairingView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .screen()
+            .offersConnectionHelp(after: waitingTime)
             .navigationTitle(pairing.play?.isHost == true ? "Einladen" : "Beitreten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
@@ -51,7 +54,6 @@ private struct InvitationCode: View {
             WindowMessage("Lass deinen Code scannen", "Dafür auf dem anderen Gerät „Zu zweit“ öffnen, „Jeder am eigenen Gerät“ wählen und auf „Code scannen“ tippen. Danach geht es sofort los.")
                 .fixedSize(horizontal: false, vertical: true)
             ConnectionNote(text: "Eure Geräte verbinden sich über WLAN. Schaltet es auf beiden ein, Internet braucht ihr nicht.")
-            ConnectionHelpButton()
         }
     }
 }
@@ -104,7 +106,6 @@ struct CodeImage: View {
 private struct JoiningMessage: View {
     let play: NearbyPlay
     /// Meist dauert es eine Sekunde. Wer länger wartet, soll das wissen und Hilfe finden.
-    private static let usualTime = Duration.seconds(8)
     @State private var isSlow = false
 
     var body: some View {
@@ -119,62 +120,87 @@ private struct JoiningMessage: View {
                     .clipShape(.rect(cornerRadius: 22))
                     .overlay { DevicePairPicture(symbol: "wifi", isSearching: true) }
                 WindowMessage("Geräte werden verbunden", isSlow
-                    ? "Das dauert länger als sonst. Lasst das andere Gerät den Code weiter zeigen, die Suche läuft noch."
+                    ? "Das dauert länger als sonst. Lasst die App auf beiden Geräten offen, die Suche läuft noch."
                     : "Sie verbinden sich über WLAN, ganz ohne Internet. Lasst die App auf beiden Geräten offen.")
                     .fixedSize(horizontal: false, vertical: true)
-                ConnectionHelpButton(after: Self.usualTime)
             }
             .task {
-                try? await Task.sleep(for: Self.usualTime)
+                try? await Task.sleep(for: .usualConnecting)
                 if !Task.isCancelled { isSlow = true }
             }
         }
     }
 }
 
-/// Kommt erst, wenn sich die Geräte länger nicht finden als sonst. Ohne Angabe ist Zeit, den Code erst einmal zu scannen.
-struct ConnectionHelpButton: View {
-    var delay: Duration
-    @State private var isOffered = false
+extension View {
+    /// Bietet unten Hilfe an, wenn sich die Geräte nach dieser Zeit noch nicht gefunden haben. `nil`: Gerade sucht niemand.
+    func offersConnectionHelp(after delay: Duration?) -> some View { modifier(ConnectionHelpOffer(delay: delay)) }
+}
+
+private struct ConnectionHelpOffer: ViewModifier {
+    var delay: Duration?
+
+    /// Nach welcher Wartezeit die Hilfe kam. Beginnt danach etwas anderes, gilt sie nicht mehr.
+    @State private var offered: Duration?
     @State private var isShown = false
 
-    init(after delay: Duration = .seconds(20)) { self.delay = delay }
+    private var isOffered: Bool { delay != nil && offered == delay }
 
-    var body: some View {
-        VStack {
-            if isOffered { Button("Hilfe beim Verbinden") { isShown = true }.buttonStyle(.secondary).transition(.opacity) }
-        }
-        .frame(maxWidth: .infinity)
-        .animation(.fade, value: isOffered)
-        .task {
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled, !isOffered else { return }
-            isOffered = true
-            AccessibilityNotification.Announcement("Das dauert länger als sonst. Hilfe beim Verbinden ist jetzt da.").post()
-            #if DEBUG
-            if Demo.showsConnectionHelp { isShown = true }
-            #endif
-        }
-        .navigationDestination(isPresented: $isShown) { ConnectionHelpView() }
+    func body(content: Content) -> some View {
+        content
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                if isOffered {
+                    Button("Hilfe beim Verbinden") { isShown = true }
+                        .buttonStyle(.secondary)
+                        .frame(maxWidth: 560)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .bottomBar()
+                        .transition(.opacity)
+                }
+            }
+            .animation(.fade, value: isOffered)
+            .task(id: delay) {
+                guard let delay, !isOffered else { return }
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                offered = delay
+                AccessibilityNotification.Announcement("Hilfe beim Verbinden ist jetzt da.").post()
+                #if DEBUG
+                if Demo.showsConnectionHelp { isShown = true }
+                #endif
+            }
+            .onChange(of: delay) { isShown = false }
+            .navigationDestination(isPresented: $isShown) { ConnectionHelpView() }
     }
+}
+
+extension Duration {
+    /// Der Code ist gescannt, meist dauert es jetzt eine Sekunde.
+    static let usualConnecting = Duration.seconds(8)
+    /// Hier ist Zeit, den Code erst einmal zu scannen oder die App am anderen Gerät zu öffnen.
+    static let usualPairing = Duration.seconds(20)
 }
 
 /// Warum sich zwei Geräte nicht finden, das Wahrscheinlichste zuerst. Haben sie sich gefunden, schließt sich das ganze Fenster.
 private struct ConnectionHelpView: View {
+    /// Der Zugriff steht zuletzt, denn der Knopf darunter führt genau dorthin.
     private static let tips = [
-        WindowTip(symbol: "wifi", title: "WLAN einschalten", text: "Auch im Flugmodus und ohne Netz in der Nähe. Eure Geräte verbinden sich dann direkt."),
-        WindowTip(symbol: "tram.fill", title: "Öffentliches Netz verlassen", text: "In Zügen, Hotels und Cafés lässt das Netz Geräte oft nicht zueinander. Tippt im Kontrollzentrum auf das WLAN-Zeichen: Das trennt nur das Netz, WLAN bleibt an."),
-        WindowTip(symbol: "gearshape", title: "Zugriff erlauben", text: "In den Einstellungen dieser App muss „Lokales Netzwerk“ eingeschaltet sein."),
+        WindowTip(symbol: "tram.fill", title: "Netz im Zug, Hotel oder Café trennen", text: "Dort lässt das WLAN Geräte oft nicht zueinander. Tippt im Kontrollzentrum auf das WLAN-Zeichen: Das trennt nur das Netz und reicht schon."),
+        WindowTip(symbol: "wifi", title: "WLAN nicht ganz ausschalten", text: "In den Einstellungen muss es an sein, auch im Flugmodus. Ein Netz braucht ihr nicht."),
         WindowTip(symbol: "lock.shield", title: "VPN ausschalten", text: "Manche VPN-Apps sperren Geräte in der Nähe aus."),
-        WindowTip(symbol: "personalhotspot", title: "Hotspot nutzen", text: "Hilft das alles nicht, öffnet an einem iPhone den persönlichen Hotspot und verbindet das andere Gerät damit."),
+        WindowTip(symbol: "personalhotspot", title: "Eigenes Netz öffnen", text: "Schaltet an einem iPhone den persönlichen Hotspot ein und verbindet das andere Gerät damit."),
+        WindowTip(symbol: "gearshape", title: "Zugriff erlauben", text: "„Lokales Netzwerk“ muss für diese App an sein."),
     ]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                WindowMessage("Wenn ihr euch nicht findet", "Prüft das auf beiden Geräten und legt sie nebeneinander. Lasst die App offen, die Suche läuft weiter.")
-                WindowTips(tips: Self.tips)
-                SettingsButton()
+                WindowMessage("Prüft das auf beiden Geräten", "Habt ihr die App dafür verlassen, geht die Suche danach von selbst weiter.")
+                VStack(spacing: 12) {
+                    WindowTips(tips: Self.tips)
+                    SettingsButton()
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 560, alignment: .leading)

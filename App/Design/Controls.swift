@@ -401,18 +401,22 @@ struct WindowTip {
 struct WindowTips: View {
     var tips: [WindowTip]
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric private var iconWidth: CGFloat = 28
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(tips, id: \.text) { tip in
-                Label {
+                // Bei sehr großer Schrift gehört die ganze Breite den Wörtern.
+                let isLarge = typeSize.isAccessibilitySize
+                let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                layout {
+                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(width: isLarge ? nil : iconWidth)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         if let title = tip.title { Text(title).fontWeight(.semibold) }
                         Text(tip.text).foregroundStyle(tip.title == nil ? Color.ink : .inkMuted)
                     }
-                } icon: {
-                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(width: iconWidth)
                 }
                 .accessibilityElement(children: .combine)
             }
