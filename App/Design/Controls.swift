@@ -425,6 +425,42 @@ struct WindowMessage: View {
     }
 }
 
+struct WindowTip {
+    var symbol: String
+    var title: String?
+    var text: String
+}
+
+/// Mehrere Dinge, die in einem Fenster zu prüfen oder zu tun sind, jedes mit seinem Zeichen.
+struct WindowTips: View {
+    var tips: [WindowTip]
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric private var iconWidth: CGFloat = 28
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(tips, id: \.text) { tip in
+                // Bei sehr großer Schrift gehört die ganze Breite den Wörtern.
+                let isLarge = typeSize.isAccessibilitySize
+                let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                layout {
+                    Image(systemName: tip.symbol).font(.body.weight(.semibold)).foregroundStyle(Color.inkMuted).frame(width: isLarge ? nil : iconWidth)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let title = tip.title { Text(title).fontWeight(.semibold) }
+                        Text(tip.text).foregroundStyle(tip.title == nil ? Color.ink : .inkMuted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .panel()
+    }
+}
+
 /// Hier steht noch nichts: der Coach, ein Satz von ihm und der Weg, der das ändert.
 struct EmptyNotice<Actions: View>: View {
     var text: String
