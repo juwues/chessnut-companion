@@ -154,6 +154,13 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
         return review(list).verdict(for: player, in: game)
     }
 
+    /// Wo wenig Platz ist, steht nur der Verlauf. Er muss für sich allein stimmen.
+    @Test func courseBeginsTheText() throws {
+        let verdict = try verdict([52, 50, 20, 18, 10], .win(.black, .resignation))
+        #expect(verdict.course.hasPrefix("Die Partie war offen") && verdict.course.hasSuffix("gekippt ist."))
+        #expect(verdict.text.hasPrefix(verdict.course + " ") && verdict.text.count > verdict.course.count + 1)
+    }
+
     @Test func storyFollowsTheGame() throws {
         let win = GameOutcome.win(.white, .resignation), loss = GameOutcome.win(.black, .resignation)
         #expect(try verdict([55, 60, 62, 75, 80], win).story == .steadyWin)

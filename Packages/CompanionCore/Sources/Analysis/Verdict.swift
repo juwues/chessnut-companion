@@ -17,6 +17,8 @@ public struct Verdict: Hashable, Sendable {
 
     public var story: Story
     public var title: String
+    /// Nur der Verlauf, für Stellen mit wenig Platz.
+    public var course: String
     public var text: String
 }
 
@@ -44,7 +46,7 @@ extension GameReview {
         case .openWorse: ("Dein Gegner stand am Ende besser", "In der letzten Stellung lag dein Gegner vorn.")
         case .openEven: ("Am Ende war alles offen", "Die letzte Stellung war ausgeglichen.")
         }
-        return Verdict(story: story, title: title, text: "\(course) \(takeaway(for: player))")
+        return Verdict(story: story, title: title, course: course, text: "\(course) \(takeaway(for: player))")
     }
 
     private func story(_ chances: [Double], outcome: GameOutcome?, player: Side) -> Verdict.Story {

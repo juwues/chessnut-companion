@@ -282,12 +282,12 @@ struct AnalysisView: View {
     }
 
     /// Vor dem ersten Zug geht es um die ganze Partie.
-    private var note: String { session.shownNote ?? session.verdict?.text ?? "" }
+    private var note: String { session.shownNote ?? session.verdict?.course ?? "" }
 
     /// Ob Jess mehr zu sagen hat, als schon dasteht.
     private var hasTalk: Bool {
         let ply = session.ply
-        guard ply > 0 else { return session.summary != session.verdict?.text }
+        guard ply > 0 else { return session.summary.map { $0 != note } ?? false }
         return !session.openQuestions(at: ply).isEmpty || session.shownMoment?.message.text != note
     }
 
@@ -403,7 +403,7 @@ struct AnalysisView: View {
         case .trial:
             Lasting(value: explorer.trial) { trial in
                 if let first = trial.moves.first {
-                    let instead = trial.instead.map { "statt \(MoveWording($0).text)" } ?? "Nach dem Ende der Partie"
+                    let instead = trial.instead.map { "Gespielt: \(MoveWording($0).text)" } ?? "Nach dem Ende der Partie"
                     // Bei sehr großer Schrift rollt die zweite Zeile mit, sonst füllte der Kopf die halbe Karte.
                     UnderBoard(title: MoveWording(first).text, subtitle: typeSize.isAccessibilitySize ? nil : instead, pull: pull, close: { open(nil) }) {
                         TrialPanel(trial: trial, instead: instead, record: session.record, viewpoint: viewpoint, follow: { explorer.follow(to: $0) },

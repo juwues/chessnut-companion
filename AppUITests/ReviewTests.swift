@@ -317,7 +317,7 @@ final class ReviewTests: UITestCase {
         // Was es am Anfang nicht gibt, ist auch nicht zu sehen.
         XCTAssertFalse(back.exists)
         XCTAssertFalse(offersToContinue(app))
-        XCTAssertFalse(ask.exists, "Das Fazit steht schon da, mehr gibt es dazu nicht zu fragen")
+        XCTAssertTrue(ask.exists, "Hier steht nur der Verlauf, Antippen zeigt das ganze Fazit")
         // Text und Symbol auf einer Fläche läsen sich wie ein einziger Knopf.
         XCTAssertGreaterThan(app.buttons["Filter"].frame.minX, app.buttons["Züge"].frame.maxX + 8)
         let field = app.descendants(matching: .any)["feld-e4"], place = field.frame, low = more.frame, onward = next.frame
@@ -360,7 +360,7 @@ final class ReviewTests: UITestCase {
         other.tap()
         burst("19-aufgehen")
         XCTAssertTrue(app.navigationBars["Was wäre, wenn?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["statt Bauer nach d6"].exists)
+        XCTAssertTrue(app.staticTexts["Gespielt: Bauer nach d6"].exists)
         XCTAssertEqual(field.frame, place, "Auch neben der Partie verrutscht nichts")
         XCTAssertFalse(ask.exists || played.exists || app.staticTexts["Zug 2 von 17"].exists, "Was zur Partie gehört, ist nicht zu sehen")
         XCTAssertFalse(app.buttons["Züge"].exists || app.buttons["Filter"].exists)
