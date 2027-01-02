@@ -184,7 +184,7 @@ struct PlayTogetherView: View {
                     // Dieselben Zeichen wie in der Einführung.
                     WayRow("An diesem Gerät", "Ihr teilt euch den Bildschirm oder das Schachbrett.", .twoPlayer) { FieldMark(Image(systemName: "iphone")) }
                     WayRow("Jeder am eigenen Gerät", "Ihr seid im selben Raum und verbindet euch per QR-Code.", .twoDevices) { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
-                    WayRow("Online", "Gegen Freunde oder Unbekannte, mit kostenlosem Konto bei Lichess.", .online) { FieldMark(Image(systemName: GameKind.online.symbol)) }
+                    WayRow("Online", "Gegen Freunde oder Unbekannte, mit Konto bei Lichess.", .online) { FieldMark(Image(systemName: GameKind.online.symbol)) }
                 }
             }
             .padding(16)
