@@ -234,13 +234,14 @@ def moment(film, frame):
 # Seitenansicht: ein Springer aus einem Block, mit wenigen geraden Schnitten.
 
 NECK = np.array([0, -0.12, -0.45], np.float32)
-BACK = [(-0.56, -1.5), (-0.55, -0.6), (-0.47, -0.08), (-0.31, 0.3), (-0.1, 0.58), (0.14, 0.6)]
+BACK = [(-0.66, -1.5), (-0.62, -1.12), (-0.575, -0.8), (-0.545, -0.55), (-0.47, -0.08), (-0.31, 0.3), (-0.1, 0.58), (0.14, 0.6)]
 MUZZLE = [(0.69, 0), (0.64, -0.3), (0.52, -0.41), (0.1, -0.28)]
 MUZZLE_OPEN = [(0.69, 0.01), (0.61, -0.37), (0.49, -0.48), (0.1, -0.29)]
 CHEST = [(0.03, -0.43), (0.36, -0.95), (0.38, -1.5)]
-MANE = [(0.07, 0.74), (-0.17, 0.7), (-0.4, 0.4), (-0.58, -0.02), (-0.67, -0.5), (-0.67, -1.5)]
-MANE_INSIDE = [(-0.38, -1.5), (-0.38, -0.52), (-0.31, -0.1), (-0.18, 0.17), (-0.02, 0.38), (0.08, 0.6)]
-MANE_FLOW = [(-0.04, 0.87)] + MANE[1:]  # Daran laufen die Kerben entlang und oben gerade hinaus, statt am Scheitel abzuknicken.
+# Die Mähne endet spitz am Hals, wie beim echten Pferd. Liefe sie unten aus dem Bild, sähe der ganze Körper behaart aus.
+MANE = [(0.07, 0.74), (-0.17, 0.7), (-0.4, 0.4), (-0.58, -0.02), (-0.665, -0.42), (-0.655, -0.66), (-0.585, -0.93)]
+MANE_INSIDE = [(-0.5, -0.72), (-0.4, -0.44), (-0.31, -0.1), (-0.18, 0.17), (-0.02, 0.38), (0.08, 0.6)]
+MANE_FLOW = [(-0.04, 0.87)] + MANE[1:4] + [(-0.67, -0.5), (-0.67, -1.5)]  # Daran laufen die Kerben entlang und oben gerade hinaus, statt am Scheitel abzuknicken.
 FRINGE = [(-0.03, 0.6), (-0.01, 0.735), (0.13, 0.735), (0.45, 0.4), (0.4, 0.335), (0.3, 0.42), (0.13, 0.56)]
 BROW = [(-0.106, -0.038), (-0.092, 0), (-0.028, 0.026), (0.046, 0.026), (0.101, -0.004), (0.092, -0.03), (0.028, -0.004), (-0.028, -0.007)]
 # Breite, Tiefe von und bis, Höhe: Das Ohr läuft zu und ist oben gerade abgeschnitten.
@@ -364,10 +365,11 @@ def mane(p):
     # Wie mit dem Messer: zum Rücken hin steil, zum Gesicht hin flach. Die flache Seite fängt das Licht.
     groove = sum(smooth(np.minimum(1 + (inward - at) / 0.024, 1 - (inward - at) / 0.05), 0, 1) for at in (0.085, 0.17))
     groove = np.maximum(groove - smooth(z, 0.34, 0.62), 0) * 0.042  # Vor dem Ohr hebt sich das Messer: Die Kerbe wird schmal und läuft aus.
+    half = 0.267 + 0.055 * smooth(z, -0.93, -0.35)  # Zur Spitze hin flacher, so schmiegt sie sich an den Hals.
     fringe = slab(outline(y, z, FRINGE), x, np.maximum(slope(y, z, (0.1, 0.6), -50, 0.27, -0.2), 0.1), 0.035, 0.012)
     depth = 0.7 * (y - 0.13) + 0.72 * (z - 0.735)  # Unter der Oberseite der Schräge
     notch = np.maximum(np.abs(x - 0.085) - 0.02 + np.maximum(-depth, 0) * 0.25, np.maximum(-0.04 - depth, 0.1 - y))
-    return np.minimum(slab(outline(y, z, MANE + MANE_INSIDE), x, 0.322 - groove, 0.05, 0.012), cut(fringe, -notch, 0.008))
+    return np.minimum(slab(outline(y, z, MANE + MANE_INSIDE), x, half - groove, 0.05, 0.012), cut(fringe, -notch, 0.008))
 
 
 def ear(q):
@@ -597,7 +599,7 @@ class Studio:
 
         low = (-0.62, -1.12, -1.45)
         p = unbent(lattice(low, (0.62, 1.0, 1.12), STEP), pose)
-        solid = within(p, 0.272, -0.56, 0.69, 0.6, lambda p: head(p, pose.open, pose.flare))
+        solid = within(p, 0.272, -0.66, 0.69, 0.6, lambda p: head(p, pose.open, pose.flare))
         gap, behind = mouth(p, pose)
         self.surface(cut(solid, -gap, 0.018), low, self.cream)
         self.surface(np.maximum(solid + 0.035 + 0.02 * pose.open, behind), low, self.dark)
