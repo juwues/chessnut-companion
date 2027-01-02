@@ -92,6 +92,56 @@ final class TwoPlayerTests: UITestCase {
         shoot("59-auswertung-details")
     }
 
+    /// Nebeneinander dreht sich das Brett zu dem, der zieht, gegenüber liegt es still, und jeder hat eigene Werkzeuge. Wird auch gefilmt.
+    func testBoardFollowsSeating() throws {
+        let app = launch("-partie", "e2e4,e7e5", "-zu-zweit", "nebeneinander", "-zeige", "partie")
+        let corner = app.descendants(matching: .any)["feld-a1"], far = app.descendants(matching: .any)["feld-h8"]
+        func waitForSide(_ side: String) {
+            let turned = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { (corner.frame.midY > far.frame.midY) == (side == "Weiß") } }, evaluatedWith: nil)
+            wait(for: [turned], timeout: 15)
+            sleep(2)
+        }
+        func choose(_ items: String...) {
+            button(app, "Mehr").tap()
+            for item in items {
+                XCTAssertTrue(button(app, item).waitForExistence(timeout: 5), item)
+                button(app, item).tap()
+            }
+        }
+        XCTAssertTrue(corner.waitForExistence(timeout: 20))
+        waitForSide("Weiß")
+        play(app, "g1", "f3", "weißer Springer")
+        waitForSide("Schwarz")
+        shoot("62-nebeneinander-schwarz")
+        play(app, "b8", "c6", "schwarzer Springer")
+        waitForSide("Weiß")
+        button(app, "Zurücknehmen").tap()
+        waitForSide("Schwarz")
+
+        choose("Brett dreht sich mit")
+        sleep(1)
+        shoot("63-nebeneinander-liegt-still")
+        play(app, "b8", "c6", "schwarzer Springer")
+        sleep(3)
+        XCTAssertLessThan(corner.frame.midY, far.frame.midY, "Das Brett bleibt liegen")
+        choose("Brett dreht sich mit")
+        waitForSide("Weiß")
+
+        choose("Ihr sitzt", "Gegenüber")
+        sleep(2)
+        shoot("64-gegenueber")
+        let undo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Zurücknehmen'"))
+        XCTAssertEqual(undo.count, 2, "Jeder hat eigene Werkzeuge")
+        play(app, "f1", "b5", "weißer Läufer")
+        sleep(3)
+        XCTAssertGreaterThan(corner.frame.midY, far.frame.midY, "Gegenüber liegt das Brett still")
+        // Ein Zug, der nicht geht: Der Grund steht bei Schwarz.
+        tapSquare(app, "a8")
+        tapSquare(app, "a4")
+        sleep(1)
+        shoot("65-gegenueber-geht-nicht")
+    }
+
     /// Zu zweit meldet sich der Live-Coach nur auf Wunsch, auch nur für eine Seite, und hält niemanden auf. Hell und mit großer Schrift.
     func testLiveCoachForTwo() throws {
         let app = launch("-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")

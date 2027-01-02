@@ -84,6 +84,9 @@ final class AppSettings: Observable {
     /// Zu zweit am selben Brett: der Name deines Mitspielers und deine Farbe.
     @Setting("two.partnerName") var partnerName = ""
     @Setting("two.side") var sideForTwo = Side.white
+    /// Wie ihr vor dem Bildschirm sitzt, und ob sich das Brett nebeneinander zu dem dreht, der zieht.
+    @Setting("two.seating") var seating = Seating.beside
+    @Setting("two.turnsBoard") var turnsBoard = true
     /// Zu zweit an zwei iPhones, und die Farbe dessen, der dazu einlädt.
     @Setting("two.phones") var usesTwoPhones = false
     @Setting("two.invitingSide") var invitingSide = SideChoice.random

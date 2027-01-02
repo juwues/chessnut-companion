@@ -482,7 +482,8 @@ public final class GameSession: Identifiable {
     }
 
     /// Was von der Höchstzahl noch übrig ist, `nil` ohne eine. Zu zweit an einem Gerät gilt es für den, der am Zug ist.
-    public var hintsLeft: Int? { helpLeft(.hint, for: isTwoPlayer ? game.sideToMove : playerSide) }
+    public var hintsLeft: Int? { hintsLeft(for: isTwoPlayer ? game.sideToMove : playerSide) }
+    public func hintsLeft(for side: Side) -> Int? { helpLeft(.hint, for: side) }
     /// Ebenso für Meldungen des Live-Coachs.
     public func messagesLeft(for side: Side) -> Int? { helpLeft(.message, for: side) }
 
