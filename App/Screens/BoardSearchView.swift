@@ -243,7 +243,7 @@ struct BoardSearchView: View {
             .screen()
             .safeAreaBar(edge: .bottom, spacing: 0) { action }
             .navigationDestination(isPresented: Binding { check != nil } set: { if !$0 { check = nil } }) {
-                if let check { BoardCheckView(check: check) { dismiss() } }
+                if let check { BoardCheckView(check: check, isPage: true) { dismiss() } }
             }
             .navigationTitle("Bluetooth-Schachbrett")
             .navigationBarTitleDisplayMode(.inline)
@@ -299,7 +299,7 @@ struct BoardSearchView: View {
         case .unauthorized: "Darüber sieht die App deine Züge und zeigt dir die des Gegners."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
         // Den Akku meldet das Brett erst etwas später, der Text soll in der kurzen Zeit nicht mehr wechseln.
-        case .connected where offersCheck: "Dieses Brett ist in der App noch Beta: eingebaut nach den Angaben des Herstellers, aber nicht am echten Brett geprüft. Ob bei dir alles stimmt, siehst du in einer Minute."
+        case .connected where offersCheck: "Dieses Brett ist in der App noch Beta: eingebaut nach den Angaben des Herstellers, aber von uns noch nicht am echten Brett geprüft. Ob bei dir alles stimmt, siehst du in einer Minute."
         case .connected: "Du kannst jetzt darauf spielen."
         }
     }

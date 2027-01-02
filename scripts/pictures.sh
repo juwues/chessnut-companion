@@ -12,6 +12,7 @@ set -euo pipefail
 screens='
 start |
 start-erster-besuch | -einfuehrung
+start-erster-besuch-brett | -einfuehrung -seite board
 start-erster-besuch-jess | -einfuehrung -seite coach
 start-erster-besuch-zu-zweit | -einfuehrung -seite together
 start-einrichten | -einfuehrung -seite setup

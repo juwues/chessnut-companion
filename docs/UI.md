@@ -287,7 +287,7 @@ Ist das Brett noch Beta (Spezifikation B8), bleibt das Fenster beim ersten Mal o
 
 ### Brett prüfen
 
-Je Schritt eine Frage, oben das Brett, wie die App es sieht: die erkannten Figuren, dann die Felder, die leuchten sollen. So vergleicht man, statt Felder zu suchen. Was die App selbst sieht, fragt sie nicht, bei der Grundstellung geht es von allein weiter. Am Ende steht, was passt und was nicht, und was das fürs Spielen heißt. Der Bericht zum Teilen ist eine Nebenaktion, und darunter steht, was er enthält. In den Einstellungen steht die Prüfung, solange das Brett Beta ist, am Platz von „LEDs und Ton testen“.
+Je Schritt eine Frage, oben das Brett, wie die App es sieht: die erkannten Figuren, dann die Felder, die leuchten sollen. So vergleicht man, statt Felder zu suchen. Was die App selbst sieht, fragt sie nicht, bei der Grundstellung geht es von allein weiter. Am Ende steht, was passt und was nicht, und was das fürs Spielen heißt. Passt alles, ist der Bericht zum Teilen eine Nebenaktion, sonst die Hauptaktion. Was er enthält, steht immer dabei. In den Einstellungen steht die Prüfung, solange das Brett Beta ist, am Platz von „LEDs und Ton testen“.
 
 ### Partien vom Brett
 

@@ -6,10 +6,14 @@ import SwiftUI
 /// Prüft ein Brett, das noch Beta ist: Figuren, LEDs und Ton, am Ende ein Bericht, den man teilen kann.
 struct BoardCheckView: View {
     let check: BoardCheck
-    /// Schließt das ganze Fenster, auch wenn die Prüfung darin nur eine Seite ist.
+    /// Als Seite im Fenster zum Verbinden führt schon der Pfeil hinaus.
+    var isPage = false
+    /// Schließt das ganze Fenster.
     var close: () -> Void
 
     @Environment(AppModel.self) private var model
+    /// Die nächste Frage hat ihre Knöpfe an derselben Stelle. Ein doppelter Tipp soll sie nicht gleich mit beantworten.
+    @State private var acceptsAnswer = false
 
     private var isConnected: Bool { model.hub.state.isConnected }
 
@@ -36,11 +40,18 @@ struct BoardCheckView: View {
         .safeAreaBar(edge: .bottom, spacing: 0) { action }
         .navigationTitle("Brett prüfen")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton { close() } } }
+        .toolbar {
+            if !isPage { ToolbarItem(placement: .cancellationAction) { CloseButton { close() } } }
+        }
         .animation(.page, value: check.current)
         .animation(.page, value: isConnected)
         .onAppear { check.start() }
         .onDisappear { check.stop() }
+        .task(id: check.current) {
+            acceptsAnswer = false
+            try? await Task.sleep(for: .milliseconds(500))
+            acceptsAnswer = !Task.isCancelled
+        }
         .onChange(of: check.current) { AccessibilityNotification.Announcement(title).post() }
         .sensoryFeedback(.success, trigger: check.results[.pieces]) { _, fits in fits == true }
     }
@@ -48,7 +59,8 @@ struct BoardCheckView: View {
     /// Zeigt, was die App vom Brett weiß: die Figuren darauf und die Felder, die leuchten sollen.
     private var picture: some View {
         TableBoard(placement: (isConnected ? model.hub.livePlacement : nil) ?? .empty, lit: check.current == .leds ? BoardCheck.litSquares : [])
-            .frame(width: 290)
+            // Am Ende zählt das Ergebnis, es soll ohne Rollen zu sehen sein.
+            .frame(width: check.current == nil ? 190 : 290)
             .saturation(isConnected ? 1 : 0)
             .frame(maxWidth: .infinity)
             .accessibilityElement()
@@ -69,7 +81,7 @@ struct BoardCheckView: View {
         guard isConnected || check.current == nil else { return "Schalte es ein und leg dein Gerät daneben, dann geht es hier weiter." }
         return switch check.current {
         case .pieces: "Das Bild zeigt, was die App auf deinem Brett erkennt. Stimmt alles, geht es von selbst weiter."
-        case .leds: "Das Feld vor dem weißen König und das übernächste, sonst keins."
+        case .leds: "Das Feld vor dem weißen König und das zwei weiter vorn. Alle anderen sollten dunkel sein."
         case .tone: "Er kommt kurz aus dem Brett, nicht aus deinem Gerät."
         case nil where check.failed.isEmpty: "Du kannst auf dem Brett spielen."
         case nil where check.failed.contains(.pieces): "Spiel solange in der App. Der Bericht hilft, den Fehler zu finden."
@@ -93,12 +105,14 @@ struct BoardCheckView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                ShareLink(item: check.report(system: Self.system)) { Text("Bericht teilen") }.buttonStyle(.compact)
-                Text("Darin stehen nur das Brett, diese Ergebnisse und die Versionen von App und iOS.")
+                if check.failed.isEmpty { share.buttonStyle(.compact) }
+                Text("Im Bericht stehen nur das Brett, diese Ergebnisse und die Versionen von App und iOS.")
                     .font(.subheadline).foregroundStyle(Color.inkMuted)
             }
         }
     }
+
+    private var share: some View { ShareLink(item: check.report(system: Self.system)) { Text("Bericht teilen") } }
 
     @MainActor private static var system: String {
         "App \(Bundle.main.version?.description ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?")), iOS \(UIDevice.current.systemVersion)"
@@ -106,7 +120,12 @@ struct BoardCheckView: View {
 
     @ViewBuilder private var action: some View {
         switch check.current {
-        case nil: Button("Fertig") { close() }.windowAction()
+        case nil where check.failed.isEmpty: Button("Fertig") { close() }.windowAction()
+        case nil:
+            answers {
+                share.buttonStyle(.primary)
+                Button("Fertig") { close() }.buttonStyle(.secondary)
+            }
         case _ where !isConnected: EmptyView()
         case .pieces: answers { Button("Das Bild stimmt nicht") { check.answer(false) }.buttonStyle(.secondary) }
         case .leds, .tone:
@@ -119,6 +138,7 @@ struct BoardCheckView: View {
 
     private func answers(@ViewBuilder _ buttons: () -> some View) -> some View {
         VStack(spacing: 8) { buttons() }
+            .allowsHitTesting(acceptsAnswer)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .bottomBar()

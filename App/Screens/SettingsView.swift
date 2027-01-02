@@ -93,7 +93,7 @@ struct BoardSettingsView: View {
                 if let note = model.hub.returnNote {
                     SettingsNote(note)
                 } else if model.hub.model?.isBeta == true {
-                    SettingsNote("Beta: nach den Angaben des Herstellers eingebaut, aber noch nicht am echten Brett geprüft.")
+                    SettingsNote("Beta: nach den Angaben des Herstellers eingebaut, aber von uns noch nicht am echten Brett geprüft.")
                 }
             }
 
