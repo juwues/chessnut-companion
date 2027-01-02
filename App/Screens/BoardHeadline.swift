@@ -11,12 +11,14 @@ struct BoardHeadline: View {
     var reservesSpace: Bool
     /// An diesem Gerät hat jemand gewonnen, der Coach freut sich mit.
     var isWin = false
+    /// Quer steht sie neben dem Brett statt darüber. Dort beginnt sie oben, und der Platz reicht für größere Schrift.
+    var isBeside = false
 
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
 
     var body: some View {
         // Ohne Abstand zwischen Titel und Satz: Die große Zeile bringt selbst genug Luft mit.
-        ZStack(alignment: .bottomLeading) {
+        ZStack(alignment: isBeside ? .topLeading : .bottomLeading) {
             if reservesSpace {
                 VStack(alignment: .leading, spacing: 0) {
                     line("Bauer\nnach")
@@ -52,7 +54,7 @@ struct BoardHeadline: View {
     /// Lange Hinweise werden kleiner statt länger, sonst bliebe dem Brett kein Platz.
     private func line(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: size, weight: .bold))
+            .font(.system(size: isBeside ? size * 1.25 : size, weight: .bold))
             .lineLimit(2)
             .minimumScaleFactor(0.5)
     }

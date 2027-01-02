@@ -33,6 +33,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 | Lichess oder Chess.com selbst ist gemeint, etwa das Konto oder der Import | `Image(ChessPlatform.icon)`, das Logo einfarbig in Grau (`inkMuted`), auch im Menü, samt den Symbolen daneben, aus `scripts/platform-symbols.py`. Geht es ums Online-Spielen überhaupt, die Weltkugel |
 | Etwas Großes laden, das sich abbrechen lässt | `DownloadButton`, wie im App Store: Die Pill „Laden“ wird zum Ring mit einem X darin. Er dreht sich, bis die ersten Daten da sind, dann zeigt er den Fortschritt. Klappt es nicht, steht das in der Zeile, und die Pill heißt „Erneut laden“ |
 | Coach | `CoachBubble`, Figur allein `CoachFigure`, Filme aus `scripts/coach-figure.py`, Text immer als `CoachParagraphs`. Wartet man auf ihn, steht dort `TypingIndicator`, nie ein Ladekreis |
+| Zeichen ohne Wort, wo die Kopfleiste von iOS fehlt | `.round`, nur in der Partie im Querformat |
 | Nutzer im Gespräch | `UserBubble`, vorgeschlagene Fragen `SuggestedQuestions` mit `SuggestionPill`, noch gesperrt in Lila mit Schloss (`isLocked`), andere Aktionen `.compact` mit `.onUserSide()` |
 | Werkzeug während der Partie | `ToolButton` |
 | Was am echten Brett zu tun ist, auf Armlänge lesbar, und nach jeder Partie das Ergebnis | `BoardHeadline` |
@@ -57,7 +58,7 @@ Zu sehen in der Galerie: App im Simulator mit `-demo -galerie` starten, für hel
 
 ## Brett und Platz
 
-- **Ohne echtes Brett** hat das Brett in der Partie volle Breite, nichts liegt darüber.
+- **Ohne echtes Brett** hat das Brett in der Partie volle Breite, im Querformat volle Höhe, nichts liegt darüber.
 - **Mit echtem Brett** liegt das iPhone daneben: Groß steht, was zu tun ist oder wer dran ist, das Brett auf dem Bildschirm wird kleiner. In 3D ist es etwas breiter, aber nicht höher.
 - **Im Gespräch mit dem Coach** zählt die Erklärung: Der Text liegt auf einer Karte, die sich über das Brett ziehen lässt.
 - **In der vollständigen Analyse** steht das Brett fest und ist immer gleich groß. Alles zu einem Zug passt darunter, ohne zu rollen; was mehr Platz braucht, legt sich als Fläche genau unter das Brett.
@@ -211,9 +212,13 @@ Vor deinem ersten Zug erinnert der Coach unter dem Brett an deinen Vorsatz, dana
 
 Das übliche Teilen-Zeichen steht in der Kopfleiste links neben „Mehr“, sobald die Partie zu Ende ist. Das Fenster dahinter passt ohne Rollen auf das iPhone 13 mini: der Film, darunter, was man weglassen kann, unten nebeneinander „Video teilen“ als Hauptaktion und „Bild teilen“. Film und Schalter gehören zusammen und stehen als Gruppe in der Mitte. Solange das Video entsteht, steht das Schlussbild da und lässt sich schon teilen, danach kommt nur der Knopf zum Abspielen dazu. Der Film läuft auf Antippen, einmal bis zum Schlussbild, noch einmal Antippen hält ihn an. Wer umschaltet, sieht wieder sofort das Schlussbild, denn nur dort ändert sich etwas, und das Video entsteht passend neu; Schalter ohne Wirkung fehlen. PGN brauchen wenige, es steht im Fenster unter „Mehr“ mit einem Satz, wofür es gut ist. Das Brett in 3D nimmt zwei Drittel ein und steht auf demselben Grün wie die Bilder der Einführung, mit Koordinaten auf dem Rahmen wie überall in 3D. Das Licht kommt wie dort von links oben, einen zweiten Schein gibt es nicht, alle Schatten fallen nach rechts unten. Der Grund steht still, die Kamera dreht insgesamt höchstens 20 Grad und steht in der Zeitlupe still. Alle Schrift ist weiß. Oben „Meine Partie in“ und daneben Icon (`FilmIcon`, bei einem neuen App-Icon mitändern) und Name der App, unten das Hauptsächliche: erst, was kommt („17 Züge bis zum Matt“), dann die Zugnummer, am Ende Ergebnis, Satz und Eckdaten mittig auf einer leicht abgedunkelten, durchsichtigen Fläche mit runden Ecken. Sie liegt auf dem Tisch, die vordere Ecke des Bretts ragt höchstens ein kleines Stück darüber und hält Abstand zum Text. Das Brett steht über der Mitte, damit oben und unten gleich viel Luft ist. Text bleibt flach und in der Schrift der App. Das Schlussbild ist zugleich das Bild zum Teilen und muss ohne Film verständlich sein.
 
-### Schachuhr, Partie im Querformat
+### Partie im Querformat
 
-Zwei gleich große Flächen, die laufende grün gefüllt, in den letzten 30 Sekunden rot. Ziffern so groß wie möglich, auf beiden Seiten gleich. Ist die Zeit einer Seite um, bleibt ihre Fläche rot. Darunter eine Zeile mit dem, was gerade zu tun ist, und die Werkzeuge Zum Brett, Anhalten, Tauschen. Kein Brett.
+Links das Brett in voller Höhe, rechts daneben dieselben Teile wie hochkant in derselben Reihenfolge (`BesideBoard`): „Beenden“, Status und „Mehr“ in einer Zeile, Gegner, was Jess sagt oder der letzte Zug, du, die Werkzeuge ganz unten. Die Kopfleiste von iOS fehlt, sie nähme dem Brett zu viel Höhe. Das Brett ist hier immer gleich groß: Jess erklärt daneben, und die Spalte rollt für sich. Ältere Nachrichten bleiben deshalb stehen. Am echten Brett steht rechts die Überschrift mit dem Zug zum Nachziehen, ein Viertel größer als hochkant, nach dem Ende das Ergebnis mit denselben Wegen. Bei sehr großer Schrift wird das Brett etwas kleiner, und nur die Zeile oben und die Werkzeuge stehen fest.
+
+### Schachuhr
+
+Im Querformat am Bluetooth-Schachbrett, wenn mit Bedenkzeit oder zu zweit gespielt wird. Zwei gleich große Flächen, die laufende grün gefüllt, in den letzten 30 Sekunden rot. Ziffern so groß wie möglich, auf beiden Seiten gleich. Darunter eine Zeile mit dem, was gerade zu tun ist, und die Werkzeuge Zum Brett, Anhalten, Tauschen. Kein Brett. Liest man, was Jess meint, macht die Uhr dem Brett und dem Text Platz und kommt danach wieder.
 
 ### Live-Aktivität auf dem Sperrbildschirm
 
