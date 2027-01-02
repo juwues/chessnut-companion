@@ -39,6 +39,8 @@ private struct PromotionPicker: View {
         }
         .padding(16)
         .presentationDetents([.height(130)])
+        // Im Querformat füllte iOS damit sonst den ganzen Bildschirm.
+        .presentationCompactAdaptation(.none)
         .presentationBackground(Color.surface)
     }
 }

@@ -27,6 +27,8 @@ struct GameView: View {
     @State private var rowHeights: [Side: CGFloat] = [:]
     @State private var measuredHeadline: CGFloat = 0
     @State private var coachHeight: CGFloat = 0
+    /// Was quer neben dem Brett für Jess und die Züge bleibt.
+    @State private var columnHeight: CGFloat = 0
     @State private var talkPage = TalkPage()
     @State private var belowHeight: CGFloat = 0
     /// Was der Gegner vorschlägt oder ob er fehlt, soll ohne Rollen zu sehen sein.
@@ -39,6 +41,10 @@ struct GameView: View {
     @State private var notice: Notice?
     /// In dieser Partie hat der Nutzer die Erinnerung an den Vorsatz weggeräumt.
     @State private var closedReminder: UUID?
+    /// Wartet, bis sich die Anzeige ins Hochformat gedreht hat.
+    @State private var afterTurning: (() -> Void)?
+    /// Auf dem Weg zu einer anderen Seite, die hochkant gebaut ist.
+    @State private var isLeaving = false
     /// Wie weit die Partie nach dem Öffnen dasteht. Bleibt am Ende, auch für die Revanche und nach der großen Uhr.
     @State private var entrance = GameEntrance.Step.waiting
     /// Zum Sieg hat sich das Brett auf den Tisch gelegt. Bleibt so, bis für die Revanche die Figuren wieder auf ihren Plätzen stehen.
@@ -63,9 +69,7 @@ struct GameView: View {
     private var isLandscape: Bool { verticalSizeClass == .compact }
 
     var body: some View {
-        // Der feste Stapel trägt alles, was beim Drehen bestehen bleibt.
-        ZStack { if isLandscape { bigClock } else { board } }
-            .toolbarVisibility(isLandscape ? .hidden : .visible, for: .navigationBar)
+        turnable
             .alert(session.isTwoPlayer ? "Wer gibt auf?" : "Partie aufgeben?", isPresented: $isResigning) {
                 if session.isTwoPlayer {
                     ForEach(Side.allCases, id: \.self) { side in
@@ -90,10 +94,9 @@ struct GameView: View {
             .promotionSheet($promotions) { session.play($0) }
             .onAppear {
                 UIApplication.shared.isIdleTimerDisabled = true
-                ScreenOrientation.allowLandscape(true)
+                ScreenOrientation.allowLandscape(!needsPortrait)
                 #if DEBUG
                 AnimationCount.dropRepeatedStarts()
-                if Demo.showsClock { ScreenOrientation.turn(to: .landscapeRight) }
                 #endif
             }
             .onDisappear {
@@ -101,21 +104,18 @@ struct GameView: View {
                 ScreenOrientation.allowLandscape(false)
                 model.leaveGame()
             }
-            .onChange(of: isLandscape) { _, isLandscape in
-                // Sonst stünde er nach dem Zurückdrehen noch einmal da.
-                notice = nil
-                guard isLandscape else { return }
-                // Auf der großen Uhr sähe man nicht, warum sie steht.
-                session.declineSilence()
-                // Wer das Gerät dreht, hat die große Uhr gefunden, auch ohne Karte.
-                if model.explainer == .clock { model.explainer = nil } else { model.settings.explained.insert(.clock) }
-            }
             .task {
                 let start = ContinuousClock.now
                 for mark in model.entrance.0.marks {
                     try? await Task.sleep(until: start + mark.time, clock: .continuous)
                     entrance = mark.step
                 }
+                #if DEBUG
+                if Demo.isLandscape {
+                    ScreenOrientation.allowLandscape(true)
+                    ScreenOrientation.turn(to: .landscapeRight)
+                }
+                #endif
             }
             .task(id: dueExplainer) {
                 // Erst soll die Partie dastehen, dann die Karte.
@@ -124,8 +124,6 @@ struct GameView: View {
             }
             .onChange(of: model.explainer) { _, explainer in
                 session.isExplaining = explainer != nil
-                // Die Karte zum Brett ist fürs Hochformat gemacht. Bei der zur Uhr ist das Drehen gerade die Antwort.
-                ScreenOrientation.allowLandscape(explainer != .board)
             }
             // Wer am Brett schon zieht, braucht die Karte nicht mehr. Dahinter ginge die Partie sonst ungesehen weiter.
             .onChange(of: session.isExplaining) { _, isExplaining in if !isExplaining { model.explainer = nil } }
@@ -155,12 +153,153 @@ struct GameView: View {
             .sensoryFeedback(.success, trigger: model.hub.state.isConnected) { _, isConnected in isConnected && !isSearching.wrappedValue }
     }
 
+    // MARK: - Querformat
+
+    /// Die Partie in der Lage, in der das Gerät gerade gehalten wird.
+    private var turnable: some View {
+        // Der feste Stapel trägt alles, was beim Drehen bestehen bleibt.
+        ZStack { if isLandscape { landscape } else { board } }
+            .toolbarVisibility(isLandscape ? .hidden : .visible, for: .navigationBar)
+            // Ein Pfeil zurück sagt mitten in der Partie nicht, was aus ihr wird. Mit ihm entfällt das Wischen vom Rand, das beim Ziehen auf
+            // der äußersten Linie versehentlich hinausführte.
+            .navigationBarBackButtonHidden(entrance != .all || !session.exits.isEmpty)
+            .onChange(of: isLandscape) { _, isLandscape in
+                // Sonst stünde er nach dem Zurückdrehen noch einmal da.
+                notice = nil
+                guard isLandscape else {
+                    // Das Hochformat beginnt wieder ganz oben.
+                    scrolled = .none
+                    return continueUpright()
+                }
+                // Wer das Gerät dreht, hat die große Uhr gefunden, auch ohne Karte.
+                guard servesAsClock else { return }
+                if model.explainer == .clock { model.explainer = nil } else { model.settings.explained.insert(.clock) }
+            }
+            .onChange(of: needsPortrait) { _, needsPortrait in ScreenOrientation.allowLandscape(!needsPortrait) }
+    }
+
+    /// Siehe `GameSession.servesAsClock`.
+    private var servesAsClock: Bool { session.servesAsClock(isAtBoard: model.isAtBoard) }
+
+    private var landscape: some View {
+        let showsClock = session.showsClock(isAtBoard: model.isAtBoard)
+        return ZStack {
+            if showsClock { bigClock.compositingGroup().transition(.page).zIndex(1) } else { besideBoard.compositingGroup().transition(.page) }
+        }
+        .animation(.page, value: showsClock)
+    }
+
+    /// Fenster und andere Seiten sind hochkant gebaut. Nur bei der Karte zur Uhr ist das Drehen gerade die Antwort.
+    private var needsPortrait: Bool {
+        if let nearby = session.nearby, nearby.isGathering || nearby.conflict != nil { return true }
+        if model.pairing != nil || model.packageOccasion != nil || model.explainer == .board { return true }
+        // Der Auftritt ist für das Hochformat gemacht, erst danach dreht sich die Partie.
+        return entrance != .all || isLeaving || afterTurning != nil || isSharing || isHandingOver || isSearching.wrappedValue
+    }
+
+    /// Öffnet etwas, das hochkant gebaut ist. Quer dreht sich erst die Anzeige, sonst käme das Fenster mitten in der Drehung.
+    private func upright(_ action: @escaping () -> Void) {
+        if isLandscape { afterTurning = action } else { action() }
+    }
+
+    private func leave(_ action: @escaping () -> Void) {
+        isLeaving = isLandscape
+        upright(action)
+    }
+
+    private func continueUpright() {
+        guard afterTurning != nil else { return }
+        Task {
+            // So lange dreht iOS.
+            try? await Task.sleep(for: .milliseconds(350))
+            afterTurning?()
+            afterTurning = nil
+        }
+    }
+
     private var bigClock: some View {
         ClockView(session: session,
                   left: Binding { clockLeft ?? session.playerSide } set: { clockLeft = $0 },
                   status: session.statusText, instruction: boardInstruction) {
             ScreenOrientation.turn(to: .portrait)
         }
+    }
+
+    /// Dieselben Teile wie hochkant, nur daneben statt darüber und darunter.
+    private var besideBoard: some View {
+        BesideBoard(startsWithText: model.isAtBoard) { side, tableWidth in
+            turningBoard(maxTableWidth: tableWidth).frame(width: side)
+        } column: {
+            // Bei sehr großer Schrift bliebe zwischen festen Zeilen nichts übrig.
+            let isLarge = typeSize.isAccessibilitySize
+            VStack(spacing: 8) {
+                VStack(spacing: 8) {
+                    sideBar
+                    if !isLarge { above }
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            VStack(spacing: 8) {
+                                if isLarge { above }
+                                below.padding(.top, 4)
+                                if isLarge, showsPlayers, !isListening { ownRow.modifier(Supporting(isShown: hasStage)).transition(.rearranged) }
+                            }
+                            .padding(.bottom, 8)
+                            .animation(reduceMotion ? nil : .rearrange, value: arrangement)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
+                        .onChange(of: coachHeight) {
+                            // Wie hochkant gehen die älteren Nachrichten, sobald es eng wird. Sonst rollte das Kreuz oben in der Blase aus dem Bild.
+                            let fits = coachHeight + 12 <= columnHeight
+                            var page = talkPage
+                            page.update(count: session.talk?.messages.count ?? 0, fits: fits)
+                            guard page == talkPage else { return talkPage = page }
+                            guard isCoachTalking, isLarge || !fits else { return }
+                            withAnimation(.page) { scroll.scrollTo("coach", anchor: .top) }
+                        }
+                    }
+                    if !isLarge, showsPlayers, !isListening { ownRow.modifier(Supporting(isShown: hasStage)).transition(.rearranged) }
+                }
+                .notice($notice)
+                if !isListening { actions.modifier(Supporting(isShown: hasStage)).transition(.rearranged) }
+            }
+            .animation(reduceMotion ? nil : .rearrange, value: isListening)
+        }
+        .screen()
+    }
+
+    /// Erklärt Jess etwas, zählt quer jede Zeile: Der Status rückt in die Zeile oben. Werkzeuge und Spielerzeilen machen
+    /// Platz, denn was jetzt hilft, bietet Jess selbst an, und die Uhr steht.
+    private var isListening: Bool { isTalkOpen && session.boardTask == nil }
+
+    @ViewBuilder private var above: some View {
+        if showsHeadline, !isListening { headline.padding(.bottom, 4).transition(.rearranged) }
+        if showsPlayers, !isListening { opponentRow.modifier(Supporting(isShown: hasStage)).transition(.rearranged) }
+    }
+
+    /// Was hochkant in der Kopfleiste steht.
+    private var sideBar: some View {
+        HStack(spacing: 4) {
+            if !session.exits.isEmpty {
+                exitMenu.menuStyle(.button).buttonStyle(.compact)
+            } else if !session.showsResult {
+                Button("Zurück", systemImage: "chevron.left") { leave { dismiss() } }.buttonStyle(.round)
+            }
+            Text(session.statusText).font(.headline).accessibilityIdentifier("status").lineLimit(1).minimumScaleFactor(0.7)
+                .swaps(with: showsHeadline && session.boardTask == nil && !isListening ? nil : session.statusText, alignment: .center)
+                .frame(maxWidth: .infinity)
+                .animation(.fade, value: session.statusText)
+            // Kommt wie hochkant erst mit dem Ergebnis.
+            if !session.isEnded || session.showsResult, GameFilm.exists(for: session.record) {
+                Button("Teilen", systemImage: "square.and.arrow.up") { upright { isSharing = true } }.buttonStyle(.round)
+            }
+            moreMenu.menuStyle(.button).buttonStyle(.round)
+            if session.showsResult {
+                Button("Schließen", systemImage: "xmark") { leave { dismiss() } }.buttonStyle(.round).padding(.leading, 8)
+            }
+        }
+        // Wie in der Kopfleiste von iOS wächst die Schrift hier nicht mit.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private var board: some View {
@@ -258,7 +397,7 @@ struct GameView: View {
                             .transition(.rearranged)
                     }
                     if showsPlayers {
-                        playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.remote == nil)
+                        opponentRow
                             // Unter der Kopfleiste läge sonst der Name der einen Seite über „Weiß ist am Zug“.
                             .opacity(scrolled == .all ? 0 : 1)
                             .animation(.fade, value: scrolled)
@@ -267,16 +406,11 @@ struct GameView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                TurningBoard(board: BoardView(placement: shownPlacement, bottom: bottom, lastMove: lastMove,
-                                              checkedKing: isEarlier ? nil : session.game.checkedKing, lit: looksBack ? [] : model.hub.litSquares, annotation: annotation, keepsPieces: true,
-                                              legalMoves: legalMoves,
-                                              // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
-                                              onMove: session.isEnded ? nil : { move($0, $1) }, onRefused: explain),
-                             isOnTable: isOnTable, maxTableWidth: maxTableWidth, fallen: fallenKing, risesSoon: liesOnTable && !session.isEnded)
+                turningBoard(maxTableWidth: maxTableWidth)
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .modifier(BoardArrival(hasArrived: entrance >= .board, way: model.entrance.0.way, start: model.entrance.from, maxTableWidth: maxTableWidth))
                     .padding(.horizontal, 4)
-                if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16).modifier(Supporting(isShown: hasStage)).transition(.rearranged) }
+                if showsPlayers { ownRow.padding(.horizontal, 16).modifier(Supporting(isShown: hasStage)).transition(.rearranged) }
                 below.padding(.horizontal, 16).padding(.top, session.showsResult ? 8 : 4).modifier(Supporting(isShown: entrance >= .rest))
             }
             .padding(.vertical, 4)
@@ -307,9 +441,6 @@ struct GameView: View {
                 if old != nil { titleSwaps += 1 }
             }
         }
-        // Ein Pfeil zurück sagt mitten in der Partie nicht, was aus ihr wird. Mit ihm entfällt das Wischen vom Rand, das beim Ziehen auf
-        // der äußersten Linie versehentlich hinausführte.
-        .navigationBarBackButtonHidden(entrance != .all || !session.exits.isEmpty)
         .toolbar {
             if entrance == .all, !session.exits.isEmpty { ToolbarItem(placement: .topBarLeading) { exitMenu } }
             ToolbarItem(placement: .principal) {
@@ -389,7 +520,11 @@ struct GameView: View {
 
     @ViewBuilder private var viewOptions: some View {
         // Auch bei eingeschalteter Ausrichtungssperre erreichbar.
-        if !session.isEnded { Button("Große Schachuhr", systemImage: "timer") { ScreenOrientation.turn(to: .landscapeRight) } }
+        if isLandscape {
+            Button("Hochkant anzeigen", systemImage: "iphone") { ScreenOrientation.turn(to: .portrait) }
+        } else if !session.isEnded {
+            Button(servesAsClock ? "Große Schachuhr" : "Quer anzeigen", systemImage: servesAsClock ? "timer" : "iphone.landscape") { ScreenOrientation.turn(to: .landscapeRight) }
+        }
         Button("Brett drehen", systemImage: "arrow.up.arrow.down") { flippedGame = isFlipped ? nil : session.id }
         if model.isAtBoard {
             let settings = model.settings
@@ -401,7 +536,7 @@ struct GameView: View {
 
     private func leave(by kind: GameExit.Kind) {
         switch kind {
-        case .later: dismiss()
+        case .later: leave { dismiss() }
         case .draw: if let remote = session.remote { remote.ask(for: .draw) } else { isSettlingOnDraw = true }
         case .resign: isResigning = true
         case .abort: session.online?.abort()
@@ -457,6 +592,15 @@ struct GameView: View {
     }
 
     // MARK: - Brett
+
+    private func turningBoard(maxTableWidth: CGFloat) -> some View {
+        TurningBoard(board: BoardView(placement: shownPlacement, bottom: bottom, lastMove: lastMove,
+                                      checkedKing: isEarlier ? nil : session.game.checkedKing, lit: looksBack ? [] : model.hub.litSquares, annotation: annotation, keepsPieces: true,
+                                      legalMoves: legalMoves,
+                                      // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
+                                      onMove: session.isEnded ? nil : { move($0, $1) }, onRefused: explain),
+                     isOnTable: isOnTable, maxTableWidth: maxTableWidth, fallen: fallenKing, risesSoon: liesOnTable && !session.isEnded)
+    }
 
     private var isFlipped: Bool { flippedGame == session.id }
     private var bottom: Side { isFlipped ? session.playerSide.opposite : session.playerSide }
@@ -517,7 +661,7 @@ struct GameView: View {
         let task = session.boardTask
         return BoardHeadline(title: task?.title ?? session.statusText, detail: task?.detail ?? session.statusDetail, isTask: task != nil,
                              // Zieht der Gegner, während die Meldung des Coachs noch steht, darf sie nicht unter dem Finger wegrutschen.
-                             reservesSpace: !isTalkOpen && !session.showsResult, isWin: session.isWonHere && session.showsResult)
+                             reservesSpace: !isTalkOpen && !session.showsResult, isWin: session.isWonHere && session.showsResult, isBeside: isLandscape && !isTalkOpen)
     }
 
     /// Steht der Status schon groß darunter, bleibt die Kopfleiste leer, bis er aus dem Bild gerollt ist.
@@ -538,7 +682,7 @@ struct GameView: View {
 
     @ViewBuilder private var handover: some View {
         if session.isTwoPlayer {
-            Button { isHandingOver = true } label: {
+            Button { upright { isHandingOver = true } } label: {
                 Text("An Computer übergeben")
                 Text("Er spielt eine Seite weiter")
                 Image(systemName: GameKind.computer.symbol)
@@ -563,7 +707,7 @@ struct GameView: View {
                 Image(systemName: offer.symbol)
             }
         } else if session.record.canBeShared {
-            Button { model.share(session, as: stayingSide) } label: {
+            Button { upright { model.share(session, as: stayingSide) } } label: {
                 Text(ContactNote.Offer.apart.title)
                 Text("Ein zweites Gerät kommt dazu")
                 Image(systemName: ContactNote.Offer.apart.symbol)
@@ -584,13 +728,16 @@ struct GameView: View {
                 Image(systemName: "iphone")
             }
         default:
-            Button { isSearching.wrappedValue = true } label: {
+            Button { upright { isSearching.wrappedValue = true } } label: {
                 Text("Zum Bluetooth-Schachbrett wechseln")
                 Text("und dort weiterspielen")
                 Image(.physicalBoard)
             }
         }
     }
+
+    private var opponentRow: some View { playerRow(opponentSide, isThinking: session.phase == .opponentThinking && session.remote == nil) }
+    private var ownRow: some View { playerRow(session.playerSide, isThinking: false) }
 
     private func playerRow(_ side: Side, isThinking: Bool) -> some View {
         HStack(spacing: 8) {
@@ -680,9 +827,7 @@ struct GameView: View {
     private var skipSetup: some View {
         Button("Zum Bildschirm wechseln") { model.disconnectBoard() }
             .buttonStyle(.secondary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .bottomBar()
+            .inActionBar(isLandscape)
     }
 
     /// Der letzte Zug in Worten, darunter leise die ganze Zugfolge.
@@ -734,7 +879,7 @@ struct GameView: View {
 
     private var evaluate: some View {
         MainBar(piece: Piece(session.playerSide, .king), title: "Partie auswerten", subtitle: "Fehler finden und verstehen", symbol: "magnifyingglass") {
-            model.path = [.review(session.id, closes: true)]
+            leave { model.path = [.review(session.id, closes: true)] }
         }
     }
 
@@ -754,7 +899,7 @@ struct GameView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { nextStepsHeight = $0 }
-            if GameFilm.isWorthShowing(session.record) { FilmTile(record: session.record, delay: session.isWonHere ? .seconds(Confetti.duration + 0.5) : .seconds(0.5)) { isSharing = true } }
+            if GameFilm.isWorthShowing(session.record) { FilmTile(record: session.record, delay: session.isWonHere ? .seconds(Confetti.duration + 0.5) : .seconds(0.5)) { upright { isSharing = true } } }
             if hasAfterword { VStack(alignment: .leading, spacing: 16) { afterword } }
         }
     }
@@ -766,7 +911,7 @@ struct GameView: View {
     }
 
     private var aborted: some View {
-        MainBar(piece: Piece(.white, .knight), title: "Neue Partie") { model.path = [.newGame(.online)] }
+        MainBar(piece: Piece(.white, .knight), title: "Neue Partie") { leave { model.path = [.newGame(.online)] } }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { nextStepsHeight = $0 }
     }
 
@@ -800,9 +945,7 @@ struct GameView: View {
         .animation(.fade, value: coachOffersTakeBack)
         // Wie in den Leisten von iOS: Die Schrift wächst nur, solange alle Beschriftungen gleich groß bleiben.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .bottomBar()
+        .inActionBar(isLandscape)
     }
 
     /// Mit Höchstzahl steht da, was noch übrig ist. Ist alles verbraucht, lässt sich nur der letzte Tipp noch einmal ansehen.
@@ -830,6 +973,13 @@ struct GameView: View {
 
     private func tool(_ title: String, _ symbol: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         ToolButton(title: title, symbol: symbol, isEnabled: isEnabled, action: action)
+    }
+}
+
+private extension View {
+    /// Hochkant die Leiste am unteren Rand, quer das Ende der Spalte neben dem Brett.
+    @ViewBuilder func inActionBar(_ isBeside: Bool) -> some View {
+        if isBeside { self } else { padding(.horizontal, 16).padding(.vertical, 8).bottomBar() }
     }
 }
 

@@ -32,15 +32,19 @@ private struct InvitationBanner: ViewModifier {
     @State private var pull: CGFloat = 0
     @GestureState private var isTouched = false
 
-    /// Im Querformat steht die große Uhr, die man nicht verdeckt.
-    private var due: BannerInvitation? { isCovered || verticalSizeClass == .compact ? nil : model.invitation }
+    private var isLandscape: Bool { verticalSizeClass == .compact }
+    /// Die große Uhr verdeckt man nicht.
+    private var hidesForClock: Bool { isLandscape && model.session?.servesAsClock(isAtBoard: model.isAtBoard) == true }
+    private var due: BannerInvitation? { isCovered || hidesForClock ? nil : model.invitation }
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .top) {
+            // Quer liegt sie über der Leiste neben dem Brett, nicht auf dem Brett.
+            .overlay(alignment: isLandscape ? model.isAtBoard ? .topLeading : .topTrailing : .top) {
                 ZStack {
                     if let shown {
                         InvitationLabel(name: shown.name, title: shown.title, detail: shown.detail)
+                            .frame(maxWidth: isLandscape ? 350 : nil)
                             .offset(y: pull)
                             .gesture(touch(shown))
                             .accessibilityElement(children: .combine)

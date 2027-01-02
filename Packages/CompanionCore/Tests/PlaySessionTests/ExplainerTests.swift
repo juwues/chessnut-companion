@@ -47,10 +47,13 @@ private struct QuickOpponent: MoveProvider {
         #expect(try session(computer: false, control: TimeControl(minutes: 5)).explainer(seen: []) == .clock)
     }
 
-    @Test func firstGameWithATimeLimit() throws {
+    @Test func firstGameWithATimeLimit() async throws {
+        // Auf dem Bildschirm wird das Gerät nicht zur Schachuhr.
+        #expect(try session(control: TimeControl(minutes: 5)).explainer(seen: []) == nil)
+        await connect()
         let session = try session(control: TimeControl(minutes: 5))
-        #expect(session.explainer(seen: []) == .clock)
-        #expect(session.explainer(seen: [.clock]) == nil)
+        #expect(session.explainer(seen: [.board]) == .clock)
+        #expect(session.explainer(seen: [.board, .clock]) == nil)
     }
 
     /// Zwei Karten hintereinander wären eine zweite Einführung. Die andere kommt mit der nächsten Partie.

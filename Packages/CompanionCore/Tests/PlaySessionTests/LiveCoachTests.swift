@@ -165,9 +165,9 @@ extension GameSession {
         session.dismissTalk()
         #expect(reactions == [.closed] && session.talk == nil && session.offersSilence)
         await eventually { session.phase == .playerToMove && session.game.moves.count == 4 }
-        #expect(session.offersSilence && session.clock.running == nil)
+        #expect(session.offersSilence && session.clock.running == nil && !session.showsClock(isAtBoard: true))
         session.declineSilence()
-        #expect(!session.offersSilence && session.clock.running == .white)
+        #expect(!session.offersSilence && session.clock.running == .white && session.showsClock(isAtBoard: true))
     }
 
     @Test func playingOnOrSwitchingOffEndsTheQuestion() async throws {
@@ -565,8 +565,8 @@ extension GameSession {
         hub.connect()
         await eventually("verbunden") { hub.placement != nil }
         let session = try session(ScriptedAnalyzer(unclear), board: hub)
-        // So lange braucht ein ruhendes Brett, bis es gilt.
-        try await Task.sleep(for: .milliseconds(500))
+        // Vorher ist ein falsches Feld nur eine Abweichung, kein Zugversuch.
+        await eventually("Brett gilt") { hub.synchronizer.hasMatched }
         board.move(from: Square("a1")!, to: Square("a5")!)
         await eventually("Grund") { session.boardTask?.title == "Der Weg ist versperrt" }
         #expect(session.narration.refusal == "Der Weg ist versperrt. Auf a2 steht ein Bauer. Stell den Turm zurück auf a1.")
