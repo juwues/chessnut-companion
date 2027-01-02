@@ -36,7 +36,7 @@ extension ReviewSession {
         }
         let drawing = moment?.message.annotation ?? .none
         // Nicht jede Antwort zeichnet etwas ein, dann bleibt die Zeichnung zum Zug stehen.
-        let answer = drawing(for: question, at: ply)
+        let answer = self.drawing(for: question, at: ply)
         return BoardScene(stand: stand, annotation: answer == .none ? drawing : answer,
                           focus: [move.to, move.from] + drawing.arrows.flatMap { [$0.to, $0.from] } + drawing.marks.map(\.square))
     }
