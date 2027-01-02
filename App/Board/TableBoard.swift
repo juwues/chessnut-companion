@@ -39,6 +39,7 @@ private struct TableSlab: View {
     private static let image = CGSize(width: 13, height: 8.6)
 
     @Environment(\.boardStyle) private var style
+    @Environment(\.passingLight) private var light
 
     var body: some View {
         Color.clear
@@ -46,6 +47,12 @@ private struct TableSlab: View {
             .overlay {
                 style.table.resizable().interpolation(.high)
                     .aspectRatio(Self.image, contentMode: .fit)
+                    .overlay {
+                        // Dasselbe Bild heller, statt Weiß darüberzulegen: So bleiben im Licht Felder und Maserung zu sehen.
+                        if let light, light.arrival.step == .light {
+                            style.table.resizable().interpolation(.high).contrast(0.8).brightness(0.2).mask { LightOnBoard(light: light) }
+                        }
+                    }
                     .scaleEffect(Self.image.width / TableBoard.extent.width)
             }
             .shadow(color: .black.opacity(0.22), radius: 12, y: 6)

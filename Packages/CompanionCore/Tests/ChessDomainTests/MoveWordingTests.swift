@@ -13,6 +13,7 @@ import Testing
         #expect(move.captured == nil)
         #expect(move.text == "Springer nach f3")
         #expect(move.short == "Springer zieht")
+        #expect(move.step == "nach f3")
         #expect(move.notation == "Sf3")
     }
 
@@ -21,6 +22,7 @@ import Testing
         #expect(move.captured == .queen)
         #expect(move.text == "Läufer schlägt die Dame auf b7")
         #expect(move.short == "Läufer schlägt die Dame")
+        #expect(move.step == "schlägt b7")
         #expect(move.notation == "Lxb7")
     }
 
@@ -35,6 +37,7 @@ import Testing
         #expect(try wording("e1g1", fen).text == "Kurze Rochade")
         #expect(try wording("e1c1", fen).text == "Lange Rochade")
         #expect(try wording("e1c1", fen).short == "Lange Rochade")
+        #expect(try wording("e1c1", fen).step == "Rochade")
         #expect(try wording("e1c1", fen).notation == "O-O-O")
     }
 

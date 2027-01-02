@@ -23,7 +23,7 @@ final class SettingsTests: UITestCase {
         XCTAssertTrue(button(app, "Maia-Modell").waitForNonExistence(timeout: 5))
         shoot("12-einstellungen-gegner")
         app.navigationBars.buttons.firstMatch.tap()
-        openSettingsPage(app, "Coach Jess")
+        openSettingsPage(app, "Coach")
         XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.switches["Live-Coach"].exists)
         XCTAssertFalse(app.buttons["Verbinden"].isEnabled)
@@ -147,15 +147,15 @@ final class SettingsTests: UITestCase {
         let app = launch("-schluessel", "-hell")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Coach Jess")
+        openSettingsPage(app, "Coach")
         XCTAssertTrue(app.staticTexts["Erweiterte Intelligenz"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Trennen"].isHittable)
         XCTAssertFalse(app.staticTexts["Claude im Coach"].exists)
         shoot("46-coach-verbunden")
         // Jess stellt sich oben vor. Der Schalter ändert nur den Satz darunter.
-        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"]
+        let greeting = app.staticTexts["Hi, ich bin dein Coach"]
         XCTAssertTrue(greeting.exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In der Partie klingt das'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In der Partie klinge ich'")).firstMatch.exists)
         let live = app.switches["Live-Coach"].switches.firstMatch
         (live.exists ? live : app.switches["Live-Coach"]).tap()
         XCTAssertTrue(app.staticTexts["In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch."].waitForExistence(timeout: 5))
@@ -164,13 +164,13 @@ final class SettingsTests: UITestCase {
         shoot("46-coach-wartet")
     }
 
-    /// Antippen bringt nur Jess in Bewegung. Die Seite bleibt, wie sie ist, und danach bedienbar.
+    /// Antippen bringt nur die Figur in Bewegung. Die Seite bleibt, wie sie ist, und danach bedienbar.
     func testJessSurprises() throws {
         let app = launch()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Coach Jess")
-        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"], place = greeting.frame
+        openSettingsPage(app, "Coach")
+        let greeting = app.staticTexts["Hi, ich bin dein Coach"], place = greeting.frame
         for number in 1...4 {
             tapJess(app)
             usleep(1_200_000)
@@ -188,8 +188,8 @@ final class SettingsTests: UITestCase {
         let app = launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Coach Jess")
-        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"]
+        openSettingsPage(app, "Coach")
+        let greeting = app.staticTexts["Hi, ich bin dein Coach"]
         XCTAssertTrue(greeting.waitForExistence(timeout: 5))
         XCTAssertLessThanOrEqual(greeting.frame.maxX, app.frame.maxX)
         sleep(1)
@@ -201,7 +201,7 @@ final class SettingsTests: UITestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Coach Jess")
+        openSettingsPage(app, "Coach")
         let field = app.textFields["Einladungscode"], connect = app.buttons["Verbinden"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
@@ -269,7 +269,7 @@ final class SettingsTests: UITestCase {
             // Zwei Knöpfe heißen so. Ohne firstMatch gilt keiner als erreichbar, und der Test rollt an allem vorbei.
             let action = app.buttons["Hauptaktion"].firstMatch
             for _ in 0..<5 where !action.isHittable { app.swipeUp(velocity: .slow) }
-            XCTAssertTrue(app.descendants(matching: .any)["Jess schreibt"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["Coach schreibt"].exists)
             sleep(1)
             shoot("20-galerie-\(name)-zuege")
             // Ein Bild mit der Hauptaktion, eins mit den übrigen Knöpfen, gesperrt und wartend.

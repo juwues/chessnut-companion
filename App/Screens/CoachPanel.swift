@@ -35,7 +35,7 @@ struct CoachPanel: View {
                 .accessibilityAction(.escape) { session.closeRemark() }
                 .transition(.rearranged)
             } else if session.hintFailed {
-                Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
+                Text("Die Stellung lässt sich gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
             } else if let reminder {
                 CoachBubble(title: "Dein Vorsatz", dismiss: DismissButton { closeReminder() }) { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
                     .accessibilityAction(.escape) { closeReminder() }
@@ -53,14 +53,14 @@ struct CoachPanel: View {
 
     private func announce(_ text: String) {
         // Wird vorgelesen, hört man es schon.
-        if !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Jess: \(text)").post() }
+        if !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Coach: \(text)").post() }
     }
 
     /// Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
     private func reader(_ side: Side) -> String? { session.isTwoPlayer ? "Für \(session.name(of: side))" : nil }
 
     private func title(_ talk: CoachTalk) -> String? {
-        if introducesJess { return "Hi, ich bin Jess, dein Coach" }
+        if introducesJess { return "Hi, ich bin dein Coach" }
         let reader = reader(talk.side)
         let left = talk.kind == .mistake ? session.messagesLeft(for: talk.side).map(HelpText.messagesAfterThis) : nil
         guard let reader, let left else { return reader ?? left.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
@@ -97,9 +97,9 @@ struct CoachPanel: View {
         .accessibilityLabel(session.isTalkMissed ? Self.missed : talk.teaser ?? "")
         .accessibilityHint(session.isTalkMissed ? "Zeigt ihn mit der Stellung vor dem Gegnerzug" : "Zeigt den ganzen Hinweis")
         .accessibilityIdentifier("coach-meldung")
-        // Die Fläche zum Tippen ragt in den Rand der Blase. Steht das Kreuz bei sehr großer Schrift unter dem Text, teilt es sich die Zeile mit dem Pfeil.
+        // Die Fläche zum Tippen ragt in den Rand der Blase. Bei sehr großer Schrift steht das Kreuz unter dem Text und teilt sich die Zeile mit dem Pfeil.
         .padding(.vertical, isLarge ? 0 : -11)
-        .padding(.bottom, isLarge && title(talk) == nil ? -44 : 0)
+        .padding(.bottom, isLarge ? -44 : 0)
     }
 
     /// Schließt die Meldung und das ganze Gespräch. Ein eigener Knopf „Weiter“ daneben täte dasselbe.

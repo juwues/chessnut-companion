@@ -213,10 +213,14 @@ struct MoveTalk: View {
     var session: ReviewSession
     var explorer: MoveExplorer
     var ply: Int
+    /// Ob gerade der bessere Zug auf dem Brett steht. Ein Wert, damit der Knopf beim Schließen nicht noch seinen Text wechselt.
+    var isOffGame: Bool
+    /// Wovon Jess zuletzt gesprochen hat, für das Brett darüber.
+    @Binding var topic: ReviewQuestion?
     /// Beim Öffnen festgehalten, damit die Fassung des Modells nicht beim Lesen den Text austauscht.
     @State private var moment: CoachMoment?
     @State private var advice: String?
-    @State private var asked: [AskedQuestion.Topic] = []
+    @State private var asked: [ReviewQuestion] = []
     @State private var newest: AskedQuestion?
     @State private var answerFrame: CGRect?
     /// Wohin gerollt wird, sobald der Inhalt hoch genug dafür ist.
@@ -233,13 +237,14 @@ struct MoveTalk: View {
                     CoachParagraphs((ply == 0 ? session.summary : moment?.message.text) ?? "")
                 }
                 if ply > 0 {
-                    QuestionSection(session: session, ply: ply, own: advice == nil ? [] : [.better], asked: asked, newest: $newest, answerFrame: $answerFrame, stand: nil) { topic in
-                        if !asked.contains(topic) { asked.append(topic) }
+                    QuestionSection(session: session, ply: ply, asked: asked, newest: $newest, answerFrame: $answerFrame, stand: nil) { question in
+                        if !asked.contains(question) { asked.append(question) }
+                        topic = question
                         // Die übrigen Antworten handeln vom gespielten Zug, also gehört er dazu aufs Brett.
-                        if topic == .better { showBetter() } else { explorer.returnToGame() }
+                        if question == .better { showBetter() } else { explorer.returnToGame() }
                     } ownAnswer: { _ in
                         CoachBubble { CoachParagraphs(advice ?? "") }
-                        MoveSwitch(onward: explorer.isOffGame ? nil : "Besseren Zug zeigen") {
+                        MoveSwitch(onward: isOffGame ? nil : "Besseren Zug zeigen") {
                             if explorer.isOffGame { explorer.returnToGame() } else { showBetter() }
                         }
                     }
@@ -265,6 +270,7 @@ struct MoveTalk: View {
             advice = session.betterAdvice
             // Antworten des Modells bleiben erhalten, sie kosten jedes Mal eine Anfrage.
             asked = session.answers.filter { $0.ply == ply }.map { .coach($0.question) }
+            topic = asked.last
         }
     }
 
