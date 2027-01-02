@@ -43,12 +43,18 @@ final class AppModel {
     private let maia: MaiaService
     private let coachOverride: (any ChessCoach & ConversationWriter)?
     private let makeNearbyLink: @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink
-    /// Wird beim Aufbau der Bildschirme angelegt und darf deshalb keine Aktualisierung auslösen.
-    @ObservationIgnored private var openReview: ReviewSession?
+    /// Auswertungen entstehen beim Aufbau der Bildschirme und dürfen deshalb keine Aktualisierung auslösen.
+    @ObservationIgnored private lazy var reviews = ReviewDesk { [unowned self] record in
+        Log.attempt("Auswertung öffnen") {
+            try ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach, board: hub) { [gameLibrary] in
+                gameLibrary.apply($0)
+            }
+        }
+    }
+    /// Ob auch ältere Partien ohne Auswertung nachgeholt werden. Nur die Demo rechnet nicht von sich aus, das bremste jeden Test.
+    @ObservationIgnored var catchesUpOnReviews = true
     /// Wartet noch auf das andere iPhone. Beim Schließen des Fensters ist `pairing` schon leer.
     @ObservationIgnored private var seeking: NearbyPlay?
-    /// Läuft ohne eigenen Bildschirm. Wer dieselbe Partie öffnet, übernimmt sie mitten im Rechnen.
-    @ObservationIgnored private var backgroundReview: ReviewSession?
     @ObservationIgnored private let companion: GameCompanion
     @ObservationIgnored let sounds: SoundEffects
     @ObservationIgnored private let loginWindow = LichessLoginWindow()
@@ -59,7 +65,7 @@ final class AppModel {
             guard isInForeground != oldValue else { return }
             companion.isInForeground = isInForeground
             lobby?.setInBackground(!isInForeground)
-            if isInForeground, isReviewDue { reviewInBackground() }
+            reviewAhead()
             if isInForeground { refreshNews() }
             // Beendet iOS die App im Hintergrund, wäre die Partie sonst wieder da.
             if !isInForeground { gameLibrary.emptyTrash() }
@@ -67,8 +73,6 @@ final class AppModel {
     }
     /// Achtet darauf, ob der andere eine Partie an zwei Geräten wieder geöffnet hat.
     private var lookout: NearbyLookout?
-    /// Die letzte Partie endete, während die App im Hintergrund war.
-    @ObservationIgnored private var isReviewDue = false
 
     /// Karte, die gerade etwas zum ersten Mal erklärt. Wer sie geschlossen hat, sieht sie nicht wieder.
     var explainer: Explainer? { didSet { if let oldValue, explainer == nil { settings.explained.insert(oldValue) } } }
@@ -161,7 +165,7 @@ final class AppModel {
         }
         gameLibrary.onDelete = { [weak self] id in
             // Lief bis jetzt weiter, falls die Partie noch zurückkommt.
-            if self?.backgroundReview?.record.id == id { self?.stopBackgroundReview() }
+            self?.reviews.forget(id)
             self?.lichess.forget(id)
         }
         package.onStateChange = { settings.packageState = $0 }
@@ -178,7 +182,10 @@ final class AppModel {
 
     func load() async {
         await gameLibrary.load()
-        Task { await progress.update() }
+        Task {
+            await progress.update()
+            reviewAhead()
+        }
         Task { await package.follow() }
         // Still und ohne Ende: Schaltet jemand sein Brett später ein, ist es einfach da.
         if settings.remembersBoard { hub.connect() }
@@ -289,10 +296,10 @@ final class AppModel {
             remote = play
         }
         // Gegner und Live-Coach brauchen die Rechenzeit. Nachgeholt wird sie nach dieser Partie.
-        stopBackgroundReview()
+        reviews.pause()
         session?.pause()
         // Die Auswertung verschwindet erst nach dem Start vom Bildschirm und nähme der Partie das Brett sonst wieder weg.
-        openReview?.leaveBoard()
+        reviews.opened?.leaveBoard()
         let router = OpponentRouter(stockfish: stockfish, maia: maia)
         guard let new = Log.attempt("Partie öffnen", {
             try GameSession(record: record, opponent: router, analyzer: stockfish, writer: coach,
@@ -320,37 +327,22 @@ final class AppModel {
     }
 
     /// Zu zweit der Name der Seite, um die es in der offenen Auswertung geht. Sonst `nil`, dann ist es der Nutzer.
-    var reviewedPlayer: String? { openReview.flatMap { $0.record.isTwoPlayer ? $0.record.name(of: $0.side) : nil } }
+    var reviewedPlayer: String? { reviews.opened.flatMap { $0.record.isTwoPlayer ? $0.record.name(of: $0.side) : nil } }
 
     /// Dieselbe Auswertung für alle ihre Bildschirme, bis eine andere Partie geöffnet wird.
     func review(for id: UUID) -> ReviewSession? {
-        if let openReview, openReview.record.id == id { return openReview }
-        guard let record = gameLibrary[id] else { return nil }
-        openReview?.cancel()
-        if backgroundReview?.record.id == id {
-            openReview = backgroundReview
-            backgroundReview = nil
-        } else {
-            stopBackgroundReview()
-            openReview = makeReview(of: record)
-        }
-        return openReview
-    }
-
-    private func makeReview(of record: GameRecord) -> ReviewSession? {
-        Log.attempt("Auswertung öffnen") {
-            try ReviewSession(record: record, reviewer: GameReviewer(analyzer: stockfish, predictor: maia), coach: coach, board: hub) { [gameLibrary] in
-                gameLibrary.apply($0)
-            }
-        }
+        // Gerade gelöscht: Solange die Seite noch hinausgleitet, zeigt sie die Partie weiter.
+        if let opened = reviews.opened, opened.record.id == id { return opened }
+        return gameLibrary[id].flatMap { reviews.open($0) }
     }
 
     /// Eine Auswertung kennt nur den Stand, mit dem sie geöffnet wurde. Hochgeladen wird die Partie vielleicht erst danach.
     func webPage(of record: GameRecord) -> (platform: ChessPlatform, url: URL)? { record.webPage ?? gameLibrary[record.id]?.webPage }
 
-    func closeReview() {
-        openReview?.cancel()
-        openReview = nil
+    /// Der Nutzer ist auf einem anderen Bildschirm angekommen.
+    func pathChanged() {
+        if !path.contains(where: { $0.reviewedGame != nil }) { reviews.close() }
+        reviewAhead()
     }
 
     /// Löscht auf Widerruf. Wo man danach landet, steht `deletionNotice()`.
@@ -381,7 +373,7 @@ final class AppModel {
     }
 
     private func close(_ id: UUID) {
-        if openReview?.record.id == id { closeReview() }
+        if reviews.opened?.record.id == id { reviews.close() }
         if session?.id == id {
             leaveGame()
             session = nil
@@ -401,32 +393,18 @@ final class AppModel {
         guard record.isFinished else { return }
         Task {
             await progress.update()
-            // Nur im Anschluss an eine Partie, nicht wenn alte geladen oder geöffnet werden.
-            if [session?.id, backgroundReview?.record.id].contains(record.id) { reviewInBackground() }
+            reviewAhead()
         }
     }
 
-    /// Erst mit der Auswertung gibt es eine Bilanz zum Vorsatz. Das Sprachmodell wird dafür nicht gefragt.
-    private func reviewInBackground() {
-        // iOS beendet Apps, die im Hintergrund lange rechnen.
-        isReviewDue = !isInForeground
-        guard isInForeground else { return }
+    /// Wertet Partien aus, bevor sie jemand öffnet: gleich nach ihrem Ende, danach ältere, denen die Auswertung noch fehlt.
+    /// So geht ihre Seite sofort auf, und nach der Partie gibt es eine Bilanz zum Vorsatz. Das Sprachmodell wird dafür nicht gefragt.
+    private func reviewAhead() {
         let device = ProcessInfo.processInfo
-        guard session?.isEnded != false, !device.isLowPowerModeEnabled,
-              device.thermalState == .nominal || device.thermalState == .fair, let record = progress.awaitingReview else { return }
-        if let openReview {
-            // Wurde die Partie von ihrer Seite aus fortgesetzt, liegt die Auswertung schon unter ihr bereit.
-            if openReview.record.id == record.id { openReview.startReview() }
-            return
-        }
-        if backgroundReview?.record.id == record.id { return }
-        backgroundReview = makeReview(of: record)
-        backgroundReview?.startReview()
-    }
-
-    private func stopBackgroundReview() {
-        backgroundReview?.cancel()
-        backgroundReview = nil
+        // iOS beendet Apps, die im Hintergrund lange rechnen. In der Partie und in einer Auswertung braucht der Bildschirm selbst die Engine.
+        guard isInForeground, !(isInGame && session?.isEnded == false), path.last?.reviewedGame == nil,
+              !device.isLowPowerModeEnabled, device.thermalState == .nominal || device.thermalState == .fair else { return }
+        reviews.workAhead(on: gameLibrary.records.awaitingReview.filter { catchesUpOnReviews || $0.id == session?.id })
     }
 
     // MARK: - Partien vom Brett

@@ -52,6 +52,14 @@ struct FilterMenu: View {
     var body: some View {
         Menu {
             Group {
+                if session.record.isTwoPlayer {
+                    // „Gewinnchance für“, Highlights und Jess meinen immer eine Seite. Hier lässt sie sich wechseln.
+                    Section("Aus Sicht von") {
+                        ForEach(Side.allCases, id: \.self) { side in
+                            Toggle(session.record.name(of: side), isOn: Binding { session.side == side } set: { _ in session.look(from: side) })
+                        }
+                    }
+                }
                 ForEach(MoveFilter.Kind.allCases, id: \.self) { kind in
                     let count = session.plies(matching: MoveFilter(kind, ownOnly: filter.ownOnly)).count
                     Toggle("\(kind.title) (\(count))", isOn: Binding { filter.kind == kind } set: { _ in filter.kind = kind })

@@ -110,7 +110,7 @@ struct RootView: View {
         .pictureWindow(isPresented: Binding { model.packageOccasion != nil } set: { if !$0 { model.packageOccasion = nil } }) { ExtraPackageCard(package: model.package) }
         .boardSearchWindow(resumes: true)
         .onChange(of: model.path) { _, path in
-            if !path.contains(where: { $0.reviewedGame != nil }) { model.closeReview() }
+            model.pathChanged()
             // Von hier fortgesetzt und dann abgebrochen: Die Seite gehörte zu einer Partie, die es nicht mehr gibt.
             if let id = path.last?.reviewedGame, model.gameLibrary[id] == nil { model.path.removeAll { $0.reviewedGame == id } }
         }

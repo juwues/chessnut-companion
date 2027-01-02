@@ -2,7 +2,7 @@ import Analysis
 import PlaySession
 import SwiftUI
 
-/// Überschrift der Partiedetails: groß das Ergebnis, darunter der Gegner, dann leise, was dazu noch zu sagen ist.
+/// Überschrift auf der Seite einer Partie: groß das Ergebnis, darunter der Gegner, dann leise, was dazu noch zu sagen ist.
 struct GameTitle: View {
     var record: GameRecord
     var detail: String?
@@ -28,7 +28,7 @@ struct GameDetails: View {
     @State private var explainedOpening: OpeningNote?
 
     var body: some View {
-        DetailSection(rows: rows, explanations: openingExplanation)
+        DetailSection(title: "Partiedetails", rows: rows, explanations: openingExplanation)
             .sheet(item: $explainedOpening) { OpeningSheet(note: $0, bottom: record.playerSide) }
     }
 
@@ -61,9 +61,8 @@ struct GameDetails: View {
         if let number = record.continuedFrom { rows.append(("Begonnen", "ab Zug \(number) einer anderen Partie")) }
         if record.isFromBoard { rows.append(("Begonnen", "ab einer Stellung vom Bluetooth-Schachbrett")) }
         if !record.isTwoPlayer { rows.append(("Deine Farbe", record.playerSide.title)) }
-        let date = record.isInterrupted ? record.lastPlayedAt : record.startedAt
         rows.append((record.isImported ? "Vom Brett importiert" : record.isInterrupted ? "Zuletzt gespielt" : "Gespielt am",
-                     date.formatted(.dateTime.day().month(.wide).year())))
+                     record.shownDate.formatted(.dateTime.day().month(.wide).year())))
         return rows
     }
 
