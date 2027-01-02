@@ -120,11 +120,22 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
-/// Schließt ein Fenster oder eine Seite ohne „Zurück“: das runde X von iOS, immer oben links.
+/// Schließt ein Fenster oder eine Seite ohne „Zurück“: das runde X von iOS. In Fenstern oben links, auf Seiten siehe `CloseToolbarItem`.
 struct CloseButton: View {
     var action: () -> Void
 
     var body: some View { Button("Schließen", systemImage: "xmark", role: .close, action: action).tint(Color.ink) }
+}
+
+/// Auf einer Seite, mit der etwas zu Ende ist. Links führte der Knopf dem Ort nach zurück, hier geht es weiter: ganz rechts, nach allen anderen.
+struct CloseToolbarItem: ToolbarContent {
+    var action: () -> Void
+
+    var body: some ToolbarContent {
+        // Auf einer gemeinsamen Fläche mit „Teilen“ und „Mehr“ sähe der Ausgang aus wie eines von drei Werkzeugen.
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        ToolbarItem(placement: .topBarTrailing) { CloseButton(action: action) }
+    }
 }
 
 extension ButtonStyle where Self == PrimaryButtonStyle {

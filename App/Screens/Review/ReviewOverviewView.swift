@@ -47,12 +47,7 @@ struct ReviewOverviewView: View {
         // Die Überschrift der Seite ist das Ergebnis, der Name der Seite steht nur klein in der Kopfleiste.
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(closes)
-        .toolbar {
-            if closes {
-                ToolbarItem(placement: .topBarLeading) { CloseButton { model.path = [] } }
-            }
-        }
-        .gameMenu(for: record)
+        .gameMenu(for: record, onClose: closes ? { model.path = [] } : nil)
         .onAppear { session.startReview() }
         .onDisappear { if session.verdict != nil { model.settings.knowsJess = true } }
     }

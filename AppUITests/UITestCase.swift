@@ -116,6 +116,13 @@ class UITestCase: XCTestCase {
         app.alerts.buttons[answer].tap()
     }
 
+    /// Nach dem Ende der Partie führt nichts mehr zurück, man schließt sie. Auch Jess hat Knöpfe, die so heißen.
+    func closeGame(_ app: XCUIApplication) {
+        let close = app.navigationBars.buttons["Schließen"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+    }
+
     func openOnline(_ app: XCUIApplication) {
         let online = app.buttons["Online"]
         XCTAssertTrue(online.waitForExistence(timeout: 20))

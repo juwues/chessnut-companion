@@ -132,7 +132,7 @@ final class PlayTests: UITestCase {
         XCTAssertFalse(app.navigationBars.buttons["Beenden"].exists)
         sleep(1)
         shoot("05h-hell-remis")
-        app.navigationBars.buttons.firstMatch.tap()
+        closeGame(app)
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
     }
 

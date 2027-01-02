@@ -78,11 +78,13 @@ struct GameDetails: View {
 
 extension View {
     /// Teilen und „Mehr“ auf der Seite einer Partie.
-    func gameMenu(for record: GameRecord) -> some View { modifier(GameMenu(record: record)) }
+    func gameMenu(for record: GameRecord, onClose: (() -> Void)? = nil) -> some View { modifier(GameMenu(record: record, onClose: onClose)) }
 }
 
 private struct GameMenu: ViewModifier {
     var record: GameRecord
+    /// Statt „Zurück“, wenn unter der Seite nicht der Bildschirm davor liegt.
+    var onClose: (() -> Void)?
     @Environment(AppModel.self) private var model
     @State private var isDeleted = false
     @State private var isSharing = false

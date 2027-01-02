@@ -297,8 +297,8 @@ struct GameView: View {
             }
         }
         // Ein Pfeil zurück sagt mitten in der Partie nicht, was aus ihr wird. Mit ihm entfällt das Wischen vom Rand, das beim Ziehen auf
-        // der äußersten Linie versehentlich hinausführte.
-        .navigationBarBackButtonHidden(!session.exits.isEmpty)
+        // der äußersten Linie versehentlich hinausführte. Nach dem Ende läse er sich als Weg zurück in die Partie.
+        .navigationBarBackButtonHidden(session.isEnded || !session.exits.isEmpty)
         .toolbar {
             if !session.exits.isEmpty { ToolbarItem(placement: .topBarLeading) { exitMenu } }
             ToolbarItem(placement: .principal) {
@@ -317,6 +317,7 @@ struct GameView: View {
             }
             ShareToolbarItem(record: session.record, isSharing: $isSharing)
             ToolbarItem(placement: .topBarTrailing) { moreMenu }
+            if session.isEnded { CloseToolbarItem { dismiss() } }
         }
     }
 

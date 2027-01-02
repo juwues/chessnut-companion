@@ -193,7 +193,7 @@ final class TwoPlayerTests: UITestCase {
         waitForStatus(app, "Ben gewinnt", timeout: 5)
         // Auch zu zweit freut sich der Coach, und Konfetti fällt.
         shoot("66-hell-sieg-zu-zweit")
-        app.navigationBars.buttons.firstMatch.tap()
+        closeGame(app)
         XCTAssertTrue(button(app, "Ben gegen Anna").waitForExistence(timeout: 5))
         sleep(1)
         shoot("65-hell-namen-startseite")
