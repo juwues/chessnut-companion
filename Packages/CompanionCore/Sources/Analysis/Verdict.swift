@@ -47,6 +47,43 @@ extension GameReview {
         return Verdict(story: story, title: title, text: "\(course) \(takeaway(for: player))")
     }
 
+    /// Dasselbe zu zweit. Beide lesen es, deshalb steht statt „du“ überall der Name oder die Farbe, so wie `name` sie nennt.
+    public func verdict(in game: ChessGame, name: (Side) -> String) -> Verdict {
+        func seen(by side: Side) -> Verdict.Story { self.story(winChances(for: side), outcome: game.outcome, player: side) }
+        func when(_ side: Side) -> String {
+            moves.filter { $0.side == side }.max { $0.winLoss < $1.winLoss }.map { Phase(ply: $0.ply, in: game).text } ?? ""
+        }
+        let story: Verdict.Story, title: String, course: String
+        if let winner = game.outcome?.winner {
+            let won = name(winner), lost = name(winner.opposite)
+            // Woran es lag, sieht man am Verlierer. Nur ob es dabei knapp war, zeigt der Sieger.
+            let reason = seen(by: winner.opposite)
+            story = reason == .outplayed && seen(by: winner) == .closeWin ? .closeWin : reason
+            (title, course) = switch story {
+            case .closeWin: ("Es war knapp", "Es ging hin und her, am Ende hatte \(won) die besseren Antworten.")
+            case .gaveAwayWin: ("Die Partie ist gekippt", "\(lost) stand zwischendurch klar besser. Der Vorteil ging \(when(winner.opposite)) verloren.")
+            case .oneMistake: ("Ein Moment hat entschieden", "Die Partie war offen, bis sie \(when(winner.opposite)) durch einen einzigen Zug von \(lost) gekippt ist.")
+            case .resignedEarly: ("Früh aufgegeben", "In der Schlussstellung war für \(lost) noch etwas drin.")
+            case .lostOnTime: ("Auf dem Brett war noch nichts entschieden", "In der Schlussstellung war für \(lost) noch etwas drin.")
+            default: ("Zug um Zug in Vorteil", "Es lag nicht an einem einzelnen Zug. \(won) kam nach und nach in Vorteil.")
+            }
+        } else if game.outcome == nil {
+            story = seen(by: .white)
+            let leader: Side? = switch story { case .openBetter: .white; case .openWorse: .black; default: nil }
+            (title, course) = leader.map { ("\(name($0)) stand am Ende besser", "In der letzten Stellung lag \(name($0)) vorn.") }
+                ?? ("Am Ende war alles offen", "Die letzte Stellung war ausgeglichen.")
+        } else {
+            let ahead = Side.allCases.filter { seen(by: $0) == .missedWinDraw }
+            story = ahead.isEmpty ? .evenDraw : .missedWinDraw
+            (title, course) = switch ahead.count {
+            case 0: ("Ausgeglichene Partie", "Keine Seite kam entscheidend in Vorteil.")
+            case 1: ("Da war mehr drin", "\(name(ahead[0])) stand zwischendurch klar besser. Der Vorteil ging \(when(ahead[0])) verloren.")
+            default: ("Da war mehr drin", "Beide standen zwischendurch klar besser und haben den Vorteil wieder verloren.")
+            }
+        }
+        return Verdict(story: story, title: title, text: "\(course) \(takeaway(name: name))")
+    }
+
     private func story(_ chances: [Double], outcome: GameOutcome?, player: Side) -> Verdict.Story {
         guard let outcome else {
             let last = chances.last ?? 50
@@ -81,6 +118,23 @@ extension GameReview {
         if own.accuracy >= other.accuracy + 5 { return "Insgesamt waren deine Züge besser als die deines Gegners." }
         if own.accuracy <= other.accuracy - 5 { return "Insgesamt waren die Züge deines Gegners besser als deine." }
         return "Insgesamt waren eure Züge ähnlich gut."
+    }
+
+    /// Dasselbe zu zweit: zuerst, was für beide gilt.
+    private func takeaway(name: (Side) -> String) -> String {
+        let stats = Dictionary(uniqueKeysWithValues: Side.allCases.map { ($0, self.stats(for: $0)) })
+        func sides(_ condition: (SideStats) -> Bool) -> [Side] { Side.allCases.filter { stats[$0].map(condition) == true } }
+        let alert = sides { $0.chances >= 2 && $0.chancesUsed == $0.chances }
+        let careless = sides { $0.chances >= 2 && $0.chancesUsed * 2 < $0.chances }
+        let clean = sides { $0.errors == 0 }
+        if careless.count == 2 { return "Beide haben Chancen liegen gelassen." }
+        if let side = alert.first { return alert.count == 2 ? "Beide haben jeden Fehler der anderen Seite genutzt." : "Die Fehler von \(name(side.opposite)) hat \(name(side)) alle genutzt." }
+        if let side = careless.first { return "\(name(side.opposite)) hat Chancen gelassen, die \(name(side)) öfter hätte nutzen können." }
+        if let side = clean.first { return clean.count == 2 ? "Einen echten Fehler gab es auf keiner Seite." : "\(name(side)) hat sich keinen echten Fehler erlaubt." }
+        let lead = (stats[.white]?.accuracy ?? 0) - (stats[.black]?.accuracy ?? 0)
+        guard abs(lead) >= 5 else { return "Insgesamt waren die Züge beider Seiten ähnlich gut." }
+        let better: Side = lead > 0 ? .white : .black
+        return "Insgesamt waren die Züge von \(name(better)) besser als die von \(name(better.opposite))."
     }
 }
 

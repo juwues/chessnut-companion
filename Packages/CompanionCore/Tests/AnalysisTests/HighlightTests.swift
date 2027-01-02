@@ -136,6 +136,16 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
 @Suite struct VerdictTests {
     /// `wins`: Gewinnchance von Weiß nach jedem Halbzug, ausgehend von 50.
     private func verdict(_ wins: [Double], _ outcome: GameOutcome?, player: Side = .white) throws -> Verdict {
+        let (review, game) = try played(wins, outcome)
+        return review.verdict(for: player, in: game)
+    }
+
+    private func shared(_ wins: [Double], _ outcome: GameOutcome?) throws -> Verdict {
+        let (review, game) = try played(wins, outcome)
+        return review.verdict(in: game) { $0 == .white ? "Weiß" : "Schwarz" }
+    }
+
+    private func played(_ wins: [Double], _ outcome: GameOutcome?) throws -> (GameReview, ChessGame) {
         var game = ChessGame()
         let shuffle = ["g1f3", "g8f6", "f3g1", "f6g8", "b1c3", "b8c6", "c3b1", "c6b8"]
         var list: [ReviewedMove] = []
@@ -151,7 +161,7 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
             before = after
         }
         game.restore(outcome: outcome)
-        return review(list).verdict(for: player, in: game)
+        return (review(list), game)
     }
 
     @Test func storyFollowsTheGame() throws {
@@ -183,6 +193,32 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
         #expect(try verdict([52, 85, 45, 50], nil).story == .openEven)
     }
 
+    /// Zu zweit lesen beide dasselbe Fazit: kein „du“, kein „dein Gegner“, und wer gemeint ist, steht da.
+    @Test func twoPlayersShareOneVerdict() throws {
+        let win = GameOutcome.win(.white, .checkmate), loss = GameOutcome.win(.black, .checkmate), draw = GameOutcome.draw(.agreement)
+        #expect(try shared([52, 85, 30, 20, 15], loss).text.hasPrefix("Weiß stand zwischendurch klar besser. Der Vorteil ging schon in der Eröffnung verloren."))
+        #expect(try shared([52, 50, 20, 18, 10], loss).text.hasPrefix("Die Partie war offen, bis sie schon in der Eröffnung durch einen einzigen Zug von Weiß gekippt ist."))
+        #expect(try shared([45, 43, 36, 34, 26, 24], loss).text.hasPrefix("Es lag nicht an einem einzelnen Zug. Schwarz kam nach und nach in Vorteil."))
+        #expect(try shared([45, 36, 38, 45, 55, 66, 74], win).story == .closeWin)
+        #expect(try shared([52, 60, 80, 78], .win(.black, .resignation)).text.hasPrefix("In der Schlussstellung war für Weiß noch etwas drin."))
+        #expect(try shared([52, 15, 50], draw).text.hasPrefix("Schwarz stand zwischendurch klar besser."))
+        #expect(try shared([52, 85, 15, 50], draw).text.hasPrefix("Beide standen zwischendurch klar besser"))
+        #expect(try shared([52, 50, 52, 50], draw).story == .evenDraw)
+        #expect(try shared([52, 85, 80, 78], nil).title == "Weiß stand am Ende besser")
+        #expect(try shared([52, 15, 20, 22], nil).title == "Schwarz stand am Ende besser")
+        #expect(try shared([52, 85, 45, 50], nil).story == .openEven)
+    }
+
+    /// Nennt die Partienliste einen Wendepunkt, darf das Fazit keinen ausschließen, und umgekehrt (`DecisiveMoment` fragt den Verlierer).
+    @Test func sharedVerdictAgreesWithTheLoser() throws {
+        for wins in [[55.0, 60, 62, 75, 80], [15, 18, 16, 80, 85], [52, 85, 30, 20, 15], [52, 50, 20, 18, 10], [45, 43, 36, 34, 26, 24], [45, 36, 38, 45, 55, 66, 74]] {
+            for winner in Side.allCases {
+                let both = try shared(wins, .win(winner, .checkmate)).story, loser = try verdict(wins, .win(winner, .checkmate), player: winner.opposite).story
+                #expect(both == loser || both == .closeWin && loser == .outplayed)
+            }
+        }
+    }
+
     /// „Genauer gespielt“ versteht nur, wer die Messgröße der Engine kennt.
     @Test func comparisonInPlainWords() throws {
         let texts = try [[52.0, 50, 20, 18, 10], [45, 43, 36, 34, 26, 24]].flatMap { wins in
@@ -196,8 +232,9 @@ private struct TwoLineAnalyzer: PositionAnalyzer {
     @Test func textNeedsNoBoard() throws {
         for outcome in [GameOutcome.win(.white, .checkmate), .win(.black, .checkmate), .win(.white, .resignation), .win(.black, .resignation), .draw(.stalemate), nil] {
             for wins in [[55.0, 60, 62, 75, 80], [15, 18, 16, 80, 85], [52, 85, 30, 20, 15], [52, 50, 20, 18, 10], [45, 43, 36, 34, 26, 24], [50, 50]] {
-                for player in Side.allCases {
-                    let verdict = try verdict(wins, outcome, player: player)
+                let both = try shared(wins, outcome)
+                #expect("\(both.title) \(both.text)".firstMatch(of: /\b([Dd](u|ein\w*|ir|ich)|[Ee]u(ch|re?\w*))\b/) == nil, "\(both.title) \(both.text)")
+                for verdict in try Side.allCases.map({ try verdict(wins, outcome, player: $0) }) + [both] {
                     #expect(!verdict.title.isEmpty && !verdict.text.isEmpty)
                     // Das Ergebnis steht auf der Seite schon darüber, die Überschrift erzählt den Verlauf.
                     #expect(verdict.title.firstMatch(of: /[Gg]ewonnen|[Vv]erloren|Remis/) == nil, "\(verdict.title)")
