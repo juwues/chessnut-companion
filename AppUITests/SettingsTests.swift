@@ -78,8 +78,9 @@ final class SettingsTests: UITestCase {
 
     private func chooseModel(_ app: XCUIApplication, _ name: String) {
         let row = button(app, "Maia-Modell"), item = button(app, name)
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        // Erst rollen: Bei sehr großer Schrift gibt es die Zeile vorher noch gar nicht.
         reveal(row, in: app, swipes: 8, velocity: .slow)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.tap()
@@ -93,7 +94,6 @@ final class SettingsTests: UITestCase {
         openSettingsPage(app, "Computer-Gegner")
         chooseModel(app, "Mittel")
         let load = app.buttons["Modell Mittel laden"]
-        XCTAssertTrue(load.waitForExistence(timeout: 5))
         reveal(load, in: app, swipes: 8, velocity: .slow)
         load.tap()
         XCTAssertTrue(app.buttons["Laden von Modell Mittel abbrechen"].waitForExistence(timeout: 5))
