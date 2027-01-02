@@ -206,12 +206,13 @@ struct CoachBubble<Content: View>: View {
         .accessibilityLabel("Jess")
     }
 
-    /// Das Kreuz steht in der ersten Zeile. Ohne Überschrift steht es bei sehr großer Schrift darunter, sonst bliebe je Zeile ein Wort.
+    /// Das Kreuz steht in der ersten Zeile. Bei sehr großer Schrift steht es unter dem Text, sonst bliebe daneben je Zeile ein Wort, und
+    /// die höhere Blase schöbe das Brett unter die Kopfleiste.
     @ViewBuilder private func closable(_ dismiss: DismissButton) -> some View {
         let isLarge = typeSize.isAccessibilitySize
         // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der Zeile steht. Vorgelesen wird es nach dem Text.
         let cross = dismiss.padding(.vertical, isLarge ? 0 : -11).accessibilitySortPriority(-1)
-        if let title {
+        if let title, !isLarge {
             HStack(alignment: .top, spacing: 4) {
                 heading(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                 cross
@@ -222,7 +223,11 @@ struct CoachBubble<Content: View>: View {
         } else {
             let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
             layout {
-                VStack(alignment: .leading, spacing: 8) { content }.frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 8) {
+                    if let title { heading(title).font(.headline) }
+                    content
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 cross
             }
         }

@@ -20,7 +20,7 @@ final class ExtraPackageTests: UITestCase {
         app.buttons["Schließen"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Mehr Tipps, neue Brettdesigns"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(pill.isHittable, "Ohne Freischalten bleibt alles, wie es war")
-        XCTAssertTrue(button(app, "Weiter").isEnabled)
+        XCTAssertTrue(button(app, "Hinweis schließen").isEnabled)
         pill.tap()
         app.buttons["Als Tester kostenlos freischalten"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["Danke! Das Zusatzpaket ist freigeschaltet."].waitForExistence(timeout: 5))
