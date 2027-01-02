@@ -161,6 +161,8 @@ struct CoachBubble<Content: View>: View {
     var isLively = false
     /// Solange nur `TypingIndicator` darin steht, bleibt die Blase klein.
     var isTyping = false
+    /// Räumt die Blase weg, immer an derselben Stelle, egal was gerade darin steht. Nicht bei `.portrait`.
+    var dismiss: DismissButton?
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -181,8 +183,12 @@ struct CoachBubble<Content: View>: View {
                 layout {
                     CoachFigure(size: figure, mood: mood, former: former)
                     bubble(isStacked ? .top(figure / 2 - 2) : .leading(figure / 2)) {
-                        if let title { heading(title).font(.headline) }
-                        content
+                        if let dismiss {
+                            closable(dismiss)
+                        } else {
+                            if let title { heading(title).font(.headline) }
+                            content
+                        }
                     }
                 }
             case .portrait:
@@ -198,6 +204,28 @@ struct CoachBubble<Content: View>: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Jess")
+    }
+
+    /// Das Kreuz steht in der ersten Zeile. Ohne Überschrift steht es bei sehr großer Schrift darunter, sonst bliebe je Zeile ein Wort.
+    @ViewBuilder private func closable(_ dismiss: DismissButton) -> some View {
+        let isLarge = typeSize.isAccessibilitySize
+        // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der Zeile steht. Vorgelesen wird es nach dem Text.
+        let cross = dismiss.padding(.vertical, isLarge ? 0 : -11).accessibilitySortPriority(-1)
+        if let title {
+            HStack(alignment: .top, spacing: 4) {
+                heading(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                cross
+            }
+            // Was darunter zum Tippen höher ragt, als es aussieht, nimmt dem Kreuz nichts weg.
+            .zIndex(1)
+            content
+        } else {
+            let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+            layout {
+                VStack(alignment: .leading, spacing: 8) { content }.frame(maxWidth: .infinity, alignment: .leading)
+                cross
+            }
+        }
     }
 
     private func heading(_ text: String) -> some View {
