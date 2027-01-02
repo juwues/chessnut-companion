@@ -321,7 +321,8 @@ struct AnalysisView: View {
         }
         .tint(Color.ink)
         .accessibilityLabel("Mehr")
-        .popover(isPresented: $explainsNumbers) { numbers }
+        // Nach oben, sonst verdeckt die Erklärung unter iOS 27 die Zahlen, um die es geht. Bei großer Schrift ist dort zu wenig Platz.
+        .popover(isPresented: $explainsNumbers, arrowEdge: typeSize.isAccessibilitySize ? nil : .bottom) { numbers }
     }
 
     private var choices: some View {
