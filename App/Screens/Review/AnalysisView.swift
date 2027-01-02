@@ -1,5 +1,6 @@
 import Analysis
 import ChessDomain
+import Coach
 import EngineKit
 import PlaySession
 import SwiftUI
