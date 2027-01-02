@@ -9,8 +9,6 @@ enum DemoPhone: String {
     case start, game = "partie"
     /// Dieselbe Partie an zwei Geräten: dieses spielt gegen Anna, dieses gegen Ben.
     case anna, ben
-    /// Gerade bei Lichess begonnen, und eine dort gewonnene Partie danach.
-    case online, details
 
     var partnerName: String? { self == .anna ? "Anna" : self == .ben ? "Ben" : nil }
 
@@ -23,18 +21,13 @@ enum DemoPhone: String {
             var record = GameRecord(nearby: NearbyGame(invitation: NearbyInvitation(hostSide: self == .anna ? .white : .black), isHost: true, partnerName: partnerName))
             record.moves = moves("e2e4 e7e5")
             return record
-        case .online: return GameRecord(online: OnlineGame(id: DemoLichess.gameID, opponentName: "anna_b", opponentRating: 1475, isFriend: true), playerSide: .white)
-        case .details:
-            var record = GameRecord(online: OnlineGame(id: "demo", opponentName: "anna_b"), playerSide: .white)
-            (record.moves, record.outcome) = (Demo.operaGame, .win(.white, .checkmate))
-            return record
         }
     }
 
     @MainActor func show(in model: AppModel) {
         let record = self.record
         model.seed([record])
-        if self == .details { model.path = [.review(record.id)] } else { model.resume(record) }
+        model.resume(record)
     }
 }
 #endif

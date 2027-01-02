@@ -21,15 +21,6 @@ elif card == "zuzweit":
     stand(phone("anna", 8.3, "B5AFA5"), (-6.3, -3.0), 8.3, 9, 16)
     stand(phone("ben", 8.3, "D8C9B0"), (-0.9, -4.6), 8.3, -4, 16)
     camera((0, 0, 2.1), 0, 37, 60, 24.5, WIDE)
-elif card == "online":
-    backdrop(2)
-    # Licht von vorn links, damit die Schatten auf die Rückwand fallen und man sie im Ausschnitt sieht.
-    light("AREA", (-13, -13, 24), (0, 0, 8), 5600, 11, (1, 0.94, 0.86))
-    light("SUN", (8, -6, 6), (0, 0, 0), 0.3, 60, (0.9, 0.95, 1))
-    stand(phone("online", 12.6, "B5AFA5"), (-4.6, 0), 12.6, 9, 10)
-    # Etwas tiefer, sonst stünde unten eine halbe Überschrift.
-    stand(phone("details", 12.6, "D8C9B0"), (4.2, -1.2, -0.5), 12.6, -7, 10)
-    camera((0, 0, 9.0), 0, 12, 60, 24, WIDE)
 elif card == "titel":
     lamp(0.62)
     board(START, at=(-1.2, 1.5), turn=-28)

@@ -200,7 +200,7 @@ final class MotionTests: UITestCase {
         XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
         // Nach dem Start ruckelt der Rechner noch, sonst fehlt die erste Seite im Film.
         sleep(4)
-        for index in 0..<6 {
+        for index in 0..<5 {
             sleep(4)
             if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
         }

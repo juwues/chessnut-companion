@@ -12,6 +12,7 @@ screens='
 start |
 start-erster-besuch | -einfuehrung
 start-erster-besuch-jess | -einfuehrung -seite coach
+start-erster-besuch-zu-zweit | -einfuehrung -seite together
 start-einrichten | -einfuehrung -seite setup
 start-neuerungen | -neuerungen
 start-brett | -boardMoves e2e4
@@ -68,8 +69,6 @@ telefon-start | -telefon start | 4
 telefon-partie | -telefon partie | 4
 telefon-anna | -telefon anna | 5
 telefon-ben | -telefon ben | 5
-telefon-online | -online -telefon online | 6
-telefon-details | -online -telefon details | 75
 '
 device="$1" app="$2" target="$3"
 shift 3

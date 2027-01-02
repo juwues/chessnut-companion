@@ -6,7 +6,7 @@ final class IntroTests: UITestCase {
     /// Erster Start: durch die Einführung direkt in die erste Partie, mit dem, was eingestellt ist.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
-        let titles = ["Spiele, wo du magst", "Gegner, die zu dir passen", "Jess, dein Smart Coach", "Zu zweit spielen", "Online spielen mit Lichess"]
+        let titles = ["Spiele, wo du magst", "Gegner, die zu dir passen", "Jess, dein Smart Coach", "Zu zweit spielen"]
         XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Intro überspringen"].exists)
         for (index, title) in ([welcome(app)] + titles.map { app.staticTexts[$0] }).enumerated() {
@@ -14,8 +14,6 @@ final class IntroTests: UITestCase {
             // Bis das Licht aufgegangen ist und im Bild alles steht.
             sleep(3)
             shoot("30-einfuehrung-\(index + 1)")
-            // Anmelden geht gleich hier, muss aber nicht.
-            if index == titles.count { XCTAssertTrue(app.buttons["Bei Lichess anmelden"].isHittable) }
             // Blättern geht mit dem Knopf und durch Wischen.
             if index.isMultiple(of: 2) { button(app, "Weiter").tap() } else { app.swipeLeft() }
         }
@@ -116,10 +114,7 @@ final class IntroTests: UITestCase {
     }
 
     private func startWithoutIntroduction(_ app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["Intro überspringen"].waitForExistence(timeout: 20))
-        app.buttons["Intro überspringen"].tap()
-        // Solange das Fenster ausblendet, fängt es Berührungen noch ab.
-        XCTAssertTrue(app.buttons["Intro überspringen"].waitForNonExistence(timeout: 5))
+        skipIntroduction(app)
         sleep(1)
         button(app, "Neue Partie").tap()
         XCTAssertTrue(button(app, "Partie starten").waitForExistence(timeout: 5))
@@ -133,10 +128,10 @@ final class IntroTests: UITestCase {
         XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
         sleep(3)
         shoot("30-hell-gross-einfuehrung")
-        for index in 2...7 {
+        for index in 2...6 {
             button(app, "Weiter").tap()
             sleep(1)
-            shoot(index == 7 ? "31-hell-gross-einrichten" : "30-hell-gross-einfuehrung-\(index)")
+            shoot(index == 6 ? "31-hell-gross-einrichten" : "30-hell-gross-einfuehrung-\(index)")
         }
         // „Fertig“ schließt nur, auch ohne zu spielen. Es steht oben und bei so großer Schrift noch einmal am Ende der Seite.
         for _ in 0..<5 { app.swipeUp() }
@@ -153,7 +148,7 @@ final class IntroTests: UITestCase {
     func testIntroductionLight() throws {
         let app = launch("-einfuehrung", "-hell")
         XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
-        for index in 1...6 {
+        for index in 1...5 {
             sleep(3)
             shoot("30-hell-einfuehrung-\(index)")
             button(app, "Weiter").tap()

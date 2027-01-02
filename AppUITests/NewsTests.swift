@@ -70,9 +70,7 @@ final class NewsTests: UITestCase {
     /// Wer die App neu hat, für den ist nichts neu.
     func testNothingNewOnFirstStart() throws {
         let app = launch("-neuerungen", "-einfuehrung")
-        let skip = app.buttons["Intro überspringen"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 20))
-        skip.tap()
+        skipIntroduction(app)
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 10))
         XCTAssertFalse(row(app).waitForExistence(timeout: 2))
     }

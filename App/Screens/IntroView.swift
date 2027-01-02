@@ -22,7 +22,7 @@ struct IntroView: View {
     /// Leiste unten ohne „Fertig“, das nur auf der letzten Seite dazukommt, und mit ihm.
     @State private var footerHeight: CGFloat = 104
     @State private var fullFooterHeight: CGFloat = 104
-    /// „Fertig“ erscheint, wo eben noch „Weiter“ war. Wer schnell durchtippt, soll damit nicht aus Versehen schließen.
+    /// „Fertig“ erscheint, wo eben noch „Weiter“ oder „Intro überspringen“ war. Wer schnell durchtippt, soll damit nicht aus Versehen schließen.
     @State private var acceptsDone = false
 
     /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
@@ -54,6 +54,11 @@ struct IntroView: View {
         // Erst wenn das Fenster ganz fort ist: Der Start der Partie hält kurz an, und bis dahin stünde sein Rest über der Startseite.
         .onDisappear { if startsGame { model.startUsualGame() } }
         .onChange(of: page) { _, page in if page == .coach { model.settings.knowsJess = true } }
+        .task(id: page) {
+            acceptsDone = false
+            guard page.next == nil, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            acceptsDone = true
+        }
     }
 
     /// Erst bekommt der Text, was er braucht, das Bild den Rest. Größer als nötig wird es kaum, sonst stünde über der Szene nur leerer Grund.
@@ -79,14 +84,10 @@ struct IntroView: View {
             FeatureRow("Bespricht deine Partien mit dir", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
             FeatureRow("Funktioniert offline", "Jess läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
         case .together:
-            FeatureRow("Am echten Brett", "Ohne App gespielt? Hol die Partie später von deinem Brett.") { FieldMark(Image(.physicalBoard), size: 27) }
-            FeatureRow("Gemeinsam in der App", "Ihr teilt euch ein Gerät und zieht abwechselnd.", symbol: "iphone")
+            // Dieselben drei Wege und Zeichen wie in `PlayTogetherView`.
+            FeatureRow("An einem Gerät", "Ihr teilt euch den Bildschirm oder das Schachbrett.", symbol: "iphone")
             FeatureRow("Jeder am eigenen Gerät", "Im selben Raum, verbunden per QR-Code.") { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
-        case .lichess:
-            FeatureRow("Online am echten Brett", "Tritt über Lichess gegen Freunde oder neue Gegner an.", symbol: "globe")
-            FeatureRow("Gespielte Partien besprechen", "Jess gibt dir Tipps zu Partien, die du außerhalb der App gespielt hast.", symbol: "magnifyingglass")
-            FeatureRow("Automatisch gesichert", "Was du in der App spielst, landet auch in deinem Lichess-Konto.", note: "Optional", symbol: "arrow.triangle.2.circlepath")
-            signIn
+            FeatureRow("Online über Lichess", "Spiel gegen Freunde oder neue Gegner, sichere und besprich deine Partien.", note: "Kostenlos", symbol: GameKind.online.symbol)
         case .setup: EmptyView()
         }
     }
@@ -108,30 +109,16 @@ struct IntroView: View {
         }
     }
 
-    /// Freiwillig, geht auch später im Profil.
-    private var signIn: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let name = model.lichess.name {
-                Text("Angemeldet als \(name)").font(.subheadline)
-            } else {
-                Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
-                    .buttonStyle(.compact)
-                    .waiting(model.lichess.isSigningIn)
-                if let problem = model.lichess.problem { Text(problem.text).font(.subheadline) }
-            }
-        }
-        // Unter den Texten der Zeilen darüber.
-        .padding(.leading, typeSize.isAccessibilitySize ? 0 : 56)
-        .padding(.top, -4)
-    }
-
-    /// Schließt nur. Auf der letzten Seite gibt es nichts mehr zu überspringen.
+    /// Überspringt, was die App kann, nicht das Einrichten: Sonst begänne jeder ungefragt gegen einen Gegner für „Ab und zu“.
     private var closeButton: some View {
-        Button(action: close) { SwitchingLabel(page.next != nil ? "Intro überspringen" : "Fertig") }
+        Button { if page.next != nil { show(.setup) } else { close() } } label: { SwitchingLabel(page.next != nil ? "Intro überspringen" : "Fertig") }
             .buttonStyle(CompactButtonStyle(isOnPicture: page.next != nil))
+            .allowsHitTesting(page.next != nil || acceptsDone)
             // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.
             .animation(nil, value: page)
     }
+
+    private func show(_ page: IntroPage) { withAnimation(reduceMotion ? nil : .page) { self.page = page } }
 
     private func close() {
         // Wer beim ersten Mal die vorgewählte Stärke so stehen lässt, meint sie auch.
@@ -145,7 +132,7 @@ struct IntroView: View {
             VStack(spacing: 16) {
                 PageDots(page: $page)
                 Button {
-                    if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
+                    if let next = page.next { show(next) } else {
                         startsGame = true
                         close()
                     }
@@ -162,11 +149,6 @@ struct IntroView: View {
                 Button("Fertig", action: close).buttonStyle(.secondary).padding(.top, -4).padding(.bottom, 12)
                     .allowsHitTesting(acceptsDone)
                     .transition(.opacity)
-                    .task {
-                        do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
-                        acceptsDone = true
-                    }
-                    .onDisappear { acceptsDone = false }
             }
         }
         .frame(maxWidth: 560)
@@ -180,7 +162,7 @@ struct IntroView: View {
 }
 
 enum IntroPage: Int, CaseIterable {
-    case title, board, opponents, coach, together, lichess, setup
+    case title, board, opponents, coach, together, setup
 
     var next: IntroPage? { IntroPage(rawValue: rawValue + 1) }
 
@@ -191,7 +173,6 @@ enum IntroPage: Int, CaseIterable {
         case .opponents: "Gegner, die zu dir passen"
         case .coach: "Jess, dein Smart Coach"
         case .together: "Zu zweit spielen"
-        case .lichess: "Online spielen mit Lichess"
         case .setup: "Für dein erstes Spiel"
         }
     }
@@ -203,7 +184,6 @@ enum IntroPage: Int, CaseIterable {
         case .opponents: "Vom Anfänger bis zum Turnierspieler ist alles dabei."
         case .coach: "Denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
         case .together: "Spielt am selben Tisch oder fordert euch aus der Ferne heraus."
-        case .lichess: "Kostenlos, mit Gegnern aus aller Welt."
         case .setup: "Alles lässt sich später ändern."
         }
     }

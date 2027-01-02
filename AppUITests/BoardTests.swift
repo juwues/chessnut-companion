@@ -504,9 +504,7 @@ final class BoardTests: UITestCase {
     /// Ohne eigene Partien gibt es auf der Startseite keinen Weg zur Partienliste, dann steht der Import dort.
     func testStoredGamesBeforeTheFirstGame() throws {
         let app = launch("-speicher", "-einfuehrung")
-        let skip = app.buttons["Intro überspringen"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 20))
-        skip.tap()
+        skipIntroduction(app)
         let offer = app.buttons["2 Partien vom Brett importieren"]
         XCTAssertTrue(offer.waitForExistence(timeout: 20))
         XCTAssertGreaterThan(offer.frame.minY, button(app, "Zu zweit").frame.maxY)
