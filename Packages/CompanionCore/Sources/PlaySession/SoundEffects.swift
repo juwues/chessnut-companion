@@ -29,6 +29,10 @@ public struct SoundMoment: Equatable, Sendable {
     /// Der letzte Zug, wenn man ihn auf dem Bildschirm hört.
     let move: SoundCue?
     let isWon: Bool
+    /// Auf dem Bildschirm kommt eine andere Figur an die Stelle des Bauern.
+    var isExchange = false
+    /// Der geschlagene König schlägt auf dem Brett auf.
+    var isKingDown = false
     /// Halbzug, zu dem der Live-Coach sich gerade meldet.
     var nudge: Int?
     /// Neben dem Brett schaut niemand auf den Bildschirm.
@@ -37,21 +41,23 @@ public struct SoundMoment: Equatable, Sendable {
     /// Wer eine Partie öffnet, fortsetzt oder zurücknimmt, hört nichts, denn da ist nichts geschehen.
     func cues(since old: SoundMoment?) -> [SoundCue] {
         guard let old, old.game == game else { return [] }
-        return [ply > old.ply ? move : nil, nudge != nil && nudge != old.nudge && isNudgeAudible ? .nudge : nil, isWon && !old.isWon ? .win : nil].compactMap(\.self)
+        return [ply > old.ply ? move : nil, isKingDown && !old.isKingDown ? .capture : nil, nudge != nil && nudge != old.nudge && isNudgeAudible ? .nudge : nil, isWon && !old.isWon ? .win : nil].compactMap(\.self)
     }
 }
 
 extension GameSession {
     /// `isAtBoard`: Am Bluetooth-Schachbrett klingt die echte Figur.
     /// `reads`: Was angesagt wird, braucht keinen Klang dazu.
-    public func soundMoment(isAtBoard: Bool, reads: ReadAloud) -> SoundMoment {
+    /// `isStill`: Mit „Bewegung reduzieren“ verwandelt sich der Bauer auf der Stelle.
+    public func soundMoment(isAtBoard: Bool, reads: ReadAloud, isStill: Bool = false) -> SoundMoment {
         let move = game.lastMove.flatMap { last in
             let isOwn = isTwoPlayer || last.side == playerSide
             // An zwei Geräten im selben Raum ist der Zug des anderen schon von dort zu hören.
             let isHeardElsewhere = isAtBoard || record.nearby?.place == .there || !isOwn && (remote != nil && online == nil || reads.contains(.moves) && readable.contains(.moves))
             return isHeardElsewhere ? nil : SoundCue(last)
         }
-        return SoundMoment(game: id, ply: game.moves.count, move: move, isWon: isWonHere,
+        return SoundMoment(game: id, ply: game.moves.count, move: move, isWon: isWonHere && ending == .cheer,
+                           isExchange: move != nil && !isStill && game.lastMove?.move.promotion != nil, isKingDown: ending == .impact,
                            nudge: talk.flatMap { $0.kind == .mistake ? $0.ply : nil }, isNudgeAudible: isAtBoard && !reads.contains(.coach))
     }
 }
@@ -66,13 +72,15 @@ extension GameSession {
     private let narrator: Narrator
     private let isOn: @MainActor () -> Bool
     private let pause: (SoundCue) -> Duration
+    private let exchange: Duration
     private var last: SoundMoment?
     private var melodyStart = ContinuousClock.now
 
-    public init(output: any SoundOutput, narrator: Narrator, pause: @escaping (SoundCue) -> Duration = \.pause, isOn: @escaping @MainActor () -> Bool) {
+    public init(output: any SoundOutput, narrator: Narrator, pause: @escaping (SoundCue) -> Duration = \.pause, exchange: Duration = PieceExchange.landing, isOn: @escaping @MainActor () -> Bool) {
         self.output = output
         self.narrator = narrator
         self.pause = pause
+        self.exchange = exchange
         self.isOn = isOn
     }
 
@@ -81,7 +89,18 @@ extension GameSession {
         let old = last
         last = moment
         guard isAudible else { return }
-        moment?.cues(since: old).forEach(play)
+        let cues = moment?.cues(since: old) ?? []
+        cues.forEach(play)
+        if let moment, moment.isExchange, moment.move.map(cues.contains) == true { followUp(moment) }
+    }
+
+    /// Nach dem Bauern setzt die neue Figur auf.
+    private func followUp(_ moment: SoundMoment) {
+        Task {
+            try? await Task.sleep(for: exchange)
+            // Inzwischen zurückgenommen oder verlassen.
+            if last?.game == moment.game, last?.ply == moment.ply, isOn() { output.play(.move) }
+        }
     }
 
     public func play(_ cue: SoundCue) {

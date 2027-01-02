@@ -4,7 +4,7 @@ extension GameSession {
     /// gegen den Computer ohne Bedenkzeit zählt sein Zug, nicht die Zeit.
     /// `isAtBoard`: Gespielt wird am Bluetooth-Schachbrett.
     public func servesAsClock(isAtBoard: Bool) -> Bool {
-        isAtBoard && !isEnded && (clock.control != nil || isTwoPlayer)
+        isAtBoard && !showsResult && (clock.control != nil || isTwoPlayer)
     }
 
     /// Solange aufgebaut wird oder der Coach etwas erklärt, steht die Uhr, und man braucht das Brett.

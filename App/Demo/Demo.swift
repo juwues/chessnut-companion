@@ -157,7 +157,15 @@ struct Demo {
         model.noticeLimit = .seconds(12)
         model.invitationLimit = .seconds(20)
         if hasNoBoard { model.boardSearchLimit = .seconds(12) }
-        model.onGameStart = { [boardMoves, liftedSquares] in
+        model.onGameStart = { [boardMoves, liftedSquares, ownMoves, isAlone = invitation == nil] in
+            // `-zuege` ohne Einladung: Diese Züge spielt die Demo auf dem Bildschirm, etwa bis zum Matt.
+            if isAlone {
+                Task {
+                    for move in ownMoves {
+                        repeat { guard (try? await Task.sleep(for: .seconds(1))) != nil else { return } } while model.session?.play(move) != true
+                    }
+                }
+            }
             Task {
                 for move in boardMoves {
                     repeat { guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return } } while !model.hub.state.isConnected

@@ -8,7 +8,11 @@ extension View {
         sheet(isPresented: Binding { !moves.wrappedValue.isEmpty } set: { if !$0 { moves.wrappedValue = [] } }) {
             PromotionPicker(moves: moves.wrappedValue, far: far) { move in
                 moves.wrappedValue = []
-                choose(move)
+                Task {
+                    // Erst gibt das Fenster das Brett frei, dann zieht der Bauer.
+                    try? await Task.sleep(for: .milliseconds(250))
+                    choose(move)
+                }
             }
         }
     }

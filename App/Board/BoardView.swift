@@ -81,6 +81,7 @@ struct BoardView: View {
 
     @Environment(\.boardStyle) private var style
     @State private var tracker = PieceTracker(.empty)
+    @State private var exchange: Task<Void, Never>?
     @State private var selected: Square?
     @State private var drag: Drag?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -95,7 +96,7 @@ struct BoardView: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height), cell = side / 8
             ZStack(alignment: .topLeading) {
-                Coordinates(bottom: bottom).modifier(OnlyOnFlatBoard()).modifier(Resizing(side: side, isClipped: false))
+                Coordinates(bottom: bottom).modifier(OnlyOnFlatBoard()).modifier(Resizing(side: side))
                 layers(cell).modifier(Resizing(side: side))
                 fields(cell)
             }
@@ -113,12 +114,15 @@ struct BoardView: View {
             withTransaction(transaction) { tracker = PieceTracker(placement) }
         }
         .onChange(of: placement) { _, new in
+            exchange?.cancel()
+            exchange = keepsPieces && !reduceMotion ? $tracker.exchangePawn(to: new, completion: onSettled) : nil
+            if let selected, legalMoves(selected).isEmpty { self.selected = nil }
+            guard exchange == nil else { return }
             // Ein Zug gleitet, eine ganz andere Stellung blendet über.
             let isJump = tracker.isJump(to: new)
             withAnimation(isJump ? .page : reduceMotion ? nil : .snappy(duration: 0.22)) {
                 tracker.update(to: new, keepsPieces: keepsPieces && !reduceMotion)
             } completion: { onSettled() }
-            if let selected, legalMoves(selected).isEmpty { self.selected = nil }
         }
         .onChange(of: drag != nil ? .dragged : selected != nil ? .chosen : BoardTouch.none) { onTouch($1) }
     }
@@ -210,8 +214,9 @@ struct BoardView: View {
                 .modifier(Upright(isFixed: facesBoth, isFar: token.piece.side != base))
                 .modifier(OnlyOnFlatBoard())
                 .modifier(PiecePlace(center: finger.map { CGPoint(x: $0.x / cell, y: $0.y / cell) } ?? rect(token.square, 1).center))
+                .modifier(OffBoard(token, at: rect(token.square, 1).center, onTable: false))
                 // Über dem Grund: Verschwindende Figuren rutschen sonst darunter und sind sofort weg, statt auszublenden.
-                .zIndex(isDragged ? 2 : 1)
+                .zIndex(isDragged || token.exchange != nil ? 2 : 1)
                 .transition(.opacity)
         }
         .accessibilityHidden(true)
@@ -325,7 +330,7 @@ extension EnvironmentValues {
     /// Das Brett liegt auf einer Seite, die rollt. Wischen über leere Felder und fremde Figuren gehört dann ihr.
     @Entry var isBoardOnPage = false
     /// Größe, die das Brett in diesem Moment hat, auch mitten in der Bewegung.
-    @Entry fileprivate var boardSide: CGFloat = 0
+    @Entry var boardSide: CGFloat = 0
     /// Breite des Rahmens, 0 ohne.
     @Entry fileprivate var boardRim: CGFloat = 0
     /// Das Brett dreht sich als Ganzes, siehe `turns(with:)`. Darin liegt Weiß immer unten.
@@ -339,7 +344,6 @@ extension EnvironmentValues {
 /// Über die Umgebung, weil nur sie auch Figuren und Pfeile erreicht, die gerade ausblenden. Deren Werte ändern sich sonst nicht mehr.
 private struct Resizing: ViewModifier, Animatable {
     var side: CGFloat
-    var isClipped = true
 
     nonisolated var animatableData: CGFloat {
         get { side }
@@ -349,9 +353,8 @@ private struct Resizing: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         content
             .environment(\.boardSide, side)
+            // Ohne Zuschnitt: Die Koordinaten liegen außerhalb im Rahmen, und bei einer Umwandlung gehen und kommen Figuren über ihn hinweg.
             .frame(width: side, height: side, alignment: .topLeading)
-            // Die Koordinaten liegen außerhalb, im Rahmen.
-            .clipShape(RoundedRectangle(cornerRadius: 6).inset(by: isClipped ? 0 : -BoardFrame.rim))
     }
 }
 
@@ -463,7 +466,7 @@ private struct BoardLayer: ViewModifier {
     @Environment(\.boardSide) private var side
 
     // Mit fester Mitte: Eine ausblendende Ebene richtet niemand mehr aus, sie verrutschte sonst, sobald sich ihre Größe ändert.
-    func body(content: Content) -> some View { content.frame(width: side, height: side).position(x: side / 2, y: side / 2) }
+    func body(content: Content) -> some View { content.frame(width: side, height: side).clipShape(.rect(cornerRadius: 6)).position(x: side / 2, y: side / 2) }
 }
 
 /// Platz einer Figur, gemessen in Feldern. So gleitet sie über das Brett, auch während es seine Größe ändert.

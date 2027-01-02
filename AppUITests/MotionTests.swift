@@ -130,6 +130,39 @@ final class MotionTests: UITestCase {
         sleep(3)
     }
 
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Weiterspielen mit demselben Brett, Matt mit kippendem König, Revanche, eine neue Partie, zuletzt eine Umwandlung.
+    /// Ohne Abfragen zwischendurch, jede hält die App kurz an.
+    func testKeyMoments() throws {
+        var app = launch("-partie", "e2e4,e7e5,f1c4,b8c6,d1h5,g8f6")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        sleep(2)
+        button(app, "Weiterspielen").tap()
+        sleep(3)
+        tapSquare(app, "h5")
+        tapSquare(app, "f7")
+        sleep(10)
+        button(app, "Revanche").tap()
+        sleep(4)
+        // Vor dem ersten eigenen Zug führt der Pfeil zurück, danach „Beenden“.
+        if button(app, "Beenden").exists { interruptGame(app) } else { app.navigationBars.buttons.firstMatch.tap() }
+        sleep(2)
+        let new = button(app, "Computer").exists ? button(app, "Computer") : button(app, "Neue Partie")
+        new.tap()
+        sleep(2)
+        button(app, "Partie starten").tap()
+        sleep(4)
+
+        app = launch("-partie", "a2a4,b7b5,a4b5,a7a6,b5a6,g7g6,a6a7,g6g5")
+        XCTAssertTrue(button(app, "Weiterspielen").waitForExistence(timeout: 20))
+        button(app, "Weiterspielen").tap()
+        sleep(3)
+        tapSquare(app, "a7")
+        tapSquare(app, "b8")
+        XCTAssertTrue(app.buttons["Dame"].waitForExistence(timeout: 5))
+        app.buttons["Dame"].tap()
+        sleep(5)
+    }
+
     /// Nur zum Filmen, siehe scripts/ui-tests.sh: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt. Danach flach und in 3D, drehen, trennen.
     func testBoardMotion() throws {
         var app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")

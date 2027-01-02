@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Rendert das Bluetooth-Schachbrett und seine Figuren für `TableBoard`.
 
-Aufruf: pip install bpy numpy pillow scikit-image && scripts/table-board.py [--styles | --models]
+Aufruf: pip install bpy numpy pillow scikit-image && scripts/table-board.py [--styles | --falls | --models]
 Die Kamera hat keine Perspektive. Dadurch sieht eine Figur auf jedem Feld gleich aus, und zwölf Bilder genügen für jede Stellung.
 Winkel und Maßstab stehen auch in `TableBoard`. Aus denselben Aufnahmen sind die Figuren der Kacheln (`PieceTile`) geschnitten.
 
 Mit `--styles` entstehen nur die Bretter des Zusatzpakets, aus den Texturen von `scripts/board-styles.py`.
+Mit `--falls` entsteht nur der König, der beim Matt umkippt, in Bildern von `FALL_STEP` zu `FALL_STEP` Grad.
 Mit `--models` entstehen stattdessen dieselben Formen als 3D-Modelle für RealityKit (`TableScene`), mit gröberen Rundungen.
 """
 import json
@@ -22,10 +23,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import knight_shape  # noqa: E402
 
 TURN, TILT = math.radians(32), math.radians(38)
-MODELS, STYLES = "--models" in sys.argv, "--styles" in sys.argv
+MODELS, STYLES, FALLS = "--models" in sys.argv, "--styles" in sys.argv, "--falls" in sys.argv
 PIXELS = 130  # je Feld, reicht bei dreifacher Auflösung für Felder bis 43 pt, also auch auf dem größten iPhone
 PHOTO_PIXELS = 170  # für die Figuren, denn auf den Kacheln sind sie größer
 BOARD, PIECE = (13, 8.6), 3.6  # Bildgrößen in Feldern
+FALL, FALL_STEP, FALL_END = 4.6, 10, 94  # Bildgröße in Feldern, Grad von Bild zu Bild und bis er auf Fuß und Kragen liegt
 TARGET = pathlib.Path(__file__).parent.parent / "App/Assets.xcassets/Table"
 TILE_TARGET = TARGET.parent / "Tiles"
 # Ausschnitt je Figur: Anteil an der Breite der Aufnahme und Mitte von oben. Kleine Figuren kommen näher heran, König und Dame bleiben die größten.
@@ -403,6 +405,34 @@ def take_photos():
             photo.resize((round(PIECE * PIXELS),) * 2, Image.LANCZOS).save(path, optimize=True)
 
 
+def shoot_falls():
+    """Er kippt quer zum Blick über den Rand seines Fußes. Nach rechts und nach links, denn gespiegelt läge der Schatten falsch."""
+    light_up()
+    across = Vector((math.cos(TURN), math.sin(TURN), 0))
+    for side, paint in (("w", WHITE), ("b", BLACK)):
+        for way, away in (("right", across), ("left", -across)):
+            for step, angle in enumerate((*range(FALL_STEP, 90, FALL_STEP), FALL_END), 1):
+                king(paint)
+                pivot = bpy.data.objects.new("pivot", None)
+                scene.collection.objects.link(pivot)
+                edge = away * 0.37
+                for thing in scene.collection.objects:
+                    if thing.type == "MESH":
+                        thing.parent = pivot
+                        thing.location -= edge
+                pivot.rotation_mode = "AXIS_ANGLE"
+                axis = Vector((0, 0, 1)).cross(away)
+                pivot.rotation_axis_angle = (math.radians(angle), *axis)
+                # Der Fuß rutscht dabei zurück, so bleibt er näher an seinem Feld.
+                pivot.location = edge - away * 0.55 * (angle / FALL_END)
+                bpy.ops.mesh.primitive_circle_add(radius=3, vertices=64, fill_type="NGON")
+                bpy.context.object.is_shadow_catcher = True
+                name = f"table-{side}K-{way}-{step}"
+                path = shoot(name, FALL, FALL)
+                trim_shadow(path)
+                write(path.parent, {"images": [{"filename": f"{name}.png", "idiom": "universal", "scale": "3x"}], "properties": {"compression-type": "lossy"}})
+
+
 def join(name, things):
     """Fasst Teile zu einem Netz zusammen und rechnet Kerben und Rundungen fest ein."""
     bpy.ops.object.select_all(action="DESELECT")
@@ -464,5 +494,7 @@ if MODELS:
     export_models()
 elif STYLES:
     shoot_styles()
+elif FALLS:
+    shoot_falls()
 else:
     take_photos()

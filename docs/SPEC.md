@@ -179,7 +179,7 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 - **Grenzen:** Online und an zwei Geräten kommen die Züge des anderen über das Netz, und das weckt eine angehaltene App nicht. Dort gibt es keine Live-Aktivität. Beendet iOS die App ganz, geht es erst nach dem Öffnen mit „Weiterspielen“ weiter.
 
 **P26 Sitzweise** (`Seating`): Ziehen zwei auf demselben Bildschirm (P7, auch nach einem Umzug nach P18), richtet sich das Brett danach, wie sie sitzen. Die Wahl steht vor der Partie und unter „Mehr“ und bleibt gemerkt. Am Bluetooth-Schachbrett zählt sie nicht (`GameSession.sharesScreen`).
-- **Nebeneinander** (Vorgabe): Das Brett dreht sich zu dem, der zieht, 0,8 s nach dem Zug (`turnPause`). Wer in dieser Zeit schon eine Figur wählt, hat drei Sekunden, bevor es sich doch dreht, und mitten im Ziehen dreht es sich nie. Öffnet jemand eine Erklärung von Jess, dreht es sich zu dem, den Jess meint (`sideToFace`). Nach dem Ende bleibt es liegen. Abgestellt bleibt es liegen, wie es gerade liegt, und dreht sich nur noch von Hand.
+- **Nebeneinander** (Vorgabe): Das Brett dreht sich zu dem, der zieht, 0,8 s nach dem Zug (`turnPause`), nach einer Umwandlung erst, wenn die neue Figur steht. Wer in dieser Zeit schon eine Figur wählt, hat drei Sekunden, bevor es sich doch dreht, und mitten im Ziehen dreht es sich nie. Öffnet jemand eine Erklärung von Jess, dreht es sich zu dem, den Jess meint (`sideToFace`). Nach dem Ende bleibt es liegen. Abgestellt bleibt es liegen, wie es gerade liegt, und dreht sich nur noch von Hand.
 - **Gegenüber:** Das Brett liegt still. Die Figuren der fernen Seite stehen für sie richtig herum, ebenso ihr Name mit Uhr, eigene Werkzeuge, die Auswahl bei der Umwandlung, der Grund, warum ein Zug nicht geht, und was Jess ihr sagt (`addressee`). „Tipp“ geht nur bei dem, der am Zug ist. „Brett drehen“ tauscht die Plätze.
 
 **P8 Übergabe:** Während der Partie kann ein Mensch für den Computer weiterspielen und der Computer für einen von zwei Menschen, auch während die Engine rechnet. `playerSide` ist immer mit einem Menschen besetzt; übernimmt der Computer diese Seite, wechselt die Sicht zum anderen. Übergaben mit Zügen dazwischen stehen in der Partie (`handovers`), in den Details der Auswertung und im PGN.
@@ -204,6 +204,11 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 - Eigene Spielstärke (`strength`): die Elo, bei der die Ergebnisse der letzten 20 zählenden Partien zu erwarten wären, auf 50 gerundet, ab drei Partien mit bekannter Stärke des Gegners. Damit lauter Siege oder Niederlagen sie nicht beliebig verschieben, zählt der Durchschnitt der Gegner wie zwei Remis. Gibt der Nutzer sie selbst an, in der Einführung oder im Profil (`StatedStrength`), gilt das sofort und ist der Ausgangspunkt mit dem Gewicht von sechs Remis; ältere Partien zählen dann nicht mehr. Eine Angabe setzt auch die Stärke des Computer-Gegners für neue Partien, umgekehrt nicht. Coach und Auswertung richten sich weiter nach der Stärke des Gegners.
 
 **P25 Auswertung im Voraus** (`ReviewDesk`): Damit die Seite einer Partie sofort mit dem Fazit aufgeht und es gleich eine Bilanz zum Vorsatz gibt, wertet die App jede beendete Partie von selbst aus: die neueste zuerst, dann ältere ohne Auswertung unter den letzten 50, jede nur einmal. Das gilt auch zu zweit und für geladene Partien. In einer laufenden Partie und in einer geöffneten Auswertung ruht das. Wer eine Partie öffnet, an der gerade gerechnet wird, übernimmt sie mit ihrem Stand. Im Stromsparmodus und bei heißem Gerät bleibt es aus, und ist die App nicht zu sehen, wartet es, bis sie es wieder ist. Das Modell wird dafür nie gefragt.
+
+**P27 Anfang und Ende** (`GameEntrance`, `GameEnding`): Die Zeitpunkte stehen im Kern, was dann zu sehen ist, in [UI.md](UI.md#bewegungen).
+- Entschieden und gespeichert ist die Partie sofort. Nur gezeigt wird das Ergebnis erst nach dem letzten Zug (`GameSession.showsResult`), der Sieg am Bildschirm nach höchstens drei Sekunden.
+- Ist die App nicht zu sehen, entfällt jede Pause. Live-Aktivität und Ansagen warten nie.
+- Bis der Bildschirm der Partie steht, zieht der Computer nicht, und die Uhr steht. Online und an zwei Geräten läuft sie weiter.
 
 **P10 Partien vom Brett:** Liegen neue Partien im Speicher, bietet die Partienliste den Import an, ohne eigene Partien die Startseite. Sie werden zu Partien zu zweit (`GameRecord.origin`) und gelten als beendet. Tag, Spieler und oft das Ergebnis sind unbekannt, das Ergebnis lässt sich in der Auswertung nachtragen. Zu Lichess kommen sie erst mit Ergebnis. Die Rohdaten bleiben in `RecordingArchive`, bis die Partie gelöscht wird. Dieselbe Aufzeichnung wird nie doppelt angelegt. Importiert wird nur die neueste Partie, gelöscht wird dabei nichts. Für ältere löscht die App auf Wunsch die jüngeren, die älteste bleibt liegen. Angeboten wird erst wieder etwas, wenn die Anzahl auf dem Brett steigt.
 
@@ -236,7 +241,9 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 | Zug auf dem Bildschirm, eigener und der des Gegners | Figur auf Holz, gedämpft, in drei leicht verschiedenen Fassungen; beim Schlagen fällt die andere hörbar um, bei der Rochade setzen zwei Figuren auf |
 | Aufgabe in der Besprechung selbst gelöst (C15), auch am Brett | zwei Töne auf dem Marimba |
 | Der Live-Coach meldet sich, nur mit verbundenem Brett | zwei tiefe, gedämpfte Töne auf dem Marimba, gut zu überhören |
-| Sieg an diesem Gerät (`GameSession.isWonHere`), auch am Brett | kurze Fanfare |
+| Umwandlung auf dem Bildschirm | nach dem Bauern setzt die neue Figur auf |
+| Matt an diesem Gerät: Der König kippt auf dem Bildschirm um | eine Figur fällt um |
+| Sieg an diesem Gerät (`GameSession.isWonHere`), auch am Brett | kurze Fanfare, zusammen mit dem Ergebnis (P27) |
 
 - Mit verbundenem Brett sind Züge der Partie still, dort klingt die echte Figur. An zwei Geräten klingt nur der eigene Zug, der andere ist schon von dort zu hören. Wer Züge ansagen lässt (P17), hört den des Gegners nur als Satz, und wer Jess vorlesen lässt, auch die Meldung.
 - In der Besprechung und der vollständigen Analyse klingt, was der Nutzer selbst zieht. Blättern, Zurücknehmen und Fortsetzen sind still, ebenso Fehlversuche, Schach, Niederlage und Remis.

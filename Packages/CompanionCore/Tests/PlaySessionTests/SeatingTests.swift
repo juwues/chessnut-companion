@@ -40,6 +40,12 @@ private struct QueenAnalyzer: PositionAnalyzer {
         #expect(try !session(computer: true).sharesScreen(isAtBoard: false))
     }
 
+    /// Sonst drehte sich das Brett, während die neue Figur noch unterwegs ist.
+    @Test func waitsForThePromotedPiece() throws {
+        #expect(try session("e2e4").turnPause == .seconds(0.8))
+        #expect(try session("a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 h7h6 b7a8q").turnPause > PieceExchange.landing)
+    }
+
     /// Nach einer Übergabe zählt, wer jetzt spielt.
     @Test func followsAHandover() throws {
         let session = try session("e2e4 e7e5", computer: true)

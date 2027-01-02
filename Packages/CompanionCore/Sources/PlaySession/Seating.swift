@@ -10,7 +10,10 @@ public enum Seating: String, Codable, Hashable, Sendable, CaseIterable {
 
 extension GameSession {
     /// So lange bleibt das Brett nach einem Zug noch liegen: Erst sieht man ihn, dann dreht es sich. Wer in dieser Zeit schon antwortet, den stört es nicht.
-    public static let turnPause = Duration.seconds(0.8)
+    public var turnPause: Duration {
+        // Nach einer Umwandlung steht erst dann die neue Figur.
+        .seconds(0.8) + (game.lastMove?.move.promotion == nil ? .zero : PieceExchange.landing - .milliseconds(300))
+    }
 
     /// Beide ziehen auf diesem Bildschirm. Nur dann zählt, wie sie sitzen; am Bluetooth-Schachbrett haben sie das echte vor sich.
     public func sharesScreen(isAtBoard: Bool) -> Bool { record.mode == .shared && !isAtBoard }

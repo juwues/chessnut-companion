@@ -34,12 +34,14 @@ partie-gegenueber | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -zeige partie
 partie-gegenueber-uhr | -partie d2d4,g8f6,d1d3,b7b6,g1h3,b8a6,c1e3,f6h5,d3a6,d7d5,b2b3,e7e5,a6b6 -sitzweise gegenueber -restzeit 200 -zeige partie
 partie-gegenueber-tipp | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -tipp -zeige partie | 6
 partie-gegenueber-gross | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -zeige partie -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
-quer-gegenueber | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -quer | 3
+quer-gegenueber | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -quer | 5
+partie-sieg | -partie e2e4,e7e5,f1c4,b8c6,d1h5,g8f6 -zeige partie -zuege h5f7 | 11
 partie-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -zeige partie
-quer-partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -quer | 3
-quer-partie-gross | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -quer -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 3
-quer-brett | -partie e2e4,e7e5,g1f3,d7d6 -quer -brettstellung rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R | 4
-quer-brett-aufstellen | -partie e2e4,e7e5,g1f3,d7d6 -quer -boardMoves d2d4 | 4
+quer-partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -quer | 5
+quer-partie-gross | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -quer -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 5
+quer-brett | -partie e2e4,e7e5,g1f3,d7d6 -quer -brettstellung rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R | 6
+quer-brett-aufstellen | -partie e2e4,e7e5,g1f3,d7d6 -quer -boardMoves d2d4 | 6
+quer-sieg | -partie e2e4,e7e5,f1c4,b8c6,d1h5,g8f6 -quer -zuege h5f7 | 13
 quer-geraete | -geraete verloren -quer | 14
 zwei-geraete-verbunden | -geraete verbunden | 3
 zwei-geraete-schwach | -geraete schwach | 8
