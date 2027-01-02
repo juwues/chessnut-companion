@@ -35,6 +35,8 @@ struct GameView: View {
     @State private var rowHeights: [Side: CGFloat] = [:]
     @State private var measuredHeadline: CGFloat = 0
     @State private var coachHeight: CGFloat = 0
+    /// Was quer neben dem Brett für Jess und die Züge bleibt.
+    @State private var columnHeight: CGFloat = 0
     @State private var talkPage = TalkPage()
     @State private var belowHeight: CGFloat = 0
     /// Was der Gegner vorschlägt oder ob er fehlt, soll ohne Rollen zu sehen sein.
@@ -245,11 +247,15 @@ struct GameView: View {
                             .animation(reduceMotion ? nil : .rearrange, value: arrangement)
                         }
                         .scrollBounceBehavior(.basedOnSize)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
                         .onChange(of: coachHeight) {
-                            guard let count = session.talk?.messages.count, count > 0 else { return }
-                            // Hier verdrängt kein Text das Brett, deshalb bleibt auch das Ältere stehen.
-                            talkPage.update(count: count, fits: true)
-                            if count > 1 { withAnimation(.page) { scroll.scrollTo(CoachPanel.place(ofMessage: count - 1), anchor: .top) } }
+                            // Wie hochkant gehen die älteren Nachrichten, sobald es eng wird. Sonst rollte das Kreuz oben in der Blase aus dem Bild.
+                            let fits = coachHeight + 12 <= columnHeight
+                            var page = talkPage
+                            page.update(count: session.talk?.messages.count ?? 0, fits: fits)
+                            guard page == talkPage else { return talkPage = page }
+                            guard isCoachTalking, isLarge || !fits else { return }
+                            withAnimation(.page) { scroll.scrollTo("coach", anchor: .top) }
                         }
                     }
                     if !isLarge, showsPlayers { nearRow.transition(.rearranged) }

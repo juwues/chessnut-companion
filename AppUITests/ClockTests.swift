@@ -47,6 +47,7 @@ final class ClockTests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-2"].waitForExistence(timeout: 5))
         sleep(1)
         XCTAssertEqual(corner.frame.width, size, accuracy: 0.5, "Jess nimmt dem Brett quer nichts weg")
+        XCTAssertTrue(button(app, "Hinweis schließen").isHittable)
         shoot("72-quer-jess")
         button(app, "Zug zurücknehmen").tap()
         waitForStatus(app, "Dein Zug")
@@ -146,7 +147,7 @@ final class ClockTests: UITestCase {
         XCTAssertTrue(isWide(app))
         shoot("79-uhr-coach-offen")
         XCTAssertLessThan(app.buttons["Beenden"].frame.maxX, app.frame.midX, "Am echten Brett steht der Text links")
-        button(app, "Weiter").tap()
+        button(app, "Hinweis schließen").tap()
         XCTAssertTrue(clock(app, "white").waitForExistence(timeout: 10))
     }
 
