@@ -53,6 +53,7 @@ MotionTests/testAppStart app-start
 MotionTests/testCoachMotion jess
 MotionTests/testLivelyJess jess-lebendig
 MotionTests/testBoardMotion am-brett
+TwoPlayerTests/testBoardFollowsSeating sitzweise
 PlayTests/testLiveCoach live-coach
 BoardTests/testBoardComesAndGoes brett-kommt-und-geht
 InvitationTests/testInvitationAndRematch einladung

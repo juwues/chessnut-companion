@@ -1,6 +1,6 @@
 import UIKit
 
-/// Die App ist hochkant gebaut. Nur die Partie darf sich drehen, dort zeigt das Querformat die Schachuhr.
+/// Die App ist hochkant gebaut. Nur die Partie darf sich drehen, was sie dort zeigt, steht in der Spezifikation unter P25.
 @MainActor
 enum ScreenOrientation {
     fileprivate static var allowed = UIInterfaceOrientationMask.portrait
