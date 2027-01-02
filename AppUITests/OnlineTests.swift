@@ -62,7 +62,7 @@ final class OnlineTests: UITestCase {
         sleep(1)
         shoot("79-online-auswertung")
         // Die Partie ist vorbei: Von hier geht es nicht zu ihr zurück, sondern zur Startseite.
-        app.buttons["Schließen"].tap()
+        closeGame(app)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'anna_b' AND label CONTAINS 'Remis'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         reveal(row, in: app)

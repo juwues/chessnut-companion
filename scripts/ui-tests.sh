@@ -7,13 +7,14 @@ status=0
 
 # Fällt ein Test durch, läuft nur er ein zweites Mal: Der Simulator verschluckt gelegentlich eine Berührung (Issue #152).
 # Bestehen muss er trotzdem, und wer erst im zweiten Anlauf besteht, steht als Warnung am Lauf.
+# In Screenshots/ablauf.txt steht jeder Schritt mit Uhrzeit, auch worauf ein Test gewartet hat.
 # Nicht mit -retry-tests-on-failure: Seit Xcode 26 wiederholt das UI-Tests nicht mehr (developer.apple.com/forums/thread/813680).
 attempt() {
   rm -rf Result.xcresult
   xcodebuild test-without-building -project ChessnutCompanion.xcodeproj -scheme Companion \
     -destination "id=$DEVICE" -derivedDataPath DerivedData -clonedSourcePackagesDirPath SourcePackages \
     -resultBundlePath Result.xcresult "$@" \
-    | grep --line-buffered -E "error:|Test Case|EXECUTE" | tee attempt.log
+    | tee -a Screenshots/ablauf.txt | grep --line-buffered -E "error:|Test Case|EXECUTE" | tee attempt.log
 }
 # Vor jedem weiteren Start von xcodebuild: Beim Neuinstallieren beendet iOS eine übrige Live-Aktivität und startet dafür die App,
 # ohne die Argumente des Tests. Der Start hier räumt sie vorher ab.

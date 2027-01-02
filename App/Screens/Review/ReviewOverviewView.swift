@@ -10,6 +10,7 @@ struct ReviewOverviewView: View {
     /// Die Partie davor ist vorbei: Von hier geht es nicht zurück, sondern zur Startseite.
     var closes = false
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     /// Der Coach hat hier eben noch gerechnet und geht aus dem Überlegen in sein Fazit über.
     @State private var hasSeenAnalysis = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -29,7 +30,7 @@ struct ReviewOverviewView: View {
                 header
                 statement
                 if let review = record.review {
-                    // Zu zweit steht Weiß links, egal mit wem Jess zuletzt gesprochen hat.
+                    // Zu zweit steht Weiß links, egal mit wem der Coach zuletzt gesprochen hat.
                     let first = record.isTwoPlayer ? .white : record.playerSide
                     // Was die Zahlen vertieft, gehört zu ihnen, das Gespräch zum Coach.
                     VStack(alignment: .leading, spacing: 16) {
@@ -50,12 +51,8 @@ struct ReviewOverviewView: View {
         .navigationTitle(record.pageTitle(isShort: typeSize.isAccessibilitySize))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(closes)
-        .toolbar {
-            if closes {
-                ToolbarItem(placement: .topBarLeading) { CloseButton { model.path = [] } }
-            }
-        }
-        .gameMenu(for: record)
+        .gameMenu(for: record, onClose: closes ? { model.path = [] } : nil)
+        .accessibilityAction(.escape) { if closes { model.path = [] } else { dismiss() } }
         .onAppear { session.startReview() }
         .onDisappear { if session.verdict != nil { model.settings.knowsJess = true } }
     }
@@ -90,7 +87,7 @@ struct ReviewOverviewView: View {
     @ViewBuilder private var talk: some View {
         if record.isTwoPlayer {
             Menu {
-                Section("Jess spricht mit") {
+                Section("Der Coach spricht mit") {
                     ForEach(Side.allCases, id: \.self) { side in
                         let agenda = session.agenda(for: side)
                         Button {
@@ -103,14 +100,14 @@ struct ReviewOverviewView: View {
                         .disabled(agenda == nil)
                     }
                 }
-            } label: { JessLabel("Mit Jess besprechen") }
+            } label: { JessLabel("Mit dem Coach besprechen") }
                 // Weiß zuerst, wie in der Tabelle, auch wenn das Menü nach oben aufgeht.
                 .menuOrder(.fixed)
                 .menuStyle(.button)
                 .buttonStyle(.primary)
-                .accessibilityHint("Fragt erst, mit wem Jess spricht")
+                .accessibilityHint("Fragt erst, mit wem der Coach spricht")
         } else {
-            NavigationLink(value: Route.guidedReview(record.id)) { JessLabel("Mit Jess besprechen") }
+            NavigationLink(value: Route.guidedReview(record.id)) { JessLabel("Mit dem Coach besprechen") }
                 .buttonStyle(.primary)
                 .accessibilityValue(talks.first?.agenda ?? "")
         }
@@ -135,13 +132,13 @@ struct ReviewOverviewView: View {
             if let verdict = session.verdict {
                 VStack(spacing: 16) {
                     CoachBubble(style: .summary, mood: isCheerful ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
-                        CoachParagraphs((introducesJess ? "Hi, ich bin Jess, dein Coach.\n\n" : "") + verdict.text
+                        CoachParagraphs((introducesJess ? "Hi, ich bin dein Coach.\n\n" : "") + verdict.text
                             + (!hasTalk ? "\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : ""))
                     }
                     if hasTalk {
                         VStack(spacing: 8) {
                             talk
-                            Text(record.isTwoPlayer ? "Ihr wählt, mit wem Jess die Partie durchgeht" : talks[0].agenda)
+                            Text(record.isTwoPlayer ? "Ihr wählt, mit wem der Coach die Partie durchgeht" : talks[0].agenda)
                                 .font(.footnote)
                                 .foregroundStyle(Color.inkMuted)
                                 .multilineTextAlignment(.center)

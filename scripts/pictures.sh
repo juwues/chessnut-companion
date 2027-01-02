@@ -13,6 +13,8 @@ screens='
 start |
 start-erster-besuch | -einfuehrung
 start-erster-besuch-jess | -einfuehrung -seite coach
+start-erster-besuch-zu-zweit | -einfuehrung -seite together
+start-einrichten | -einfuehrung -seite setup
 start-neuerungen | -neuerungen
 start-brett | -boardMoves e2e4
 start-brett-weg | -brett-weg | 3
@@ -30,6 +32,8 @@ partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -zeige partie
 partie-brett | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -brettstellung rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R
 partie-vorsatz | -verlauf -zeige partie
 partie-vorsatz-gross | -verlauf -zeige partie -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+partie-stoert | -stoert -partie e2e4,d7d5 -zeige partie | 20
+partie-stoert-gross | -stoert -partie e2e4,d7d5 -zeige partie -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 20
 brett-aufstellen | -partie e2e4,e7e5,g1f3,d7d6 -zeige partie -boardMoves d2d4
 partie-geschlagen | -partie d2d4,g8f6,d1d3,b7b6,g1h3,b8a6,c1e3,f6h5,d3a6,d7d5,b2b3,e7e5,a6b6,c7b6,d4e5,c8h3,e3b6,h3g2,b6d8,g2h1,e5e6,a7a6,e6f7,e8d7,e2e4,d7d8,e4e5,f8c5,f1a6,c5f2,e1f2,h1f3,a2a3,a8a6,f2f3,a6a3,a1a3,d8e7 -restzeit 200 -zeige partie
 partie-nebeneinander | -partie e2e4,e7e5,g1f3 -sitzweise nebeneinander -zeige partie
@@ -39,6 +43,7 @@ partie-gegenueber-tipp | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -tipp -zei
 partie-gegenueber-gross | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -zeige partie -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 quer-gegenueber | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -quer | 5
 partie-sieg | -partie e2e4,e7e5,f1c4,b8c6,d1h5,g8f6 -zeige partie -zuege h5f7 | 11
+partie-sieg-gross | -partie e2e4,e7e5,f1c4,b8c6,d1h5,g8f6 -zeige partie -zuege h5f7 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 11
 partie-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -zeige partie
 quer-partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -quer | 5
 quer-partie-gross | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -quer -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 5
@@ -69,6 +74,7 @@ partien | -verlauf -zeige partien
 partien-vom-brett | -speicher -zeige partien
 partien-vom-brett-gross | -speicher -zeige partien -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 partiedetails | -verlauf -zeige partiedetails
+partiedetails-nach-partie | -verlauf -zeige partiedetails-nach-partie
 partiedetails-zu-zweit | -verlauf -zu-zweit -zeige partiedetails
 partiedetails-gross | -verlauf -zeige partiedetails -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 analyse | -verlauf -zeige analyse
@@ -87,6 +93,11 @@ brett | -zeige brett
 brett-weg | -brett-weg -zeige brett | 3
 brettdesign | -tester -zeige brettdesign
 gegner | -zeige gegner
+gegner-exakter | -zeige gegner -exakter
+gegner-modell | -zeige gegner -modell 79m
+gegner-modell-laedt | -zeige gegner -modell 79m -modell-laden | 8
+gegner-modell-geladen | -zeige gegner -modell 23m -modell-laden | 12
+gegner-modell-gross | -zeige gegner -modell 79m -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 coach | -schluessel -zeige coach
 zusatzpaket | -tester -zeige zusatzpaket
 teilen | -film
@@ -95,8 +106,6 @@ telefon-start | -telefon start | 4
 telefon-partie | -telefon partie | 4
 telefon-anna | -telefon anna | 5
 telefon-ben | -telefon ben | 5
-telefon-online | -online -telefon online | 6
-telefon-details | -online -telefon details | 75
 '
 device="$1" app="$2" target="$3"
 shift 3

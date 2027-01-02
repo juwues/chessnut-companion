@@ -105,7 +105,8 @@ jobs:
     if: needs.selection.outputs.app == 'true'
     # Auf macos-26-intel wäre meist sofort ein Rechner frei, aber Stockfish baut hier nur für ARM.
     runs-on: macos-26
-    timeout-minutes: 60
+    # Meist 20 bis 30 Minuten. Ändert ein Pull-Request einen Text, der in vielen Tests steht, laufen die alle mit.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/build-app

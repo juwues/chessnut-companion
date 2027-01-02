@@ -46,8 +46,8 @@ final class PlayTests: UITestCase {
         // Ansagen geht auch ohne Brett.
         button(app, "Mehr").tap()
         button(app, "Ansagen").tap()
-        button(app, "Züge und Jess").tap()
-        let spoken = app.staticTexts["Ansagen: Züge und Jess"]
+        button(app, "Züge und Coach").tap()
+        let spoken = app.staticTexts["Ansagen: Züge und Coach"]
         XCTAssertTrue(spoken.waitForExistence(timeout: 5))
         sleep(1)
         shoot("03c-ansagen-an")
@@ -132,7 +132,7 @@ final class PlayTests: UITestCase {
         XCTAssertFalse(app.navigationBars.buttons["Beenden"].exists)
         sleep(1)
         shoot("05h-hell-remis")
-        app.navigationBars.buttons.firstMatch.tap()
+        closeGame(app)
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 5))
     }
 
@@ -375,26 +375,26 @@ final class PlayTests: UITestCase {
         typeElo(app, "837")
         XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
         // Stockfish beginnt höher, der Wunsch bleibt beim Zurückwechseln erhalten.
-        chooseEngine(app, "Stockfish")
+        choosePlayStyle(app, "Exakter")
         XCTAssertTrue(button(app, "Elo 1320").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Stockfish beginnt erst bei Elo 1320. Dein Gegner wird dadurch stärker."].exists)
+        XCTAssertTrue(app.staticTexts["„Exakter“ geht erst ab Elo 1320. Dein Gegner wird dadurch stärker."].exists)
         shoot("37-staerke-angesagt")
-        chooseEngine(app, "Maia 3")
+        choosePlayStyle(app, "Menschlicher")
         XCTAssertTrue(button(app, "Elo 837").waitForExistence(timeout: 5))
-        chooseEngine(app, "Stockfish")
+        choosePlayStyle(app, "Exakter")
         typeElo(app, "900", screenshot: "36-elo-eingeben")
-        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit Maia 3."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Unter 1320 geht es nur mit „Menschlicher“."].waitForExistence(timeout: 5))
         shoot("37-elo-angepasst")
     }
 
-    private func chooseEngine(_ app: XCUIApplication, _ name: String) {
-        let row = button(app, "Engine")
+    private func choosePlayStyle(_ app: XCUIApplication, _ name: String) {
+        let row = button(app, "Spielweise")
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
-        let item = button(app, "\(name), spielt")
+        let item = button(app, "\(name), mit")
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.tap()
-        XCTAssertTrue(app.buttons["Engine, \(name)"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Spielweise, \(name)"].waitForExistence(timeout: 5))
     }
 
     private func typeElo(_ app: XCUIApplication, _ number: String, screenshot: String? = nil) {
@@ -418,14 +418,14 @@ final class PlayTests: UITestCase {
         let app = launch()
         XCTAssertTrue(button(app, "Neue Partie").waitForExistence(timeout: 20))
         button(app, "Neue Partie").tap()
-        XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
-        chooseEngine(app, "Stockfish")
+        XCTAssertTrue(app.buttons["Spielweise, Menschlicher"].waitForExistence(timeout: 5))
+        choosePlayStyle(app, "Exakter")
         shoot("47-engine-fuer-diese-partie")
         button(app, "Partie starten").tap()
         waitForStatus(app, "Dein Zug")
         app.navigationBars.buttons.firstMatch.tap()
         button(app, "Neue Partie").tap()
-        XCTAssertTrue(app.buttons["Engine, Maia 3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Spielweise, Menschlicher"].waitForExistence(timeout: 5))
     }
 
     /// Dritter Sieg in Folge: Frage zur Stärke, Vorsatz mit Bilanz, Erinnerung in der Revanche, Schnitt und Eröffnung in der Auswertung.

@@ -138,12 +138,12 @@ final class BoardTests: UITestCase {
         button(app, "Mehr").tap()
         button(app, "Ansagen").tap()
         XCTAssertTrue(app.buttons["Nur Züge"].waitForExistence(timeout: 5))
-        for choice in ["Nichts", "Nur Jess", "Züge und Jess"] { XCTAssertTrue(app.buttons[choice].exists, choice) }
+        for choice in ["Nichts", "Nur Coach", "Züge und Coach"] { XCTAssertTrue(app.buttons[choice].exists, choice) }
         sleep(1)
         shoot("115-am-brett-ansagen")
-        app.buttons["Nur Jess"].tap()
-        XCTAssertTrue(app.buttons["Nur Jess"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Ansagen: nur Jess"].waitForExistence(timeout: 5))
+        app.buttons["Nur Coach"].tap()
+        XCTAssertTrue(app.buttons["Nur Coach"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Ansagen: nur Coach"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("111-am-brett-dein-zug")
         button(app, "Tipp").tap()
@@ -504,9 +504,7 @@ final class BoardTests: UITestCase {
     /// Ohne eigene Partien gibt es auf der Startseite keinen Weg zur Partienliste, dann steht der Import dort.
     func testStoredGamesBeforeTheFirstGame() throws {
         let app = launch("-speicher", "-einfuehrung")
-        let skip = app.buttons["Intro überspringen"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 20))
-        skip.tap()
+        skipIntroduction(app)
         let offer = app.buttons["2 Partien vom Brett importieren"]
         XCTAssertTrue(offer.waitForExistence(timeout: 20))
         XCTAssertGreaterThan(offer.frame.minY, button(app, "Zu zweit").frame.maxY)

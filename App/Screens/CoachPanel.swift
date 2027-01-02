@@ -9,6 +9,7 @@ struct CoachPanel: View {
     /// Vorsatz, an den der Coach vor dem ersten Zug erinnert.
     var reminder: Resolution?
     var closeReminder: () -> Void = {}
+    var turnOffLiveCoach: () -> Void = {}
     /// Ältere Nachrichten sind ausgeblendet, wenn sonst das Brett aus dem Bild rutschte.
     var page = TalkPage()
 
@@ -23,7 +24,7 @@ struct CoachPanel: View {
                 }
                 // Was darin neu ist, wandert so mit der Blase mit.
                 .geometryGroup()
-                .accessibilityAction(.escape) { session.closeTalk() }
+                .accessibilityAction(.escape) { session.dismissTalk() }
                 .transition(.rearranged)
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
                 if talk.isOpen, hasAnswers(talk) { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions, locked: talk.lockedQuestion)).transition(.rearranged) }
@@ -34,8 +35,10 @@ struct CoachPanel: View {
                 .geometryGroup()
                 .accessibilityAction(.escape) { session.closeRemark() }
                 .transition(.rearranged)
+            } else if session.offersSilence {
+                SilenceOffer(accept: turnOffLiveCoach, decline: session.declineSilence).transition(.rearranged)
             } else if session.hintFailed {
-                Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
+                Text("Die Stellung lässt sich gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
             } else if let reminder {
                 CoachBubble(title: "Dein Vorsatz", dismiss: DismissButton { closeReminder() }) { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
                     .accessibilityAction(.escape) { closeReminder() }
@@ -48,19 +51,20 @@ struct CoachPanel: View {
         .onChange(of: session.talk?.teaser) { _, teaser in
             if let teaser { announce(teaser) }
         }
+        .onChange(of: session.offersSilence) { _, isOffered in if isOffered { announce("\(SilenceOffer.question) \(SilenceOffer.text)") } }
         .onChange(of: session.remark?.messages) { _, messages in if let new = messages?.last { announce(new.text) } }
     }
 
     private func announce(_ text: String) {
         // Wird vorgelesen, hört man es schon.
-        if !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Jess: \(text)").post() }
+        if !model.settings.readAloud.contains(.coach) { AccessibilityNotification.Announcement("Coach: \(text)").post() }
     }
 
     /// Zu zweit lesen beide mit, da muss klar sein, wer „du“ ist.
     private func reader(_ side: Side) -> String? { session.isTwoPlayer ? "Für \(session.name(of: side))" : nil }
 
     private func title(_ talk: CoachTalk) -> String? {
-        if introducesJess { return "Hi, ich bin Jess, dein Coach" }
+        if introducesJess { return "Hi, ich bin dein Coach" }
         let reader = reader(talk.side)
         let left = talk.kind == .mistake ? session.messagesLeft(for: talk.side).map(HelpText.messagesAfterThis) : nil
         guard let reader, let left else { return reader ?? left.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
@@ -97,9 +101,9 @@ struct CoachPanel: View {
         .accessibilityLabel(session.isTalkMissed ? Self.missed : talk.teaser ?? "")
         .accessibilityHint(session.isTalkMissed ? "Zeigt ihn mit der Stellung vor dem Gegnerzug" : "Zeigt den ganzen Hinweis")
         .accessibilityIdentifier("coach-meldung")
-        // Die Fläche zum Tippen ragt in den Rand der Blase. Steht das Kreuz bei sehr großer Schrift unter dem Text, teilt es sich die Zeile mit dem Pfeil.
+        // Die Fläche zum Tippen ragt in den Rand der Blase. Bei sehr großer Schrift steht das Kreuz unter dem Text und teilt sich die Zeile mit dem Pfeil.
         .padding(.vertical, isLarge ? 0 : -11)
-        .padding(.bottom, isLarge && title(talk) == nil ? -44 : 0)
+        .padding(.bottom, isLarge ? -44 : 0)
     }
 
     /// Schließt die Meldung und das ganze Gespräch. Ein eigener Knopf „Weiter“ daneben täte dasselbe.
@@ -107,7 +111,7 @@ struct CoachPanel: View {
         let hint = session.opponentPause != nil ? "Dein Gegner zieht dann sofort"
             : talk.looksBack ? "Zurück zur aktuellen Stellung"
             : talk.isOpen && talk.kind == .mistake ? "Dein Zug bleibt, die Partie geht weiter" : ""
-        return DismissButton(countdown: session.opponentPause ?? session.missedTalkTime, hint: hint) { session.closeTalk() }
+        return DismissButton(countdown: session.opponentPause ?? session.missedTalkTime, hint: hint) { session.dismissTalk() }
     }
 
     private static let missed = "Verpassten Hinweis ansehen"
@@ -195,6 +199,34 @@ struct CoachPanel: View {
         switch step {
         case .idea: "Mehr verraten"
         case .solution: "Zug zeigen"
+        }
+    }
+}
+
+/// Wer jede Meldung ungelesen wegklickt, wird ein einziges Mal gefragt, ob sie stören (`NudgeHabit`).
+private struct SilenceOffer: View {
+    static let question = "Störe ich beim Spielen?"
+    static let text = "Ich kann auch warten, bis du mich fragst. In den Einstellungen kannst du den Live-Coach jederzeit wieder einschalten."
+
+    var accept: () -> Void
+    var decline: () -> Void
+
+    /// Das Kreuz steht, wo eben noch das der Meldung war. Wer doppelt tippt, soll die Frage nicht ungesehen schließen, denn sie kommt nie wieder.
+    @State private var acceptsTaps = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CoachBubble(title: Self.question, dismiss: DismissButton(hint: "Der Live-Coach bleibt an", action: decline)) {
+                Text(Self.text).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityAction(.escape, decline)
+            Button("Live-Coach ausschalten", action: accept).buttonStyle(.compact).onUserSide()
+        }
+        .geometryGroup()
+        .allowsHitTesting(acceptsTaps)
+        .task {
+            guard (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            acceptsTaps = true
         }
     }
 }

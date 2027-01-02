@@ -93,6 +93,7 @@ final class AppSettings: Observable {
     @Setting("two.phones.help") var helpAtTwoPhones = CoachAudience.nobody
     /// So viele Tipps und Coach-Meldungen bekommt zu zweit jeder höchstens, an einem wie an zwei Geräten. `nil` ohne Grenze.
     @Setting("two.helpLimit") var helpLimit: Int? = nil
+    /// Gehört zur Engine in `opponentChoice`. Spielt einmal die andere, hat sie ihr eigenes (`ThinkTime`).
     @Setting("game.pace") var opponentPace = OpponentPace.natural
     /// Schachuhr für neue Partien, `nil` ohne Limit.
     @Setting("game.timeControl") var timeControl: TimeControl? = nil
@@ -115,6 +116,8 @@ final class AppSettings: Observable {
     @Setting("app.appearance") var appearance = Appearance.dark
     /// Meldet sich nach schwachen Zügen von selbst.
     @Setting("coach.live") var liveCoach = true
+    /// Ob die Meldungen ihn eher stören, siehe `asksAboutLiveCoach(after:)`.
+    @Setting("coach.habit") private var nudgeHabit = NudgeHabit()
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
     @Setting("coach.two") var coachForTwo = CoachAudience.nobody
     /// Partien, in denen man Jess ohne das Zusatzpaket beliebig viel fragen kann.
@@ -140,6 +143,16 @@ final class AppSettings: Observable {
         statedStrength = StatedStrength(elo: elo)
         opponentChoice.wish = elo
     }
+
+    /// Die Spielweise bringt ihr Tempo mit. Danach lässt es sich frei ändern.
+    func prefer(_ engine: OpponentChoice.Engine) {
+        guard engine != opponentChoice.engine else { return }
+        opponentChoice.engine = engine
+        opponentPace = engine.usualPace
+    }
+
+    /// Ob der Coach jetzt fragen soll, ob die Meldungen stören. Wer den Schalter schon einmal benutzt hat, kennt ihn und wird nie gefragt.
+    func asksAboutLiveCoach(after reaction: NudgeHabit.Reaction) -> Bool { !isStored("coach.live") && nudgeHabit.note(reaction) }
 
     /// Was das Brett während der Partie zeigt und wann es tönt.
     var boardOptions: BoardOptions {

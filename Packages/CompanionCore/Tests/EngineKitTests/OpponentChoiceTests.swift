@@ -42,4 +42,11 @@ import Testing
         #expect(choice.config == opponent)
         #expect(try JSONDecoder().decode(OpponentChoice.self, from: JSONEncoder().encode(choice)) == choice)
     }
+
+    @Test func warnsOnlyWhenNoticeablyStronger() {
+        #expect(OpponentChoice(.stockfish(elo: 800)).isTooStrong)
+        #expect(!OpponentChoice(.stockfish(elo: 1200)).isTooStrong)
+        #expect(!OpponentChoice(.stockfish(elo: nil)).isTooStrong)
+        #expect(!OpponentChoice(.maia(.small, elo: 800)).isTooStrong)
+    }
 }

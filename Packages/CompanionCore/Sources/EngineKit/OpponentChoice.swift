@@ -25,6 +25,12 @@ public struct OpponentChoice: Hashable, Sendable, Codable {
         return if let wish, wish < scale.elo.lowerBound { .stronger(from: scale.elo.lowerBound) } else { .weaker(to: scale.elo.upperBound) }
     }
 
+    /// Spürbar stärker als gewünscht, also um mindestens eine ganze Stufe. 1200 und 1320 etwa sind dieselbe.
+    public var isTooStrong: Bool {
+        guard case .stronger(let least) = adjustment else { return false }
+        return StrengthLevel(elo: wish) != StrengthLevel(elo: least)
+    }
+
     public var config: OpponentConfig {
         switch engine {
         case .maia: .maia(maiaModel, elo: elo ?? scale.elo.upperBound)

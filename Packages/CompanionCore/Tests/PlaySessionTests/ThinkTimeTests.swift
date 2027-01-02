@@ -1,4 +1,5 @@
 import ChessDomain
+import EngineKit
 import Testing
 @testable import PlaySession
 
@@ -40,5 +41,24 @@ import Testing
         #expect(mean(samples(.relaxed, quiet)) > mean(samples(.natural, quiet)) * 1.5)
         #expect(Set(samples(.instant, quiet)).count == 1)
         #expect(ThinkTime.none.duration(for: quiet) == .zero)
+    }
+
+    @Test func paceBelongsToPlayStyle() {
+        #expect(OpponentChoice.Engine.maia.usualPace == .natural)
+        #expect(OpponentChoice.Engine.stockfish.usualPace == .instant)
+    }
+
+    /// Auch eine eigene Mischung wie Stockfish in natürlichem Tempo gilt genau so, wie sie eingestellt ist.
+    @Test(arguments: OpponentPace.allCases) func preferredEngineKeepsChosenPace(_ pace: OpponentPace) {
+        #expect(ThinkTime(pace: pace, for: .stockfish).pace(of: .stockfish(elo: 1500)) == pace)
+        #expect(ThinkTime(pace: pace, for: .maia).pace(of: .maia(.small, elo: 1500)) == pace)
+    }
+
+    @Test func otherEngineForOneGameBringsItsOwnPace() {
+        let maiaPlayer = ThinkTime(pace: .relaxed, for: .maia), stockfishPlayer = ThinkTime(pace: .instant, for: .stockfish)
+        #expect(maiaPlayer.pace(of: .stockfish(elo: nil)) == .instant)
+        #expect(maiaPlayer.duration(for: quiet, of: .stockfish(elo: nil)) == .milliseconds(700))
+        #expect(stockfishPlayer.pace(of: .maia(.small, elo: 1200)) == .natural)
+        #expect(ThinkTime.none.pace(of: .stockfish(elo: 1500)) == nil)
     }
 }

@@ -140,7 +140,7 @@ struct ComputerGameView: View {
                     $0 == .alternating ? "\($0.title), diesmal \(model.nextSide.title)" : $0.title
                 }
                 TimeControlRow(selection: $settings.timeControl)
-                EngineRow(choice: $choice)
+                PlayStyleRow(choice: $choice)
                 ToggleRow(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach)
             }
         } bar: {
@@ -325,7 +325,7 @@ struct TwoDevicesGameView: View {
                 OptionList {
                     BoardRow()
                     ChoiceRow(title: "Deine Farbe", options: SideChoice.remote, selection: $settings.invitingSide) { $0.title }
-                    ChoiceRow(title: "Hilfe von Jess", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
+                    ChoiceRow(title: "Hilfe vom Coach", options: CoachAudience.allCases, selection: $settings.helpAtTwoPhones) { $0.invitationTitle }
                     if settings.helpAtTwoPhones != .nobody { HelpLimitRow() }
                 }
                 Text("Wer einlädt, entscheidet über Farbe und Hilfe.")

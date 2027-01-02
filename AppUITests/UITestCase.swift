@@ -116,6 +116,13 @@ class UITestCase: XCTestCase {
         app.alerts.buttons[answer].tap()
     }
 
+    /// Nach dem Ende der Partie führt nichts mehr zurück, man schließt sie.
+    func closeGame(_ app: XCUIApplication) {
+        let close = app.navigationBars.buttons["Schließen"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+    }
+
     /// Über die Auswahl „Wo spielt ihr?“ zur Vorbereitung.
     func openTwoPlayer(_ app: XCUIApplication, _ way: String = "An diesem Gerät") {
         let start = button(app, "Zu zweit")
@@ -148,7 +155,7 @@ class UITestCase: XCTestCase {
         app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Partie vo'")).firstMatch
     }
 
-    /// Dieser Weg erscheint erst mit dem Fazit, und anders als „Mit Jess besprechen“ auch, wenn es nichts zu besprechen gibt.
+    /// Dieser Weg erscheint erst mit dem Fazit, und anders als „Mit dem Coach besprechen“ auch, wenn es nichts zu besprechen gibt.
     func waitForReview(_ app: XCUIApplication, timeout: TimeInterval = 180) {
         XCTAssertTrue(app.buttons["Vollständige Analyse"].waitForExistence(timeout: timeout))
     }
@@ -179,7 +186,7 @@ class UITestCase: XCTestCase {
                 app.terminate()
                 app.launch()
                 openReview(app)
-                app.buttons["Mit Jess besprechen"].tap()
+                app.buttons["Mit dem Coach besprechen"].tap()
                 XCTAssertTrue(next.waitForExistence(timeout: 5))
             }
             for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
@@ -206,9 +213,21 @@ class UITestCase: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Willkommen bei .+")).firstMatch
     }
 
-    /// Jess oben auf der Seite „Coach Jess“. Die Figur ist Zierde und deshalb nur über ihren Platz links neben der Begrüßung zu treffen.
+    /// Überspringen führt zum Einrichten, erst „Fertig“ schließt das Fenster.
+    func skipIntroduction(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Intro überspringen"].waitForExistence(timeout: 20))
+        app.buttons["Intro überspringen"].tap()
+        XCTAssertTrue(app.staticTexts["Für dein erstes Spiel"].waitForExistence(timeout: 5))
+        // „Fertig“ nimmt erst nach einem Moment Tipps an.
+        sleep(2)
+        app.buttons["Fertig"].tap()
+        // Solange das Fenster ausblendet, fängt es Berührungen noch ab.
+        XCTAssertTrue(app.buttons["Fertig"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Jess oben auf der Seite „Coach“. Die Figur ist Zierde und deshalb nur über ihren Platz links neben der Begrüßung zu treffen.
     func tapJess(_ app: XCUIApplication) {
-        let greeting = app.staticTexts["Hi, ich bin Jess und kann dich coachen"].frame
+        let greeting = app.staticTexts["Hi, ich bin dein Coach"].frame
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: greeting.minX - 66, dy: greeting.midY)).tap()
     }
 

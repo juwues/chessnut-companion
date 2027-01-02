@@ -61,12 +61,12 @@ extension Release {
                 Highlight(feature: .boardIn3D, title: "Das Brett steht in 3D",
                           text: "Spielst du am echten Brett, siehst du es in der App wie auf dem Tisch. Unter „Mehr“ zeigst du es wieder flach."),
                 Highlight(feature: .announcements, title: "Züge ansagen lassen",
-                          text: "Hör die Züge deines Gegners und die Hinweise von Jess, ohne aufs Gerät zu schauen."),
+                          text: "Hör die Züge deines Gegners und die Hinweise vom Coach, ohne aufs Gerät zu schauen."),
             ],
             others: [
                 "Unter „Beenden“ hebst du eine Partie für später auf, gibst auf oder bietest Remis an, jetzt auch dem Computer.",
                 "An zwei iPhones siehst du jederzeit, ob die Verbindung steht. Zwischen einem und zwei Geräten wechselt ihr mitten in der Partie.",
-                "Drehst du dein iPhone in der Partie, steht das Brett groß neben Zügen und Jess. Die Schachuhr bleibt am Bluetooth-Schachbrett.",
+                "Drehst du dein iPhone in der Partie, steht das Brett groß neben den Zügen und deinem Coach. Die Schachuhr bleibt am Bluetooth-Schachbrett.",
                 "Geht ein Zug nicht, sagt die App, warum.",
                 "Einladungen von Lichess erscheinen oben am Rand, solange die App offen ist.",
             ]

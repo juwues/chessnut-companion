@@ -65,7 +65,7 @@ final class ProfileTests: UITestCase {
         XCTAssertTrue(app.staticTexts["Hobbyspieler"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'geschätzt aus deinen letzten 5\u{00A0}Partien'")).firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 5))
-        let bubble = app.otherElements["Jess"].firstMatch
+        let bubble = app.otherElements["Coach"].firstMatch
         XCTAssertTrue(bubble.staticTexts.firstMatch.exists)
         XCTAssertFalse(bubble.staticTexts["Dein Vorsatz"].exists, "Überschrift des Abschnitts, nicht Teil der Sprechblase")
         sleep(1)

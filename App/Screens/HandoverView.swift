@@ -31,7 +31,7 @@ struct HandoverView: View {
                         }
                     }
                     StrengthPicker(choice: $choice)
-                    OptionList { EngineRow(choice: $choice) }
+                    OptionList { PlayStyleRow(choice: $choice) }
                 }
                 .padding(16)
             }

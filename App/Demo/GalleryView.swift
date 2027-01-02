@@ -53,7 +53,7 @@ struct GalleryView: View {
                 ForEach(Side.allCases, id: \.self) { CapturedPieces(placement: Self.endgame, by: $0) }
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
-                    Button {} label: { JessLabel("Mit Jess besprechen") }.buttonStyle(.primary)
+                    Button {} label: { JessLabel("Mit dem Coach besprechen") }.buttonStyle(.primary)
                     Button("Freischalten") {}.buttonStyle(.unlock)
                     Button("Hauptaktion gesperrt") {}.buttonStyle(.primary).disabled(true)
                     Button("Hauptaktion wartet") {}.buttonStyle(.primary).waiting(true)

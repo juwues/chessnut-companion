@@ -21,7 +21,7 @@ struct SettingsView: View {
                     }
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
-                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", isJess: true) }
+                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach", isJess: true) }
             }
 
             Section {
@@ -31,7 +31,7 @@ struct SettingsView: View {
                 .tint(Color.inkMuted)
                 SettingsToggle(title: "Klänge", detail: "Zu Zügen, Hinweisen, Aufgaben und Siegen", symbol: "music.note", isOn: $settings.playsSounds)
             } footer: {
-                SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise von Jess, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
+                SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise vom Coach, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
             }
 
             Section {
@@ -111,40 +111,94 @@ struct BoardSettingsView: View {
     }
 }
 
-/// Engine, Tempo und Maia-Modelle der Computergegner.
+/// Wie Computergegner spielen. Die Spielweise wählt Engine und Tempo, was darunter steht, passt sie an.
 struct OpponentSettingsView: View {
     @Environment(AppModel.self) private var model
 
+    /// Was Zeilen kommen und gehen lässt.
+    private struct Rows: Equatable {
+        var engine: OpponentChoice.Engine
+        var missing: MaiaModel?
+        var loaded: [MaiaModel]
+    }
+
     var body: some View {
         @Bindable var settings = model.settings
+        let engine = settings.opponentChoice.engine, missing = model.missingModel
+        // Das kleine gehört zur App und lässt sich nicht löschen.
+        let loaded = MaiaModel.allCases.filter { $0 != .small && model.library.state($0) == .ready }
         SettingsPage(title: "Computer-Gegner") {
             Section {
-                SettingsChoice(title: "Engine", options: OpponentChoice.Engine.allCases, selection: $settings.opponentChoice.engine) { ($0.title, $0.detail) }
-            } header: { SettingsHeader("Engine") } footer: {
-                SettingsNote("Die Vorauswahl für neue Partien.")
-            }
-
-            Section {
-                Picker("Tempo des Gegners", selection: $settings.opponentPace) {
-                    ForEach(OpponentPace.allCases, id: \.self) { Text($0.title).tag($0) }
+                SettingsChoice(title: "Spielweise", options: OpponentChoice.Engine.allCases, selection: Binding { engine } set: { model.settings.prefer($0) }) {
+                    // Die gewählte sagt, was gerade gilt, die andere, was sie mitbringt.
+                    ($0.title, $0.detail($0 == engine ? settings.opponentPace : $0.usualPace))
                 }
-                .tint(Color.inkMuted)
-            } footer: {
-                SettingsNote("Natürlich heißt: mal schneller, mal langsamer, je nach Stellung.")
+            } header: { SettingsHeader("Spielweise") } footer: {
+                SettingsNote(settings.opponentChoice.isTooStrong ? settings.opponentChoice.tooStrongText
+                    : "Die Vorauswahl für neue Partien. Dahinter stecken die Engines Maia 3 und Stockfish. Bei Maia entspricht die Elo-Zahl der Wertung auf Lichess.")
             }
 
             Section {
-                ForEach(MaiaModel.allCases, id: \.self) { ModelRow(item: $0) }
-                let ready = MaiaModel.allCases.filter { model.library.state($0) == .ready }
-                // Unter den Modellen, damit sie nicht wegrücken, sobald eines fertig geladen ist.
-                if ready.count > 1 {
-                    Picker("Modell für neue Partien", selection: $settings.opponentChoice.maiaModel) {
-                        ForEach(ready, id: \.self) { Text($0.title).tag($0) }
+                ChoiceRow(title: "Tempo", detail: settings.opponentPace.detail, options: OpponentPace.allCases, selection: $settings.opponentPace) { $0.title }
+                    .inForm()
+                // Bei Stockfish bewirkt es nichts. Nur ein laufender Download bleibt zu sehen.
+                if engine == .maia || missing != nil {
+                    modelPicker(missing ?? settings.opponentChoice.maiaModel)
+                    if let missing { MissingModelRow(item: missing, current: settings.opponentChoice.maiaModel) }
+                }
+            } header: { SettingsHeader("Anpassen") }
+
+            if !loaded.isEmpty {
+                Section {
+                    ForEach(loaded, id: \.self) { item in
+                        SettingsEntry(title: item.title, detail: [item.size, item == settings.opponentChoice.maiaModel ? "gerade gewählt" : nil].compactMap { $0 }.joined(separator: ", ")) {
+                            Button("Löschen") { model.deleteModel(item) }.accessibilityLabel("Modell \(item.title) löschen")
+                        }
                     }
-                    .tint(Color.inkMuted)
-                }
-            } header: { SettingsHeader("Maia-Modelle") } footer: {
-                SettingsNote("Bei Maia 3 entspricht die Elo-Zahl der Wertung auf Lichess.")
+                } header: { SettingsHeader("Geladene Maia-Modelle") }
+            }
+        }
+        .animation(.page, value: Rows(engine: engine, missing: missing, loaded: loaded))
+        .onChange(of: engine) { model.dropModelOffer() }
+        .onDisappear { model.dropModelOffer() }
+    }
+
+    /// Auch was noch fehlt, lässt sich wählen. Geladen wird erst, wer das Angebot darunter annimmt.
+    private func modelPicker(_ chosen: MaiaModel) -> some View {
+        ChoiceRow(title: "Maia-Modell", detail: chosen.detail, options: MaiaModel.allCases, selection: Binding { chosen } set: { model.chooseModel($0) }) {
+            $0.title
+        } menuTitle: { item in
+            let size = model.library.state(item) == .ready ? nil : item.size
+            return size.map { "\(item.title) – \($0)" } ?? item.title
+        }
+        .inForm()
+    }
+}
+
+private extension ChoiceRow {
+    /// Ein Formular gibt seinen Zeilen schon Abstand, den eigenen braucht sie dort nicht. Anders als die Zeile von iOS hält sie den Wert immer rechts.
+    func inForm() -> some View { padding(.vertical, -10) }
+}
+
+/// Das gewählte Modell fehlt noch: gleich laden, mit Fortschritt und Abbrechen.
+private struct MissingModelRow: View {
+    var item: MaiaModel
+    /// Spielt, bis es da ist.
+    var current: MaiaModel
+
+    @Environment(AppModel.self) private var model
+
+    private var isFailed: Bool { model.library.state(item) == .failed }
+    private var progress: Double? { if case .loading(let share) = model.library.state(item) { share } else { nil } }
+
+    var body: some View {
+        SettingsEntry(title: isFailed ? "Laden hat nicht geklappt" : progress == nil ? "Noch nicht geladen" : "Wird geladen",
+                      detail: (isFailed ? "Versuch es noch einmal." : item.size.map { "Einmalig \($0)." } ?? "Einmaliger Download.")
+                          + " Bis dahin gilt „\(current.title)“.") {
+            DownloadButton(name: "Modell \(item.title)", title: isFailed ? "Erneut laden" : "Laden", progress: progress) {
+                model.library.download(item)
+            } cancel: {
+                model.library.cancel(item)
             }
         }
     }
@@ -168,7 +222,7 @@ struct CoachSettingsView: View {
         @Bindable var settings = model.settings
         let account = model.coachAccount
         // Neben der Tastatur ist auf kleinen iPhones nur Platz für das Feld und seinen Knopf.
-        SettingsPage(title: "Coach Jess", showsPicture: !isTyping) {
+        SettingsPage(title: "Coach", showsPicture: !isTyping) {
             introduction(isLive: settings.liveCoach)
         } content: {
             Section { SettingsToggle(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach) }
@@ -180,7 +234,7 @@ struct CoachSettingsView: View {
                         SettingsLabel("Freigeschaltet", symbol: "checkmark")
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
-                            RowLabel(title: "Frag Jess, so viel du magst",
+                            RowLabel(title: "Frag, so viel du magst",
                                      detail: "Beliebig oft nachfragen, dazu weitere Brettdesigns." + (offer == .purchase ? " Einmal zahlen, kein Abo." : ""))
                             PackagePill(occasion: .settings)
                         }
@@ -230,8 +284,8 @@ struct CoachSettingsView: View {
 
     /// Jess stellt sich vor und sagt, was in der Partie von Jess zu hören ist. Der Schalter darunter ändert nur diesen Satz.
     private func introduction(isLive: Bool) -> some View {
-        CoachBubble(style: .portrait, title: "Hi, ich bin Jess und kann dich coachen", castsShadow: false, isLively: true) {
-            Text(isLive ? "In der Partie klingt das zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
+        CoachBubble(style: .portrait, title: "Hi, ich bin dein Coach", castsShadow: false, isLively: true) {
+            Text(isLive ? "In der Partie klinge ich zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
                 : "In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch.")
                 .fixedSize(horizontal: false, vertical: true)
                 .id(isLive)
@@ -264,7 +318,7 @@ struct CoachSettingsView: View {
     private func problemText(_ text: String) -> some View { Text(text).foregroundStyle(Color.inkMuted) }
 
     private func note(_ access: CoachAccess) -> String {
-        let purpose = "Jess erklärt damit auch kniffligere Stellungen und beantwortet deine Fragen."
+        let purpose = "Dein Coach erklärt damit auch kniffligere Stellungen und beantwortet deine Fragen."
         return switch access {
         case .invitation: "\(purpose) Der Einladungscode ersetzt ein eigenes Konto, die Zahl der Antworten am Tag ist begrenzt."
         case .claude: "\(purpose) Dein Schlüssel bleibt auf diesem Gerät, Anfragen rechnet Anthropic über dein Konto ab."
@@ -390,7 +444,7 @@ private struct SettingsChoice<Value: Hashable>: View {
             ForEach(options, id: \.self) { item in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(text(item).title)
-                    Text(text(item).detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                    Text(text(item).detail).font(.subheadline).foregroundStyle(Color.inkMuted).unhyphenated()
                 }
                 .tag(item)
             }
@@ -450,48 +504,5 @@ struct BoardTestButton: View {
     var body: some View {
         Button(model.hub.isTesting ? "Test läuft" : "LEDs und Ton testen") { model.hub.runSelfTest() }
             .waiting(model.hub.isTesting)
-    }
-}
-
-/// Ein Maia-Modell mit Laden, Fortschritt und Löschen.
-struct ModelRow: View {
-    var item: MaiaModel
-
-    @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    private var state: ModelLibrary.State { model.library.state(item) }
-    private var progress: Double? { if case .loading(let progress) = state { progress } else { nil } }
-
-    /// Was über das Laden zu sagen ist. Ist das Modell da, nichts mehr.
-    private var note: String? {
-        switch state {
-        case .ready: nil
-        case .failed: "Laden hat nicht geklappt. Versuch es noch einmal."
-        case .missing, .loading: item.sizeText
-        }
-    }
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        layout {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
-                if let note { Text(note).font(.subheadline).foregroundStyle(Color.inkMuted) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if state != .ready {
-                DownloadButton(name: "Modell \(item.title)", title: state == .failed ? "Erneut laden" : "Laden", progress: progress) {
-                    model.library.download(item)
-                } cancel: {
-                    model.library.cancel(item)
-                }
-            } else if item != .small {
-                Button("Löschen") { model.deleteModel(item) }.accessibilityLabel("Modell \(item.title) löschen")
-            }
-        }
-        .buttonStyle(.compact)
     }
 }

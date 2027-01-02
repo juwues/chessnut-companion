@@ -168,8 +168,9 @@ struct GameView: View {
         ZStack { if isLandscape { landscape } else { board } }
             .toolbarVisibility(isLandscape ? .hidden : .visible, for: .navigationBar)
             // Ein Pfeil zurück sagt mitten in der Partie nicht, was aus ihr wird. Mit ihm entfällt das Wischen vom Rand, das beim Ziehen auf
-            // der äußersten Linie versehentlich hinausführte.
-            .navigationBarBackButtonHidden(entrance != .all || !session.exits.isEmpty)
+            // der äußersten Linie versehentlich hinausführte. Nach dem Ende läse er sich als Weg zurück in die Partie.
+            .navigationBarBackButtonHidden(entrance != .all || session.isEnded || !session.exits.isEmpty)
+            .accessibilityAction(.escape) { if session.showsResult { leave { dismiss() } } }
             .onChange(of: isLandscape) { _, isLandscape in
                 // Sonst stünde er nach dem Zurückdrehen noch einmal da.
                 notice = nil
@@ -342,7 +343,7 @@ struct GameView: View {
     private enum Scrolled { case none, headline, all }
 
     private var isTalkOpen: Bool { session.talk?.isOpen == true }
-    private var isCoachTalking: Bool { session.talk != nil || session.remark != nil }
+    private var isCoachTalking: Bool { session.talk != nil || session.remark != nil || session.offersSilence }
     /// Wo sonst der Coach spricht, steht etwas zum Gegner am anderen Gerät. An der gemessenen Höhe wäre es erst zu erkennen, wenn die
     /// letzte Zug schon verschoben ist, dann blitzte er noch einmal unter den Werkzeugen auf.
     private var isRemoteTalking: Bool {
@@ -384,12 +385,12 @@ struct GameView: View {
         var talkPage: TalkPage
         var remark: CoachRemark?
         var reminder: Resolution?
-        var isEnded, isRemoteTalking, isCoachReacting, showsPlayers, showsHeadline, hintFailed, isAcross: Bool
+        var isEnded, isRemoteTalking, isCoachReacting, offersSilence, showsPlayers, showsHeadline, hintFailed, isAcross: Bool
     }
 
     private var arrangement: Arrangement {
         Arrangement(game: session.id, boardWidth: boardWidth, talk: session.talk, talkPage: talkPage, remark: session.remark, reminder: reminder, isEnded: session.showsResult,
-                    isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed, isAcross: isAcross)
+                    isRemoteTalking: isRemoteTalking, isCoachReacting: session.isCoachReacting, offersSilence: session.offersSilence, showsPlayers: showsPlayers, showsHeadline: showsHeadline, hintFailed: session.hintFailed, isAcross: isAcross)
     }
 
     private var content: some View {
@@ -477,6 +478,7 @@ struct GameView: View {
                 // Kommt erst mit dem Ergebnis.
                 if !session.isEnded || session.showsResult { ShareToolbarItem(record: session.record, isSharing: $isSharing) }
                 ToolbarItem(placement: .topBarTrailing) { moreMenu }
+                if session.showsResult { CloseToolbarItem { dismiss() } }
             }
         }
     }
@@ -902,7 +904,7 @@ struct GameView: View {
                     .modifier(Supporting(isShown: hasStage))
                     .transition(.rearranged)
                 }
-                CoachPanel(session: session, reminder: reminder, closeReminder: { closedReminder = session.id }, page: talkPage)
+                CoachPanel(session: session, reminder: reminder, closeReminder: { closedReminder = session.id }, turnOffLiveCoach: { liveCoach.wrappedValue = false }, page: talkPage)
                     .rotationEffect(.degrees(isAcross && reader == bottom.opposite ? 180 : 0))
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")

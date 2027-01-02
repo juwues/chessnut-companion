@@ -169,11 +169,22 @@ struct DismissButton: View {
     }
 }
 
-/// Schließt ein Fenster oder eine Seite ohne „Zurück“: das runde X von iOS, immer oben links.
+/// Schließt ein Fenster oder eine Seite ohne „Zurück“: das runde X von iOS. In Fenstern oben links, auf Seiten siehe `CloseToolbarItem`.
 struct CloseButton: View {
     var action: () -> Void
 
     var body: some View { Button("Schließen", systemImage: "xmark", role: .close, action: action).tint(Color.ink) }
+}
+
+/// Auf einer Seite, mit der etwas zu Ende ist. Links führte der Knopf dem Ort nach zurück, hier geht es weiter: ganz rechts, nach allen anderen.
+struct CloseToolbarItem: ToolbarContent {
+    var action: () -> Void
+
+    var body: some ToolbarContent {
+        // Auf einer gemeinsamen Fläche mit „Teilen“ und „Mehr“ sähe der Ausgang aus wie eines von drei Werkzeugen.
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        ToolbarItem(placement: .topBarTrailing) { CloseButton(action: action) }
+    }
 }
 
 extension ButtonStyle where Self == PrimaryButtonStyle {
@@ -551,14 +562,18 @@ struct RowLabel: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inkMuted)
                     .multilineTextAlignment(.leading)
-                    // Deutsche Texte trennt iOS von selbst, neben einem Knopf schon bei „syn-chronisiere“. Als englisch gesetzt bleibt das Wort ganz.
                     // Bei sehr großer Schrift passt ein langes Wort in keine Zeile, dann ist die Trennung besser.
-                    .typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: !typeSize.isAccessibilitySize)
+                    .unhyphenated(!typeSize.isAccessibilitySize)
                     // Sonst kürzt eine Zeile mit mehreren Einträgen den Satz, statt ihn umzubrechen.
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
+}
+
+extension View {
+    /// Deutsche Texte trennt iOS von selbst, neben einem Knopf schon bei „syn-chronisiere“. Als englisch gesetzt bleibt das Wort ganz.
+    func unhyphenated(_ isEnabled: Bool = true) -> some View { typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: isEnabled) }
 }
 
 /// Zeile in `OptionList` mit dem Wert als Menü. Was die einzelnen Werte bedeuten, steht erst im Menü, wo man es braucht.
