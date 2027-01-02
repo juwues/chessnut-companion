@@ -224,7 +224,7 @@ struct CoachSettingsView: View {
 
     /// Jess stellt sich vor und sagt, was in der Partie von Jess zu hören ist. Der Schalter darunter ändert nur diesen Satz.
     private func introduction(isLive: Bool) -> some View {
-        CoachBubble(style: .large, title: "Hi, ich bin Jess und kann dich coachen", figure: 104, castsShadow: false, isLively: true) {
+        CoachBubble(style: .portrait, title: "Hi, ich bin Jess und kann dich coachen", castsShadow: false, isLively: true) {
             Text(isLive ? "In der Partie klingt das zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
                 : "In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch.")
                 .fixedSize(horizontal: false, vertical: true)

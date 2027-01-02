@@ -212,7 +212,7 @@ struct GuidedReviewView: View {
     // MARK: - Ende
 
     @ViewBuilder private var closing: some View {
-        CoachBubble(style: .large, mood: mood, former: page.formerMood, title: "Das nimmst du mit") {
+        CoachBubble(style: .summary, mood: mood, former: page.formerMood, title: "Das nimmst du mit") {
             // Das kurze Fazit stand schon in der Übersicht, hier kommt nur das ausführlichere des Modells dazu.
             if let summary = session.modelReport?.summary, summary != session.verdict?.text { CoachParagraphs(summary) }
             CoachParagraphs(session.report?.training ?? "")

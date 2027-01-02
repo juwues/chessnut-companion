@@ -190,7 +190,8 @@ private actor CountingCoach: ChessCoach {
         // Vertippt: Ändern geht auch noch.
         open.enter(.draw(.agreement))
         #expect(open.game.outcome == .draw(.agreement) && open.canEnterOutcome)
-        await wait { open.localReport?.summary == open.verdict?.text }
+        let review = try #require(open.record.review)
+        await wait { open.localReport?.summary == review.verdict(for: .white, in: open.game).text }
 
         let mate = try ReviewSession(record: recorded("f2f3 e7e5 g2g4 d8h4"), reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: nil)
         mate.enter(.draw(.agreement))
@@ -331,7 +332,7 @@ private actor CountingCoach: ChessCoach {
         #expect(session.summary == "Von Claude")
     }
 
-    /// Zu zweit gehört die Auswertung beiden: dieselbe Rechnung, eigene Highlights, eigenes Fazit, eigene Besprechung.
+    /// Zu zweit gehört die Auswertung beiden: dieselbe Rechnung, dasselbe Fazit, aber eigene Highlights und eigene Besprechung.
     @Test func twoPlayersSeeTheirOwnSide() async throws {
         var saved: GameRecord?
         let coach = CountingCoach()
@@ -342,17 +343,20 @@ private actor CountingCoach: ChessCoach {
         while session.state != .done { try await Task.sleep(for: .milliseconds(5)) }
         #expect(session.side == .white)
         #expect(session.highlights.map(\.ply) == [2])
-        let title = session.verdict?.title
+        let verdict = try #require(session.verdict)
+        #expect(verdict.text.contains("Zug von Weiß"))
+        #expect(session.agenda(for: .white) == "Besprochen wird ein Fehler" && session.agenda(for: .black) != session.agenda(for: .white))
+        session.tour.show(ply: 3)
         session.requestReport()
         while session.reportState != .done { try await Task.sleep(for: .milliseconds(5)) }
 
         session.look(from: .black)
         #expect(session.highlights.allSatisfy { moves.indices.contains($0.ply) && $0.ply % 2 == 1 })
-        #expect(session.verdict?.title != title)
+        #expect(session.verdict == verdict && session.ply == 3)
         #expect(session.modelReport == nil && session.reportState == .idle)
         while session.localReport == nil { try await Task.sleep(for: .milliseconds(5)) }
         session.look(from: .white)
-        #expect(session.verdict?.title == title)
+        #expect(session.verdict == verdict)
         #expect(session.modelReport != nil && session.reportState == .done)
         #expect(await coach.reports == 1)
         #expect(saved?.report != nil && saved?.opponentReport == nil)

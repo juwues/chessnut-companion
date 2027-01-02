@@ -88,7 +88,7 @@ private let start = EnginePosition()
             "bestmove g1f3",
         ])])
         let lines = try await service(transport).evaluate(start, limit: SearchLimit(depth: 3), multiPV: 3).lines
-        #expect(lines.map(\.firstMove) == ["e2e4", "d2d4", "g1f3"].map(ChessMove.init(uci:)))
+        #expect(lines.map(\.pv.first) == ["e2e4", "d2d4", "g1f3"])
     }
 
     @Test func terminalPositionsSkipEngine() async throws {

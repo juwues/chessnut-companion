@@ -35,7 +35,7 @@ public final class ReviewSession {
 
     public private(set) var record: GameRecord
     public private(set) var game: ChessGame
-    /// Aus wessen Sicht Fazit, Highlights und Coach sprechen. Zu zweit umschaltbar.
+    /// Aus wessen Sicht Highlights und Coach sprechen. Zu zweit umschaltbar.
     public private(set) var side: Side
     public private(set) var state: State
     public private(set) var reportState: ReportState
@@ -51,6 +51,7 @@ public final class ReviewSession {
     public var ply: Int { tour.ply }
 
     public var report: CoachReport? { modelReport ?? localReport }
+    /// Zu zweit für beide dasselbe, mit Namen oder Farben statt „du“.
     public private(set) var verdict: Verdict?
     public var summary: String? { modelReport?.summary ?? verdict?.text }
     /// Vom Sprachmodell ausformuliert. Ein Bericht in überholter Sprache zählt als nicht vorhanden und wird bei Bedarf neu geschrieben.
@@ -92,7 +93,7 @@ public final class ReviewSession {
         prepareTour()
     }
 
-    /// Zeigt dieselbe Partie aus Sicht des anderen. Gerechnet wird nichts neu, das Modell nur gefragt, wenn der Coach geöffnet wird.
+    /// Zeigt dieselbe Partie aus Sicht des anderen, an derselben Stelle. Gerechnet wird nichts neu, das Modell nur gefragt, wenn der Coach geöffnet wird.
     public func look(from side: Side) {
         guard record.isHuman(side), side != self.side else { return }
         self.side = side
@@ -107,7 +108,9 @@ public final class ReviewSession {
         reportTasks.forEach { $0.cancel() }
         reportTasks = []
         reportState = modelReport == nil ? .idle : .done
+        let ply = ply
         prepareTour()
+        tour.show(ply: ply)
     }
 
     /// Aus dem Brettspeicher kommt eine Partie oft ohne Ergebnis. Wer es nachträgt, bekommt das passende Fazit.
@@ -126,7 +129,7 @@ public final class ReviewSession {
     private func prepareTour() {
         guard let review = record.review else { return }
         highlights = review.highlights(for: side)
-        verdict = review.verdict(for: side, in: game)
+        verdict = record.isTwoPlayer ? review.verdict(in: game, name: record.name(of:)) : review.verdict(for: side, in: game)
         tour = ReviewTour(moveCount: game.moves.count, highlights: highlights.map(\.ply), selection: tour.selection)
         // Die Motivsuche spielt viele Varianten durch und würde den Hauptthread spürbar aufhalten.
         let game = game, side = side
@@ -137,6 +140,11 @@ public final class ReviewSession {
             let report = await work.value
             if !Task.isCancelled { self?.localReport = report }
         }
+    }
+
+    /// Was der Coach mit dieser Seite besprechen würde. `nil`, wenn ihm dort kein Zug aufgefallen ist: Dann bietet er auch kein Gespräch an.
+    public func agenda(for side: Side) -> String? {
+        record.review.flatMap { LocalCoach.agenda($0.highlights(for: side), errors: $0.stats(for: side).errors) }
     }
 
     /// Zug, der zur gezeigten Stellung geführt hat.
