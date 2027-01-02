@@ -35,8 +35,8 @@ struct AnalysisView: View {
     /// Wovon Jess zuletzt gesprochen hat.
     @State private var topic: ReviewQuestion?
     @State private var hasStarted = false
-    /// Was unter dem Brett steht, vom Status bis zu den Kacheln. Wächst mit der Schrift.
-    @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 338
+    /// Was unter dem Brett steht, vom Status bis zu den Kacheln, mit drei Zeilen von Jess. Wächst mit der Schrift.
+    @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 348
 
     init(session: ReviewSession) {
         self.session = session
@@ -189,6 +189,8 @@ struct AnalysisView: View {
             alternatives.padding(.top, 16)
             choices.padding(.top, 6)
         }
+        // Genau die Breite der Seite: Verkleinerter Text wird manchmal einen Bruchteil breiter und schöbe alle Zeilen mit.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .continueSheet(isPresented: $isContinuing, session: session, stand: shownStand)
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
