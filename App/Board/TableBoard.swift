@@ -39,6 +39,7 @@ private struct TableSlab: View {
     private static let image = CGSize(width: 13, height: 8.6)
 
     @Environment(\.boardStyle) private var style
+    @Environment(\.passingLight) private var light
 
     var body: some View {
         Color.clear
@@ -46,6 +47,12 @@ private struct TableSlab: View {
             .overlay {
                 style.table.resizable().interpolation(.high)
                     .aspectRatio(Self.image, contentMode: .fit)
+                    .overlay {
+                        // Dasselbe Bild heller, statt Weiß darüberzulegen: So bleiben im Licht Felder und Maserung zu sehen.
+                        if let light, light.arrival.step == .light {
+                            style.table.resizable().interpolation(.high).contrast(0.8).brightness(0.2).mask { LightOnBoard(light: light) }
+                        }
+                    }
                     .scaleEffect(Self.image.width / TableBoard.extent.width)
             }
             .shadow(color: .black.opacity(0.22), radius: 12, y: 6)
@@ -386,13 +393,13 @@ struct TurningBoard: View {
     static func tableWidth(beside side: CGFloat, max limit: CGFloat) -> CGFloat { min(side * 1.14, limit) }
 
     @State private var lifted: LiftedPiece?
-    /// Wer auf dem Tisch vorn sitzt. Wechselt erst, wenn die Figuren weg sind.
+    /// Wer vorn sitzt, wenn das Brett sich nicht drehen kann oder soll. Wechselt erst, wenn die Figuren weg sind.
     @State private var seat: Side?
     @State private var isClearing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let bottom = isOnTable ? seat ?? board.bottom : board.bottom
+        let bottom = swapsPieces ? seat ?? board.bottom : board.bottom
         GeometryReader { proxy in
             let side = proxy.size.width, width = Self.tableWidth(beside: side, max: maxTableWidth)
             // Jede Ebene meldet dieselbe Größe. Sonst zieht die breitere Tischansicht die anderen in die Länge, und Holz und Figuren passen nicht zusammen.
@@ -432,9 +439,9 @@ struct TurningBoard: View {
         // Mit „Bewegung reduzieren“ wechselt das Bild sofort, wie die ganze Seite. Blendete es noch aus, stünde es dabei schon in der neuen Größe da.
         .animation(reduceMotion ? nil : .turn) { $0.modifier(Posing(progress: isOnTable ? 1 : 0)) }
         .onChange(of: board.bottom, initial: true) { old, new in
-            guard isOnTable, seat != nil, old != new else { return seat = new }
-            // Auf dem Tisch lassen sich Bilder nicht drehen. Von beiden Seiten sieht das Brett gleich aus, also gehen nur Figuren und Koordinaten und kommen andersherum wieder.
-            guard !risesSoon else {
+            guard swapsPieces, seat != nil, old != new else { return seat = new }
+            // Auf dem Tisch lassen sich Bilder nicht drehen, und mit „Bewegung reduzieren“ soll sich nichts drehen. Von beiden Seiten sieht das Brett gleich aus, also gehen nur Figuren und Koordinaten und kommen andersherum wieder.
+            guard !risesSoon || !isOnTable else {
                 withAnimation(.easeIn(duration: 0.12)) { isClearing = true }
                 Task {
                     try? await Task.sleep(for: .milliseconds(150))
@@ -451,6 +458,8 @@ struct TurningBoard: View {
             }
         }
     }
+
+    private var swapsPieces: Bool { isOnTable || reduceMotion }
 
     private func touchable(_ bottom: Side) -> some View {
         var board = board

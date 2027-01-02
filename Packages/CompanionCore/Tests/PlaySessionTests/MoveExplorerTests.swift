@@ -131,36 +131,43 @@ private struct Crowd: HumanMovePredictor {
         #expect(!explorer.isOffGame && session.ply == 3)
     }
 
-    /// Drei Kacheln: der beste, der gespielte und der häufigste Zug. Sie wechseln nicht, während man einen davon verfolgt.
-    @Test func offersThreeChoicesThatStay() async throws {
+    /// Zwei Kacheln: der beste und der häufigste Zug außer dem gespielten, der schon darüber steht. Sie wechseln nicht, während man einen davon verfolgt.
+    @Test func offersAlternativesThatStay() async throws {
         let (explorer, session) = try await explorer(at: 3)
         func choices() -> [String] { explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } }
-        #expect(choices() == ["Sc3 best", "g4 played"] && explorer.isLooking)
+        #expect(choices() == ["Sc3 best"] && explorer.isLooking)
         await explorer.look()
-        let all = ["Sc3 best", "a3 popular", "g4 played"]
-        #expect(choices() == all && !explorer.isLooking)
-        #expect(explorer.choices.map(\.candidate.isShown) == [false, false, true])
+        #expect(choices() == ["Sc3 best", "a3 popular"] && !explorer.isLooking)
+        // Auch der gespielte hat beide Werte, damit er sich mit ihnen vergleichen lässt.
+        #expect(explorer.played?.score?.text == "−M1" && explorer.played?.likelihood == 0.1 && explorer.played?.isShown == true)
         // Beim Ausprobieren bleibt an der Stelle der Partie alles, wie es ist.
-        let choice = explorer.choices, chance = explorer.gameWinChance
+        let choice = explorer.choices, chance = explorer.gameWinChance, played = explorer.played
         explorer.show(choice[0].candidate.move)
-        #expect(explorer.isOffGame && explorer.choices == choice && explorer.gameWinChance == chance)
+        #expect(explorer.isOffGame && explorer.choices == choice && explorer.gameWinChance == chance && explorer.played == played)
         explorer.follow(to: 1)
         #expect(explorer.path.count == 4 && explorer.choices == choice && explorer.gameWinChance == chance)
         // Derselbe Zug noch einmal: zurück an den Anfang der Variante. Der gespielte führt zur Partie.
         explorer.show(choice[0].candidate.move)
         #expect(explorer.path.count == 3 && explorer.isOffGame)
-        explorer.show(choice[2].candidate.move)
+        explorer.show(move("g2g4"))
         #expect(!explorer.isOffGame && session.ply == 3)
         explorer.play(move("d7d5"))
         #expect(explorer.isOffGame && explorer.choices == choice)
         session.tour.show(ply: 0)
         explorer.returnToGame()
-        // Vor dem ersten Zug steht hier, womit man hätte beginnen können. Zu sehen ist davon noch keiner.
+        // Vor dem ersten Zug steht hier, womit man noch hätte beginnen können. Auch dort führt jede Kachel von der Partie weg.
         await explorer.look()
-        #expect(explorer.choices.map(\.role).contains(.played) && explorer.choices.count == 3 && !explorer.isLooking)
-        #expect(!explorer.choices.contains { $0.candidate.isShown })
-        explorer.show(explorer.choices.first { $0.role == .played }!.candidate.move)
+        #expect(explorer.choices.count == 2 && !explorer.choices.contains { $0.candidate.isPlayed } && explorer.played == nil && !explorer.isLooking)
+        explorer.show(move("f2f3"))
         #expect(!explorer.isOffGame && session.ply == 1)
+    }
+
+    /// War der gespielte Zug der beste, heißt keine der Alternativen so.
+    @Test func bestMovePlayedLeavesOnlyOthers() async throws {
+        let (explorer, _) = try await explorer(moves: "f2f3 e7e5 b1c3 g8f6", at: 3)
+        #expect(explorer.choices.isEmpty && explorer.isLooking)
+        await explorer.look()
+        #expect(explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } == ["e4 other", "a3 popular"])
     }
 
     /// Geht die zweite Suche knapp anders aus als die Auswertung, bleibt der Zug vorn, den auch Jess nennt.
@@ -169,7 +176,7 @@ private struct Crowd: HumanMovePredictor {
         #expect(session.betterMove(at: 3) == move("b1c3"))
         await analyzer.change("f2f3 e7e5", to: [(-50, "e2e4 g8f6"), (-55, "d2d4"), (-65, "d2d3")])
         await explorer.look()
-        #expect(explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } == ["Sc3 best", "a3 popular", "g4 played"])
+        #expect(explorer.choices.map { "\($0.candidate.wording.notation) \($0.role)" } == ["Sc3 best", "a3 popular"])
         #expect(explorer.choices.first?.candidate.score?.text == "−0,6")
         // Auch die Zahlen widersprechen dem nicht.
         #expect(explorer.candidates.map { $0.score?.text } == ["−0,6", "−0,6", "−0,6", "−0,7", "−1,2", "−M1"])

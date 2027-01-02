@@ -84,6 +84,9 @@ final class AppSettings: Observable {
     /// Zu zweit am selben Brett: der Name deines Mitspielers und deine Farbe.
     @Setting("two.partnerName") var partnerName = ""
     @Setting("two.side") var sideForTwo = Side.white
+    /// Wie ihr vor dem Bildschirm sitzt, und ob sich das Brett nebeneinander zu dem dreht, der zieht.
+    @Setting("two.seating") var seating = Seating.beside
+    @Setting("two.turnsBoard") var turnsBoard = true
     /// An zwei iPhones die Farbe dessen, der einlädt.
     @Setting("two.invitingSide") var invitingSide = SideChoice.random
     /// Wer dort Coach und Tipps verwenden darf. Anfangs niemand, denn der andere sieht sie nicht.
@@ -127,6 +130,8 @@ final class AppSettings: Observable {
     @Setting("app.explained") var explained: Set<Explainer> = []
     /// Was nach einem Update schon gemeldet ist. Fehlt, bis die App das erste Mal mit dieser Fassung startet.
     @Setting("app.news") var news: ReleaseNews? = nil
+    /// Wann die App zuletzt in den Hintergrund ging. Fehlt, wenn man sie danach selbst beendet hat.
+    @Setting("app.lastUse") var lastUse: Date? = nil
     /// Was Löschen bedeutet, steht nur beim ersten Mal dabei.
     @Setting("app.deletionSeen") var hasSeenDeletion = false
 

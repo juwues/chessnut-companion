@@ -79,16 +79,21 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct CompactButtonStyle: ButtonStyle {
     /// Siehe `onPicture(in:)`.
     var isOnPicture = false
+    /// Nur ein Zeichen ohne Wort: Die Pill wird zum Kreis.
+    var isRound = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         ButtonLabel(content: configuration.label)
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 18)
+            .padding(.horizontal, isRound ? 5 : 18)
             .padding(.vertical, 6)
-            .frame(minWidth: 44, minHeight: 36)
+            .frame(minWidth: isRound ? 36 : 44, minHeight: 36)
+            // Verschwindet das Wort, schließt sich der Rand darüber.
+            .clipShape(.capsule)
             .modifier(CompactSurface(isOnPicture: isOnPicture, role: configuration.role, isEnabled: isEnabled))
-            // Sichtbar 36 pt hoch, tippbar 44.
+            // Sichtbar 36 pt hoch, tippbar 44. Auch der Kreis, er bleibt dabei am linken Rand.
+            .frame(minWidth: 44, alignment: .leading)
             .padding(.vertical, 4)
             .contentShape(Rectangle())
             .pressable(configuration.isPressed)
@@ -102,6 +107,21 @@ private struct CompactSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         if isOnPicture { content.onPicture(in: .capsule) } else { content.tinted(role, in: .capsule, isEnabled: isEnabled) }
+    }
+}
+
+/// Ein Zeichen ohne Wort, wo die Kopfleiste von iOS fehlt: in der Partie im Querformat.
+struct RoundButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 16, weight: .semibold))
+            .frame(width: 36, height: 36)
+            .tinted(configuration.role, in: .circle)
+            // Sichtbar 36 pt, tippbar 44.
+            .padding(4)
+            .contentShape(Rectangle())
+            .pressable(configuration.isPressed)
     }
 }
 
@@ -163,6 +183,7 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 }
 extension ButtonStyle where Self == SecondaryButtonStyle { static var secondary: SecondaryButtonStyle { .init() } }
 extension ButtonStyle where Self == CompactButtonStyle { static var compact: CompactButtonStyle { .init() } }
+extension ButtonStyle where Self == RoundButtonStyle { static var round: RoundButtonStyle { .init() } }
 extension ButtonStyle where Self == QuietButtonStyle { static var quiet: QuietButtonStyle { .init() } }
 
 extension View {
