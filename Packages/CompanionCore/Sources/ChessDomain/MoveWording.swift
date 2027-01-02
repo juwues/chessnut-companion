@@ -6,6 +6,8 @@ public struct MoveWording: Hashable, Sendable {
     public let text: String
     /// Ohne Felder, für Sätze ohne Brett daneben: „Dame schlägt den Turm“
     public let short: String
+    /// Neben dem Bild der Figur genügt, was sie tut: „nach f3“, „schlägt d8“, „b1 nach d2“, „Rochade“
+    public let step: String
     /// Deutsches Kürzel: „Dxd8“
     public let notation: String
     public let origin: Square
@@ -29,12 +31,14 @@ public struct MoveWording: Hashable, Sendable {
         if piece.kind == .king, abs(move.from.file - move.to.file) == 2 {
             text = move.to.file == 6 ? "Kurze Rochade" : "Lange Rochade"
             short = text
+            step = "Rochade"
             namesOrigin = false
             return
         }
         let name = piece.kind.germanName
         namesOrigin = Self.namesOrigin(played.san, piece.kind)
         let subject = namesOrigin ? "\(name) von \(move.from)" : name
+        step = (namesOrigin ? "\(move.from) " : "") + "\(captured == nil ? "nach" : "schlägt") \(move.to)"
         let ending = move.promotion.map { ", wird \($0 == .queen ? "zur" : "zum") \($0.germanName)" } ?? ""
         if let captured {
             text = "\(subject) schlägt \(captured.germanAccusative) auf \(move.to)\(ending)"

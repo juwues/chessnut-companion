@@ -17,7 +17,7 @@ final class MotionTests: UITestCase {
             sleep(2)
             button.tap()
         }
-        let better = app.buttons["Was wäre besser gewesen?"]
+        let better = betterQuestion(app)
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && next.exists { next.tap() }
         // Vielleicht lag die einzige kleine Verbesserung schon davor, das kann von Auswertung zu Auswertung wechseln.
         for _ in 0..<5 where !better.waitForExistence(timeout: 2) && back.exists { back.tap() }
@@ -48,6 +48,37 @@ final class MotionTests: UITestCase {
         sleep(1)
         button(app, "Partie auswerten").tap()
         sleep(2)
+    }
+
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Analyse durchblättern, einen anderen Zug ausprobieren, auf der Zeitlinie mit Pfeil, Tipp und Wischen wandern, zurück, dann Jess fragen.
+    func testAnalysisMotion() throws {
+        let app = launch("-ausgewertet", "-zeige", "analyse", "-zug", "13")
+        let next = app.buttons["Nächster Zug"], back = app.buttons["Vorheriger Zug"], close = app.buttons["Schließen"], other = alternative(app)
+        XCTAssertTrue(other.waitForExistence(timeout: 30))
+        sleep(3)
+        for button in [back, next] { button.tap(); sleep(2) }
+        XCTAssertTrue(other.waitForExistence(timeout: 30))
+        other.tap()
+        let steps = app.buttons.matching(NSPredicate(format: "label MATCHES '.+, (Du|Gegner)(, Schach)?'"))
+        XCTAssertTrue(steps.element(boundBy: 2).waitForExistence(timeout: 30))
+        sleep(3)
+        for button in [next, next, back] { button.tap(); sleep(1) }
+        steps.element(boundBy: 2).tap()
+        sleep(1)
+        // Langsam über zwei Züge zurück, dann mit Schwung nach vorn.
+        let line = steps.element(boundBy: 2).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        line.press(forDuration: 0.05, thenDragTo: line.withOffset(CGVector(dx: 240, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(2)
+        steps.element(boundBy: 1).swipeLeft()
+        sleep(2)
+        close.tap()
+        sleep(2)
+        app.buttons["Jess fragen"].tap()
+        sleep(2)
+        let better = betterQuestion(app)
+        if better.exists { better.tap(); sleep(2) }
+        close.tap()
+        sleep(1)
     }
 
     /// Nur zum Filmen, siehe scripts/ui-tests.sh: Jess groß und klein, jede Miene, beim Überlegen auch die Blicke, zuletzt ein Wechsel mitten im anderen.
