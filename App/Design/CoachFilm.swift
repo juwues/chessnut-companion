@@ -10,8 +10,8 @@ enum CoachFilm: String, CaseIterable, Sendable {
 
     /// Bilder je Sekunde.
     static let rate = 30.0
-    /// Größe eines Bildes, steht auch im Skript. Der Kreis ist so breit wie das Bild, darüber ist Platz für die Ohren.
-    static let frame = CGSize(width: 288, height: 346)
+    /// Kantenlänge eines Bildes, steht auch im Skript. Der Kreis füllt es ganz.
+    static let side = 288
 
     /// Alle Bilder in ihrer Reihenfolge, beim ersten Mal wenige Millisekunden Arbeit. In der letzten von mehreren Zeilen können leere folgen.
     @MainActor var frames: [CGImage] {
@@ -38,9 +38,9 @@ enum CoachFilm: String, CaseIterable, Sendable {
     private nonisolated static func sheetInBackground(_ name: String) async -> sending CGImage? { sheet(name) }
 
     @MainActor private func keep(_ sheet: CGImage) -> [CGImage] {
-        let width = Int(Self.frame.width), height = Int(Self.frame.height)
-        let images = (0..<sheet.height / height).flatMap { row in
-            (0..<sheet.width / width).compactMap { sheet.cropping(to: CGRect(x: $0 * width, y: row * height, width: width, height: height)) }
+        let side = Self.side
+        let images = (0..<sheet.height / side).flatMap { row in
+            (0..<sheet.width / side).compactMap { sheet.cropping(to: CGRect(x: $0 * side, y: row * side, width: side, height: side)) }
         }
         Self.cache.setObject(Strip(images), forKey: rawValue as NSString, cost: sheet.bytesPerRow * sheet.height)
         return images
@@ -125,7 +125,7 @@ struct CoachScene: Equatable, Sendable {
     static let films = Set((habits + surprises).map(\.film))
 }
 
-/// Jess auf rundem Grund. Unten schneidet der Kreis die Figur ab, oben ragen nur die Ohren heraus.
+/// Der Coach auf rundem Grund. Unten schneidet der Kreis die Figur ab, oben haben die Ohren Luft zum Rand.
 ///
 /// Der Kreis ist durchscheinend und hebt sich so überall gleich ab: auf Hellem etwas dunkler als sein Untergrund, auf Dunklem und auf Grün etwas heller.
 struct CoachPortrait: View {
@@ -145,28 +145,16 @@ struct CoachPortrait: View {
         Circle()
             .fill(LinearGradient(colors: tint, startPoint: .top, endPoint: .bottom))
             .frame(width: size, height: size)
-            .overlay(alignment: .bottom) {
+            .overlay {
                 let frames = shot.film.frames
                 if frames.indices.contains(shot.index) {
                     Image(decorative: frames[shot.index], scale: 1)
                         .resizable()
                         .interpolation(.high)
-                        .frame(width: size, height: size * CoachFilm.frame.height / CoachFilm.frame.width)
-                        .clipShape(Window())
+                        .clipShape(Circle())
                 }
             }
             // Als ein Bild, sonst schiene beim Überblenden der Grund durch die Figur.
             .compositingGroup()
-    }
-
-    /// Obere Hälfte offen, untere Hälfte rund.
-    private struct Window: Shape {
-        func path(in rect: CGRect) -> Path {
-            Path {
-                $0.addRect(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height - rect.width / 2))
-                $0.addArc(center: CGPoint(x: rect.midX, y: rect.maxY - rect.width / 2), radius: rect.width / 2,
-                          startAngle: .zero, endAngle: .degrees(180), clockwise: false)
-            }
-        }
     }
 }
