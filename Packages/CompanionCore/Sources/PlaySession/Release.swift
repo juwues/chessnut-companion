@@ -66,6 +66,7 @@ extension Release {
             others: [
                 "Unter „Beenden“ hebst du eine Partie für später auf, gibst auf oder bietest Remis an, jetzt auch dem Computer.",
                 "An zwei iPhones siehst du jederzeit, ob die Verbindung steht. Zwischen einem und zwei Geräten wechselt ihr mitten in der Partie.",
+                "Drehst du dein iPhone in der Partie, steht das Brett groß neben Zügen und Jess. Die Schachuhr bleibt am Bluetooth-Schachbrett.",
                 "Geht ein Zug nicht, sagt die App, warum.",
                 "Einladungen von Lichess erscheinen oben am Rand, solange die App offen ist.",
             ]
