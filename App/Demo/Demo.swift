@@ -14,7 +14,7 @@ import Synchronization
 ///
 /// Analyse ohne Wartezeit: `-ausgewertet` (dieselbe Partie wie `-falle`, schon ausgewertet, mit Werten von Stockfish), mit `-zeige analyse` dazu `-zug 13` (nach diesem Halbzug) und `-karte jess`, `probieren` oder `blaettern` (gleich mit dieser Karte).
 ///
-/// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien, mit `-seite coach` gleich auf dieser Seite), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-brett-weg` (die Verbindung zum Brett bricht gleich ab), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-zu-zweit` (die neueste Partie spielten zwei Menschen, schon ausgewertet), `-nachholen` (Partien ohne Auswertung werden wie in der echten App von sich aus ausgewertet), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-quer` (öffnet diese Partie gleich im Querformat) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-stoert` (drei Meldungen vom Coach sind schon ungelesen geschlossen, mit `-partie e2e4,d7d5 -zeige partie` auch die vierte). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, die so verbunden ist oder so liegt (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. Mit nur einem davon wartet es, und `-verbindungshilfe` öffnet dann die Hilfe, sobald sie angeboten wird. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-telefon anna` zeigt einen Bildschirm für die Bilder der Einführung (Namen in `DemoPhone`). `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. `-sitzweise gegenueber` (oder `nebeneinander`) macht aus der Partie aus `-partie` eine zwischen Anna und Ben, `-tipp` fragt darin gleich nach einem Tipp. Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
+/// Startargumente: `-demo`, optional `-hell`, `-wie-system` (folgt dem Simulator), `-einfuehrung` (erster Start, noch ohne Partien, mit `-seite coach` gleich auf dieser Seite), `-erklaeren` (Karten, die beim ersten Mal etwas erklären), `-neuerungen` (als käme die App gerade von einem Update), `-name Mika` (im Profil steht schon ein Name), `-galerie`, `-ohne-netz` (Modelle lassen sich nicht laden), `-online` (bei Lichess angemeldet, Gegner ist eine Attrappe), `-herausforderung` (dort fordert dich gleich jemand heraus), `-einladung 5` (dasselbe nach so vielen Sekunden, nach der Partie möchte er eine Revanche), `-brett-weg` (die Verbindung zum Brett bricht gleich ab), `-speicher` (zwei Partien liegen auf dem Brett), `-falle` (die neueste Partie enthält zwei klare Fehler), `-zu-zweit` (die neueste Partie spielten zwei Menschen, schon ausgewertet), `-nachholen` (Partien ohne Auswertung werden wie in der echten App von sich aus ausgewertet), `-verlauf` (fünf ausgewertete Partien, noch ein Sieg gegen dieselbe Stärke wäre der dritte in Folge), `-unlesbar` (eine gespeicherte Partie ist beschädigt), `-schluessel` (als wäre ein Claude-Schlüssel hinterlegt), `-tageslimit` (die KI hat für heute keine Antworten mehr), `-restzeit 25` (Sekunden für den Nutzer in der Partie aus `-partie`, mit 5 Minuten Bedenkzeit), `-quer` (öffnet diese Partie gleich im Querformat) und `-boardMoves e2e4,g1f3` für Züge, die „von Hand“ auf dem Brett geschehen, sobald es verbunden ist. `-mitspieler` (am zweiten iPhone sitzt eine Attrappe, mit `-abbruch` ist sie nach ihrem ersten Zug eine Weile weg, mit `-verlassen` kommt sie nicht wieder). `-stoert` (drei Meldungen vom Coach sind schon ungelesen geschlossen, mit `-partie e2e4,d7d5 -zeige partie` auch die vierte). `-geraete schwach` öffnet gleich eine laufende Partie an zwei iPhones, die so verbunden ist oder so liegt (Namen in `DemoContact`). Für zwei echte Simulatoren `-einladen <Code>` und `-beitreten <Code>` mit derselben Einladung als Adresse, dazu `-zuege e2e4,g1f3` für die eigenen Züge dort. Mit nur einem davon wartet es, und `-verbindungshilfe` öffnet dann die Hilfe, sobald sie angeboten wird. `-brettstellung <FEN>` stellt die Figuren schon vorher so auf das Brett. `-angehoben d6,g4` hebt danach diese Figuren an, nach je zehn Sekunden die nächste, und nimmt jede fünfmal neu auf. Mit `-wackelkontakt` geht es alle vier Sekunden aus und wieder an. `-tester` und `-verkauf` bieten das Zusatzpaket an, kostenlos oder als Kauf bei einer Attrappe des App Store, die mit `-ohne-app-store` nicht antwortet. Die beiden Partien ohne Grenze sind dann schon gespielt. `-telefon anna` zeigt einen Bildschirm für die Bilder der Einführung (Namen in `DemoPhone`). `-zeige einstellungen` öffnet gleich diesen Bildschirm (Namen in `screens(of:)`), für `scripts/pictures.sh`. `-sitzweise gegenueber` (oder `nebeneinander`) macht aus der Partie aus `-partie` eine zwischen Anna und Ben, `-tipp` fragt darin gleich nach einem Tipp. `-brettmodell air` macht es zu diesem Brett (Namen in `BoardModel`), `-brettsuche` öffnet gleich das Fenster zum Verbinden, `-pruefung leds` die Prüfung des Bretts an dieser Stelle (`figuren`, `leds`, `ton`, `fertig`, `fehler`). Mit `-getrennt` verbindet man es erst in der App, mit `-ohne-brett` ist keins zu finden, mit `-ohne-bluetooth` ist Bluetooth für die App abgelehnt.
 @MainActor
 struct Demo {
     var boardMoves: [ChessMove]
@@ -141,7 +141,11 @@ struct Demo {
         if let ownName { settings.ownName = ownName }
         if feelsDisturbed { for _ in 0..<3 { _ = settings.asksAboutLiveCoach(after: .closed) } }
         if package != nil { Self.records.prefix(2).forEach { settings.coachAllowance.count($0) } }
-        let board = SimulatedBoard(placement: placement ?? .start, recordings: hasStoredGames ? Self.recordings : [], searchTime: hasNoBoard ? .seconds(3600) : isDisconnected ? .seconds(8) : .zero,
+        let arguments = ProcessInfo.processInfo.arguments
+        let boardModel = arguments.firstIndex(of: "-brettmodell").flatMap { arguments.indices.contains($0 + 1) ? BoardModel(rawValue: arguments[$0 + 1]) : nil }
+        if boardModel != nil { settings.remembersBoard = !isDisconnected }
+        if arguments.contains("-brettsuche") { settings.resumesBoardSearch = true }
+        let board = SimulatedBoard(name: boardModel?.title ?? SimulatedBoard.name, placement: placement ?? .start, recordings: hasStoredGames ? Self.recordings : [], searchTime: hasNoBoard ? .seconds(3600) : isDisconnected ? .seconds(8) : .zero,
                                    isAllowed: !hasNoPermission)
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         if hasBrokenGame {
@@ -238,7 +242,7 @@ struct Demo {
             }
         }
         if asksForHint { model.session?.requestHint() }
-        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-pruefung"), arguments.indices.contains(index + 1) { Self.check(model, upTo: arguments[index + 1]) }
         // `-exakter`: die andere Spielweise ist eingestellt. `-modell 79m`: Dieses Maia-Modell ist gewählt, aber noch nicht da, mit `-modell-laden` lädt es schon.
         if arguments.contains("-exakter") { settings.prefer(.stockfish) }
         if let index = arguments.firstIndex(of: "-modell"), arguments.indices.contains(index + 1), let item = MaiaModel(rawValue: arguments[index + 1]) {
@@ -248,6 +252,18 @@ struct Demo {
         contact?.prepare(model)
         phone?.show(in: model)
         return model
+    }
+
+    private static func check(_ model: AppModel, upTo step: String) {
+        Task {
+            while model.hub.placement == nil { guard (try? await Task.sleep(for: .seconds(0.2))) != nil else { return } }
+            let check = BoardCheck(hub: model.hub)
+            model.boardCheck = check
+            while step != "figuren", check.current == .pieces { guard (try? await Task.sleep(for: .seconds(0.2))) != nil else { return } }
+            guard ["ton", "fertig", "fehler"].contains(step) else { return }
+            check.answer(step != "fehler")
+            if step != "ton", check.current == .tone { check.answer(true) }
+        }
     }
 
     private func show(_ screen: String, in model: AppModel) {

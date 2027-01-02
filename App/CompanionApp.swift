@@ -149,6 +149,7 @@ struct RootView: View {
             model.joinNearby($0)
         }
         .sheet(item: $model.boardImport) { BoardImportView(run: $0) }
+        .sheet(item: $model.boardCheck) { check in NavigationStack { BoardCheckView(check: check) { model.boardCheck = nil } } }
         .sheet(item: $model.importPlatform) { AccountGamesView(platform: $0) }
     }
 }

@@ -1,3 +1,4 @@
+import BoardLink
 import ChessDomain
 import EngineKit
 import Foundation
@@ -108,6 +109,8 @@ final class AppSettings: Observable {
     /// Partien, die nach dem Laden auf dem Brett geblieben sind.
     @Setting("board.keptGames") var keptOnBoard = 0
     @Setting("board.remember") var remembersBoard = false
+    /// Diese Modelle waren schon einmal verbunden, ihre Prüfung ist also angeboten.
+    @Setting("board.met") var metBoards: Set<BoardModel> = []
     /// In den Einstellungen des Geräts wird gerade Bluetooth erlaubt, danach geht die Suche weiter.
     @Setting("board.resumeSearch") var resumesBoardSearch = false
     @Setting("lichess.upload") var uploadsToLichess = true

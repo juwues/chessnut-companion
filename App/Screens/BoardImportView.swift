@@ -48,6 +48,8 @@ struct BoardImportView: View {
                 BoardStatusRow().padding(16).panel()
                 recordingHelp
             }
+        case .idle where model.hub.model?.recordsGames == false:
+            WindowMessage("Von diesem Brett geht das noch nicht", "Wie \(model.hub.boardName ?? "es") Partien aufzeichnet, ist nicht bekannt. Was du mit der App spielst, findest du unter „Partien“.")
         case .idle where stored == 0:
             VStack(alignment: .leading, spacing: 24) {
                 WindowMessage("Keine Partie auf dem Brett", "Alles, was du ohne die App spielst und dort speicherst, erscheint hier.")

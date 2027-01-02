@@ -5,7 +5,45 @@ public enum ChessnutCodecError: Error, Equatable, Sendable {
     case unknownPieceCode(UInt8)
 }
 
-/// Pakete des Classic-Profils (Chessnut Go).
+/// Dieselben Dienste und Stellungspakete, aber eigene Befehle für LEDs und Akku.
+public enum ChessnutProfile: Sendable {
+    /// Go, Air, Air+ und Pro
+    case classic
+    case move
+
+    public init(name: String) { self = BoardModel(name: name) == .move ? .move : .classic }
+
+    public var batteryCommand: [UInt8] {
+        switch self {
+        case .classic: [0x29, 0x01, 0x00]
+        case .move: [0x41, 0x01, 0x0C]
+        }
+    }
+
+    public func ledCommand(_ pattern: LEDPattern) -> [UInt8] {
+        switch self {
+        case .classic: ChessnutCodec.ledCommand(pattern)
+        case .move: ChessnutCodec.colorCommand(pattern)
+        }
+    }
+
+    public func parseBattery(_ packet: [UInt8]) -> (percent: Int, isCharging: Bool)? {
+        switch self {
+        case .classic: ChessnutCodec.parseBattery(packet)
+        case .move: packet.count >= 5 && packet.starts(with: [0x41, 0x03, 0x0C]) ? (min(Int(packet[4]), 100), packet[3] == 1) : nil
+        }
+    }
+
+    /// Nach dem Verbinden. Beim Move steht über einen Partiespeicher nichts in der Dokumentation.
+    public var openingCommands: [[UInt8]] {
+        switch self {
+        case .classic: [ChessnutCodec.realtimeCommand, batteryCommand, ChessnutCodec.storedGamesCommand]
+        case .move: [ChessnutCodec.realtimeCommand, batteryCommand]
+        }
+    }
+}
+
+/// Pakete der Chessnut-Bretter. Was nur für manche gilt, sortiert `ChessnutProfile`.
 public enum ChessnutCodec {
     public static let namePrefix = "Chessnut"
 
@@ -20,7 +58,6 @@ public enum ChessnutCodec {
     public static let fileNotifyUUID = "1b7e8283-2877-41c3-b46e-cf057c562023"
 
     public static let realtimeCommand: [UInt8] = [0x21, 0x01, 0x00]
-    public static let batteryCommand: [UInt8] = [0x29, 0x01, 0x00]
     /// Im Speichermodus meldet das Brett keine Stellungen. Nur dort nimmt es das Löschen an.
     public static let storageCommand: [UInt8] = [0x21, 0x01, 0x01]
     public static let storedGamesCommand: [UInt8] = [0x31, 0x01, 0x00]
@@ -59,10 +96,20 @@ public enum ChessnutCodec {
         return packet
     }
 
-    public static func ledCommand(_ pattern: LEDPattern) -> [UInt8] {
+    static func ledCommand(_ pattern: LEDPattern) -> [UInt8] {
         var rows = [UInt8](repeating: 0, count: 8)
         for square in pattern.squares { rows[7 - square.rank] |= 0x80 >> square.file }
         return [0x0A, 0x08] + rows
+    }
+
+    /// Das Move hat farbige LEDs, je Feld ein Nibble an derselben Stelle wie in der Stellung: 1 rot, 2 grün, 3 blau.
+    static func colorCommand(_ pattern: LEDPattern) -> [UInt8] {
+        var packet: [UInt8] = [0x43, 0x20] + Array(repeating: 0, count: 32)
+        for square in pattern.squares {
+            let (byte, shift) = position(of: square)
+            packet[byte] |= 2 << shift
+        }
+        return packet
     }
 
     /// Aus dem EasyLinkSDK des Herstellers. Einen Befehl für die LED-Helligkeit gibt es dort nicht.
@@ -90,7 +137,7 @@ public enum ChessnutCodec {
         try decodePlacement(Array(repeating: 0, count: max(0, 34 - max(packet.count, 32))) + packet)
     }
 
-    public static func parseBattery(_ packet: [UInt8]) -> (percent: Int, isCharging: Bool)? {
+    static func parseBattery(_ packet: [UInt8]) -> (percent: Int, isCharging: Bool)? {
         guard packet.count >= 3, packet[0] == 0x2A, packet[1] == 0x02 else { return nil }
         return (min(Int(packet[2] & 0x7F), 100), packet[2] & 0x80 != 0)
     }

@@ -18,13 +18,15 @@ public final class SimulatedBoard: BoardConnection {
 
     public let events: AsyncStream<BoardEvent>
     private let continuation: AsyncStream<BoardEvent>.Continuation
+    private let name: String
     private let state: Mutex<State>
     private let searchTime: Duration
     private let isAllowed: Bool
 
     /// `recordings`: Speicher des Bretts, die neueste Partie zuletzt. `searchTime`: So lange dauert es, bis das Brett gefunden ist.
-    /// `isAllowed`: Ob die App Bluetooth benutzen darf.
-    public init(placement: Placement = .start, recordings: [BoardRecording] = [], searchTime: Duration = .zero, isAllowed: Bool = true) {
+    /// `isAllowed`: Ob die App Bluetooth benutzen darf. `name`: Als dieses Brett gibt es sich aus.
+    public init(name: String = SimulatedBoard.name, placement: Placement = .start, recordings: [BoardRecording] = [], searchTime: Duration = .zero, isAllowed: Bool = true) {
+        self.name = name
         self.searchTime = searchTime
         self.isAllowed = isAllowed
         (events, continuation) = AsyncStream.makeStream(of: BoardEvent.self)
@@ -47,7 +49,7 @@ public final class SimulatedBoard: BoardConnection {
         state.withLock {
             guard $0.attempt == attempt else { return }
             $0.isConnected = true
-            continuation.yield(.state(.connected(name: Self.name)))
+            continuation.yield(.state(.connected(name: name)))
             continuation.yield(.placement($0.placement))
             if !$0.recordings.isEmpty { continuation.yield(.storedGames($0.recordings.count)) }
         }
@@ -65,7 +67,7 @@ public final class SimulatedBoard: BoardConnection {
     public func loseConnection() {
         state.withLock {
             $0.isConnected = false
-            continuation.yield(.state(.reconnecting(name: Self.name)))
+            continuation.yield(.state(.reconnecting(name: name)))
         }
     }
 

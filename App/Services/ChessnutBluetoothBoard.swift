@@ -15,6 +15,7 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
     static var isAllowed: Bool { CBCentralManager.authorization == .allowedAlways }
 
     private static let lastPeripheralKey = "board.lastPeripheral"
+    private static let lastNameKey = "board.lastName"
     private static let writeSpacing: TimeInterval = 0.2
     private static let batteryInterval: TimeInterval = 60
     private static let fallbackScanDelay: TimeInterval = 8
@@ -25,6 +26,9 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
     private var central: CBCentralManager?
     private var wantsConnection = false
     private var peripheral: CBPeripheral?
+    /// Entscheidet, welche Befehle das Brett versteht.
+    private var name = ChessnutCodec.namePrefix { didSet { profile = ChessnutProfile(name: name) } }
+    private var profile = ChessnutProfile.classic
     private var writeCharacteristic: CBCharacteristic?
     private var notifying: Set<CBUUID> = []
     private var isReady = false
@@ -81,13 +85,13 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
             guard self.isReady, self.desiredLEDs != .off else { return self.finishDisconnecting() }
             // Mitten in der Partie leuchten oft noch Felder. Ohne diesen Befehl bliebe das Brett womöglich so stehen.
             self.commands = []
-            self.pendingLEDs = ChessnutCodec.ledCommand(.off)
+            self.pendingLEDs = self.profile.ledCommand(.off)
             self.flush()
             // Reicht für den Mindestabstand davor und das Senden selbst.
             self.queue.asyncAfter(deadline: .now() + 2 * Self.writeSpacing) {
                 // Inzwischen soll es doch verbunden bleiben.
                 guard !self.wantsConnection else {
-                    self.pendingLEDs = ChessnutCodec.ledCommand(self.desiredLEDs)
+                    self.pendingLEDs = self.profile.ledCommand(self.desiredLEDs)
                     return self.flush()
                 }
                 self.finishDisconnecting()
@@ -105,14 +109,14 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
             self.desiredLEDs = pattern
             // Beim Trennen bleibt das Brett dunkel, auch wenn der Gegnerzug gerade blinkt.
             guard self.isReady, self.wantsConnection else { return }
-            self.pendingLEDs = ChessnutCodec.ledCommand(pattern)
+            self.pendingLEDs = self.profile.ledCommand(pattern)
             self.flush()
         }
     }
 
     func play(_ tone: BoardTone) async {
         queue.async {
-            guard self.isReady else { return }
+            guard self.isReady, BoardModel(name: self.name)?.hasTones != false else { return }
             self.commands.append(ChessnutCodec.toneCommand(tone))
             self.flush()
         }
@@ -141,7 +145,7 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
         guard let central, wantsConnection, central.state == .poweredOn else { return }
         if let text = UserDefaults.standard.string(forKey: Self.lastPeripheralKey), let id = UUID(uuidString: text),
            let known = central.retrievePeripherals(withIdentifiers: [id]).first {
-            connect(known, name: known.name ?? ChessnutCodec.namePrefix)
+            connect(known, name: BoardModel.supportedName(among: [known.name, UserDefaults.standard.string(forKey: Self.lastNameKey)]) ?? ChessnutCodec.namePrefix)
             // Ist das gemerkte Brett nicht da, zusätzlich nach einem anderen suchen.
             let work = DispatchWorkItem { [weak self] in
                 guard let self, self.wantsConnection, self.peripheral?.state != .connected else { return }
@@ -157,6 +161,7 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
 
     private func connect(_ target: CBPeripheral, name: String) {
         peripheral = target
+        self.name = name
         target.delegate = self
         publish(.connecting(name: name))
         // Läuft in CoreBluetooth ohne Zeitlimit, bis das Brett erreichbar ist.
@@ -190,17 +195,20 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
     private func becomeReady(_ target: CBPeripheral) {
         guard !isReady, writeCharacteristic != nil, notifying.isSuperset(of: [fenNotify, operationNotify]) else { return }
         isReady = true
+        // Manchen Namen kennt iOS erst nach dem Verbinden genau.
+        name = BoardModel.supportedName(among: [target.name, name]) ?? name
         UserDefaults.standard.set(target.identifier.uuidString, forKey: Self.lastPeripheralKey)
-        publish(.connected(name: target.name ?? ChessnutCodec.namePrefix))
-        commands = [ChessnutCodec.realtimeCommand, ChessnutCodec.batteryCommand, ChessnutCodec.storedGamesCommand]
-        pendingLEDs = ChessnutCodec.ledCommand(desiredLEDs)
+        UserDefaults.standard.set(name, forKey: Self.lastNameKey)
+        publish(.connected(name: name))
+        commands = profile.openingCommands
+        pendingLEDs = profile.ledCommand(desiredLEDs)
         flush()
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + Self.batteryInterval, repeating: Self.batteryInterval)
         timer.setEventHandler { [weak self] in
             guard let self, self.isReady, !self.isFileOpen else { return }
-            self.commands.append(ChessnutCodec.batteryCommand)
+            self.commands.append(self.profile.batteryCommand)
             self.flush()
         }
         timer.resume()
@@ -247,7 +255,7 @@ final class ChessnutBluetoothBoard: NSObject, BoardConnection, @unchecked Sendab
         guard target === peripheral else { return }
         resetLink()
         guard wantsConnection, central?.state == .poweredOn else { return }
-        publish(.reconnecting(name: target.name ?? ChessnutCodec.namePrefix))
+        publish(.reconnecting(name: name))
         queue.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.wantsConnection, let current = self.peripheral, current.state == .disconnected else { return }
             self.central?.connect(current)
@@ -279,7 +287,7 @@ extension ChessnutBluetoothBoard: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover found: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let advertised = advertisementData[CBAdvertisementDataLocalNameKey] as? String
-        guard wantsConnection, let name = found.name ?? advertised, name.hasPrefix(ChessnutCodec.namePrefix) else { return }
+        guard wantsConnection, let name = BoardModel.supportedName(among: [found.name, advertised]) else { return }
         central.stopScan()
         fallbackScan?.cancel()
         if let peripheral, peripheral !== found { central.cancelPeripheralConnection(peripheral) }
@@ -354,7 +362,7 @@ extension ChessnutBluetoothBoard: CBPeripheralDelegate {
             if ChessnutCodec.opensFile(bytes) { isFileOpen = true }
             if ChessnutCodec.closesFile(bytes) { isFileOpen = false }
             storage.receive(bytes, on: .response)
-            if let battery = ChessnutCodec.parseBattery(bytes) {
+            if let battery = profile.parseBattery(bytes) {
                 continuation.yield(.battery(percent: battery.percent, isCharging: battery.isCharging))
             }
             if let count = ChessnutCodec.parseStoredGames(bytes) { continuation.yield(.storedGames(count)) }

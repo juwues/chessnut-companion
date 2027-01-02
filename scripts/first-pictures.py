@@ -29,6 +29,7 @@ SCREENS = {
     "GuidedReviewView": "besprechung",
     "SettingsView": "einstellungen|brett$|gegner|coach",
     "ProfileView": "profil",
+    "Board(Check|Search)View": "brett-beta|brett-pruefen",
     "BoardStyleView": "brettdesign",
     "ShareGameView|Film.*|TableScene": "teilen",
     "GalleryView": "komponenten",

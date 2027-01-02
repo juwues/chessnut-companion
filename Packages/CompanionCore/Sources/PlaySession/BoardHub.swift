@@ -28,6 +28,10 @@ public final class BoardHub {
         default: nil
         }
     }
+    /// `nil` auch bei einem Brett, das die App nicht beim Namen kennt.
+    public var model: BoardModel? { boardName.flatMap(BoardModel.init(name:)) }
+    /// Das Brett ist noch nicht am echten geprüft, und gerade stört es niemanden, wenn es dafür leuchtet und klingt.
+    public var offersCheck: Bool { state.isConnected && attached == nil && model?.isBeta == true }
     /// Die Verbindung ist abgebrochen und kommt von selbst wieder, sobald das Brett erreichbar ist.
     public var isReconnecting: Bool { boardName != nil && !state.isConnected }
     public private(set) var battery: (percent: Int, isCharging: Bool)?
@@ -219,6 +223,19 @@ public final class BoardHub {
             }
             self?.endSelfTest()
         }
+    }
+
+    /// Für `BoardCheck`. Mit `nil` ist die Prüfung vorbei.
+    func showInCheck(_ squares: Set<Square>?) {
+        guard let squares else { return endSelfTest() }
+        guard state.isConnected, attached == nil else { return }
+        isTesting = true
+        showInSelfTest(squares)
+    }
+
+    func soundInCheck() {
+        guard state.isConnected, attached == nil else { return }
+        play(.opponentMove)
     }
 
     private func showInSelfTest(_ squares: Set<Square>) {
