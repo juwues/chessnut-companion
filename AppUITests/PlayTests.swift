@@ -59,9 +59,9 @@ final class PlayTests: UITestCase {
         button(app, "Zug zeigen").tap()
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-3"].waitForExistence(timeout: 10))
         sleep(1)
-        assertBoardAndCoachAreVisible(app, last: "Schließen")
+        assertBoardAndCoachAreVisible(app, last: app.descendants(matching: .any)["coach-nachricht-3"])
         shoot("04-tipp")
-        button(app, "Schließen").tap()
+        button(app, "Hinweis schließen").tap()
         button(app, "Zurücknehmen").tap()
         waitForPiece(app, "e2", "weißer Bauer")
         tapSquare(app, "d2")
@@ -177,7 +177,7 @@ final class PlayTests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("22c-live-coach-nachgeholt")
-        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
+        XCTAssertLessThanOrEqual(button(app, "Zug zurücknehmen").frame.maxY, button(app, "Tipp").frame.minY)
         button(app, "Zug zurücknehmen").tap()
         waitForStatus(app, "Dein Zug", timeout: 5)
         waitForPiece(app, "d1", "weiße Dame")
@@ -212,7 +212,7 @@ final class PlayTests: UITestCase {
         let corner = app.descendants(matching: .any)["feld-a8"]
         XCTAssertGreaterThanOrEqual(corner.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1)
         let size = corner.frame.width
-        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
+        XCTAssertLessThanOrEqual(button(app, "Zug zurücknehmen").frame.maxY, button(app, "Tipp").frame.minY)
         // Zurücknehmen bietet jetzt der Coach an, nicht noch einmal die Leiste.
         XCTAssertTrue(app.buttons["Zug zurücknehmen"].exists)
         XCTAssertTrue(app.buttons["Zurücknehmen"].waitForNonExistence(timeout: 2))
@@ -308,7 +308,7 @@ final class PlayTests: UITestCase {
             shoot("26-\(name)-tipp-einwand-antwort")
             // Auf dem kleinsten iPhone passt neben dem Brett nur noch die Antwort. Bei sehr großer Schrift reicht der Platz auch dafür nicht.
             XCTAssertFalse(app.descendants(matching: .any)["coach-nachricht-1"].exists)
-            if name == "dunkel" { assertBoardAndCoachAreVisible(app, last: "Schließen") }
+            if name == "dunkel" { assertBoardAndCoachAreVisible(app, last: answer) }
             app.terminate()
         }
     }
@@ -334,7 +334,7 @@ final class PlayTests: UITestCase {
             }
             sleep(1)
             shoot("25-\(name)-werkzeuge-1")
-            assertBoardAndCoachAreVisible(app, last: "Weiter")
+            assertBoardAndCoachAreVisible(app, last: button(app, "Zug zurücknehmen"))
             let newest = app.descendants(matching: .any)["coach-nachricht-3"], place = hint.frame
             newest.swipeUp(velocity: .slow)
             sleep(1)
@@ -344,10 +344,10 @@ final class PlayTests: UITestCase {
         }
     }
 
-    /// Das ganze Brett steht unter der Kopfleiste, und bis zum letzten Knopf des Coachs verdeckt nichts etwas.
-    private func assertBoardAndCoachAreVisible(_ app: XCUIApplication, last: String, line: UInt = #line) {
+    /// Das ganze Brett steht unter der Kopfleiste, und bis zum Ende dessen, was der Coach sagt oder anbietet, verdeckt nichts etwas.
+    private func assertBoardAndCoachAreVisible(_ app: XCUIApplication, last: XCUIElement, line: UInt = #line) {
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any)["feld-a8"].frame.minY, app.navigationBars.firstMatch.frame.maxY - 1, line: line)
-        XCTAssertLessThanOrEqual(button(app, last).frame.maxY, button(app, "Tipp").frame.minY, line: line)
+        XCTAssertLessThanOrEqual(last.frame.maxY, button(app, "Tipp").frame.minY, line: line)
     }
 
     /// Der Regler nennt Stufen, die Elo-Zahl lässt sich genau eingeben, und unmögliche Werte werden erklärt.

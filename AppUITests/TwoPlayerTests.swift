@@ -28,7 +28,7 @@ final class TwoPlayerTests: UITestCase {
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         sleep(1)
         shoot("51-zu-zweit-tipp")
-        button(app, "Schließen").tap()
+        button(app, "Hinweis schließen").tap()
 
         button(app, "Mehr").tap()
         XCTAssertTrue(button(app, "An Computer übergeben").waitForExistence(timeout: 5))

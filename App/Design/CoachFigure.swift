@@ -161,9 +161,9 @@ struct CoachBubble<Content: View>: View {
     var isLively = false
     /// Solange nur `TypingIndicator` darin steht, bleibt die Blase klein.
     var isTyping = false
+    /// Räumt die Blase weg, immer an derselben Stelle, egal was gerade darin steht. Nur bei `.compact`.
+    var dismiss: DismissButton?
     @ViewBuilder var content: Content
-    /// Gibt es nichts zu antworten, räumt man die Nachricht hiermit weg. Nur bei `.compact`.
-    var onClose: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -173,7 +173,7 @@ struct CoachBubble<Content: View>: View {
                 HStack(alignment: .top, spacing: 12) {
                     CoachFigure(mood: mood, former: former)
                     bubble(.leading(22)) {
-                        if let onClose { closable(onClose) } else { words }
+                        if let dismiss { closable(dismiss) } else { words }
                     }
                 }
             case .large:
@@ -196,14 +196,14 @@ struct CoachBubble<Content: View>: View {
         content
     }
 
-    private func closable(_ close: @escaping () -> Void) -> some View {
+    private func closable(_ dismiss: DismissButton) -> some View {
         // Bei sehr großer Schrift steht das Kreuz darunter, sonst bliebe je Zeile ein Wort.
         let isLarge = typeSize.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
         return layout {
             VStack(alignment: .leading, spacing: 8) { words }.frame(maxWidth: .infinity, alignment: .leading)
             // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der ersten Zeile steht.
-            DismissButton(action: close).padding(.vertical, isLarge ? 0 : -11)
+            dismiss.padding(.vertical, isLarge ? 0 : -11)
         }
     }
 
