@@ -28,7 +28,7 @@ struct BoardHeadline: View {
                 texts
                 if isWin {
                     Spacer(minLength: 0)
-                    CoachFigure(size: 64, mood: .pleased)
+                    CoachFigure(size: 64, mood: .pleased).transition(.rearranged)
                 }
             }
         }

@@ -110,6 +110,8 @@ private struct HomeBoard: View {
     /// Kommt erst kurz nach dem Verbinden.
     var live: Placement?
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         let placement = (try? game?.game().placement) ?? .start
         // Ohne den leeren Streifen unter dem Brett, damit nah darunter steht, was zu ihm gehört.
@@ -118,6 +120,7 @@ private struct HomeBoard: View {
             .overlay(alignment: .top) {
                 TableBoard(placement: live ?? placement, bottom: game?.playerSide ?? .white, lastMove: live == nil ? game?.moves.last : nil)
                     .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.homeBoard = $0 }
             }
             .containerRelativeFrame(.horizontal) { width, _ in min(width * TableBoard.share, 500) }
             .accessibilityElement(children: .ignore)
