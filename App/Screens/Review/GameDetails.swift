@@ -108,6 +108,7 @@ private struct GameMenu: ViewModifier {
                         .accessibilityLabel("Mehr")
                         .tint(Color.ink)
                 }
+                if let onClose { CloseToolbarItem(action: onClose) }
             }
             // Erst wenn die Seite weg ist, sonst stünde sie beim Hinausgleiten leer da.
             .onDisappear { if isDeleted { model.trash(record.id) } }
