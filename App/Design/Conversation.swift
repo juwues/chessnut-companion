@@ -51,13 +51,17 @@ struct JessRow: View {
                 JessMark(size: 44)
                 if isLarge { Spacer(minLength: 0); chevron }
             }
-            Text(text)
-                .font(.subheadline)
-                .multilineTextAlignment(.leading)
-                .lineLimit(isLarge ? nil : 3)
-                .minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: isLarge)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            ZStack(alignment: .leading) {
+                // Immer Platz für drei Zeilen, sonst rückte beim Blättern alles darunter mit der Länge des Satzes.
+                if !isLarge { Text(verbatim: " \n \n ").hidden() }
+                Text(text)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(isLarge ? nil : 3)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: isLarge)
+            }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if !isLarge { chevron }
         }
         .padding(8)
