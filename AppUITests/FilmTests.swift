@@ -15,7 +15,8 @@ final class FilmTests: UITestCase {
         // Einmal bis zum Ende, dann steht wieder das Schlussbild da.
         sleep(16)
         shoot("film-dunkel-zu-ende")
-        button(app, "Mehr").tap()
+        // Die Partie hinter dem Fenster hat ebenfalls ein „Mehr“, es ist verdeckt.
+        app.navigationBars["Partie teilen"].buttons["Mehr"].tap()
         XCTAssertTrue(button(app, "Als PGN teilen").waitForExistence(timeout: 5))
         sleep(1)
         shoot("film-dunkel-mehr")

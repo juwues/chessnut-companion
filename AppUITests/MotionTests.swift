@@ -223,9 +223,7 @@ final class MotionTests: UITestCase {
         sleep(5)
 
         let first = launch("-app-start", "-einfuehrung")
-        XCTAssertTrue(first.buttons["Intro überspringen"].waitForExistence(timeout: 20))
-        sleep(1)
-        first.buttons["Intro überspringen"].tap()
+        skipIntroduction(first)
         sleep(5)
         XCTAssertTrue(button(first, "Neue Partie").isHittable)
 
