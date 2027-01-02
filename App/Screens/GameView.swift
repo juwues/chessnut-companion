@@ -135,8 +135,8 @@ struct GameView: View {
                 notice = nil
                 guard liesOnTable else { return }
                 Task {
-                    // Erst gehen die Figuren zurück, dann richtet sich das Brett auf.
-                    try? await Task.sleep(for: .milliseconds(600))
+                    // Erst gehen die Figuren zurück, dann richtet sich das Brett auf. Wechseln die Farben, bleibt es dabei leer (`risesSoon`).
+                    try? await Task.sleep(for: TurningBoard.rise)
                     liesOnTable = false
                 }
             }
@@ -250,7 +250,7 @@ struct GameView: View {
                     if showsHeadline {
                         // Titel und Satz gehören zusammen, darunter beginnt etwas Neues.
                         headline.padding(.bottom, 16).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeadline = $0 }
-                            .modifier(Supporting(isShown: entrance == .all))
+                            .modifier(Supporting(isShown: entrance >= .rest))
                             .transition(.rearranged)
                     }
                     if showsPlayers {
@@ -268,12 +268,12 @@ struct GameView: View {
                                               legalMoves: legalMoves,
                                               // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
                                               onMove: session.isEnded ? nil : { move($0, $1) }, onRefused: explain),
-                             isOnTable: isOnTable, maxTableWidth: maxTableWidth, fallen: fallenKing)
+                             isOnTable: isOnTable, maxTableWidth: maxTableWidth, fallen: fallenKing, risesSoon: liesOnTable && !session.isEnded)
                     .frame(maxWidth: boardWidth ?? .infinity)
                     .modifier(BoardArrival(hasArrived: entrance >= .board, way: model.entrance.0.way, start: model.entrance.from, maxTableWidth: maxTableWidth))
                     .padding(.horizontal, 4)
                 if showsPlayers { playerRow(session.playerSide, isThinking: false).padding(.horizontal, 16).modifier(Supporting(isShown: hasStage)).transition(.rearranged) }
-                below.padding(.horizontal, 16).padding(.top, session.showsResult ? 8 : 4).modifier(Supporting(isShown: entrance == .all))
+                below.padding(.horizontal, 16).padding(.top, session.showsResult ? 8 : 4).modifier(Supporting(isShown: entrance >= .rest))
             }
             .padding(.vertical, 4)
             // Samt Abstand, sonst rollt die Überschrift ein Stück unter die Kopfleiste und wird unscharf.
@@ -289,7 +289,10 @@ struct GameView: View {
         } action: { _, value in scrolled = value }
         .screen()
         .notice($notice)
-        .safeAreaBar(edge: .bottom) { actions.modifier(Supporting(isShown: hasStage)) }
+        .safeAreaBar(edge: .bottom) {
+            // Für die Revanche so spät wie die Spielerzeilen, sonst schiene die Leiste durch das alte Ergebnis.
+            actions.modifier(Supporting(isShown: hasStage, delay: liesOnTable ? 0.32 : 0))
+        }
         .navigationBarTitleDisplayMode(.inline)
         // Nicht am Titel selbst: Nimmt iOS ihn aus der Leiste, erführe er dort nichts mehr.
         .onChange(of: showsTitle ? session.statusText : nil, initial: true) { old, new in
@@ -460,13 +463,15 @@ struct GameView: View {
     private var maxTableWidth: CGFloat { viewport == .zero ? .infinity : viewport.width * TableBoard.share }
 
     private var fallenKing: FallenKing? {
-        session.fallenKing.map { king in
-            FallenKing(square: king, spotlight: session.showsResult ? nil : [king, session.game.lastMove?.move.to ?? king])
+        session.doomedKing.map { king in
+            // Schon wenn sich das Brett hinlegt, treten die übrigen zurück. Erst im Fallen flackerte es gerade im wichtigsten Moment.
+            let isStaged = session.ending.map { $0 >= .table } ?? false && !session.showsResult
+            return FallenKing(square: king, isDown: session.fallenKing != nil, spotlight: isStaged ? [king, session.game.lastMove?.move.to ?? king] : nil)
         }
     }
 
     /// Was zum Spielen da ist, geht zum Sieg, sobald das Brett seinen Auftritt hat.
-    private var hasStage: Bool { entrance == .all && !(session.isWonHere && session.ending.map { $0 >= .table } ?? false) }
+    private var hasStage: Bool { entrance >= .rest && !(session.isWonHere && session.ending.map { $0 >= .table } ?? false) }
 
     private var shownPlacement: Placement { session.coachBoard?.placement ?? session.game.placement }
     /// Der Zug, der zur gezeigten Stellung geführt hat.
@@ -745,7 +750,7 @@ struct GameView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { nextStepsHeight = $0 }
-            if GameFilm.isWorthShowing(session.record) { FilmTile(record: session.record) { isSharing = true } }
+            if GameFilm.isWorthShowing(session.record) { FilmTile(record: session.record, delay: session.isWonHere ? .seconds(Confetti.duration + 0.5) : .seconds(0.5)) { isSharing = true } }
             if hasAfterword { VStack(alignment: .leading, spacing: 16) { afterword } }
         }
     }

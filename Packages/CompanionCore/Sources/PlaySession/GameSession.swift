@@ -57,6 +57,8 @@ public final class GameSession: Identifiable {
     public var showsResult: Bool { ending.map { $0 >= .result } ?? false }
     /// Der geschlagene König liegt auf dem Brett oder kippt gerade.
     public private(set) var fallenKing: Square?
+    /// Der geschlagene König, sobald feststeht, dass er kippen wird.
+    public private(set) var doomedKing: Square?
     /// Stellung, in der dem Computer gerade Remis angeboten ist.
     private var drawOffer: EnginePosition?
     /// Stellung, in der er es abgelehnt hat.
@@ -123,7 +125,6 @@ public final class GameSession: Identifiable {
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var missing: Task<Void, Never>?
     @ObservationIgnored private var finale: Task<Void, Never>?
-    @ObservationIgnored private var kingFalls = false
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
@@ -490,7 +491,7 @@ public final class GameSession: Identifiable {
         case .aborted: outcome = nil
         default:
             finale?.cancel()
-            (ending, fallenKing) = (nil, nil)
+            (ending, fallenKing, doomedKing) = (nil, nil, nil)
             return
         }
         guard ending == nil else { return }
@@ -505,7 +506,7 @@ public final class GameSession: Identifiable {
 
     private func show(_ marks: [Mark<GameEnding.Step>]) {
         finale?.cancel()
-        kingFalls = marks.contains { $0.step == .fall }
+        if marks.contains(where: { $0.step == .fall }) { doomedKing = game.checkedKing }
         guard let first = marks.first else { return }
         reach(first.step)
         guard marks.count > 1 else { return }
@@ -519,14 +520,14 @@ public final class GameSession: Identifiable {
     }
 
     private func reach(_ step: GameEnding.Step) {
-        if step == .fall { fallenKing = game.checkedKing }
+        if step == .fall { fallenKing = doomedKing }
         ending = step
     }
 
     /// Wer das Ende nicht abwarten mag, sieht gleich das Ergebnis.
     public func skipEnding() {
         guard let ending, ending < .result else { return }
-        if kingFalls { fallenKing = game.checkedKing }
+        fallenKing = doomedKing
         show(GameEnding.result(at: .zero))
     }
 

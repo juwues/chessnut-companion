@@ -108,7 +108,7 @@ struct BoardView: View {
         }
         .onChange(of: placement) { _, new in
             exchange?.cancel()
-            exchange = keepsPieces && !reduceMotion ? $tracker.exchangePawn(to: new) : nil
+            exchange = keepsPieces && !reduceMotion ? $tracker.exchangePawn(to: new, completion: onSettled) : nil
             if let selected, legalMoves(selected).isEmpty { self.selected = nil }
             guard exchange == nil else { return }
             // Ein Zug gleitet, eine ganz andere Stellung blendet über.
@@ -206,9 +206,10 @@ struct BoardView: View {
                 .modifier(Upright())
                 .modifier(OnlyOnFlatBoard())
                 .modifier(PiecePlace(center: finger.map { CGPoint(x: $0.x / cell, y: $0.y / cell) } ?? rect(token.square, 1).center))
+                .modifier(OffBoard(token, at: rect(token.square, 1).center, onTable: false))
                 // Über dem Grund: Verschwindende Figuren rutschen sonst darunter und sind sofort weg, statt auszublenden.
                 .zIndex(isDragged || token.exchange != nil ? 2 : 1)
-                .transition(token.exchange.map { AnyTransition.exchange($0, at: rect(token.square, 1).center, onTable: false) } ?? AnyTransition.opacity)
+                .transition(.opacity)
         }
         .accessibilityHidden(true)
     }

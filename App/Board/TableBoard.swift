@@ -105,7 +105,9 @@ struct LiftedPiece: Equatable {
 /// Ein geschlagener König, und was ihn gerade hervorhebt.
 struct FallenKing: Equatable {
     var square: Square
-    /// Diese Figuren bleiben deutlich, während er fällt, die übrigen treten zurück. `nil`, sobald er liegt.
+    /// Er kippt oder liegt schon.
+    var isDown: Bool
+    /// Diese Figuren bleiben deutlich, während er fällt, die übrigen treten zurück.
     var spotlight: Set<Square>?
 }
 
@@ -121,6 +123,7 @@ private struct TablePieces: View {
 
     @State private var tracker = PieceTracker(.empty)
     @State private var exchange: Task<Void, Never>?
+    @State private var isFallReady = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -132,11 +135,11 @@ private struct TablePieces: View {
                     let isBack = fallen?.spotlight.map { !$0.contains(token.square) } ?? false
                     figure(token)
                         .modifier(TablePlace(foot: finger.map { TableGeometry.place(of: $0) } ?? TableGeometry.place(of: token.square, bottom: bottom), isLifted: finger != nil))
+                        .modifier(OffBoard(token, at: TableGeometry.center(of: token.square, bottom: bottom), onTable: true))
                         .opacity(isBack ? 0.28 : 1)
                         .animation(.easeInOut(duration: 0.25), value: isBack)
                         // Erst geht die alte Figur, dann kommt die neue. Durchscheinend übereinander sähen sie nach einem Fehler aus.
-                        .transition(token.exchange.map { AnyTransition.exchange($0, at: TableGeometry.center(of: token.square, bottom: bottom), onTable: true) } ??
-                            AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.animation(.easeIn(duration: 0.12))))
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.animation(.easeIn(duration: 0.12))))
                 }
             }
             .modifier(TableScale(cell: proxy.size.width / TableBoard.extent.width))
@@ -144,6 +147,12 @@ private struct TablePieces: View {
         .aspectRatio(TableBoard.extent, contentMode: .fit)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .task(id: fallen?.square) {
+            isFallReady = false
+            // Wenn der letzte Zug steht und sich gerade nichts bewegt.
+            guard fallen != nil, (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            isFallReady = true
+        }
         .onAppear {
             // Sie stehen schon da, wenn das Brett kommt.
             var transaction = Transaction()
@@ -162,8 +171,8 @@ private struct TablePieces: View {
 
     @ViewBuilder private func figure(_ token: PieceTracker.Token) -> some View {
         if token.piece.kind == .king {
-            let isFallen = fallen?.square == token.square
-            TopplingKing(side: token.piece.side, goesRight: TableGeometry.fallsRight(token.square, bottom: bottom, placement: placement), progress: isFallen ? 1 : 0)
+            let isDoomed = fallen?.square == token.square, isFallen = isDoomed && fallen?.isDown == true
+            TopplingKing(side: token.piece.side, goesRight: TableGeometry.fallsRight(token.square, bottom: bottom, placement: placement), isReady: isDoomed && isFallReady || isFallen, progress: isFallen ? 1 : 0)
                 .animation(isFallen ? .linear(duration: TopplingKing.duration) : .page, value: isFallen)
         } else {
             Image("table-" + token.piece.imageName).resizable().interpolation(.high)
@@ -176,6 +185,8 @@ private struct TablePieces: View {
 private struct TopplingKing: View, Animatable {
     var side: Side
     var goesRight: Bool
+    /// Alle Bilder liegen bereit. Lüden sie erst im Fallen, stockte er.
+    var isReady: Bool
     /// Gleichmäßig animiert, die Kurve steckt in `angle`.
     var progress: Double
 
@@ -197,12 +208,11 @@ private struct TopplingKing: View, Animatable {
         let angle = angle, index = min(Self.count, max(0, Int((angle / Self.step).rounded())))
         let drawn = index == Self.count ? Self.end : Double(index) * Self.step, way = goesRight ? 1.0 : -1
         let name = "table-" + Piece(side, .king).imageName
-        // Alle liegen von Anfang an bereit. Lüde das nächste Bild erst im Fallen, stockte er.
         ZStack {
             Image(name).resizable().interpolation(.high)
                 .rotationEffect(.degrees(way * angle), anchor: UnitPoint(x: 0.5 + way * 0.1, y: 0.5 + TablePlace.footing / TablePlace.image))
                 .opacity(index == 0 ? 1 : Self.hidden)
-            if progress > 0 {
+            if isReady || progress > 0 {
                 ForEach(1...Self.count, id: \.self) { number in
                     Image("\(name)-\(goesRight ? "right" : "left")-\(number)").resizable().interpolation(.high)
                         .rotationEffect(.degrees(way * (angle - drawn)))
@@ -229,54 +239,48 @@ private struct TopplingKing: View, Animatable {
 
 extension Binding<PieceTracker> {
     /// Spielt eine Umwandlung als Tausch zweier Figuren. `nil`, wenn es keine ist. Wer vorher weiterzieht, bricht sie ab.
-    @MainActor func exchangePawn(to placement: Placement) -> Task<Void, Never>? {
+    @MainActor func exchangePawn(to placement: Placement, completion: @escaping () -> Void = {}) -> Task<Void, Never>? {
         var moved = wrappedValue
         guard moved.advancePawn(to: placement) else { return nil }
         withAnimation(.snappy(duration: 0.22)) { wrappedValue = moved }
-        return Task {
+        var still = Transaction()
+        still.disablesAnimations = true
+        return Task { [still] in
             guard (try? await Task.sleep(for: PieceExchange.start)) != nil else { return }
-            // Die Kurven stehen am Übergang.
-            withAnimation(.linear(duration: 0.01)) { wrappedValue.exchange(to: placement) }
+            withTransaction(still) { wrappedValue.exchange(to: placement) }
+            withAnimation(.easeIn(duration: PieceExchange.leaving.inSeconds)) { wrappedValue.move(.leaves) }
+            guard (try? await Task.sleep(for: PieceExchange.gap)) != nil else { return }
+            withAnimation(.easeOut(duration: PieceExchange.arriving.inSeconds)) { wrappedValue.move(.arrives) }
+            guard (try? await Task.sleep(for: PieceExchange.arriving)) != nil else { return }
+            withTransaction(still) { wrappedValue.endExchange() }
+            completion()
         }
     }
 }
 
-extension AnyTransition {
-    /// Der Bauer geht über den nahen Rand vom Brett, die neue Figur kommt von dort an seine Stelle, etwas versetzt, damit sie sich nicht begegnen.
-    /// `place`: das Feld, in Feldern ab der linken oberen Ecke der Zeichnung.
-    @MainActor static func exchange(_ part: PieceTracker.Exchange, at place: CGPoint, onTable: Bool) -> AnyTransition {
-        let out = place.y < 4 ? -1.6 : 1.6, side = place.x < 4 ? -1.0 : 1
-        switch part {
-        case .leaves:
-            let away = OffBoard(place: place, way: CGSize(width: 0.9 * side, height: out), onTable: onTable)
-            return .asymmetric(insertion: .identity, removal: .modifier(active: away.at(1), identity: away.at(0)).animation(.easeIn(duration: PieceExchange.leaving.inSeconds)))
-        case .arrives:
-            let away = OffBoard(place: place, way: CGSize(width: -0.5 * side, height: out), onTable: onTable)
-            return .asymmetric(insertion: .modifier(active: away.at(1), identity: away.at(0)).animation(.easeOut(duration: PieceExchange.arriving.inSeconds).delay(PieceExchange.gap.inSeconds)),
-                               removal: .opacity)
-        }
-    }
-}
-
-/// Wie weit eine Figur vom Brett weg ist. Erst jenseits des Rahmens wird sie durchsichtig, eine Hand nimmt sie ja nicht in Luft auf.
-private struct OffBoard: ViewModifier, Animatable {
+/// Bei einer Umwandlung geht der Bauer über den nahen Rand vom Brett, und die neue Figur kommt von dort an seine Stelle, etwas versetzt,
+/// damit sie sich nicht begegnen. Erst jenseits des Rahmens wird sie durchsichtig, eine Hand nimmt sie ja nicht in Luft auf.
+/// Kein Übergang: In einem solchen kam die Feldgröße aus der Umgebung nicht an, und die Figuren blendeten nur auf der Stelle.
+struct OffBoard: ViewModifier, Animatable {
+    /// Das Feld, in Feldern ab der linken oberen Ecke der Zeichnung.
     var place: CGPoint
-    var way: CGSize
+    var exchange: PieceTracker.Exchange?
     var onTable: Bool
-    var distance = 0.0
+    private var distance: Double
 
     @Environment(\.tableCell) private var tableCell
     @Environment(\.boardSide) private var boardSide
 
+    init(_ token: PieceTracker.Token, at place: CGPoint, onTable: Bool) {
+        self.place = place
+        self.onTable = onTable
+        exchange = token.exchange
+        distance = token.isAway ? 1 : 0
+    }
+
     nonisolated var animatableData: Double {
         get { distance }
         set { distance = newValue }
-    }
-
-    func at(_ distance: Double) -> OffBoard {
-        var copy = self
-        copy.distance = distance
-        return copy
     }
 
     func body(content: Content) -> some View {
@@ -284,7 +288,8 @@ private struct OffBoard: ViewModifier, Animatable {
     }
 
     private var offset: CGSize {
-        let x = way.width * distance, y = way.height * distance
+        guard let exchange, distance > 0 else { return .zero }
+        let x = (place.x < 4 ? -1.0 : 1) * (exchange == .leaves ? 0.9 : -0.5) * distance, y = (place.y < 4 ? -1.6 : 1.6) * distance
         guard onTable else { return CGSize(width: x * boardSide / 8, height: y * boardSide / 8) }
         let from = TableGeometry.place(of: place), to = TableGeometry.place(of: CGPoint(x: place.x + x, y: place.y + y))
         // Auf dem Tisch hebt man sie dabei an.
@@ -371,6 +376,11 @@ struct TurningBoard: View {
     /// Mehr Platz ist seitlich nicht.
     var maxTableWidth = CGFloat.infinity
     var fallen: FallenKing?
+    /// Gleich richtet es sich für eine neue Partie auf. Wechselt dabei die Seite, kommen die Figuren erst auf dem flachen Brett wieder.
+    var risesSoon = false
+
+    /// So lange danach, von der neuen Partie an gerechnet.
+    static let rise = Duration.milliseconds(450)
 
     /// Schräg wirkt das Brett kleiner, deshalb ist es breiter. Die Höhe des flachen reicht dafür trotzdem.
     static func tableWidth(beside side: CGFloat, max limit: CGFloat) -> CGFloat { min(side * 1.14, limit) }
@@ -424,6 +434,17 @@ struct TurningBoard: View {
         .onChange(of: board.bottom, initial: true) { old, new in
             guard isOnTable, seat != nil, old != new else { return seat = new }
             // Auf dem Tisch lassen sich Bilder nicht drehen. Von beiden Seiten sieht das Brett gleich aus, also gehen nur Figuren und Koordinaten und kommen andersherum wieder.
+            guard !risesSoon else {
+                withAnimation(.easeIn(duration: 0.12)) { isClearing = true }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    seat = new
+                    // Dann ist vom Brett in 3D schon nichts mehr zu sehen, und die flachen Figuren sind noch nicht da.
+                    try? await Task.sleep(for: Self.rise + .milliseconds(100))
+                    isClearing = false
+                }
+                return
+            }
             withAnimation(.easeIn(duration: 0.12)) { isClearing = true } completion: {
                 seat = new
                 withAnimation(.easeOut(duration: 0.2)) { isClearing = false }

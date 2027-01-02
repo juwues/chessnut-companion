@@ -60,8 +60,10 @@ struct BoardArrival: ViewModifier {
 /// Teil des Bildschirms, der mit dem Brett nichts zu tun hat. In den besonderen Momenten gehört ihm allein die Bühne.
 struct Supporting: ViewModifier {
     var isShown: Bool
+    /// Wartet, bis geht, was vorher dort war.
+    var delay = 0.0
 
     func body(content: Content) -> some View {
-        content.opacity(isShown ? 1 : 0).animation(isShown ? .easeOut(duration: 0.25) : .easeIn(duration: 0.12), value: isShown)
+        content.opacity(isShown ? 1 : 0).animation(isShown ? .easeOut(duration: 0.25).delay(delay) : .easeIn(duration: 0.12), value: isShown)
     }
 }

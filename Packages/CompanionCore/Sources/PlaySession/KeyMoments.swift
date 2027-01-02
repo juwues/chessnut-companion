@@ -87,6 +87,9 @@ public struct GameEntrance: Equatable, Sendable {
         case board
         /// Es richtet sich zum Ziehen auf.
         case turn
+        /// Was zum Spielen dazugehört, erscheint.
+        case rest
+        /// Auch die Kopfleiste. iOS baut sie neu auf, das soll nicht in die Drehung fallen.
         case all
 
         public static func < (a: Step, b: Step) -> Bool { a.rawValue < b.rawValue }
@@ -110,13 +113,15 @@ public struct GameEntrance: Equatable, Sendable {
         let board: Duration, stands: Duration
         switch way {
         case .appears: (board, stands) = (.milliseconds(240), .milliseconds(1000))
-        case .stays: (board, stands) = (.milliseconds(200), .milliseconds(800))
+        // Erst wenn die alte Seite weg ist, sonst wäre beim Gleiten ein zweites, verblassendes Brett zu sehen.
+        case .stays: (board, stands) = (.milliseconds(280), .milliseconds(880))
         case .still: (board, stands) = (.milliseconds(240), .milliseconds(460))
         }
         let isTurning = way != .still && !staysOnTable
         // Der Rest kommt, während die Figuren auf dem flachen Brett erscheinen.
+        let rest = isTurning ? stands + .milliseconds(560) : stands
         marks = [Mark(step: .waiting, time: .zero), Mark(step: .board, time: board)] + (isTurning ? [Mark(step: .turn, time: stands)] : [])
-            + [Mark(step: .all, time: isTurning ? stands + .milliseconds(560) : stands)]
+            + [Mark(step: .rest, time: rest), Mark(step: .all, time: rest + .milliseconds(140))]
     }
 
     public var length: Duration { marks.last?.time ?? .zero }

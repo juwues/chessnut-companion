@@ -4,6 +4,8 @@ import SwiftUI
 /// Bietet nach der Partie an, sie zu teilen, mit dem Schlussbild als Vorgeschmack.
 struct FilmTile: View {
     var record: GameRecord
+    /// So lange wartet das Standbild. Es entsteht in 3D und brächte sonst ins Stocken, was sich gerade bewegt.
+    var delay = Duration.zero
     var action: () -> Void
 
     @State private var still: CGImage?
@@ -31,6 +33,7 @@ struct FilmTile: View {
         }
         .buttonStyle(PressStyle())
         .task(id: record.id) {
+            guard (try? await Task.sleep(for: delay)) != nil else { return }
             guard let film = GameFilm(record: record, showsStats: false, showsRemoteName: false), let exporter = try? await FilmExporter(film: film) else { return }
             let image = try? await exporter.still(at: film.reel.duration)
             withAnimation(.fade) { still = image }

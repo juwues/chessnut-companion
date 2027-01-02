@@ -115,11 +115,11 @@ private struct QuickOpponent: MoveProvider {
 
     @Test func firstTheBoardThenTheRest() {
         let entrance = GameEntrance(.appears, staysOnTable: false)
-        #expect(entrance.marks.map(\.step) == [.waiting, .board, .turn, .all])
+        #expect(entrance.marks.map(\.step) == [.waiting, .board, .turn, .rest, .all])
         #expect(entrance.marks.map(\.time) == entrance.marks.map(\.time).sorted())
         #expect(entrance.length < .seconds(2))
-        #expect(GameEntrance(.appears, staysOnTable: true).marks.map(\.step) == [.waiting, .board, .all], "Am Brett bleibt es in 3D")
-        #expect(GameEntrance(.still, staysOnTable: false).marks.map(\.step) == [.waiting, .board, .all])
+        #expect(GameEntrance(.appears, staysOnTable: true).marks.map(\.step) == [.waiting, .board, .rest, .all], "Am Brett bleibt es in 3D")
+        #expect(GameEntrance(.still, staysOnTable: false).marks.map(\.step) == [.waiting, .board, .rest, .all])
         #expect(GameEntrance(.stays, staysOnTable: false).length < entrance.length, "Wer weiterspielt, kennt das Brett schon")
     }
 
@@ -158,9 +158,15 @@ private struct QuickOpponent: MoveProvider {
         #expect(moved.id == pawn.id && moved.piece.kind == .pawn && moved.exchange == .leaves)
         #expect(tracker.tokens.count == 3, "Der geschlagene Turm ist weg")
         tracker.exchange(to: game.placement)
-        let queen = try #require(tracker.tokens.first { $0.square == Square("d8") })
-        #expect(queen.id != pawn.id && queen.piece == Piece(.white, .queen) && queen.exchange == .arrives)
-        #expect(tracker.tokens.count == 3)
+        let queen = try #require(tracker.tokens.first { $0.exchange == .arrives })
+        #expect(queen.id != pawn.id && queen.piece == Piece(.white, .queen) && queen.square == Square("d8") && queen.isAway, "Sie liegt neben dem Brett bereit")
+        #expect(tracker.tokens.first { $0.id == pawn.id }?.isAway == false)
+        tracker.move(.leaves)
+        #expect(tracker.tokens.filter(\.isAway).count == 2)
+        tracker.move(.arrives)
+        #expect(tracker.tokens.filter(\.isAway).map(\.id) == [pawn.id])
+        tracker.endExchange()
+        #expect(tracker.tokens.count == 3 && tracker.tokens.allSatisfy { $0.exchange == nil && !$0.isAway })
     }
 
     @Test func otherMovesAreNoExchange() throws {
@@ -186,7 +192,12 @@ private struct QuickOpponent: MoveProvider {
         var back = tracker
         back.update(to: start.placement)
         #expect(back.tokens.first { $0.square == Square("e7") }?.exchange == nil)
+        var late = tracker
+        late.exchange(to: game.placement)
+        late.move(.leaves)
         try game.play(ChessMove(uci: "h8h7")!)
+        late.update(to: game.placement)
+        #expect(late.tokens.count == 3 && late.tokens.allSatisfy { !$0.isAway && $0.exchange == nil }, "Mitten im Tausch steht die neue Figur gleich da")
         tracker.update(to: game.placement)
         #expect(tracker.tokens.first { $0.square == Square("e8") }.map { $0.piece.kind == .queen && $0.exchange == nil } == true)
     }

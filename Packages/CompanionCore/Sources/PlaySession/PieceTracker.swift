@@ -7,6 +7,8 @@ public struct PieceTracker: Equatable, Sendable {
         public var piece: Piece
         public var square: Square
         public var exchange: Exchange?
+        /// Neben dem Brett, nicht zu sehen.
+        public var isAway = false
     }
 
     /// Bei einer Umwandlung geht der Bauer vom Brett, und eine andere Figur kommt an seine Stelle.
@@ -41,16 +43,33 @@ public struct PieceTracker: Equatable, Sendable {
         return true
     }
 
-    /// Zweiter Teil: Die neue Figur ist ein eigener Gegenstand, nicht der verwandelte Bauer.
+    /// Zweiter Teil: Die neue Figur liegt neben dem Brett bereit. Sie ist ein eigener Gegenstand, nicht der verwandelte Bauer.
     public mutating func exchange(to placement: Placement) {
         guard let pawn = tokens.first(where: { $0.exchange == .leaves }) else { return }
         tokens.removeAll { $0.id == pawn.id }
         update(to: placement)
-        if let index = tokens.firstIndex(where: { $0.square == pawn.square }) { tokens[index].exchange = .arrives }
+        guard let index = tokens.firstIndex(where: { $0.square == pawn.square }) else { return }
+        tokens[index].exchange = .arrives
+        tokens[index].isAway = true
+        tokens.append(pawn)
+        tokens.sort { $0.id < $1.id }
+    }
+
+    /// Dritter Teil, erst für den Bauern, dann für die neue Figur: Sie gehen und kommen.
+    public mutating func move(_ part: Exchange) {
+        for index in tokens.indices where tokens[index].exchange == part { tokens[index].isAway = part == .leaves }
+    }
+
+    /// Zum Schluss ist nur noch die neue Figur da, eine wie jede andere.
+    public mutating func endExchange() {
+        // Steht die neue Figur noch nicht bereit, geht auch der Bauer nicht: Er gleitet zurück, oder aus ihm wird die neue.
+        if tokens.contains(where: { $0.exchange == .arrives }) { tokens.removeAll { $0.exchange == .leaves } }
+        for index in tokens.indices { (tokens[index].exchange, tokens[index].isAway) = (nil, false) }
     }
 
     /// `keepsPieces`: Dieselben Figuren gehen auch bei einer ganz anderen Stellung auf ihre neuen Plätze, etwa für die Revanche.
     public mutating func update(to placement: Placement, keepsPieces: Bool = false) {
+        endExchange()
         let isJump = isJump(to: placement)
         var kept: [Token] = [], loose: [Token] = []
         for token in tokens {
@@ -65,7 +84,6 @@ public struct PieceTracker: Equatable, Sendable {
                 var token = loose.remove(at: match)
                 token.piece = piece
                 token.square = square
-                token.exchange = nil
                 kept.append(token)
             } else {
                 kept.append(Token(id: nextID, piece: piece, square: square))
