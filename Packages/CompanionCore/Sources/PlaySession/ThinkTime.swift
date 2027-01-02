@@ -1,4 +1,5 @@
 import ChessDomain
+import EngineKit
 
 /// Wie lange sich der Gegner mindestens Zeit lässt. Vom Nutzer wählbar.
 public enum OpponentPace: String, Codable, Sendable, CaseIterable {
