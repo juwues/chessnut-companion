@@ -315,14 +315,15 @@ struct GameView: View {
                 ZStack {
                     // Hält den Platz des längsten Titels. Sonst spränge der alte beim Wechsel zur Seite, bevor er ausgeblendet ist. Nach dem Ende steht rechts ein Knopf mehr.
                     if !session.showsResult { Text(verbatim: "Gegner wartet auf dich").font(.headline).hidden() }
-                    Text(title).font(.headline).accessibilityIdentifier("status").id(titleSwaps).transition(.swap)
+                    // Bis die Partie steht, ohne Text: In der Kopfleiste läsen ihn die Bedienungshilfen trotz `accessibilityHidden` schon vor.
+                    Text(entrance == .all ? title : "").font(.headline).accessibilityIdentifier("status").id(titleSwaps).transition(.swap)
                 }
                     // Neben „Beenden“ bleibt auf dem kleinsten iPhone für den längsten Titel gerade nicht genug.
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     // Nur die Deckkraft, sonst blendete der alte Text noch aus, während das Feld schon wieder erscheint.
                     .animation(.fade) { $0.opacity(showsTitle && entrance == .all ? 1 : 0) }
-                    .accessibilityHidden(!showsTitle || entrance != .all)
+                    .accessibilityHidden(!showsTitle)
             }
             if entrance == .all {
                 // Kommt erst mit dem Ergebnis.
