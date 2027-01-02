@@ -8,6 +8,7 @@ struct CoachPanel: View {
     let session: GameSession
     /// Vorsatz, an den der Coach vor dem ersten Zug erinnert.
     var reminder: Resolution?
+    var closeReminder: () -> Void = {}
     /// Ältere Nachrichten sind ausgeblendet, wenn sonst das Brett aus dem Bild rutschte.
     var page = TalkPage()
 
@@ -26,14 +27,17 @@ struct CoachPanel: View {
                 // Mit jedem Schritt wechseln die Knöpfe Zahl und Platz. Als neue Reihe schiebt sich keiner über den anderen.
                 if talk.isOpen { answers(talk).padding(.top, 8).id(Choice(next: talk.next, questions: talk.questions, locked: talk.lockedQuestion)).transition(.rearranged) }
             } else if let remark = session.remark {
-                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) { closable(remark) }
+                CoachBubble(mood: remark.isPraise && remark.messages.count == 1 ? .pleased : .calm, title: reader(remark.side)) {
+                    paragraphs(remark.messages, name: "bemerkung")
+                } onClose: { session.closeRemark() }
                     .geometryGroup()
                     .accessibilityAction(.escape) { session.closeRemark() }
                     .transition(.rearranged)
             } else if session.hintFailed {
                 Text("Jess kann die Stellung gerade nicht prüfen.").foregroundStyle(Color.inkMuted).transition(.rearranged)
             } else if let reminder {
-                CoachBubble(title: "Dein Vorsatz") { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) }
+                CoachBubble(title: "Dein Vorsatz") { Text(reminder.advice).fixedSize(horizontal: false, vertical: true) } onClose: { closeReminder() }
+                    .accessibilityAction(.escape) { closeReminder() }
                     .transition(.rearranged)
             }
         }
@@ -95,14 +99,8 @@ struct CoachPanel: View {
             .accessibilityLabel(session.isTalkMissed ? Self.missed : talk.teaser ?? "")
             .accessibilityHint(session.isTalkMissed ? "Zeigt ihn mit der Stellung vor dem Gegnerzug" : "Zeigt den ganzen Hinweis")
             .accessibilityIdentifier("coach-meldung")
-            Button { session.closeTalk() } label: {
-                Image(systemName: "xmark").frame(width: 32, height: 32).background {
-                    if let pause = session.opponentPause ?? session.missedTalkTime { CountdownRing(range: pause) }
-                }
-            }
-            .buttonStyle(.quiet)
-            .accessibilityLabel("Hinweis schließen")
-            .accessibilityHint(session.opponentPause == nil ? "" : "Dein Gegner zieht dann sofort")
+            DismissButton(countdown: session.opponentPause ?? session.missedTalkTime) { session.closeTalk() }
+                .accessibilityHint(session.opponentPause == nil ? "" : "Dein Gegner zieht dann sofort")
         }
     }
 
@@ -110,21 +108,6 @@ struct CoachPanel: View {
 
     private func teaser(_ text: String) -> some View {
         Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Hier gibt es nichts zu antworten, nur zu schließen. Dann gehört der Platz wieder dem Brett.
-    private func closable(_ remark: CoachRemark) -> some View {
-        // Bei sehr großer Schrift steht das Kreuz darunter, wie bei der Meldung.
-        let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
-        return layout {
-            paragraphs(remark.messages, name: "bemerkung").frame(maxWidth: .infinity, alignment: .leading)
-            Button { session.closeRemark() } label: { Image(systemName: "xmark") }
-                .buttonStyle(.quiet)
-                .accessibilityLabel("Hinweis schließen")
-                // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der ersten Zeile steht.
-                .padding(.vertical, isLarge ? 0 : -11)
-        }
     }
 
     private func conversation(_ talk: CoachTalk) -> some View {

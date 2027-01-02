@@ -509,6 +509,14 @@ final class PlayTests: UITestCase {
         tapSquare(app, isWhite ? "a3" : "a6")
         waitForPiece(app, isWhite ? "a3" : "a6", isWhite ? "weißer Bauer" : "schwarzer Bauer")
         XCTAssertTrue(app.staticTexts["Dein Vorsatz"].waitForNonExistence(timeout: 5))
+
+        // Wer ihn kennt, räumt ihn gleich weg.
+        let again = launch("-verlauf", "-zeige", "partie", "-hell")
+        XCTAssertTrue(again.staticTexts["Dein Vorsatz"].waitForExistence(timeout: 20))
+        button(again, "Hinweis schließen").tap()
+        XCTAssertTrue(again.staticTexts["Dein Vorsatz"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        shoot("133b-hell-erinnerung-geschlossen")
     }
 
     /// Hell und mit sehr großer Schrift.

@@ -162,6 +162,9 @@ struct CoachBubble<Content: View>: View {
     /// Solange nur `TypingIndicator` darin steht, bleibt die Blase klein.
     var isTyping = false
     @ViewBuilder var content: Content
+    /// Gibt es nichts zu antworten, räumt man die Nachricht hiermit weg. Nur bei `.compact`.
+    var onClose: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -170,8 +173,7 @@ struct CoachBubble<Content: View>: View {
                 HStack(alignment: .top, spacing: 12) {
                     CoachFigure(mood: mood, former: former)
                     bubble(.leading(22)) {
-                        if let title { heading(title).font(.headline) }
-                        content
+                        if let onClose { closable(onClose) } else { words }
                     }
                 }
             case .large:
@@ -187,6 +189,22 @@ struct CoachBubble<Content: View>: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Jess")
+    }
+
+    @ViewBuilder private var words: some View {
+        if let title { heading(title).font(.headline) }
+        content
+    }
+
+    private func closable(_ close: @escaping () -> Void) -> some View {
+        // Bei sehr großer Schrift steht das Kreuz darunter, sonst bliebe je Zeile ein Wort.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+        return layout {
+            VStack(alignment: .leading, spacing: 8) { words }.frame(maxWidth: .infinity, alignment: .leading)
+            // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der ersten Zeile steht.
+            DismissButton(action: close).padding(.vertical, isLarge ? 0 : -11)
+        }
     }
 
     private func heading(_ text: String) -> some View {
