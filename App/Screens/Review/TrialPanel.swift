@@ -157,6 +157,8 @@ private struct MoveTimeline: View {
     @State private var isByHand = false
     /// Wohin die Linie zuletzt gerollt ist, egal wodurch.
     @State private var stop = 0
+    /// Wo sie stand, als der Finger sie anfasste.
+    @State private var start = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let margin: CGFloat = 16
@@ -176,13 +178,16 @@ private struct MoveTimeline: View {
             .padding(.leading, Self.margin)
         }
         .scrollPosition($position)
-        .scrollTargetBehavior(Notches(step: step))
+        .scrollTargetBehavior(Notches(step: step, start: start, stop: stop))
         .scrollIndicators(.hidden)
         // Was links hinausrollt, verschwindet weich. Nur die Linie läuft durch: Davor war ja schon etwas.
         .overlay(alignment: .leading) {
             LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: Self.margin).padding(.top, 24).allowsHitTesting(false)
         }
-        .onScrollPhaseChange { _, phase in isByHand = phase == .interacting || phase == .decelerating }
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting { start = stop }
+            isByHand = phase == .interacting || phase == .decelerating
+        }
         .onScrollGeometryChange(for: Int.self) { [step] in Int(($0.contentOffset.x / step).rounded()) } action: { _, index in
             guard isByHand, index != stop, trial.moves.indices.contains(index) else { return }
             stop = index
@@ -211,6 +216,8 @@ private struct MoveTimeline: View {
             .padding(.trailing, 8)
             .frame(width: step, alignment: .leading)
             .contentShape(Rectangle())
+            // Beim Antippen wechselt der Punkt seine Form. Mit dem Loslassen überblendet, fehlte er kurz auf der Linie.
+            .transaction { $0.animation = nil }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("\(wording.text), \(who)")
@@ -232,11 +239,16 @@ private struct MoveTimeline: View {
         }
     }
 
-    /// Rastet bei jedem Zug ein.
+    /// Rastet bei jedem Zug ein. Der Finger zieht die Linie beliebig weit, der Schwung danach bringt höchstens einen Zug: Mehr käme das Brett nicht hinterher.
     private struct Notches: ScrollTargetBehavior {
         var step: CGFloat
+        var start: Int
+        var stop: Int
 
-        func updateTarget(_ target: inout ScrollTarget, context: TargetContext) { target.rect.origin.x = (target.rect.origin.x / step).rounded() * step }
+        func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+            let wanted = (target.rect.origin.x / step).rounded(), reach = start == stop ? 1 : 0
+            target.rect.origin.x = min(max(wanted, CGFloat(min(start, stop) - reach)), CGFloat(max(start, stop) + reach)) * step
+        }
     }
 }
 

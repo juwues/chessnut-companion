@@ -36,7 +36,7 @@ struct AnalysisView: View {
     @State private var topic: ReviewQuestion?
     @State private var hasStarted = false
     /// Was unter dem Brett steht, vom Status bis zu den Kacheln, mit drei Zeilen von Jess. Wächst mit der Schrift.
-    @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 348
+    @ScaledMetric(relativeTo: .subheadline) private var below: CGFloat = 352
 
     init(session: ReviewSession) {
         self.session = session
@@ -400,7 +400,7 @@ struct AnalysisView: View {
         case .coach:
             UnderBoard(title: session.ply == 0 ? "Die ganze Partie" : MoveWording(session.game.moves[session.ply - 1]).text,
                        subtitle: session.shownMove.map { "\(session.record.name(of: $0.side)): \(title(of: $0))" }, pull: pull, close: { open(nil) }) {
-                MoveTalk(session: session, explorer: explorer, ply: session.ply, topic: $topic).id(session.ply).fades(at: .top)
+                MoveTalk(session: session, explorer: explorer, ply: session.ply, isOffGame: explorer.isOffGame, topic: $topic).id(session.ply).fades(at: .top)
             }
         case .trial:
             Lasting(value: explorer.trial) { trial in

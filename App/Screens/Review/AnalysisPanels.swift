@@ -213,6 +213,8 @@ struct MoveTalk: View {
     var session: ReviewSession
     var explorer: MoveExplorer
     var ply: Int
+    /// Ob gerade der bessere Zug auf dem Brett steht. Ein Wert, damit der Knopf beim Schließen nicht noch seinen Text wechselt.
+    var isOffGame: Bool
     /// Wovon Jess zuletzt gesprochen hat, für das Brett darüber.
     @Binding var topic: ReviewQuestion?
     /// Beim Öffnen festgehalten, damit die Fassung des Modells nicht beim Lesen den Text austauscht.
@@ -242,7 +244,7 @@ struct MoveTalk: View {
                         if question == .better { showBetter() } else { explorer.returnToGame() }
                     } ownAnswer: { _ in
                         CoachBubble { CoachParagraphs(advice ?? "") }
-                        MoveSwitch(onward: explorer.isOffGame ? nil : "Besseren Zug zeigen") {
+                        MoveSwitch(onward: isOffGame ? nil : "Besseren Zug zeigen") {
                             if explorer.isOffGame { explorer.returnToGame() } else { showBetter() }
                         }
                     }
