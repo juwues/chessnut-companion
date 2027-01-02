@@ -20,7 +20,7 @@ enum CoachMood: String, CaseIterable, Sendable {
 /// Jess regt sich nur, wenn es etwas sagt: Die Stimmung wechselt mit einem Blinzeln, der Kopf findet dabei in seine neue Haltung. Beim
 /// Überlegen wandert der Blick. Nur auf der eigenen Seite in den Einstellungen ist Jess von sich aus lebendig (`isLively`).
 struct CoachFigure: View {
-    /// Durchmesser des Kreises. Die Ohren ragen darüber hinaus.
+    /// Durchmesser des Kreises. Die Figur bleibt ganz darin.
     var size: CGFloat = 44
     var mood: CoachMood = .calm
     /// Mit dieser Miene erscheint Jess. Beim Seitenwechsel ist es die der alten Seite, damit beim Überblenden alles gleich bleibt.

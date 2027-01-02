@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 TARGET = pathlib.Path(__file__).parent.parent / "App/Jess"
-WIDTH, HEIGHT = 288, 346  # Der Kreis ist so breit wie das Bild, darüber ist Platz für die Ohren. Steht auch in `CoachFilm`.
+SIZE = 288  # Der Kreis füllt das quadratische Bild. Steht auch in `CoachFilm`.
 FRAMES = {"calm": 14, "thinking": 14, "pleased": 14, "concerned": 14, "surprised": 14, "glance": 9}  # 30 Bilder je Sekunde
 COLUMNS = 14  # So viele Bilder stehen in einer Zeile. Breiter als 8192 Punkte liest nicht jedes iPhone. Steht auch in `CoachFilm`.
 STEP = 0.01  # Feinheit des Netzes, der Kopf ist rund eine Einheit groß
@@ -157,7 +157,7 @@ def snort(t):
 
 # Was hereinfliegt, kommt durch den rechten Rand des Kreises, dort schneidet ihn die App ab. So steht nie etwas über dem Text daneben.
 BITE = -18  # So tief neigt sich der Kopf zum Bauern.
-OUTSIDE = (0, 1.05, 0.1)  # Weg vom Platz bis hinter den Rand, dazu ein Bogen nach oben
+OUTSIDE = (0, 1.28, 0.1)  # Weg vom Platz bis hinter den Rand, dazu ein Bogen nach oben
 
 
 def flight(share, reach=1.0, drop=0.0):
@@ -440,8 +440,9 @@ def eyebrow(u, v, pose):
 # Aufbau in Blender
 
 class Studio:
-    # Kamera fast von der Seite, wie man einen Springer erkennt: Jess blickt nach rechts, zur Sprechblase.
-    TURN, TILT, CENTER, FRAME, DISTANCE = 60, 5, (0, -0.04, -0.03), 1.96, 7
+    # Kamera fast von der Seite, wie man einen Springer erkennt: Der Coach blickt nach rechts, zur Sprechblase.
+    # So weit weg, dass auch gespitzte Ohren Luft zum Rand des Kreises haben. Unten schneidet der Kreis den Hals ab.
+    TURN, TILT, CENTER, FRAME, DISTANCE = 60, 5, (0, -0.04, -0.03), 2.355, 7
 
     def __init__(self):
         import bpy
@@ -517,7 +518,7 @@ class Studio:
             self.place(light, self.direction(self.TURN + turn, tilt), 4)
         render = self.scene.render
         render.engine, render.film_transparent, render.filter_size = "CYCLES", True, 1.2
-        render.resolution_x, render.resolution_y = WIDTH, HEIGHT
+        render.resolution_x = render.resolution_y = SIZE
         render.image_settings.color_mode = "RGBA"
         self.scene.view_settings.view_transform = "Standard"
         # Festes Rauschen, sonst flimmert der Film.
@@ -713,26 +714,17 @@ def lattice(low, high, step):
 # Bilder
 
 def disc(scale=4):
-    result = Image.new("L", (WIDTH * scale, HEIGHT * scale), 0)
-    ImageDraw.Draw(result).ellipse((0, (HEIGHT - WIDTH) * scale, WIDTH * scale - 1, HEIGHT * scale - 1), fill=255)
-    return result.resize((WIDTH, HEIGHT), Image.LANCZOS)
-
-
-def inside(figure):
-    """Was rechts hereinfliegt, erscheint erst im Kreis. Darüber und links davon bleibt alles frei, dort sind Ohren und Pony."""
-    mask = Image.new("L", figure.size, 255)
-    corner = round(WIDTH * 0.72), round(HEIGHT * 0.36)
-    mask.paste(disc().crop((*corner, WIDTH, HEIGHT)), corner)
-    figure.putalpha(ImageChops.multiply(figure.getchannel("A"), mask))
-    return figure
+    result = Image.new("L", (SIZE * scale, SIZE * scale), 0)
+    ImageDraw.Draw(result).ellipse((0, 0, SIZE * scale - 1, SIZE * scale - 1), fill=255)
+    return result.resize((SIZE, SIZE), Image.LANCZOS)
 
 
 def shaded(figure):
     """Legt den weichen Schatten der Figur auf den Kreis. Den Kreis selbst zeichnet die App, damit sein Rand in jeder Größe scharf ist."""
     alpha = figure.getchannel("A")
     shadow = Image.new("L", figure.size, 0)
-    shadow.paste(alpha, (-round(WIDTH * 0.03), round(WIDTH * 0.035)))
-    shadow = np.asarray(shadow.filter(ImageFilter.GaussianBlur(WIDTH * 0.035)), float) * np.asarray(disc(), float) / 255 * 0.34
+    shadow.paste(alpha, (-round(SIZE * 0.03), round(SIZE * 0.035)))
+    shadow = np.asarray(shadow.filter(ImageFilter.GaussianBlur(SIZE * 0.035)), float) * np.asarray(disc(), float) / 255 * 0.34
     under = Image.new("RGBA", figure.size, (0x5A, 0x38, 0x18, 0))
     under.putalpha(Image.fromarray(shadow.round().astype(np.uint8)))
     return Image.alpha_composite(under, figure)
@@ -754,7 +746,7 @@ def render(moments, samples=96):
         paths = [pathlib.Path(folder) / f"{i}.png" for i in range(len(moments))]
         for done, _ in enumerate(pool.imap_unordered(work, zip(moments, paths)), 1):
             print(f"Bild {done} von {len(moments)}", file=sys.stderr, flush=True)
-        return [shaded(inside(Image.open(path)) if props else Image.open(path)) for (_, props), path in zip(moments, paths)]
+        return [shaded(Image.open(path)) for path in paths]
 
 
 def side_by_side(pictures, columns=COLUMNS):
@@ -771,10 +763,8 @@ def sheet(film, path):
     for picture in render([moment(film, frame) for frame in range(0, FRAMES[film], 2)], samples=12):
         ground = Image.new("RGBA", picture.size, (0xF6, 0xF4, 0xEF, 255))
         ground.paste((0xDC, 0xDA, 0xD3, 255), mask=disc())
-        window = disc()
-        window.paste(255, (0, 0, WIDTH, HEIGHT - WIDTH // 2))
-        picture.putalpha(ImageChops.multiply(picture.getchannel("A"), window))
-        pictures.append(Image.alpha_composite(ground, picture).resize((WIDTH // 2, HEIGHT // 2)))
+        picture.putalpha(ImageChops.multiply(picture.getchannel("A"), disc()))
+        pictures.append(Image.alpha_composite(ground, picture).resize((SIZE // 2, SIZE // 2)))
     side_by_side(pictures, 10).convert("RGB").save(path)
 
 

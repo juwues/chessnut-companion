@@ -292,9 +292,7 @@ struct CoachSettingsView: View {
                 .transition(.swap)
         }
         .animation(.page, value: isLive)
-        // Die Ohren ragen über den Kreis hinaus, mit geneigtem Kopf bis zu 17 Punkt. Was über die Zeile reicht, schneidet die Liste ab.
-        .padding(.top, 24)
-        .padding(.bottom, 8)
+        .padding(.vertical, 8)
     }
 
     @ViewBuilder private var field: some View {
