@@ -86,7 +86,7 @@ struct CompactButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         ButtonLabel(content: configuration.label)
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, isRound ? 6 : 18)
+            .padding(.horizontal, isRound ? 5 : 18)
             .padding(.vertical, 6)
             .frame(minWidth: isRound ? 36 : 44, minHeight: 36)
             // Verschwindet das Wort, schließt sich der Rand darüber.
