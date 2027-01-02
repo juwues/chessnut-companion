@@ -38,6 +38,8 @@ struct GameView: View {
     @State private var clockLeft: Side?
     @State private var scrolled = Scrolled.none
     @State private var notice: Notice?
+    /// In dieser Partie hat der Nutzer die Erinnerung an den Vorsatz weggeräumt.
+    @State private var closedReminder: UUID?
     /// Das Brett hat sich nach dem Öffnen der Partie aufgerichtet. Bleibt so, auch für die Revanche und nach der großen Uhr.
     @State private var hasEntered = false
 
@@ -621,7 +623,7 @@ struct GameView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remoteHeight = $0 }
                     .transition(.rearranged)
                 }
-                CoachPanel(session: session, reminder: reminder, page: talkPage)
+                CoachPanel(session: session, reminder: reminder, closeReminder: { closedReminder = session.id }, page: talkPage)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { coachHeight = $0 }
                     .id("coach")
                     .transition(.rearranged)
@@ -636,7 +638,7 @@ struct GameView: View {
 
     /// Wer schon gezogen hat, ist in der Partie und braucht keine Erinnerung mehr.
     private var reminder: Resolution? {
-        guard !session.isTwoPlayer, !session.record.startsFromPosition,
+        guard closedReminder != session.id, !session.isTwoPlayer, !session.record.startsFromPosition,
               session.nearby.flatMap({ NearbyPanel.helpNote(for: $0, in: session) }) == nil, !session.game.moves.contains(where: { $0.side == session.playerSide }) else { return nil }
         return model.progress.resolution()
     }

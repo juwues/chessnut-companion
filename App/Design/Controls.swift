@@ -120,6 +120,35 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+/// Räumt etwas weg, das im Bildschirm steht: eine Blase von Jess (`CoachBubble.dismiss`) oder die Karte mit den Neuerungen. Grau, denn grün ist nur, was weiterführt.
+struct DismissButton: View {
+    var label = "Hinweis schließen"
+    /// Läuft sie ab, schließt sich die Nachricht von selbst.
+    var countdown: Range<ContinuousClock.Instant>?
+    /// Was danach geschieht, für VoiceOver.
+    var hint = ""
+    var action: () -> Void
+
+    @ScaledMetric(relativeTo: .subheadline) private var scaledSide: CGFloat = 28
+
+    var body: some View {
+        let side = min(scaledSide, 36)
+        Button(action: action) {
+            Image(systemName: "xmark").font(.system(size: side * 0.43, weight: .bold)).foregroundStyle(Color.inkMuted)
+                .frame(width: side, height: side)
+                .background(Color.ink.opacity(0.09), in: .circle)
+                .background { if let countdown { CountdownRing(range: countdown).padding(-4) } }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(label)
+        .accessibilityHint(hint)
+        // So schließt der Kreis mit dem Rand des Textes ab, nicht die größere Fläche zum Tippen.
+        .padding(.trailing, (side - 44) / 2)
+    }
+}
+
 /// Schließt ein Fenster oder eine Seite ohne „Zurück“: das runde X von iOS, immer oben links.
 struct CloseButton: View {
     var action: () -> Void
