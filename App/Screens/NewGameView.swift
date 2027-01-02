@@ -182,9 +182,9 @@ struct PlayTogetherView: View {
             NewGameQuestion(text: "Wo spielt ihr?") {
                 VStack(spacing: 12) {
                     // Dieselben Zeichen wie in der Einführung.
-                    WayRow("An diesem Gerät", "Ihr zieht abwechselnd, auf dem Bildschirm oder am Schachbrett.", .twoPlayer) { FieldMark(Image(systemName: "iphone")) }
+                    WayRow("An diesem Gerät", "Ihr teilt euch den Bildschirm oder das Schachbrett.", .twoPlayer) { FieldMark(Image(systemName: "iphone")) }
                     WayRow("Jeder am eigenen Gerät", "Ihr seid im selben Raum und verbindet euch per QR-Code.", .twoDevices) { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
-                    WayRow("Online", "Gegen Freunde oder Unbekannte, über Lichess.", .online) { FieldMark(Image(systemName: GameKind.online.symbol)) }
+                    WayRow("Online", "Gegen Freunde oder Unbekannte, mit kostenlosem Konto bei Lichess.", .online) { FieldMark(Image(systemName: GameKind.online.symbol)) }
                 }
             }
             .padding(16)
@@ -216,7 +216,9 @@ private struct WayRow<Mark: View>: View {
                 if !typeSize.isAccessibilitySize { mark }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
+                    // Wie in `RowLabel`: Lange Wörter trennt iOS erst bei sehr großer Schrift.
                     Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                        .typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: !typeSize.isAccessibilitySize)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
