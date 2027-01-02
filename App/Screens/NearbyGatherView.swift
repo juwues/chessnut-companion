@@ -76,6 +76,7 @@ private struct NearbyGatherView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .screen()
+            .offersConnectionHelp(after: session.nearby?.problem == nil ? .usualPairing : nil)
             .navigationTitle("Jeder am eigenen Gerät")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }

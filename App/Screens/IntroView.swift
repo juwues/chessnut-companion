@@ -87,7 +87,7 @@ struct IntroView: View {
             // Dieselben drei Wege und Zeichen wie in `PlayTogetherView`.
             FeatureRow("An einem Gerät", "Ihr teilt euch den Bildschirm oder das Schachbrett.", symbol: "iphone")
             FeatureRow("Jeder am eigenen Gerät", "Im selben Raum, verbunden per QR-Code.") { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
-            FeatureRow("Online über Lichess", "Spiel gegen Freunde oder neue Gegner, sichere und besprich deine Partien.", note: "Kostenlos", symbol: GameKind.online.symbol)
+            FeatureRow("Online über Lichess", "Finde neue Gegner, sichere und besprich deine Partien.", note: "Kostenlos", symbol: GameKind.online.symbol)
         case .setup: EmptyView()
         }
     }

@@ -205,8 +205,8 @@ struct CoachPanel: View {
 
 /// Wer jede Meldung ungelesen wegklickt, wird ein einziges Mal gefragt, ob sie stören (`NudgeHabit`).
 private struct SilenceOffer: View {
-    static let question = "Störe ich dich beim Spielen?"
-    static let text = "Dann melde ich mich nicht mehr von selbst. In den Einstellungen kannst du das jederzeit wieder einschalten."
+    static let question = "Störe ich beim Spielen?"
+    static let text = "Ich kann auch warten, bis du mich fragst. In den Einstellungen kannst du den Live-Coach jederzeit wieder einschalten."
 
     var accept: () -> Void
     var decline: () -> Void

@@ -23,9 +23,13 @@ final class AppModel {
     let progress: PlayerProgress
     let package: ExtraPackage
     var path: [Route] = [] {
-        willSet { if !path.isEmpty, newValue.count == path.count, newValue != path { PageSlide.run() } }
+        willSet { if !path.isEmpty, newValue.last != .game, newValue.count == path.count, newValue != path { PageSlide.run() } }
     }
     private(set) var session: GameSession?
+    /// Wie die offene Partie auf den Bildschirm kam, und wo das Brett dabei auf der Startseite lag.
+    @ObservationIgnored private(set) var entrance = (GameEntrance(.appears, staysOnTable: false), from: CGRect?.none)
+    /// Wo das Brett der Startseite gerade liegt.
+    @ObservationIgnored var homeBoard: CGRect?
     /// Gesetzt, solange jemand angemeldet ist, der bei Lichess spielen darf.
     private(set) var lobby: OnlineLobby?
     var isShowingIntro: Bool { didSet { if !isShowingIntro { settings.hasSeenIntro = true } } }
@@ -271,7 +275,8 @@ final class AppModel {
         open(record, over: nearby)
     }
 
-    func resume(_ record: GameRecord) { open(record) }
+    /// Von der Startseite aus bleibt es dasselbe Brett, denn dort liegt schon diese Partie.
+    func resume(_ record: GameRecord) { open(record, keepsBoard: path.isEmpty && (homeBoard?.maxY ?? 0) > 200) }
 
     /// `opponent`: angepasste Stärke, sonst bleibt es beim Gegner von eben.
     func rematch(of record: GameRecord, against opponent: OpponentConfig? = nil) {
@@ -282,7 +287,7 @@ final class AppModel {
                   helpLimit: record.helpLimit)
     }
 
-    private func open(_ record: GameRecord, over nearby: NearbyPlay? = nil) {
+    private func open(_ record: GameRecord, over nearby: NearbyPlay? = nil, keepsBoard: Bool = false) {
         var remote: (any RemotePlay)?
         if let game = record.online {
             guard lichess.canPlay, let client = lichess.client else {
@@ -313,13 +318,37 @@ final class AppModel {
         }) else { return }
         // Abgebrochen, ohne dass beide gezogen haben. Der Bildschirm der Partie bleibt offen.
         new.onAbort = { [gameLibrary] in gameLibrary.delete(record.id) }
+        new.endingPlace = { [weak self] in self?.endingPlace ?? .unseen }
+        // Für die Revanche bleibt der Bildschirm stehen.
+        let isNewPage = path.last != .game
+        if isNewPage {
+            let way: GameEntrance.Way = isCalm ? .still : keepsBoard ? .stays : .appears
+            entrance = (GameEntrance(way, staysOnTable: isAtBoard && settings.showsBoardIn3D), from: homeBoard)
+        }
         // Vor dem Zeigen, sonst stünde kurz „Dein Zug“ da, auch wenn der Gegner beginnt.
-        new.start()
-        session = new
+        new.start(after: isNewPage ? entrance.0.length : .zero)
         // Wer aus der Liste oder einer Auswertung einsteigt, kommt auch dorthin zurück.
-        path = path.filter { $0 == .games || $0.reviewedGame != nil } + [.game]
+        let newPath = path.filter { $0 == .games || $0.reviewedGame != nil } + [.game]
+        if isNewPage {
+            PageCurtain.open {
+                session = new
+                path = newPath
+            }
+        } else {
+            session = new
+            path = newPath
+        }
         companion.follow(new)
         onGameStart?()
+    }
+
+    /// Wer wenig Bewegung wünscht oder sich den Bildschirm vorlesen lässt, hat von einem Auftritt nichts.
+    private var isCalm: Bool { UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning }
+
+    private var endingPlace: GameEnding.Place {
+        guard isInForeground else { return .unseen }
+        if isAtBoard { return .board(in3D: settings.showsBoardIn3D && !isCalm) }
+        return isCalm ? .still : .screen
     }
 
     func leaveGame() {
