@@ -116,6 +116,8 @@ final class AppSettings: Observable {
     @Setting("app.appearance") var appearance = Appearance.dark
     /// Meldet sich nach schwachen Zügen von selbst.
     @Setting("coach.live") var liveCoach = true
+    /// Ob die Meldungen ihn eher stören, siehe `asksAboutLiveCoach(after:)`.
+    @Setting("coach.habit") private var nudgeHabit = NudgeHabit()
     /// Zu zweit getrennt und anfangs aus: Dort liest der andere mit.
     @Setting("coach.two") var coachForTwo = CoachAudience.nobody
     /// Partien, in denen man Jess ohne das Zusatzpaket beliebig viel fragen kann.
@@ -148,6 +150,9 @@ final class AppSettings: Observable {
         opponentChoice.engine = engine
         opponentPace = engine.usualPace
     }
+
+    /// Ob der Coach jetzt fragen soll, ob die Meldungen stören. Wer den Schalter schon einmal benutzt hat, kennt ihn und wird nie gefragt.
+    func asksAboutLiveCoach(after reaction: NudgeHabit.Reaction) -> Bool { !isStored("coach.live") && nudgeHabit.note(reaction) }
 
     /// Was das Brett während der Partie zeigt und wann es tönt.
     var boardOptions: BoardOptions {

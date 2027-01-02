@@ -19,7 +19,7 @@ from grund import film, ground, light
 
 HERE = pathlib.Path(__file__).resolve().parent
 TARGET = HERE.parent.parent / "App/Assets.xcassets/Intro"
-CARDS = {"titel": "title", "brett": "board", "brett-an": "board-lit", "gegner": "opponents", "zuzweit": "together", "online": "lichess"}
+CARDS = {"titel": "title", "brett": "board", "brett-an": "board-lit", "gegner": "opponents", "zuzweit": "together"}
 register_heif_opener()
 
 

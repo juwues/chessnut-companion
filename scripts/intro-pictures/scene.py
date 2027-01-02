@@ -308,10 +308,10 @@ catcher(); world(0.34)
 exec((HERE / "karten.py").read_text())
 scene.render.filepath = str(target)
 bpy.ops.render.render(write_still=True)
-# Reine Schatten etwas aufhellen: An der Bildkante stießen sie sonst als schwarze Fläche an die Karte. Bei „online“ liegt der Schatten hinter dem Pfeil.
+# Reine Schatten etwas aufhellen: An der Bildkante stießen sie sonst als schwarze Fläche an die Karte.
 import numpy as np
 from PIL import Image
 im = np.array(Image.open(target)).astype(float)
 shade = np.clip((10 - im[..., :3].max(-1)) / 10, 0, 1) * (im[..., 3] < 250)
-im[..., 3] *= 1 - (0.5 if card == "online" else 0.25) * shade
+im[..., 3] *= 1 - 0.25 * shade
 Image.fromarray(im.round().astype("uint8")).save(target)

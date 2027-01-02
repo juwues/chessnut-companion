@@ -38,6 +38,8 @@ final class GameCoach {
     private(set) var isReacting = false
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     private(set) var hintFailed = false
+    /// Fragt, ob die Meldungen stören, siehe `NudgeHabit`.
+    private(set) var offersSilence = false
     /// Der Zug, den der Coach gerade empfiehlt.
     @ObservationIgnored var onAdvice: ((ChessMove?) -> Void)?
     /// Zu dieser Stellung hat er gerade etwas gesagt, auf Wunsch oder von selbst.
@@ -297,7 +299,10 @@ final class GameCoach {
         talk = nil
         remark = nil
         hintFailed = false
+        offersSilence = false
     }
+
+    func offerSilence(_ isOffered: Bool) { offersSilence = isOffered }
 
     // MARK: - Nach dem Gespräch
 

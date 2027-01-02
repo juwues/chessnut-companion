@@ -12,7 +12,7 @@ from PIL import Image
 
 SCREENS = pathlib.Path(__file__).resolve().parent / "screens"
 SIZE = (1124, 2436)
-NAMES = {"start": "start", "partie": "spiel", "anna": "anna", "ben": "ben", "online": "online", "details": "details"}
+NAMES = {"start": "start", "partie": "spiel", "anna": "anna", "ben": "ben"}
 
 status = Image.open(SCREENS / "status.png").convert("RGB")
 for source, target in NAMES.items():

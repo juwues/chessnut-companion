@@ -3,13 +3,12 @@ import EngineKit
 import PlaySession
 import SwiftUI
 
-/// Erst was die App kann, dann das Wichtigste zum Einrichten. Von dort geht es direkt in die erste Partie. Gezeigt in `pictureWindow`.
+/// Erst was die App kann, dann das Wichtigste zum Einrichten. Gezeigt in `pictureWindow`.
 struct IntroView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = Self.firstPage
-    @State private var startsGame = false
 
     private static var firstPage: IntroPage {
         #if DEBUG
@@ -19,24 +18,22 @@ struct IntroView: View {
         #endif
     }
 
-    /// Leiste unten ohne „Fertig“, das nur auf der letzten Seite dazukommt, und mit ihm.
     @State private var footerHeight: CGFloat = 104
-    @State private var fullFooterHeight: CGFloat = 104
     /// „Fertig“ erscheint, wo eben noch „Weiter“ war. Wer schnell durchtippt, soll damit nicht aus Versehen schließen.
     @State private var acceptsDone = false
 
     /// Platz, den der schwebende Knopf oben rechts samt Abstand braucht.
-    static func closeButtonHeight(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 76 : 56 }
+    private static func skipButtonHeight(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 76 : 56 }
 
     var body: some View {
         GeometryReader { proxy in
             TabView(selection: $page) {
                 ForEach(IntroPage.allCases, id: \.self) { item in
                     Group {
-                        if item == .setup { SetupPage(bottomInset: max(0, fullFooterHeight - footerHeight), close: close) } else {
+                        if item == .setup { SetupPage() } else {
                             PicturePage(title: item == .title ? nil : item.title, text: item.text, pictureHeight: pictureHeight(item, in: proxy.size), lightRises: item == .title,
-                                        fixedStrip: typeSize.isAccessibilitySize ? Self.closeButtonHeight(typeSize) : nil) {
-                                IntroPicture(page: item, isActive: page == item).padding(.top, typeSize.isAccessibilitySize ? Self.closeButtonHeight(typeSize) - 12 : 0)
+                                        fixedStrip: typeSize.isAccessibilitySize ? Self.skipButtonHeight(typeSize) : nil) {
+                                IntroPicture(page: item, isActive: page == item).padding(.top, typeSize.isAccessibilitySize ? Self.skipButtonHeight(typeSize) - 12 : 0)
                             } content: { content(of: item) }
                                 .frame(maxHeight: .infinity, alignment: .top)
                         }
@@ -46,20 +43,26 @@ struct IntroView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
         }
-        .overlay(alignment: .topTrailing) { closeButton.padding(.horizontal, 16).padding(.top, 8) }
-        // Auf der letzten Seite wächst die Leiste über die Seiten statt sie zu stauchen, sonst schrumpften beim Blättern die Bilder.
+        .overlay(alignment: .topTrailing) {
+            // Geht mit klarem Schnitt: Ausgeblendet läge er durchscheinend über dem Titel, der gerade hereinfährt.
+            ZStack { if page.next != nil { skipButton.padding(.horizontal, 16).padding(.top, 8).transition(.identity) } }
+                .transaction { $0.animation = nil }
+        }
         .padding(.bottom, footerHeight)
         .overlay(alignment: .bottom) { footer }
         .sensoryFeedback(.selection, trigger: page)
-        // Erst wenn das Fenster ganz fort ist: Der Start der Partie hält kurz an, und bis dahin stünde sein Rest über der Startseite.
-        .onDisappear { if startsGame { model.startUsualGame() } }
         .onChange(of: page) { _, page in if page == .coach { model.settings.knowsJess = true } }
+        .task(id: page) {
+            acceptsDone = false
+            guard page.next == nil, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            acceptsDone = true
+        }
     }
 
     /// Erst bekommt der Text, was er braucht, das Bild den Rest. Größer als nötig wird es kaum, sonst stünde über der Szene nur leerer Grund.
     /// Alle Karten nach dem Titel sind gleich hoch, damit das Bild beim Wischen nicht springt.
     private func pictureHeight(_ page: IntroPage, in size: CGSize) -> CGFloat {
-        guard !typeSize.isAccessibilitySize else { return Self.closeButtonHeight(typeSize) + 170 }
+        guard !typeSize.isAccessibilitySize else { return Self.skipButtonHeight(typeSize) + 170 }
         return min(max(size.height - (page == .title ? 215 : 358), size.height * 0.36), IntroPicture.height(of: page, width: size.width) + 40)
     }
 
@@ -75,18 +78,14 @@ struct IntroView: View {
             FeatureRow("Sie spielen so wie du", "Auf Wunsch auch menschlich, mit Fehlern und Zeit zum Nachdenken.", symbol: "person.fill")
             FeatureRow("Die Spielstärke wächst mit dir", "Wird es zu leicht, schlägt dein Coach dir eine höhere vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
-            FeatureRow("Hilft dir im Spiel", "Meldet sich auf Wunsch, um deine Züge zu verbessern.", note: "Optional", symbol: "text.bubble")
+            FeatureRow("Hilft dir im Spiel", "Meldet sich, wenn ein Zug schwach war.", note: "Abschaltbar", symbol: "text.bubble")
             FeatureRow("Bespricht deine Partien mit dir", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
             FeatureRow("Funktioniert offline", "Läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
         case .together:
-            FeatureRow("Am echten Brett", "Ohne App gespielt? Hol die Partie später von deinem Brett.") { FieldMark(Image(.physicalBoard), size: 27) }
-            FeatureRow("Gemeinsam in der App", "Ihr teilt euch ein Gerät und zieht abwechselnd.", symbol: "iphone")
+            // Dieselben drei Wege und Zeichen wie in `PlayTogetherView`.
+            FeatureRow("An einem Gerät", "Ihr teilt euch den Bildschirm oder das Schachbrett.", symbol: "iphone")
             FeatureRow("Jeder am eigenen Gerät", "Im selben Raum, verbunden per QR-Code.") { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
-        case .lichess:
-            FeatureRow("Online am echten Brett", "Tritt über Lichess gegen Freunde oder neue Gegner an.", symbol: "globe")
-            FeatureRow("Gespielte Partien besprechen", "Hol dir Tipps zu Partien, die du außerhalb der App gespielt hast.", symbol: "magnifyingglass")
-            FeatureRow("Automatisch gesichert", "Was du in der App spielst, landet auch in deinem Lichess-Konto.", note: "Optional", symbol: "arrow.triangle.2.circlepath")
-            signIn
+            FeatureRow("Online über Lichess", "Finde neue Gegner, sichere und besprich deine Partien.", note: "Kostenlos", symbol: GameKind.online.symbol)
         case .setup: EmptyView()
         }
     }
@@ -108,30 +107,12 @@ struct IntroView: View {
         }
     }
 
-    /// Freiwillig, geht auch später im Profil.
-    private var signIn: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let name = model.lichess.name {
-                Text("Angemeldet als \(name)").font(.subheadline)
-            } else {
-                Button(model.lichess.isSigningIn ? "Anmeldung läuft" : "Bei Lichess anmelden") { model.signInToLichess() }
-                    .buttonStyle(.compact)
-                    .waiting(model.lichess.isSigningIn)
-                if let problem = model.lichess.problem { Text(problem.text).font(.subheadline) }
-            }
-        }
-        // Unter den Texten der Zeilen darüber.
-        .padding(.leading, typeSize.isAccessibilitySize ? 0 : 56)
-        .padding(.top, -4)
+    /// Überspringt, was die App kann, nicht das Einrichten: Sonst begänne jeder ungefragt gegen einen Gegner für „Ab und zu“.
+    private var skipButton: some View {
+        Button("Intro überspringen") { show(.setup) }.buttonStyle(CompactButtonStyle(isOnPicture: true))
     }
 
-    /// Schließt nur. Auf der letzten Seite gibt es nichts mehr zu überspringen.
-    private var closeButton: some View {
-        Button(action: close) { SwitchingLabel(page.next != nil ? "Intro überspringen" : "Fertig") }
-            .buttonStyle(CompactButtonStyle(isOnPicture: page.next != nil))
-            // Die Breite springt mit dem Text, sonst stünde er kurz schief im Knopf.
-            .animation(nil, value: page)
-    }
+    private func show(_ page: IntroPage) { withAnimation(reduceMotion ? nil : .page) { self.page = page } }
 
     private func close() {
         // Wer beim ersten Mal die vorgewählte Stärke so stehen lässt, meint sie auch.
@@ -141,48 +122,24 @@ struct IntroView: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 16) {
-                PageDots(page: $page)
-                Button {
-                    if let next = page.next { withAnimation(reduceMotion ? nil : .page) { page = next } } else {
-                        startsGame = true
-                        // Gleich kommt die Partie, dahinter soll nichts mehr erscheinen.
-                        model.arrival.finish()
-                        close()
-                    }
-                } label: {
-                    SwitchingLabel(page.next != nil ? "Weiter" : "Jetzt spielen")
-                }
+        VStack(spacing: 16) {
+            PageDots(page: $page)
+            Button { if let next = page.next { show(next) } else { close() } } label: { SwitchingLabel(page.next != nil ? "Weiter" : "Fertig") }
                 .buttonStyle(.primary)
-            }
-            .padding(.vertical, 12)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
-            .zIndex(1)
-            // Wer nicht sofort spielen will, muss den Ausgang nicht oben suchen. Bei sehr großer Schrift steht er am Ende der Seite, sonst bliebe kaum Platz für sie.
-            if page.next == nil, !typeSize.isAccessibilitySize {
-                Button("Fertig", action: close).buttonStyle(.secondary).padding(.top, -4).padding(.bottom, 12)
-                    .allowsHitTesting(acceptsDone)
-                    .transition(.opacity)
-                    .task {
-                        do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
-                        acceptsDone = true
-                    }
-                    .onDisappear { acceptsDone = false }
-            }
+                .allowsHitTesting(page.next != nil || acceptsDone)
         }
+        .padding(.vertical, 12)
         .frame(maxWidth: 560)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullFooterHeight = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
         // Deckend: Das Fenster schwebt schon selbst, seine Seiten enden über den Knöpfen.
         .background { FooterGround() }
-        .animation(reduceMotion ? nil : .page, value: page.next == nil)
     }
 }
 
 enum IntroPage: Int, CaseIterable {
-    case title, board, opponents, coach, together, lichess, setup
+    case title, board, opponents, coach, together, setup
 
     var next: IntroPage? { IntroPage(rawValue: rawValue + 1) }
 
@@ -193,7 +150,6 @@ enum IntroPage: Int, CaseIterable {
         case .opponents: "Gegner, die zu dir passen"
         case .coach: "Dein Smart Coach"
         case .together: "Zu zweit spielen"
-        case .lichess: "Online spielen mit Lichess"
         case .setup: "Für dein erstes Spiel"
         }
     }
@@ -205,7 +161,6 @@ enum IntroPage: Int, CaseIterable {
         case .opponents: "Vom Anfänger bis zum Turnierspieler ist alles dabei."
         case .coach: "Denkt mit, erklärt in Alltagssprache und gibt dir Tipps."
         case .together: "Spielt am selben Tisch oder fordert euch aus der Ferne heraus."
-        case .lichess: "Kostenlos, mit Gegnern aus aller Welt."
         case .setup: "Alles lässt sich später ändern."
         }
     }
@@ -252,10 +207,6 @@ private struct SetupPage: View {
         ("Im Verein", .queen, 2000, "Dein Gegner plant voraus und nutzt auch kleine Fehler aus."),
     ]
 
-    /// So viel verdeckt unten der zusätzliche Knopf.
-    var bottomInset: CGFloat
-    var close: () -> Void
-
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -265,21 +216,16 @@ private struct SetupPage: View {
     @State private var dragged: Double?
 
     var body: some View {
-        @Bindable var settings = model.settings
         ScrollView {
             // So eng, dass die zweite Spielweise auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
                 if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                 VStack(spacing: 8) {
                     level
-                    SetupPanel(text: Explanation.liveCoach) {
-                        Toggle("Live-Coach", isOn: $settings.liveCoach).font(.headline)
-                    }
                     engine
                 }
                 // Kommt oder geht ein Hinweis, rücken die Flächen darunter ruhig nach.
                 .animation(reduceMotion ? nil : .page, value: model.settings.opponentChoice.isTooStrong)
-                if typeSize.isAccessibilitySize { Button("Fertig", action: close).buttonStyle(.secondary) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 560)
@@ -289,14 +235,12 @@ private struct SetupPage: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .safeAreaPadding(.bottom, bottomInset)
         .background(Color.ground)
-        // Hier schwebt der Knopf oben rechts. Deckend wie die Leiste unten, sonst rollen Schalter und Texte unter ihm durch.
+        // Der Titel bleibt stehen, deckend wie die Leiste unten. Bei sehr großer Schrift rollt er mit, sonst bliebe kaum Platz.
         .safeAreaInset(edge: .top, spacing: 0) {
             Color.ground
-                .frame(height: typeSize.isAccessibilitySize ? IntroView.closeButtonHeight(typeSize) : 70)
-                // Neben dem Knopf statt darunter, so ist mehr von den Einstellungen zu sehen.
-                .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { heading.lineLimit(1).minimumScaleFactor(0.8).padding(.leading, 20).padding(.trailing, 116).padding(.top, 12) } }
+                .frame(height: typeSize.isAccessibilitySize ? 16 : 70)
+                .overlay(alignment: .leading) { if !typeSize.isAccessibilitySize { heading.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 20).padding(.top, 12) } }
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).offset(y: 16)
                 }
@@ -411,17 +355,15 @@ private struct SetupPage: View {
     }
 }
 
-/// Ein Thema: worum es geht, das Bedienelement und wozu es gut ist. Ohne Titel trägt ihn das Bedienelement selbst.
+/// Ein Thema: worum es geht und das Bedienelement.
 private struct SetupPanel<Control: View>: View {
-    var title: String?
-    var text: String?
+    var title: String
     @ViewBuilder var control: Control
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let title { Text(title).font(.headline) }
+            Text(title).font(.headline)
             control
-            if let text { Text(text).font(.subheadline).foregroundStyle(Color.inkMuted) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
