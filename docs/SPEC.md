@@ -1,6 +1,6 @@
 # Spezifikation
 
-iOS-App auf Deutsch: auf dem Chessnut Go gegen Stockfish oder Maia-3, zu zweit (an einem oder zwei iPhones) oder online über Lichess spielen, Partien auswerten, optional mit einem Sprachmodell besprechen und bei Lichess ablegen. Mindestversion iOS 26 (Vorgabe der eingebetteten Engines).
+iOS-App auf Deutsch: auf einem Chessnut-Brett (Go, als Beta Air, Air+, Pro und Move) gegen Stockfish oder Maia-3, zu zweit (an einem oder zwei iPhones) oder online über Lichess spielen, Partien auswerten, optional mit einem Sprachmodell besprechen und bei Lichess ablegen. Mindestversion iOS 26 (Vorgabe der eingebetteten Engines).
 
 Jede Anforderung hat eine Kennung. Tests nennen sie im Namen oder Kommentar nur dort, wo der Bezug sonst unklar wäre.
 
@@ -17,14 +17,18 @@ Regel: Alles, was ohne Apple-Framework geht, gehört in den Kern und wird dort z
 
 ## 2. Brett (BoardLink)
 
-**B1 Protokoll.** Classic-Profil, GATT:
+**B1 Protokoll.** Für alle Bretter dieselben GATT-Dienste:
 
 | Zweck | UUID |
 | --- | --- |
 | FEN-Service / Notify | `1b7e8261-…` / `1b7e8262-2877-41c3-b46e-cf057c562023` |
 | Operation-Service / Write / Notify | `1b7e8271-…` / `1b7e8272-…` / `1b7e8273-2877-41c3-b46e-cf057c562023` |
 
-Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort `2A 02 <Bit 7 = lädt, Bit 0–6 = Prozent> <reserviert>`. Mindestabstand zwischen Schreibvorgängen 200 ms; ausstehende LED-Muster werden durch das neueste ersetzt. Scan ohne Service-Filter, Gerätename beginnt mit `Chessnut`.
+Befehle im Classic-Profil (Go, Air, Air+, Pro): Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort `2A 02 <Bit 7 = lädt, Bit 0–6 = Prozent> <reserviert>`. Mindestabstand zwischen Schreibvorgängen 200 ms; ausstehende LED-Muster werden durch das neueste ersetzt. Scan ohne Service-Filter.
+
+Das Modell verrät nur der Gerätename (`BoardModel`). Groß- und Kleinschreibung und Leerraum am Ende zählen nicht: Ein Air meldete sich als `Chessnut Air\n`, ein Go als `Chessnut GO`. Ein unbekannter Name mit `Chessnut` wird wie das Go behandelt. Mit dem Evo verbindet sich die App nicht, es ist ein eigenes Android-Gerät ohne dokumentierte Bluetooth-Schnittstelle.
+
+Das Move hat dieselben Stellungspakete und `21 01 00`, aber eigene LEDs und einen eigenen Akku-Befehl: `43 20` + 32 Byte, je Feld ein Nibble an derselben Stelle wie in B2 (0 aus, 1 rot, 2 grün, 3 blau; die App nimmt Grün), Akku `41 01 0C` mit Antwort `41 03 0C <1 = lädt> <Prozent>`. Ton und Partiespeicher sind für das Move nicht dokumentiert, die App nutzt und zeigt sie dort nicht. Die Motoren nutzt sie nicht.
 
 **B2 Stellung.** Paket ab 34 Byte, Nutzdaten in Byte 2–33. Für Reihe `r` (0 = Reihe 8) und Protokollspalte `c` = 7…0 (7 = a-Linie): Byte `(r*8+c)/2 + 2`, gerades `c` unteres, ungerades oberes Nibble. Codes: 0 leer, 1 q, 2 k, 3 b, 4 p, 5 n, 6 R, 7 P, 8 r, 9 B, 10 N, 11 Q, 12 K. Unbekannter Code oder zu kurzes Paket: Fehler, kein Absturz. LED-Byte `r` = Reihe 8−r, Bit 7 = a-Linie.
 
@@ -52,9 +56,11 @@ Befehle: Echtzeit `21 01 00`, LEDs `0A 08` + 8 Byte, Akku `29 01 00` mit Antwort
 
 **B7 Suche** (`BoardSearch`): CoreBluetooth sucht und wartet ohne Ende, die App nicht. Nach 30 Sekunden ist Schluss, ein Brett, das sich gemeldet hat, bekommt mindestens noch 10 Sekunden zum Verbinden. Ist Bluetooth aus oder für die App abgelehnt, steht die Zeit und die Suche geht danach von selbst weiter. Nach der Erlaubnis fragt iOS nur einmal, beim ersten Verbinden. Wer sie später in den Einstellungen gibt, dem beendet iOS dabei womöglich die App: Beim nächsten Start öffnet sich die Suche dann einmal von selbst. Wer abbricht, verliert das gemerkte Brett nicht. Beim Start sucht die App ein früher verbundenes Brett still und ohne Ende, bis man es trennt. Das Go schaltet Bluetooth laut Kurzanleitung nach 60 Sekunden ohne Verbindung ab, ein kurzer Druck auf die Einschalttaste schaltet es wieder ein.
 
+**B8 Beta** (`BoardModel.isBeta`, `BoardCheck`): Am echten Brett geprüft ist nur das Go. Air, Air+, Pro und Move sind nach Herstellerangaben eingebaut und heißen so lange Beta, bis mit dem Modell eine ganze Partie ohne Fehler gespielt ist. Beim ersten Verbinden sagt die App das und bietet eine kurze Prüfung an, später steht sie in den Einstellungen statt des Brett-Tests aus B5. Der Reihe nach: Erkennt das Brett die Grundstellung (sieht die App selbst), leuchten genau e2 und e4, ist der Ton zu hören (nicht beim Move). Gedrehte oder gespiegelte LEDs fallen so auf. Am Ende steht ein Bericht mit Modell, Ergebnissen, gemeldeter Stellung, falls sie nicht stimmte, und den Versionen von App und iOS. Er verlässt das Gerät nur, wenn der Nutzer ihn teilt. Während einer Partie gibt es die Prüfung nicht.
+
 **B5 Brettoptionen.** Das Go kennt je LED nur an und aus; einen Befehl für die Helligkeit gibt es nicht. Einstellbar sind: Zielfelder leuchten (B3), Gegnerzug blinkt (700 ms an, 400 ms aus, bis er ausgeführt ist; im Hintergrund durchgehend an, P19) und Töne, jeweils Standard aus. Tonbefehl: `0B 04`, Frequenz in Hz und Dauer in ms, je 2 Byte, höchstes zuerst. Ein Ton erklingt einmal je Gegnerzug einmal, wenn eine Abweichung beginnt, und beim Aufbauen für jede Figur, die nicht gebraucht wird. Der Brett-Test lässt ohne laufende Partie alle Reihen nacheinander leuchten und spielt einen Ton.
 
-**B6 Partiespeicher.** Das Go zeichnet Partien ohne App auf. Befehle: Anzahl `31 01 00` (Antwort `32 01 <n>`), Speichermodus `21 01 01`, Lesen `33 01 00` und `34 01 01`, Löschen `39 01 00`. Die Antworten kommen auf dem Operation-Notify: Anfang `37 01 BE`, Ende `37 01 ED`, davor je nach Firmware die Größe `36 02 <Byte, niedrigstes zuerst>` zu 38 Byte je Stellung. Die Stellungspakete dazwischen kommen auf `1b7e8283-…` (Dienst `1b7e8281-…`) oder auf dem Operation-Notify. Danach immer zurück in Echtzeit.
+**B6 Partiespeicher.** Die Bretter mit Classic-Profil zeichnen Partien ohne App auf. Befehle: Anzahl `31 01 00` (Antwort `32 01 <n>`), Speichermodus `21 01 01`, Lesen `33 01 00` und `34 01 01`, Löschen `39 01 00`. Die Antworten kommen auf dem Operation-Notify: Anfang `37 01 BE`, Ende `37 01 ED`, davor je nach Firmware die Größe `36 02 <Byte, niedrigstes zuerst>` zu 38 Byte je Stellung. Die Stellungspakete dazwischen kommen auf `1b7e8283-…` (Dienst `1b7e8281-…`) oder auf dem Operation-Notify. Danach immer zurück in Echtzeit.
 
 - Lesbar ist nur die neueste Partie, die davor erst nach dem Löschen. Gelöscht wird nur auf Wunsch (P10) und erst, wenn die Endmarke da war, keine Stellung fehlt und die Partie auf dem iPhone gespeichert ist. Ob es geklappt hat, zeigt die Anzahl.
 - `BoardRecording.games()` sucht die legale Zugfolge hinter den Stellungen (eine je Anheben und Absetzen). Zwischenhalte, Korrekturen, Zurücknehmen, sich überschneidende Hände, gedrehtes Brett, stehen gebliebene Umwandlungsbauern und Aufräumen stören nicht. Neu aufgestellt ohne zu speichern ergibt mehrere Partien. Passt kein legaler Zug mehr, endet die Partie dort und ist als unvollständig markiert.

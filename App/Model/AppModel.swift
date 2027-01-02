@@ -41,6 +41,7 @@ final class AppModel {
     var pairing: NearbyPairing?
     /// Gesetzt, solange das Fenster „Partien vom Brett“ offen ist.
     var boardImport: BoardImport?
+    var boardCheck: BoardCheck?
     /// Gesetzt, solange das Fenster mit den Partien von dort offen ist.
     var importPlatform: ChessPlatform?
     /// Fehlt, solange die App dort kein Konto kennt.

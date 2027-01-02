@@ -70,7 +70,7 @@ struct IntroView: View {
         switch page {
         case .title: welcome
         case .board:
-            FeatureRow("Dein Bluetooth-Schachbrett", "App und Chessnut Boards arbeiten reibungslos zusammen.") { FieldMark(Image(.physicalBoard), size: 27) }
+            FeatureRow("Dein Bluetooth-Schachbrett", "Für Chessnut Go, als Beta auch für Air, Air+, Pro und Move.") { FieldMark(Image(.physicalBoard), size: 27) }
             FeatureRow("Spiel direkt in der App", "Töne und Vibrationen machen auch das zu einem haptischen Erlebnis.", symbol: "iphone.radiowaves.left.and.right")
             FeatureRow("Jederzeit wechseln", "Fang am Brett an und spiele in der App weiter, oder umgekehrt.", symbol: "arrow.left.arrow.right")
         case .opponents:

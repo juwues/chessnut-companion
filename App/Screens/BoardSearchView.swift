@@ -27,7 +27,7 @@ private struct BoardSearchWindow: ViewModifier {
             .onAppear {
                 guard resumes, model.settings.resumesBoardSearch else { return }
                 model.settings.resumesBoardSearch = false
-                isShown = ChessnutBluetoothBoard.isAllowed
+                isShown = ChessnutBluetoothBoard.isAllowed || ProcessInfo.processInfo.arguments.contains("-demo")
             }
     }
 }
@@ -213,6 +213,9 @@ struct BoardSearchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var search: BoardSearch
+    @State private var check: BoardCheck?
+    /// Nur beim ersten Verbinden eines Bretts, das noch Beta ist. Danach steht die Prüfung in den Einstellungen.
+    @State private var offersCheck = false
 
     init(search: BoardSearch) { _search = State(initialValue: search) }
 
@@ -239,12 +242,16 @@ struct BoardSearchView: View {
             .scrollBounceBehavior(.basedOnSize)
             .screen()
             .safeAreaBar(edge: .bottom, spacing: 0) { action }
+            .navigationDestination(isPresented: Binding { check != nil } set: { if !$0 { check = nil } }) {
+                if let check { BoardCheckView(check: check) { dismiss() } }
+            }
             .navigationTitle("Bluetooth-Schachbrett")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
             }
             .animation(.page, value: search.phase)
+            .animation(.page, value: offersCheck)
         }
         .onAppear { search.start() }
         .onDisappear {
@@ -256,6 +263,11 @@ struct BoardSearchView: View {
             guard case .connected = search.phase else { return }
             // Verbindet sich von jetzt an auch bei jedem Start der App.
             model.settings.remembersBoard = true
+            if let board = model.hub.model, model.hub.offersCheck, !model.settings.metBoards.contains(board) {
+                offersCheck = true
+                model.settings.metBoards.insert(board)
+                return
+            }
             try? await Task.sleep(for: .seconds(1.5))
             if !Task.isCancelled { dismiss() }
         }
@@ -287,6 +299,7 @@ struct BoardSearchView: View {
         case .unauthorized: "Darüber sieht die App deine Züge und zeigt dir die des Gegners."
         case .notFound: "Prüf diese beiden Dinge und such dann noch einmal."
         // Den Akku meldet das Brett erst etwas später, der Text soll in der kurzen Zeit nicht mehr wechseln.
+        case .connected where offersCheck: "Dieses Brett ist in der App noch Beta: eingebaut nach den Angaben des Herstellers, aber nicht am echten Brett geprüft. Ob bei dir alles stimmt, siehst du in einer Minute."
         case .connected: "Du kannst jetzt darauf spielen."
         }
     }
@@ -327,6 +340,14 @@ struct BoardSearchView: View {
                 }
                 .buttonStyle(.primary)
                 Button("Ohne Brett weiter") { dismiss() }.buttonStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .bottomBar()
+        case .connected where offersCheck:
+            VStack(spacing: 8) {
+                Button("Brett prüfen") { check = BoardCheck(hub: model.hub) }.buttonStyle(.primary)
+                Button("Ohne Prüfung spielen") { dismiss() }.buttonStyle(.secondary)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

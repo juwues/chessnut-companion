@@ -91,6 +91,15 @@ neuerungen | -neuerungen -zeige neuerungen
 profil | -name Mika -online -zeige profil
 brett | -zeige brett
 brett-weg | -brett-weg -zeige brett | 3
+brett-beta | -zeige brett -brettmodell air
+brett-beta-gross | -zeige brett -brettmodell air -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+brett-beta-verbunden | -brettmodell air -brettsuche | 3
+brett-pruefen-figuren | -brettmodell air -pruefung figuren -brettstellung rnbqkbnr/pppppppp/8/8/8/8/PPPP4/RNBQKBNR | 3
+brett-pruefen-leds | -brettmodell air -pruefung leds | 3
+brett-pruefen-ton | -brettmodell air -pruefung ton | 3
+brett-pruefen-fertig | -brettmodell move -pruefung fertig | 3
+brett-pruefen-fehler | -brettmodell air -pruefung fehler | 3
+brett-pruefen-fehler-gross | -brettmodell air -pruefung fehler -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 3
 brettdesign | -tester -zeige brettdesign
 gegner | -zeige gegner
 gegner-exakter | -zeige gegner -exakter

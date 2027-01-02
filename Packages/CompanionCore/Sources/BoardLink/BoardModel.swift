@@ -16,6 +16,16 @@ public enum BoardModel: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    public var title: String {
+        switch self {
+        case .go: "Chessnut Go"
+        case .air: "Chessnut Air"
+        case .airPlus: "Chessnut Air+"
+        case .pro: "Chessnut Pro"
+        case .move: "Chessnut Move"
+        }
+    }
+
     /// Nach Herstellerangaben eingebaut, aber noch nicht an einem echten Brett geprüft.
     public var isBeta: Bool { self != .go }
 
@@ -28,8 +38,8 @@ public enum BoardModel: String, CaseIterable, Codable, Sendable {
     public static func supportedName(among names: [String?]) -> String? {
         let ours = names.compactMap(\.self).filter { words(of: $0) != nil }
         guard !ours.contains(where: { words(of: $0)?.hasPrefix("evo") == true }) else { return nil }
-        // Das Air hängt an seinen Namen einen Zeilenumbruch.
-        return (ours.first { BoardModel(name: $0) != nil } ?? ours.first)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Das Air hängt an seinen Namen einen Zeilenumbruch, das Go schreibt sich auch „GO“.
+        return ours.compactMap(BoardModel.init(name:)).first?.title ?? ours.first?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Was nach dem Hersteller kommt, klein geschrieben. `nil`, wenn das Gerät nicht von ihm ist.

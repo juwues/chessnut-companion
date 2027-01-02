@@ -24,6 +24,11 @@ import Testing
         #expect(BoardModel.supportedName(among: [nil, nil]) == nil)
     }
 
+    @Test func titlesAreNames() {
+        for model in BoardModel.allCases { #expect(BoardModel(name: model.title) == model) }
+        #expect(BoardModel.supportedName(among: ["Chessnut GO"]) == "Chessnut Go")
+    }
+
     @Test func onlyTheGoIsProven() {
         #expect(BoardModel.allCases.filter { !$0.isBeta } == [.go])
         #expect(BoardModel.allCases.filter { !$0.hasTones || !$0.recordsGames } == [.move])

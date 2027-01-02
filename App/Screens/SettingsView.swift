@@ -90,13 +90,19 @@ struct BoardSettingsView: View {
                     SettingsEntry(title: "Nicht verbunden") { ConnectBoardButton() }
                 }
             } footer: {
-                if let note = model.hub.returnNote { SettingsNote(note) }
+                if let note = model.hub.returnNote {
+                    SettingsNote(note)
+                } else if model.hub.model?.isBeta == true {
+                    SettingsNote("Beta: nach den Angaben des Herstellers eingebaut, aber noch nicht am echten Brett geprüft.")
+                }
             }
 
             Section {
                 SettingsToggle(title: "Zielfelder leuchten lassen", detail: "Sobald du eine Figur anhebst", isOn: $settings.showsLegalTargets)
                 SettingsToggle(title: "Gegnerzug blinken lassen", detail: "Bis du ihn auf dem Brett nachgezogen hast", isOn: $settings.blinksOpponentMove)
-                SettingsToggle(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht oder beim Aufstellen übrig ist", isOn: $settings.playsBoardTones)
+                if model.hub.model?.hasTones != false {
+                    SettingsToggle(title: "Töne am Brett", detail: "Beim Gegnerzug und wenn eine Figur falsch steht oder beim Aufstellen übrig ist", isOn: $settings.playsBoardTones)
+                }
             }
         }
     }
@@ -105,7 +111,11 @@ struct BoardSettingsView: View {
         if model.hub.isReconnecting {
             Button("Verbinden abbrechen") { model.disconnectBoard() }
         } else {
-            BoardTestButton()
+            if model.hub.offersCheck {
+                Button("Brett prüfen") { model.boardCheck = BoardCheck(hub: model.hub) }
+            } else {
+                BoardTestButton()
+            }
             Button("Trennen") { model.disconnectBoard() }
         }
     }
