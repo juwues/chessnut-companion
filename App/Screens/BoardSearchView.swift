@@ -80,7 +80,7 @@ extension Color {
 extension BoardHub {
     /// Wie es nach einem Abbruch weitergeht.
     var returnNote: String? {
-        isReconnecting ? boardName.map { "\($0) verbindet sich von selbst, sobald es eingeschaltet und in der Nähe ist." } : nil
+        isReconnecting ? "Verbindet sich von selbst, sobald das Brett an und in der Nähe ist." : nil
     }
 }
 
@@ -118,14 +118,16 @@ struct BoardRow: View {
         if let name = model.hub.boardName {
             let isReconnecting = model.hub.isReconnecting
             ConnectedBoardMenu(name: name, note: "und in der App spielen") {
-                // „Wird wieder verbunden“ passt auf keinem iPhone daneben. Darunter bleibt die Zeile so hoch wie sonst.
-                line(isStacked: isReconnecting) {
-                    HStack(spacing: 6) {
-                        if isReconnecting { ConnectedLabel.reconnecting } else { ConnectedLabel("Verbunden") }
-                        MenuChevron()
+                if isReconnecting, !typeSize.isAccessibilitySize {
+                    reconnectingLine
+                } else {
+                    line {
+                        HStack(spacing: 6) {
+                            if isReconnecting { ConnectedLabel.reconnecting } else { ConnectedLabel("Verbunden") }
+                            MenuChevron()
+                        }
+                        .foregroundStyle(Color.inkMuted)
                     }
-                    .font(isReconnecting ? .subheadline : .body)
-                    .foregroundStyle(Color.inkMuted)
                 }
             }
             .accessibilityLabel("Bluetooth-Schachbrett, \(name) \(isReconnecting ? "wird wieder verbunden" : "verbunden")")
@@ -136,15 +138,31 @@ struct BoardRow: View {
         }
     }
 
-    private func line(isStacked: Bool = false, @ViewBuilder value: () -> some View) -> some View {
+    /// „Wird wieder verbunden“ passt auf keinem iPhone daneben. Darunter bleibt die Zeile so hoch wie sonst.
+    private var reconnectingLine: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Bluetooth-Schachbrett").foregroundStyle(Color.ink)
+                ConnectedLabel.reconnecting.font(.subheadline)
+            }
+            Spacer(minLength: 0)
+            MenuChevron()
+        }
+        .foregroundStyle(Color.inkMuted)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func line(@ViewBuilder value: () -> some View) -> some View {
         let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge || isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: isLarge ? 4 : 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             Text("Bluetooth-Schachbrett").foregroundStyle(Color.ink)
-            if !isLarge, !isStacked { Spacer(minLength: 12) }
+            if !isLarge { Spacer(minLength: 12) }
             value()
         }
-        .padding(.vertical, isStacked && !isLarge ? 4 : 12)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .contentShape(Rectangle())
     }
