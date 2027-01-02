@@ -181,7 +181,7 @@ Zu zweit gibt es nur „Was wäre besser?“ und eine Bestätigung ohne Ausblick
 
 **P25 Querformat:** Nur die Partie dreht sich mit, alle anderen Bildschirme und Fenster bleiben hochkant. Was quer zu sehen ist, richtet sich danach, wo gespielt wird (`GameSession.servesAsClock`).
 - Am Bluetooth-Schachbrett wird das Gerät zur großen Schachuhr, wenn mit Bedenkzeit oder zu zweit gespielt wird. Solange aufgebaut wird oder Jess etwas erklärt, steht stattdessen das Brett neben dem Text (`showsClock`), nach dem Ende das Ergebnis.
-- Sonst steht das Brett in voller Höhe links und rechts daneben alles, was es in der Partie hochkant gibt. Gegen den Computer am Bluetooth-Schachbrett ohne Bedenkzeit ist das vor allem der Zug zum Nachziehen, groß genug für eine Armlänge.
+- Sonst steht das Brett in voller Höhe neben allem, was es in der Partie hochkant gibt. Links steht das Wichtigere: am Bildschirm das Brett, am Bluetooth-Schachbrett der Text. Gegen den Computer am Bluetooth-Schachbrett ohne Bedenkzeit ist das vor allem der Zug zum Nachziehen, groß genug für eine Armlänge.
 - Was ein Fenster oder eine andere Seite öffnet, dreht die Anzeige erst zurück. Liegt das Gerät danach noch quer, dreht sich die Partie wieder.
 - Mit Ausrichtungssperre führt „Mehr“ hin („Große Schachuhr“ oder „Quer anzeigen“) und zurück („Hochkant anzeigen“).
 

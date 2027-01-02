@@ -216,7 +216,7 @@ struct GameView: View {
 
     /// Dieselben Teile wie hochkant, nur daneben statt darüber und darunter.
     private var besideBoard: some View {
-        BesideBoard { side, tableWidth in
+        BesideBoard(startsWithText: model.isAtBoard) { side, tableWidth in
             turningBoard(maxTableWidth: tableWidth).frame(width: side)
         } column: {
             // Bei sehr großer Schrift bliebe zwischen festen Zeilen nichts übrig.

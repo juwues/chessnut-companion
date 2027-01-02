@@ -145,6 +145,7 @@ final class ClockTests: UITestCase {
         sleep(1)
         XCTAssertTrue(isWide(app))
         shoot("79-uhr-coach-offen")
+        XCTAssertLessThan(app.buttons["Beenden"].frame.maxX, app.frame.midX, "Am echten Brett steht der Text links")
         button(app, "Weiter").tap()
         XCTAssertTrue(clock(app, "white").waitForExistence(timeout: 10))
     }
