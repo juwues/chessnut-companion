@@ -23,6 +23,8 @@ enum Purpose {
         case freesPassedPawn, activatesKing, activates(PieceKind)
         // Nur im Vergleich mit einem anderen Zug:
         case preventsMate, keeps(PieceKind), keepsCastling
+        /// Die Figur geht so oder so vom Brett, hier aber im Tausch.
+        case trades(PieceKind, for: PieceKind)
         /// Was im nächsten eigenen Zug möglich gewesen wäre.
         case next(MoveOption)
     }
@@ -49,9 +51,11 @@ enum Purpose {
         if game.checkedKing != nil { found.append(.escapesCheck) }
         let isCastling = piece.kind == .king && abs(move.from.file - move.to.file) == 2
         if isCastling { found.append(.castles) }
+        // Wer gleich wieder geschlagen wird, ist nicht gerettet und greift auch nichts an.
+        let isTraded = line.dropFirst().first?.to == move.to || Course([move], in: game, for: side).steps.first.map(Course.isRetaken) ?? false
         let endangered = Attacks.endangered(side, in: before), still = Set(Attacks.endangered(side, in: after))
         if let square = endangered.first, let kind = before[square]?.kind {
-            if square == move.from, !still.contains(move.to) { found.append(.rescues(kind)) }
+            if square == move.from, !still.contains(move.to), !isTraded { found.append(.rescues(kind)) }
             if square != move.from, after[square] == before[square], !still.contains(square) { found.append(.guards(kind)) }
         }
         if played.isCheck { found.append(.check) }
@@ -67,17 +71,17 @@ enum Purpose {
         }
         let home = side == .white ? 0 : 7
         if piece.kind == .knight || piece.kind == .bishop, move.from.rank == home, played.number <= 15 { found.append(.develops(piece.kind)) }
-        let isSafe = !still.contains(move.to)
+        let isSafe = !still.contains(move.to) && !isTraded
         let attacked = Attacks.targets(from: move.to, in: after).filter { square in
             guard let target = after[square], target.kind != .pawn, target.kind != .king else { return false }
             return Motif.value(target.kind) > Motif.value(piece.kind)
                 || Attacks.attackers(of: square, by: side.opposite, in: after).isEmpty
         }.max { Motif.value(after[$0]?.kind ?? .pawn) < Motif.value(after[$1]?.kind ?? .pawn) }
         if isSafe, let attacked, let kind = after[attacked]?.kind { found.append(.attacks(kind, on: attacked, by: piece.kind)) }
-        if piece.kind == .rook, move.from.file != move.to.file,
+        if piece.kind == .rook, !isTraded, move.from.file != move.to.file,
            !after.pieces.contains(where: { $0.piece.kind == .pawn && $0.square.file == move.to.file }) { found.append(.openFile) }
         if piece.kind == .pawn, !played.isCapture, played.number <= 10, (3...4).contains(move.to.file), (3...4).contains(move.to.rank) { found.append(.center) }
-        if piece.kind == .pawn, isPassed(move.to, side, after) { found.append(.freesPassedPawn) }
+        if piece.kind == .pawn, !isTraded, isPassed(move.to, side, after) { found.append(.freesPassedPawn) }
         if piece.kind == .king, !isCastling, isEndgame(before), distanceToCenter(move.to) < distanceToCenter(move.from) { found.append(.activatesKing) }
         if isSafe, [.knight, .bishop, .rook, .queen].contains(piece.kind),
            Attacks.reach(from: move.to, in: after) >= Attacks.reach(from: move.from, in: before) + 4 { found.append(.activates(piece.kind)) }
@@ -112,17 +116,37 @@ enum Purpose {
         switch facts.loss {
         case .mate: defence = [.preventsMate]
         case .wins(let kind, _, _), .fork(_, _, let kind):
-            // Nach einem Abtausch derselben Figur ist sie trotzdem weg.
-            if !found.contains(.rescues(kind)), !found.contains(.guards(kind)), !found.contains(.trade(kind)) { defence = [.keeps(kind)] }
+            if !found.contains(.rescues(kind)), !found.contains(.guards(kind)), let home = facts.home(ofLost: kind), let fate = fate(of: home, facts) {
+                defence = [fate]
+                if case .trades = fate { found.removeAll { if case .trade = $0 { true } else { false } } }
+            }
         case .promotes, nil: break
         }
         found = defence + found
         if losesCastling(facts, facts.move), !losesCastling(facts, best), !found.contains(.castles) { found.append(.keepsCastling) }
         let strong = found.filter { isStrong($0) }
         var result = Array(strong.prefix(2))
-        if result.count < 2, let option = followUp(facts, voice) { result.append(.next(option)) }
+        // „Angegriffen“ und „danach schlagen können“ wäre zweimal dasselbe.
+        if result.count < 2, let option = followUp(facts, voice), !result.contains(where: { if case .attacks(_, option.move.to, _) = $0 { true } else { false } }) {
+            result.append(.next(option))
+        }
         result += found.filter { !isStrong($0) }.prefix(2 - result.count)
         return result
+    }
+
+    /// Was nach dem besten Zug aus der eigenen Figur wird, die der gespielte verliert. `nil`, wenn sich dazu nichts Klares sagen lässt.
+    static func fate(of home: Square, _ facts: MoveFacts) -> Kind? {
+        let course = Course(facts.best, in: facts.before, for: facts.side), steps = course.steps
+        guard let first = steps.first, let kind = facts.before.placement[home]?.kind else { return nil }
+        // Mehr als die eigene Figur wert, ist es ein Gewinn, und den nennt schon ein anderer Grund.
+        func trade(_ prize: PieceKind?) -> Kind? { prize.flatMap { Motif.value($0) >= 3 && Motif.value($0) <= Motif.value(kind) ? .trades(kind, for: $0) : nil } }
+        // Schlägt sie selbst und lässt sich zurückschlagen, ist es ein Tausch, auch wenn die Variante das auslässt.
+        if first.move.from == home, Course.isRetaken(first) { return trade(first.victim) }
+        // Ein Abtausch viele Züge später ändert nichts daran, dass sie jetzt bleibt.
+        guard let end = course.fall(of: home), end < 5 else { return .keeps(kind) }
+        let fall = steps[end], isRetaking = end > 0 && steps[end - 1].move.to == fall.move.to && steps[end - 1].victim != nil
+        if isRetaking { return trade(steps[end - 1].victim) }
+        return steps.indices.contains(end + 1) && steps[end + 1].move.to == fall.move.to ? trade(steps[end + 1].victim) : nil
     }
 
     /// Was der gespielte Zug auch schon leistet.
@@ -183,7 +207,7 @@ enum Purpose {
     /// Der andere Zug vermeidet nur, was der gespielte kostet.
     static func isSafety(_ kind: Kind) -> Bool {
         switch kind {
-        case .preventsMate, .keeps, .rescues, .guards: true
+        case .preventsMate, .keeps, .trades, .rescues, .guards: true
         default: false
         }
     }
@@ -231,6 +255,7 @@ enum Purpose {
         case .activates(let kind): "Dort hat \(voice.own(kind, .nominative)) mehr Felder zur Auswahl."
         case .preventsMate: "Das verhindert das Matt."
         case .keeps(let kind): "So bleibt \(voice.own(kind, .nominative)) auf dem Brett."
+        case .trades(let kind, let prize): "So gibt es für \(voice.own(kind, .accusative)) wenigstens \(German.own("ein", prize, .accusative))."
         case .keepsCastling: "So bleibt die Rochade möglich."
         case .next(let option): "Danach lässt sich \(option.text)."
         }
@@ -263,6 +288,8 @@ enum Purpose {
         case .activates(let kind): "\(voice.own(kind, .dative)) mehr Bewegungsfreiheit verschafft"
         case .preventsMate: "das Matt verhindert"
         case .keeps(let kind): "\(voice.own(kind, .accusative)) behalten"
+        case .trades(let kind, let prize) where kind == prize: "\(voice.own(kind, .accusative)) wenigstens abgetauscht"
+        case .trades(let kind, let prize): "für \(voice.own(kind, .accusative)) wenigstens \(German.own("ein", prize, .accusative)) bekommen"
         case .keepsCastling: "die Rochade weiter in der Hand gehabt"
         case .next(let option): option.text
         }

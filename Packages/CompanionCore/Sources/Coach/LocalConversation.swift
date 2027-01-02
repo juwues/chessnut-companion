@@ -71,16 +71,43 @@ extension LocalCoach {
     private static func continuation(_ facts: MoveFacts, better: String) -> CoachAnswer? {
         guard facts.best.count >= 3 else { return nil }
         var game = facts.before
-        guard (try? game.play(facts.best[0])) != nil, let reply = MovePhrase(facts.best[1], in: game, opponent),
-              (try? game.play(facts.best[1])) != nil, let next = MovePhrase(facts.best[2], in: game),
+        let course = Course(facts.best, in: facts.before, for: facts.side), steps = course.steps
+        guard steps.count >= 3, let reply = StepPhrase(steps[1], reader: facts.side),
+              (try? game.play(facts.best[0])) != nil, (try? game.play(facts.best[1])) != nil, let next = MovePhrase(facts.best[2], in: game),
               // Steht der Folgezug schon als Grund da, sagt die Antwort nichts Neues.
               !better.contains(next.infinitive),
-              !(StepPhrase(Course(facts.best, in: facts.before, for: facts.side).steps[2], reader: facts.side).map { better.contains($0.clause()) } ?? false) else { return nil }
-        let board = game.placement, move = facts.best[2]
-        guard (try? game.play(move)) != nil else { return nil }
-        let end = game.outcome?.winner != nil ? " Das wäre matt." : ""
-        return CoachAnswer(CoachMessage(text: "Seine beste Antwort wäre, \(reply.toInfinitive). Dann könntest du \(next.infinitive).\(end)",
-                                        annotation: BoardAnnotation(arrows: [.init(from: move.from, to: move.to, tone: .good)])), on: board)
+              !(StepPhrase(steps[2], reader: facts.side).map { better.contains($0.clause()) } ?? false) else { return nil }
+        let move = facts.best[2]
+        func retakes(_ index: Int) -> Bool { steps[index].victim != nil && steps[index - 1].victim != nil && steps[index].move.to == steps[index - 1].move.to }
+        let answer = retakes(1) ? "schlägt dein Gegner dann mit \(German.the(steps[1].piece, .dative)) zurück" : reply.clause(adverb: "dann")
+        let plan = retakes(2) ? "mit \(German.the(steps[2].piece, .dative)) zurückschlagen" : next.infinitive
+        return CoachAnswer(CoachMessage(text: "Am besten \(answer). Danach könntest du \(plan). \(merit(facts, course))",
+                                        annotation: BoardAnnotation(arrows: [.init(from: move.from, to: move.to, tone: .good)])), on: game.placement)
+    }
+
+    /// Wozu der Folgezug gut ist, sonst wie es danach steht: Ein Zug ohne Sinn dahinter hilft niemandem.
+    private static func merit(_ facts: MoveFacts, _ course: Course) -> String {
+        let steps = course.steps, start = Motif.balance(facts.side, facts.before.placement)
+        let left: Score = if case .mate(let count) = facts.scoreBefore, count > 1 { .mate(count - 1) } else { facts.scoreBefore }
+        let found = Purpose.all(Array(facts.best.dropFirst(2)), score: left, in: steps[2].before)
+        if case .mate = found.first { return Purpose.sentence(found[0], me) }
+        // Wurde davor schon geschlagen, zählt die Bilanz: Zurückschlagen allein gewinnt nichts.
+        if steps[2].victim != nil, steps[0].victim != nil || steps[1].victim != nil {
+            return (steps[2].isQuiet ? course.trade(upTo: 2).flatMap(summary) : nil) ?? outlook(facts)
+        }
+        let purposes = found.filter { kind in
+            switch kind {
+            // „Das gibt Schach“ sagt noch nicht, was es bringt.
+            case .check: false
+            case .tactic: (course.finalBalance ?? start) > start
+            default: true
+            }
+        }
+        return (purposes.first(where: Purpose.isStrong) ?? purposes.first).map { Purpose.sentence($0, me) } ?? outlook(facts)
+    }
+
+    private static func outlook(_ facts: MoveFacts) -> String {
+        facts.winBefore < 40 ? "Dein Gegner steht dann immer noch besser, aber nicht so klar wie nach deinem Zug." : standing(facts.scoreBefore)
     }
 
     // MARK: - Reaktion auf den neuen Zug

@@ -179,6 +179,57 @@ private actor Script: PositionAnalyzer {
         return LocalCoach.mistake(facts, study: study)
     }
 
+    /// Nach Läufer e3 fängt der Bauer auf d4 den Läufer. Wer stattdessen schlägt, behält ihn nicht, bekommt aber einen Springer dafür.
+    private var trapped: MoveFacts {
+        facts("r2qkb1r/p1p2pp1/1pn2n1p/3pp1B1/8/3P4/PPPNPPPP/R2QKBNR w KQkq - 0 1", "g5e3", best: "g5f6 d8f6 g1f3 c8d7",
+              reply: "d5d4 e3f4 e5f4 g1f3 f8d6", .centipawns(-20), .centipawns(-300))
+    }
+
+    @Test func aTradedPieceIsNotKept() {
+        #expect(talk(trapped).better.text.hasSuffix("So hättest du für deinen Läufer wenigstens einen Springer bekommen."), "\(talk(trapped).better.text)")
+        // Auch in der Auswertung, die nicht nachrechnet.
+        let reason = LocalCoach.reason(trapped, Voice(isPlayer: true))
+        #expect(reason.contains("hättest du für deinen Läufer wenigstens einen Springer bekommen.") && !reason.contains("behalten") && !reason.contains("abgetauscht"), "\(reason)")
+    }
+
+    @Test func aTradedPieceIsNotRescued() {
+        let game = position("3rk3/3nbpp1/5n1p/6B1/8/8/6PP/4KR2 w - - 0 1")
+        let found = Purpose.all(line("g5f6 e7f6"), score: .centipawns(0), in: game)
+        #expect(!found.contains(.rescues(.bishop)) && found.contains(.trade(.knight)))
+    }
+
+    /// Ein Bauer lässt sich nicht „wenigstens“ gegen etwas tauschen.
+    @Test func aPawnIsNoBargain() {
+        let facts = facts("4k3/1p6/2p5/3P4/8/8/7P/4K3 w - - 0 1", "h2h3", best: "d5c6 b7c6", reply: "c6d5", .centipawns(0), .centipawns(-150))
+        #expect(Purpose.fate(of: Square("d5")!, facts) == nil)
+    }
+
+    private func continuation(_ facts: MoveFacts) -> String? { LocalCoach.script(for: TalkSituation(facts)).answers[.continuation]?.message.text }
+
+    /// Früher: „Seine beste Antwort wäre, mit seinem Läufer den Läufer auf d2 zu schlagen. Dann könntest du kurz rochieren.“
+    @Test func theOutlookSaysWhoAndWhy() {
+        #expect(continuation(trapped) == "Am besten schlägt dein Gegner dann mit der Dame zurück. Danach könntest du den Springer von g1 nach f3 ziehen. "
+            + "Das bringt eine neue Figur ins Spiel.")
+    }
+
+    /// Zurückschlagen gewinnt die Figur nicht, es gleicht nur aus.
+    @Test func theOutlookCountsBothSides() {
+        let facts = facts("4k3/5ppp/8/1b6/8/2N5/1P3PPP/4K3 b - - 0 1", "h7h6", best: "g7g6 c3b5", reply: "c3b5", .centipawns(0), .centipawns(-300))
+        #expect(continuation(facts) == nil, "Zwei Züge ergeben noch keinen Ausblick")
+        let trade = self.facts("4k3/1p3ppp/2n5/8/1b6/2N5/1P3PPP/4K2R w K - 0 1", "h2h3", best: "e1g1 b4c3 b2c3", reply: "b4c3 b2c3", .centipawns(0), .centipawns(-150))
+        #expect(continuation(trade) == "Am besten schlägt dein Gegner dann mit dem Läufer deinen Springer auf c3. "
+            + "Danach könntest du mit dem Bauern zurückschlagen. Unterm Strich tauschst du einen Springer gegen einen Läufer.")
+    }
+
+    /// Hat der Folgezug keinen greifbaren Grund, steht dort, was er wert ist.
+    @Test func aQuietOutlookSaysHowItStands() {
+        func quiet(_ before: Score, _ after: Score) -> String? {
+            continuation(facts("4k3/pppp4/8/8/8/8/PPPP4/4K3 w - - 0 1", "a2a3", best: "b2b3 a7a6 c2c3", reply: "a7a6", before, after))
+        }
+        #expect(quiet(.centipawns(0), .centipawns(-150))?.hasSuffix("Damit steht es etwa ausgeglichen.") == true)
+        #expect(quiet(.centipawns(-150), .centipawns(-400))?.hasSuffix("Dein Gegner steht dann immer noch besser, aber nicht so klar wie nach deinem Zug.") == true)
+    }
+
     /// Neben einem Matt zählt eine entwickelte Figur nicht.
     @Test func preventingMateIsTheReason() {
         let start = "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2"

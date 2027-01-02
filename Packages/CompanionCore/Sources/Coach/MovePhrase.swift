@@ -20,8 +20,8 @@ struct MovePhrase {
         let origin = wording.namesOrigin ? " von \(move.from)" : ""
         if let captured = wording.captured {
             // „mit der Dame die Dame schlagen“ ließe offen, welche welche ist.
-            let own = captured == kind ? voice.own(kind, .dative) : German.the(kind, .dative)
-            object = "mit \(own)\(origin) \(captured.germanAccusative) auf \(move.to)"
+            let own = captured == kind && voice.isPlayer ? voice.own(kind, .dative) : German.the(kind, .dative)
+            object = "mit \(own)\(origin) \(voice.other(captured, .accusative)) auf \(move.to)"
             verb = ("schlagen", "geschlagen", "Schlag")
         } else {
             object = "\(German.the(kind, .accusative))\(origin) nach \(move.to)"
