@@ -206,6 +206,8 @@ struct CoachBubble<Content: View>: View {
                 heading(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                 cross
             }
+            // Was darunter zum Tippen höher ragt, als es aussieht, nimmt dem Kreuz nichts weg.
+            .zIndex(1)
             content
         } else {
             let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
