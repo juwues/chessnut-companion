@@ -194,6 +194,30 @@ final class MotionTests: UITestCase {
         sleep(5)
     }
 
+    /// Nur zum Filmen, siehe scripts/ui-tests.sh: Nach dem Start fährt „Verbinden“ auf sein Zeichen zusammen. Zurück aus einer anderen Seite und
+    /// aus dem Hintergrund steht es gleich so da, auch wenn man mitten im Auftritt geht.
+    func testAppStart() throws {
+        let app = launch("-app-start")
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].waitForExistence(timeout: 20))
+        sleep(5)
+        XCTAssertTrue(app.buttons["Bluetooth-Schachbrett verbinden"].isHittable)
+        button(app, "Neue Partie").tap()
+        sleep(2)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        sleep(3)
+
+        let second = launch("-app-start", "-hell")
+        XCTAssertTrue(button(second, "Neue Partie").waitForExistence(timeout: 20))
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        second.activate()
+        sleep(3)
+    }
+
     /// Nur zum Filmen, siehe scripts/ui-tests.sh: Am echten Brett wechselt die Überschrift, während der Coach sich meldet, erklärt und schließt. Danach flach und in 3D, drehen, trennen.
     func testBoardMotion() throws {
         var app = launch("-partie", "e2e4,d7d5", "-boardMoves", "e2e4,d7d5,d1g4")

@@ -25,6 +25,8 @@ struct Demo {
     var showsIntro = false
     var explains = false
     var isUpdated = false
+    /// `-app-start`: Die Startseite tritt auf wie nach einem echten Start. Sonst steht sie gleich fertig da, damit kein Bild davon abhängt, wie schnell es entsteht.
+    var showsArrival = false
     var hasClaudeKey = false
     var isOverLimit = false
     var hasStoredGames = false
@@ -112,7 +114,7 @@ struct Demo {
         }
         let nearby = invitation("-einladen").map { ($0, isHost: true) } ?? invitation("-beitreten").map { ($0, isHost: false) }
         return Demo(boardMoves: moves("-boardMoves"), liftedSquares: list("-angehoben").compactMap { Square($0) }, runningGame: moves("-partie"), isLight: arguments.contains("-hell"), followsSystem: arguments.contains("-wie-system"),
-                    showsIntro: arguments.contains("-einfuehrung"), explains: arguments.contains("-erklaeren"), isUpdated: arguments.contains("-neuerungen"), hasClaudeKey: arguments.contains("-schluessel"),
+                    showsIntro: arguments.contains("-einfuehrung"), explains: arguments.contains("-erklaeren"), isUpdated: arguments.contains("-neuerungen"), showsArrival: arguments.contains("-app-start"), hasClaudeKey: arguments.contains("-schluessel"),
                     isOverLimit: arguments.contains("-tageslimit"),
                     hasStoredGames: arguments.contains("-speicher"), isDisconnected: arguments.contains("-getrennt"), hasNoBoard: arguments.contains("-ohne-brett"), hasNoPermission: arguments.contains("-ohne-bluetooth"), isFlaky: arguments.contains("-wackelkontakt"), hasBrokenGame: arguments.contains("-unlesbar"),
                     hasTrap: arguments.contains("-falle"), hasHistory: arguments.contains("-verlauf"), hasReviewedTrap: arguments.contains("-ausgewertet"), hasTwoPlayerGame: arguments.contains("-zu-zweit"), catchesUp: arguments.contains("-nachholen"),
@@ -151,7 +153,7 @@ struct Demo {
                              coachAccount: CoachAccount(host: "coach.example", store: DemoSecrets(hasClaudeKey ? [.claude: "demo"] : [:]), http: DemoInvitations()),
                              coach: DemoCoach(outage: isOverLimit ? .dailyLimit : nil),
                              lichessStore: DemoSignIn(isSignedIn: lichess != nil), lichessHTTP: lichessHTTP, chessComHTTP: DemoChessCom(), package: ExtraPackage(offersTesterUnlock: package == .tester, store: package == .purchase ? DemoAppStore(isReachable: !hasNoAppStore) : nil),
-                             speech: SilentSpeech(), sound: SilentSounds(), nearbyLink: partner)
+                             arrival: showsArrival ? AppArrival() : AppArrival(marks: []), speech: SilentSpeech(), sound: SilentSounds(), nearbyLink: partner)
         var running = runningGame.isEmpty ? [] : [GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white, moves: runningGame)]
         if let seating, !running.isEmpty {
             settings.seating = seating

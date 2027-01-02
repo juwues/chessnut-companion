@@ -79,7 +79,7 @@ Warm, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bedeutung.
 - **Elfenbein** (`quiet`) tragen alle Nebenaktionen, neutral beschriftet.
 - **Figuren** stehen geschnitzt (`PieceTile`) für Spieler und Beginn, flach wie auf dem Brett, wo die Stellung zählt, und nie neben dem Wort, das sie nennt.
 - **Rot** (`blunder`) heißt Patzer oder dass etwas verloren geht. „Trennen“ und „Abmelden“ sind Nebenaktionen.
-- **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar, das Wort steht dabei. Das Bluetooth-Zeichen behält sein eigenes Blau.
+- **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar, das Wort steht dabei. Das Bluetooth-Zeichen trägt sein eigenes Blau, solange gesucht wird, sonst ist es grau: Blau sieht aus wie verbunden.
 - **Bernstein** gehört den Feldern und LEDs auf dem gezeigten Brett, nie einer Schrift oder einem Zeichen. `mistake` ist allein die Einstufung „Fehler“.
 - **Lila** (`extra`) gehört dem Zusatzpaket und steht nur, wo noch etwas gesperrt ist. Das Angebot dazu öffnet sich nie von selbst.
 - Kontrast: Text mindestens 4,5:1, Zustände 3:1.
