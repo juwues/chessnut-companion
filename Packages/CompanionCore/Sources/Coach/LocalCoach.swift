@@ -238,8 +238,10 @@ public enum LocalCoach {
                                 "Du warst schon im Nachteil, jetzt wird er größer."]
         case (_, _, true): ["Damit steht jetzt dein Gegner besser.", "Danach liegt der Vorteil bei deinem Gegner.", "Damit überlässt du deinem Gegner den Vorteil."]
         case (_, 60..., false): ["Dein Gegner steht weiter gut, aber sein Vorsprung ist kleiner geworden."]
-        case (_, 40..., false): ["Damit ist für dich wieder mehr drin."]
-        case (_, _, false): ["Damit stehst du jetzt besser."]
+        // Erst, wem der Zug nützt: „Damit stehst du besser“ klänge nach einem eigenen guten Zug.
+        case (_, 40..., false): ["Das hilft dir: Für dich ist wieder mehr drin."]
+        case (..<40, _, false): ["Das hilft dir: Dein Vorsprung wird noch größer."]
+        case (_, _, false): ["Das hilft dir: Jetzt stehst du besser."]
         }
         // Ohne Überschrift: Mehr als dieser Satz ließe sich nicht belegen.
         return Problem(lapse: .unclear, title: "",
@@ -286,6 +288,24 @@ public enum LocalCoach {
     /// Was besser gewesen wäre und warum, je ein Absatz.
     public static func betterAdvice(on ply: Int, of review: GameReview, in game: ChessGame, player: Side) -> String {
         facts(ply, review, game).map { better($0, Voice(isPlayer: $0.side == player)).text } ?? ""
+    }
+
+    /// Wie es nach dem Zug am stärksten weiterginge und wozu das gut wäre. Ist er schwach, heißt das: wie die Gegenseite ihn ausnutzt.
+    /// `nil`, wenn es danach nicht weiterging oder `comment` das schon gesagt hat.
+    public static func reply(on ply: Int, of review: GameReview, in game: ChessGame, player: Side) -> CoachMessage? {
+        guard let facts = facts(ply, review, game), let best = facts.reply.first else { return nil }
+        let voice = Voice(isPlayer: facts.side != player), isWeak = facts.judgement != .best && facts.judgement != .good
+        // „Jetzt kannst du den Turm auf e5 schlagen“ steht dann schon da.
+        if isWeak, case .wins(_, let square, true) = facts.loss, square == best.to { return nil }
+        guard let phrase = MovePhrase(best, in: facts.after, voice) else { return nil }
+        let purposes = Purpose.all(facts.reply, score: facts.scoreAfter.negated, in: facts.after)
+        // „Das gibt Schach“ erklärt noch nicht, was der Zug bringt. Dann ist ehrlicher, wie es danach steht.
+        let reason = purposes.first(where: Purpose.isStrong).map { Purpose.sentence($0, voice) }
+            ?? (voice.isPlayer ? standing(100 - facts.winAfter) : purposes.first.map { Purpose.sentence($0, voice) })
+        let statement = voice.isPlayer ? "Am stärksten ist jetzt, \(phrase.toInfinitive)." : "Am stärksten ist für deinen Gegner jetzt, \(phrase.toInfinitive)."
+        let happened = review.moves[ply + 1].move == best ? "Genau das \(voice.isPlayer ? "hast du" : "hat er") auch gespielt." : nil
+        return CoachMessage(text: CoachText.join([reason.map { "\(statement) \($0)" } ?? statement, happened]),
+                            annotation: arrow(best, voice.isPlayer ? .good : .bad))
     }
 
     /// Genau ein Moment je Highlight.

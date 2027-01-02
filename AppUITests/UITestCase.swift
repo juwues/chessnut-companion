@@ -146,10 +146,20 @@ class UITestCase: XCTestCase {
         link.tap()
     }
 
+    /// Heißt je nach Güte des Zugs „Was wäre besser gewesen?“ oder „Was wäre noch besser gewesen?“.
+    func betterQuestion(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Was wäre' AND label ENDSWITH 'besser gewesen?'")).firstMatch
+    }
+
+    /// Ein Zug, der statt des gespielten möglich war, mit seinen Werten.
+    func alternative(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label MATCHES '.+, (Beste Wahl|Am häufigsten|Auch möglich), Bewertung.+'")).firstMatch
+    }
+
     /// Blättert mit dem Coach bis zu einem Zug, zu dem man „Was wäre besser gewesen?“ fragen kann. Zu starken Zügen gibt es nichts Besseres,
     /// Fehler sind Aufgaben. Stockfish rechnet mit zwei Threads nie ganz gleich: Selten zählen alle vier Highlights als Fehler, dann wird neu ausgewertet.
     func goToRefinement(_ app: XCUIApplication) {
-        let better = app.buttons["Was wäre besser gewesen?"], next = app.buttons["Nächstes Highlight"]
+        let better = betterQuestion(app), next = app.buttons["Nächstes Highlight"]
         for attempt in 0..<3 {
             if attempt > 0 {
                 app.terminate()
@@ -164,9 +174,10 @@ class UITestCase: XCTestCase {
         XCTFail("In drei Auswertungen keine kleine Verbesserung")
     }
 
-    /// Steht in der Reihe zwischen „Was wäre besser gewesen?“ und „Worauf kommt es jetzt an?“. Welche es ist, hängt davon ab, wie schwach der Zug war.
+    /// Steht in der Reihe zwischen „Was wäre besser gewesen?“ und der letzten. Wie sie heißt, hängt davon ab, wie schwach der Zug war und was danach kam.
     func secondQuestion(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label IN %@", ["Was hat mein Gegner jetzt vor?", "Woran hätte ich das erkannt?"])).firstMatch
+        let reply = app.buttons.matching(NSPredicate(format: "label IN %@", ["Wie antwortet mein Gegner am besten?", "Wie kann mein Gegner das ausnutzen?"])).firstMatch
+        return reply.exists ? reply : app.buttons["Woran hätte ich das erkannt?"]
     }
 
     /// Vor und zwischen den Fehlern kann eine kleine Verbesserung liegen, das kann von Auswertung zu Auswertung wechseln.

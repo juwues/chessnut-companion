@@ -24,6 +24,53 @@ struct JessLabel: View {
     }
 }
 
+/// Was Jess zu dem sagt, was gerade zu sehen ist. Antippen öffnet das Gespräch dazu.
+struct JessRow: View {
+    var text: String
+    /// `nil`, wenn es darüber hinaus nichts zu fragen gibt. Dann steht der Satz ohne Fläche da, sonst lüde er zum Antippen ein.
+    var action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if let action {
+            Button(action: action) { content.tinted(in: .rect(cornerRadius: 16, style: .continuous)) }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Jess fragen")
+                .accessibilityValue(text)
+        } else {
+            content.accessibilityElement(children: .ignore).accessibilityLabel("Jess: \(text)")
+        }
+    }
+
+    private var content: some View {
+        // Bei sehr großer Schrift braucht der Text die ganze Breite.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            HStack {
+                JessMark(size: 44)
+                if isLarge { Spacer(minLength: 0); chevron }
+            }
+            Text(text)
+                .font(.subheadline)
+                .multilineTextAlignment(.leading)
+                .lineLimit(isLarge ? nil : 3)
+                .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: isLarge)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !isLarge { chevron }
+        }
+        .padding(8)
+        .frame(minHeight: 64)
+    }
+
+    @ViewBuilder private var chevron: some View {
+        if action != nil {
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).padding(.trailing, 4).accessibilityHidden(true)
+        }
+    }
+}
+
 /// Coach-Text in kurzen Absätzen.
 struct CoachParagraphs: View {
     var text: String

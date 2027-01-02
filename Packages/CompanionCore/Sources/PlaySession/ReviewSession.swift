@@ -63,6 +63,7 @@ public final class ReviewSession {
     private let onChange: @MainActor (GameChange) -> Void
     @ObservationIgnored private var comments: [Int: CoachMessage] = [:]
     @ObservationIgnored private var advice: [Int: String] = [:]
+    @ObservationIgnored private var replies: [Int: CoachMessage?] = [:]
     @ObservationIgnored private var exercises: [Int: Exercise] = [:]
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Coach-Texte und Antworten aus der gezeigten Sicht.
@@ -97,6 +98,7 @@ public final class ReviewSession {
         self.side = side
         comments = [:]
         advice = [:]
+        replies = [:]
         leaveBoard()
         exercises = [:]
         answers = []
@@ -140,7 +142,7 @@ public final class ReviewSession {
     /// Zug, der zur gezeigten Stellung geführt hat.
     public var shownMove: ReviewedMove? { move(at: ply) }
 
-    private func move(at ply: Int) -> ReviewedMove? {
+    func move(at ply: Int) -> ReviewedMove? {
         guard ply > 0, let moves = record.review?.moves, moves.indices.contains(ply - 1) else { return nil }
         return moves[ply - 1]
     }
@@ -186,6 +188,15 @@ public final class ReviewSession {
         let text = LocalCoach.betterAdvice(on: ply - 1, of: review, in: game, player: side)
         advice[ply] = text
         return text
+    }
+
+    /// Wie es nach dem Zug am stärksten weiterginge. `nil`, wenn es dazu nichts Neues zu sagen gibt.
+    public func reply(at ply: Int) -> CoachMessage? {
+        guard ply > 0, let review = record.review else { return nil }
+        if let known = replies[ply] { return known }
+        let reply = LocalCoach.reply(on: ply - 1, of: review, in: game, player: side)
+        replies[ply] = .some(reply)
+        return reply
     }
 
     /// Stellung auf dem Brett. Ohne den besseren oder ausprobierte Züge bleibt es bei der gespielten.

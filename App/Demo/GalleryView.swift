@@ -75,7 +75,9 @@ struct GalleryView: View {
                     }
                     MainBar(piece: Piece(.white, .knight), title: "Startbalken gesperrt", subtitle: "Mit einem Satz dazu") {}.disabled(true)
                     MainBar(piece: Piece(.white, .knight), title: "Startbalken wartet", subtitle: "Mit einem Satz dazu") {}.waiting(true)
-                    Button {} label: { JessLabel("Jess fragen") }.buttonStyle(.primary).controlSize(.small)
+                    Button("Hauptaktion, niedriger") {}.buttonStyle(.primary).controlSize(.small)
+                    JessRow(text: "Das hilft dir: Dein Vorsprung wird noch größer.") {}
+                    JessRow(text: "Das nimmt Raum im Zentrum.")
                 }
                 VStack(spacing: 12) {
                     Toggle("Schalter an", isOn: $isOn)

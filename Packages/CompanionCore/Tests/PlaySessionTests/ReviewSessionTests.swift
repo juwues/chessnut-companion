@@ -230,6 +230,50 @@ private actor CountingCoach: ChessCoach {
         #expect(session.questions(at: 4) == [])
     }
 
+    /// 1. e4 d5 2. Dg4 Lxg4 3. a3 Sf6, mit vorgegebener Auswertung: erst gut, dann stellt Weiß die Dame ein.
+    private func judged(_ coach: (any ChessCoach)?, side: Side = .white, twoPlayers: Bool = false, queen: MoveJudgement = .blunder) throws -> ReviewSession {
+        let moves = "e2e4 d7d5 d1g4 c8g4 a2a3 g8f6".split(separator: " ").map { ChessMove(uci: String($0))! }
+        var record = GameRecord(opponent: twoPlayers ? nil : .maia(.small, elo: 1200), playerSide: side, moves: moves, outcome: .win(.black, .resignation))
+        let game = try record.game()
+        func reviewed(_ ply: Int, _ before: Int, _ after: Int, _ judgement: MoveJudgement, _ best: [String]) -> ReviewedMove {
+            let isWhite = ply % 2 == 0, win = { WinProbability.percent(for: .centipawns(isWhite ? $0 : -$0)) }
+            let start = ChessGame(fen: game.fen(atPly: ply))!
+            return ReviewedMove(ply: ply, side: isWhite ? .white : .black, san: game.moves[ply].san, move: moves[ply], scoreBefore: .centipawns(before), scoreAfter: .centipawns(after),
+                                winBefore: win(before), winAfter: win(after), judgement: judgement, bestMove: start.move(san: best[0]), bestLine: best)
+        }
+        record.review = GameReview(moves: [
+            reviewed(0, 30, 30, .best, ["e4", "e5"]), reviewed(1, 30, 60, .good, ["e5", "Nf3"]), reviewed(2, 60, -900, queen, ["exd5", "Qxd5"]),
+            reviewed(3, -900, -900, .best, ["Bxg4", "f3"]), reviewed(4, -900, -950, .good, ["f3", "Bd7"]), reviewed(5, -950, -950, .best, ["Nf6", "Nc3"]),
+        ], accuracyWhite: 50, accuracyBlack: 95)
+        return try ReviewSession(record: record, reviewer: GameReviewer(analyzer: FixedAnalyzer(), predictor: nil), coach: coach)
+    }
+
+    /// Welche Frage vorn steht und wie sie heißt, hängt davon ab, wer gezogen hat und wie gut.
+    @Test func questionsFollowMoverAndQuality() throws {
+        func texts(_ session: ReviewSession, _ ply: Int) -> [String] { session.openQuestions(at: ply).map { session.text(of: $0, at: ply) } }
+        let white = try judged(nil)
+        #expect(texts(white, 0).isEmpty)
+        #expect(texts(white, 1) == ["Wie antwortet mein Gegner am besten?"])
+        #expect(texts(white, 2) == ["Was ist jetzt mein bester Zug?"])
+        // Dass der Läufer die Dame schlagen kann, sagt Jess schon von sich aus.
+        #expect(texts(white, 3) == ["Was wäre besser gewesen?"])
+        // Nach dem letzten Zug geht es nicht weiter.
+        #expect(texts(white, 6).isEmpty)
+        #expect(texts(try judged(nil, side: .black), 3) == ["Was wäre für meinen Gegner besser gewesen?"])
+        #expect(texts(try judged(nil, side: .black, twoPlayers: true), 3) == ["Was wäre für Weiß besser gewesen?"])
+        #expect(texts(try judged(nil, queen: .good), 3).first == "Was wäre noch besser gewesen?")
+    }
+
+    /// Höchstens drei auf einmal. Was beantwortet ist, macht der nächsten Platz.
+    @Test func questionsOfTheModelComeLast() throws {
+        let session = try judged(CountingCoach())
+        #expect(session.openQuestions(at: 3) == [.better, .coach(.warningSign), .coach(.keyPoint)])
+        #expect(session.openQuestions(at: 3, knowsBetter: true).first == .flaw)
+        #expect(session.openQuestions(at: 2) == [.reply, .coach(.opponentIdea), .coach(.keyPoint)])
+        #expect(session.openQuestions(at: 1) == [.reply, .coach(.keyPoint), .coach(.opponentIdea)])
+        #expect(session.openQuestions(at: 1, asked: [.reply]) == [.coach(.keyPoint), .coach(.opponentIdea)])
+    }
+
     @Test func eachQuestionIsAskedOnce() async throws {
         let coach = CountingCoach()
         let session = try session(coach)
