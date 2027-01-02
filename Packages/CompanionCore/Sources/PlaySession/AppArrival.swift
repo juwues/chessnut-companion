@@ -85,8 +85,7 @@ public final class AppArrival {
 
     /// Wie weit das Licht schon gezogen ist, von 0 bis 1.
     public func light(at date: Date) -> Double {
-        guard step != .waiting else { return 0 }
-        guard let lightStart else { return 1 }
+        guard step == .light, let lightStart else { return step == .waiting ? 0 : 1 }
         return min(1, max(0, date.timeIntervalSince(lightStart) / Self.lightLength.inSeconds))
     }
 
@@ -94,7 +93,6 @@ public final class AppArrival {
     public func hurry() {
         guard step < .introducing, !isCutShort else { return }
         run?.cancel()
-        lightStart = nil
         step = .introducing
         let rest = (time(of: .settled) ?? .zero) - (time(of: .introducing) ?? .zero)
         run = Task { [weak self] in
