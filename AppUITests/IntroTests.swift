@@ -6,7 +6,7 @@ final class IntroTests: UITestCase {
     /// Erster Start: durch die Einführung direkt in die erste Partie, mit dem, was eingestellt ist.
     func testIntroduction() throws {
         let app = launch("-einfuehrung")
-        let titles = ["Spiele, wo du magst", "Gegner, die zu dir passen", "Jess, dein Smart Coach", "Zu zweit spielen", "Online spielen mit Lichess"]
+        let titles = ["Spiele, wo du magst", "Gegner, die zu dir passen", "Dein Smart Coach", "Zu zweit spielen", "Online spielen mit Lichess"]
         XCTAssertTrue(welcome(app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Intro überspringen"].exists)
         for (index, title) in ([welcome(app)] + titles.map { app.staticTexts[$0] }).enumerated() {
@@ -79,7 +79,7 @@ final class IntroTests: UITestCase {
     func testJessIsIntroducedOnce() throws {
         let app = launch("-einfuehrung")
         startWithoutIntroduction(app)
-        let introduction = app.staticTexts["Hi, ich bin Jess, dein Coach"]
+        let introduction = app.staticTexts["Hi, ich bin dein Coach"]
         button(app, "Tipp").tap()
         XCTAssertTrue(button(app, "Mehr verraten").waitForExistence(timeout: 30))
         XCTAssertTrue(introduction.exists)
@@ -100,13 +100,13 @@ final class IntroTests: UITestCase {
         waitForStatus(app, "Verloren", timeout: 5)
         button(app, "Partie auswerten").tap()
         waitForReview(app)
-        let greeting = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Hi, ich bin Jess, dein Coach.'")).firstMatch
+        let greeting = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Hi, ich bin dein Coach.'")).firstMatch
         XCTAssertTrue(greeting.exists)
         sleep(1)
         shoot("36-jess-in-der-auswertung")
         // Nach einem einzigen Zug ist nichts aufgefallen, also bietet Jess auch kein Gespräch an.
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Mir ist kein Zug aufgefallen'")).firstMatch.exists)
-        XCTAssertFalse(app.buttons["Mit Jess besprechen"].exists)
+        XCTAssertFalse(app.buttons["Mit dem Coach besprechen"].exists)
         XCTAssertLessThan(app.buttons["Vollständige Analyse"].frame.maxY, app.frame.maxY - 40, "Die Hauptaktion soll ohne Rollen zu sehen sein")
         openFullAnalysis(app)
         XCTAssertTrue(app.buttons["Nächster Zug"].waitForExistence(timeout: 5))
