@@ -250,8 +250,8 @@ extension OpponentChoice.Engine {
 
     func detail(_ pace: OpponentPace) -> String {
         switch self {
-        case .maia: "Macht Fehler wie ein Mensch und \(pace.phrase), mit der Engine \(name)."
-        case .stockfish: "Rechnet wie eine Maschine und \(pace.phrase), mit der Engine \(name)."
+        case .maia: "Macht Fehler wie ein Mensch und \(pace.phrase), mit \(name)."
+        case .stockfish: "Rechnet wie eine Maschine und \(pace.phrase), mit \(name)."
         }
     }
 
@@ -497,6 +497,13 @@ extension OpponentChoice {
         case .weaker(let elo): "„\(engine.title)“ geht nur bis Elo \(elo). Dein Gegner wird dadurch schwächer."
         case nil: nil
         }
+    }
+}
+
+extension OpponentChoice {
+    /// Wenn `isTooStrong` gilt.
+    var tooStrongText: String {
+        "„\(engine.title)“ ist auch auf der leichtesten Stufe stärker, als du gewählt hast. „\(Engine.maia.title)“ passt besser."
     }
 }
 

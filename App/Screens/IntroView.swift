@@ -276,7 +276,7 @@ private struct SetupPage: View {
                     engine
                 }
                 // Kommt oder geht ein Hinweis, rücken die Flächen darunter ruhig nach.
-                .animation(reduceMotion ? nil : .page, value: isTooStrong)
+                .animation(reduceMotion ? nil : .page, value: model.settings.opponentChoice.isTooStrong)
                 if typeSize.isAccessibilitySize { Button("Fertig", action: close).buttonStyle(.secondary) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -372,12 +372,6 @@ private struct SetupPage: View {
         }
     }
 
-    /// Die Engine kann gar nicht so schwach spielen wie gewünscht. Zählt erst ab einer ganzen Stufe: „Ab und zu“ und die leichteste von Stockfish sind dieselbe.
-    private var isTooStrong: Bool {
-        let choice = model.settings.opponentChoice, least = choice.scale.elo.lowerBound
-        return choice.wish.map { $0 < least && StrengthLevel(elo: $0) != StrengthLevel(elo: least) } ?? false
-    }
-
     private var engine: some View {
         let choice = model.settings.opponentChoice
         return SetupPanel(title: "Wie soll dein Gegner spielen?") {
@@ -391,7 +385,7 @@ private struct SetupPage: View {
                                 // Rechts oben sitzt der Haken.
                                 if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted).padding(.trailing, 8) }
                             }
-                            Text(item.detail(choice.engine == item ? model.settings.opponentPace : item.usualPace)).font(.subheadline).foregroundStyle(Color.inkMuted)
+                            Text(item.detail(choice.engine == item ? model.settings.opponentPace : item.usualPace)).font(.subheadline).unhyphenated().foregroundStyle(Color.inkMuted)
                         }
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -399,12 +393,12 @@ private struct SetupPage: View {
                     }
                 }
                 // Sonst wundert sich, wer noch lernt, über einen zu starken Gegner.
-                if isTooStrong {
-                    Text("„\(choice.engine.title)“ ist auch auf der leichtesten Stufe stärker, als du gewählt hast. „\(OpponentChoice.Engine.maia.title)“ passt besser.")
+                if choice.isTooStrong {
+                    Text(choice.tooStrongText)
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text("Maia ist eine Entwicklung des CSSLab der Universität Toronto. Stockfish ist eine Entwicklung der Stockfish-Community.")
+                Text("Maia und Stockfish sind Schach-Engines. Maia kommt vom CSSLab der Universität Toronto, Stockfish von der Stockfish-Community.")
                     .font(.footnote)
                     .foregroundStyle(Color.inkMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)

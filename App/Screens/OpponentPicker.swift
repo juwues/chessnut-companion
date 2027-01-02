@@ -45,6 +45,8 @@ struct StrengthPicker: View {
             slider.padding(.top, 8)
         }
         .onChange(of: choice.engine) { correction = choice.adjustmentText }
+        // Die Spielweise aus den Einstellungen kann schon beim Öffnen stärker sein als gewünscht.
+        .onAppear { if !isOwn, correction == nil, choice.isTooStrong { correction = choice.adjustmentText } }
         .alert("Elo eingeben", isPresented: $isTyping) {
             TextField("Elo", text: $typed).keyboardType(.numberPad)
             Button("Abbrechen", role: .cancel) {}

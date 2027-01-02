@@ -128,27 +128,24 @@ struct OpponentSettingsView: View {
                     ($0.title, $0.detail($0 == engine ? settings.opponentPace : $0.usualPace))
                 }
             } header: { SettingsHeader("Spielweise") } footer: {
-                SettingsNote("Die Vorauswahl für neue Partien.")
+                SettingsNote(settings.opponentChoice.isTooStrong ? settings.opponentChoice.tooStrongText
+                    : "Die Vorauswahl für neue Partien. Dahinter stecken die Engines Maia 3 und Stockfish. Bei Maia entspricht die Elo-Zahl der Wertung auf Lichess.")
             }
 
             Section {
-                Picker(selection: $settings.opponentPace) {
-                    ForEach(OpponentPace.allCases, id: \.self) { Text($0.title).tag($0) }
-                } label: { RowLabel(title: "Tempo", detail: settings.opponentPace.detail) }
-                .tint(Color.inkMuted)
+                ChoiceRow(title: "Tempo", detail: settings.opponentPace.detail, options: OpponentPace.allCases, selection: $settings.opponentPace) { $0.title }
+                    .inForm()
                 // Bei Stockfish bewirkt es nichts. Nur ein laufender Download bleibt zu sehen.
                 if engine == .maia || missing != nil {
                     modelPicker(missing ?? settings.opponentChoice.maiaModel)
                     if let missing { MissingModelRow(item: missing, current: settings.opponentChoice.maiaModel) }
                 }
-            } header: { SettingsHeader("Anpassen") } footer: {
-                if engine == .maia { SettingsNote("Bei „\(engine.title)“ entspricht die Elo-Zahl der Wertung auf Lichess.") }
-            }
+            } header: { SettingsHeader("Anpassen") }
 
             if !loaded.isEmpty {
                 Section {
                     ForEach(loaded, id: \.self) { item in
-                        SettingsEntry(title: item.title, detail: item.size) {
+                        SettingsEntry(title: item.title, detail: [item.size, item == settings.opponentChoice.maiaModel ? "gerade gewählt" : nil].compactMap { $0 }.joined(separator: ", ")) {
                             Button("Löschen") { model.deleteModel(item) }.accessibilityLabel("Modell \(item.title) löschen")
                         }
                     }
@@ -162,14 +159,19 @@ struct OpponentSettingsView: View {
 
     /// Auch was noch fehlt, lässt sich wählen. Geladen wird erst, wer das Angebot darunter annimmt.
     private func modelPicker(_ chosen: MaiaModel) -> some View {
-        Picker(selection: Binding { chosen } set: { model.chooseModel($0) }) {
-            ForEach(MaiaModel.allCases, id: \.self) { item in
-                let size = model.library.state(item) == .ready ? nil : item.size
-                Text(size.map { "\(item.title) – \($0)" } ?? item.title).tag(item)
-            }
-        } label: { RowLabel(title: "Maia-Modell", detail: chosen.detail) } currentValueLabel: { Text(chosen.title) }
-        .tint(Color.inkMuted)
+        ChoiceRow(title: "Maia-Modell", detail: chosen.detail, options: MaiaModel.allCases, selection: Binding { chosen } set: { model.chooseModel($0) }) {
+            $0.title
+        } menuTitle: { item in
+            let size = model.library.state(item) == .ready ? nil : item.size
+            return size.map { "\(item.title) – \($0)" } ?? item.title
+        }
+        .inForm()
     }
+}
+
+private extension ChoiceRow {
+    /// Ein Formular gibt seinen Zeilen schon Abstand, den eigenen braucht sie dort nicht. Anders als die Zeile von iOS hält sie den Wert immer rechts.
+    func inForm() -> some View { padding(.vertical, -10) }
 }
 
 /// Das gewählte Modell fehlt noch: gleich laden, mit Fortschritt und Abbrechen.
@@ -436,7 +438,7 @@ private struct SettingsChoice<Value: Hashable>: View {
             ForEach(options, id: \.self) { item in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(text(item).title)
-                    Text(text(item).detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                    Text(text(item).detail).font(.subheadline).foregroundStyle(Color.inkMuted).unhyphenated()
                 }
                 .tag(item)
             }
