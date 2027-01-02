@@ -40,6 +40,7 @@ partie-gegenueber-tipp | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -tipp -zei
 partie-gegenueber-gross | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -zeige partie -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 quer-gegenueber | -partie e2e4,e7e5,g1f3 -sitzweise gegenueber -quer | 5
 partie-sieg | -partie e2e4,e7e5,f1c4,b8c6,d1h5,g8f6 -zeige partie -zuege h5f7 | 11
+partie-sieg-gross | -partie e2e4,e7e5,f1c4,b8c6,d1h5,g8f6 -zeige partie -zuege h5f7 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 11
 partie-uhr | -partie e2e4,e7e5,g1f3,d7d6 -restzeit 200 -zeige partie
 quer-partie | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -quer | 5
 quer-partie-gross | -partie e2e4,e7e5,g1f3,d7d6,d2d4,c8g4 -quer -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL | 5
@@ -70,6 +71,7 @@ partien | -verlauf -zeige partien
 partien-vom-brett | -speicher -zeige partien
 partien-vom-brett-gross | -speicher -zeige partien -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 partiedetails | -verlauf -zeige partiedetails
+partiedetails-nach-partie | -verlauf -zeige partiedetails-nach-partie
 partiedetails-zu-zweit | -verlauf -zu-zweit -zeige partiedetails
 partiedetails-gross | -verlauf -zeige partiedetails -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 analyse | -verlauf -zeige analyse

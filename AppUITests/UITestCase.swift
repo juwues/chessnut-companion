@@ -116,6 +116,13 @@ class UITestCase: XCTestCase {
         app.alerts.buttons[answer].tap()
     }
 
+    /// Nach dem Ende der Partie führt nichts mehr zurück, man schließt sie.
+    func closeGame(_ app: XCUIApplication) {
+        let close = app.navigationBars.buttons["Schließen"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+    }
+
     /// Über die Auswahl „Wo spielt ihr?“ zur Vorbereitung.
     func openTwoPlayer(_ app: XCUIApplication, _ way: String = "An diesem Gerät") {
         let start = button(app, "Zu zweit")

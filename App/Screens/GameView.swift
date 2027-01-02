@@ -168,8 +168,9 @@ struct GameView: View {
         ZStack { if isLandscape { landscape } else { board } }
             .toolbarVisibility(isLandscape ? .hidden : .visible, for: .navigationBar)
             // Ein Pfeil zurück sagt mitten in der Partie nicht, was aus ihr wird. Mit ihm entfällt das Wischen vom Rand, das beim Ziehen auf
-            // der äußersten Linie versehentlich hinausführte.
-            .navigationBarBackButtonHidden(entrance != .all || !session.exits.isEmpty)
+            // der äußersten Linie versehentlich hinausführte. Nach dem Ende läse er sich als Weg zurück in die Partie.
+            .navigationBarBackButtonHidden(entrance != .all || session.isEnded || !session.exits.isEmpty)
+            .accessibilityAction(.escape) { if session.showsResult { leave { dismiss() } } }
             .onChange(of: isLandscape) { _, isLandscape in
                 // Sonst stünde er nach dem Zurückdrehen noch einmal da.
                 notice = nil
@@ -477,6 +478,7 @@ struct GameView: View {
                 // Kommt erst mit dem Ergebnis.
                 if !session.isEnded || session.showsResult { ShareToolbarItem(record: session.record, isSharing: $isSharing) }
                 ToolbarItem(placement: .topBarTrailing) { moreMenu }
+                if session.showsResult { CloseToolbarItem { dismiss() } }
             }
         }
     }

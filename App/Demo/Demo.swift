@@ -255,6 +255,7 @@ struct Demo {
         // Eine mit eigenem Fehler, sonst hätte Jess nichts zu besprechen.
         if let lost = model.games.first(where: { game in game.review?.moves.contains { $0.judgement == .blunder && $0.side == game.playerSide } == true }) {
             screens["partiedetails"] = .review(lost.id)
+            screens["partiedetails-nach-partie"] = .review(lost.id, closes: true)
             screens["analyse"] = .analysis(lost.id)
             screens["besprechung"] = .guidedReview(lost.id)
         }

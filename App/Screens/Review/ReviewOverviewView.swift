@@ -10,6 +10,7 @@ struct ReviewOverviewView: View {
     /// Die Partie davor ist vorbei: Von hier geht es nicht zurück, sondern zur Startseite.
     var closes = false
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     /// Der Coach hat hier eben noch gerechnet und geht aus dem Überlegen in sein Fazit über.
     @State private var hasSeenAnalysis = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -50,12 +51,8 @@ struct ReviewOverviewView: View {
         .navigationTitle(record.pageTitle(isShort: typeSize.isAccessibilitySize))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(closes)
-        .toolbar {
-            if closes {
-                ToolbarItem(placement: .topBarLeading) { CloseButton { model.path = [] } }
-            }
-        }
-        .gameMenu(for: record)
+        .gameMenu(for: record, onClose: closes ? { model.path = [] } : nil)
+        .accessibilityAction(.escape) { if closes { model.path = [] } else { dismiss() } }
         .onAppear { session.startReview() }
         .onDisappear { if session.verdict != nil { model.settings.knowsJess = true } }
     }
