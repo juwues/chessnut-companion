@@ -273,7 +273,7 @@ struct GameView: View {
                 exitMenu.menuStyle(.button).buttonStyle(.compact)
             }
             Text(session.statusText).font(.headline).accessibilityIdentifier("status").lineLimit(1).minimumScaleFactor(0.7)
-                .swaps(with: showsHeadline && session.boardTask == nil ? nil : session.statusText, alignment: .center)
+                .swaps(with: marksTurn || showsHeadline && session.boardTask == nil ? nil : session.statusText, alignment: .center)
                 .frame(maxWidth: .infinity)
                 .animation(.fade, value: session.statusText)
             if GameFilm.exists(for: session.record) {
@@ -380,6 +380,8 @@ struct GameView: View {
                     }
                     if showsFarTools {
                         tools(for: bottom.opposite).rotationEffect(.degrees(180))
+                            // Nicht zu dicht an „Beenden“ und „Mehr“, die Hand kommt von der anderen Seite.
+                            .padding(.top, 8)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { farToolsHeight = $0 }
                             .transition(.rearranged)
                     }
@@ -519,12 +521,14 @@ struct GameView: View {
         }
     }
 
-    @ViewBuilder private var seatOptions: some View {
-        Picker("Ihr sitzt", systemImage: "person.2", selection: Bindable(model.settings).seating) {
-            ForEach(Seating.allCases, id: \.self) { Text($0.title).tag($0) }
-        }
-        .pickerStyle(.menu)
-        if model.settings.seating == .beside { Toggle("Brett dreht sich mit", systemImage: "arrow.triangle.2.circlepath", isOn: turnsBoard) }
+    /// In einem eigenen Menü, sonst passte „Mehr“ nicht mehr ganz auf kleine iPhones.
+    private var seatOptions: some View {
+        Menu {
+            Picker("Ihr sitzt", selection: Bindable(model.settings).seating) { ForEach(Seating.allCases, id: \.self) { Text($0.title).tag($0) } }
+                .pickerStyle(.inline)
+                .labelsVisibility(.hidden)
+            if model.settings.seating == .beside { Toggle("Brett dreht sich mit", isOn: turnsBoard) }
+        } label: { Label("Ihr sitzt", systemImage: "person.2") }
     }
 
     private var turnsBoard: Binding<Bool> {
@@ -533,7 +537,7 @@ struct GameView: View {
             // Wer es abstellt, will, dass es so liegen bleibt, wie es gerade liegt.
             let side = bottom
             seat = side
-            flippedGame = side == session.playerSide ? nil : session.id
+            flippedGame = $0 || side == session.playerSide ? nil : session.id
             settings.turnsBoard = $0
             notice = .boardTurns($0)
         }
@@ -634,8 +638,10 @@ struct GameView: View {
     private var seated: some View {
         turnable
             .task(id: turnWish) { await followTurn() }
-            .onChange(of: session.addressee) { _, side in if let side { reader = side } }
+            .onChange(of: session.addressee, initial: true) { _, side in if let side { reader = side } }
             .onChange(of: session.id) { seat = nil }
+            // Wie es beim Nebeneinander lag, sagt nichts darüber, wer gegenüber wo sitzt.
+            .onChange(of: model.settings.seating) { flippedGame = nil }
             // Das Brett entsteht dabei neu, gewählt ist darauf nichts mehr.
             .onChange(of: isLandscape) { touch = .none }
     }
@@ -655,6 +661,9 @@ struct GameView: View {
         try? await Task.sleep(for: .seconds(0.45))
         isTurning = false
     }
+
+    /// Gegenüber könnte den Status in der Kopfleiste nur einer lesen. Da steht bei den Namen, wer am Zug ist.
+    private var marksTurn: Bool { isAcross && session.phase == .playerToMove }
 
     /// Wer gegenüber sitzt, hat dieselben Werkzeuge vor sich. Quer liegen sie für beide gleich nah neben dem Brett.
     private var showsFarTools: Bool { isAcross && !session.isEnded && !isLandscape }
@@ -707,8 +716,7 @@ struct GameView: View {
 
     /// Steht der Status schon groß darunter, bleibt die Kopfleiste leer, bis er aus dem Bild gerollt ist.
     private var showsTitle: Bool {
-        // Gegenüber könnte ihn nur einer lesen, da steht es bei den Namen.
-        if isAcross, session.phase == .playerToMove { return false }
+        if marksTurn { return false }
         guard showsHeadline else { return true }
         return scrolled == .all || scrolled == .none && session.boardTask != nil
     }
@@ -807,7 +815,7 @@ struct GameView: View {
             if side == opponentSide, let rating = session.record.online?.opponentRating {
                 Text(verbatim: "\(rating)").foregroundStyle(Color.inkMuted).monospacedDigit().accessibilityLabel("Wertung \(rating)")
             }
-            if isAcross, side == session.game.sideToMove { TurnMark() }
+            if marksTurn, side == session.game.sideToMove { TurnMark() }
             if isThinking { ProgressView().controlSize(.small).accessibilityLabel("denkt nach") }
             Spacer(minLength: 8).layoutPriority(-2)
             // Name und Uhr gehen vor.
@@ -889,7 +897,8 @@ struct GameView: View {
                 if !model.isAtBoard {
                     MoveLabel(MoveWording(last), detail: session.name(of: last.side))
                 }
-                MoveStrip(game: session.game)
+                // Gegenüber stehen auch oben Werkzeuge, auf kleinen iPhones schaute sie nur halb hervor.
+                if !showsFarTools { MoveStrip(game: session.game) }
             }
         }
     }
@@ -972,7 +981,7 @@ struct GameView: View {
         if session.phase == .settingUp {
             skipSetup
         } else if !session.isEnded, session.remote == nil || session.hasCoach {
-            tools(for: isAcross ? bottom : nil).inActionBar(isLandscape)
+            tools(for: showsFarTools ? bottom : nil).inActionBar(isLandscape)
         }
     }
 

@@ -118,13 +118,13 @@ final class TwoPlayerTests: UITestCase {
         button(app, "Zurücknehmen").tap()
         waitForSide("Schwarz")
 
-        choose("Brett dreht sich mit")
+        choose("Ihr sitzt", "Brett dreht sich mit")
         sleep(1)
         shoot("63-nebeneinander-liegt-still")
         play(app, "b8", "c6", "schwarzer Springer")
         sleep(3)
         XCTAssertLessThan(corner.frame.midY, far.frame.midY, "Das Brett bleibt liegen")
-        choose("Brett dreht sich mit")
+        choose("Ihr sitzt", "Brett dreht sich mit")
         waitForSide("Weiß")
 
         choose("Ihr sitzt", "Gegenüber")

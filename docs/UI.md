@@ -203,7 +203,7 @@ Gegnerzeile, Brett, Spielerzeile (mit Bedenkzeit steht rechts die Restzeit), Sta
 
 ### Partie zu zweit an einem Bildschirm
 
-Wie ihr sitzt, steht vor der Partie als eine Zeile und in der Partie unter „Mehr“ bei der Ansicht des Bretts. **Nebeneinander** sieht die Partie aus wie sonst, das Brett dreht sich mit; wem das zu unruhig ist, der stellt es darunter ab. **Gegenüber** ist der Bildschirm gespiegelt wie ein Tisch: Über dem Brett liegen Name und Werkzeuge der anderen Seite, zu ihr gedreht, unten die eigenen. Wer am Zug ist, steht dort grün beim Namen (`TurnMark`) statt in der Kopfleiste, die nur einer lesen könnte. Jess bleibt unter dem Brett, damit es nicht verrutscht, und der Text dreht sich zu dem, für den er ist. Quer gibt es die Werkzeuge nur einmal, sie liegen dort für beide gleich nah. Das Ergebnis und alles unter „Mehr“ und „Beenden“ liest man von der Seite des Geräts.
+Wie ihr sitzt, steht vor der Partie als eine Zeile und in der Partie unter „Mehr“ bei der Ansicht des Bretts. **Nebeneinander** sieht die Partie aus wie sonst, das Brett dreht sich mit; wem das zu unruhig ist, der stellt es im selben Menü ab. **Gegenüber** ist der Bildschirm gespiegelt wie ein Tisch: Über dem Brett liegen Name und Werkzeuge der anderen Seite, zu ihr gedreht, unten die eigenen. Wer am Zug ist, steht dort grün beim Namen (`TurnMark`) statt in der Kopfleiste, die nur einer lesen könnte. Jess bleibt unter dem Brett, damit es nicht verrutscht, und der Text dreht sich zu dem, für den er ist. Die Zugfolge fehlt hochkant, der letzte Zug steht in Worten da. Quer gibt es die Werkzeuge nur einmal, sie liegen dort für beide gleich nah. Das Ergebnis und alles unter „Mehr“ und „Beenden“ liest man von der Seite des Geräts.
 
 ### Partie am echten Brett
 
