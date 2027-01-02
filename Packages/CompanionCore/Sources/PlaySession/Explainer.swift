@@ -15,7 +15,8 @@ extension GameSession {
         guard remote == nil, !isEnded, !hasExplained, phase == .settingUp || game.moves.count <= 1 else { return nil }
         // Zu zweit zieht jeder selbst, da ist am Brett nichts anders als sonst.
         if isAtBoard, !isTwoPlayer, !seen.contains(.board) { return .board }
-        if clock.control != nil, !seen.contains(.clock) { return .clock }
+        // Auf dem Bildschirm steht quer das Brett, keine Uhr (P25).
+        if clock.control != nil, servesAsClock(isAtBoard: isAtBoard), !seen.contains(.clock) { return .clock }
         return nil
     }
 }
