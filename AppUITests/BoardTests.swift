@@ -110,7 +110,7 @@ final class BoardTests: UITestCase {
         let app = launch(["-brettstellung"] + arguments)
         let board = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stellung auf deinem'")).firstMatch
         XCTAssertTrue(board.waitForExistence(timeout: 20), "Das Brett ist nicht verbunden")
-        button(app, way).tap()
+        if way == "Zu zweit" { openTwoPlayer(app) } else { button(app, way).tap() }
         let position = app.buttons["Mit Brettstellung weiter"]
         XCTAssertTrue(position.waitForExistence(timeout: 5))
         XCTAssertTrue(button(app, "Mit Grundstellung starten").exists)
@@ -509,7 +509,7 @@ final class BoardTests: UITestCase {
         skip.tap()
         let offer = app.buttons["2 Partien vom Brett importieren"]
         XCTAssertTrue(offer.waitForExistence(timeout: 20))
-        XCTAssertGreaterThan(offer.frame.minY, app.buttons["Online"].frame.maxY)
+        XCTAssertGreaterThan(offer.frame.minY, button(app, "Zu zweit").frame.maxY)
         sleep(1)
         shoot("88-start-ohne-partien")
         reveal(offer, in: app)
@@ -618,9 +618,8 @@ final class BoardTests: UITestCase {
     /// Ohne Brett in der Nähe hört die Suche auf und lässt sich wiederholen.
     func testBoardNotFound() throws {
         let app = launch("-hell", "-ohne-brett")
-        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
-        app.buttons["Zu zweit"].tap()
-        XCTAssertTrue(app.navigationBars["Zu zweit"].waitForExistence(timeout: 5))
+        openTwoPlayer(app)
+        XCTAssertTrue(app.navigationBars["An diesem Gerät"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("118-hell-zu-zweit-ohne-brett")
         tapConnectBoard(app)

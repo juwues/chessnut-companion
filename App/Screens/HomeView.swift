@@ -24,11 +24,11 @@ struct HomeView: View {
                     if let game = model.currentGame {
                         MainBar(piece: Piece(game.playerSide, .king), title: "Weiterspielen",
                                 subtitle: game.progress) { model.resume(game) }
-                        NewGameButtons(kinds: [.computer, .twoPlayer, .online])
+                        NewGameButtons(offersComputer: true)
                     } else {
                         MainBar(piece: Piece(.white, .knight), title: "Neue Partie",
                                 subtitle: "Computer-Gegner") { model.path.append(.newGame(.computer)) }
-                        NewGameButtons(kinds: [.twoPlayer, .online])
+                        NewGameButtons()
                     }
                     // Erst wenn das Banner fort ist, sonst stünde es zweimal da.
                     if let waiting = model.lobby?.waiting {
@@ -142,46 +142,42 @@ private struct HomeBackdrop: View {
     }
 }
 
-/// Wege zu einer neuen Partie, nebeneinander und leiser als die Hauptaktion.
+/// Wege zu einer neuen Partie, leiser als die Hauptaktion. Gegen den Computer nur, solange die „Weiterspielen“ heißt.
 private struct NewGameButtons: View {
-    var kinds: [GameKind]
+    var offersComputer = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // Zu dritt ist neben dem Symbol kein Platz mehr für das Wort.
-        let isTight = kinds.count > 2 && !typeSize.isAccessibilitySize
-        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        let label = isTight ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
-        row {
-            ForEach(kinds, id: \.self) { kind in
-                Button { model.path.append(.newGame(kind)) } label: {
-                    label {
-                        Image(systemName: kind.symbol).frame(minHeight: 22).accessibilityHidden(true)
-                        Text(kind.title).font(isTight ? .subheadline.weight(.semibold) : .headline).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                }
-                .buttonStyle(.secondary)
-                .accessibilityHint("Neue Partie")
-            }
+        let layout = typeSize > .xLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            if offersComputer { button("Computer", "Neue Partie", .computer, .newGame(.computer)) }
+            button("Zu zweit", "Vor Ort oder online", .twoPlayer, .playTogether).accessibilityHint("Neue Partie")
         }
+    }
+
+    private func button(_ title: String, _ detail: String, _ kind: GameKind, _ route: Route) -> some View {
+        Button { model.path.append(route) } label: {
+            VStack(spacing: 2) {
+                HStack(spacing: 8) {
+                    Image(systemName: kind.symbol).accessibilityHidden(true)
+                    Text(title)
+                }
+                Text(detail).font(.footnote).foregroundStyle(Color.inkMuted)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .buttonStyle(.secondary)
     }
 }
 
 extension GameKind {
-    fileprivate var title: String {
-        switch self {
-        case .computer: "Computer"
-        case .twoPlayer: "Zu zweit"
-        case .online: "Online"
-        }
-    }
-
     var symbol: String {
         switch self {
         case .computer: "cpu"
-        case .twoPlayer: "person.2"
+        case .twoPlayer, .twoDevices: "person.2"
         case .online: "globe"
         }
     }
