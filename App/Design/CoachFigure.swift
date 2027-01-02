@@ -141,8 +141,10 @@ struct CoachFigure: View {
 enum CoachBubbleStyle {
     /// Figur links neben der Blase.
     case compact
-    /// Größere Figur über der Blase, wenn der Coach im Mittelpunkt steht.
-    case large
+    /// Ebenso, wo der Coach eine Partie zusammenfasst. Der Text ist dort länger, deshalb steht die Figur bei sehr großer Schrift über der Blase.
+    case summary
+    /// Große Figur über der Blase, daneben die Überschrift. Nur auf der eigenen Seite von Jess.
+    case portrait
 }
 
 /// Coach mit Sprechblase. Die Blase wächst mit ihrem Inhalt.
@@ -151,10 +153,8 @@ struct CoachBubble<Content: View>: View {
     var mood: CoachMood = .calm
     /// Siehe `CoachFigure.former`.
     var former: CoachMood = .calm
-    /// Bei `.large` neben der Figur, sonst als erste Zeile in der Blase.
+    /// Erste Zeile in der Blase, bei `.portrait` neben der Figur.
     var title: String?
-    /// Durchmesser der Figur bei `.large`.
-    var figure: CGFloat = 72
     /// In der Zeile einer Liste aus, sie schnitte den Schatten mit gerader Kante ab.
     var castsShadow = true
     /// Siehe `CoachFigure.isLively`.
@@ -162,19 +162,30 @@ struct CoachBubble<Content: View>: View {
     /// Solange nur `TypingIndicator` darin steht, bleibt die Blase klein.
     var isTyping = false
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Durchmesser der Figur.
+    private var figure: CGFloat {
+        switch style {
+        case .compact, .summary: 44
+        case .portrait: 104
+        }
+    }
 
     var body: some View {
         Group {
             switch style {
-            case .compact:
-                HStack(alignment: .top, spacing: 12) {
-                    CoachFigure(mood: mood, former: former)
-                    bubble(.leading(22)) {
+            case .compact, .summary:
+                let isStacked = style == .summary && typeSize.isAccessibilitySize
+                let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                layout {
+                    CoachFigure(size: figure, mood: mood, former: former)
+                    bubble(isStacked ? .top(figure / 2 - 2) : .leading(figure / 2)) {
                         if let title { heading(title).font(.headline) }
                         content
                     }
                 }
-            case .large:
+            case .portrait:
                 VStack(alignment: .leading, spacing: 14) {
                     // Unten bündig, damit er bei mehrzeiliger Überschrift auf seiner Sprechblase sitzen bleibt.
                     HStack(alignment: .bottom, spacing: 14) {
@@ -199,7 +210,7 @@ struct CoachBubble<Content: View>: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             // Mindestens so hoch wie die Figur, sonst säße der Zipfel bei einer Zeile in der Rundung.
-            .frame(minHeight: 44)
+            .frame(minHeight: style == .portrait ? 44 : figure)
             // Ist die Karte länger als der Bildschirm, schrumpfte der Rahmen sonst auf die Mindesthöhe, und der Text liefe aus der Blase.
             .fixedSize(horizontal: false, vertical: true)
             .background { SpeechBubble(tail: tail).softSurface(shadow: castsShadow ? 0.07 : 0) }

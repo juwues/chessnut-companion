@@ -194,7 +194,7 @@ final class ClockTests: UITestCase {
     func testClockForTwo() throws {
         let app = launch("-boardMoves", "e2e4")
         XCTAssertTrue(connectedBoard(app).waitForExistence(timeout: 20))
-        button(app, "Zu zweit").tap()
+        openTwoPlayer(app)
         button(app, "Partie starten").tap()
         waitForStatus(app, "Schwarz ist am Zug", timeout: 20)
         XCUIDevice.shared.orientation = .landscapeLeft
