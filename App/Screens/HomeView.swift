@@ -149,7 +149,12 @@ private struct AppName: View {
             Text(Bundle.main.appName).font(.brand(size: size)).foregroundStyle(style(at: context.date)).lineLimit(1).fixedSize()
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
+        // Erst mit dem Licht, sonst schaut der Name über die Einführung, während sie noch ausblendet.
+        .opacity(isBehindIntro ? 0 : 1)
+        .animation(.page, value: isBehindIntro)
     }
+
+    private var isBehindIntro: Bool { light.arrival.hasBoard && light.arrival.step == .waiting }
 
     private func style(at date: Date) -> AnyShapeStyle {
         let progress = light.arrival.light(at: date)

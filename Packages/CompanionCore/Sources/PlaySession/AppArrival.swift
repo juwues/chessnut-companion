@@ -42,7 +42,7 @@ public final class AppArrival {
     ]
     /// So lange zieht das Licht.
     public nonisolated static let lightLength = Duration.seconds(1)
-    /// Bis die Einführung fort ist und der Name dasteht.
+    /// Bis die Einführung fort ist. Ohne Bewegung zieht danach kein Licht, auf das man warten müsste.
     nonisolated static let afterIntro = Duration.milliseconds(450)
     /// Bis eine andere Seite die Startseite ganz verdeckt. Vorher sähe man sie noch umspringen.
     nonisolated static let leaving = Duration.milliseconds(600)
@@ -76,7 +76,7 @@ public final class AppArrival {
         switch sight {
         case .covered: break
         case .behindIntro: hasBoard = true
-        case .visible: if run == nil { start(isCalm ? calmMarks : marks, after: hasBoard ? Self.afterIntro : .zero) }
+        case .visible: if run == nil { start(isCalm ? calmMarks : marks, after: hasBoard && !isCalm ? Self.afterIntro : .zero) }
         case .elsewhere: cut(after: Self.leaving)
         // Startet iOS die App nur im Hintergrund, steht der Auftritt noch bevor.
         case .background: if run != nil { cut(after: .zero) }

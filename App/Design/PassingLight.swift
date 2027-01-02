@@ -54,17 +54,20 @@ extension EnvironmentValues {
     @Entry var passingLight: PassingLight?
 }
 
-/// Liegt beim Start der App über allem, bis das Licht durch ist. Ein Tipp holt sofort den Rest.
+/// Liegt beim Start der App über allem, bis das Licht durch ist. Ein Tipp holt sofort den Rest, und was noch zugedeckt war, blendet mit ihm ein.
 struct ArrivalVeil: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Wie weit das Licht beim Tippen war.
+    @State private var stopped: Double?
 
     var body: some View {
         let arrival = model.arrival
-        if arrival.step < .introducing {
+        let isCovering = arrival.step < .introducing
+        if isCovering || stopped != nil {
             GeometryReader { proxy in
                 TimelineView(.animation(paused: arrival.step != .light)) { context in
-                    let progress = arrival.light(at: context.date)
+                    let progress = stopped ?? arrival.light(at: context.date)
                     if arrival.hasBoard {
                         Color.clear
                     } else if reduceMotion {
@@ -76,8 +79,14 @@ struct ArrivalVeil: View {
             }
             .ignoresSafeArea()
             .contentShape(Rectangle())
-            .onTapGesture { arrival.hurry() }
+            .onTapGesture {
+                stopped = arrival.light(at: .now)
+                arrival.hurry()
+            }
+            .allowsHitTesting(isCovering)
             .accessibilityHidden(true)
+            .opacity(isCovering ? 1 : 0)
+            .animation(.page, value: isCovering)
         }
     }
 }
