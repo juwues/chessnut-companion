@@ -8,7 +8,8 @@ import Testing
         AppArrival(marks: [Mark(step: .introducing, time: .zero), Mark(step: .settled, time: time)])
     }
 
-    private func settled(_ arrival: AppArrival, within limit: Duration = .seconds(5)) async throws -> Bool {
+    /// Großzügig: Neben tausend anderen Tests kommt der Hauptthread auf einem kleinen Rechner lange nicht dran.
+    private func settled(_ arrival: AppArrival, within limit: Duration = .seconds(60)) async throws -> Bool {
         let end = ContinuousClock.now + limit
         while arrival.step != .settled, .now < end { try await Task.sleep(for: .milliseconds(5)) }
         return arrival.step == .settled
@@ -35,7 +36,7 @@ import Testing
     }
 
     @Test func endsAtOnceInTheBackground() {
-        let arrival = arrival(settlesAfter: .seconds(60))
+        let arrival = arrival(settlesAfter: .seconds(600))
         arrival.see(.visible)
         arrival.see(.background)
         #expect(arrival.step == .settled)
@@ -44,7 +45,7 @@ import Testing
 
     /// Wer gleich weitertippt, auch aus der Einführung heraus, findet beim Zurückkommen die fertige Seite.
     @Test(arguments: [true, false]) func endsBehindAnotherScreen(wasSeen: Bool) async throws {
-        let arrival = arrival(settlesAfter: .seconds(60))
+        let arrival = arrival(settlesAfter: .seconds(600))
         if wasSeen { arrival.see(.visible) }
         arrival.see(.elsewhere)
         #expect(arrival.step == .introducing, "Die alte Seite ist noch zu sehen")
