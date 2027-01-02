@@ -18,7 +18,7 @@ Dazu kommen (Annahmen aus dem UX-Audit, keine Nutzertests):
 
 ## Product Purpose
 
-Die App macht aus einem elektronischen Schachbrett einen Mitspieler und Trainingspartner: Gegner in passender Stärke, Züge über die LEDs des Bretts, Jess, ein Coach, der während und nach der Partie in Alltagssprache erklärt, was passiert ist. Sie soll Spaß machen, allein und mit anderen.
+Die App macht aus einem elektronischen Schachbrett einen Mitspieler und Trainingspartner: Gegner in passender Stärke, Züge über die LEDs des Bretts, ein Coach, der während und nach der Partie in Alltagssprache erklärt, was passiert ist. Sie soll Spaß machen, allein und mit anderen.
 
 Gelungen ist sie, wenn man nach einer Partie sagen kann, was man beim nächsten Mal anders macht, und Lust auf dieses nächste Mal hat.
 
@@ -43,7 +43,7 @@ Alles Wesentliche läuft auf dem Gerät: Stockfish, Maia 3 und die Coach-Texte. 
 - **Ruhig im Alltag, mit Emotionen im richtigen Moment.** Beim Spielen, Lesen und Einstellen hält sich die App zurück. Diese Ruhe macht Platz für wenige Höhepunkte, und dort darf sie feiern und Spaß machen: Ein Sieg fühlt sich wie ein Sieg an.
 - **Verlässlich, hochwertig, schnell zu verstehen.** Man findet sich ohne Anleitung zurecht. Nichts wirkt halbfertig, keine Partie geht verloren, und wenn etwas nicht klappt, sagt die App, warum und wie es weitergeht.
 - **Sie ringt nicht um Aufmerksamkeit.** Keine Serien (Streaks), Punkte, Abzeichen oder Lootboxen, keine Mitteilungen, die zurücklocken. Wer wiederkommt, kommt wegen der nächsten Partie.
-- Der Coach heißt Jess und ist ein Springer mit Gesicht, eine 3D-Figur mit fünf Stimmungen. Jess zeigt Emotionen, freut sich mit und bleibt nach einer Niederlage freundlich. Ein Pronomen bekommt Jess nirgends.
+- Der Coach ist ein Springer mit Gesicht, eine 3D-Figur mit fünf Stimmungen, und hat keinen Namen. Er zeigt Emotionen, freut sich mit und bleibt nach einer Niederlage freundlich.
 - Nah an Apples eigenen Apps, warm statt kühl. Verbindliche Werte und Regeln: `docs/DESIGN.md`.
 
 ## Evidence on Hand

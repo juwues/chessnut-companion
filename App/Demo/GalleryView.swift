@@ -53,7 +53,7 @@ struct GalleryView: View {
                 ForEach(Side.allCases, id: \.self) { CapturedPieces(placement: Self.endgame, by: $0) }
                 VStack(spacing: 8) {
                     Button("Hauptaktion") {}.buttonStyle(.primary)
-                    Button {} label: { JessLabel("Mit Jess besprechen") }.buttonStyle(.primary)
+                    Button {} label: { JessLabel("Mit dem Coach besprechen") }.buttonStyle(.primary)
                     Button("Freischalten") {}.buttonStyle(.unlock)
                     Button("Hauptaktion gesperrt") {}.buttonStyle(.primary).disabled(true)
                     Button("Hauptaktion wartet") {}.buttonStyle(.primary).waiting(true)
@@ -76,7 +76,7 @@ struct GalleryView: View {
                     }
                     MainBar(piece: Piece(.white, .knight), title: "Startbalken gesperrt", subtitle: "Mit einem Satz dazu") {}.disabled(true)
                     MainBar(piece: Piece(.white, .knight), title: "Startbalken wartet", subtitle: "Mit einem Satz dazu") {}.waiting(true)
-                    Button {} label: { JessLabel("Jess fragen") }.buttonStyle(.primary).controlSize(.small)
+                    Button {} label: { JessLabel("Coach fragen") }.buttonStyle(.primary).controlSize(.small)
                 }
                 VStack(spacing: 12) {
                     Toggle("Schalter an", isOn: $isOn)

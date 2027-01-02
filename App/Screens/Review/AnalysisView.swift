@@ -332,7 +332,7 @@ struct AnalysisView: View {
     /// Genau eine Hauptaktion. Alles andere steht unter „Mehr“.
     private var actions: some View {
         HStack(spacing: 8) {
-            Button { open(.coach) } label: { JessLabel("Jess fragen") }
+            Button { open(.coach) } label: { JessLabel("Coach fragen") }
                 .buttonStyle(.primary)
                 // Etwas niedriger als sonst, das Brett darüber braucht den Platz.
                 .controlSize(.small)

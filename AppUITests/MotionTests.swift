@@ -10,7 +10,7 @@ final class MotionTests: UITestCase {
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
         openReview(app)
-        app.buttons["Mit Jess besprechen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         let next = app.buttons["Nächstes Highlight"], back = app.buttons["Vorheriges Highlight"], card = app.buttons["karte"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         for button in [next, next, back, card, next, back] {
@@ -70,7 +70,7 @@ final class MotionTests: UITestCase {
         let app = launch("-hell")
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 20))
         app.buttons["Einstellungen"].tap()
-        openSettingsPage(app, "Coach Jess")
+        openSettingsPage(app, "Coach")
         sleep(28)
         for _ in 0..<4 {
             tapJess(app)
@@ -200,7 +200,7 @@ final class MotionTests: UITestCase {
     func testExerciseMotion() throws {
         let app = launch("-falle")
         openReview(app)
-        app.buttons["Mit Jess besprechen"].tap()
+        app.buttons["Mit dem Coach besprechen"].tap()
         let solution = app.buttons["Zeig die Lösung"], again = app.buttons["Noch ein Versuch"]
         goToExercise(app)
         sleep(3)

@@ -21,7 +21,7 @@ struct SettingsView: View {
                     }
                 }
                 NavigationLink(value: Route.opponentSettings) { SettingsLabel("Computer-Gegner", symbol: GameKind.computer.symbol) }
-                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach Jess", isJess: true) }
+                NavigationLink(value: Route.coachSettings) { SettingsLabel("Coach", isJess: true) }
             }
 
             Section {
@@ -31,7 +31,7 @@ struct SettingsView: View {
                 .tint(Color.inkMuted)
                 SettingsToggle(title: "Klänge", detail: "Zu Zügen, Hinweisen, Aufgaben und Siegen", symbol: "music.note", isOn: $settings.playsSounds)
             } footer: {
-                SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise von Jess, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
+                SettingsNote("Ansagen nennen während der Partie die Züge deines Gegners und die Hinweise vom Coach, auch wenn das Gerät stummgeschaltet ist. Klänge sind dann aus.")
             }
 
             Section {
@@ -162,7 +162,7 @@ struct CoachSettingsView: View {
         @Bindable var settings = model.settings
         let account = model.coachAccount
         // Neben der Tastatur ist auf kleinen iPhones nur Platz für das Feld und seinen Knopf.
-        SettingsPage(title: "Coach Jess", showsPicture: !isTyping) {
+        SettingsPage(title: "Coach", showsPicture: !isTyping) {
             introduction(isLive: settings.liveCoach)
         } content: {
             Section { SettingsToggle(title: "Live-Coach", detail: Explanation.liveCoach, isOn: $settings.liveCoach) }
@@ -174,7 +174,7 @@ struct CoachSettingsView: View {
                         SettingsLabel("Freigeschaltet", symbol: "checkmark")
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
-                            RowLabel(title: "Frag Jess, so viel du magst",
+                            RowLabel(title: "Frag deinen Coach, so viel du magst",
                                      detail: "Beliebig oft nachfragen, dazu weitere Brettdesigns." + (offer == .purchase ? " Einmal zahlen, kein Abo." : ""))
                             PackagePill(occasion: .settings)
                         }
@@ -224,7 +224,7 @@ struct CoachSettingsView: View {
 
     /// Jess stellt sich vor und sagt, was in der Partie von Jess zu hören ist. Der Schalter darunter ändert nur diesen Satz.
     private func introduction(isLive: Bool) -> some View {
-        CoachBubble(style: .portrait, title: "Hi, ich bin Jess und kann dich coachen", castsShadow: false, isLively: true) {
+        CoachBubble(style: .portrait, title: "Hi, ich bin dein Coach", castsShadow: false, isLively: true) {
             Text(isLive ? "In der Partie klingt das zum Beispiel so: „Deine Dame steht jetzt ungeschützt, der Läufer kann sie schlagen.“"
                 : "In der Partie warte ich, bis du mich fragst. Nach der Partie gehe ich sie gern mit dir durch.")
                 .fixedSize(horizontal: false, vertical: true)
@@ -258,7 +258,7 @@ struct CoachSettingsView: View {
     private func problemText(_ text: String) -> some View { Text(text).foregroundStyle(Color.inkMuted) }
 
     private func note(_ access: CoachAccess) -> String {
-        let purpose = "Jess erklärt damit auch kniffligere Stellungen und beantwortet deine Fragen."
+        let purpose = "Dein Coach erklärt damit auch kniffligere Stellungen und beantwortet deine Fragen."
         return switch access {
         case .invitation: "\(purpose) Der Einladungscode ersetzt ein eigenes Konto, die Zahl der Antworten am Tag ist begrenzt."
         case .claude: "\(purpose) Dein Schlüssel bleibt auf diesem Gerät, Anfragen rechnet Anthropic über dein Konto ab."

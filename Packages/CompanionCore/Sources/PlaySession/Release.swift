@@ -61,7 +61,7 @@ extension Release {
                 Highlight(feature: .boardIn3D, title: "Das Brett steht in 3D",
                           text: "Spielst du am echten Brett, siehst du es in der App wie auf dem Tisch. Unter „Mehr“ zeigst du es wieder flach."),
                 Highlight(feature: .announcements, title: "Züge ansagen lassen",
-                          text: "Hör die Züge deines Gegners und die Hinweise von Jess, ohne aufs Gerät zu schauen."),
+                          text: "Hör die Züge deines Gegners und die Hinweise vom Coach, ohne aufs Gerät zu schauen."),
             ],
             others: [
                 "Unter „Beenden“ hebst du eine Partie für später auf, gibst auf oder bietest Remis an, jetzt auch dem Computer.",

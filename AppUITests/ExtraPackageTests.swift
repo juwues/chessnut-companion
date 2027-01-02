@@ -143,7 +143,7 @@ final class ExtraPackageTests: UITestCase {
 
     private func openCoachPage(_ app: XCUIApplication) {
         openSettings(app)
-        openSettingsPage(app, "Coach Jess")
+        openSettingsPage(app, "Coach")
     }
 
     private func openBoardStyles(_ app: XCUIApplication) {

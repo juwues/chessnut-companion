@@ -203,7 +203,7 @@ struct CoachBubble<Content: View>: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Jess")
+        .accessibilityLabel("Coach")
     }
 
     /// Das Kreuz steht in der ersten Zeile. Ohne Überschrift steht es bei sehr großer Schrift darunter, sonst bliebe je Zeile ein Wort.

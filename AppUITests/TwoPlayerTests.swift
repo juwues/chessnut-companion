@@ -90,7 +90,7 @@ final class TwoPlayerTests: UITestCase {
     /// Das Fazit gilt beiden, im Gespräch sagt Jess „du“. Deshalb fragt erst der Knopf, mit wem.
     func testJessAsksWhomToTalkTo() throws {
         let app = launch("-verlauf", "-zu-zweit", "-zeige", "partiedetails")
-        let talk = app.buttons["Mit Jess besprechen"]
+        let talk = app.buttons["Mit dem Coach besprechen"]
         XCTAssertTrue(talk.waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Zug von Weiß'")).firstMatch.exists)
         talk.tap()
@@ -99,7 +99,7 @@ final class TwoPlayerTests: UITestCase {
         sleep(1)
         shoot("58-mit-wem-spricht-jess")
         black.tap()
-        XCTAssertTrue(app.navigationBars["Mit Jess"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Mit dem Coach"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("58b-jess-spricht-mit-schwarz")
     }

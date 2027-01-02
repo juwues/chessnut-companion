@@ -75,16 +75,16 @@ struct IntroView: View {
             FeatureRow("Sie spielen so wie du", "Auf Wunsch auch menschlich, mit Fehlern und Zeit zum Nachdenken.", symbol: "person.fill")
             FeatureRow("Die Spielstärke wächst mit dir", "Wird es zu leicht, schlägt dein Coach dir eine höhere vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
-            FeatureRow("Hilft dir im Spiel", "Auf Wunsch meldet sich Jess, um deine Züge zu verbessern.", note: "Optional", symbol: "text.bubble")
+            FeatureRow("Hilft dir im Spiel", "Meldet sich auf Wunsch, um deine Züge zu verbessern.", note: "Optional", symbol: "text.bubble")
             FeatureRow("Bespricht deine Partien mit dir", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
-            FeatureRow("Funktioniert offline", "Jess läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
+            FeatureRow("Funktioniert offline", "Läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
         case .together:
             FeatureRow("Am echten Brett", "Ohne App gespielt? Hol die Partie später von deinem Brett.") { FieldMark(Image(.physicalBoard), size: 27) }
             FeatureRow("Gemeinsam in der App", "Ihr teilt euch ein Gerät und zieht abwechselnd.", symbol: "iphone")
             FeatureRow("Jeder am eigenen Gerät", "Im selben Raum, verbunden per QR-Code.") { FieldMark(Image(systemName: "iphone"), count: 2, size: 17) }
         case .lichess:
             FeatureRow("Online am echten Brett", "Tritt über Lichess gegen Freunde oder neue Gegner an.", symbol: "globe")
-            FeatureRow("Gespielte Partien besprechen", "Jess gibt dir Tipps zu Partien, die du außerhalb der App gespielt hast.", symbol: "magnifyingglass")
+            FeatureRow("Gespielte Partien besprechen", "Hol dir Tipps zu Partien, die du außerhalb der App gespielt hast.", symbol: "magnifyingglass")
             FeatureRow("Automatisch gesichert", "Was du in der App spielst, landet auch in deinem Lichess-Konto.", note: "Optional", symbol: "arrow.triangle.2.circlepath")
             signIn
         case .setup: EmptyView()
@@ -189,7 +189,7 @@ enum IntroPage: Int, CaseIterable {
         case .title: "Willkommen bei \(Bundle.main.appName)"
         case .board: "Spiele, wo du magst"
         case .opponents: "Gegner, die zu dir passen"
-        case .coach: "Jess, dein Smart Coach"
+        case .coach: "Dein Smart Coach"
         case .together: "Zu zweit spielen"
         case .lichess: "Online spielen mit Lichess"
         case .setup: "Für dein erstes Spiel"
