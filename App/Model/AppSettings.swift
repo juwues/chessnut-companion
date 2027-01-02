@@ -143,7 +143,7 @@ final class AppSettings: Observable {
         opponentChoice.wish = elo
     }
 
-    /// Ob Jess jetzt fragen soll, ob die Meldungen stören. Wer den Schalter schon einmal benutzt hat, kennt ihn und wird nie gefragt.
+    /// Ob der Coach jetzt fragen soll, ob die Meldungen stören. Wer den Schalter schon einmal benutzt hat, kennt ihn und wird nie gefragt.
     func asksAboutLiveCoach(after reaction: NudgeHabit.Reaction) -> Bool { !isStored("coach.live") && nudgeHabit.note(reaction) }
 
     /// Was das Brett während der Partie zeigt und wann es tönt.

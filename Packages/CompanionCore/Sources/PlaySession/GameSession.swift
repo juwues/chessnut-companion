@@ -73,7 +73,7 @@ public final class GameSession: Identifiable {
     public var isCoachReacting: Bool { coach?.isReacting ?? false }
     /// Der letzte Tipp kam nicht zustande, weil die Engine nicht geantwortet hat.
     public var hintFailed: Bool { coach?.hintFailed ?? false }
-    /// Jess fragt gerade, ob die Meldungen stören. Die Partie geht weiter, nur die Uhr steht. Der eigene Zug beendet es.
+    /// Der Coach fragt gerade, ob die Meldungen stören. Die Partie geht weiter, nur die Uhr steht. Der eigene Zug beendet es.
     public var offersSilence: Bool { coach?.offersSilence ?? false }
 
     /// Das zweite iPhone ist zu dieser Partie eingeladen, aber noch nie dagewesen.
@@ -138,7 +138,7 @@ public final class GameSession: Identifiable {
     /// `missedPatience`: So lange lässt sich die Meldung nach seinem Zug noch nachholen.
     /// `remote`: Verbindung zum Gegner am anderen Gerät. Wo Computerhilfe nicht erlaubt ist, bleiben `analyzer` und `writer` ungenutzt.
     /// `asksFreely`: ob es in dieser Partie zu Meldungen des Coachs beliebig viele Fragen gibt. `onQuestion`: Der Spieler hat eine gestellt.
-    /// `onNudge`: Gegen den Computer hat der Spieler eine Meldung gelesen oder ungelesen geschlossen. Die Antwort sagt, ob Jess jetzt fragt, ob sie stören.
+    /// `onNudge`: Gegen den Computer hat der Spieler eine Meldung gelesen oder ungelesen geschlossen. Die Antwort sagt, ob der Coach jetzt fragt, ob sie stören.
     /// `writer`: formuliert die Texte des Coachs mit einem Sprachmodell. `coachPatience`: So lange darf er nach einer Frage höchstens auf sich warten lassen.
     public init(record: GameRecord, opponent: any MoveProvider, analyzer: (any PositionAnalyzer)? = nil,
                 writer: (any ConversationWriter)? = nil, isLiveCoachOn: @escaping @MainActor (GameRecord, Side) -> Bool = { _, _ in false },

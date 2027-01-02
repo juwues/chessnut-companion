@@ -75,7 +75,7 @@ Zielgruppe und Charakter stehen in [PRODUCT.md](../PRODUCT.md), Bausteine, Beweg
 
 Warm, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bedeutung.
 
-- **Grün führt.** Die Hauptaktion (`main-top` nach `main-bottom`) ist die einzige große grüne Fläche. Sonst heißt Grün ausgewählt (`active`) oder tippbare Schrift (`action`). Leuchten dürfen nur Jess und große Bilder.
+- **Grün führt.** Die Hauptaktion (`main-top` nach `main-bottom`) ist die einzige große grüne Fläche. Sonst heißt Grün ausgewählt (`active`) oder tippbare Schrift (`action`). Leuchten dürfen nur der Coach und große Bilder.
 - **Elfenbein** (`quiet`) tragen alle Nebenaktionen, neutral beschriftet.
 - **Figuren** stehen geschnitzt (`PieceTile`) für Spieler und Beginn, flach wie auf dem Brett, wo die Stellung zählt, und nie neben dem Wort, das sie nennt.
 - **Rot** (`blunder`) heißt Patzer oder dass etwas verloren geht. „Trennen“ und „Abmelden“ sind Nebenaktionen.
@@ -113,7 +113,7 @@ Weiche, durchgehende Rundungen. Haupt- und Nebenaktion sind Rechtecke mit runden
 
 ## Voice & Content Strategy
 
-Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas Neues, jede Sache hat ein Wort. Was der Nutzer auslöst, ist ein Befehl („An Computer übergeben“), was die App tut, ein Zustand („Brett wird gesucht“). Der Coach heißt Jess: einmal vorgestellt („Jess, dein Coach“), danach nur mit Namen, nie mit „er“ oder „sie“. Jess spricht in ganzen Sätzen, nennt zu jedem besseren Zug den Grund und erscheint nur, wo es etwas zu sagen gibt. Knöpfe, die ein Gespräch mit Jess öffnen, tragen das Gesicht von Jess.
+Kurz, konkret, du-Form. Erst warum, dann was zu tun ist. Jede Zeile bringt etwas Neues, jede Sache hat ein Wort. Was der Nutzer auslöst, ist ein Befehl („An Computer übergeben“), was die App tut, ein Zustand („Brett wird gesucht“). Der Coach hat keinen Namen: „dein Coach“, wo es um dich geht, sonst „der Coach“. Er spricht in ganzen Sätzen, nennt zu jedem besseren Zug den Grund und erscheint nur, wo es etwas zu sagen gibt. Knöpfe, die ein Gespräch mit dem Coach öffnen, tragen sein Gesicht.
 
 ## Components
 

@@ -1,4 +1,4 @@
-/// Wie jemand mit den Meldungen des Live-Coachs umgeht. Wer sie immer nur wegklickt, den fragt Jess ein einziges Mal, ob sie stören.
+/// Wie jemand mit den Meldungen des Live-Coachs umgeht. Wer sie immer nur wegklickt, den fragt der Coach ein einziges Mal, ob sie stören.
 public struct NudgeHabit: Codable, Equatable, Sendable {
     public enum Reaction: Sendable {
         case read
@@ -14,7 +14,7 @@ public struct NudgeHabit: Codable, Equatable, Sendable {
 
     public init() {}
 
-    /// Ob Jess jetzt fragen soll.
+    /// Ob der Coach jetzt fragen soll.
     public mutating func note(_ reaction: Reaction) -> Bool {
         guard !hasAsked else { return false }
         closedInARow = reaction == .closed ? closedInARow + 1 : 0

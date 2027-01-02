@@ -139,7 +139,7 @@ struct GuidedReviewView: View {
             TourControls(session: session, isTurning: isTurning) { dismiss() }
         }
         .screen()
-        .navigationTitle("Mit Jess")
+        .navigationTitle("Mit dem Coach")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let progress = session.tour.highlightProgress {
@@ -173,7 +173,7 @@ struct GuidedReviewView: View {
             if search != nil { page.searchMood = mood(new.state) }
             guard let text = verdict(new.state) else { return }
             if case .solved = new.state { model.sounds.play(.solved) }
-            AccessibilityNotification.Announcement("Jess: \(text)").post()
+            AccessibilityNotification.Announcement("Coach: \(text)").post()
         }
         .sensoryFeedback(.success, trigger: Progress(turn: page.turn, state: page.exercise?.state)) { old, new in
             if old.turn == new.turn, case .solved = new.state { true } else { false }

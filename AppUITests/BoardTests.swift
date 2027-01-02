@@ -138,12 +138,12 @@ final class BoardTests: UITestCase {
         button(app, "Mehr").tap()
         button(app, "Ansagen").tap()
         XCTAssertTrue(app.buttons["Nur Züge"].waitForExistence(timeout: 5))
-        for choice in ["Nichts", "Nur Jess", "Züge und Jess"] { XCTAssertTrue(app.buttons[choice].exists, choice) }
+        for choice in ["Nichts", "Nur Coach", "Züge und Coach"] { XCTAssertTrue(app.buttons[choice].exists, choice) }
         sleep(1)
         shoot("115-am-brett-ansagen")
-        app.buttons["Nur Jess"].tap()
-        XCTAssertTrue(app.buttons["Nur Jess"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Ansagen: nur Jess"].waitForExistence(timeout: 5))
+        app.buttons["Nur Coach"].tap()
+        XCTAssertTrue(app.buttons["Nur Coach"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Ansagen: nur Coach"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("111-am-brett-dein-zug")
         button(app, "Tipp").tap()

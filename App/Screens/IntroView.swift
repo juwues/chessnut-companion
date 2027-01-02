@@ -78,9 +78,9 @@ struct IntroView: View {
             FeatureRow("Sie spielen so wie du", "Auf Wunsch auch menschlich, mit Fehlern und Zeit zum Nachdenken.", symbol: "person.fill")
             FeatureRow("Die Spielstärke wächst mit dir", "Wird es zu leicht, schlägt dein Coach dir eine höhere vor.", symbol: "chart.line.uptrend.xyaxis")
         case .coach:
-            FeatureRow("Hilft dir im Spiel", "Jess meldet sich, wenn ein Zug schwach war.", note: "Abschaltbar", symbol: "text.bubble")
+            FeatureRow("Hilft dir im Spiel", "Meldet sich, wenn ein Zug schwach war.", note: "Abschaltbar", symbol: "text.bubble")
             FeatureRow("Bespricht deine Partien mit dir", "So lernst du aus den wichtigsten Zügen jeder Partie.", symbol: "magnifyingglass")
-            FeatureRow("Funktioniert offline", "Jess läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
+            FeatureRow("Funktioniert offline", "Läuft direkt auf deinem Gerät, auch unterwegs.", symbol: "wifi.slash")
         case .together:
             // Dieselben drei Wege und Zeichen wie in `PlayTogetherView`.
             FeatureRow("An einem Gerät", "Ihr teilt euch den Bildschirm oder das Schachbrett.", symbol: "iphone")
@@ -148,7 +148,7 @@ enum IntroPage: Int, CaseIterable {
         case .title: "Willkommen bei \(Bundle.main.appName)"
         case .board: "Spiele, wo du magst"
         case .opponents: "Gegner, die zu dir passen"
-        case .coach: "Jess, dein Smart Coach"
+        case .coach: "Dein Smart Coach"
         case .together: "Zu zweit spielen"
         case .setup: "Für dein erstes Spiel"
         }
