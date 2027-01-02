@@ -228,30 +228,50 @@ extension OpponentPace {
         case .relaxed: "Gemütlich"
         }
     }
+
+    var detail: String {
+        switch self {
+        case .instant: "Kaum Wartezeit nach deinem Zug"
+        case .natural: "Mal schneller, mal langsamer, je nach Stellung"
+        case .relaxed: "Wie natürlich, nur doppelt so lang"
+        }
+    }
+
+    /// Setzt einen Satz über den Gegner fort.
+    fileprivate var phrase: String {
+        switch self {
+        case .instant: "zieht sofort"
+        case .natural: "denkt mal länger nach"
+        case .relaxed: "lässt sich viel Zeit"
+        }
+    }
 }
 
+/// Vorn steht, wie der Gegner spielt. Die Engine dahinter nennen erst die Erklärungen.
 extension OpponentChoice.Engine {
     var title: String {
+        switch self {
+        case .maia: "Menschlicher"
+        case .stockfish: "Exakter"
+        }
+    }
+
+    private var name: String {
         switch self {
         case .maia: "Maia 3"
         case .stockfish: "Stockfish"
         }
     }
 
-    var detail: String {
+    func detail(_ pace: OpponentPace) -> String {
         switch self {
-        case .maia: "Spielt menschlicher und macht Fehler wie Menschen dieser Stärke."
-        case .stockfish: "Spielt exakter und streut je nach Stärke absichtlich Fehler ein."
+        case .maia: "Macht Fehler wie ein Mensch und \(pace.phrase), mit \(name)."
+        case .stockfish: "Rechnet wie eine Maschine und \(pace.phrase), mit \(name)."
         }
     }
 
     /// Kurz genug für eine Zeile im Menü.
-    var menuTitle: String {
-        switch self {
-        case .maia: "Maia 3, spielt menschlicher"
-        case .stockfish: "Stockfish, spielt exakter"
-        }
-    }
+    var menuTitle: String { "\(title), mit \(name)" }
 }
 
 extension OpponentConfig {
@@ -488,10 +508,17 @@ extension OpponentChoice {
     /// Sagt an, dass der Gegner nach dem Wechsel der Engine anders spielt als gewünscht.
     var adjustmentText: String? {
         switch adjustment {
-        case .stronger(let elo): "\(engine.title) beginnt erst bei Elo \(elo). Dein Gegner wird dadurch stärker."
-        case .weaker(let elo): "\(engine.title) geht nur bis Elo \(elo). Dein Gegner wird dadurch schwächer."
+        case .stronger(let elo): "„\(engine.title)“ geht erst ab Elo \(elo). Dein Gegner wird dadurch stärker."
+        case .weaker(let elo): "„\(engine.title)“ geht nur bis Elo \(elo). Dein Gegner wird dadurch schwächer."
         case nil: nil
         }
+    }
+}
+
+extension OpponentChoice {
+    /// Wenn `isTooStrong` gilt.
+    var tooStrongText: String {
+        "„\(engine.title)“ ist auch auf der leichtesten Stufe stärker, als du gewählt hast. „\(Engine.maia.title)“ passt besser."
     }
 }
 
@@ -506,7 +533,7 @@ extension MaiaModel {
 
     var detail: String {
         switch self {
-        case .small: "In der App enthalten, zieht sofort."
+        case .small: "In der App enthalten und am schnellsten."
         case .medium: "Trifft menschliche Züge besser als das kleine Modell."
         case .large: "Am menschlichsten, braucht pro Zug etwas länger."
         }

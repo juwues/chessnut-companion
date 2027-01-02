@@ -230,6 +230,13 @@ struct Demo {
             }
         }
         if asksForHint { model.session?.requestHint() }
+        let arguments = ProcessInfo.processInfo.arguments
+        // `-exakter`: die andere Spielweise ist eingestellt. `-modell 79m`: Dieses Maia-Modell ist gewählt, aber noch nicht da, mit `-modell-laden` lädt es schon.
+        if arguments.contains("-exakter") { settings.prefer(.stockfish) }
+        if let index = arguments.firstIndex(of: "-modell"), arguments.indices.contains(index + 1), let item = MaiaModel(rawValue: arguments[index + 1]) {
+            model.chooseModel(item)
+            if arguments.contains("-modell-laden") { model.library.download(item) }
+        }
         contact?.prepare(model)
         phone?.show(in: model)
         return model

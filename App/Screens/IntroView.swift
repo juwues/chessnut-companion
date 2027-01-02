@@ -217,7 +217,7 @@ private struct SetupPage: View {
 
     var body: some View {
         ScrollView {
-            // So eng, dass die zweite Engine auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
+            // So eng, dass die zweite Spielweise auf dem kleinsten iPhone unten noch hervorschaut. Sonst wirkt die Seite zu Ende.
             VStack(spacing: 16) {
                 if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                 VStack(spacing: 8) {
@@ -225,7 +225,7 @@ private struct SetupPage: View {
                     engine
                 }
                 // Kommt oder geht ein Hinweis, rücken die Flächen darunter ruhig nach.
-                .animation(reduceMotion ? nil : .page, value: isTooStrong)
+                .animation(reduceMotion ? nil : .page, value: model.settings.opponentChoice.isTooStrong)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 560)
@@ -318,18 +318,12 @@ private struct SetupPage: View {
         }
     }
 
-    /// Die Engine kann gar nicht so schwach spielen wie gewünscht. Zählt erst ab einer ganzen Stufe: „Ab und zu“ und die leichteste von Stockfish sind dieselbe.
-    private var isTooStrong: Bool {
-        let choice = model.settings.opponentChoice, least = choice.scale.elo.lowerBound
-        return choice.wish.map { $0 < least && StrengthLevel(elo: $0) != StrengthLevel(elo: least) } ?? false
-    }
-
     private var engine: some View {
         let choice = model.settings.opponentChoice
-        return SetupPanel(title: "Wie soll dein Gegner spielen?", text: "Wähle zwischen 2 bewährten Schachengines.") {
+        return SetupPanel(title: "Wie soll dein Gegner spielen?") {
             VStack(spacing: 8) {
                 ForEach(OpponentChoice.Engine.allCases, id: \.self) { item in
-                    ChoiceTile(isSelected: choice.engine == item) { model.settings.opponentChoice.engine = item } content: {
+                    ChoiceTile(isSelected: choice.engine == item) { model.settings.prefer(item) } content: {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(item.title).font(.subheadline.weight(.semibold))
@@ -337,7 +331,7 @@ private struct SetupPage: View {
                                 // Rechts oben sitzt der Haken.
                                 if item == .maia { Text("Empfohlen").font(.subheadline).foregroundStyle(Color.inkMuted).padding(.trailing, 8) }
                             }
-                            Text(item.detail).font(.subheadline).foregroundStyle(Color.inkMuted)
+                            Text(item.detail(choice.engine == item ? model.settings.opponentPace : item.usualPace)).font(.subheadline).unhyphenated().foregroundStyle(Color.inkMuted)
                         }
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -345,12 +339,12 @@ private struct SetupPage: View {
                     }
                 }
                 // Sonst wundert sich, wer noch lernt, über einen zu starken Gegner.
-                if isTooStrong {
-                    Text("\(choice.engine.title) ist auch auf der leichtesten Stufe stärker, als du gewählt hast. \(OpponentChoice.Engine.maia.title) passt besser.")
+                if choice.isTooStrong {
+                    Text(choice.tooStrongText)
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text("Maia ist eine Entwicklung des CSSLab der Universität Toronto. Stockfish ist eine Entwicklung der Stockfish-Community.")
+                Text("Maia und Stockfish sind Schach-Engines. Maia kommt vom CSSLab der Universität Toronto, Stockfish von der Stockfish-Community.")
                     .font(.footnote)
                     .foregroundStyle(Color.inkMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -361,23 +355,14 @@ private struct SetupPage: View {
     }
 }
 
-/// Ein Thema: worum es geht, wozu es gut ist, und das Bedienelement.
+/// Ein Thema: worum es geht und das Bedienelement.
 private struct SetupPanel<Control: View>: View {
     var title: String
-    var text: String?
     @ViewBuilder var control: Control
-
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                if let text {
-                    // In normaler Schriftgröße eine Zeile, sonst rutscht auf kleinen iPhones die zweite Engine aus dem Bild. Größere Schrift bricht um.
-                    Text(text).font(.subheadline).foregroundStyle(Color.inkMuted).lineLimit(typeSize > .large ? nil : 1).minimumScaleFactor(0.85)
-                }
-            }
+            Text(title).font(.headline)
             control
         }
         .frame(maxWidth: .infinity, alignment: .leading)

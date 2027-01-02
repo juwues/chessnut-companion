@@ -93,6 +93,7 @@ final class AppSettings: Observable {
     @Setting("two.phones.help") var helpAtTwoPhones = CoachAudience.nobody
     /// So viele Tipps und Coach-Meldungen bekommt zu zweit jeder höchstens, an einem wie an zwei Geräten. `nil` ohne Grenze.
     @Setting("two.helpLimit") var helpLimit: Int? = nil
+    /// Gehört zur Engine in `opponentChoice`. Spielt einmal die andere, hat sie ihr eigenes (`ThinkTime`).
     @Setting("game.pace") var opponentPace = OpponentPace.natural
     /// Schachuhr für neue Partien, `nil` ohne Limit.
     @Setting("game.timeControl") var timeControl: TimeControl? = nil
@@ -141,6 +142,13 @@ final class AppSettings: Observable {
     func state(strength elo: Int) {
         statedStrength = StatedStrength(elo: elo)
         opponentChoice.wish = elo
+    }
+
+    /// Die Spielweise bringt ihr Tempo mit. Danach lässt es sich frei ändern.
+    func prefer(_ engine: OpponentChoice.Engine) {
+        guard engine != opponentChoice.engine else { return }
+        opponentChoice.engine = engine
+        opponentPace = engine.usualPace
     }
 
     /// Ob der Coach jetzt fragen soll, ob die Meldungen stören. Wer den Schalter schon einmal benutzt hat, kennt ihn und wird nie gefragt.

@@ -562,14 +562,18 @@ struct RowLabel: View {
                     .font(.footnote)
                     .foregroundStyle(Color.inkMuted)
                     .multilineTextAlignment(.leading)
-                    // Deutsche Texte trennt iOS von selbst, neben einem Knopf schon bei „syn-chronisiere“. Als englisch gesetzt bleibt das Wort ganz.
                     // Bei sehr großer Schrift passt ein langes Wort in keine Zeile, dann ist die Trennung besser.
-                    .typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: !typeSize.isAccessibilitySize)
+                    .unhyphenated(!typeSize.isAccessibilitySize)
                     // Sonst kürzt eine Zeile mit mehreren Einträgen den Satz, statt ihn umzubrechen.
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
+}
+
+extension View {
+    /// Deutsche Texte trennt iOS von selbst, neben einem Knopf schon bei „syn-chronisiere“. Als englisch gesetzt bleibt das Wort ganz.
+    func unhyphenated(_ isEnabled: Bool = true) -> some View { typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: isEnabled) }
 }
 
 /// Zeile in `OptionList` mit dem Wert als Menü. Was die einzelnen Werte bedeuten, steht erst im Menü, wo man es braucht.

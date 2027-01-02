@@ -16,6 +16,8 @@ final class AppModel {
     let settings: AppSettings
     let hub: BoardHub
     let library: ModelLibrary
+    /// Gewählt, aber noch nicht geladen. Bis dahin gilt das bisherige Modell weiter.
+    private(set) var missingModel: MaiaModel?
     let coachAccount: CoachAccount
     let gameLibrary: GameLibrary
     let lichess: LichessAccount
@@ -165,6 +167,9 @@ final class AppModel {
         coachOverride = coach
         makeNearbyLink = nearbyLink
         self.coachAccount = coachAccount
+        library.onReady = { [weak self] item in
+            if item == self?.missingModel { self?.chooseModel(item) }
+        }
         gameLibrary.onFailure = { Log.failure($0, $1) }
         gameLibrary.onChange = { [weak self] record in
             if settings.uploadsToLichess { self?.lichess.upload(record) }
@@ -313,7 +318,7 @@ final class AppModel {
                             }, asksFreely: { [settings, package] in package.isUnlocked || settings.coachAllowance.isUnlimited(in: $0) },
                             onQuestion: { [settings, package] in if !package.isUnlocked { settings.coachAllowance.count($0) } },
                             onNudge: { [settings] in settings.asksAboutLiveCoach(after: $0) }, board: hub,
-                            remote: remote, thinkTime: ThinkTime(pace: settings.opponentPace),
+                            remote: remote, thinkTime: ThinkTime(pace: settings.opponentPace, for: settings.opponentChoice.engine),
                             onChange: { [gameLibrary] in gameLibrary.apply($0) })
         }) else { return }
         // Abgebrochen, ohne dass beide gezogen haben. Der Bildschirm der Partie bleibt offen.
@@ -490,6 +495,19 @@ final class AppModel {
     }
 
     // MARK: - Maia-Modelle
+
+    /// Fehlt das gewählte Modell noch, wird es erst zum Standard, sobald es geladen ist. Ein anderer Download dafür ist dann hinfällig.
+    func chooseModel(_ item: MaiaModel) {
+        if let missingModel, missingModel != item { library.cancel(missingModel) }
+        let isReady = library.state(item) == .ready
+        missingModel = isReady ? nil : item
+        if isReady { settings.opponentChoice.maiaModel = item }
+    }
+
+    /// Wer das Angebot zum Laden stehen lässt, bleibt beim bisherigen Modell.
+    func dropModelOffer() {
+        if let missingModel, !library.isLoading(missingModel) { self.missingModel = nil }
+    }
 
     /// Das bevorzugte Modell ist immer geladen, sonst ließe sich keine Partie starten.
     func deleteModel(_ item: MaiaModel) {
