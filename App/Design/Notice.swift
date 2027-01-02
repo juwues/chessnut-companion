@@ -8,12 +8,17 @@ struct Notice: Equatable {
     /// Erklärt den Satz darüber. Damit bleibt der Hinweis länger stehen.
     var detail: String?
     var symbol: String
+    /// Für den, der gegenüber am selben Gerät sitzt: am oberen Rand und zu ihm gedreht.
+    var isForFarSide = false
 }
 
 extension View {
     /// Steht über der Leiste am unteren Rand, wenn es innerhalb von `safeAreaBar` angewandt wird, und geht von selbst wieder.
     /// `lift`: Höhe der Knöpfe, die ohne eigene Leiste ganz unten auf der Seite stehen. Er bleibt auch dort darüber.
-    func notice(_ notice: Binding<Notice?>, lift: CGFloat = 0) -> some View { modifier(NoticeModifier(notice: notice, lift: lift)) }
+    /// `farLift`: ebenso für den, der gegenüber sitzt.
+    func notice(_ notice: Binding<Notice?>, lift: CGFloat = 0, farLift: CGFloat = 0) -> some View {
+        modifier(NoticeModifier(notice: notice, lift: lift, farLift: farLift))
+    }
 
     /// Fläche, auf der jeder Hinweis am unteren Rand liegt.
     func noticeSurface(bottom: CGFloat = 8) -> some View {
@@ -56,6 +61,7 @@ struct NoticeLabel: View {
 private struct NoticeModifier: ViewModifier {
     @Binding var notice: Notice?
     var lift: CGFloat
+    var farLift: CGFloat
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -63,19 +69,8 @@ private struct NoticeModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Darüber statt daneben: Der Inhalt rückt nicht für etwas, das gleich wieder geht.
-            .overlay(alignment: .bottom) {
-                ZStack {
-                    if let notice {
-                        NoticeLabel(notice: notice)
-                            // Was er verdeckt, soll man nicht blind treffen. Ein Tipp räumt ihn weg.
-                            .onTapGesture { self.notice = nil }
-                            .transition(.notice(reduceMotion: reduceMotion))
-                    }
-                }
-                // Folgt gleich der nächste Hinweis, wechselt nur der Text.
-                .animation(.page, value: notice == nil)
-                .padding(.bottom, lift)
-            }
+            .overlay(alignment: .bottom) { label(isForFarSide: false).padding(.bottom, lift) }
+            .overlay(alignment: .top) { label(isForFarSide: true).rotationEffect(.degrees(180)).padding(.top, farLift) }
             .task(id: notice?.id) {
                 guard let notice else { return }
                 // Das Menü schließt sich gerade, ohne Vorrang fiele VoiceOver sich selbst ins Wort.
@@ -85,5 +80,19 @@ private struct NoticeModifier: ViewModifier {
                 guard (try? await Task.sleep(for: notice.detail == nil ? model.noticeLimit : model.noticeLimit * 2)) != nil else { return }
                 self.notice = nil
             }
+    }
+
+    private func label(isForFarSide: Bool) -> some View {
+        let shown = notice?.isForFarSide == isForFarSide ? notice : nil
+        return ZStack {
+            if let shown {
+                NoticeLabel(notice: shown)
+                    // Was er verdeckt, soll man nicht blind treffen. Ein Tipp räumt ihn weg.
+                    .onTapGesture { notice = nil }
+                    .transition(.notice(reduceMotion: reduceMotion))
+            }
+        }
+        // Folgt gleich der nächste Hinweis, wechselt nur der Text.
+        .animation(.page, value: shown == nil)
     }
 }

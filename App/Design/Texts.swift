@@ -106,6 +106,18 @@ extension CoachAccess {
     }
 }
 
+extension Seating {
+    var title: String {
+        switch self {
+        case .beside: "Nebeneinander"
+        case .across: "Gegenüber"
+        }
+    }
+
+    /// Vor der Partie, wo man noch nicht sieht, was es bewirkt.
+    func explained(turnsBoard: Bool) -> String { self == .beside && turnsBoard ? "\(title), Brett dreht sich mit" : "\(title), Brett liegt still" }
+}
+
 extension CoachAudience {
     func title(ownSide: Side, name: (Side) -> String) -> String {
         switch self {
@@ -176,7 +188,10 @@ extension Notice {
         return Notice(text: "Ansagen: \(choice.title(of: offered).replacing("Nur ", with: "nur "))", symbol: "speaker.wave.2")
     }
 
-    static func refusal(_ refusal: MoveRefusal) -> Notice { Notice(text: refusal.title, detail: refusal.reason, symbol: "crown") }
+    static func refusal(_ refusal: MoveRefusal, isForFarSide: Bool = false) -> Notice {
+        Notice(text: refusal.title, detail: refusal.reason, symbol: "crown", isForFarSide: isForFarSide)
+    }
+    static func boardTurns(_ isOn: Bool) -> Notice { Notice(text: isOn ? "Brett dreht sich mit" : "Brett bleibt liegen", symbol: "arrow.up.arrow.down") }
 
     /// `toComputer`: die Seite, die er übernimmt. `nil`, wenn ab jetzt zwei Menschen spielen.
     static func handover(toComputer side: Side?) -> Notice {

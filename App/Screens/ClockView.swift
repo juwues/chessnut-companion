@@ -38,9 +38,7 @@ struct ClockView: View {
     // MARK: - Zeile darunter
 
     @ViewBuilder private var message: some View {
-        if let text = session.record.resultText {
-            line("\(status): \(text)")
-        } else if let instruction {
+        if let instruction {
             line(instruction)
         } else if let note = session.nearby?.contactNote {
             line(note.title)
@@ -54,12 +52,8 @@ struct ClockView: View {
                 CoachFigure(mood: .concerned)
                 // Zu zweit muss klar sein, wer gemeint ist.
                 Text(session.isTwoPlayer ? "Für \(session.name(of: talk.side)): \(teaser)" : teaser).font(.subheadline).lineLimit(3).minimumScaleFactor(0.8)
-                Button("Ansehen") {
-                    session.openTalk()
-                    showBoard()
-                }
-                .buttonStyle(.compact)
-                .fixedSize()
+                // Solange Jess spricht, macht die Uhr dem Brett Platz.
+                Button("Ansehen") { session.openTalk() }.buttonStyle(.compact).fixedSize()
             }
         } else if session.isClockHeld {
             line("Uhr angehalten")
@@ -80,7 +74,7 @@ struct ClockView: View {
         HStack(spacing: 8) {
             ToolButton(title: "Zum Brett", icon: Image(.screenBoard), action: showBoard)
             // Sitzt der Gegner an einem anderen Gerät, lässt sie sich nicht anhalten.
-            if !session.isEnded, session.remote == nil {
+            if session.remote == nil {
                 if session.isClockHeld {
                     ToolButton(title: "Weiter", symbol: "play.fill") { session.releaseClock() }
                 } else {
@@ -107,7 +101,7 @@ struct ClockFace: View {
 
     var body: some View {
         TickingClock(clock: clock, side: side) { reading, isLow in
-            // Ist die Partie so zu Ende gegangen, sieht man auch von Weitem, wessen Zeit um ist.
+            // Bleibt rot, bis das Ergebnis dasteht.
             let isUrgent = isLow && (isRunning || reading == .zero)
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
