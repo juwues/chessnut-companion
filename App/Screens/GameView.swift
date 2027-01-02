@@ -223,7 +223,7 @@ struct GameView: View {
 
     /// Dieselben Teile wie hochkant, nur daneben statt darüber und darunter.
     private var besideBoard: some View {
-        BesideBoard { side, tableWidth in
+        BesideBoard(startsWithText: model.isAtBoard) { side, tableWidth in
             turningBoard(maxTableWidth: tableWidth).frame(width: side)
         } column: {
             // Bei sehr großer Schrift bliebe zwischen festen Zeilen nichts übrig.
@@ -253,33 +253,40 @@ struct GameView: View {
                     if !isLarge, showsPlayers { nearRow.transition(.rearranged) }
                 }
                 .notice($notice)
-                actions
+                if !isListening { actions.transition(.rearranged) }
             }
+            .animation(reduceMotion ? nil : .rearrange, value: isListening)
         }
         .screen()
     }
 
+    /// Erklärt Jess etwas, zählt quer jede Zeile: Der Status rückt in die Zeile oben, und die Werkzeuge machen Platz, denn was jetzt hilft, bietet Jess selbst an.
+    private var isListening: Bool { isTalkOpen && session.boardTask == nil }
+
     @ViewBuilder private var above: some View {
-        if showsHeadline { headline.padding(.bottom, 4).transition(.rearranged) }
+        if showsHeadline, !isListening { headline.padding(.bottom, 4).transition(.rearranged) }
         if showsPlayers { farRow.transition(.rearranged) }
     }
 
     /// Was hochkant in der Kopfleiste steht.
     private var sideBar: some View {
         HStack(spacing: 4) {
-            if session.exits.isEmpty {
-                Button("Zurück", systemImage: "chevron.left") { leave { dismiss() } }.buttonStyle(.round)
-            } else {
+            if !session.exits.isEmpty {
                 exitMenu.menuStyle(.button).buttonStyle(.compact)
+            } else if !session.isEnded {
+                Button("Zurück", systemImage: "chevron.left") { leave { dismiss() } }.buttonStyle(.round)
             }
             Text(session.statusText).font(.headline).accessibilityIdentifier("status").lineLimit(1).minimumScaleFactor(0.7)
-                .swaps(with: marksTurn || showsHeadline && session.boardTask == nil ? nil : session.statusText, alignment: .center)
+                .swaps(with: marksTurn || showsHeadline && session.boardTask == nil && !isListening ? nil : session.statusText, alignment: .center)
                 .frame(maxWidth: .infinity)
                 .animation(.fade, value: session.statusText)
             if GameFilm.exists(for: session.record) {
                 Button("Teilen", systemImage: "square.and.arrow.up") { upright { isSharing = true } }.buttonStyle(.round)
             }
             moreMenu.menuStyle(.button).buttonStyle(.round)
+            if session.isEnded {
+                Button("Schließen", systemImage: "xmark") { leave { dismiss() } }.buttonStyle(.round).padding(.leading, 8)
+            }
         }
         // Wie in der Kopfleiste von iOS wächst die Schrift hier nicht mit.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)

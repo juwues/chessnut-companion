@@ -40,7 +40,7 @@ private struct InvitationBanner: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Quer liegt sie über der Leiste neben dem Brett, nicht auf dem Brett.
-            .overlay(alignment: isLandscape ? .topTrailing : .top) {
+            .overlay(alignment: isLandscape ? model.isAtBoard ? .topLeading : .topTrailing : .top) {
                 ZStack {
                     if let shown {
                         InvitationLabel(name: shown.name, title: shown.title, detail: shown.detail)
