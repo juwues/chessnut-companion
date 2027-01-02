@@ -57,15 +57,15 @@ spacing:
 
 # Gestaltung
 
-Die Regeln für jeden Bildschirm. Zielgruppe und Charakter stehen in [PRODUCT.md](../PRODUCT.md), Bausteine, Bewegungen und Bildschirme im Einzelnen in [UI.md](UI.md).
+Zielgruppe und Charakter stehen in [PRODUCT.md](../PRODUCT.md), Bausteine, Bewegungen und Bildschirme im Einzelnen in [UI.md](UI.md).
 
 ## Overview
 
-**Leitbild: ein gutes Holzbrett auf einem aufgeräumten Tisch.** Solide, warm, nichts wackelt, und man sieht sofort, wer am Zug ist. Bedient wird die App wie Apples eigene.
+**Leitbild: ein gutes Holzbrett auf einem aufgeräumten Tisch.** Solide, warm, nichts wackelt, und man sieht sofort, wer am Zug ist.
 
 1. **Das Brett zuerst.** Das Brett, auf das man gerade schaut, bekommt den Platz. Es ist ein Gegenstand: quadratisch, gerahmt, nie beschnitten. Steht das echte auf dem Tisch, zeigt das iPhone stattdessen groß, was zu tun ist.
 2. **Auf einen Blick klar.** Jeder Bildschirm hat eine Überschrift und eine Hauptaktion und sagt zuerst, worum es geht, dann, was es bedeutet, dann die Zahlen. Was iOS schon kann, sieht aus und bedient sich wie dort. Seltenes steht unter „Mehr“.
-3. **Gleiches sieht überall gleich aus und tut dasselbe.** Für jedes Element gibt es einen Baustein, und seine Bedeutung wechselt nie still. Abweichungen brauchen einen Grund im Bildschirm. Ein Abstecher, etwa zum Ausprobieren, ist eine eigene Ebene mit einem Ausgang.
+3. **Gleiches sieht überall gleich aus und tut dasselbe, Verschiedenes nicht.** Für jedes Element gibt es einen Baustein, und seine Bedeutung wechselt nie still: Kacheln sind zur Auswahl, eine Reihenfolge steht auf einer Linie. Abweichungen brauchen einen Grund im Bildschirm. Ein Abstecher, etwa zum Ausprobieren, ist eine eigene Ebene mit einem Ausgang.
 4. **Verlässlich bis ins Detail.** Nichts springt, flackert oder liegt übereinander. Jede Aktion hinterlässt eine sichtbare Spur, am Element selbst oder als kurzer Hinweis. Die App sagt ehrlich, was gerade ist, auch wenn sie sucht, rechnet oder etwas fehlt, und dann, wie es weitergeht. Was man versehentlich tut, lässt sich zurücknehmen, wo immer es geht.
 5. **Gute Vorauswahl statt vieler Fragen.** Wer nichts ändert, bekommt eine gute Partie. Vorlieben stehen in den Einstellungen, im Ablauf höchstens als eine Zeile. Was zwei Menschen leicht selbst aushandeln, regelt die App nicht.
 6. **Alltagssprache zuerst, Technik in die Details.** Vorn steht, was man ohne Vorwissen versteht. Engine, Elo und Kürzel stehen leise daneben oder am Ende.
@@ -79,7 +79,7 @@ Warm, dunkel und hell gleichwertig. Farbe trägt nie allein eine Bedeutung.
 - **Elfenbein** (`quiet`) tragen alle Nebenaktionen, neutral beschriftet.
 - **Figuren** stehen geschnitzt (`PieceTile`) für Spieler und Beginn, flach wie auf dem Brett, wo die Stellung zählt, und nie neben dem Wort, das sie nennt.
 - **Rot** (`blunder`) heißt Patzer oder dass etwas verloren geht. „Trennen“ und „Abmelden“ sind Nebenaktionen.
-- **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar, das Wort steht dabei. Das Bluetooth-Zeichen behält sein eigenes Blau.
+- **Blau** (`connection`) zeigt, worüber sich Geräte verbinden: WLAN, Bluetooth oder Internet. Es ist nie tippbar, das Wort steht dabei. Das Bluetooth-Zeichen trägt sein eigenes Blau, solange gesucht wird, sonst ist es grau: Blau sieht aus wie verbunden.
 - **Bernstein** gehört den Feldern und LEDs auf dem gezeigten Brett, nie einer Schrift oder einem Zeichen. `mistake` ist allein die Einstufung „Fehler“.
 - **Lila** (`extra`) gehört dem Zusatzpaket und steht nur, wo noch etwas gesperrt ist. Das Angebot dazu öffnet sich nie von selbst.
 - Kontrast: Text mindestens 4,5:1, Zustände 3:1.

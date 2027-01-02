@@ -79,16 +79,21 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct CompactButtonStyle: ButtonStyle {
     /// Siehe `onPicture(in:)`.
     var isOnPicture = false
+    /// Nur ein Zeichen ohne Wort: Die Pill wird zum Kreis.
+    var isRound = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         ButtonLabel(content: configuration.label)
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 18)
+            .padding(.horizontal, isRound ? 5 : 18)
             .padding(.vertical, 6)
-            .frame(minWidth: 44, minHeight: 36)
+            .frame(minWidth: isRound ? 36 : 44, minHeight: 36)
+            // Verschwindet das Wort, schließt sich der Rand darüber.
+            .clipShape(.capsule)
             .modifier(CompactSurface(isOnPicture: isOnPicture, role: configuration.role, isEnabled: isEnabled))
-            // Sichtbar 36 pt hoch, tippbar 44.
+            // Sichtbar 36 pt hoch, tippbar 44. Auch der Kreis, er bleibt dabei am linken Rand.
+            .frame(minWidth: 44, alignment: .leading)
             .padding(.vertical, 4)
             .contentShape(Rectangle())
             .pressable(configuration.isPressed)

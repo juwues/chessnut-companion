@@ -22,6 +22,7 @@ final class AppModel {
     let chessCom: ChessComAccount
     let progress: PlayerProgress
     let package: ExtraPackage
+    let arrival: AppArrival
     var path: [Route] = [] {
         willSet { if !path.isEmpty, newValue.last != .game, newValue.count == path.count, newValue != path { PageSlide.run() } }
     }
@@ -133,9 +134,10 @@ final class AppModel {
     init(settings: AppSettings, board: any BoardConnection, directory: URL, coachAccount: CoachAccount, coach: (any ChessCoach & ConversationWriter)? = nil,
          lichessStore: any LichessCredentialStore, lichessHTTP: any HTTPClient & HTTPLineClient = URLSessionHTTPClient(),
          chessComHTTP: any HTTPClient = URLSessionHTTPClient(), package: ExtraPackage,
-         speech: (any SpeechOutput)? = nil, sound: (any SoundOutput)? = nil,
+         arrival: AppArrival = AppArrival(), speech: (any SpeechOutput)? = nil, sound: (any SoundOutput)? = nil,
          nearbyLink: @escaping @MainActor (NearbyInvitation, _ isHost: Bool) -> any NearbyLink = { NearbyNetworkLink(invitation: $0, isHost: $1) }) {
         self.settings = settings
+        self.arrival = arrival
         isShowingIntro = !settings.hasSeenIntro
         hub = BoardHub(connection: board)
         let narrator = Narrator(output: speech ?? SpeechService())

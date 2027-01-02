@@ -45,10 +45,12 @@ keep() { [ -z "$1" ] || { mkdir -p "$1" && xcrun xcresulttool export attachments
 # Tests, von denen es einen Film gibt: Test und Dateiname.
 films='
 MotionTests/testMotion bewegungen
+MotionTests/testAnalysisMotion analyse
 MotionTests/testExerciseMotion aufgabe
 MotionTests/testIntroMotion einfuehrung
 MotionTests/testGameMotion partie
 MotionTests/testKeyMoments schluesselmomente
+MotionTests/testAppStart app-start
 MotionTests/testCoachMotion jess
 MotionTests/testLivelyJess jess-lebendig
 MotionTests/testBoardMotion am-brett

@@ -17,34 +17,31 @@ struct TrialPanel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollViewReader { reader in
-            Group {
-                if typeSize.isAccessibilitySize {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(instead).foregroundStyle(Color.inkMuted).padding(.horizontal, 16)
-                            verdict
-                            heading
-                            moves
-                            button
-                        }
-                        .padding(.vertical, 16)
+        if typeSize.isAccessibilitySize {
+            // So groß passt neben einen Zug kein zweiter, dann stehen sie untereinander.
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(instead).foregroundStyle(Color.inkMuted).padding(.horizontal, 16)
+                        verdict
+                        heading
+                        moves
+                        button
                     }
-                    .fades(at: .top)
-                } else {
-                    VStack(alignment: .leading, spacing: 0) {
-                        verdict.padding(.top, 4)
-                        heading.padding(.top, 12)
-                        ScrollView { moves.padding(.vertical, 8) }.scrollBounceBehavior(.basedOnSize).fades(at: .top).fades(at: .bottom)
-                        button.padding(.top, 8)
-                    }
-                    .padding(.bottom, 4)
+                    .padding(.vertical, 16)
                 }
+                .fades(at: .top)
+                .onChange(of: trial.current) { _, current in withAnimation(reduceMotion ? nil : .page) { reader.scrollTo(current) } }
             }
-            .onChange(of: trial.current) { _, current in
-                // Der gezeigte Zug steht in der Mitte, so sind auch der davor und der danach zu sehen.
-                withAnimation(reduceMotion ? nil : .page) { reader.scrollTo(current, anchor: typeSize.isAccessibilitySize ? nil : .center) }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                verdict.padding(.top, 4)
+                heading.padding(.top, 16)
+                MoveTimeline(trial: trial, record: record, follow: follow).padding(.top, 8)
+                Spacer(minLength: 8)
+                button
             }
+            .padding(.bottom, 4)
         }
     }
 
@@ -52,17 +49,14 @@ struct TrialPanel: View {
 
     /// Erst das Urteil, dann die Zahlen dazu.
     private var verdict: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-        return layout {
-            if let comparison = trial.comparison {
-                Text(words(comparison)).font(.headline)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            if let comparison = trial.comparison { Text(words(comparison)).font(.title3.weight(.semibold)) }
             chance
         }
         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         .minimumScaleFactor(0.75)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Die Zeile mit dem Urteil behält ihren Platz, solange noch gerechnet wird.
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .padding(.horizontal, 16)
     }
 
@@ -76,11 +70,11 @@ struct TrialPanel: View {
 
     private var chance: some View {
         let now = trial.winChance.map { Int($0.rounded()) }, before = trial.playedWinChance.map { Int($0.rounded()) }
-        let title = viewpoint.map { "Gewinnchance für \($0)" } ?? "Deine Gewinnchance"
+        let title = viewpoint.map { "Die Gewinnchance für \($0)" } ?? "Deine Gewinnchance"
         return Group {
             if let now {
                 let value = Text("\(now) %").fontWeight(.semibold).foregroundStyle(Color.ink)
-                if let before, before != now { Text("Gewinnchance \(value) statt \(before) %") } else { Text("Gewinnchance \(value)") }
+                if let before, before != now { Text("\(title) wäre \(value) statt \(before) %") } else if before == now { Text("\(title) bliebe bei \(value)") } else { Text("\(title) wäre \(value)") }
             } else {
                 Text("Gewinnchance wird berechnet …")
             }
@@ -88,8 +82,6 @@ struct TrialPanel: View {
         .font(.subheadline)
         .monospacedDigit()
         .foregroundStyle(Color.inkMuted)
-        .accessibilityLabel(title)
-        .accessibilityValue(now.map { now in before.map { "\(now) statt \($0) Prozent" } ?? "\(now) Prozent" } ?? "wird berechnet")
     }
 
     // MARK: - Wie es weitergehen könnte
@@ -122,20 +114,14 @@ struct TrialPanel: View {
 
     private func row(_ index: Int, _ move: PlayedMove) -> some View {
         let wording = MoveWording(move), isShown = index == trial.current
-        let who = record.name(of: move.side), detail = wording.isCheckmate ? "\(who), Schachmatt" : wording.isCheck ? "\(who), Schach" : who
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+        let detail = record.mover(of: move, wording)
         return Button { follow(index) } label: {
-            layout {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(wording.text).foregroundStyle(Color.ink)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Text(detail).font(.subheadline).foregroundStyle(Color.inkMuted)
             }
             .multilineTextAlignment(.leading)
-            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 8)
-            // Untereinander gehört der Name sichtbar zum Zug darüber, nicht zum nächsten.
-            .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
+            .padding(8)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .marked(isShown)
         }
@@ -150,18 +136,137 @@ struct TrialPanel: View {
     }
 }
 
+private extension GameRecord {
+    /// Wer zieht, und ob der König dabei angegriffen wird.
+    func mover(of move: PlayedMove, _ wording: MoveWording) -> String {
+        name(of: move.side) + (wording.isCheckmate ? ", Schachmatt" : wording.isCheck ? ", Schach" : "")
+    }
+}
+
+/// Wie es weitergehen könnte, als Linie mit einem Punkt je Zug. Eine Reihe, in der alles gilt, deshalb ohne Kästen: Die hießen „such dir einen aus“.
+///
+/// Der Zug auf dem Brett steht immer ganz links. So ist zu sehen, was als Nächstes kommt. Wischen blättert, und die Linie rastet bei jedem Zug ein.
+private struct MoveTimeline: View {
+    var trial: MoveExplorer.Trial
+    var record: GameRecord
+    var follow: (Int) -> Void
+    /// Von einem Punkt zum nächsten.
+    @ScaledMetric(relativeTo: .callout) private var step: CGFloat = 124
+    @State private var position = ScrollPosition(edge: .leading)
+    /// Der Finger führt, oder der Schwung danach. Fährt die Linie von selbst, darf sie auf dem Weg keine Züge auswählen.
+    @State private var isByHand = false
+    /// Wohin die Linie zuletzt gerollt ist, egal wodurch.
+    @State private var stop = 0
+    /// Wo sie stand, als der Finger sie anfasste.
+    @State private var start = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let margin: CGFloat = 16
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(trial.moves.enumerated()), id: \.offset) { index, move in item(index, move) }
+                // Erst mit diesem Platz dahinter kann auch der letzte Zug ganz links stehen.
+                Text(trial.isLooking ? "Wird berechnet …" : "")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkMuted)
+                    .frame(height: 24)
+                    .padding(.top, 28)
+                    .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in max(0, width - Self.margin - step) }
+            }
+            .padding(.leading, Self.margin)
+        }
+        .scrollPosition($position)
+        .scrollTargetBehavior(Notches(step: step, start: start, stop: stop))
+        .scrollIndicators(.hidden)
+        // Was links hinausrollt, verschwindet weich. Nur die Linie läuft durch: Davor war ja schon etwas.
+        .overlay(alignment: .leading) {
+            LinearGradient(colors: [.ground, .ground.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: Self.margin).padding(.top, 24).allowsHitTesting(false)
+        }
+        .onScrollPhaseChange { _, phase in
+            if phase == .interacting { start = stop }
+            isByHand = phase == .interacting || phase == .decelerating
+        }
+        .onScrollGeometryChange(for: Int.self) { [step] in Int(($0.contentOffset.x / step).rounded()) } action: { _, index in
+            guard isByHand, index != stop, trial.moves.indices.contains(index) else { return }
+            stop = index
+            follow(index)
+        }
+        .onChange(of: trial.current) { _, current in if current != stop { scroll(to: current) } }
+        .onAppear { if trial.current != 0 { scroll(to: trial.current) } }
+    }
+
+    private func scroll(to index: Int) {
+        stop = index
+        // Kommt ein Zug dazu, ist die Linie noch nicht lang genug.
+        afterLayout { withAnimation(reduceMotion ? nil : .page) { position.scrollTo(x: CGFloat(index) * step) } }
+    }
+
+    private func item(_ index: Int, _ move: PlayedMove) -> some View {
+        let wording = MoveWording(move), isShown = index == trial.current, who = record.mover(of: move, wording)
+        return Button { follow(index) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                point(index).padding(.bottom, 4)
+                MoveStep(wording: wording, isStrong: isShown)
+                Text(who).font(.footnote).foregroundStyle(Color.inkMuted)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.trailing, 8)
+            .frame(width: step, alignment: .leading)
+            .contentShape(Rectangle())
+            // Beim Antippen wechselt der Punkt seine Form. Mit dem Loslassen überblendet, fehlte er kurz auf der Linie.
+            .transaction { $0.animation = nil }
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("\(wording.text), \(who)")
+        .accessibilityAddTraits(isShown ? .isSelected : [])
+    }
+
+    /// Gefüllt ist, was schon auf dem Brett steht, am größten der letzte Zug davon.
+    private func point(_ index: Int) -> some View {
+        let isShown = index == trial.current, isDone = index <= trial.current, size: CGFloat = isShown ? 16 : 12
+        return ZStack {
+            Circle().fill(Color.ground).frame(width: size + 6, height: size + 6)
+            if isDone { Circle().fill(Color.action).frame(width: size, height: size) } else { Circle().strokeBorder(Color.outline, lineWidth: 2).frame(width: size, height: size) }
+        }
+        .frame(width: 16, height: 20)
+        .background(alignment: .leading) {
+            if index + 1 < trial.moves.count || trial.isLooking {
+                Rectangle().fill(index < trial.current ? Color.action : .outline).frame(width: step, height: 2).offset(x: 8)
+            }
+        }
+    }
+
+    /// Rastet bei jedem Zug ein. Der Finger zieht die Linie beliebig weit, der Schwung danach bringt höchstens einen Zug: Mehr käme das Brett nicht hinterher.
+    private struct Notches: ScrollTargetBehavior {
+        var step: CGFloat
+        var start: Int
+        var stop: Int
+
+        func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+            let wanted = (target.rect.origin.x / step).rounded(), reach = start == stop ? 1 : 0
+            target.rect.origin.x = min(max(wanted, CGFloat(min(start, stop) - reach)), CGFloat(max(start, stop) + reach)) * step
+        }
+    }
+}
+
 /// Runder Pfeil, einen Schritt vor oder zurück. Wohin es nicht weitergeht, dorthin zeigt auch keiner. Sein Platz bleibt frei, damit daneben nichts verrutscht.
 struct StepArrow: View {
     var symbol: String
     var label: String
     var isPossible: Bool
+    /// Die typische Aktion des Bildschirms, also seine Hauptaktion. Nur wo es keine andere gibt.
+    var isMain = false
     var action: () -> Void
 
     var body: some View {
         ZStack {
             if isPossible {
                 Button(action: action) {
-                    Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).tinted(in: .circle)
+                    let icon = Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
+                    if isMain { icon.mainSurface(in: .circle, isEnabled: true) } else { icon.tinted(in: .circle) }
                 }
                 .buttonStyle(PressStyle())
                 // Gedrückt gehalten geht es weiter, wie bei den Pfeiltasten einer Tastatur.
