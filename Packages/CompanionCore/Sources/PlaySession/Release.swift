@@ -57,7 +57,7 @@ extension Release {
             teaser: "deine Partie als Film",
             highlights: [
                 Highlight(feature: .film, title: "Deine Partie als Film",
-                          text: "Jede beendete Partie wird zum kurzen Video im Zeitraffer. Du findest es am Ende der Partie und oben in den Partiedetails."),
+                          text: "Jede beendete Partie wird zum kurzen Video im Zeitraffer. Du findest es am Ende der Partie und später oben auf ihrer Seite."),
                 Highlight(feature: .boardIn3D, title: "Das Brett steht in 3D",
                           text: "Spielst du am echten Brett, siehst du es in der App wie auf dem Tisch. Unter „Mehr“ zeigst du es wieder flach."),
                 Highlight(feature: .announcements, title: "Züge ansagen lassen",

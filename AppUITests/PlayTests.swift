@@ -446,7 +446,7 @@ final class PlayTests: UITestCase {
         sleep(1)
         shoot("134-partien-wiedererkennen")
         row.tap()
-        XCTAssertTrue(app.staticTexts["Im Vergleich"].waitForExistence(timeout: 90))
+        XCTAssertTrue(app.staticTexts["Züge im Vergleich"].waitForExistence(timeout: 90))
         sleep(1)
         shoot("135-eigener-schnitt-1")
         app.swipeUp(velocity: .slow)

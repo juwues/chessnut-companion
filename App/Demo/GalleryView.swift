@@ -27,7 +27,7 @@ struct GalleryView: View {
                     Text("Dein Springer steht jetzt ungedeckt.")
                     Button("Mehr dazu") {}.buttonStyle(.compact)
                 }
-                CoachBubble(style: .large, mood: .pleased, title: "Gut gesehen") {
+                CoachBubble(style: .summary, mood: .pleased, title: "Gut gesehen") {
                     Text("Du hast den Läufer zurückgeholt und stehst wieder gleichauf. Danach lohnt es sich, den König in Sicherheit zu bringen.")
                 }
                 VStack(spacing: 12) {

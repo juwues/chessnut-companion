@@ -43,6 +43,8 @@ partien-vom-brett | -speicher -zeige partien
 partien-vom-brett-gross | -speicher -zeige partien -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 partiedetails | -verlauf -zeige partiedetails
 partiedetails-nach-partie | -verlauf -zeige partiedetails-nach-partie
+partiedetails-zu-zweit | -verlauf -zu-zweit -zeige partiedetails
+partiedetails-gross | -verlauf -zeige partiedetails -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 analyse | -verlauf -zeige analyse
 besprechung | -verlauf -zeige besprechung
 einstellungen | -zeige einstellungen

@@ -141,6 +141,11 @@ class UITestCase: XCTestCase {
         sleep(1)
     }
 
+    /// Kopfleiste auf der Seite einer Partie. Der Titel nennt den Tag: „Partie von heute“, „Partie vom 18. Dez.“.
+    func gamePage(_ app: XCUIApplication) -> XCUIElement {
+        app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Partie vo'")).firstMatch
+    }
+
     /// Dieser Weg erscheint erst mit dem Fazit, und anders als „Mit Jess besprechen“ auch, wenn es nichts zu besprechen gibt.
     func waitForReview(_ app: XCUIApplication, timeout: TimeInterval = 180) {
         XCTAssertTrue(app.buttons["Vollständige Analyse"].waitForExistence(timeout: timeout))
