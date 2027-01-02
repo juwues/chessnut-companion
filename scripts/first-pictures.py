@@ -16,7 +16,7 @@ SCREENS = {
     "HomeView": "start",
     "Intro(View|Pictures)": "start-erster-besuch",
     "NewsView": "start-neuerungen|neuerungen",
-    "NewGameView|OpponentPicker": "neue-partie|zu-zweit",
+    "NewGameView|OpponentPicker": "neue-partie|auswahl|zu-zweit|zwei-geraete$",
     "OnlineView": "online",
     "Game(View|Finale)|CoachPanel|BoardHeadline": "partie$|partie-|brett-aufstellen",
     "ClockView": "partie-uhr",

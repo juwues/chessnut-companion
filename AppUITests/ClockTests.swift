@@ -110,8 +110,7 @@ final class ClockTests: UITestCase {
     /// Zu zweit heißen beide Seiten nach ihrer Farbe, und der letzte Zug steht bei dem, der ihn gemacht hat.
     func testClockForTwo() throws {
         let app = launch()
-        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
-        app.buttons["Zu zweit"].tap()
+        openTwoPlayer(app)
         button(app, "Partie starten").tap()
         waitForStatus(app, "Weiß ist am Zug")
         tapSquare(app, "e2")

@@ -401,4 +401,12 @@ extension MoveFacts {
         // Verglichen wird mit dem Stand vor dem Zug, sonst sähe jeder Abtausch wie ein Verlust aus.
         Motif.find(reply, score: scoreAfter.negated, in: after, baseline: -Motif.balance(side, before.placement), given: before.placement[move.to]?.kind)
     }
+
+    /// Wo die Figur, die `loss` verloren gibt, vor dem Zug stand.
+    func home(ofLost kind: PieceKind) -> Square? {
+        let course = Course(reply, in: after, for: side.opposite)
+        let square: Square? = if case .wins(_, let square, _) = loss { square } else { nil }
+        let index = course.steps.firstIndex { $0.side != side && $0.victim == kind && (square == nil || $0.move.to == square) }
+        return index.flatMap(course.origin).map { $0 == move.to ? move.from : $0 }
+    }
 }

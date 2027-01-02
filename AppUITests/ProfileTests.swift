@@ -48,10 +48,7 @@ final class ProfileTests: UITestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["Profil, Mika"].waitForExistence(timeout: 5))
         shoot("164-start-mit-name")
-        let two = app.buttons["Zu zweit"]
-        XCTAssertTrue(two.waitForExistence(timeout: 5))
-        reveal(two, in: app)
-        two.tap()
+        openTwoPlayer(app)
         XCTAssertEqual(app.textFields["Dein Name, Weiß"].value as? String, "Mika")
     }
 

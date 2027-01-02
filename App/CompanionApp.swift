@@ -38,10 +38,12 @@ extension CompanionApp {
 }
 
 /// Gegen wen man spielt. Jede Art hat ihren eigenen Bildschirm.
-enum GameKind: Hashable { case computer, twoPlayer, online }
+enum GameKind: Hashable { case computer, twoPlayer, twoDevices, online }
 
 enum Route: Hashable {
     case newGame(GameKind)
+    /// Davor die Wahl, wo der andere sitzt.
+    case playTogether
     case game, games, settings, news, profile, boardSettings, opponentSettings, coachSettings, boardStyle
     /// `closes`: direkt vom Ende der Partie aus geöffnet. Darunter liegt die Startseite, nicht die Partie.
     case review(UUID, closes: Bool = false)
@@ -51,7 +53,7 @@ enum Route: Hashable {
     var reviewedGame: UUID? {
         switch self {
         case .review(let id, _), .analysis(let id), .guidedReview(let id): id
-        case .newGame, .game, .games, .settings, .news, .profile, .boardSettings, .opponentSettings, .coachSettings, .boardStyle: nil
+        case .newGame, .playTogether, .game, .games, .settings, .news, .profile, .boardSettings, .opponentSettings, .coachSettings, .boardStyle: nil
         }
     }
 }
@@ -73,7 +75,9 @@ struct RootView: View {
                         switch route {
                         case .newGame(.computer): ComputerGameView(settings: model.settings)
                         case .newGame(.twoPlayer): TwoPlayerGameView()
+                        case .newGame(.twoDevices): TwoDevicesGameView()
                         case .newGame(.online): OnlineGameView()
+                        case .playTogether: PlayTogetherView()
                         case .game:
                             // Bei einer Revanche bleibt der Bildschirm stehen, nur die Partie darauf ist eine andere.
                             if let session = model.session { GameView(session: session) }

@@ -110,7 +110,7 @@ final class BoardTests: UITestCase {
         let app = launch(["-brettstellung"] + arguments)
         let board = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stellung auf deinem'")).firstMatch
         XCTAssertTrue(board.waitForExistence(timeout: 20), "Das Brett ist nicht verbunden")
-        button(app, way).tap()
+        if way == "Zu zweit" { openTwoPlayer(app) } else { button(app, way).tap() }
         let position = app.buttons["Mit Brettstellung weiter"]
         XCTAssertTrue(position.waitForExistence(timeout: 5))
         XCTAssertTrue(button(app, "Mit Grundstellung starten").exists)
@@ -156,7 +156,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(lit.waitForExistence(timeout: 10))
         sleep(1)
         shoot("112-am-brett-tipp")
-        button(app, "Schließen").tap()
+        button(app, "Hinweis schließen").tap()
         XCTAssertTrue(lit.waitForNonExistence(timeout: 5))
     }
 
@@ -189,7 +189,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(button(app, "Was wäre besser?").waitForExistence(timeout: 5))
         sleep(1)
         shoot("114-am-brett-coach-offen")
-        XCTAssertLessThanOrEqual(button(app, "Weiter").frame.maxY, button(app, "Tipp").frame.minY)
+        XCTAssertLessThanOrEqual(button(app, "Zug zurücknehmen").frame.maxY, button(app, "Tipp").frame.minY)
     }
 
     /// Zieht der Gegner, während die Meldung des Coachs noch steht, wird die Überschrift länger. Die Meldung bleibt trotzdem, wo sie ist. Das Antippen prüft `testLiveCoachOnBoard`.
@@ -227,7 +227,7 @@ final class BoardTests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["coach-nachricht-1"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("113d-am-brett-hinweis-nachgeholt")
-        button(app, "Weiter").tap()
+        button(app, "Hinweis schließen").tap()
         XCTAssertTrue(task.waitForExistence(timeout: 5), "Danach ist wieder der Gegnerzug dran")
         XCTAssertTrue(missed.waitForNonExistence(timeout: 5))
     }
@@ -509,7 +509,7 @@ final class BoardTests: UITestCase {
         skip.tap()
         let offer = app.buttons["2 Partien vom Brett importieren"]
         XCTAssertTrue(offer.waitForExistence(timeout: 20))
-        XCTAssertGreaterThan(offer.frame.minY, app.buttons["Online"].frame.maxY)
+        XCTAssertGreaterThan(offer.frame.minY, button(app, "Zu zweit").frame.maxY)
         sleep(1)
         shoot("88-start-ohne-partien")
         reveal(offer, in: app)
@@ -618,9 +618,8 @@ final class BoardTests: UITestCase {
     /// Ohne Brett in der Nähe hört die Suche auf und lässt sich wiederholen.
     func testBoardNotFound() throws {
         let app = launch("-hell", "-ohne-brett")
-        XCTAssertTrue(app.buttons["Zu zweit"].waitForExistence(timeout: 20))
-        app.buttons["Zu zweit"].tap()
-        XCTAssertTrue(app.navigationBars["Zu zweit"].waitForExistence(timeout: 5))
+        openTwoPlayer(app)
+        XCTAssertTrue(app.navigationBars["An diesem Gerät"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("118-hell-zu-zweit-ohne-brett")
         tapConnectBoard(app)

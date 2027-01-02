@@ -203,7 +203,11 @@ struct Demo {
     }
 
     private func show(_ screen: String, in model: AppModel) {
-        if screen == "partie", let game = model.currentGame { return model.resume(game) }
+        if screen == "partie" {
+            // Ohne laufende beginnt eine neue, noch vor dem ersten Zug.
+            if let game = model.currentGame { return model.resume(game) }
+            return model.startGame(.maia(.small, elo: 1500), side: .white)
+        }
         if screen == "zusatzpaket" { return model.packageOccasion = .settings }
         guard let route = Self.screens(of: model)[screen] else { fatalError("Kein Bildschirm „\(screen)“") }
         model.path = [route]
@@ -212,7 +216,7 @@ struct Demo {
     /// Die Auswertungen gibt es nur mit `-verlauf`: Dort ist schon alles gerechnet, das Bild muss auf keine Engine warten.
     private static func screens(of model: AppModel) -> [String: Route] {
         var screens: [String: Route] = [
-            "neue-partie": .newGame(.computer), "zu-zweit": .newGame(.twoPlayer), "online": .newGame(.online), "partien": .games,
+            "neue-partie": .newGame(.computer), "auswahl": .playTogether, "zu-zweit": .newGame(.twoPlayer), "zwei-geraete": .newGame(.twoDevices), "online": .newGame(.online), "partien": .games,
             "einstellungen": .settings, "neuerungen": .news, "profil": .profile, "brett": .boardSettings, "brettdesign": .boardStyle, "gegner": .opponentSettings, "coach": .coachSettings,
         ]
         // Eine mit eigenem Fehler, sonst hätte Jess nichts zu besprechen.
