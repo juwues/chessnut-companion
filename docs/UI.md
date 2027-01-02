@@ -236,7 +236,7 @@ Antippen der Zeile „Eröffnung“ in den Details öffnet ein Fenster mit Name,
 
 ### Seite einer unterbrochenen Partie
 
-Dieselbe Seite, solange die Partie nicht zu Ende ist, ohne Coach und Auswertung. Zuerst, welche es ist („Unterbrochene Partie“, „gegen den Computer“), darunter leise, wo sie steht („Zug 7, du bist dran“), dann groß die letzte Stellung, weil es von dort weitergeht, und Details, mit Bedenkzeit auch die Restzeiten. Einzige Aktion ist „Weiterspielen“, derselbe Startbalken wie auf der Startseite. Online steht dabei, dass es bei Lichess weitergegangen sein kann. Wer von hier zu Ende spielt, findet beim Zurückgehen die Auswertung.
+Dieselbe Seite, solange die Partie nicht zu Ende ist, ohne Coach und Auswertung. Zuerst, welche es ist („Unterbrochene Partie“, „gegen den Computer“), darunter leise, wo sie steht („Zug 7, du bist dran“), dann groß die letzte Stellung, weil es von dort weitergeht, und Details, mit Bedenkzeit auch die Restzeiten. Einzige Aktion ist „Weiterspielen“, derselbe Startbalken wie auf der Startseite. Online steht dabei, dass es bei Lichess weitergegangen sein kann. Wer von hier zu Ende spielt, findet beim Schließen die Auswertung.
 
 ### Auswertung, mit dem Coach
 
