@@ -3,12 +3,24 @@ import XCTest
 /// Auswertung, Aufgaben und Liste der Partien.
 @MainActor
 final class ReviewTests: UITestCase {
+    /// Die App wertet Partien aus, bevor man sie öffnet. Dann steht das Fazit sofort da.
+    func testGameOpensWithVerdict() throws {
+        let app = launch("-nachholen")
+        // Unter dem Gegner steht der entscheidende Moment erst, wenn die Auswertung fertig ist.
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Elo 1500' AND label CONTAINS 'Verloren' AND label CONTAINS 'in Zug'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 180), app.debugDescription)
+        for _ in 0..<4 where row.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
+        row.tap()
+        XCTAssertTrue(app.buttons["Mit Jess besprechen"].waitForExistence(timeout: 3))
+        shoot("08c-sofort-offen")
+    }
+
     /// Stockfish wertet eine ganze Partie aus, dann führt der Coach durch die Highlights.
     func testGuidedReview() throws {
         let app = launch()
         openReview(app)
         // Erst welche Partie das ist, dann spricht der Coach.
-        XCTAssertTrue(app.navigationBars["Partiedetails"].exists)
+        XCTAssertTrue(gamePage(app).exists)
         let title = app.staticTexts["Verloren gegen den Computer"], text = app.staticTexts["Matt nach 17 Zügen"]
         let board = app.descendants(matching: .any)["Schlussstellung"], coach = app.buttons["Mit Jess besprechen"]
         XCTAssertTrue(title.exists)
@@ -19,7 +31,7 @@ final class ReviewTests: UITestCase {
         shoot("08-auswertung-uebersicht")
         app.swipeUp()
         sleep(1)
-        XCTAssertTrue(app.staticTexts["Details"].exists)
+        XCTAssertTrue(app.staticTexts["Partiedetails"].exists)
         // Das Brett rollt mit der Seite weg.
         XCTAssertFalse(board.isHittable)
         shoot("08b-auswertung-details")
@@ -511,7 +523,7 @@ final class ReviewTests: UITestCase {
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Partiedetails"].waitForExistence(timeout: 5))
+        XCTAssertTrue(gamePage(app).waitForExistence(timeout: 5))
     }
 
     /// Beim Zug der Partie steht das Weiterspielen unter „Mehr“.
@@ -727,7 +739,7 @@ final class ReviewTests: UITestCase {
         shoot("39-partien-unterbrochen")
         // Die ältere der beiden: Auf d5 steht der schwarze Bauer. Wie bei jeder Partie kommt erst ihre Seite.
         interrupted.element(boundBy: 1).tap()
-        XCTAssertTrue(app.navigationBars["Partiedetails"].waitForExistence(timeout: 5))
+        XCTAssertTrue(gamePage(app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Unterbrochene Partie gegen den Computer"].exists)
         XCTAssertTrue(app.staticTexts["Zug 2, du bist dran"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["Letzte Stellung"].exists)

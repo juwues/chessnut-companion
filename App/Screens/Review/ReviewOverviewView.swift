@@ -17,23 +17,26 @@ struct ReviewOverviewView: View {
     private var record: GameRecord { session.record }
     /// Wer die Einführung übersprungen und in der Partie nichts von Jess gehört hat, erfährt es hier.
     private var introducesJess: Bool { !model.settings.knowsJess }
-    private var side: Side { session.side }
+    /// Wem der Coach etwas zu sagen hätte. Zu zweit sucht man sich aus, mit wem er spricht.
+    private var talks: [(side: Side, agenda: String)] {
+        (record.isTwoPlayer ? Side.allCases : [record.playerSide]).compactMap { side in session.agenda(for: side).map { (side, $0) } }
+    }
+    private var hasTalk: Bool { !talks.isEmpty }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 header
-                if record.isTwoPlayer { viewpoint }
                 statement
                 if let review = record.review {
-                    // Zu zweit bleibt Weiß links, sonst tauschten beim Umschalten die Spalten.
-                    let first = record.isTwoPlayer ? .white : side
-                    ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
-                                    ownName: record.name(of: first), otherName: record.name(of: first.opposite),
-                                    usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
-                    // Jeder Weg steht bei dem, was er vertieft: das Gespräch beim Coach, die Analyse bei den Zahlen.
-                    if session.state == .done, agenda != nil {
-                        analysisLink.buttonStyle(.secondary).transition(.page)
+                    // Zu zweit steht Weiß links, egal mit wem Jess zuletzt gesprochen hat.
+                    let first = record.isTwoPlayer ? .white : record.playerSide
+                    // Was die Zahlen vertieft, gehört zu ihnen, das Gespräch zum Coach.
+                    VStack(alignment: .leading, spacing: 16) {
+                        ComparisonTable(own: review.stats(for: first), other: review.stats(for: first.opposite),
+                                        ownName: record.name(of: first), otherName: record.name(of: first.opposite),
+                                        usual: record.isTwoPlayer ? nil : model.progress.usualPlay(before: record))
+                        if session.state == .done, hasTalk { analysisLink.buttonStyle(.secondary).transition(.page) }
                     }
                     GameDetails(record: record)
                 }
@@ -43,8 +46,8 @@ struct ReviewOverviewView: View {
             .animation(.page, value: session.state == .done)
         }
         .screen()
-        .navigationTitle("Partiedetails")
-        // Die Überschrift der Seite ist das Ergebnis, der Name der Seite steht nur klein in der Kopfleiste.
+        // Die Überschrift der Seite ist das Ergebnis. Klein in der Kopfleiste steht, was dort fehlt: wann gespielt wurde.
+        .navigationTitle(record.pageTitle())
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(closes)
         .toolbar {
@@ -56,9 +59,6 @@ struct ReviewOverviewView: View {
         .onAppear { session.startReview() }
         .onDisappear { if session.verdict != nil { model.settings.knowsJess = true } }
     }
-
-    /// Was der Coach besprechen würde. `nil`, wenn ihm kein Zug aufgefallen ist: Dann bietet er auch kein Gespräch an.
-    private var agenda: String? { LocalCoach.agenda(session.highlights, errors: record.review?.stats(for: side).errors ?? 0) }
 
     private var analysisLink: some View { NavigationLink("Vollständige Analyse", value: Route.analysis(record.id)) }
 
@@ -86,11 +86,33 @@ struct ReviewOverviewView: View {
             .accessibilityLabel("Schlussstellung")
     }
 
-    /// Zu zweit gehört die Auswertung beiden. „Du“ meint in allen Texten, wer hier gewählt ist.
-    private var viewpoint: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Jess spricht mit").font(.headline)
-            SegmentedChoice(options: Side.allCases, selection: Binding { session.side } set: { session.look(from: $0) }) { record.name(of: $0) } piece: { Piece($0, .king) }
+    /// Führt ins Gespräch. Jess spricht dort mit „du“, zu zweit fragt der Knopf deshalb erst, mit wem.
+    @ViewBuilder private var talk: some View {
+        if record.isTwoPlayer {
+            Menu {
+                Section("Jess spricht mit") {
+                    ForEach(Side.allCases, id: \.self) { side in
+                        let agenda = session.agenda(for: side)
+                        Button {
+                            session.look(from: side)
+                            model.path.append(.guidedReview(record.id))
+                        } label: {
+                            Text(record.name(of: side))
+                            Text(agenda ?? "Kein Zug aufgefallen")
+                        }
+                        .disabled(agenda == nil)
+                    }
+                }
+            } label: { JessLabel("Mit Jess besprechen") }
+                // Weiß zuerst, wie in der Tabelle, auch wenn das Menü nach oben aufgeht.
+                .menuOrder(.fixed)
+                .menuStyle(.button)
+                .buttonStyle(.primary)
+                .accessibilityHint("Fragt erst, mit wem Jess spricht")
+        } else {
+            NavigationLink(value: Route.guidedReview(record.id)) { JessLabel("Mit Jess besprechen") }
+                .buttonStyle(.primary)
+                .accessibilityValue(talks.first?.agenda ?? "")
         }
     }
 
@@ -112,22 +134,20 @@ struct ReviewOverviewView: View {
         case .done:
             if let verdict = session.verdict {
                 VStack(spacing: 16) {
-                    CoachBubble(style: .large, mood: record.outcome?.winner == side ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
+                    CoachBubble(style: .large, mood: isCheerful ? .pleased : .calm, former: hasSeenAnalysis ? .thinking : .calm, title: verdict.title) {
                         CoachParagraphs((introducesJess ? "Hi, ich bin Jess, dein Coach.\n\n" : "") + verdict.text
-                            + (agenda == nil ? "\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : ""))
+                            + (!hasTalk ? "\n\nMir ist kein Zug aufgefallen, über den wir sprechen müssten." : ""))
                     }
-                    if let agenda {
+                    if hasTalk {
                         VStack(spacing: 8) {
-                            NavigationLink(value: Route.guidedReview(record.id)) { JessLabel("Mit Jess besprechen") }
-                                .buttonStyle(.primary)
-                                .accessibilityValue(agenda)
-                            Text(agenda)
+                            talk
+                            Text(record.isTwoPlayer ? "Ihr wählt, mit wem Jess die Partie durchgeht" : talks[0].agenda)
                                 .font(.footnote)
                                 .foregroundStyle(Color.inkMuted)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 16)
-                                // VoiceOver liest den Satz schon beim Knopf.
+                                // VoiceOver liest das schon beim Knopf.
                                 .accessibilityHidden(true)
                         }
                     } else {
@@ -142,6 +162,9 @@ struct ReviewOverviewView: View {
             }
         }
     }
+
+    /// Zu zweit freut sich Jess mit dem, der gewonnen hat.
+    private var isCheerful: Bool { record.outcome?.winner.map { record.isTwoPlayer || $0 == record.playerSide } ?? false }
 
     /// Was die Aufzeichnung des Bretts offenlässt.
     @ViewBuilder private var boardNote: some View {
@@ -180,7 +203,8 @@ private struct ComparisonTable: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Züge im Vergleich").font(.headline).accessibilityAddTraits(.isHeader)
             Group {
                 // Bei sehr großer Schrift bliebe neben zwei Wertspalten kein Platz für die Bezeichnung.
                 if typeSize.isAccessibilitySize { stacked } else { table }
@@ -188,6 +212,7 @@ private struct ComparisonTable: View {
             .padding(16)
             .panel()
             Text(explanation)
+                .padding(.top, 4)
                 .font(.footnote)
                 .foregroundStyle(Color.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -219,7 +244,7 @@ private struct ComparisonTable: View {
     private var table: some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
             GridRow {
-                Text("Im Vergleich").font(.headline)
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                 Text(ownName).gridColumnAlignment(.trailing)
                 Text(otherName).gridColumnAlignment(.trailing)
             }

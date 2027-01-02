@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Technische Angaben am Ende eines Bildschirms: Bezeichnung links, Wert rechts.
 struct DetailSection: View {
+    var title: String
     var rows: [(title: String, value: String)]
     /// Zeilen, die beim Antippen mehr erklären, nach ihrem Titel.
     var explanations: [String: () -> Void] = [:]
@@ -10,7 +11,7 @@ struct DetailSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Details").font(.headline).accessibilityAddTraits(.isHeader)
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(rows, id: \.title) { row in
                     if row.title != rows.first?.title { Divider().overlay(Color.hairline) }

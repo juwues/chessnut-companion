@@ -1,8 +1,25 @@
 import ChessDomain
+import Foundation
 
 extension GameRecord {
     /// Welche Partie das ist, in einer Zeile: „Verloren gegen den Computer“.
     public var resultTitle: String { [resultHeadline, pairingText].compactMap(\.self).joined(separator: " ") }
+
+    /// Name ihrer Seite: „Partie von gestern“, „Partie vom 28. Dez.“. Ergebnis und Gegner stehen dort schon groß, der Tag unterscheidet sie von den anderen.
+    public func pageTitle(now: Date = .now, calendar: Calendar = .current) -> String {
+        // Wann gespielt wurde, weiß das Brett nicht.
+        guard !isImported else { return "Partie vom Brett" }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: shownDate), to: calendar.startOfDay(for: now)).day ?? 0
+        if days == 0 { return "Partie von heute" }
+        if days == 1 { return "Partie von gestern" }
+        var day = Date.FormatStyle(locale: Locale(identifier: "de_DE"), calendar: calendar, timeZone: calendar.timeZone).day()
+        // Ohne Jahr nur, solange es eindeutig ist. In der Kopfleiste ist wenig Platz.
+        day = days < 300 ? day.month(.abbreviated) : day.month(.twoDigits).year(.twoDigits)
+        return "Partie vom \(shownDate.formatted(day))"
+    }
+
+    /// Der Tag, unter dem man die Partie wiedererkennt.
+    public var shownDate: Date { isInterrupted ? lastPlayedAt : startedAt }
 
     /// Nur das Ergebnis: „Verloren“. Zu zweit aus keiner der beiden Sichten: „Anna gewinnt“.
     public var resultHeadline: String {

@@ -1,4 +1,5 @@
 import ChessDomain
+import Foundation
 import EngineKit
 import PlaySession
 import Testing
@@ -119,5 +120,25 @@ import Testing
         let names = PlayerNames(white: "Anna", black: "Ben")
         #expect(try record(.win(.black, .checkmate), opponent: nil, names: names).resultTitle == "Ben gewinnt gegen Anna")
         #expect(try record(.draw(.agreement), opponent: nil, names: names).resultTitle == "Remis zwischen Anna und Ben")
+    }
+
+    @Test func pageIsNamedAfterItsDay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)))
+        }
+        let now = try date(2027, 1, 2, 0)
+        func title(_ date: Date) -> String { GameRecord(startedAt: date, opponent: nil, playerSide: .white, outcome: .draw(.agreement)).pageTitle(now: now, calendar: calendar) }
+        #expect(try title(date(2027, 1, 2, 23)) == "Partie von heute")
+        // Der Kalendertag zählt, nicht wie viele Stunden es her ist.
+        #expect(try title(date(2027, 1, 1, 23)) == "Partie von gestern")
+        #expect(try title(date(2026, 12, 28)) == "Partie vom 28. Dez.")
+        #expect(try title(date(2026, 5, 3)) == "Partie vom 3. Mai")
+        #expect(try title(date(2025, 12, 28)) == "Partie vom 28.12.25")
+        // Eine unterbrochene heißt nach dem letzten Zug.
+        var interrupted = GameRecord(startedAt: try date(2026, 12, 20), opponent: nil, playerSide: .white, moves: ["e2e4"].compactMap(ChessMove.init(uci:)))
+        interrupted.lastMoveAt = try date(2027, 1, 1)
+        #expect(interrupted.pageTitle(now: now, calendar: calendar) == "Partie von gestern")
     }
 }

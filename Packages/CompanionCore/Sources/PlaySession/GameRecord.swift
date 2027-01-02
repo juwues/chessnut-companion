@@ -335,6 +335,9 @@ extension Collection<GameRecord> {
         filter { $0.isFinished || $0.isInterrupted }.sorted { $0.lastPlayedAt > $1.lastPlayedAt }
     }
 
+    /// Beendete Partien, denen noch die Auswertung fehlt, neueste zuerst. Weiter zurück blättert kaum jemand, und jede kostet Akku.
+    public var awaitingReview: [GameRecord] { played.prefix(50).filter { $0.isFinished && $0.review == nil && !$0.moves.isEmpty } }
+
     /// Lädt zum Weiterspielen ein, solange danach keine andere Partie gespielt wurde.
     public var current: GameRecord? { played.first.flatMap { $0.isInterrupted ? $0 : nil } }
 
