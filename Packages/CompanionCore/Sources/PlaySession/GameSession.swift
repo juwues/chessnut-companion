@@ -30,6 +30,7 @@ public final class GameSession: Identifiable {
     public private(set) var phase: Phase = .playerToMove {
         didSet {
             if phase != .coachInterrupts { opponentPause = nil }
+            updateEnding()
             updateClock()
         }
     }
@@ -48,6 +49,16 @@ public final class GameSession: Identifiable {
         }
     }
     private(set) var hasExplained = false
+    /// Der Bildschirm der Partie kommt gerade erst. Solange steht die Uhr, und der Gegner wartet.
+    private var entrance: ContinuousClock.Instant? { didSet { updateClock() } }
+    /// Wie weit das Ende der Partie gezeigt ist. `nil`, solange gespielt wird.
+    public private(set) var ending: GameEnding.Step?
+    /// Das Ergebnis steht auf dem Bildschirm. Entschieden ist die Partie schon vorher.
+    public var showsResult: Bool { ending.map { $0 >= .result } ?? false }
+    /// Der geschlagene König liegt auf dem Brett oder kippt gerade.
+    public private(set) var fallenKing: Square?
+    /// Der geschlagene König, sobald feststeht, dass er kippen wird.
+    public private(set) var doomedKing: Square?
     /// Stellung, in der dem Computer gerade Remis angeboten ist.
     private var drawOffer: EnginePosition?
     /// Stellung, in der er es abgelehnt hat.
@@ -75,6 +86,8 @@ public final class GameSession: Identifiable {
     public var nearby: NearbyPlay? { link as? NearbyPlay }
     /// Die Partie zählt nicht und muss nicht aufgehoben werden.
     @ObservationIgnored public var onAbort: (() -> Void)?
+    /// Wo das Ende der Partie gerade zu sehen wäre.
+    @ObservationIgnored public var endingPlace: () -> GameEnding.Place = { .unseen }
 
     public nonisolated let id: UUID
     public var playerSide: Side { record.playerSide }
@@ -113,6 +126,8 @@ public final class GameSession: Identifiable {
     @ObservationIgnored private(set) var earliestReply: ContinuousClock.Instant?
     @ObservationIgnored private var expiry: Task<Void, Never>? { didSet { oldValue?.cancel() } }
     @ObservationIgnored private var missing: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+    @ObservationIgnored private var finale: Task<Void, Never>? { didSet { oldValue?.cancel() } }
+    @ObservationIgnored private var entering: Task<Void, Never>? { didSet { oldValue?.cancel() } }
 
     /// Wirft, wenn die gespeicherte Zugfolge nicht spielbar ist.
     /// `isLiveCoachOn`: ob der Live-Coach dieser Seite hilft, zu zweit vielleicht nur einer.
@@ -154,7 +169,15 @@ public final class GameSession: Identifiable {
     public var hasCoach: Bool { coach != nil }
 
     /// Beginnt oder setzt fort. Zieht die Engine zuerst, denkt sie sofort los.
-    public func start() {
+    /// `entrance`: So lange dauert es noch, bis der Bildschirm der Partie steht. Bis dahin zieht der Computer nicht, und die Uhr steht.
+    public func start(after entrance: Duration = .zero) {
+        if entrance > .zero {
+            self.entrance = .now + entrance
+            entering = Task { [weak self] in
+                try? await Task.sleep(for: entrance)
+                if !Task.isCancelled { self?.entrance = nil }
+            }
+        }
         if let link {
             follow(link)
             // Gleich anlegen, damit sich die Partie nach einem Abbruch der App wiederfindet.
@@ -205,6 +228,7 @@ public final class GameSession: Identifiable {
         drawOffer = nil
         thinking?.cancel()
         missing?.cancel()
+        finale?.cancel()
         coach?.stop()
         board?.detach()
         link?.disconnect()
@@ -223,6 +247,7 @@ public final class GameSession: Identifiable {
         coach?.played(from: before)
         if let remote { remote.send(move, ply: before.moves.count) } else { finishClockMove() }
         isExplaining = false
+        entrance = nil
         changed(since: before)
         return true
     }
@@ -435,7 +460,7 @@ public final class GameSession: Identifiable {
     private var clockSide: Side? {
         // Wie bei Lichess läuft sie, sobald beide einmal gezogen haben.
         if let remote { return remote.isTimeRunning && !isEnded && game.moves.count >= 2 ? game.sideToMove : nil }
-        guard !isClockHeld, !isExplaining, talk?.looksBack != true, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
+        guard !isClockHeld, !isExplaining, entrance == nil, talk?.looksBack != true, !isInBackground || board?.state.isConnected == true, !game.moves.isEmpty, !game.isOver else { return nil }
         return switch phase {
         case .playerToMove, .opponentThinking: game.sideToMove
         case .settingUp, .connecting, .coachInterrupts, .opponentFailed, .over, .aborted: nil
@@ -458,6 +483,55 @@ public final class GameSession: Identifiable {
         guard let side = game.lastMove?.side else { return }
         isClockHeld = false
         clock.finishMove(side)
+    }
+
+    // MARK: - Ende
+
+    private func updateEnding() {
+        let outcome: GameOutcome?
+        switch phase {
+        case .over(let result): outcome = result
+        case .aborted: outcome = nil
+        default:
+            finale?.cancel()
+            (ending, fallenKing, doomedKing) = (nil, nil, nil)
+            return
+        }
+        guard ending == nil else { return }
+        var isMate = false, endsWithMove = false
+        switch outcome {
+        case .win(_, let reason): (isMate, endsWithMove) = (reason == .checkmate, reason == .checkmate)
+        case .draw(let reason): endsWithMove = reason != .agreement && reason != .timeout
+        case nil: break
+        }
+        show(GameEnding(at: endingPlace(), move: endsWithMove ? game.lastMove : nil, isMate: isMate, isWon: isWonHere).marks)
+    }
+
+    private func show(_ marks: [Mark<GameEnding.Step>]) {
+        finale?.cancel()
+        if marks.contains(where: { $0.step == .fall }) { doomedKing = game.checkedKing }
+        guard let first = marks.first else { return }
+        reach(first.step)
+        guard marks.count > 1 else { return }
+        let start = ContinuousClock.now
+        finale = Task { [weak self] in
+            for mark in marks.dropFirst() {
+                guard (try? await Task.sleep(until: start + mark.time, clock: .continuous)) != nil else { return }
+                self?.reach(mark.step)
+            }
+        }
+    }
+
+    private func reach(_ step: GameEnding.Step) {
+        if step == .fall { fallenKing = doomedKing }
+        ending = step
+    }
+
+    /// Wer das Ende nicht abwarten mag, sieht gleich das Ergebnis.
+    public func skipEnding() {
+        guard let ending, ending < .result else { return }
+        fallenKing = doomedKing
+        show(GameEnding.result(at: .zero))
     }
 
     private func stopClock() {
@@ -644,7 +718,7 @@ public final class GameSession: Identifiable {
             return
         }
         let pause = thinkTime.duration(for: game, remaining: clock.control == nil ? nil : clock.reading(game.sideToMove, now: .now))
-        let earliest = ContinuousClock.now + (isInBackground ? min(pause, .seconds(2)) : pause)
+        let earliest = max(.now, entrance ?? .now) + (isInBackground ? min(pause, .seconds(2)) : pause)
         earliestReply = earliest
         guard let before, isCoached(before.sideToMove) else { return letOpponentMove(notBefore: earliest) }
         coach?.willCheck()

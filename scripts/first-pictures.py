@@ -18,7 +18,7 @@ SCREENS = {
     "NewsView": "start-neuerungen|neuerungen",
     "NewGameView|OpponentPicker": "neue-partie|auswahl|zu-zweit|zwei-geraete$",
     "OnlineView": "online",
-    "GameView|CoachPanel|BoardHeadline": "partie$|partie-|brett-aufstellen",
+    "Game(View|Finale)|CoachPanel|BoardHeadline": "partie$|partie-|brett-aufstellen",
     "ClockView": "partie-uhr",
     "Nearby.*View": "zwei-geraete",
     "InvitationBanner": "zwei-geraete-(gesucht|hier|wartet)",

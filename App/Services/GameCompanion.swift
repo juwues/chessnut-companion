@@ -74,7 +74,7 @@ final class GameCompanion {
     }
 
     private func soundState(of session: GameSession) -> SoundState {
-        SoundState(moment: session.soundMoment(isAtBoard: isAtBoard, reads: settings.readAloud), isInForeground: isInForeground)
+        SoundState(moment: session.soundMoment(isAtBoard: isAtBoard, reads: settings.readAloud, isStill: UIAccessibility.isReduceMotionEnabled), isInForeground: isInForeground)
     }
 
     private var isAtBoard: Bool {

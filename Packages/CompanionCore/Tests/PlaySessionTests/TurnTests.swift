@@ -29,10 +29,10 @@ private struct HarshAnalyzer: PositionAnalyzer {
 }
 
 @MainActor @Suite struct TurnTests {
-    private func session(_ opponent: WatchedOpponent, patience: Duration) throws -> GameSession {
-        let session = try GameSession(record: GameRecord(opponent: .maia(.small, elo: 1500), playerSide: .white), opponent: opponent,
+    private func session(_ opponent: WatchedOpponent, patience: Duration, entrance: Duration = .zero, side: Side = .white) throws -> GameSession {
+        let session = try GameSession(record: GameRecord(opponent: .maia(.small, elo: 1500), playerSide: side), opponent: opponent,
                                       analyzer: HarshAnalyzer(), isLiveCoachOn: { _, _ in true }, nudgePatience: patience, missedPatience: .milliseconds(30))
-        session.start()
+        session.start(after: entrance)
         return session
     }
 
@@ -71,11 +71,13 @@ private struct HarshAnalyzer: PositionAnalyzer {
         #expect(session.phase == .playerToMove)
     }
 
-    enum Action: CaseIterable { case play, takeBack, close, open, hint, background, foreground, wait }
+    enum Action: CaseIterable { case play, takeBack, close, open, hint, background, foreground, skipEnding, wait }
 
     /// Was auch immer der Spieler wann antippt: Für ihn zieht nie jemand anderes.
     @Test(arguments: 0..<24) func nobodyElseMovesForThePlayer(_ run: Int) async throws {
-        let opponent = WatchedOpponent(), session = try session(opponent, patience: .milliseconds(run % 3 * 4 + 2))
+        // Mit Schwarz beginnt der Computer, und manchmal kommt der Bildschirm gerade erst.
+        let side: Side = run % 4 < 2 ? .white : .black
+        let opponent = WatchedOpponent(), session = try session(opponent, patience: .milliseconds(run % 3 * 4 + 2), entrance: .milliseconds(run % 2 * 20), side: side)
         var log: [String] = []
         for _ in 0..<120 where !session.isEnded {
             let action = Action.allCases.randomElement()!
@@ -88,10 +90,11 @@ private struct HarshAnalyzer: PositionAnalyzer {
             case .hint: session.requestHint()
             case .background: session.setInBackground(true)
             case .foreground: session.setInBackground(false)
+            case .skipEnding: session.skipEnding()
             case .wait: break
             }
             try? await Task.sleep(for: .milliseconds(Int.random(in: 0...6)))
-            guard await !opponent.asked.contains(.white) else {
+            guard await !opponent.asked.contains(side) else {
                 Issue.record("Für den Spieler gezogen nach: \(log.suffix(12).joined(separator: ", "))")
                 break
             }
