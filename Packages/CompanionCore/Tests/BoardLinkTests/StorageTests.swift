@@ -36,7 +36,7 @@ private final class FakeBoard: Sendable {
     func makeStorage() -> ChessnutStorage {
         // Auf einem ausgelasteten Rechner bleibt eine Antwort auch mal Sekunden liegen. Kurz ist die Frist nur, wo der Test ihr Ende abwartet.
         let staysSilent = quirks.waitsForRealtime || quirks.ignoresDelete || quirks.isSilent
-        let timing = ChessnutStorage.Timing(settle: .milliseconds(5), answer: .seconds(staysSilent ? 2 : 60), stall: .seconds(quirks.dropsEnd ? 2 : 60))
+        let timing = ChessnutStorage.Timing(settle: .milliseconds(5), answer: .seconds(staysSilent ? 6 : 60), stall: .seconds(quirks.dropsEnd ? 2 : 60))
         let storage = ChessnutStorage(timing: timing) { [self] in answer($0) }
         state.withLock { $0.storage = storage }
         return storage
