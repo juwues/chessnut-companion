@@ -120,8 +120,9 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
-/// Räumt eine Blase von Jess weg (`CoachBubble.dismiss`). Grau, denn grün ist nur, was weiterführt.
+/// Räumt etwas weg, das im Bildschirm steht: eine Blase von Jess (`CoachBubble.dismiss`) oder die Karte mit den Neuerungen. Grau, denn grün ist nur, was weiterführt.
 struct DismissButton: View {
+    var label = "Hinweis schließen"
     /// Läuft sie ab, schließt sich die Nachricht von selbst.
     var countdown: Range<ContinuousClock.Instant>?
     /// Was danach geschieht, für VoiceOver.
@@ -141,7 +142,7 @@ struct DismissButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("Hinweis schließen")
+        .accessibilityLabel(label)
         .accessibilityHint(hint)
         // So schließt der Kreis mit dem Rand des Textes ab, nicht die größere Fläche zum Tippen.
         .padding(.trailing, (side - 44) / 2)

@@ -79,7 +79,7 @@ struct CoachPanel: View {
     private func nudge(_ talk: CoachTalk) -> some View {
         // Bei sehr großer Schrift bekommt der Text die ganze Breite, sonst bliebe je Zeile ein Wort.
         let isLarge = typeSize.isAccessibilitySize
-        let label = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let label = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         return Button { session.openTalk() } label: {
             label {
                 ZStack(alignment: .leading) {
@@ -97,14 +97,16 @@ struct CoachPanel: View {
         .accessibilityLabel(session.isTalkMissed ? Self.missed : talk.teaser ?? "")
         .accessibilityHint(session.isTalkMissed ? "Zeigt ihn mit der Stellung vor dem Gegnerzug" : "Zeigt den ganzen Hinweis")
         .accessibilityIdentifier("coach-meldung")
-        // Die Fläche zum Tippen ragt in den Rand der Blase. Bei sehr großer Schrift teilen sich Pfeil und Kreuz die Zeile darunter.
+        // Die Fläche zum Tippen ragt in den Rand der Blase. Steht das Kreuz bei sehr großer Schrift unter dem Text, teilt es sich die Zeile mit dem Pfeil.
         .padding(.vertical, isLarge ? 0 : -11)
-        .padding(.bottom, isLarge ? -44 : 0)
+        .padding(.bottom, isLarge && title(talk) == nil ? -44 : 0)
     }
 
     /// Schließt die Meldung und das ganze Gespräch. Ein eigener Knopf „Weiter“ daneben täte dasselbe.
     private func closeTalk(_ talk: CoachTalk) -> DismissButton {
-        let hint = session.opponentPause != nil ? "Dein Gegner zieht dann sofort" : talk.isOpen && talk.kind == .mistake ? "Die Partie geht mit deinem Zug weiter" : ""
+        let hint = session.opponentPause != nil ? "Dein Gegner zieht dann sofort"
+            : talk.looksBack ? "Zurück zur aktuellen Stellung"
+            : talk.isOpen && talk.kind == .mistake ? "Dein Zug bleibt, die Partie geht weiter" : ""
         return DismissButton(countdown: session.opponentPause ?? session.missedTalkTime, hint: hint) { session.closeTalk() }
     }
 

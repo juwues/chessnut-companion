@@ -187,6 +187,18 @@ final class PlayTests: UITestCase {
         XCTAssertTrue(missed.waitForExistence(timeout: 60))
         XCTAssertTrue(missed.waitForNonExistence(timeout: 30), "Beim Überlegen soll er nicht stehen bleiben")
         waitForStatus(app, "Dein Zug", timeout: 2)
+
+        // Bei sehr großer Schrift teilen sich Pfeil und Kreuz eine Zeile.
+        let large = launch("-partie", "e2e4,d7d5", "-hell", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL")
+        button(large, "Weiterspielen").tap()
+        waitForStatus(large, "Dein Zug")
+        play(large, "d1", "g4", "weiße Dame")
+        let nudge = large.buttons["coach-meldung"]
+        XCTAssertTrue(nudge.waitForExistence(timeout: 30))
+        large.swipeUp()
+        shoot("22d-hell-meldung-grosse-schrift")
+        button(large, "Hinweis schließen").tap()
+        XCTAssertTrue(nudge.waitForNonExistence(timeout: 5))
     }
 
     /// Dg4 stellt die Dame ein: Der Coach meldet sich, zeigt den besseren Zug, und der Zug lässt sich zurücknehmen.

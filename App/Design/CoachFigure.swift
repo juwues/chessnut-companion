@@ -173,7 +173,12 @@ struct CoachBubble<Content: View>: View {
                 HStack(alignment: .top, spacing: 12) {
                     CoachFigure(mood: mood, former: former)
                     bubble(.leading(22)) {
-                        if let dismiss { closable(dismiss) } else { words }
+                        if let dismiss {
+                            closable(dismiss)
+                        } else {
+                            if let title { heading(title).font(.headline) }
+                            content
+                        }
                     }
                 }
             case .large:
@@ -191,19 +196,23 @@ struct CoachBubble<Content: View>: View {
         .accessibilityLabel("Jess")
     }
 
-    @ViewBuilder private var words: some View {
-        if let title { heading(title).font(.headline) }
-        content
-    }
-
-    private func closable(_ dismiss: DismissButton) -> some View {
-        // Bei sehr großer Schrift steht das Kreuz darunter, sonst bliebe je Zeile ein Wort.
+    /// Das Kreuz steht in der ersten Zeile. Ohne Überschrift steht es bei sehr großer Schrift darunter, sonst bliebe je Zeile ein Wort.
+    @ViewBuilder private func closable(_ dismiss: DismissButton) -> some View {
         let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
-        return layout {
-            VStack(alignment: .leading, spacing: 8) { words }.frame(maxWidth: .infinity, alignment: .leading)
-            // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der ersten Zeile steht.
-            dismiss.padding(.vertical, isLarge ? 0 : -11)
+        // Die Fläche zum Tippen ragt in den Rand der Blase, damit das Kreuz auf Höhe der Zeile steht. Vorgelesen wird es nach dem Text.
+        let cross = dismiss.padding(.vertical, isLarge ? 0 : -11).accessibilitySortPriority(-1)
+        if let title {
+            HStack(alignment: .top, spacing: 4) {
+                heading(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                cross
+            }
+            content
+        } else {
+            let layout = isLarge ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+            layout {
+                VStack(alignment: .leading, spacing: 8) { content }.frame(maxWidth: .infinity, alignment: .leading)
+                cross
+            }
         }
     }
 
