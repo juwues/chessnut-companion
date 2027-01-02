@@ -27,6 +27,7 @@ struct GalleryView: View {
                     Text("Dein Springer steht jetzt ungedeckt.")
                     Button("Mehr dazu") {}.buttonStyle(.compact)
                 }
+                CoachBubble(title: "Zum Wegräumen", dismiss: DismissButton {}) { Text("Das X bleibt oben rechts.") }
                 CoachBubble(style: .summary, mood: .pleased, title: "Gut gesehen") {
                     Text("Du hast den Läufer zurückgeholt und stehst wieder gleichauf. Danach lohnt es sich, den König in Sicherheit zu bringen.")
                 }

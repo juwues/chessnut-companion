@@ -199,8 +199,9 @@ struct Demo {
     }
 
     private func show(_ screen: String, in model: AppModel) {
-        if screen == "partie", let game = model.currentGame {
-            model.resume(game)
+        if screen == "partie" {
+            // Ohne laufende beginnt eine neue, noch vor dem ersten Zug.
+            if let game = model.currentGame { model.resume(game) } else { model.startGame(.maia(.small, elo: 1500), side: .white) }
             return playOwnMoves(in: model)
         }
         if screen == "zusatzpaket" { return model.packageOccasion = .settings }

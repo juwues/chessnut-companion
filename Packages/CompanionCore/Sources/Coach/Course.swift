@@ -67,6 +67,9 @@ struct Course {
         return Motif.value(victim) - retake(step.after, step.move.promotion ?? step.piece)
     }
 
+    /// Ob sich das Zurückschlagen für die Gegenseite lohnt.
+    static func isRetaken(_ step: Step) -> Bool { step.victim.map { exchange(step) < Motif.value($0) } ?? false }
+
     /// Materialstand am letzten ruhigen Punkt.
     var finalBalance: Int? { steps.last { $0.isQuiet }?.balance }
 
@@ -94,14 +97,16 @@ struct Course {
     }
 
     /// Ob die Figur, die am Anfang auf diesem Feld steht, die Variante übersteht.
-    func keeps(_ square: Square) -> Bool {
-        guard let piece = steps.first?.before.placement[square] else { return false }
+    func keeps(_ square: Square) -> Bool { steps.first?.before.placement[square] != nil && fall(of: square) == nil }
+
+    /// Der Schritt, in dem die Figur geschlagen wird, die am Anfang auf diesem Feld steht.
+    func fall(of square: Square) -> Int? {
+        guard let piece = steps.first?.before.placement[square] else { return nil }
         var current = square
-        for step in steps {
+        return steps.firstIndex { step in
             if step.move.from == current { current = step.move.to }
-            guard step.after.placement[current]?.side == piece.side else { return false }
+            return step.after.placement[current]?.side != piece.side
         }
-        return true
     }
 
     /// Was beide Seiten bis einschließlich `end` geschlagen haben, gleiche Figuren gegeneinander aufgerechnet.
