@@ -44,8 +44,9 @@ struct IntroView: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
         }
         .overlay(alignment: .topTrailing) {
-            ZStack { if page.next != nil { skipButton.padding(.horizontal, 16).padding(.top, 8).transition(.opacity) } }
-                .animation(reduceMotion ? nil : .page, value: page.next == nil)
+            // Geht mit klarem Schnitt: Ausgeblendet läge er durchscheinend über dem Titel, der gerade hereinfährt.
+            ZStack { if page.next != nil { skipButton.padding(.horizontal, 16).padding(.top, 8).transition(.identity) } }
+                .transaction { $0.animation = nil }
         }
         .padding(.bottom, footerHeight)
         .overlay(alignment: .bottom) { footer }
