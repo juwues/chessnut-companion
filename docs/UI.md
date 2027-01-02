@@ -126,7 +126,7 @@ Eine Einheit ist die Seite, die Karte oder ein Zug auf dem Brett, alles mit ders
 | Der Coach öffnet oder schließt sich, die Partie endet | Der ganze Bildschirm rückt in einem Zug an seinen neuen Platz (`Animation.rearrange`). Was geht, ist fast fort, bevor es losgeht, was neu ist, kommt danach (`AnyTransition.rearranged`) |
 | Partie starten | Die Partie kommt von rechts herein wie jede andere Seite, auch wenn sie an die Stelle von „Neue Partie“ tritt |
 | Revanche, Brett drehen | Es bleibt dasselbe Brett: Es dreht sich, und für die Revanche gehen die Figuren auf ihre Plätze zurück |
-| Zu zweit nebeneinander | Nach jedem Zug steht das Brett kurz still, dann dreht es sich zum anderen. Die Namen wechseln dabei ihren Platz und stehen immer bei ihren Figuren. Antwortet er sofort, dreht es sich nicht. Gegenüber dreht sich nichts |
+| Zu zweit nebeneinander | Nach jedem Zug steht das Brett kurz still, dann dreht es sich zum anderen. Die Namen wechseln dabei ihren Platz und stehen immer bei ihren Figuren. Antwortet er sofort, dreht es sich nicht. Gegenüber dreht sich nichts. Mit „Bewegung reduzieren“ bleibt das Holz liegen, nur die Figuren gehen und kommen andersherum wieder |
 | Züge, Ende | Zwei Bildschirme, sie blenden ineinander über |
 | Zug zum nächsten | Die Seite blendet als Ganzes über. Bis sie steht, zählt beim Coach kein weiterer Schritt. Auf dem Brett steht erst die Lage davor, dann wird der Zug gespielt, dann erscheinen Pfeile |
 | Aufgabe gelöst oder Lösung gezeigt | Die Auflösung blendet als Ganzes über die Aufgabe, Überschrift und Brett bleiben stehen. Selbst gelöst, klingen dazu zwei Töne auf Holz |

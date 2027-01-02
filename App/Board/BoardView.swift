@@ -224,7 +224,7 @@ struct BoardView: View {
                 .frame(width: cell, height: cell)
                 .contentShape(Rectangle())
                 // Nur wer eine eigene Figur anfasst, zieht sie. Überall sonst rollt die Seite.
-                .highPriorityGesture(touch(cell, minimumDistance: 6), isEnabled: isOnPage)
+                .highPriorityGesture(touch(cell, minimumDistance: 6), isEnabled: isOnPage && onMove != nil)
                 .allowsHitTesting(isOnPage && canMove(square))
                 .position(rect(square, cell).center)
                 .accessibilityElement()

@@ -610,13 +610,13 @@ struct GameView: View {
     // MARK: - Brett
 
     private func turningBoard(maxTableWidth: CGFloat) -> some View {
-        TurningBoard(board: BoardView(placement: shownPlacement, bottom: bottom, lastMove: lastMove,
-                                      checkedKing: isEarlier ? nil : session.game.checkedKing, lit: looksBack ? [] : model.hub.litSquares, annotation: annotation, keepsPieces: true,
-                                      legalMoves: legalMoves,
-                                      // Nach dem Ende soll ein Wischen über das Brett die Seite rollen.
-                                      onMove: session.isEnded ? nil : { move($0, $1) }, onRefused: explain, facesBoth: isAcross, onTouch: { touch = $0 }),
-                     isOnTable: isOnTable, maxTableWidth: maxTableWidth)
-            // Unterwegs träfe der Finger ein anderes Feld, als er sieht.
+        // Nach dem Ende soll ein Wischen über das Brett die Seite rollen. Dreht es sich, träfe der Finger ein anderes Feld, als er sieht, auch einer, der schon darauf liegt.
+        let onMove: ((Square, Square) -> Void)? = session.isEnded || isTurning ? nil : { move($0, $1) }
+        return TurningBoard(board: BoardView(placement: shownPlacement, bottom: bottom, lastMove: lastMove,
+                                             checkedKing: isEarlier ? nil : session.game.checkedKing, lit: looksBack ? [] : model.hub.litSquares, annotation: annotation, keepsPieces: true,
+                                             legalMoves: legalMoves,
+                                             onMove: onMove, onRefused: explain, facesBoth: isAcross, onTouch: { touch = $0 }),
+                            isOnTable: isOnTable, maxTableWidth: maxTableWidth)
             .allowsHitTesting(!isTurning)
     }
 
@@ -645,6 +645,12 @@ struct GameView: View {
     private var seated: some View {
         turnable
             .task(id: turnWish) { await followTurn() }
+            .onChange(of: bottom) { isTurning = true }
+            .task(id: bottom) {
+                // Der Rest der Drehung ist nur noch Ausklingen. Dreht es sich schon wieder zurück, gibt erst die neue Drehung das Brett frei.
+                guard (try? await Task.sleep(for: .seconds(0.45))) != nil else { return }
+                isTurning = false
+            }
             .onChange(of: session.addressee, initial: true) { _, side in if let side { reader = side } }
             .onChange(of: session.id) { seat = nil }
             // Wie es beim Nebeneinander lag, sagt nichts darüber, wer gegenüber wo sitzt.
@@ -662,11 +668,6 @@ struct GameView: View {
         guard side != seat, wish.touch != .dragged else { return }
         if !isTalkOpen { guard (try? await Task.sleep(for: wish.touch == .chosen ? .seconds(3) : GameSession.turnPause)) != nil else { return } }
         seat = side
-        guard !reduceMotion else { return }
-        isTurning = true
-        // Der Rest der Drehung ist nur noch Ausklingen.
-        try? await Task.sleep(for: .seconds(0.45))
-        isTurning = false
     }
 
     /// Gegenüber könnte den Status in der Kopfleiste nur einer lesen. Da steht bei den Namen, wer am Zug ist.
