@@ -192,6 +192,12 @@ struct BoardStatusRow: View {
     var hasMenu = true
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Nach dem Start steht kurz „Verbinden“ da, danach genügt das Zeichen. Bei großer Schrift bleibt das Wort:
+    /// Der Knopf hat dort eine eigene Zeile, ohne Wort würde nichts frei.
+    private var showsWord: Bool { model.arrival.step < .settled || typeSize > .xLarge }
 
     var body: some View {
         Group {
@@ -211,12 +217,13 @@ struct BoardStatusRow: View {
                 .multilineTextAlignment(.leading)
                 .transition(.swap)
             } else {
-                ConnectBoardButton().buttonStyle(.compact).transition(.swap)
+                ConnectBoardButton(showsWord: showsWord).buttonStyle(CompactButtonStyle(isRound: !showsWord)).transition(.swap)
             }
         }
         // So hoch wie der Knopf, damit beim Trennen nichts verrutscht.
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .animation(.page, value: model.hub.state)
+        .animation(reduceMotion || model.arrival.isCutShort ? nil : .rearrange, value: showsWord)
     }
 
     private func status(_ name: String) -> some View {

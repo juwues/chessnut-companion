@@ -34,6 +34,9 @@ private struct BoardSearchWindow: ViewModifier {
 
 /// Klein, aber überall gleich zu finden: Das Bluetooth-Zeichen sagt, dass es um ein Gerät geht, alles Weitere das Fenster dahinter.
 struct ConnectBoardButton: View {
+    /// Aus, wo das Zeichen genügt. Dazu gehört `CompactButtonStyle(isRound: true)`.
+    var showsWord = true
+
     @Environment(\.isSearchingBoard) private var isSearching
     @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 20
 
@@ -45,7 +48,7 @@ struct ConnectBoardButton: View {
                     // Die Rune ist ausgespart. Ohne hellen Grund wäre sie im Dunkeln schwarz.
                     .background { Ellipse().fill(.white).frame(width: size * 0.66, height: size * 0.9) }
                     .frame(width: size, height: size)
-                Text("Verbinden")
+                if showsWord { Text("Verbinden").fixedSize().transition(.opacity) }
             }
         }
         .accessibilityLabel("Bluetooth-Schachbrett verbinden")
